@@ -94,6 +94,9 @@ fn is_unregistered(f: &Finding) -> bool {
 fn is_not_pinned(f: &Finding) -> bool {
     matches!(f, Finding::NotPinned { .. })
 }
+fn is_pin_without_reader(f: &Finding) -> bool {
+    matches!(f, Finding::PinnedWithoutReader { .. })
+}
 fn is_missing_claim(f: &Finding) -> bool {
     matches!(f, Finding::MissingClaim { .. })
 }
@@ -319,6 +322,31 @@ fn every_reader_is_pinned() {
         kept(is_off_dir),
         Vec::<String>::new(),
         "registered data sits outside the audited directories"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Class 5b: the other direction -- a pin whose reader was deregistered
+// ---------------------------------------------------------------------------
+
+/// The manifest header defines `pinned` as "a reader in this crate opens the
+/// file", and the generator keeps a pinned line for as long as the file is on
+/// disk. Without this leg, dropping a reader leaves a healthy-looking identity
+/// certifying bytes nothing looks at, and the only thing that notices would be a
+/// mutation battery cell with nothing to redden.
+#[test]
+fn every_pin_has_a_reader_in_this_crate() {
+    assert_eq!(
+        kept(is_pin_without_reader),
+        Vec::<String>::new(),
+        "the manifest pins a file no reader opens: bring the reader back or move the          entry to unconsumed"
+    );
+    // The two sets are equal in size, so neither class above stands in for this one.
+    let pinned = live().manifest.pinned.len();
+    let readers = consumed_relative_paths().len();
+    assert_eq!(
+        pinned, readers,
+        "{pinned} pins against {readers} readers: one side grew without the other"
     );
 }
 
@@ -555,6 +583,22 @@ fn a_reader_losing_its_pin_fires_the_not_pinned_class_and_only_that() {
             // The synthetic name matches no channel, so the audit can only
             // report the file, not who reads it.
             helper: "<unknown>",
+        }]
+    );
+}
+
+#[test]
+fn a_deregistered_reader_fires_the_pin_without_reader_class_and_only_that() {
+    // The mirror image of the class above: the file is on disk, pinned, claimed,
+    // unchanged -- and now nothing opens it.
+    let manifest = base_manifest();
+    let consumed = vec![pretend("alpha")];
+    assert!(!consumed.contains(&pretend("beta")));
+    assert!(manifest.entry(&pretend("beta")).is_some());
+    assert_eq!(
+        audit(&manifest, &base_world(), &consumed),
+        vec![Finding::PinnedWithoutReader {
+            path: pretend("beta")
         }]
     );
 }
@@ -909,6 +953,7 @@ const SOURCE_SNAPSHOT: &[(&str, &str)] = &[
     ("advtail", include_str!("../src/advtail.rs")),
     ("advtail_grid", include_str!("../src/advtail_grid.rs")),
     ("angletable", include_str!("../src/angletable.rs")),
+    ("bf_branch", include_str!("../src/bf_branch.rs")),
     (
         "dispatch_channel",
         include_str!("../src/dispatch_channel.rs"),

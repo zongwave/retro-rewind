@@ -24,6 +24,12 @@
 # Re-recording a golden is a deliberate act: re-run the generator with --write,
 # rewrite the affected claim, and name the golden in the commit message.
 # No test ever rewrites this file.
+pinned 447a6976532617c9600ca8951a73c13002f501607149cb339ffaa7de78c14c1a 4719 implementations/js/games/doubledragon_js/workshop/evidence/p101_bf_channel_tape_advL4.jsonl
+#claim: dd2-bf-chan/v1 on tape_advL4 (their P5b101): 16 writes from 8 stations - the only band whose domain also contains 3. No golden for this band on this side, so no join here; tests/bf_branch_audit.rs uses it for the domain leg and the first-pre leg only.
+pinned 2805486ea3412f018f72e06eb82b5f457101fedeefb5dd3f64af81e2f46bbba9 4369 implementations/js/games/doubledragon_js/workshop/evidence/p101_bf_channel_tape_fuzz_long.jsonl
+#claim: dd2-bf-chan/v1 on tape_fuzz_long (their P5b101): 14 writes from 8 stations. Its domain equals band 0's, which is why the domain leg must be pinned per band rather than as a single set. No golden here, so no join, and no field of this file is a rule input.
+pinned 3e250d47387c8208c2348a32d9973f699919d43a60e62913260fd56a41fc0f3a 3878 implementations/js/games/doubledragon_js/workshop/evidence/p101_bf_channel_tape_play1.jsonl
+#claim: dd2-bf-chan/v1 on tape_play1 (their P5b101): 12 writes into $00BF..$00C5 from 6 stations, every row attributed. tests/bf_branch_audit.rs reads it for the value domain of the byte that arms ph$0826e's cmp #$0f, plus the 7 first-pre bytes; it never reads the register fields and never compares a band against band 0.
 pinned d5b09d7d15a124b3cab7c7c6ba0e32b45193b4ce76e334406f9ac2eddfc040cb 1681798 implementations/js/games/doubledragon_js/workshop/evidence/p89_theta_bind_tape_2p.jsonl
 #claim: theta binding channel (dd2-theta-bind/v1) on tape_2p: 2742 writes / 1030 loads / 9810 kernel entries / 10600 transforms; the only band with a second loaded slot (slot 1) and the source of the 656 loads whose angle is zero because the script index itself is zero.
 pinned c2538a4e8a1f38b33396dc35072246525455b9a39e894f07d124350a0a356de9 1424593 implementations/js/games/doubledragon_js/workshop/evidence/p89_theta_bind_tape_advL4.jsonl

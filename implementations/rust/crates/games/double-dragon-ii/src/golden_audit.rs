@@ -19,7 +19,7 @@
 //! * [`audit`] is a pure function over a [`Manifest`] and a [`World`], so every
 //!   failure class has its own [`Finding`] and its own test: content hash, byte
 //!   count, registered-but-absent, present-but-unregistered, consumed-but-not
-//!   pinned, missing claim.
+//!   pinned, pinned-but-not-read, missing claim.
 //! * The **tick-axis witnesses** at the end of this module go one step further
 //!   than identity: they *re-measure* the two trace goldens the differentials
 //!   already read ([`AxisRows::read`], [`golden_field_keys`]) and pin what those
@@ -276,6 +276,21 @@ pub const CHANNELS: &[Channel] = &[
         reader: "tests/kernel_caller_audit.rs",
     },
     Channel {
+        helper: "bf_branch::default_bf_channel_play1_path",
+        file: "p101_bf_channel_tape_play1.jsonl",
+        reader: "tests/bf_branch_audit.rs",
+    },
+    Channel {
+        helper: "bf_branch::default_bf_channel_advl4_path",
+        file: "p101_bf_channel_tape_advL4.jsonl",
+        reader: "tests/bf_branch_audit.rs",
+    },
+    Channel {
+        helper: "bf_branch::default_bf_channel_fuzz_long_path",
+        file: "p101_bf_channel_tape_fuzz_long.jsonl",
+        reader: "tests/bf_branch_audit.rs",
+    },
+    Channel {
         helper: "kernel_grid::default_kernel_grid_path",
         file: "dd2_kernel_grid_v1.jsonl",
         reader: "tests/machine_grid.rs",
@@ -445,9 +460,9 @@ pub const AUDITED_EXTENSIONS: &[&str] = &["jsonl"];
 /// treats as a finding rather than a silent skip.
 pub fn resolve(helper: &str) -> Option<PathBuf> {
     use crate::{
-        advtail_grid, angletable, dispatch_channel, gate_grid, hitgate_grid, kernel_callers,
-        kernel_grid, nest_grid, postgate_grid, predicate_grid, prgimage, record_grid,
-        rowhandler_grid, rowinterp_grid, state_pred_grid, trace,
+        advtail_grid, angletable, bf_branch, dispatch_channel, gate_grid, hitgate_grid,
+        kernel_callers, kernel_grid, nest_grid, postgate_grid, predicate_grid, prgimage,
+        record_grid, rowhandler_grid, rowinterp_grid, state_pred_grid, trace,
     };
     Some(match helper {
         "trace::default_trace_path" => trace::default_trace_path(),
@@ -510,6 +525,11 @@ pub fn resolve(helper: &str) -> Option<PathBuf> {
         }
         "kernel_callers::default_rp_channel_fuzz_long_path" => {
             kernel_callers::default_rp_channel_fuzz_long_path()
+        }
+        "bf_branch::default_bf_channel_play1_path" => bf_branch::default_bf_channel_play1_path(),
+        "bf_branch::default_bf_channel_advl4_path" => bf_branch::default_bf_channel_advl4_path(),
+        "bf_branch::default_bf_channel_fuzz_long_path" => {
+            bf_branch::default_bf_channel_fuzz_long_path()
         }
         _ => return None,
     })
@@ -574,6 +594,9 @@ pub const EXTRA_AUDITED_FILES: &[&str] = &[
     "implementations/js/games/doubledragon_js/workshop/evidence/p98_dist7_rp_channel_tape_play1.jsonl",
     "implementations/js/games/doubledragon_js/workshop/evidence/p98_dist7_rp_channel_tape_advL4.jsonl",
     "implementations/js/games/doubledragon_js/workshop/evidence/p98_dist7_rp_channel_tape_fuzz_long.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p101_bf_channel_tape_play1.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p101_bf_channel_tape_advL4.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p101_bf_channel_tape_fuzz_long.jsonl",
 ];
 
 /// Whether a repository-relative path is allow-listed outside the audited
@@ -976,6 +999,11 @@ pub enum Finding {
     Unregistered { path: String },
     /// A reader in this crate opens it, but it is not `pinned`.
     NotPinned { path: String, helper: &'static str },
+    /// The manifest pins it, but no reader in this crate opens it any more. The
+    /// header's definition of `pinned` is "a reader in this crate opens the file",
+    /// and a pin that outlives its reader keeps certifying bytes nobody looks at:
+    /// either the reader comes back, or the entry is re-registered `unconsumed`.
+    PinnedWithoutReader { path: String },
     /// A pinned entry does not say what the data proves.
     MissingClaim { path: String },
     /// A path no longer sits in an audited directory: the directory set has to
@@ -1011,6 +1039,11 @@ impl Finding {
             Finding::MissingClaim { path } => {
                 format!("{path} is pinned without a claim: write the one sentence saying what it proves")
             }
+            Finding::PinnedWithoutReader { path } => format!(
+                "{path} is pinned but no reader in this crate opens it: a pin means \
+                 'a reader opens this file', so bring the reader back or re-register it \
+                 unconsumed"
+            ),
             Finding::OffAuditDirectory { path } => format!(
                 "{path} is outside the audited directories ({}) and outside the                  allow-list of {} single file(s)",
                 audited_dirs()
@@ -1124,6 +1157,18 @@ pub fn audit(manifest: &Manifest, world: &World, consumed: &[String]) -> Vec<Fin
                 helper: helper_for(path).unwrap_or("<unknown>"),
             }),
             Some(_) => {}
+        }
+    }
+
+    // The other direction, which the header promises and this used not to check: a
+    // pin whose reader has been deregistered. The generator keeps such a line as long
+    // as the file is on disk, so without this leg a dropped reader silently leaves a
+    // live-looking identity behind.
+    for entry in manifest.entries() {
+        if entry.kind == Kind::Pinned && !consumed.iter().any(|path| path == &entry.path) {
+            findings.push(Finding::PinnedWithoutReader {
+                path: entry.path.clone(),
+            });
         }
     }
 
