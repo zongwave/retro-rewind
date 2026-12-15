@@ -144,6 +144,23 @@
 //! the [`crate::domain_turret_input_tests`] law ("the sel flag gates the flip") riding a
 //! real corpus for the first time.
 //!
+//! ## 【P146a】the page cannot tell the top clamp byte from one unit below it
+//!
+//! P145a's bottom-clamp finding (a gun on `$05` draws exactly like one on `$04`) had no
+//! top-side counterpart, because both of its dead bands never moved the gun at all.
+//! [`the_page_cannot_tell_the_top_clamp_byte_from_one_unit_below`] walks the gun from `$04` up
+//! to `$34`, `$33` and `$32` in three bands that differ only in the byte they park on (anchor:
+//! count 48, which normalizes to `$30` and arms all three) and compares the finished pages:
+//! `$34` vs `$33` differs at **0** byte positions, `$34` vs `$32` at 8, and a gun that never
+//! left `$04` differs from a gun at the top at 17. The page's angular step at the top clamp is
+//! one unit, exactly as at the bottom — which is why a one-unit claim has to be carried by
+//! `diff_fields` and never by the picture.
+//!
+//! The walk is a reading of its own: every frame is `+4` until `$30`, and the very next frame
+//! is `+4`, `+3` and `+2` in the three bands. P141a/P143a saw remainders only mid-slew; here an
+//! exact landing and two shortened ones sit on the same frame index in bands whose other
+//! columns are byte-identical.
+//!
 //! ## 【P145a】the dead band is one pixel wide at the clamps too, and a clamp byte is only ever reached from inside it
 //!
 //! P140a measured the ±1 from a single anchor (`$17`) and named the clamps as the gap.
@@ -2362,16 +2379,16 @@ fn differ_positions(a: &[u8], b: &[u8]) -> usize {
 
 /// What one clamp band leaves behind: the five input columns plus the last page.
 struct ClampBandCols {
-    sel: [u8; CLAMP_BAND_FRAMES],
-    des: [u8; CLAMP_BAND_FRAMES],
-    cur: [u8; CLAMP_BAND_FRAMES],
-    num: [u8; CLAMP_BAND_FRAMES],
-    prev1: [u8; CLAMP_BAND_FRAMES],
+    sel: Vec<u8>,
+    des: Vec<u8>,
+    cur: Vec<u8>,
+    num: Vec<u8>,
+    prev1: Vec<u8>,
     page: Vec<u8>,
     boundaries: usize,
 }
 
-/// Ride one band with the **fused layer on**: each frame's count comes out of
+/// Ride one band (any number of frames) with the **fused layer on**: each frame's count comes out of
 /// [`read_paddle_count_in_window`] (P144a) instead of a `$4225` stop, so the machine is only
 /// ever asked for state and picture. Both axes are asserted per frame here, which is what
 /// makes every band below a witness rather than a printout.
@@ -2379,7 +2396,8 @@ struct ClampBandCols {
 /// The band's `ports[0]` doubles as the restart tail's port-1 position, so it also picks the
 /// anchor the movement gate compares against: `0.0` leaves `paddle_prev[1] = $34`, and
 /// `clamp_band_port(224)` leaves `$04` — the two clamp bytes, reached without touching memory.
-fn ride_clamp_band(ports: &[f64; CLAMP_BAND_FRAMES]) -> ClampBandCols {
+fn ride_clamp_band(ports: &[f64]) -> ClampBandCols {
+    let frames = ports.len();
     let count_of = |pos: f64| {
         let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
         read_paddle_count_in_window(window)
@@ -2390,15 +2408,15 @@ fn ride_clamp_band(ports: &[f64; CLAMP_BAND_FRAMES]) -> ClampBandCols {
     m.key_down(STEER_KEY);
     let mut game = Option::<Game>::None;
     let mut cols = ClampBandCols {
-        sel: [0; CLAMP_BAND_FRAMES],
-        des: [0; CLAMP_BAND_FRAMES],
-        cur: [0; CLAMP_BAND_FRAMES],
-        num: [0; CLAMP_BAND_FRAMES],
-        prev1: [0; CLAMP_BAND_FRAMES],
+        sel: vec![0; frames],
+        des: vec![0; frames],
+        cur: vec![0; frames],
+        num: vec![0; frames],
+        prev1: vec![0; frames],
         page: Vec::new(),
         boundaries: 0,
     };
-    for frame in 0..CLAMP_BAND_FRAMES {
+    for frame in 0..frames {
         m.set_paddle(0, 0.0);
         m.set_paddle(1, ports[frame]);
         if frame == 0 {
@@ -2610,5 +2628,148 @@ fn the_dead_band_is_still_one_pixel_wide_at_both_clamps() {
         differ_positions(&top_armed.page, &parked.page),
         CLAMP_ARMED_TOP_PAGE_BYTES,
         "the slewing gun stopped showing up"
+    );
+}
+
+/// Frames per band in 【P146a】: three anchor frames, then a 48-unit walk at four units a
+/// frame, so the landing and a few settled frames fit inside the band.
+const TOP_PAGE_BAND_FRAMES: usize = 20;
+/// Four bands (three targets plus one that never arms) x twenty frames.
+const TOP_PAGE_TOTAL_BOUNDARIES: usize = 80;
+/// The frame the walk reaches `$30`; the target is reached on the next one.
+const TOP_PAGE_LAND_FRAME: usize = 15;
+/// The anchor every band starts from: count 48, which normalizes to `$30` — two, three and
+/// four units away from the three targets, so all three arm, and far enough from `$34` that
+/// the walk itself is the thing being measured.
+const TOP_PAGE_ANCHOR_COUNT: u32 = 48;
+/// `$34` and `$33` are the same picture. The page cannot see the top clamp byte as different
+/// from one unit below it — exactly what P145a found at the bottom clamp with `$04`/`$05`.
+const TOP_CLAMP_ONE_STEP_PAGE_BYTES: usize = 0;
+/// Two units apart does show: 8 byte positions (`$34` vs `$32`, and `$33` vs `$32` alike).
+const TOP_CLAMP_TWO_STEP_PAGE_BYTES: usize = 8;
+/// A gun parked on `$04` versus one that walked to the top: 17 byte positions.
+const TOP_GUN_VS_STILL_PAGE_BYTES: usize = 17;
+/// The shared prefix of all three walks, byte for byte as the board left it.
+const WALK_UP_TO_30: &[u8] = &[
+    0x04, 0x04, 0x04, 0x04, 0x08, 0x0c, 0x10, 0x14, 0x18, 0x1c, 0x20, 0x24, 0x28, 0x2c, 0x30,
+];
+/// The desired angle during the three anchor frames: the gate is still asleep, so `$42E1`
+/// stays where the restart put it.
+const STILL_DESIRED: &[u8] = &[0x04, 0x04, 0x04, 0x04];
+
+/// 【P146a】the page cannot tell the top clamp byte from one unit below it.
+///
+/// P145a found that a gun sitting on `$05` draws exactly like one on `$04`, and only `$06`
+/// shows up; it left the top side unmeasured, because both of its dead bands never moved the
+/// gun at all. [`the_page_cannot_tell_the_top_clamp_byte_from_one_unit_below`] walks the gun
+/// all the way up to `$34`, `$33` and `$32` — three bands that differ only in which byte they
+/// park on — and compares the three finished pages.
+///
+/// The walk itself is a second reading: every frame is `+4` until `$30`, and then the same
+/// frame is `+4`, `+3` and `+2` in the three bands. P141a/P143a only ever saw a remainder
+/// mid-slew; here the three cases (exact, remainder, remainder) sit side by side.
+#[test]
+fn the_page_cannot_tell_the_top_clamp_byte_from_one_unit_below() {
+    let anchor = clamp_band_port(TOP_PAGE_ANCHOR_COUNT);
+    let plan_for = |target: f64| {
+        let mut plan = [target; TOP_PAGE_BAND_FRAMES];
+        plan[..3].fill(anchor);
+        plan
+    };
+    let still = ride_clamp_band(&[anchor; TOP_PAGE_BAND_FRAMES]);
+    let top = ride_clamp_band(&plan_for(0.0)); // count 0 -> $34
+    let one_below = ride_clamp_band(&plan_for(clamp_band_port(36))); // -> $33
+    let two_below = ride_clamp_band(&plan_for(clamp_band_port(40))); // -> $32
+
+    for band in [&still, &top, &one_below, &two_below] {
+        assert_eq!(band.boundaries, TOP_PAGE_BAND_FRAMES, "band frame budget");
+    }
+    assert_eq!(
+        still.boundaries + top.boundaries + one_below.boundaries + two_below.boundaries,
+        TOP_PAGE_TOTAL_BOUNDARIES,
+        "boundary budget"
+    );
+
+    // ---- the fixture really anchors $30, and nothing arms while the port holds ----
+    assert_eq!(
+        still.prev1, [0x30; TOP_PAGE_BAND_FRAMES],
+        "the anchor byte is not the one this band was designed around"
+    );
+    assert_eq!(
+        still.sel, [0; TOP_PAGE_BAND_FRAMES],
+        "holding the anchor armed the gate"
+    );
+    assert_eq!(still.cur, [0x04; TOP_PAGE_BAND_FRAMES]);
+
+    // ---- all three walks are the same walk until the last step ----
+    for band in [&top, &one_below, &two_below] {
+        assert_eq!(
+            &band.des[..STILL_DESIRED.len()],
+            STILL_DESIRED,
+            "the desired angle moved before the gate armed"
+        );
+        assert_eq!(
+            &band.cur[..TOP_PAGE_LAND_FRAME],
+            WALK_UP_TO_30,
+            "the walk up stopped being four units a frame"
+        );
+        assert_eq!(
+            &band.prev1[..4],
+            &[0x30, 0x30, 0x30, 0x30][..],
+            "paddle_prev[1] was written before the arming frame"
+        );
+        assert_eq!(
+            band.sel,
+            [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+            "the gate armed on a different frame"
+        );
+    }
+    assert_eq!(&top.cur[TOP_PAGE_LAND_FRAME..], &[0x34; 5][..]);
+    assert_eq!(&one_below.cur[TOP_PAGE_LAND_FRAME..], &[0x33; 5][..]);
+    assert_eq!(&two_below.cur[TOP_PAGE_LAND_FRAME..], &[0x32; 5][..]);
+    assert_eq!(&top.prev1[4..], &[0x34; 16][..]);
+    assert_eq!(&one_below.prev1[4..], &[0x33; 16][..]);
+    assert_eq!(&two_below.prev1[4..], &[0x32; 16][..]);
+
+    // The teeth on the last step: one band walks the full four onto the clamp byte, the other
+    // two stop short of a blind four-unit step. Same frame, three different remainders.
+    assert_eq!(
+        top.cur[TOP_PAGE_LAND_FRAME - 1] + 4,
+        top.des[TOP_PAGE_LAND_FRAME],
+        "the exact landing stopped being a full four-unit step"
+    );
+    for band in [&one_below, &two_below] {
+        assert_ne!(
+            band.cur[TOP_PAGE_LAND_FRAME - 1] + 4,
+            band.des[TOP_PAGE_LAND_FRAME],
+            "the last frame stopped being a remainder landing"
+        );
+    }
+
+    // ---- and the page axis at the top clamp ----
+    assert_eq!(
+        differ_positions(&one_below.page, &top.page),
+        TOP_CLAMP_ONE_STEP_PAGE_BYTES,
+        "the page started distinguishing $34 from $33"
+    );
+    assert_eq!(
+        differ_positions(&two_below.page, &top.page),
+        TOP_CLAMP_TWO_STEP_PAGE_BYTES,
+        "a gun two units off the top clamp stopped showing up"
+    );
+    assert_eq!(
+        differ_positions(&two_below.page, &one_below.page),
+        TOP_CLAMP_TWO_STEP_PAGE_BYTES,
+        "the page's step size at the top stopped being one unit"
+    );
+    assert_eq!(
+        differ_positions(&top.page, &still.page),
+        TOP_GUN_VS_STILL_PAGE_BYTES,
+        "a gun at the top and a gun parked at $04 stopped being distinguishable"
+    );
+    assert_eq!(
+        differ_positions(&one_below.page, &still.page),
+        TOP_GUN_VS_STILL_PAGE_BYTES,
+        "the $33 gun is not the same picture as the $34 gun, relative to parked"
     );
 }
