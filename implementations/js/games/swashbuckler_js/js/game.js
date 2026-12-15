@@ -210,6 +210,8 @@ function r0B43(w) {
 function r0A8F(w) {                // $0A8F：物理 + 双缓冲出帧 + 5 个 actor 的绘制派发
   r0B43(w);
   w.drawFrames++;
+  // P22：可选 onFrame 旁路钩子（golden 对拍用；同 onTone 先例，不参与确定性/渲染，默认无操作）
+  if (w.onFrame) w.onFrame(w, w.drawFrames);
   // 原机在此清 PAGE1/PAGE2 并把 $0C16 的键旗 $EC、RNG 熵源 $C054/$C055 走一遍；
   // JS 侧无显存 ⇒ 只记录出帧，噪声熵用 tick 级 RNG 替身。
   if (w.z.$EC & 0x80) w.z.$EC &= 0x7F; else w.z.$EC |= 0x80;
@@ -903,7 +905,7 @@ function drawDeathGhost(buf, sheet, d, pose1, pose2) {
 }
 function drawHitSpark(buf, h) {
   const c = h.age === 0 ? WHITE : h.age === 1 ? AMBER : GREEN_DIM;
-  const r = h.age === 0 ? 6 : h.age === 1 ? 4 : 2;
+  const r = h.age === 0 ? 8 : h.age === 1 ? 5 : 2;
   for (let i = -r; i <= r; i++) {
     setPx(buf, h.x + i, h.y, c);
     setPx(buf, h.x, h.y + i, c);
@@ -915,6 +917,16 @@ function drawHitSpark(buf, h) {
     setPx(buf, h.x - i, h.y + i, c);
     setPx(buf, h.x - i, h.y - i, c);
   }
+}
+
+// P22：击杀成功的确信画面 —— 击杀帧沿敌人身体画一道白/琥珀竖闪（“剑锋命中”的强反馈）
+function drawKillLine(buf, pos, c) {
+  const x = pos * 7 + 2;                       // 大致对准人形身体中带
+  for (let y = 80; y <= FOOT - 2; y++) {
+    setPx(buf, x, y, c);
+    setPx(buf, x + 1, y, c);
+  }
+  setPx(buf, x, 79, c); setPx(buf, x + 1, 79, c); setPx(buf, x, 129, c); setPx(buf, x + 1, 129, c);
 }
 // P10：x 不再需要 PX() 拟合——精灵自带 (pos-xoff)*7 的原机口径；
 // FOOT=128 = 人形带终止行 row1=$80（实测 pose1/5/… 头 [.., $50, $80]）。
@@ -959,8 +971,9 @@ function render(world, buf) {
   const sheet = spriteSheet();
   const fx = world.fx || {};
   // P19：先画死亡残影（DEAD1→DEAD2），再画活体；同侧仍是被击杀标记时不再重复画一次。
-  if (fx.deathR) drawDeathGhost(buf, sheet, fx.deathR, APOSE.R_DEAD1, APOSE.R_DEAD2);
-  if (fx.deathL) drawDeathGhost(buf, sheet, fx.deathL, APOSE.L_DEAD1, APOSE.L_DEAD2);
+  // P22：倒地残影分两层 —— 前 3 tick 盖在活体/新敌之上（“倒地身+命中线”确信可见），之后垫底淡出
+  if (fx.deathR && fx.deathR.age >= 3) drawDeathGhost(buf, sheet, fx.deathR, APOSE.R_DEAD1, APOSE.R_DEAD2);
+  if (fx.deathL && fx.deathL.age >= 3) drawDeathGhost(buf, sheet, fx.deathL, APOSE.L_DEAD1, APOSE.L_DEAD2);
   // P19b：新派敌人可能暂时继承上一具尸体的 DEAD 姿态（$1854 双开分支不写 pose）；
   // 只要它已是活体（bit7 且 !bit6），渲染层用起手姿态顶替，避免“尸体站起来”。
   let rPose = z.$08DE, lPose = z.$09D1;
@@ -972,6 +985,13 @@ function render(world, buf) {
     drawPose(buf, sheet, lPose, z.$08D1, (z.$09CD & 0x40) ? GREEN_DIM : GREEN_ON);  // 左人形
   if (z.$09CE & 0x80) drawPose(buf, sheet, z.$09D2, z.$08D2, GREEN_ON);                                 // 右低位生物
   if (z.$09CF & 0x80) drawPose(buf, sheet, z.$09D3, z.$08D3, GREEN_ON);                                 // 左低位生物
+  // P22：击杀帧的倒地残影盖在活体之上（新敌同刻占位也不遮盖“中剑”画面）
+  if (fx.deathR && fx.deathR.age < 3) drawDeathGhost(buf, sheet, fx.deathR, APOSE.R_DEAD1, APOSE.R_DEAD2);
+  if (fx.deathL && fx.deathL.age < 3) drawDeathGhost(buf, sheet, fx.deathL, APOSE.L_DEAD1, APOSE.L_DEAD2);
+  if (fx.deathR && fx.deathR.age === 0) drawKillLine(buf, fx.deathR.pos, WHITE);
+  else if (fx.deathR && fx.deathR.age === 1) drawKillLine(buf, fx.deathR.pos, AMBER);
+  if (fx.deathL && fx.deathL.age === 0) drawKillLine(buf, fx.deathL.pos, WHITE);
+  else if (fx.deathL && fx.deathL.age === 1) drawKillLine(buf, fx.deathL.pos, AMBER);
   // P19：命中帧保留玩家刺姿 2 tick；之后才回到模拟里的 $E8（击杀后是 HIGH_R/L）。
   const struck = z.$E8 === POSE.STRUCK;
   let playerPose = z.$E8, playerColor = struck ? WHITE : GREEN_ON;

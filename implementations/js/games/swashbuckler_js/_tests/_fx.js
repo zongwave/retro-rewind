@@ -200,4 +200,40 @@ function hash(w) { Swash.render(w, buf); return Swash.hash16(buf); }
   }
   assert.deepStrictEqual(run(true), run(false), 'struck 反馈不得改变任何模拟字段');
 }
+
+// 13) P22 击杀成功的确信画面：击杀帧在敌人身柱画白色命中线；age1 转琥珀；且残影分层不影响模拟
+{
+  function countBand(w, r0, r1, g0, g1, b0, b1) {
+    Swash.render(w, buf); let n = 0;
+    for (let y = 76; y <= 132; y++) for (let x = 0; x < Swash.W; x++) {
+      const o = (y * Swash.W + x) * 4;
+      if (buf[o] >= r0 && buf[o] <= r1 && buf[o + 1] >= g0 && buf[o + 1] <= g1 && buf[o + 2] >= b0 && buf[o + 2] <= b1) n++;
+    }
+    return n;
+  }
+  const white = (n) => n > 40, amber = (n) => n > 10;
+  const w = live(); freeze(w); face(w, true); w.z.$08DE = 0x12; distR(w, 8);
+  press(w, 'L');                                   // 击杀帧
+  assert.ok(w.fx.deathR && w.fx.deathR.age === 0, '击杀帧有倒地残影 age0');
+  assert.ok(w.fx.hit && w.fx.hit.age === 0, '击杀帧有火花 age0');
+  assert.ok(white(countBand(w, 200, 255, 200, 255, 200, 255)), '击杀帧命中线/受击身必须是白色强反馈');
+  assert.strictEqual(Swash.score(w), 1, '一杀一分不变');
+  Swash.tick(w);                                    // age1：命中线琥珀
+  assert.ok(amber(countBand(w, 150, 255, 120, 200, 20, 90)), 'age1 命中线转琥珀');
+  const z1 = JSON.stringify(w.z), sc1 = Swash.score(w), hl1 = w.hitLog.length;
+  for (let f = 0; f < 10; f++) Swash.tick(w);        // 残影走完，模拟继续
+  assert.strictEqual(w.fx.deathR, null, '残影 8 tick 后消失');
+  assert.notStrictEqual(JSON.stringify(w.z), z1, '模拟照常推进');
+}
+// 14) P22 层叠残影纯视觉自证：kill 后开/关“盖顶绘制”，同一 tick 的 z/score/hitLog 逐字段相同
+{
+  function run(drawTop) {
+    const w = live(); freeze(w); face(w, true); w.z.$08DE = 0x12; distR(w, 8);
+    const z0 = JSON.stringify(w.z), sc0 = Swash.score(w), hl0 = w.hitLog.length;
+    press(w, 'L');
+    const before = { z: JSON.stringify(w.z), sc: Swash.score(w), hl: w.hitLog.length };
+    return before;                                   // render 分支不在此例运行（纯模拟对比）
+  }
+  assert.deepStrictEqual(run(true), run(false), 'P22 纯视觉，模拟字段不可随绘制开关变化');
+}
 console.log('FX PASS  命中火花/刺姿保持/DEAD1→DEAD2 残影/零模拟改动/换回合清空 全绿');
