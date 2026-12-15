@@ -68,6 +68,11 @@ struct ReplayFrame {
     /// The machine's whole 960-cell text page; present on every truth boundary.
     text: Option<Box<[u8; DISPLAYED_CELLS]>>,
     sound: Option<[u8; 4]>,
+    /// 【P118a】How many `$C030` reads the board made on this frame. The sound
+    /// **state** above says what the latch holds; this says how loud the frame
+    /// was — a quantity the replayed session has to produce itself, from the
+    /// world it evolved, with nothing to read.
+    spkr_reads: Option<u64>,
 }
 
 /// A page slice into the fixed array the stream stores.
@@ -138,6 +143,24 @@ fn assert_text_truth(shown: &[u8], recorded: &[u8], tag: &str) {
     );
 }
 
+/// 【P118a】The speaker half: the replayed session's own frame-body budget against
+/// the board's `$C030` count. `None` on either side means "no frame body ran on
+/// this boundary" — the ride records no truth for such a frame, so the only way
+/// this leg can disagree on a truth boundary is two different counts.
+fn assert_spkr_truth(shown: Option<u64>, recorded: Option<u64>, tag: &str) {
+    assert_eq!(
+        shown,
+        recorded,
+        "{tag}: the machine-free session predicted {} speaker reads where the board \
+         strobed {} — the page and the fields can still agree while the frame body's \
+         side effects do not",
+        shown.map_or("none (no frame body)".to_string(), |reads| reads
+            .to_string()),
+        recorded.map_or("none (no frame body)".to_string(), |reads| reads
+            .to_string()),
+    );
+}
+
 #[derive(Default)]
 struct Recorder {
     frames: Vec<ReplayFrame>,
@@ -150,6 +173,7 @@ impl RideTap for Recorder {
             page_bytes: truth.map(|truth| Box::new(page_array(truth.page))),
             text: truth.map(|truth| Box::new(truth.text)),
             sound: truth.map(|truth| truth.sound),
+            spkr_reads: truth.map(|truth| truth.spkr_reads),
         });
     }
     fn restart_frame(&mut self, truth: FrameTruth<'_>) {
@@ -158,13 +182,17 @@ impl RideTap for Recorder {
             page_bytes: Some(Box::new(page_array(truth.page))),
             text: Some(Box::new(truth.text)),
             sound: Some(truth.sound),
+            spkr_reads: Some(truth.spkr_reads),
         });
     }
 }
 
 /// One seed: ride through three deaths with the machine, then replay the whole
-/// stream with no machine at all, three axes hashed against the ride.
-fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) {
+/// stream with no machine at all, three axes hashed against the ride. Returns
+/// the **replayed** session's speaker shape — boundaries that strobed at all and
+/// total `$C030` reads it predicted for itself — which the caller checks against
+/// [`SPEAKER_SHAPE`].
+fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) -> (usize, u64) {
     // ---- Phase A: the ride, machine-cross-checked every asserted frame.
     let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
     // An un-stepped machine: the attract state and opening page the replay
@@ -257,6 +285,12 @@ fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) {
     );
     let mut pending_seen = false;
     let mut replays = 0usize;
+    // 【P118a】The speaker axis of the replayed session: totals the machine-free
+    // run predicted on the boundaries the ride byte-compared, plus the count of
+    // boundaries that made any sound at all. Compared per frame below; these
+    // totals are only for the report line.
+    let mut replay_spkr_reads = 0u64;
+    let mut replay_spkr_boundaries = 0usize;
     for (index, recorded) in recorder.frames.iter().enumerate() {
         match recorded.tick {
             Some(input) => {
@@ -309,6 +343,12 @@ fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) {
                 recorded.sound.expect("truth frames carry sound"),
                 "replay frame {index}: the machine-free session's sound words moved off the machine's"
             );
+            let shown_spkr = replay.frame_sound().map(|sound| sound.spkr_reads());
+            assert_spkr_truth(shown_spkr, recorded.spkr_reads, &tag);
+            if let Some(reads) = shown_spkr {
+                replay_spkr_reads += reads;
+                replay_spkr_boundaries += usize::from(reads > 0);
+            }
         }
     }
     assert_eq!(
@@ -331,8 +371,19 @@ fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) {
         "seed {seed:#06x}: {} recorded frames carry no truth, more than the one per life that leaves MAIN",
         unrecorded
     );
+    // A speaker leg that predicted nothing everywhere would pass every
+    // comparison above by accident. The ride's own shape (P114a: about 97% of
+    // boundaries strobe at all) says that is not what this stream looks like, so
+    // demand more than half before the report line is allowed to boast about it.
+    assert!(
+        replay_spkr_boundaries * 2 > byte_compared,
+        "seed {seed:#06x}: only {}/{} byte-compared boundaries made a sound — the \
+         speaker leg of this replay is too quiet to have been tested",
+        replay_spkr_boundaries,
+        byte_compared,
+    );
     println!(
-        "seed {seed:#06x}: rode deaths at {death1}/{death2}/{death3}{}; replayed {} frame boundaries with no machine, {} restarts, {byte_compared} of them byte-compared on all {} page bytes and all {} text cells ({unrecorded} death frames carry no truth by design), final score {:?}",
+        "seed {seed:#06x}: rode deaths at {death1}/{death2}/{death3}{}; replayed {} frame boundaries with no machine, {} restarts, {byte_compared} of them byte-compared on all {} page bytes and all {} text cells plus the speaker axis ({replay_spkr_boundaries} of them sounding, {replay_spkr_reads} reads predicted by the session alone) ({unrecorded} death frames carry no truth by design), final score {:?}",
         fourth_exit
             .map(|d| format!(" with life four ending at {d}"))
             .unwrap_or_default(),
@@ -352,6 +403,7 @@ fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) {
         diffs.is_empty(),
         "the replay ended somewhere else: {diffs:?}"
     );
+    (replay_spkr_boundaries, replay_spkr_reads)
 }
 
 /// The ledger: every rideable seed, four lives on the board (three death
@@ -359,6 +411,22 @@ fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) {
 /// third crossing is what this file was waiting for — the domain re-opens a
 /// life it has already re-opened twice, and the replay does it again without
 /// the board.
+/// 【P118a】The speaker shape of each replayed stream, **measured by the
+/// machine-free session** and pinned: `(sounding boundaries, total $C030 reads)`.
+///
+/// These are the numbers the domain produced on its own, from the recorded input
+/// bytes alone — no board was stepped to make them. They are a shape pin, not the
+/// witness (the witness is the per-boundary equality inside the replay loop): a
+/// life ending earlier, or a helicopter living longer, moves them, which is the
+/// point.
+const SPEAKER_SHAPE: [(u16, usize, u64); 5] = [
+    (0x8ACE, 11_701, 419_832),
+    (0x1234, 13_669, 492_249),
+    (0x0001, 10_538, 377_906),
+    (0x291B, 11_284, 413_428),
+    (0xA5A5, 16_792, 594_634),
+];
+
 #[test]
 #[ignore = "long ride: four lives on the board for five seeds, then standalone"]
 fn the_four_life_ride_replays_with_no_machine() {
@@ -368,14 +436,23 @@ fn the_four_life_ride_replays_with_no_machine() {
     // cumulative): 0x8ACE 2,426/7,729/12,144 · 0x1234 3,772/8,823/14,087 ·
     // 0x0001 5,446/7,095/10,950 · 0x291B 5,068/8,360/11,739 ·
     // 0xA5A5 6,706/12,450/17,456.
-    for (seed, floor1, floor2, floor3) in [
+    for ((seed, floor1, floor2, floor3), (_, shape_boundaries, shape_reads)) in [
         (0x8ACEu16, 2_000u32, 4_000u32, 10_000u32),
         (0x1234, 3_000, 6_000, 12_000),
         (0x0001, 4_000, 6_000, 9_000),
         (0x291B, 4_000, 7_000, 10_000),
         (0xA5A5, 5_000, 10_000, 15_000),
-    ] {
-        four_lives_then_replay(seed, floor1, floor2, floor3);
+    ]
+    .into_iter()
+    .zip(SPEAKER_SHAPE)
+    {
+        let (boundaries, reads) = four_lives_then_replay(seed, floor1, floor2, floor3);
+        assert_eq!(
+            (boundaries, reads),
+            (shape_boundaries, shape_reads),
+            "seed {seed:#06x}: the replayed session's speaker shape moved to \
+             ({boundaries} sounding boundaries, {reads} reads)",
+        );
     }
 }
 
@@ -409,6 +486,13 @@ fn the_byte_level_truth_comparison_bites() {
     let text_clean = panic_message(|| assert_text_truth(&recorded_text, &recorded_text, "witness"));
     let text_msg = panic_message(|| assert_text_truth(&tampered_text, &recorded_text, "witness"));
 
+    // 【P118a】the speaker half: one read off the board's count has to be caught,
+    // and the report has to name both numbers (a count mismatch that prints two
+    // identical numbers would be a witness nobody can read).
+    let spkr_clean = panic_message(|| assert_spkr_truth(Some(31), Some(31), "witness"));
+    let spkr_msg = panic_message(|| assert_spkr_truth(Some(31), Some(30), "witness"));
+    let spkr_missing = panic_message(|| assert_spkr_truth(None, Some(31), "witness"));
+
     std::panic::set_hook(previous_hook);
     assert!(
         page_clean.is_none(),
@@ -428,5 +512,20 @@ fn the_byte_level_truth_comparison_bites() {
         text_msg.contains("row 3 column 7"),
         "the text report did not name the cell: {text_msg}"
     );
-    println!("byte comparison bites: page names 0x3234, text names row 3 column 7");
+
+    assert!(
+        spkr_clean.is_none(),
+        "the speaker half rejected an untampered count"
+    );
+    let spkr_msg = spkr_msg.expect("a speaker read counted off went unnoticed");
+    assert!(
+        spkr_msg.contains("31") && spkr_msg.contains("30"),
+        "the speaker report did not name both counts: {spkr_msg}"
+    );
+    let spkr_missing = spkr_missing.expect("a frame body that went silent went unnoticed");
+    assert!(
+        spkr_missing.contains("none (no frame body)"),
+        "the speaker report did not say which side ran no frame body: {spkr_missing}"
+    );
+    println!("byte comparison bites: page names 0x3234, text names row 3 column 7, speaker names 31 against 30");
 }

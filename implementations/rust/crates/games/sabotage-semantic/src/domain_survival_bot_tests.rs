@@ -1557,8 +1557,16 @@ fn cross_a_restart(seed: u16, min_death: u32) -> (u32, usize) {
 pub(crate) struct FrameTruth<'a> {
     pub(crate) page: &'a [u8],
     pub(crate) text: [u8; sabotage_domain::title::DISPLAYED_CELLS],
-    /// `[effect, step, mute gate, rotor word]`.
+    /// `[effect, step, mute gate, rotor word]` — the sound *state* the machine
+    /// holds at the boundary.
     pub(crate) sound: [u8; 4],
+    /// 【P118a】How many times the board strobed `$C030` between the two frame
+    /// boundaries this frame body sits on — the sound *read* axis, which is a
+    /// different quantity from the four state bytes above. Present exactly where a
+    /// frame body ran: an ordinary `MAIN` frame, or a **whole** restart frame,
+    /// whose non-frame-body half [`cross_the_boundary`] measures silent, so the
+    /// count is that frame's end-to-end total rather than a slice of it.
+    pub(crate) spkr_reads: u64,
 }
 
 /// The machine's sound-bearing snapshot fields, in the replay's byte order.
@@ -1670,10 +1678,21 @@ pub(crate) fn cross_the_boundary(
     // Parked passes: the key loop writes nothing — the page stands and the
     // death frame's printout hangs on both sides.
     for park in 1..=PARKED {
+        let parked_spkr_before = m.bus.spkr;
         assert_eq!(
             m.run_frame(400_000),
             KEYLOOP,
             "seed {seed:#06x}: park {park} left the key loop"
+        );
+        // 【P118a】The other side of the `Option` boundary this batch draws: a
+        // parked pass has **no frame body**, so the claim to check is that the
+        // board is silent there — which is what licenses a replay to expect no
+        // speaker prediction on such a frame at all.
+        assert_eq!(
+            m.bus.spkr - parked_spkr_before,
+            0,
+            "seed {seed:#06x}: park {park} strobed the speaker from the key loop, \
+             which has no frame body to answer for it"
         );
         assert_eq!(
             game.page().page(),
@@ -1692,6 +1711,7 @@ pub(crate) fn cross_the_boundary(
     // The steer key, then the restart frame. The registers at `$40DD` are read
     // from the machine and handed to the domain, not assumed.
     m.key_down(b'Y');
+    let spkr_before = m.bus.spkr;
     m.run_until(|pc| pc == LATE_ENTRY, 200_000)
         .unwrap_or_else(|_| {
             panic!("seed {seed:#06x}: the restart path never reached the late-entry header")
@@ -1700,6 +1720,17 @@ pub(crate) fn cross_the_boundary(
         x: m.cpu.x,
         a: m.cpu.a,
     };
+    // 【P118a】Everything before the late-entry header — the `$4044` key loop,
+    // `init_game`, the reload tail — is **not** a frame body, so the domain
+    // predicts no speaker reads for any of it. That only licenses charging the
+    // whole restart frame to one frame-body prediction if that half is silent, so
+    // it is measured rather than assumed (both seeds this ride crosses read zero).
+    let tail_reads = m.bus.spkr - spkr_before;
+    assert_eq!(
+        tail_reads,
+        0,
+        "seed {seed:#06x}: the restart path strobed the speaker {tail_reads} times before          the frame body, so this boundary is not the frame body's alone"
+    );
     let pc = m.run_frame(400_000);
     m.key_up();
     assert_eq!(
@@ -1724,6 +1755,18 @@ pub(crate) fn cross_the_boundary(
         RestartOutcome::Restarted,
         "seed {seed:#06x}: the domain did not restart with the board"
     );
+    let spkr_delta = m.bus.spkr - spkr_before;
+    let predicted = game
+        .frame_sound()
+        .expect("a passing restart_frame ran the frame body without the frame head")
+        .spkr_reads();
+    assert_eq!(
+        spkr_delta, predicted,
+        "seed {seed:#06x} frame {frame}: the restart frame strobed the speaker \
+         {spkr_delta} times while the domain predicted {predicted}",
+    );
+    state.spkr_boundaries += u64::from(spkr_delta > 0);
+    state.spkr_reads += spkr_delta;
     frame += 1;
     assert_eq!(
         game.page().page(),
@@ -1746,6 +1789,7 @@ pub(crate) fn cross_the_boundary(
         page: &truth_page,
         text: displayed_of(m),
         sound: sound_of(&m.domain_snapshot()),
+        spkr_reads: spkr_delta,
     });
     frame
 }
@@ -1915,6 +1959,12 @@ pub(crate) struct RideState {
     pub(crate) previous_page: Vec<u8>,
     recent: std::collections::VecDeque<(Vec<u8>, Vec<u8>)>,
     pub(crate) touched: usize,
+    /// 【P118a】Boundaries where the board strobed `$C030` at all, and the total
+    /// number of reads, both closed against the frame body's own budget every
+    /// frame inside [`bot_ride_frame`]. A census, not a witness: the per-frame
+    /// equality is the witness, these numbers tell a reader how loud the ride was.
+    pub(crate) spkr_boundaries: u64,
+    pub(crate) spkr_reads: u64,
 }
 
 impl RideState {
@@ -1925,6 +1975,8 @@ impl RideState {
             previous_page: page_of(m),
             recent: std::collections::VecDeque::new(),
             touched: 0,
+            spkr_boundaries: 0,
+            spkr_reads: 0,
         }
     }
 }
@@ -1962,12 +2014,35 @@ pub(crate) fn bot_ride_frame(
     let input = latch.input();
     game.tick(input);
     latch.advance();
+    let spkr_before = m.bus.spkr;
     let pc = m.run_frame(400_000);
     m.key_up();
     if pc != MAIN {
         tap.bot_frame(input, None);
         return Some(pc);
     }
+    // 【P118a】The speaker axis, now **inside** the ride contract. P114a closed
+    // this equality on one ride (`the_board_ride_holds_through_the_whole_game`);
+    // everything riding through this body — the seed families, the rides that
+    // cross a death and a restart, and the stream the machine-free replay
+    // records — was riding without it. The frame body has three strobe sources
+    // (`$4138` call A, the `$6360` rotor delay inside the `$628A` flier pass,
+    // `$4280` call B); `Game::frame_sound` is the domain's own budget for all
+    // three, so a frame that left `MAIN` is excluded above, before this line.
+    let spkr_delta = m.bus.spkr - spkr_before;
+    let predicted = game
+        .frame_sound()
+        .expect("Game::tick ran a frame body, so the frame has a speaker axis")
+        .spkr_reads();
+    assert_eq!(
+        spkr_delta,
+        predicted,
+        "frame {frame}: the board strobed the speaker {spkr_delta} times inside `MAIN` \
+         while the frame body predicted {predicted} ({:?})",
+        game.frame_sound(),
+    );
+    state.spkr_boundaries += u64::from(spkr_delta > 0);
+    state.spkr_reads += spkr_delta;
     let page = page_of(m);
     state.touched += state
         .previous_page
@@ -1994,6 +2069,7 @@ pub(crate) fn bot_ride_frame(
             page: &page,
             text: displayed_of(m),
             sound: sound_of(&m.domain_snapshot()),
+            spkr_reads: spkr_delta,
         }),
     );
     state.previous_page = page;
