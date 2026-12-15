@@ -155,6 +155,14 @@ const UNFED_WRITES: [(&str, usize); 3] = [(BAND_PLAY1, 64), (BAND_ADVL4, 60), (B
 const UNFED_BY_NONZERO_READ: [(&str, usize); 3] =
     [(BAND_PLAY1, 757), (BAND_ADVL4, 211), (BAND_FUZZ_LONG, 261)];
 
+/// The **third** reading, per band: a write after which no kernel entry touches that
+/// slot again — the sentence the forensic line used for `meta.unfedWrites` in P5b99 ①.
+/// Pinned because it is *not* that counter: 8/4/8 against 64/60/46. A bare triple with
+/// no definition attached cannot tell these two apart, which is the whole reason each
+/// of the three readings now carries its own name and its own pin.
+const NO_LATER_KERNEL_CALL: [(&str, usize); 3] =
+    [(BAND_PLAY1, 8), (BAND_ADVL4, 4), (BAND_FUZZ_LONG, 8)];
+
 /// One `(marker, slot, peak)` row: the marker keeps a const array readable where a
 /// nested tuple type would not.
 type SlotPeak = (&'static str, u8, usize);
@@ -415,6 +423,45 @@ fn writes_that_never_reach_a_kernel_are_a_band_reading_with_a_named_rival() {
             rival > expected,
             "{band}: the two definitions cannot coincide while early-returning \
              kernel rows still read their cell"
+        );
+    }
+}
+
+/// The prose reading of "unfed" — no later kernel entry on the same slot — measured as
+/// its own quantity. It is strictly smaller than both pinned readings on every band,
+/// so nobody can quote 8/4/8 as `unfedWrites` or quote 64/60/46 for that sentence. The
+/// frame口径 is also shown not to matter here, so it cannot be blamed later.
+#[test]
+fn no_later_kernel_entry_is_a_third_reading_not_a_renaming_of_unfed() {
+    for (band, expected) in NO_LATER_KERNEL_CALL {
+        let channel = band_of(band);
+        let by_frame = channel.writes_with_no_later_kernel_call(|row| row.frame);
+        assert_eq!(
+            by_frame, expected,
+            "{band}: writes with no later kernel entry on their slot"
+        );
+        let by_kernel_frame = channel.writes_with_no_later_kernel_call(|row| row.kernel_frame);
+        assert_eq!(
+            by_kernel_frame, by_frame,
+            "{band}: this reading changed with the frame口径, so the count is not \
+             the quantity it claims to be"
+        );
+        let named = UNFED_WRITES
+            .iter()
+            .find(|(name, _)| *name == band)
+            .map(|(_, count)| *count)
+            .unwrap();
+        assert!(
+            by_frame < named,
+            "{band}: a slot is entered again long after almost every write, so this \
+             reading must stay below 'no kernel row names it'"
+        );
+        let unfed_producer = usize::try_from(channel.meta.counts["unfedWrites"]).unwrap();
+        assert_ne!(
+            by_frame, unfed_producer,
+            "{band}: the prose reading now equals the producer counter, which is the \
+             one thing P5b99 ① asserted about it — if they ever agree by coincidence, \
+             that has to be a deliberate re-reading, not an accident"
         );
     }
 }

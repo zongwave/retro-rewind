@@ -212,6 +212,38 @@ impl RpChannel {
             .count()
     }
 
+    /// A **third** reading of "unfed" — the one the forensic line *described in prose*
+    /// when it answered my P5c46 report (P5b99 ①: "after this write, no kernel entry
+    /// touches the same slot again"). ★ Measured, that sentence does **not** describe
+    /// `meta.unfedWrites`: it is an order of magnitude smaller, because a slot keeps
+    /// being entered long after any individual write to it, so almost every write has
+    /// *some* later entry on its slot. Pinned as its own number precisely so the prose
+    /// reading cannot be substituted for [`RpChannel::unfed_writes`] or for the
+    /// producer's counter — three named readings, three separate pins, no bare numbers.
+    ///
+    /// `later_frame` selects the clock to compare on; the test proves the choice is
+    /// not load-bearing here ([`KernelRow::frame`] and
+    /// [`KernelRow::kernel_frame`](KernelRow::kernel_frame) give the same count on all
+    /// three bands), so a reader may not blame a count on the frame口径.
+    #[must_use]
+    pub fn writes_with_no_later_kernel_call(
+        &self,
+        later_frame: impl Fn(&KernelRow) -> u64,
+    ) -> usize {
+        let mut latest: BTreeMap<u8, u64> = BTreeMap::new();
+        for row in &self.kernels {
+            let frame = later_frame(row);
+            let seen = latest.entry(row.slot).or_insert(0);
+            if frame > *seen {
+                *seen = frame;
+            }
+        }
+        self.writes
+            .iter()
+            .filter(|row| latest.get(&row.slot).is_none_or(|&peak| peak <= row.frame))
+            .count()
+    }
+
     /// ★ Peak reuse per slot under the **shared** definition: the largest number of
     /// kernel entries that name the *same* write as their source, bucketed by the
     /// slot those entries read. Not "the longest run of consecutive kernel rows
