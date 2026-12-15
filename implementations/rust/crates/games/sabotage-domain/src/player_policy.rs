@@ -1,0 +1,652 @@
+//! The player's own reading of a frame boundary, and the aiming laws built on it.
+//!
+//! P161a. Before this module the "player" of a domain ride existed only inside
+//! `sabotage-semantic`'s test harness: the helpers that turn a boundary into a gun angle
+//! were plain `fn`s in `domain_paddle_band_tests.rs`, so a front end that wanted to *play*
+//! the domain had nothing to call. What moves here is the **law** — what a hand is allowed
+//! to read ([`BoundarySight`]), how a reading becomes a crosshair ([`crosshair_led_for`]),
+//! and the three aiming laws that have actually been ridden against the machine.
+//!
+//! What this module deliberately is **not**:
+//! * not the machine. The barrel's own steering, the paddle polling and the shell's
+//!   integrator stay in [`crate::rules`], [`crate::input`] and [`crate::updates`]; a policy
+//!   only *asks* for an angle, and the domain still decides whether the barrel gets there.
+//! * not ballistics. [`LEAD_PIXELS_PER_FLIGHT_FRAME`] is the policy's own guess at how far
+//!   a shell travels in a frame, calibrated against a measured 21-frame flight. The
+//!   machine's integrator is [`crate::SHELL_DELTA_TABLE`], read here through
+//!   [`flight_vector`], and it keeps owning the actual shell.
+//! * not the trigger. When the hand *presses* (the gun-under-paddle-control test and the
+//!   in-flight-shell census) is measured behaviour that P150a pinned in the harness; it has
+//!   no domain home yet, so nothing here pretends to know it.
+//!
+//! Every number in this file is either a playfield integer named for what it measures or a
+//! lookup of a table the domain already owns, so the crate's no-bare-address ratchet (see
+//! `hex_budget_tests`) reads zero sites here.
+
+use crate::score::Fixed8x8;
+use crate::screen::HIRES_ROWS;
+use crate::updates::{
+    SHELL_DELTA_TABLE, SHELL_MUZZLE_ANGLE_TABLE, SHELL_MUZZLE_X_TABLE, SHELL_MUZZLE_Y_TABLE,
+};
+
+/// The lowest gun angle a paddle can put the barrel on. `$42EA`'s tracking writers never
+/// leave `4..=52` (the contract [`crate::updates`] asserts), and below `4` the muzzle index
+/// table has no usable entry — entries 0 to 2 are zero in the boot image.
+pub const GUN_ANGLE_MIN: u8 = 4;
+
+/// The highest gun angle a paddle can put the barrel on; see [`GUN_ANGLE_MIN`]. The angle
+/// `explode_gun` parks the destroyed gun at is `0`, outside this range on purpose.
+pub const GUN_ANGLE_MAX: u8 = 52;
+
+/// The gun angles this policy is allowed to ask for: the sweep from [`GUN_ANGLE_MIN`] to
+/// [`GUN_ANGLE_MAX`], 49 of them.
+pub fn aimable_angles() -> std::ops::RangeInclusive<u8> {
+    GUN_ANGLE_MIN..=GUN_ANGLE_MAX
+}
+
+/// Bytes per entry of [`SHELL_DELTA_TABLE`]: one 8.8 `dy` pair then one 8.8 `dx` pair.
+const SHELL_VECTOR_BYTES: usize = 4;
+/// Offences into one [`SHELL_VECTOR_BYTES`]-sized entry, in the order the table stores them
+/// (`[dy_lo, dy_hi, dx_lo, dx_hi]`).
+const DELTA_DY_LO: usize = 0;
+const DELTA_DY_HI: usize = 1;
+const DELTA_DX_LO: usize = 2;
+const DELTA_DX_HI: usize = 3;
+
+/// Pixels one playfield column owns horizontally: the divisor in
+/// [`crate::x_pixel_to_column`], so column `c` owns pixels `7(c-1) ..= 7(c-1)+6`.
+pub const PIXELS_PER_COLUMN: u16 = 7;
+
+/// Where inside a column's window the policy points: the window is
+/// `0..PIXELS_PER_COLUMN`, so this is its middle. A hand aiming at a falling thing can only
+/// ever ask for a pixel, and the middle is the honest ask for a whole column.
+pub const COLUMN_AIM_OFFSET: u16 = 3;
+
+/// The policy's own ballistics estimate: how many pixels of muzzle-to-target distance it
+/// charges to one frame of shell flight. Calibrated against the 21-frame flight P150a
+/// measured, and used by nothing except a lead estimate — the machine integrates a shell
+/// from [`crate::SHELL_DELTA_TABLE`] and never consults this.
+pub const LEAD_PIXELS_PER_FLIGHT_FRAME: i32 = 8;
+
+/// The most lead the policy will ask for. Past roughly one shell's own life the estimate is
+/// noise, so the policy stops extrapolating rather than aiming at where a thing was four
+/// screens ago.
+pub const LEAD_MAX_FLIGHT_FRAMES: i32 = 40;
+
+/// A place on the playfield, in the two integers the machine itself uses: a pixel along the
+/// row and a HIRES row. [`muzzle_at`] produces one, [`column_centre_pixel`] supplies the
+/// pixel for a column, and the row bound is [`HIRES_ROWS`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScreenPoint {
+    /// Pixel along the row, `0..SCREEN_X_PIXELS`.
+    pub pixel: u16,
+    /// HIRES row, `0..HIRES_ROWS`, growing downward.
+    pub row: u16,
+}
+
+/// The muzzle a shell wakes on for a gun angle: the entry [`crate::fire_shell_step`] reads
+/// out of [`SHELL_MUZZLE_ANGLE_TABLE`] into [`SHELL_MUZZLE_X_TABLE`]/[`SHELL_MUZZLE_Y_TABLE`].
+/// Both table bytes are plain pixel/row integers, so the pair really is a place on the
+/// playfield, which is why a policy is allowed to reason about it.
+///
+/// `None` outside [`aimable_angles()`]: `explode_gun` parks the angle at `0` for the 99-frame
+/// destroyed-gun countdown, where there is no muzzle to aim from.
+pub fn muzzle_at(angle: u8) -> Option<ScreenPoint> {
+    if !aimable_angles().contains(&angle) {
+        return None;
+    }
+    let entry = usize::from(SHELL_MUZZLE_ANGLE_TABLE[usize::from(angle)]);
+    let pixel = u16::from(*SHELL_MUZZLE_X_TABLE.get(entry)?);
+    let row = u16::from(*SHELL_MUZZLE_Y_TABLE.get(entry)?);
+    Some(ScreenPoint { pixel, row })
+}
+
+/// One gun angle's shell velocity as the machine stores it: the 8.8 fixed-point pair
+/// [`crate::fire_shell_step`] latches into a fresh shell record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FlightVector {
+    /// Screen-x per step; positive is rightward.
+    pub dx: Fixed8x8,
+    /// Height gained per step, in the table's own sense (see [`FlightVector::screen_dy`]).
+    pub dy: Fixed8x8,
+}
+
+impl FlightVector {
+    /// The same `dy` in **screen** coordinates (y grows downward).
+    /// [`crate::update_shells`] adds `dx` and *subtracts* `dy`, so the table's `dy` is
+    /// height gained: negating it is the row delta a shell actually makes.
+    pub const fn screen_dy(self) -> i16 {
+        self.dy.as_i16().wrapping_neg()
+    }
+
+    /// The squared length of the vector in 8.8 units, i.e. `|v|² × 256`. The fan is a circle
+    /// to within a byte, which is what lets [`angle_aimed_at`] rank directions by a dot
+    /// product instead of needing a trigonometry function.
+    pub fn squared_length(self) -> i64 {
+        let dx = i64::from(i32::from(self.dx.as_i16()));
+        let dy = i64::from(i32::from(self.dy.as_i16()));
+        dx * dx + dy * dy
+    }
+}
+
+/// The fan entry [`crate::fire_shell_step`] latches for a gun angle, or `None` for an angle
+/// outside [`aimable_angles()`].
+pub fn flight_vector(angle: u8) -> Option<FlightVector> {
+    if !aimable_angles().contains(&angle) {
+        return None;
+    }
+    let entry = usize::from(angle) * SHELL_VECTOR_BYTES;
+    let pair = |lo: usize, hi: usize| -> Option<Fixed8x8> {
+        Some(Fixed8x8::new(
+            *SHELL_DELTA_TABLE.get(hi)?,
+            *SHELL_DELTA_TABLE.get(lo)?,
+        ))
+    };
+    Some(FlightVector {
+        dx: pair(entry + DELTA_DX_LO, entry + DELTA_DX_HI)?,
+        dy: pair(entry + DELTA_DY_LO, entry + DELTA_DY_HI)?,
+    })
+}
+
+/// The pixel a shot at something standing in `column` should pass through:
+/// [`crate::x_pixel_to_column`] is `pixel / 7 + 1`, so the column's window is
+/// `PIXELS_PER_COLUMN` wide and [`COLUMN_AIM_OFFSET`] is its middle.
+pub fn column_centre_pixel(column: u8) -> u16 {
+    u16::from(column.saturating_sub(1)) * PIXELS_PER_COLUMN + COLUMN_AIM_OFFSET
+}
+
+/// The angle whose fan vector points most directly at `at`, seen from `from`.
+///
+/// No trigonometry and no magic numbers: [`SHELL_DELTA_TABLE`] is a near-circular fan
+/// ([`FlightVector::squared_length`] is 256² to within a byte over the whole sweep), so
+/// maximising the dot product *is* maximising the cosine. The answer is a **direction test**,
+/// not a range test: an angle is a candidate only while its dot product is positive, so a
+/// target straight below the muzzle is never reachable (every fan vector points upward) while
+/// a target far off to the side can still be reachable even from a little below the muzzle
+/// line. `None` means "nothing in any direction the gun can fire".
+pub fn angle_aimed_at(from: ScreenPoint, at: ScreenPoint) -> Option<u8> {
+    let dx = i64::from(at.pixel) - i64::from(from.pixel);
+    let dy = i64::from(at.row) - i64::from(from.row);
+    let mut best: Option<(i64, u8)> = None;
+    for angle in aimable_angles() {
+        let Some(vector) = flight_vector(angle) else {
+            continue;
+        };
+        let dot = i64::from(vector.dx.as_i16()) * dx + i64::from(vector.screen_dy()) * dy;
+        if dot > 0 && best.is_none_or(|(ahead, _)| dot > ahead) {
+            best = Some((dot, angle));
+        }
+    }
+    best.map(|(_, angle)| angle)
+}
+
+/// One falling thing as the policy is allowed to see it: where it is, and how its row moved
+/// on the previous frame. The row change comes from the record's own previous-row mirror
+/// ([`crate::Para::old_y`], [`crate::Bomb::old_y`]), so a law can extrapolate a fall without
+/// ever hard-coding a fall speed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SightedObject {
+    /// The record's column, in the same column space as [`crate::x_pixel_to_column`].
+    pub column: u8,
+    /// The row the boundary showed.
+    pub row: u8,
+    /// The row change the record itself made last frame; negative is upward.
+    pub row_change: i8,
+}
+
+impl SightedObject {
+    /// Record the three boundary readings a law needs.
+    pub const fn new(column: u8, row: u8, row_change: i8) -> Self {
+        Self {
+            column,
+            row,
+            row_change,
+        }
+    }
+}
+
+/// Everything the policy may read at a frame boundary: where the barrel is and what is
+/// falling. No CPU register, no page byte, no memory read, and deliberately **no frame
+/// number** — a law that could see the frame counter could schedule a plan instead of
+/// reacting, and the rides that measured these laws were built to tell those apart.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BoundarySight<'a> {
+    /// The gun angle as the boundary left it.
+    pub gun_angle: u8,
+    /// Paratroopers that have actually left the aircraft (open chute or free fall); the
+    /// negative countdown slots are still inside the plane and cannot be shot at.
+    pub paratroopers: &'a [SightedObject],
+    /// Live aircraft.
+    pub aircraft: &'a [SightedObject],
+    /// Live bombs.
+    pub bombs: &'a [SightedObject],
+}
+
+/// The thing most likely to reach the gun: the lowest paratrooper, because P151a settled the
+/// death mechanism (the gun dies when a **walking saboteur** reaches its column, and a walker
+/// is what a landed paratrooper becomes). With nothing on the way down there is nothing that
+/// can reach the gun yet, so the answer becomes the lowest aircraft, which is where the next
+/// paratrooper comes from.
+///
+/// Ties go to the **later** record in the slice — the reading [`std::iter::Iterator::max_by_key`]
+/// gives, kept rather than re-derived so the domain and the rides that measured this law
+/// cannot drift apart on an ambiguity.
+pub fn nearest_threat(sight: &BoundarySight<'_>) -> Option<SightedObject> {
+    sight
+        .paratroopers
+        .iter()
+        .max_by_key(|object| object.row)
+        .or_else(|| sight.aircraft.iter().max_by_key(|object| object.row))
+        .copied()
+}
+
+/// How many flight frames the policy believes it has before a shell reaches `at`: the
+/// muzzle-to-target distance in [`LEAD_PIXELS_PER_FLIGHT_FRAME`] chunks, Manhattan rather
+/// than Euclidean because the policy is estimating, not integrating.
+///
+/// The harness this came from also clamped the result at `0`; the sum of two absolute values
+/// cannot be negative, so the lower bound was dead code and is not carried over.
+pub fn lead_flight_frames(from: ScreenPoint, at: ScreenPoint) -> i32 {
+    let travel = (i32::from(at.pixel) - i32::from(from.pixel)).abs();
+    let rise = (i32::from(at.row) - i32::from(from.row)).abs();
+    ((travel + rise) / LEAD_PIXELS_PER_FLIGHT_FRAME).min(LEAD_MAX_FLIGHT_FRAMES)
+}
+
+/// Where to point instead of where the object **is**: its column's centre pixel, at the row
+/// it should reach after [`lead_flight_frames`] frames at its own last row change. The row
+/// stays on the playfield ([`HIRES_ROWS`] minus one), which also means an object heading
+/// below the ground is aimed at as if it stopped at the bottom row.
+pub fn crosshair_led_for(muzzle: ScreenPoint, object: SightedObject) -> Option<ScreenPoint> {
+    let pixel = column_centre_pixel(object.column);
+    let frames = lead_flight_frames(
+        muzzle,
+        ScreenPoint {
+            pixel,
+            row: u16::from(object.row),
+        },
+    );
+    let last_row = i32::try_from(HIRES_ROWS - 1).unwrap_or(i32::from(u16::MAX));
+    let led = i32::from(object.row) + i32::from(object.row_change) * frames;
+    Some(ScreenPoint {
+        pixel,
+        row: u16::try_from(led.clamp(0, last_row)).unwrap_or(0),
+    })
+}
+
+/// [`crosshair_led_for`] followed by [`angle_aimed_at`]: the angle that points at where the
+/// object will be. `None` when the led crosshair is in no direction the gun can fire.
+pub fn angle_led_at(muzzle: ScreenPoint, object: SightedObject) -> Option<u8> {
+    angle_aimed_at(muzzle, crosshair_led_for(muzzle, object)?)
+}
+
+/// The law the rides ran before lead existed: point the barrel at the target itself.
+///
+/// Compared with [`lead_nearest_threat`] this is one variable apart — the same target
+/// chooser, a different crosshair — which is what lets a ride that changes the crosshair be
+/// read as a single-difference experiment rather than as a new player model.
+pub fn aim_at_nearest_threat(sight: &BoundarySight<'_>) -> Option<u8> {
+    let object = nearest_threat(sight)?;
+    let target = ScreenPoint {
+        pixel: column_centre_pixel(object.column),
+        row: u16::from(object.row),
+    };
+    angle_aimed_at(muzzle_at(sight.gun_angle)?, target)
+}
+
+/// The same target as [`aim_at_nearest_threat`], the crosshair of [`crosshair_led_for`]:
+/// aim where the target will be when the shell gets there, not where it is.
+pub fn lead_nearest_threat(sight: &BoundarySight<'_>) -> Option<u8> {
+    let muzzle = muzzle_at(sight.gun_angle)?;
+    angle_led_at(muzzle, nearest_threat(sight)?)
+}
+
+/// [`lead_nearest_threat`] with the **target order** changed: a falling bomb comes before
+/// anything falling slower.
+///
+/// Why a hand should care is a machine reading rather than a guess. The bomb's detonation
+/// tail ([`crate::bomb_detonation_step`]) gates on the record's **row** against
+/// [`crate::BOMB_CONTACT_FLOOR`]/[`crate::BOMB_GUN_FLOOR`] plus the page-contact flag — never
+/// a column, never a distance from the gun — so the bomb that reaches the floor is the thing
+/// that destroys the gun, and the only lever a policy has is to reach a bomb before it does.
+///
+/// A bomb no fan vector can point at is skipped rather than answered, and so is a second one
+/// hiding behind it: the law takes the **lowest reachable** bomb, keeping the earlier record
+/// among two at the same row. With no bomb in reach it is exactly [`lead_nearest_threat`].
+pub fn shoot_bombs_first(sight: &BoundarySight<'_>) -> Option<u8> {
+    let muzzle = muzzle_at(sight.gun_angle)?;
+    let mut best: Option<(u8, u8)> = None;
+    for object in sight.bombs {
+        if let Some(angle) = angle_led_at(muzzle, *object) {
+            if best.is_none_or(|(row, _)| object.row > row) {
+                best = Some((object.row, angle));
+            }
+        }
+    }
+    best.map(|(_, angle)| angle)
+        .or_else(|| lead_nearest_threat(sight))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rules::x_pixel_to_column;
+
+    fn sight(gun_angle: u8) -> BoundarySight<'static> {
+        BoundarySight {
+            gun_angle,
+            paratroopers: &[],
+            aircraft: &[],
+            bombs: &[],
+        }
+    }
+
+    #[test]
+    fn the_barrel_only_aims_inside_its_tracking_range() {
+        // The destroyed gun parks the angle at 0, and the boot image's muzzle entries below
+        // angle 4 are zero: both are out of reach on purpose.
+        assert!(muzzle_at(0).is_none());
+        assert!(muzzle_at(GUN_ANGLE_MIN - 1).is_none());
+        assert!(muzzle_at(GUN_ANGLE_MAX + 1).is_none());
+        let left = muzzle_at(GUN_ANGLE_MIN).expect("the leftmost aimable angle");
+        let upright = muzzle_at(27).expect("the fan's upright angle");
+        let right = muzzle_at(GUN_ANGLE_MAX).expect("the rightmost aimable angle");
+        // Measured off the boot tables the domain already publishes: the muzzle swings from
+        // the right of the playfield at angle 4 to the left at angle 52, and the tallest
+        // muzzle belongs to the upright angle.
+        assert_eq!((left.pixel, left.row), (139, 164));
+        assert_eq!((upright.pixel, upright.row), (127, 156));
+        assert_eq!((right.pixel, right.row), (112, 164));
+        assert!(upright.row < left.row);
+        assert!(flight_vector(0).is_none());
+        assert!(flight_vector(GUN_ANGLE_MAX + 1).is_none());
+    }
+
+    #[test]
+    fn the_fan_points_up_and_turns_left_across_the_sweep() {
+        let mut previous_dx: Option<i16> = None;
+        for angle in aimable_angles() {
+            let vector = flight_vector(angle).expect("an aimable angle has a fan entry");
+            let dy = vector.dy.as_i16();
+            let dx = vector.dx.as_i16();
+            // Every reachable entry gains height, which is what makes a target straight below
+            // the muzzle unreachable in angle_aimed_at.
+            assert!(dy > 0, "angle {angle} loses height: dy {dy}");
+            assert!(
+                vector.screen_dy() < 0,
+                "angle {angle} moves down the screen: {dy}"
+            );
+            // The sweep turns monotonically from right to left.
+            if let Some(last) = previous_dx {
+                assert!(
+                    dx < last,
+                    "angle {angle} does not turn further left ({dx} >= {last})"
+                );
+            }
+            previous_dx = Some(dx);
+            // Near-circular to within a byte: the bounds are measured off the table, and the
+            // point of pinning them is that a dot product ranks directions honestly.
+            let squared = vector.squared_length();
+            assert!((65_312..=65_825).contains(&squared), "angle {angle}");
+        }
+    }
+
+    #[test]
+    fn a_column_asks_for_its_middle_pixel() {
+        for column in 1..=40 {
+            let pixel = column_centre_pixel(column);
+            assert_eq!(
+                x_pixel_to_column(pixel),
+                column,
+                "column {column} aimed outside its own window"
+            );
+        }
+        // Column 0 is not a playfield column; the policy still asks for a pixel, and the
+        // saturating subtract keeps it on the page.
+        assert_eq!(column_centre_pixel(0), COLUMN_AIM_OFFSET);
+    }
+
+    #[test]
+    fn a_target_straight_above_asks_for_the_fans_upright() {
+        // With zero sideways offset the dot product is `screen_dy * dy`, so the winner is the
+        // most upward entry whichever angle the barrel is on, and the first of the ties wins.
+        for angle in aimable_angles() {
+            let muzzle = muzzle_at(angle).expect("an aimable angle has a muzzle");
+            let above = ScreenPoint {
+                pixel: muzzle.pixel,
+                row: 0,
+            };
+            assert_eq!(
+                angle_aimed_at(muzzle, above),
+                Some(27),
+                "from angle {angle}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_target_straight_below_the_muzzle_is_out_of_reach() {
+        for angle in aimable_angles() {
+            let muzzle = muzzle_at(angle).expect("an aimable angle has a muzzle");
+            let below = ScreenPoint {
+                pixel: muzzle.pixel,
+                row: muzzle.row + 20,
+            };
+            assert_eq!(angle_aimed_at(muzzle, below), None, "from angle {angle}");
+        }
+        // But the test is a direction test, not a range test: far enough to the side, the
+        // same row below the muzzle line is still a direction the gun can fire along.
+        let muzzle = muzzle_at(27).expect("the fan's upright angle");
+        assert!(angle_aimed_at(
+            muzzle,
+            ScreenPoint {
+                pixel: muzzle.pixel + 100,
+                row: muzzle.row + 6,
+            }
+        )
+        .is_some());
+    }
+
+    #[test]
+    fn the_lead_estimate_counts_pixels_and_stops_at_one_shell_life() {
+        let muzzle = muzzle_at(28).expect("the upright angle's muzzle");
+        let same = ScreenPoint {
+            pixel: muzzle.pixel,
+            row: muzzle.row,
+        };
+        assert_eq!(lead_flight_frames(muzzle, same), 0);
+        let one_frame = ScreenPoint {
+            pixel: muzzle.pixel + u16::try_from(LEAD_PIXELS_PER_FLIGHT_FRAME).unwrap(),
+            row: muzzle.row,
+        };
+        assert_eq!(lead_flight_frames(muzzle, one_frame), 1);
+        // Half a chunk rounds down, and the clamp keeps the estimate inside a shell's life.
+        let half = ScreenPoint {
+            pixel: muzzle.pixel + u16::try_from(LEAD_PIXELS_PER_FLIGHT_FRAME / 2).unwrap(),
+            row: muzzle.row,
+        };
+        assert_eq!(lead_flight_frames(muzzle, half), 0);
+        let far = ScreenPoint {
+            pixel: muzzle.pixel + 1_000,
+            row: muzzle.row,
+        };
+        assert_eq!(lead_flight_frames(muzzle, far), LEAD_MAX_FLIGHT_FRAMES);
+    }
+
+    #[test]
+    fn the_crosshair_never_leaves_the_playfield() {
+        let muzzle = muzzle_at(28).expect("the upright angle's muzzle");
+        let last_row = u16::try_from(HIRES_ROWS - 1).expect("a playfield row");
+        let falling = SightedObject::new(20, 190, 2);
+        let crosshair = crosshair_led_for(muzzle, falling).expect("a sighted column has a pixel");
+        assert_eq!(crosshair.pixel, column_centre_pixel(20));
+        assert_eq!(
+            crosshair.row, last_row,
+            "an extrapolation ran off the bottom"
+        );
+        let climbing = SightedObject::new(20, 1, -2);
+        assert_eq!(
+            crosshair_led_for(muzzle, climbing)
+                .expect("a sighted column has a pixel")
+                .row,
+            0,
+            "an extrapolation ran off the top"
+        );
+    }
+
+    #[test]
+    fn an_empty_boundary_gives_every_law_nothing_to_do() {
+        for angle in [GUN_ANGLE_MIN, 28, GUN_ANGLE_MAX] {
+            assert_eq!(nearest_threat(&sight(angle)), None);
+            assert_eq!(aim_at_nearest_threat(&sight(angle)), None);
+            assert_eq!(lead_nearest_threat(&sight(angle)), None);
+            assert_eq!(shoot_bombs_first(&sight(angle)), None);
+        }
+    }
+
+    #[test]
+    fn the_nearest_threat_is_the_lowest_para_and_otherwise_the_lowest_plane() {
+        let paras = [SightedObject::new(10, 60, 1), SightedObject::new(30, 90, 1)];
+        let planes = [SightedObject::new(12, 20, 0), SightedObject::new(28, 30, 0)];
+        let with_paras = BoundarySight {
+            gun_angle: 28,
+            paratroopers: &paras,
+            aircraft: &planes,
+            bombs: &[],
+        };
+        assert_eq!(nearest_threat(&with_paras), Some(paras[1]));
+        // The aircraft are only a fallback: while anything is on the way down they are not
+        // the urgent target, even when a plane sits lower than a para.
+        let mixed = BoundarySight {
+            gun_angle: 28,
+            paratroopers: &[SightedObject::new(10, 60, 1)],
+            aircraft: &[SightedObject::new(10, 120, 0)],
+            bombs: &[],
+        };
+        assert_eq!(
+            nearest_threat(&mixed),
+            Some(SightedObject::new(10, 60, 1)),
+            "a plane outranked a falling para"
+        );
+        // Documented tie-break: the later record wins, kept from max_by_key rather than
+        // re-derived.
+        let tied = BoundarySight {
+            gun_angle: 28,
+            paratroopers: &[SightedObject::new(5, 88, 1), SightedObject::new(35, 88, 1)],
+            aircraft: &[],
+            bombs: &[],
+        };
+        assert_eq!(nearest_threat(&tied), Some(SightedObject::new(35, 88, 1)));
+    }
+
+    #[test]
+    fn the_lead_law_answers_a_different_angle_from_the_plain_law() {
+        let sight = BoundarySight {
+            gun_angle: 28,
+            paratroopers: &[SightedObject::new(20, 100, 2)],
+            aircraft: &[],
+            bombs: &[],
+        };
+        let muzzle = muzzle_at(sight.gun_angle).expect("an aimable angle has a muzzle");
+        assert_eq!(
+            aim_at_nearest_threat(&sight),
+            angle_aimed_at(
+                muzzle,
+                ScreenPoint {
+                    pixel: column_centre_pixel(20),
+                    row: 100,
+                }
+            )
+        );
+        assert_eq!(
+            lead_nearest_threat(&sight),
+            angle_led_at(muzzle, SightedObject::new(20, 100, 2))
+        );
+        // A falling target is always below the plain crosshair, so the two laws cannot agree
+        // while the target is falling and the lead is worth an angle step.
+        let plain = aim_at_nearest_threat(&sight).expect("a para above the muzzle is reachable");
+        let led = lead_nearest_threat(&sight).expect("the led crosshair is reachable too");
+        assert!(
+            led != plain,
+            "the lead changed nothing: both laws asked for {plain}"
+        );
+    }
+
+    #[test]
+    fn the_bomb_law_takes_the_lowest_reachable_bomb() {
+        let muzzle = muzzle_at(28).expect("the upright angle has a muzzle");
+        // Straight below the muzzle is the one direction no fan vector can point along, so
+        // this bomb is the unreachable one the law has to step over.
+        let unreachable = SightedObject::new(
+            x_pixel_to_column(muzzle.pixel),
+            u8::try_from(muzzle.row + 20).expect("a playfield row"),
+            1,
+        );
+        let reachable = SightedObject::new(20, 100, 2);
+        let sight = BoundarySight {
+            gun_angle: 28,
+            paratroopers: &[],
+            aircraft: &[],
+            bombs: &[reachable, unreachable],
+        };
+        assert_eq!(angle_led_at(muzzle, unreachable), None);
+        assert_eq!(
+            shoot_bombs_first(&sight),
+            angle_led_at(muzzle, reachable),
+            "the law did not step over the unreachable bomb"
+        );
+        // With two reachable bombs the lower one answers, and among equal rows the earlier
+        // record keeps it (the harness walked a stable descending sort; a strict `>` here is
+        // the same choice).
+        let higher = SightedObject::new(8, 60, 1);
+        let lower = SightedObject::new(30, 120, 2);
+        let both = BoundarySight {
+            gun_angle: 28,
+            paratroopers: &[],
+            aircraft: &[],
+            bombs: &[higher, lower],
+        };
+        assert_eq!(shoot_bombs_first(&both), angle_led_at(muzzle, lower));
+        let tied = BoundarySight {
+            gun_angle: 28,
+            paratroopers: &[],
+            aircraft: &[],
+            bombs: &[
+                SightedObject::new(8, 120, 2),
+                SightedObject::new(30, 120, 2),
+            ],
+        };
+        assert_eq!(
+            shoot_bombs_first(&tied),
+            angle_led_at(muzzle, SightedObject::new(8, 120, 2)),
+            "the later of two equal rows won"
+        );
+    }
+
+    #[test]
+    fn the_bomb_law_is_the_lead_law_when_no_bomb_is_in_reach() {
+        let unreachable = SightedObject::new(18, 185, 1);
+        let sight = BoundarySight {
+            gun_angle: 28,
+            paratroopers: &[SightedObject::new(24, 90, 1)],
+            aircraft: &[],
+            bombs: &[unreachable],
+        };
+        let muzzle = muzzle_at(sight.gun_angle).expect("an aimable angle has a muzzle");
+        assert_eq!(angle_led_at(muzzle, unreachable), None);
+        assert_eq!(shoot_bombs_first(&sight), lead_nearest_threat(&sight));
+        // A destroyed gun answers nothing, bombs or not.
+        assert_eq!(
+            shoot_bombs_first(&BoundarySight {
+                gun_angle: 0,
+                paratroopers: &[],
+                aircraft: &[],
+                bombs: &[reachable_at(20)],
+            }),
+            None
+        );
+    }
+
+    fn reachable_at(column: u8) -> SightedObject {
+        SightedObject::new(column, 100, 2)
+    }
+}

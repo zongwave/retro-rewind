@@ -15,12 +15,19 @@
 //! frame a page to carry — [`tick_with_screen`] runs the bomb's erase pass, draw
 //! pass and detonation over it, so the `$81` contact flag the detonation tail
 //! reads is computed inside the frame instead of supplied by the caller.
+//!
+//! P161a adds [`player_policy`] — the player's own reading of a frame boundary
+//! ([`BoundarySight`]) and the aiming laws that turn it into a gun angle. Until now
+//! that law lived only in `sabotage-semantic`'s test harness, so the "player" of a
+//! domain ride was test code; the laws and their lead estimate are now domain items a
+//! front end can call. The trigger law (when the hand presses) is not there yet.
 
 pub mod clock;
 pub mod entities;
 pub mod flier_art;
 pub mod game;
 pub mod input;
+pub mod player_policy;
 pub mod restart;
 pub mod rules;
 pub mod score;
@@ -45,6 +52,13 @@ pub use game::{Game, OpeningInput};
 pub use input::{
     check_button_step, read_paddle_count_in_window, read_paddle_value, turret_input_step,
     ButtonWorld, GunInput, TurretInputWorld, PADDLE_COUNT_CEILING, PADDLE_POLL_LOOP_ACCESS,
+};
+pub use player_policy::{
+    aim_at_nearest_threat, aimable_angles, angle_aimed_at, angle_led_at, column_centre_pixel,
+    crosshair_led_for, flight_vector, lead_flight_frames, lead_nearest_threat, muzzle_at,
+    nearest_threat, shoot_bombs_first, BoundarySight, FlightVector, ScreenPoint, SightedObject,
+    COLUMN_AIM_OFFSET, GUN_ANGLE_MAX, GUN_ANGLE_MIN, LEAD_MAX_FLIGHT_FRAMES,
+    LEAD_PIXELS_PER_FLIGHT_FRAME, PIXELS_PER_COLUMN,
 };
 pub use restart::{
     late_entry_step, restart_late_entry, restart_step, restart_step_with_page, LateEntryInput,
