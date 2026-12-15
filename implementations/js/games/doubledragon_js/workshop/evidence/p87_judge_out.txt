@@ -1,0 +1,116 @@
+── 汇总 ──
+  tape_advL4 {"angval": [0, 32, 64, 96, 128, 160, 192, 224], "dist": 302, "f": [4, 11198], "legs": {"ang": 1972, "fill": 7, "obj": 1571}, "objval": [0, 32, 64, 80, 96, 128, 160, 176, 192, 208, 224], "rows": 3550, "sites": 28}
+  tape_play_l12 {"angval": [0, 32, 64, 96, 128, 160, 192, 224], "dist": 649, "f": [4, 13185], "legs": {"ang": 1584, "fill": 7, "obj": 2119}, "objval": [0, 64, 128, 160, 176, 192, 208, 224], "rows": 3710, "sites": 27}
+  tape_2p {"angval": [0, 64, 192], "dist": 1235, "f": [4, 10998], "legs": {"ang": 1276, "fill": 7, "obj": 1459}, "objval": [0, 64, 80, 96, 160, 176, 192, 208, 224], "rows": 2742, "sites": 13}
+PASS [tape_advL4] L0 meta 首行且 schema=dd2-theta-write-channel/v1
+PASS [tape_advL4] L0 meta.tape/frames==tape_advL4/11200（实 tape_advL4/11200）
+PASS [tape_advL4] L0 数据行数==meta.counts.rows（3550/3550）
+PASS [tape_advL4] L0 s 严格递增
+PASS [tape_advL4] L0 cell∈$030F..$0315（越界 0）
+PASS [tape_advL4] L0 pre/post 都是 0..255（违例 0）
+PASS [tape_advL4] L0 leg 三分完备（实 {'fill': 7, 'ang': 1972, 'obj': 1571}）
+PASS [tape_advL4] L0 meta 明确声明 cell 是字节地址不是槽号
+PASS [tape_advL4] L1 每笔 ip 都在 p83 名册里（名册外 0）
+PASS [tape_advL4] L1 rout==名册名（不符 0）
+PASS [tape_advL4] L1 每笔 ip 都在判据自带站表里（缺 0）
+PASS [tape_advL4] L1 站表给的 (基址,leg)==件里的 base/leg（不符 0）
+PASS [tape_advL4] L1 站集合不因归属缺失而变形
+PASS [tape_advL4] L2 ix==cell-base（不符 0）
+PASS [tape_advL4] L2 base 只取 $030F/$0311/间址三族（越界 []）
+PASS [tape_advL4] L2 同址跨 leg 的格子==['0x311', '0x312']（实 ['0x311', '0x312']）
+PASS [tape_advL4] L2 格 0x311 的 ang/obj 笔数==(17,623)（实 (17,623)）
+PASS [tape_advL4] L2 格 0x312 的 ang/obj 笔数==(6,948)（实 (6,948)）
+PASS [tape_advL4] L3 ang 腿 post 全在 ROM 表 $81EC 值域内（出表 0）
+PASS [tape_advL4] L3 obj 腿在 $81EC 值域**外**的取值==[80, 176, 208]（实 [80, 176, 208]）⇒ 两条腿不是一套编码（违例 0）
+PASS [tape_advL4] L3 fill 腿只写 0（实 [0]）
+PASS [tape_advL4] L3 ang 腿取值集合==[0, 32, 64, 96, 128, 160, 192, 224]（实 [0, 32, 64, 96, 128, 160, 192, 224]）
+PASS [tape_advL4] L3 obj 腿取值集合==[0, 32, 64, 80, 96, 128, 160, 176, 192, 208, 224]（实 [0, 32, 64, 80, 96, 128, 160, 176, 192, 208, 224]）
+PASS [tape_advL4] L4 笔数==3550（实 3550）
+PASS [tape_advL4] L4 排除的 $0316 笔数==302（实 302）
+PASS [tape_advL4] L4 leg 三分=={'ang': 1972, 'obj': 1571, 'fill': 7}（实 {'fill': 7, 'ang': 1972, 'obj': 1571}）
+PASS [tape_advL4] L4 写手站数==28（实 28）
+PASS [tape_advL4] L4 ang 腿落点直方=={783: 1947, 785: 17, 786: 6, 787: 2}（实 {783: 1947, 785: 17, 786: 6, 787: 2}）
+PASS [tape_advL4] L4 obj 腿落点直方=={785: 623, 786: 948}（实 {785: 623, 786: 948}）
+PASS [tape_advL4] L4 fill 腿落点直方==每格 1 笔共 7 格（实 {783: 1, 784: 1, 785: 1, 786: 1, 787: 1, 788: 1, 789: 1}）
+PASS [tape_advL4] L4 装载站 ph$181bd 笔数==1935（实 1935）
+PASS [tape_advL4] L4 站内/站外=={'out': 3519, 'k12': 27, 'k13': 4}（实 {'out': 3519, 'k12': 27, 'k13': 4}）
+PASS [tape_advL4] L5 装载站笔数==P5b86 件行数==1935（实 1935/1935）
+PASS [tape_advL4] L5 逐笔 (cell,post) 序列与 P5b86 件全等（不符 0）
+PASS [tape_advL4] L5 帧号差分布=={0: 1933, -1: 2}（实 {0: 1933, -1: 2}）
+PASS [tape_advL4] L6 源流 sha 在 p5b83_checksums.txt 的 input: 行里（e990005377d0…）
+PASS [tape_advL4] L6 名册 sha==在盘 p83_roster.json 实算（89bec24a5102…）
+PASS [tape_play_l12] L0 meta 首行且 schema=dd2-theta-write-channel/v1
+PASS [tape_play_l12] L0 meta.tape/frames==tape_play_l12/13200（实 tape_play_l12/13200）
+PASS [tape_play_l12] L0 数据行数==meta.counts.rows（3710/3710）
+PASS [tape_play_l12] L0 s 严格递增
+PASS [tape_play_l12] L0 cell∈$030F..$0315（越界 0）
+PASS [tape_play_l12] L0 pre/post 都是 0..255（违例 0）
+PASS [tape_play_l12] L0 leg 三分完备（实 {'fill': 7, 'ang': 1584, 'obj': 2119}）
+PASS [tape_play_l12] L0 meta 明确声明 cell 是字节地址不是槽号
+PASS [tape_play_l12] L1 每笔 ip 都在 p83 名册里（名册外 0）
+PASS [tape_play_l12] L1 rout==名册名（不符 0）
+PASS [tape_play_l12] L1 每笔 ip 都在判据自带站表里（缺 0）
+PASS [tape_play_l12] L1 站表给的 (基址,leg)==件里的 base/leg（不符 0）
+PASS [tape_play_l12] L1 站集合不因归属缺失而变形
+PASS [tape_play_l12] L2 ix==cell-base（不符 0）
+PASS [tape_play_l12] L2 base 只取 $030F/$0311/间址三族（越界 []）
+PASS [tape_play_l12] L2 同址跨 leg 的格子==['0x311', '0x312']（实 ['0x311', '0x312']）
+PASS [tape_play_l12] L2 格 0x311 的 ang/obj 笔数==(22,1141)（实 (22,1141)）
+PASS [tape_play_l12] L2 格 0x312 的 ang/obj 笔数==(33,978)（实 (33,978)）
+PASS [tape_play_l12] L3 ang 腿 post 全在 ROM 表 $81EC 值域内（出表 0）
+PASS [tape_play_l12] L3 obj 腿在 $81EC 值域**外**的取值==[176, 208]（实 [176, 208]）⇒ 两条腿不是一套编码（违例 0）
+PASS [tape_play_l12] L3 fill 腿只写 0（实 [0]）
+PASS [tape_play_l12] L3 ang 腿取值集合==[0, 32, 64, 96, 128, 160, 192, 224]（实 [0, 32, 64, 96, 128, 160, 192, 224]）
+PASS [tape_play_l12] L3 obj 腿取值集合==[0, 64, 128, 160, 176, 192, 208, 224]（实 [0, 64, 128, 160, 176, 192, 208, 224]）
+PASS [tape_play_l12] L4 笔数==3710（实 3710）
+PASS [tape_play_l12] L4 排除的 $0316 笔数==649（实 649）
+PASS [tape_play_l12] L4 leg 三分=={'ang': 1584, 'obj': 2119, 'fill': 7}（实 {'fill': 7, 'ang': 1584, 'obj': 2119}）
+PASS [tape_play_l12] L4 写手站数==27（实 27）
+PASS [tape_play_l12] L4 ang 腿落点直方=={783: 1500, 785: 22, 786: 33, 787: 13, 788: 14, 789: 2}（实 {783: 1500, 785: 22, 786: 33, 787: 13, 788: 14, 789: 2}）
+PASS [tape_play_l12] L4 obj 腿落点直方=={785: 1141, 786: 978}（实 {785: 1141, 786: 978}）
+PASS [tape_play_l12] L4 fill 腿落点直方==每格 1 笔共 7 格（实 {783: 1, 784: 1, 785: 1, 786: 1, 787: 1, 788: 1, 789: 1}）
+PASS [tape_play_l12] L4 装载站 ph$181bd 笔数==1454（实 1454）
+PASS [tape_play_l12] L4 站内/站外=={'out': 3624, 'k12': 68, 'k13': 18}（实 {'out': 3624, 'k12': 68, 'k13': 18}）
+PASS [tape_play_l12] L5 装载站笔数==P5b86 件行数==1454（实 1454/1454）
+PASS [tape_play_l12] L5 逐笔 (cell,post) 序列与 P5b86 件全等（不符 0）
+PASS [tape_play_l12] L5 帧号差分布=={0: 1454}（实 {0: 1454}）
+PASS [tape_play_l12] L6 源流 sha 在 p5b83_checksums.txt 的 input: 行里（0f925431ec1d…）
+PASS [tape_play_l12] L6 名册 sha==在盘 p83_roster.json 实算（89bec24a5102…）
+PASS [tape_2p] L0 meta 首行且 schema=dd2-theta-write-channel/v1
+PASS [tape_2p] L0 meta.tape/frames==tape_2p/11000（实 tape_2p/11000）
+PASS [tape_2p] L0 数据行数==meta.counts.rows（2742/2742）
+PASS [tape_2p] L0 s 严格递增
+PASS [tape_2p] L0 cell∈$030F..$0315（越界 0）
+PASS [tape_2p] L0 pre/post 都是 0..255（违例 0）
+PASS [tape_2p] L0 leg 三分完备（实 {'fill': 7, 'obj': 1459, 'ang': 1276}）
+PASS [tape_2p] L0 meta 明确声明 cell 是字节地址不是槽号
+PASS [tape_2p] L1 每笔 ip 都在 p83 名册里（名册外 0）
+PASS [tape_2p] L1 rout==名册名（不符 0）
+PASS [tape_2p] L1 每笔 ip 都在判据自带站表里（缺 0）
+PASS [tape_2p] L1 站表给的 (基址,leg)==件里的 base/leg（不符 0）
+PASS [tape_2p] L1 站集合不因归属缺失而变形
+PASS [tape_2p] L2 ix==cell-base（不符 0）
+PASS [tape_2p] L2 base 只取 $030F/$0311/间址三族（越界 []）
+PASS [tape_2p] L2 同址跨 leg 的格子==['0x311', '0x312']（实 ['0x311', '0x312']）
+PASS [tape_2p] L2 格 0x311 的 ang/obj 笔数==(34,783)（实 (34,783)）
+PASS [tape_2p] L2 格 0x312 的 ang/obj 笔数==(20,676)（实 (20,676)）
+PASS [tape_2p] L3 ang 腿 post 全在 ROM 表 $81EC 值域内（出表 0）
+PASS [tape_2p] L3 obj 腿在 $81EC 值域**外**的取值==[80, 176, 208]（实 [80, 176, 208]）⇒ 两条腿不是一套编码（违例 0）
+PASS [tape_2p] L3 fill 腿只写 0（实 [0]）
+PASS [tape_2p] L3 ang 腿取值集合==[0, 64, 192]（实 [0, 64, 192]）
+PASS [tape_2p] L3 obj 腿取值集合==[0, 64, 80, 96, 160, 176, 192, 208, 224]（实 [0, 64, 80, 96, 160, 176, 192, 208, 224]）
+PASS [tape_2p] L4 笔数==2742（实 2742）
+PASS [tape_2p] L4 排除的 $0316 笔数==1235（实 1235）
+PASS [tape_2p] L4 leg 三分=={'ang': 1276, 'obj': 1459, 'fill': 7}（实 {'fill': 7, 'obj': 1459, 'ang': 1276}）
+PASS [tape_2p] L4 写手站数==13（实 13）
+PASS [tape_2p] L4 ang 腿落点直方=={783: 761, 784: 461, 785: 34, 786: 20}（实 {783: 761, 784: 461, 785: 34, 786: 20}）
+PASS [tape_2p] L4 obj 腿落点直方=={785: 783, 786: 676}（实 {785: 783, 786: 676}）
+PASS [tape_2p] L4 fill 腿落点直方==每格 1 笔共 7 格（实 {783: 1, 784: 1, 785: 1, 786: 1, 787: 1, 788: 1, 789: 1}）
+PASS [tape_2p] L4 装载站 ph$181bd 笔数==1030（实 1030）
+PASS [tape_2p] L4 站内/站外=={'out': 2548, 'k12': 192, 'k13': 2}（实 {'out': 2548, 'k12': 192, 'k13': 2}）
+PASS [tape_2p] L5 装载站笔数==P5b86 件行数==1030（实 1030/1030）
+PASS [tape_2p] L5 逐笔 (cell,post) 序列与 P5b86 件全等（不符 0）
+PASS [tape_2p] L5 帧号差分布=={0: 1030}（实 {0: 1030}）
+PASS [tape_2p] L6 源流 sha 在 p5b83_checksums.txt 的 input: 行里（f72ac5f994a5…）
+PASS [tape_2p] L6 名册 sha==在盘 p83_roster.json 实算（89bec24a5102…）
+[结论] FAIL=0

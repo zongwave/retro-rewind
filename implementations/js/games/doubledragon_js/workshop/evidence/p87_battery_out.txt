@@ -1,0 +1,31 @@
+BASE     judge  base                 绿
+CAUGHT   judge  droprow              ['[tape_advL4] L0 数据行数==meta.counts.rows（3549/3550）']
+CAUGHT   judge  countspoison         ['[tape_advL4] L0 数据行数==meta.counts.rows（3550/3549）']
+CAUGHT   judge  seqback              ['[tape_advL4] L0 s 严格递增']
+CAUGHT   judge  ipoff                ['[tape_advL4] L1 每笔 ip 都在 p83 名册里（名册外 1）']
+CAUGHT   judge  routpoison           ['[tape_advL4] L1 rout==名册名（不符 1）']
+CAUGHT   judge  legpoison            ['[tape_advL4] L1 站表给的 (基址,leg)==件里的 base/leg（不符 1）']
+CAUGHT   judge  basepoison           ['[tape_advL4] L2 base 只取 $030F/$0311/间址三族（越界 [1024]）']
+CAUGHT   judge  ixpoison             ['[tape_advL4] L2 ix==cell-base（不符 1）']
+CAUGHT   judge  cellout              ['[tape_advL4] L0 cell∈$030F..$0315（越界 1）']
+CAUGHT   judge  postpoison           ['[tape_advL4] L3 ang 腿 post 全在 ROM 表 $81EC 值域内（出表 1935）']
+CAUGHT   judge  srcshaoff            ['[tape_advL4] L6 源流 sha 在 p5b83_checksums.txt 的 input: 行里（000000000000…）']
+CAUGHT   judge  rostershaoff         ['[tape_advL4] L6 名册 sha==在盘 p83_roster.json 实算（89bec24a5102…）']
+CAUGHT   judge  distpin              ["[tape_advL4] L4 leg 三分=={'ang': 1972, 'obj': 1571, 'fill': 7}（实 {'fill': 7, 'ang': 1971, 'obj': 1572}）"]
+REGISTER judge  postpoison-nopin     摘一条腿后另一条独立腿仍红：['[tape_advL4] L3 ang 腿 post 全在 ROM 表 $81EC 值域内（出表 1935）']
+REGISTER judge  postpoison-nocross   摘一条腿后另一条独立腿仍红：['[tape_advL4] L3 ang 腿 post 全在 ROM 表 $81EC 值域内（出表 1935）']
+REGISTER judge  cellout-nopin        摘一条腿后另一条独立腿仍红：['[tape_advL4] L0 cell∈$030F..$0315（越界 1）']
+REGISTER judge  legpoison-noleg      摘一条腿后另一条独立腿仍红：['[tape_advL4] L1 站表给的 (基址,leg)==件里的 base/leg（不符 1）']
+REGISTER judge  srcshaoff-nosrc      摘腿后确实转绿（这条腿不是摆设）
+CAUGHT   tool   tool-ipoff           ['[闸门] V1 名册外=1 V2 na=0 V3 窗口/值域/序=0/0/0 V4 解码/基址=0/1 V5 装载站出表值=0']
+CAUGHT   tool   tool-na              ['[闸门] V1 名册外=0 V2 na=1 V3 窗口/值域/序=0/0/0 V4 解码/基址=0/0 V5 装载站出表值=0']
+CAUGHT   tool   tool-cellout         ['[闸门] V1 名册外=0 V2 na=0 V3 窗口/值域/序=1/0/0 V4 解码/基址=0/0 V5 装载站出表值=0']
+CAUGHT   tool   tool-byteoff         ['[闸门] V1 名册外=0 V2 na=0 V3 窗口/值域/序=0/1/0 V4 解码/基址=0/0 V5 装载站出表值=0']
+CAUGHT   tool   tool-seqback         ['[闸门] V1 名册外=0 V2 na=0 V3 窗口/值域/序=0/0/1 V4 解码/基址=0/0 V5 装载站出表值=0']
+CAUGHT   tool   tool-postoff         ['[闸门] V1 名册外=0 V2 na=0 V3 窗口/值域/序=0/0/0 V4 解码/基址=0/0 V5 装载站出表值=1']
+CAUGHT   tool   tool-wrangel         ['  throw new Error("源流 wRange 不是 030f..0316＝不是 P5b83 那套采集口径："+JSON.stringify(meta.wRange));']
+CAUGHT   tool   tool-distdown        ['[tape_advL4] L4 笔数==3550（实 3549）']
+VACUOUS  tool   tool-unrel-E         件数据行逐字节同＋meta 除源流 sha 外同＝通道件只采 [W] 型行，[E] 入口快照按构造看不见
+VACUOUS  tool   tool-unrel-DIST      件数据行逐字节同＋meta 除源流 sha 外同＝$0316 按 V4 排除在窗外，距离单元的任何改动都进不了本件
+[电池] BASE=1 CAUGHT=21 REGISTER=5 VACUOUS=2
+[结论] BAD/MISSED=0
