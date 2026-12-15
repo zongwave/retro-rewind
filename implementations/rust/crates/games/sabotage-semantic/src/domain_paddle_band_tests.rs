@@ -6434,6 +6434,22 @@ fn p156_trace_frame(
     hand: impl Fn(&HandView) -> Command,
     rule: impl Fn(TriggerView) -> bool,
 ) -> P156Frame {
+    p156_trace_frame_watched(rng_seed, stop_frame, hand, rule, p156_watched_bytes)
+}
+
+/// 【P159a】the same trace with the watch set handed in. 【P156a】/【P157a】/【P158a】 ask "which
+/// `pc` moved a **record** byte"; 【P159a】 asks a question that lives one store earlier — whether
+/// the draw pass ever ran its kill branch at all — and that question is not answerable from the
+/// record block, because the branch's first act is on two zero-page bytes. Rather than widen
+/// `p156_watched_bytes` and silently change what the three existing witnesses assert about, the
+/// watch set becomes a parameter and each batch names its own.
+fn p156_trace_frame_watched(
+    rng_seed: u16,
+    stop_frame: u32,
+    hand: impl Fn(&HandView) -> Command,
+    rule: impl Fn(TriggerView) -> bool,
+    watch_bytes: impl Fn(&[u8]) -> Vec<(usize, u8)>,
+) -> P156Frame {
     let (mut m, mut game, command, pressed, input, frame) =
         p156_ride_to_boundary(rng_seed, stop_frame, hand, rule);
     assert_eq!(frame, stop_frame);
@@ -6449,7 +6465,7 @@ fn p156_trace_frame(
 
     let watch = |m: &SemanticMachine| -> Vec<(usize, u8)> {
         let ram = m.ram();
-        p156_watched_bytes(ram)
+        watch_bytes(ram)
     };
     m.set_paddle(0, 0.0);
     m.set_paddle(1, command.port);
@@ -7249,5 +7265,310 @@ fn p158_a_detonated_bomb_takes_one_more_frame_to_leave_the_page() {
         trace.score_after, trace.score_before,
         "the erase frame paid score: {} -> {}",
         trace.score_before, trace.score_after
+    );
+}
+
+/// 【P159a】the record watch plus the two collision bytes: the pass gate `$007F` the draw leg
+/// arms and the latch `$0081` it raises.
+///
+/// The record block alone cannot answer 【P159a】's question. The static write-list the ledger
+/// carries for `bomb_status` has five entries and four of them have been caught in a real frame
+/// (`$5D04` arming, `$69BB` arrival, `$6010` the shell pass' clash tail, `$6A6F` the gun-reach
+/// retire); the fifth — `$6B06`, the store inside the **bomb's own draw pass** — has never been
+/// seen outside a hand-built fixture. That branch is reached through a page contact, not through
+/// a record, so watching records can only ever show its *result*, and a result it shares with
+/// `$6010` (status to zero, the same `bomb_shot_fx` tail). The two zero-page bytes are what tell
+/// the routes apart while the frame is still running: the draw leg arms `$007F` at `$6A01` and
+/// the kill branch raises `$0081` at `$6ADA` before it scans.
+fn p159_watched_bytes(ram: &[u8]) -> Vec<(usize, u8)> {
+    crate::domain_export::SHELL_RANGE
+        .clone()
+        .chain(crate::domain_export::BOMB_RANGE.clone())
+        .chain(crate::domain_export::GUN_TIMER_RANGE.clone())
+        .chain(crate::domain_export::CONTACT_GATE_RANGE.clone())
+        .chain(crate::domain_export::CONTACT_LATCH_RANGE.clone())
+        .map(|addr| (addr, ram[addr]))
+        .collect()
+}
+
+/// 【P159a】trace one frame of the ride with the collision bytes in the watch.
+fn p159_trace_frame(
+    rng_seed: u16,
+    stop_frame: u32,
+    hand: impl Fn(&HandView) -> Command,
+    rule: impl Fn(TriggerView) -> bool,
+) -> P156Frame {
+    p156_trace_frame_watched(rng_seed, stop_frame, hand, rule, p159_watched_bytes)
+}
+
+/// Every frame in which the ride retired a bomb record.
+///
+/// `Ride` numbers the entry by the frame that **did** it and quotes the row from the previous
+/// boundary (its own comment is explicit that the row is the one the hand could have aimed at),
+/// so the two lists are already frame numbers of the frames to trace, not of the boundaries that
+/// noticed. A first reading of these lists as notice frames traced one frame too early on all
+/// four and found nothing to attribute, which is how the off-by-one got caught.
+///
+/// 【P156a】/【P157a】 each picked one frame out of these two lists by hand; this takes both lists
+/// whole, because 【P159a】 is a question about the *whole* write-list and an answer gathered from
+/// whichever frames were already interesting would not be one.
+fn p159_kill_frames(ride: &Ride) -> Vec<u32> {
+    let mut frames: Vec<u32> = ride
+        .bombs_shot_down
+        .iter()
+        .map(|(frame, _, _)| *frame)
+        .chain(ride.bombs_detonated.iter().map(|(frame, _)| *frame))
+        .collect();
+    frames.sort_unstable();
+    frames.dedup();
+    frames
+}
+
+/// The stores that took a `bomb[*].status` to zero during a traced frame.
+fn p159_retire_writes(trace: &P156Frame) -> Vec<&P156Write> {
+    trace
+        .writes
+        .iter()
+        .filter(|w| w.at.record == "bomb" && w.at.field == "status" && w.new == 0)
+        .collect()
+}
+
+/// 【P159a】probe: for **every** bomb this ride loses, name the `pc` that retired it, and say
+/// whether the draw pass' own kill store (`$6B06`) is ever among them.
+///
+/// The two zero-page bytes print as counts rather than as a log on purpose. In a real frame
+/// `$0081` is written hundreds of times — the score/garbage digits at `$540E`/`$543C`/`$546B`
+/// reuse it as scratch — so "the latch byte changed" carries no information, and the only thing
+/// worth printing is **which `pc`** wrote it and what value it stored. Same for `$007F`.
+#[test]
+#[ignore = "P159a probe"]
+fn p159_probe_which_store_retires_each_bomb() {
+    /// The power-on word the paddle band rides on by default.
+    const SEED: u16 = 0;
+    /// `$6010` — the shell pass' clash tail; `$6A6F` — the gun-reach retire; `$6B06` — the draw
+    /// pass' own kill store, the one this batch went looking for.
+    const ROUTES: [(&str, u16); 3] = [
+        ("shell clash tail", 0x6010),
+        ("gun reach retire", 0x6A6F),
+        ("bomb draw pass", 0x6B06),
+    ];
+
+    let (ride, _notes) = ride_with_laws_seeded(SEED, p156_bombs_first_hand, p156_dense_trigger);
+    println!(
+        "ride: boundaries {} presses {} shots {}",
+        ride.boundaries,
+        ride.presses.len(),
+        ride.shots.len()
+    );
+    println!(
+        "      retired above the floor {:?}; at or below {:?}",
+        ride.bombs_shot_down, ride.bombs_detonated
+    );
+    for frame in p159_kill_frames(&ride) {
+        let trace = p159_trace_frame(SEED, frame, p156_bombs_first_hand, p156_dense_trigger);
+        println!(
+            "--- kill frame {frame}: {} steps, ends {:#06x}; live bombs at the boundary {:?}",
+            trace.steps, trace.end_pc, trace.bombs_before
+        );
+        for write in p159_retire_writes(&trace) {
+            println!("    RETIRES: {}", write.describe());
+        }
+        let mut seen: Vec<&str> = Vec::new();
+        for (name, pc) in ROUTES {
+            if trace.writes.iter().any(|w| w.pc == pc) {
+                seen.push(name);
+            }
+        }
+        println!("    routes present this frame: {seen:?}");
+        let record: Vec<String> = trace
+            .writes
+            .iter()
+            .filter(|w| w.at.record != "page")
+            .map(|w| w.describe())
+            .collect();
+        println!("    record bytes that moved ({}):", record.len());
+        for line in record {
+            println!("      {line}");
+        }
+        let raised: Vec<String> = trace
+            .writes
+            .iter()
+            .filter(|w| w.at.record == "page" && w.at.field == "contact_latch" && w.new == 1)
+            .map(|w| w.describe())
+            .collect();
+        println!("    latch raised to 1: {raised:?}");
+        let mut by_pc: std::collections::BTreeMap<u16, usize> = Default::default();
+        for write in trace.writes.iter().filter(|w| w.at.record == "page") {
+            *by_pc.entry(write.pc).or_default() += 1;
+        }
+        println!("    zero-page writes by pc: {by_pc:?}");
+        println!(
+            "    score {} -> {}; live bombs next boundary {:?}",
+            trace.score_before, trace.score_after, trace.bombs_after
+        );
+    }
+}
+
+/// 【P159a】the bomb's own draw pass **is** reached by a real ride — it finds ink under the sprite
+/// it is drawing and raises the contact latch — and it still retires nothing, because the store
+/// this ledger was missing sits *after* a shell scan that found no shell to credit.
+///
+/// The static write-list for `bomb_status` has five entries. 【P159a】 put the ride's whole bomb
+/// roster through the frame trace (`p159_probe_which_store_retires_each_bomb`, the four frames
+/// 【P154a】's witness already pins as this ride's roster: **f4,966 `$6010`**, and **f5,054 /
+/// f5,117 / f5,183 all `$6A6F`**) and `$6B06` is in none of them. So the answer to the candidate
+/// "catch the draw pass' kill in a real frame" is not "not yet" but a mechanism: the two routes
+/// are *ordered*, and the earlier one owns the overlap. The shell pass runs first and tests the
+/// shell against the bomb's **old** geometry with a four-row window and a two-byte column
+/// tolerance (`$5FD1-$6006`), so an overlap both passes could see is eaten by the shell pass
+/// before the bomb is drawn at all. What the trace can now show — and this is the positive half
+/// of this witness — is that the draw pass' branch is not dead code on a real board:
+///
+/// * on 【P157a】's frame it reached `DrawBomb_CheckComm` and raised `$0081` from `$6ADA`, which
+///   needs *both* halves of the gate: the sprite byte coming back out of the page unequal to
+///   itself, and the pass gate `$007F` armed (this frame's erase leg cleared it at `$69DB`, the
+///   draw leg armed it at `$6A01`);
+/// * the scan that follows found nothing, so neither `$6B01` nor `$6B06` ran, and the record was
+///   retired later in the frame by the gun-reach store instead;
+/// * on the next retirement the latch still went up — but from `$62FF`, another pass' store, so
+///   even "the latch is up this frame" says nothing without the `pc`.
+///
+/// That last point is why the two zero-page bytes entered the watch as *named* bytes rather than
+/// as flags: in these frames `$0081` is written 200–250 times, almost all of it the score and
+/// garbage digits at `$540E`/`$543C`/`$546B` reusing it as scratch, and `$007F` likewise belongs
+/// to the shell pass (`$5F2B` leaves the shell's own row there), to `$62F2`/`$63AA`, and to the
+/// bomb pass. **A byte-watch on the contact latch is not a witness for it; the `pc` is.** That is
+/// 【P159a】's answer to "put `$81` in the observation set", and it is a negative one.
+///
+/// Cost, stated plainly: two full rides plus two traced frames, ~13 s. It buys a mechanism
+/// (ordering) where the ledger had a gap, and one frame nobody had looked at (f5,117).
+///
+/// What is **not** proven: that no ride anywhere retires a bomb through `$6B06` — one word
+/// (`$0000`), one law, this roster of four; that the scan's three tests are the reason it missed
+/// (the tests compare a row, a byte column and a pixel mask against the drawing pass' own
+/// scratch, none of which is in this watch); and the standing list — page bytes the erase and
+/// draw legs write are still outside the observation set, the law still lives in the test rather
+/// than in the domain, and no residual in the whole-frame diff closed.
+#[test]
+fn p159_the_draw_pass_raises_its_latch_in_a_real_frame_and_still_retires_nothing() {
+    /// 【P157a】's gun-reach frame — and, as it turns out, the one frame of the ride where the
+    /// bomb's own draw pass found real ink under the sprite it was drawing.
+    const DRAW_CONTACT_FRAME: u32 = 5_054;
+    /// The ride's third retirement (last row 170, i.e. below the floor). No batch had traced it.
+    const SECOND_REACH_FRAME: u32 = 5_117;
+    /// `$6AD8 LDA #$01` / `$6ADA STA $81` — the head of `DrawBomb_CheckComm`.
+    const DRAW_LATCH_RAISE: u16 = 0x6ADA;
+    /// `$6B01 STA $431D,X` — the scan found a shell and that slot's twin byte pays for it.
+    const DRAW_TWIN_STORE: u16 = 0x6B01;
+    /// `$6B06 STA $6B51,X` — the draw pass' own retirement of the bomb record. ★Not once seen
+    /// outside a hand-built fixture.
+    const DRAW_KILL_STORE: u16 = 0x6B06;
+    /// `$6A6F` — the gun-reach retire, which is what took both of these records.
+    const GUN_REACH_RETIRE: u16 = 0x6A6F;
+    /// `$6A79` — the detonation tail's arming store for the gun-destroy countdown.
+    const DETONATION_ARM: u16 = 0x6A79;
+    /// `$62FF` — another sprite pass' latch store, and the only raise the second frame sees.
+    const OTHER_PASS_LATCH: u16 = 0x62FF;
+    const LIVE: u8 = 0x03;
+    const RETIRED: u8 = 0x00;
+    const BOMB_SLOT: usize = 1;
+    /// 【P157a】 armed the countdown from zero; this one lands while the gun is **already** a
+    /// wreck, so the store's old value is a countdown in progress (37 frames left), not `0`.
+    const TIMER_MID_WRECK: u8 = 0x25;
+
+    let raises = |trace: &P156Frame| -> Vec<(u16, u8)> {
+        trace
+            .writes
+            .iter()
+            .filter(|w| w.at.record == "page" && w.at.field == "contact_latch" && w.new == 1)
+            .map(|w| (w.pc, w.old))
+            .collect()
+    };
+    let ran = |trace: &P156Frame, pc: u16| trace.writes.iter().any(|write| write.pc == pc);
+
+    // ── f5,054：摸到墨的那一帧 ─────────────────────────────────────────────────
+    let contact = p159_trace_frame(
+        0,
+        DRAW_CONTACT_FRAME,
+        p156_bombs_first_hand,
+        p156_dense_trigger,
+    );
+    assert_eq!(
+        p159_retire_writes(&contact)
+            .iter()
+            .map(|w| (w.pc, w.at.slot, w.old, w.new))
+            .collect::<Vec<_>>(),
+        vec![(GUN_REACH_RETIRE, BOMB_SLOT, LIVE, RETIRED)],
+        "the frame that was supposed to be a gun-reach retirement retired something else: {}",
+        contact.show(&contact.writes.iter().collect::<Vec<_>>()),
+    );
+    // ★真实帧里绘制遍真的跑到了 `DrawBomb_CheckComm`：整帧把闩抬到 1 的只有一笔，pc 就是它。
+    assert_eq!(
+        raises(&contact),
+        vec![(DRAW_LATCH_RAISE, RETIRED)],
+        "the bomb's own draw pass did not raise the latch on this frame, so the branch this \
+         batch is about was never reached: {:?}",
+        raises(&contact),
+    );
+    // 抬了闩、跑了扫描，扫描没有交人：扫描之后的两笔写一笔都没发生。
+    for pc in [DRAW_TWIN_STORE, DRAW_KILL_STORE] {
+        assert!(
+            !ran(&contact, pc),
+            "the scan credited a shell this frame ({pc:#06x}), so the ordering story below is \
+             wrong and the draw pass did kill here",
+        );
+    }
+    assert_eq!(
+        contact.score_after, contact.score_before,
+        "a draw pass that found no shell still paid score: {} -> {}",
+        contact.score_before, contact.score_after
+    );
+
+    // ── f5,117：这一帧抬闩的不是炸弹绘制遍 ──────────────────────────────────────
+    let other = p159_trace_frame(
+        0,
+        SECOND_REACH_FRAME,
+        p156_bombs_first_hand,
+        p156_dense_trigger,
+    );
+    assert_eq!(
+        p159_retire_writes(&other)
+            .iter()
+            .map(|w| (w.pc, w.at.slot, w.old, w.new))
+            .collect::<Vec<_>>(),
+        vec![(GUN_REACH_RETIRE, BOMB_SLOT, LIVE, RETIRED)],
+        "the ride's third retirement is not the second gun-reach this witness expects: {}",
+        other.show(&other.writes.iter().collect::<Vec<_>>()),
+    );
+    assert_eq!(
+        raises(&other),
+        vec![(OTHER_PASS_LATCH, RETIRED)],
+        "\"the latch is up this frame\" is not a witness for the bomb pass: on this frame the \
+         raise comes from another pass, and the byte alone could not tell the two apart: {:?}",
+        raises(&other),
+    );
+    for pc in [DRAW_LATCH_RAISE, DRAW_TWIN_STORE, DRAW_KILL_STORE] {
+        assert!(
+            !ran(&other, pc),
+            "the draw pass did run its kill branch on the second frame after all ({pc:#06x})",
+        );
+    }
+    // 顺带钉一个数字，机理留给下一批：这枚引爆落在炮已经是一枚倒计时的中途，装 $FF 的那一笔
+    // 旧值不是 0（【P157a】那一帧是 0），而晚入口仍把它重装成 $64 再 DEC。
+    let arm = other
+        .writes
+        .iter()
+        .find(|w| w.pc == DETONATION_ARM)
+        .expect("the detonation tail armed the countdown on this frame");
+    assert_eq!(
+        (arm.old, arm.new),
+        (TIMER_MID_WRECK, 0xff),
+        "the second detonation no longer lands on a gun that is already counting down: {}",
+        arm.describe()
+    );
+    assert_eq!(
+        other.score_after, other.score_before,
+        "a detonation paid score on a frame that already had a wreck counting: {} -> {}",
+        other.score_before, other.score_after
     );
 }

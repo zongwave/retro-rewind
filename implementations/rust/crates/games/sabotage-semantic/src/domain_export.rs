@@ -110,7 +110,36 @@ pub(crate) const BOMB_RANGE: std::ops::Range<usize> =
 #[cfg(test)]
 pub(crate) const GUN_TIMER_RANGE: std::ops::Range<usize> = GUN_DESTROY_TIMER..GUN_DESTROY_TIMER + 1;
 
-/// Which record field a byte inside [`SHELL_RANGE`] or [`BOMB_RANGE`] belongs to.
+/// `$007F` — the byte a sprite pass reads as **"may a page contact do anything at all"**. It is
+/// not a flag with one owner: the shell pass leaves the shell's own row in it, the bomb pass
+/// clears it for the erase leg (`$69DB STX $7F`) and arms it for the draw leg (`$6A01 INC $7F`),
+/// and the draw pass' collision helper bails out without raising the latch and without running
+/// the shell scan while it reads zero (`$6AD4 LDA $7F` / `$6AD6 BEQ DrawBomb_Return`).
+#[cfg(test)]
+const PAGE_CONTACT_GATE: usize = 0x007f;
+
+/// `$0081` — the contact latch: `$6AD8 LDA #$01` / `$6ADA STA $81` raises it the moment a sprite
+/// being *drawn* comes back out of the page unequal to itself, i.e. the frame found real ink
+/// under the sprite. Raising it is what lets the shell scan run. The byte has other owners — the
+/// para-shot helper stores a column into it at `$601D`, and the score/garbage digits move it
+/// hundreds of times a frame from `$540E`/`$543C`/`$546B` — which is exactly why 【P159a】 names
+/// the `pc` that raised it instead of treating the byte as a flag it owns.
+#[cfg(test)]
+const CONTACT_LATCH: usize = 0x0081;
+
+/// The pass gate as a one-byte range, so a traced frame can answer "was the draw pass armed" in
+/// the same log that answers "who retired the record".
+#[cfg(test)]
+pub(crate) const CONTACT_GATE_RANGE: std::ops::Range<usize> =
+    PAGE_CONTACT_GATE..PAGE_CONTACT_GATE + 1;
+
+/// The latch as a one-byte range, for the same reason: 【P159a】 asks whether the draw pass'
+/// kill branch was ever reached in a real frame, and the branch always raises the latch first.
+#[cfg(test)]
+pub(crate) const CONTACT_LATCH_RANGE: std::ops::Range<usize> = CONTACT_LATCH..CONTACT_LATCH + 1;
+
+/// Which record field a byte inside the watched ranges belongs to: a shell record, a bomb
+/// array, the gun-destroy timer, or one of the two zero-page collision bytes 【P159a】 added.
 ///
 /// Structured rather than pre-formatted, because 【P156a】's witness has to *assert* on the
 /// record — "the write to `status` on bomb slot 1" — and a witness that parsed its own log
@@ -198,6 +227,18 @@ pub(crate) fn record_field(addr: usize) -> Option<RecordField> {
             record: "gun",
             slot: 0,
             field: "destroy_timer",
+        })
+    } else if CONTACT_GATE_RANGE.contains(&addr) {
+        Some(RecordField {
+            record: "page",
+            slot: 0,
+            field: "contact_gate",
+        })
+    } else if CONTACT_LATCH_RANGE.contains(&addr) {
+        Some(RecordField {
+            record: "page",
+            slot: 0,
+            field: "contact_latch",
         })
     } else {
         None
