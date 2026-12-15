@@ -7838,3 +7838,241 @@ fn p160_the_draw_pass_scan_runs_every_pass_and_nominates_no_one() {
         "the contact latch was never raised on the shell-eaten frame"
     );
 }
+
+// ── 【P163b】没有模拟器的骑行：手在域里，板子不在场 ──────────────────────────
+
+#[derive(Debug)]
+/// 【P163b】What a domain-driven ride is judged on: the same readings [`HandNotes`] reports for
+/// the machine-paired ride, so the two can be put side by side and differ in exactly one thing —
+/// whether a 6502 was running.
+struct PolicyRide {
+    /// The frame whose tick set the restart latch. The paired ride calls the same frame the
+    /// boundary on which its fused run answers `KEYLOOP`.
+    death_frame: u32,
+    /// Boundaries where the law named an angle, the death frame included — [`HandNotes::aimed`].
+    aimed: usize,
+    /// Boundaries where the barrel had reached the angle the law asked for **one boundary
+    /// earlier** — [`HandNotes::on_target`]'s definition, lag included.
+    on_target: usize,
+    /// The widest miss, in angle units.
+    worst_error: u8,
+    /// Boundaries the trigger rule pressed on. Frame 0 is not one of them by construction —
+    /// 【P147a】's premise is that the hand has seen nothing yet.
+    presses: u32,
+    /// The high-water mark of the score pair, which in this game is also the ammunition budget.
+    max_score: u16,
+}
+
+/// The aiming-law signature [`Game::tick_with_policy`] takes: a reading of the boundary in, an
+/// asked-for angle out. Named because the probe below tabulates several of them.
+type AimLaw = fn(&sabotage_domain::BoundarySight<'_>) -> Option<u8>;
+
+/// The trigger-law signature [`Game::tick_with_policy`] takes: the two readings P150a measured
+/// in, one frame's press out.
+type TriggerLaw = fn(&sabotage_domain::TriggerSight) -> bool;
+
+/// The count the paired ride's `count_of` closure answers for a port position, spelled with the
+/// same two steps so frame 0 is fed the same count ([`read_paddle_count_in_window`]'s own model
+/// of P144a's poll loop).
+fn port_count(pos: f64) -> u8 {
+    let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
+    read_paddle_count_in_window(window)
+}
+
+/// 【P163b】The 【P147a】 ride with **no emulator in the room**.
+///
+/// Why this is an observation and not a tautology: every death frame this file quotes was
+/// measured on the **board**, and what made those numbers say anything about the domain was a
+/// second model ridden beside the board with `diff_fields` empty and the whole 8,192-byte page
+/// byte-identical at every boundary. That makes the domain's own life an *implication* of the
+/// board's. Here nothing but [`Game`] is constructed — the same seeded opening seam, the
+/// domain's own aiming law and trigger rule, and [`Game::tick_with_policy`] for every frame
+/// after the opening.
+///
+/// Frame 0 stays outside the policy for the reason 【P147a】 gave: the opening seam consumes that
+/// frame's input, and a hand that has seen nothing has not made a decision. Its count is built by
+/// the same wiring with `$42DE` read as the steering port, which is the convention the paired
+/// ride uses for the boundary before a domain exists (`map_or(1, …)`).
+fn domain_ride_with_policy(aim: AimLaw, trigger: TriggerLaw) -> PolicyRide {
+    let first = sabotage_domain::policy_input_for(
+        GUN_ANGLE_AT_FIRST_BOUNDARY,
+        sabotage_domain::STEERING_PADDLE,
+        None,
+        false,
+    );
+    let mut game = opening_after_keyloop_seeded(
+        0,
+        Bcd16::ZERO,
+        RestartInput {
+            keyboard: STEER_KEY,
+            paddle_counts: [port_count(0.0), port_count(steer_zigzag_port(0))],
+        },
+        first,
+    );
+    let mut out = PolicyRide {
+        death_frame: 0,
+        aimed: 0,
+        on_target: 0,
+        worst_error: 0,
+        presses: 0,
+        max_score: game.snapshot().score.value(),
+    };
+    // The hand is judged one boundary behind its own decision, exactly as [`ride_with_laws_seeded`]
+    // judges it: what the law asked for at frame `f - 1` is scored against the barrel frame `f`
+    // settled on, because a player reads the screen between frames and the barrel answers a
+    // frame later. Frame 0 has no ask to score — the opening seam consumed it — which is why this
+    // starts empty instead of at the angle the boot left.
+    let mut asked: Option<u8> = None;
+    let mut frame = 1u32;
+    loop {
+        // The ask is read here as well so the hand's own decisions can be counted; it is the
+        // same reading `tick_with_policy` takes a line later, from the same pre-frame snapshot.
+        let asking = game.snapshot().boundary_sighting().aim_with(aim);
+        let input = game.tick_with_policy(aim, trigger);
+        if input.paddle_buttons[0] {
+            out.presses += 1;
+        }
+        if asking.is_some() {
+            out.aimed += 1;
+        }
+        if let Some(wanted) = asked {
+            let got = game.snapshot().current_gun_angle;
+            if wanted == got {
+                out.on_target += 1;
+            }
+            out.worst_error = out.worst_error.max(wanted.abs_diff(got));
+        }
+        asked = asking;
+        out.max_score = out.max_score.max(game.snapshot().score.value());
+        if game.snapshot().restart_pending {
+            out.death_frame = frame;
+            break;
+        }
+        frame += 1;
+        assert!(frame < 20_000, "the domain-only ride stopped dying at all");
+    }
+    out
+}
+
+/// 【P163b】The domain replays the lives the board measured, with nothing but itself in the loop.
+///
+/// The numbers on the right of each assert are 【P152a】/【P153a】's readings **off the board**:
+/// the hand aimed 1,598 times, saw the barrel on its ask 791 of them, missed by at most 40 angle
+/// units, and died at frame 2,033; the lead law aimed 3,950 times, hit 1,952, missed by at most
+/// 34, and died at 5,219; the bomb law aimed 4,028 times, hit 1,978, missed by at most 52, and
+/// died at 5,282; and the plain law with the empty-chamber rule died at 1,282. **Ten readings,
+/// no emulator** — and no re-measurement of what the laws are worth. That claim stays where it
+/// was: a session needs no 6502 to have the same player.
+#[test]
+fn p163_the_domain_alone_replays_the_rides_lives() {
+    let lowest = domain_ride_with_policy(
+        sabotage_domain::aim_at_nearest_threat,
+        sabotage_domain::press_while_steerable,
+    );
+    assert_eq!(
+        lowest.death_frame, 2_033,
+        "the domain alone no longer dies where the board died on 【P152a】's law: {lowest:?}"
+    );
+    assert_eq!(
+        lowest.aimed, 1_598,
+        "the hand stopped aiming as often: {lowest:?}"
+    );
+    assert_eq!(
+        lowest.on_target, 791,
+        "the barrel stopped settling on the ask as often: {lowest:?}"
+    );
+    assert_eq!(lowest.worst_error, 40, "the widest miss moved: {lowest:?}");
+
+    // The same law with 【P150a】's **empty-chamber** rule. 【P152a】 measured 1,282 against the
+    // board, and said what the number is worth: the aiming law buys 578 frames over the same
+    // trigger with no aiming at all.
+    let sparing = domain_ride_with_policy(
+        sabotage_domain::aim_at_nearest_threat,
+        sabotage_domain::press_when_chamber_clear,
+    );
+    assert_eq!(
+        sparing.death_frame, 1_282,
+        "the domain alone no longer dies where the board died on the empty-chamber rule: {sparing:?}"
+    );
+
+    let lead = domain_ride_with_policy(
+        sabotage_domain::lead_nearest_threat,
+        sabotage_domain::press_while_steerable,
+    );
+    assert_eq!(
+        lead.death_frame, 5_219,
+        "the domain alone no longer dies where the board died on 【P153a】's lead law: {lead:?}"
+    );
+    assert_eq!(
+        lead.aimed, 3_950,
+        "the lead law stopped aiming as often: {lead:?}"
+    );
+    assert_eq!(
+        lead.on_target, 1_952,
+        "the lead crosshair stopped landing as often: {lead:?}"
+    );
+    assert_eq!(
+        lead.worst_error, 34,
+        "the lead law's widest miss moved: {lead:?}"
+    );
+
+    // The third law, 【P154a】's: prefer the lowest reachable bomb. Against the board it died at
+    // 5,282 (5,283 boundaries), aimed 4,028 times, landed 1,978, missed by at most 52.
+    let bombs = domain_ride_with_policy(
+        sabotage_domain::shoot_bombs_first,
+        sabotage_domain::press_while_steerable,
+    );
+    assert_eq!(
+        bombs.death_frame, 5_282,
+        "the domain alone no longer dies where the board died on 【P154a】's bomb law: {bombs:?}"
+    );
+    assert_eq!(
+        bombs.aimed, 4_028,
+        "the bomb law stopped aiming as often: {bombs:?}"
+    );
+    assert_eq!(
+        bombs.on_target, 1_978,
+        "the bomb law's crosshair stopped landing as often: {bombs:?}"
+    );
+    assert_eq!(
+        bombs.worst_error, 52,
+        "the bomb law's widest miss moved: {bombs:?}"
+    );
+
+    assert!(
+        bombs.death_frame > lead.death_frame && lead.death_frame > lowest.death_frame,
+        "the ordering the rides measured on the board reversed: {lowest:?} / {lead:?} / {bombs:?}"
+    );
+}
+
+/// 【P163b】Three laws × the two trigger rules 【P150a】 bracketed, all ridden with no emulator.
+/// Kept `#[ignore]` so the gate pays for two rides rather than six; the six readings are what a
+/// ledger entry would quote if a law were chosen on them.
+#[test]
+#[ignore = "P163b probe"]
+fn p163_probe_domain_only_law_matrix() {
+    let laws: [(&str, AimLaw); 3] = [
+        ("lowest", sabotage_domain::aim_at_nearest_threat),
+        ("lead", sabotage_domain::lead_nearest_threat),
+        ("bombs", sabotage_domain::shoot_bombs_first),
+    ];
+    let triggers: [(&str, TriggerLaw); 2] = [
+        ("hold", sabotage_domain::press_while_steerable),
+        ("clear", sabotage_domain::press_when_chamber_clear),
+    ];
+    for (lname, law) in laws {
+        for (tname, trigger) in triggers {
+            let ride = domain_ride_with_policy(law, trigger);
+            println!(
+                "{lname}/{tname}: death {} aimed {} on_target {}/{} worst {} presses {} score {}",
+                ride.death_frame,
+                ride.aimed,
+                ride.on_target,
+                ride.aimed,
+                ride.worst_error,
+                ride.presses,
+                ride.max_score
+            );
+        }
+    }
+}
