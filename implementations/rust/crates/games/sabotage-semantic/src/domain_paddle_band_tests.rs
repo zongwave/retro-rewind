@@ -166,7 +166,8 @@
 //! P152a left the hand **lagging** — 49.8% of aimed boundaries reach the asked angle, worst 40
 //! units — and asked what that lag costs. [`leading_the_falling_row_reaches_the_wave_flip_the_player_caused`]
 //! changes the crosshair only: aim where the target **will** be, using the record's own
-//! previous-row mirror for its speed and [`PIXELS_PER_FLIGHT_FRAME`] for the shell's flight
+//! previous-row mirror for its speed and [`LEAD_PIXELS_PER_FLIGHT_FRAME`](sabotage_domain::LEAD_PIXELS_PER_FLIGHT_FRAME)
+//! for the shell's flight
 //! time (the harness's estimate, not the machine's integrator). The target chooser is
 //! P152a's, word for word, so one variable moves: the held ride lives 2,033 → **5,219** frames
 //! and becomes the first ride in this file to outlive the wave arming it shares with the quiet
@@ -4114,165 +4115,167 @@ struct HandNotes {
     held: usize,
 }
 
-/// The muzzle a shell wakes on for a gun angle — the pair of tables
-/// [`fire_shell_step`](sabotage_domain::fire_shell_step) reads
+/// 【P161b】The muzzle a shell wakes on for a gun angle: the domain's
+/// [`muzzle_at`](sabotage_domain::muzzle_at), read back as the pixel/row pair this file's laws
+/// were written against. The tables it walks
 /// ([`SHELL_MUZZLE_ANGLE_TABLE`](sabotage_domain::SHELL_MUZZLE_ANGLE_TABLE) into
 /// [`SHELL_MUZZLE_X_TABLE`](sabotage_domain::SHELL_MUZZLE_X_TABLE)/
-/// [`SHELL_MUZZLE_Y_TABLE`](sabotage_domain::SHELL_MUZZLE_Y_TABLE)). Both bytes are plain
-/// pixel/row integers, so the pair is a place on the playfield.
+/// [`SHELL_MUZZLE_Y_TABLE`](sabotage_domain::SHELL_MUZZLE_Y_TABLE)) are the domain's own, so
+/// this is an adapter and not a second copy. 【P152a】wrote the copy; the four direction
+/// readings pinned in `the_aiming_law_reads_the_fan_not_the_trigonometer` below are what says
+/// the adapter answers the same questions: the pair for angle 28 is `(127, 156)`, and angle 0
+/// has no muzzle because that is where `explode_gun` parks a destroyed gun.
 fn muzzle_at(angle: u8) -> Option<(u16, u16)> {
-    // The tracking writers clamp into 4..=52; `explode_gun` parks the angle at zero for the
-    // 99-frame countdown, and the tables have no entry there (the gun is destroyed anyway).
-    if !(4..=52).contains(&angle) {
-        return None;
-    }
-    let entry = usize::from(sabotage_domain::SHELL_MUZZLE_ANGLE_TABLE[usize::from(angle)]);
-    Some((
-        u16::from(sabotage_domain::SHELL_MUZZLE_X_TABLE[entry]),
-        u16::from(sabotage_domain::SHELL_MUZZLE_Y_TABLE[entry]),
-    ))
+    let point = sabotage_domain::muzzle_at(angle)?;
+    Some((point.pixel, point.row))
 }
 
-/// One gun angle's flight vector in **screen** coordinates (x right, y down):
-/// [`update_shells`](sabotage_domain::update_shells) adds the table's `dx` and subtracts its
-/// `dy`, so the table's `dy` is screen-**up** — every angle in `4..=52` flies upward and the
-/// angle only chooses how far sideways it goes while it does.
+/// 【P161b】One gun angle's flight vector in **screen** coordinates (x right, y down): the
+/// domain's [`flight_vector`](sabotage_domain::flight_vector) with its 8.8 pairs turned back
+/// into the two integers the witnesses below compare. [`update_shells`](sabotage_domain::update_shells)
+/// adds the table's `dx` and subtracts its `dy`, so the table's `dy` is screen-**up** and the
+/// whole `4..=52` sweep flies upward; the angle only chooses how far sideways it goes.
 fn flight_vector(angle: u8) -> (i16, i16) {
-    let index = usize::from(angle) * 4;
-    let pair = |lo: usize, hi: usize| -> i16 {
-        let raw = (u16::from(sabotage_domain::SHELL_DELTA_TABLE[hi]) << 8)
-            | u16::from(sabotage_domain::SHELL_DELTA_TABLE[lo]);
-        raw.cast_signed()
-    };
-    (
-        pair(index + 2, index + 3),
-        pair(index, index + 1).wrapping_neg(),
-    )
+    let vector = sabotage_domain::flight_vector(angle)
+        .expect("every angle this file iterates is inside the aimable range");
+    (vector.dx.as_i16(), vector.screen_dy())
 }
 
-/// The pixel an aim at a target standing in `column` should pass through:
-/// [`x_pixel_to_column`](sabotage_domain::x_pixel_to_column) is `pixel / 7 + 1`, so column
-/// `c` owns pixels `7(c-1) ..= 7(c-1)+6` and the middle of that window is the honest ask.
+/// 【P161b】The pixel an aim at a target standing in `column` should pass through: the
+/// domain's [`column_centre_pixel`](sabotage_domain::column_centre_pixel).
+/// [`x_pixel_to_column`](sabotage_domain::x_pixel_to_column) is `pixel / 7 + 1`, so column `c`
+/// owns pixels `7(c-1) ..= 7(c-1)+6` and the middle of that window is the honest ask.
 fn column_centre_pixel(column: u8) -> u16 {
-    u16::from(column.saturating_sub(1)) * 7 + 3
+    sabotage_domain::column_centre_pixel(column)
 }
 
-/// The angle whose table flight vector points most directly at `target`, seen from the muzzle
-/// the barrel already has. No trigonometry and no magic numbers:
-/// [`SHELL_DELTA_TABLE`](sabotage_domain::SHELL_DELTA_TABLE) is a **unit fan** — every
-/// reachable entry is 256/256 long, which the ride pins — so maximising the dot product *is*
-/// maximising the cosine. `None` when nothing lies along any of the 49 reachable vectors,
-/// which for a fan that only points upward means "nothing above the muzzle".
+/// A pixel/row pair as the domain's policy sees it.
+fn playfield(point: (u16, u16)) -> sabotage_domain::ScreenPoint {
+    sabotage_domain::ScreenPoint {
+        pixel: point.0,
+        row: point.1,
+    }
+}
+
+/// 【P161b】The angle whose table flight vector points most directly at `target`, seen from the
+/// muzzle the barrel already has: the domain's
+/// [`angle_aimed_at`](sabotage_domain::angle_aimed_at). No trigonometry and no magic numbers on
+/// either side — [`SHELL_DELTA_TABLE`](sabotage_domain::SHELL_DELTA_TABLE) is a **near-circular
+/// fan**, every reachable entry within a byte of 256 long, so maximising the dot product *is*
+/// maximising the cosine. `None` still means "no direction the gun can fire along", which for a
+/// fan that only points upward includes everything straight below the muzzle.
 fn angle_aimed_at(muzzle: (u16, u16), target: (u16, u16)) -> Option<u8> {
-    let dx = i64::from(target.0) - i64::from(muzzle.0);
-    let dy = i64::from(target.1) - i64::from(muzzle.1);
-    let mut best: Option<(i64, u8)> = None;
-    for angle in ANGLES_AIMABLE {
-        let (vx, vy) = flight_vector(angle);
-        let dot = i64::from(vx) * dx + i64::from(vy) * dy;
-        if dot > 0 && best.is_none_or(|(ahead, _)| dot > ahead) {
-            best = Some((dot, angle));
+    sabotage_domain::angle_aimed_at(playfield(muzzle), playfield(target))
+}
+
+/// 【P161b】This file's [`HandView`] re-expressed as the domain's
+/// [`BoundarySight`](sabotage_domain::BoundarySight). The three vectors exist only so the
+/// borrow has something to point at; the conversion is field for field, tuple to
+/// [`SightedObject`](sabotage_domain::SightedObject), and the tuples are already the three
+/// readings a hand may have — the frame counter stays behind, because the domain's sight has no
+/// such field.
+struct DomainSight {
+    gun_angle: u8,
+    paratroopers: Vec<sabotage_domain::SightedObject>,
+    aircraft: Vec<sabotage_domain::SightedObject>,
+    bombs: Vec<sabotage_domain::SightedObject>,
+}
+
+/// `(column, row, last frame's row change)` triples as the domain's records of the same shape.
+fn sighted(objects: &[(u8, u8, i8)]) -> Vec<sabotage_domain::SightedObject> {
+    objects
+        .iter()
+        .map(|(column, row, row_change)| {
+            sabotage_domain::SightedObject::new(*column, *row, *row_change)
+        })
+        .collect()
+}
+
+impl DomainSight {
+    fn of(view: &HandView) -> Self {
+        Self {
+            gun_angle: view.gun_angle,
+            paratroopers: sighted(&view.descending),
+            aircraft: sighted(&view.aircraft),
+            bombs: sighted(&view.bombs),
         }
     }
-    best.map(|(_, angle)| angle)
+
+    fn view(&self) -> sabotage_domain::BoundarySight<'_> {
+        sabotage_domain::BoundarySight {
+            gun_angle: self.gun_angle,
+            paratroopers: &self.paratroopers,
+            aircraft: &self.aircraft,
+            bombs: &self.bombs,
+        }
+    }
 }
-
-/// The gun angles a paddle can put the barrel on: `$42EA`'s tracking range, which is also
-/// the range [`port_for_angle`] inverts into.
-const ANGLES_AIMABLE: [u8; 49] = [
-    4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28,
-    29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52,
-];
-
-/// How many pixels of muzzle-to-target distance the harness charges to one frame of shell
-/// flight when it estimates a lead. Calibrated against P150a's measured 21-frame flight, and
-/// only ever used by the harness's own aiming law.
-const PIXELS_PER_FLIGHT_FRAME: i32 = 8;
-/// The most lead the harness will ask for: past one shell's own life the estimate is noise.
-const MAX_LEAD_FRAMES: i32 = 40;
 
 /// 【P152a】A player model with no frame number in it: point the barrel at the thing that is
-/// about to kill you. P151a settled the death mechanism — the gun dies when a **walking
-/// saboteur** reaches its column, and a walker is what a landed paratrooper becomes — so the
-/// urgent target is the para with the largest row, the one closest to the ground. With
-/// nothing falling there is nothing that can reach the gun, and the law aims at the lowest
-/// aircraft instead, which is where the next para comes from.
-fn aim_at_the_nearest_threat(view: &HandView) -> Option<u8> {
-    let target = view
-        .descending
-        .iter()
-        .max_by_key(|(_, row, _)| *row)
-        .or_else(|| view.aircraft.iter().max_by_key(|(_, row, _)| *row))
-        .copied()?;
-    let pixel = column_centre_pixel(target.0);
-    angle_aimed_at(muzzle_at(view.gun_angle)?, (pixel, u16::from(target.1)))
-}
-
-/// 【P153a】Same target as [`aim_at_the_nearest_threat`], different **crosshair**: aim where
-/// the target will be when the shell gets there, not where it is. Two readings do the work,
-/// both already in the record the law is allowed to read —
-/// * the row **change** (`old_y` is the record's own previous-row mirror, so the law never
-///   hard-codes a fall speed), and
-/// * the muzzle-to-target distance, turned into flight frames by [`PIXELS_PER_FLIGHT_FRAME`].
+/// about to kill you. 【P161b】moved the law itself into
+/// [`aim_at_nearest_threat`](sabotage_domain::aim_at_nearest_threat); what stays here is the
+/// adapter, because the rides in this file hand a `&HandView` to `run`/`ride_with_laws`.
 ///
-/// `PIXELS_PER_FLIGHT_FRAME` is the harness's own ballistics estimate, chosen against the
-/// 21-frame flight P150a measured (a target 8 px away is one frame out, one 320 px away is
-/// forty), **not** the machine's integrator — the machine still owns the actual shell. The
-/// clamp only keeps the estimate inside one shell's life, and the row itself stays on the
-/// playfield ([`HIRES_ROWS`](sabotage_domain::HIRES_ROWS) minus one).
-fn lead_the_nearest_threat(view: &HandView) -> Option<u8> {
-    let muzzle = muzzle_at(view.gun_angle)?;
-    let (column, row, drow) = view
-        .descending
-        .iter()
-        .max_by_key(|(_, row, _)| *row)
-        .or_else(|| view.aircraft.iter().max_by_key(|(_, row, _)| *row))
-        .copied()?;
-    led_angle(muzzle, column, row, drow)
+/// 【P151a】settled the death mechanism — the gun dies when a **walking saboteur** reaches its
+/// column, and a walker is what a landed paratrooper becomes — so the urgent target is the para
+/// with the largest row, the one closest to the ground. With nothing falling there is nothing
+/// that can reach the gun, and the law aims at the lowest aircraft instead, which is where the
+/// next para comes from.
+fn aim_at_the_nearest_threat(view: &HandView) -> Option<u8> {
+    sabotage_domain::aim_at_nearest_threat(&DomainSight::of(view).view())
 }
 
 /// The crosshair, split off the target chooser so two laws can differ in **one** variable.
-/// 【P153a】wrote this arithmetic for a paratrooper; 【P154a】reuses it byte for byte for a
-/// bomb, which is what lets a bomb-shooting ride be read as a single-difference experiment
-/// against P153a's V2 rather than as a new player model. The estimate is the harness's own
-/// (see [`PIXELS_PER_FLIGHT_FRAME`]); the machine still owns the shell.
+/// 【P153a】wrote this arithmetic for a paratrooper; 【P154a】reused it byte for byte for a bomb,
+/// which is what let a bomb-shooting ride be read as a single-difference experiment against
+/// 【P153a】's V2 rather than as a new player model. 【P161b】moved it to
+/// [`angle_led_at`](sabotage_domain::angle_led_at); the estimate is still the harness's own (see
+/// ([`LEAD_PIXELS_PER_FLIGHT_FRAME`](sabotage_domain::LEAD_PIXELS_PER_FLIGHT_FRAME)]) and the machine still owns the shell.
 fn led_angle(muzzle: (u16, u16), column: u8, row: u8, drow: i8) -> Option<u8> {
-    let pixel = column_centre_pixel(column);
-    let travel = i32::from(pixel) - i32::from(muzzle.0);
-    let rise = i32::from(row) - i32::from(muzzle.1);
-    let frames = ((travel.abs() + rise.abs()) / PIXELS_PER_FLIGHT_FRAME).clamp(0, MAX_LEAD_FRAMES);
-    let last_row = i32::try_from(sabotage_domain::HIRES_ROWS).unwrap_or(192) - 1;
-    let led = (i32::from(row) + i32::from(drow) * frames).clamp(0, last_row);
-    angle_aimed_at(muzzle, (pixel, u16::try_from(led).unwrap_or(0)))
+    sabotage_domain::angle_led_at(
+        playfield(muzzle),
+        sabotage_domain::SightedObject::new(column, row, drow),
+    )
 }
 
-/// 【P154a】P153a's crosshair, with the **target order** changed: a falling bomb comes before
+/// 【P153a】Same target as [`aim_at_the_nearest_threat`], different **crosshair**: aim where the
+/// target will be when the shell gets there, not where it is. Two readings do the work, both
+/// already in the record the law is allowed to read —
+/// * the row **change** (`old_y` is the record's own previous-row mirror, so the law never
+///   hard-codes a fall speed), and
+/// * the muzzle-to-target distance, turned into flight frames by
+///   [`LEAD_PIXELS_PER_FLIGHT_FRAME`](sabotage_domain::LEAD_PIXELS_PER_FLIGHT_FRAME).
+///
+/// The clamp keeps the estimate inside one shell's life, and the row stays on the playfield
+/// ([`HIRES_ROWS`](sabotage_domain::HIRES_ROWS) minus one). 【P161b】moved the law to
+/// [`lead_nearest_threat`](sabotage_domain::lead_nearest_threat).
+fn lead_the_nearest_threat(view: &HandView) -> Option<u8> {
+    sabotage_domain::lead_nearest_threat(&DomainSight::of(view).view())
+}
+
+/// 【P154a】【P153a】's crosshair, with the **target order** changed: a falling bomb comes before
 /// anything falling slower.
 ///
-/// Why a hand should care at all is a machine reading, not a guess: [`Ride::arms`] of P153a
-/// caught the bomb's own detonation tail arming the gun-destroy timer twice, and the tail's
-/// gate ([`bomb_detonation_step`](sabotage_domain::bomb_detonation_step)) tests the record's
-/// **row** against [`BOMB_CONTACT_FLOOR`]/[`BOMB_GUN_FLOOR`](sabotage_domain::BOMB_GUN_FLOOR)
-/// plus the `$81` page-contact flag — never a column, never a distance from the gun. So the
-/// bomb that reaches the floor is the thing that kills the gun, and the ledger's one open
-/// question about it is whether a shell can retire the record first
+/// Why a hand should care at all is a machine reading, not a guess: [`Ride::arms`] of 【P153a】
+/// caught the bomb's own detonation tail arming the gun-destroy timer twice, and the tail's gate
+/// ([`bomb_detonation_step`](sabotage_domain::bomb_detonation_step)) tests the record's **row**
+/// against [`BOMB_CONTACT_FLOOR`](sabotage_domain::BOMB_CONTACT_FLOOR)/[`BOMB_GUN_FLOOR`]
+/// (sabotage_domain::BOMB_GUN_FLOOR) plus the `$81` page-contact flag — never a column, never a
+/// distance from the gun. So the bomb that reaches the floor is the thing that kills the gun, and
+/// the ledger's one open question about it is whether a shell can retire the record first
 /// ([`shell_hits_bomb`](sabotage_domain::shell_hits_bomb) exists; the bomb's own `$6B01` hit
-/// leg was already measured). This law buys the ride the chance to answer that; whether the
+/// branch was already measured). This law buys the ride the chance to answer that; whether the
 /// answer is worth any frames is the measurement.
 ///
-/// A bomb already below the muzzle line cannot be aimed at, and neither can a second one
-/// hiding behind it, so the law walks the live bombs lowest-row-first and takes the first one
-/// an angle reaches. With no bomb in sight it **is** [`lead_the_nearest_threat`].
+/// A bomb no fan vector can point at is skipped rather than answered, and so is a second one
+/// hiding behind it: the law takes the **lowest reachable** bomb. 【P161b】moved it to
+/// [`shoot_bombs_first`](sabotage_domain::shoot_bombs_first), where the walk became a scan that
+/// keeps the strictly lower row: same choice as the old stable descending sort, including two
+/// bombs at an equal row (the earlier record keeps it), and pinned there by
+/// `the_bomb_law_takes_the_lowest_reachable_bomb`. With no bomb in reach it **is**
+/// [`lead_the_nearest_threat`].
 fn shoot_the_bombs_first(view: &HandView) -> Option<u8> {
-    let muzzle = muzzle_at(view.gun_angle)?;
-    let mut bombs: Vec<(u8, u8, i8)> = view.bombs.clone();
-    bombs.sort_by_key(|(_, row, _)| std::cmp::Reverse(*row));
-    for (column, row, drow) in bombs {
-        if let Some(angle) = led_angle(muzzle, column, row, drow) {
-            return Some(angle);
-        }
-    }
-    lead_the_nearest_threat(view)
+    sabotage_domain::shoot_bombs_first(&DomainSight::of(view).view())
 }
 
 /// 【P155a】the domain's opening frame with the power-on RNG word parked at `rng_seed`.
@@ -5037,7 +5040,7 @@ fn a_player_that_aims_at_what_is_falling_doubles_the_guns_life() {
     // ── 律自己的几何：先不跑板子 ────────────────────────────────────────────────────────
     // ★读数一：扇面是单位的。这条之所以承重，是因为 [`angle_aimed_at`] 只比点积、不比夹角，
     // 而"点积最大＝夹角最小"只有在各矢量等长时才成立。
-    for angle in ANGLES_AIMABLE {
+    for angle in sabotage_domain::aimable_angles() {
         let (vx, vy) = flight_vector(angle);
         let squared = i64::from(vx) * i64::from(vx) + i64::from(vy) * i64::from(vy);
         assert!(
@@ -5051,7 +5054,7 @@ fn a_player_that_aims_at_what_is_falling_doubles_the_guns_life() {
         let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
         read_paddle_count_in_window(window)
     };
-    for angle in ANGLES_AIMABLE {
+    for angle in sabotage_domain::aimable_angles() {
         assert_eq!(
             read_paddle_value(count_of(port_for_angle(angle))),
             angle,
@@ -5288,7 +5291,7 @@ fn a_player_that_aims_at_what_is_falling_doubles_the_guns_life() {
 /// ② 这条律自己**不躲炸弹**（这条命正是被炸弹收走的）：引爆尾对任何引爆的炸弹都写 `$FF`，本批
 /// 不证机器在别处还有距离／列门，也不证"躲炸弹"值多少帧；③ 一粒种子（`booted_machine(0)`）、
 /// 一套 `RestartInput`；④ 律住在测试里，域里没有 `PlayerPolicy`；⑤ 残差一分未减（零规则改动，
-/// `PIN_FINAL_STATE` 未重钉）；⑥ [`PIXELS_PER_FLIGHT_FRAME`] 是**测试**对着 P150a 那 21 帧飞行挑的
+/// `PIN_FINAL_STATE` 未重钉）；⑥ [`LEAD_PIXELS_PER_FLIGHT_FRAME`](sabotage_domain::LEAD_PIXELS_PER_FLIGHT_FRAME) 是**测试**对着 P150a 那 21 帧飞行挑的
 /// 粗估，不是机器的弹道积分；⑦ 瞄的仍是实体记录，不是页面。
 #[test]
 fn leading_the_falling_row_reaches_the_wave_flip_the_player_caused() {
@@ -5798,19 +5801,8 @@ fn p153_probe_sharper_hand() {
         let mut all: Vec<(u8, u8, i8)> = view.descending.clone();
         all.extend(view.aircraft.iter().copied());
         all.sort_by_key(|(_, row, _)| std::cmp::Reverse(*row));
-        for (col, row, drow) in all {
-            let px = column_centre_pixel(col);
-            let dx = i32::from(px) - i32::from(muzzle.0);
-            let dy = i32::from(row) - i32::from(muzzle.1);
-            let frames =
-                ((dx.abs() + dy.abs()) / PIXELS_PER_FLIGHT_FRAME).clamp(0, MAX_LEAD_FRAMES);
-            let last_row = i32::try_from(sabotage_domain::HIRES_ROWS).unwrap_or(192) - 1;
-            let led = (i32::from(row) + i32::from(drow) * frames).clamp(0, last_row);
-            if let Some(angle) = angle_aimed_at(muzzle, (px, u16::try_from(led).unwrap_or(0))) {
-                return Some(angle);
-            }
-        }
-        None
+        all.into_iter()
+            .find_map(|(col, row, drow)| led_angle(muzzle, col, row, drow))
     }
     run("V1 reachable", v1);
     run("V2 lead", lead_the_nearest_threat);
