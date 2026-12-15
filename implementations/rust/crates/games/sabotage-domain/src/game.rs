@@ -375,6 +375,29 @@ impl Game {
         self.last_sound
     }
 
+    /// Park the sound latch `$6CD5:$6CD6` to a pair the forensics band also parked
+    /// in the machine, so a **perturbed** machine and the model can ride the same
+    /// per-frame contract.
+    ///
+    /// This is state the machine really has, not a licence to invent: the latch is
+    /// [`DomainSnapshot::sound_pair`], with a single reader (`$6C5C`) and exactly
+    /// three writers inside a frame body — the two `$4ABE` landing legs and the
+    /// `$5DEA` fire arm. A band that stores a pair into RAM at a frame boundary has
+    /// to store the same pair here at the same boundary, or the two sides are not
+    /// describing one frame. **No rule reaches the latch through this** — a frame
+    /// body touches it only through the three writers above — so a session that
+    /// never calls it is exactly the session the standalone replay rides, and this
+    /// cannot smuggle a change into a ride that claims not to be perturbed.
+    ///
+    /// Its reason to exist is a specific 欠账: the directed-perturbation band used
+    /// to adopt the machine's whole snapshot each frame and then call
+    /// [`tick`], which cannot show the latch's *evolution* agrees. Parking at the
+    /// boundary and letting both sides run alone is the shape that does
+    /// (`domain_sound_gate_probe_tests`).
+    pub fn park_sound_pair(&mut self, pair: [u8; 2]) {
+        self.snapshot.sound_pair = pair;
+    }
+
     /// The snapshot for between-frame inspection (the diff witnesses).
     #[must_use]
     pub fn snapshot(&self) -> &DomainSnapshot {
@@ -631,6 +654,85 @@ mod tick_warm_init_tests {
             game.text(),
             Some(&expected),
             "1234 ties and beats 1234: the copy precedes the second print too"
+        );
+    }
+}
+
+#[cfg(test)]
+mod park_sound_pair_tests {
+    use super::*;
+
+    /// A session that has not parked anything: the latch sits at the machine's
+    /// power-on idle marker, and the frame body's player has both gates open (no
+    /// live bomb, no live bomber), which is the branch that re-arms from idle.
+    fn a_quiet_session() -> Game {
+        Game::new(DomainSnapshot::default(), Screen::default())
+    }
+
+    /// Parking moves **one** field. Everything else about the session — every
+    /// other snapshot field and every page byte — has to survive the call
+    /// untouched, or "the same frame, one byte different" is not what the band
+    /// would be measuring.
+    #[test]
+    fn parking_moves_the_latch_and_nothing_else() {
+        let mut control = a_quiet_session();
+        let mut parked = a_quiet_session();
+        let before_snapshot = control.snapshot().clone();
+        let before_digest = control.page().page_digest();
+        parked.park_sound_pair([5, 3]);
+        let after = parked.snapshot();
+        assert_eq!(
+            after.sound_pair,
+            [5, 3],
+            "the latch did not take the parked pair"
+        );
+        assert_eq!(before_snapshot.sound_pair, [0xff, 0x00], "the idle pair");
+        let mut expected = before_snapshot;
+        expected.sound_pair = [5, 3];
+        assert_eq!(
+            after, &expected,
+            "parking moved a field beyond the sound latch"
+        );
+        assert_eq!(
+            parked.page().page_digest(),
+            before_digest,
+            "parking drew or erased a page byte"
+        );
+        control.tick(GunInput::default());
+        parked.tick(GunInput::default());
+    }
+
+    /// The seam reaches the **player**, not just the field: two sessions that
+    /// differ only in what they parked must spend the next frame's `$C030` budget
+    /// differently — the effect number in the latch is what `$6CA6` looks up. If
+    /// this ever reports the same budget, the band's pokes are being ignored by
+    /// the model and every "the perturbed pair agrees" claim upstream is hollow.
+    #[test]
+    fn a_parked_pair_changes_the_next_frames_player() {
+        let mut control = a_quiet_session();
+        let mut parked = a_quiet_session();
+        parked.park_sound_pair([5, 3]);
+        control.tick(GunInput::default());
+        parked.tick(GunInput::default());
+        assert_ne!(
+            control.snapshot().sound_pair,
+            parked.snapshot().sound_pair,
+            "one frame of the player left a parked live effect and the idle marker \
+             at the same pair: {} — the latch is not being read",
+            control.snapshot().sound_pair.len(),
+        );
+        let control_reads = control
+            .frame_sound()
+            .expect("a frame body ran")
+            .spkr_reads();
+        let parked_reads = parked.frame_sound().expect("a frame body ran").spkr_reads();
+        assert_ne!(
+            control_reads, parked_reads,
+            "the frame budget ignored the parked effect: both sides read {control_reads}"
+        );
+        println!(
+            "parked [05,03] spent {parked_reads} speaker reads on its first frame, \
+             the idle pair spent {control_reads}"
         );
     }
 }

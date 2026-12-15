@@ -812,3 +812,298 @@ fn gate_never_moves_before_the_first_call() {
         tape.clobber_para_safe
     );
 }
+
+// ---------------------------------------------------------------------------
+// 【P119a】The same directed perturbation, riding the **full frame contract**.
+//
+// **The debt this closes.** The band above answers one frame at a time: it adopts
+// the machine's snapshot, calls [`tick`] on that copy, and reads the pair back at
+// call A. That wiring cannot show the latch's *evolution* agrees — a model that
+// holds the pair right for one frame and wrong afterwards is reset before anyone
+// can tell, which is why the acceptance ledger kept "the perturbation has never
+// reached the whole-frame `Game::tick` differential" open after P109a.
+//
+// **This band adopts nothing.** A bot ride runs `Game::tick` on its own state for
+// three lives. At a boundary whose **honest** gate state a target needs — same
+// [`GateNeed`] discipline, gates waited for and never written — the pair is parked
+// on both sides: `m.poke` into `$6CD5:$6CD6`, and
+// [`sabotage_domain::Game::park_sound_pair`] into the model. After that the harness
+// touches nothing, and the ride's own per-frame contract has to hold on the
+// perturbed frame and on every frame after it: page byte for byte, the text axis,
+// the off-screen tail, every exported field including the latch itself, and since
+// P118a the `$C030` read budget.
+//
+// **Three lives, not one, because of what `$6CD7` is.** The mute gate holds the
+// live-bomb count, and a bot's first life never has a bomb on screen (measured:
+// 0x8ACE dies at frame 2,426 with the mute gate open the whole way), so riding one
+// life would silently drop every mute-gate target from the claim. Riding to a
+// bomber wave is what makes all ten reachable, and [`RIDE_FLOORS`] is what keeps
+// that from being a story instead of a check.
+//
+// **No exemption is wired here, on purpose.** The module head keeps the `$5EAC`
+// hit tails and the screen-gated contact routes outside `tick`, and the band above
+// needs two witnesses to license a frame-end pair it cannot explain. This band was
+// written with a poke guard (only park when no shell is live) to dodge that case,
+// then measured without it: across the whole three-life ride every parked pair
+// ended its frame equal on both sides, so nothing needed licensing and no
+// licensing exists in this file. If a hit tail ever does move the latch on a ride
+// frame, this band goes red and the finding belongs in the ledger — not in a
+// pre-granted exemption.
+// ---------------------------------------------------------------------------
+
+use crate::domain_survival_bot_tests::{
+    bot_ride_frame, cross_the_boundary, start_a_bot_ride, BotHistory, Latch, NoTap, RideState,
+    RideTap,
+};
+use sabotage_domain::Game;
+
+/// One perturbed ride. Plain counters: the census is printed, and [`RIDE_FLOORS`]
+/// is what stops it passing by never firing.
+#[derive(Default, Debug)]
+struct PerturbedRide {
+    frames: u32,
+    pokes: u32,
+    /// Perturbed frames that still held the parked pair at the frame end — the
+    /// latch survived a whole frame of the player.
+    survived: u32,
+    /// Perturbed frames where one of the game's own writers took the pair over.
+    /// These are the frames that test *evolution* rather than the poke.
+    clobbered: u32,
+    /// Perturbed frames that left `MAIN` part-way (one per death): the machine ran
+    /// only half a frame body, so there is no frame end to read and the ride does
+    /// not claim one.
+    ended_early: u32,
+    fired: [u32; N_TARGETS],
+    targets_seen: usize,
+    lives_ridden: u32,
+}
+
+/// Lives to play through, as `(cap, floor)` per life. The floors sit just under the
+/// life lengths the ledger measures for this seed family (0x8ACE dies at cumulative
+/// 2,426 / 7,729 / 12,144, so the three lives run 2,426 / ~5,300 / ~4,410 frames);
+/// a life that outlives its cap or ends short of its floor fails the band instead
+/// of riding on with a different world under it.
+const LIFE_CAPS: [(u32, u32); 3] = [(12_000, 2_000), (60_000, 5_000), (60_000, 4_000)];
+
+/// A poke this early in a life lands before the world has anything in it; the opening
+/// frames are all quiet-gate frames and would starve every other target.
+const WARMUP_FRAMES: u32 = 120;
+
+/// Per-target floors for one three-life perturbed ride, **measured then pinned** at
+/// P119a: 7 / 6 / 6 / 7 / 6,763 / 1,129 / 347 / 41 / 3,427 / 46 hits in 12,142
+/// frames. A target the ride stops reaching is a branch this band no longer covers,
+/// so it goes red rather than being dropped from the list.
+const RIDE_FLOORS: [(usize, u32); N_TARGETS] = [
+    (0, 5),
+    (1, 4),
+    (2, 4),
+    (3, 5),
+    (4, 4_000),
+    (5, 800),
+    (6, 250),
+    (7, 30),
+    (8, 2_400),
+    (9, 30),
+];
+
+/// Ride three lives on `seed`, parking a qualifying target's pair on both sides at
+/// every boundary after the warmup. `mispark` is the teeth switch: the model gets a
+/// pair the machine was **not** given, which is the one difference the ride has to
+/// catch.
+fn perturbed_pair_ride(seed: u16, mispark: bool) -> PerturbedRide {
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
+    let mut tap = NoTap;
+    let mut out = PerturbedRide::default();
+    let mut frame = 0u32;
+    for (life, (cap, floor)) in LIFE_CAPS.into_iter().enumerate() {
+        frame = perturb_one_life(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            &mut tap,
+            seed,
+            mispark,
+            frame,
+            cap,
+            floor,
+            &mut out,
+        );
+        if life + 1 < LIFE_CAPS.len() {
+            frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, seed, &mut tap);
+        }
+    }
+    out.targets_seen = out.fired.iter().filter(|&&hits| hits > 0).count();
+    out
+}
+
+/// One life of the perturbed ride. Returns the frame the life ended on (the frame
+/// whose machine half ran out of `MAIN` into the key loop).
+#[allow(clippy::too_many_arguments)]
+fn perturb_one_life(
+    m: &mut SemanticMachine,
+    game: &mut Game,
+    latch: &mut Latch,
+    history: &mut BotHistory,
+    state: &mut RideState,
+    tap: &mut dyn RideTap,
+    seed: u16,
+    mispark: bool,
+    mut frame: u32,
+    cap: u32,
+    floor: u32,
+    out: &mut PerturbedRide,
+) -> u32 {
+    let opened = frame;
+    loop {
+        assert!(
+            frame - opened < cap,
+            "seed {seed:#06x}: the ride never died within {cap} frames of the boundary at \
+             {opened}"
+        );
+        let gate = gates(m);
+        let start = (frame as usize).max(1) % N_TARGETS;
+        let pick = if frame - opened >= WARMUP_FRAMES {
+            (0..N_TARGETS)
+                .map(|step| (start + step) % N_TARGETS)
+                .find(|&i| holds(TARGETS[i].need, gate))
+        } else {
+            None
+        };
+        if let Some(i) = pick {
+            m.poke(SOUND_EFFECT, TARGETS[i].poke[0]);
+            m.poke(SOUND_STEP, TARGETS[i].poke[1]);
+            // The teeth switch parks a swapped pair in the model only.
+            let parked = if mispark {
+                [TARGETS[i].poke[1], TARGETS[i].poke[0]]
+            } else {
+                TARGETS[i].poke
+            };
+            game.park_sound_pair(parked);
+            assert_eq!(
+                pair(m),
+                TARGETS[i].poke,
+                "frame {frame}: the poke did not reach $6CD5:$6CD6 as parked"
+            );
+            out.fired[i] += 1;
+            out.pokes += 1;
+        }
+        let parked = pick.map(|i| TARGETS[i].poke);
+        if let Some(pc) = bot_ride_frame(m, game, latch, history, state, frame, tap) {
+            assert_eq!(
+                pc, KEYLOOP,
+                "seed {seed:#06x} frame {frame}: the ride left MAIN to {pc:#06X}, not the key loop"
+            );
+            assert!(
+                frame - opened >= floor,
+                "seed {seed:#06x}: the life ended at frame {frame}, {floor} frames short of \
+                 the floor — the world this band needs never had time to appear"
+            );
+            if parked.is_some() {
+                out.ended_early += 1;
+            }
+            break;
+        }
+        if let Some(poked) = parked {
+            let ram = pair(m);
+            assert_eq!(
+                ram,
+                game.snapshot().sound_pair,
+                "frame {frame}: one frame after parking {poked:02x?} the machine holds \
+                 {ram:02x?} while the model holds {:02x?} — the latch evolved away",
+                game.snapshot().sound_pair,
+            );
+            if ram == poked {
+                out.survived += 1;
+            } else {
+                out.clobbered += 1;
+            }
+        }
+        out.frames = frame + 1;
+        frame += 1;
+    }
+    out.lives_ridden += 1;
+    frame
+}
+
+/// The debt was about wiring, so the headline is the number of frames that ran
+/// **perturbed and unadopted**: each one went through the ride's whole per-frame
+/// contract afterwards, page included, with the game's own writers free to take the
+/// latch over.
+#[test]
+fn the_perturbed_pair_rides_the_full_frame_contract() {
+    const SEED: u16 = 0x8ACE;
+    let ride = perturbed_pair_ride(SEED, false);
+    for (target, floor) in RIDE_FLOORS {
+        assert!(
+            ride.fired[target] >= floor,
+            "target {} fired {} times in {} frames, below the floor {floor} — the gates it \
+             waits for stopped showing up, so this band no longer covers that branch",
+            TARGETS[target].name,
+            ride.fired[target],
+            ride.frames,
+        );
+    }
+    assert_eq!(
+        ride.survived + ride.clobbered + ride.ended_early,
+        ride.pokes,
+        "the census lost a perturbed frame: {} survived + {} clobbered + {} ended early != \
+         {} pokes",
+        ride.survived,
+        ride.clobbered,
+        ride.ended_early,
+        ride.pokes,
+    );
+    assert!(
+        ride.ended_early <= ride.lives_ridden,
+        "{} perturbed frames left MAIN early, more than the {} deaths the ride rode",
+        ride.ended_early,
+        ride.lives_ridden,
+    );
+    assert!(
+        ride.clobbered > 0,
+        "not one of the {} parked pairs was taken over by a writer of the game: the ride only \
+         ever read the parked value back, which tests the poke and not the evolution",
+        ride.pokes,
+    );
+    let report: Vec<String> = TARGETS
+        .iter()
+        .zip(ride.fired.iter())
+        .map(|(target, hits)| format!("{}={hits}", target.name))
+        .collect();
+    println!(
+        "[sound-ride] seed {seed:#06x}: {} frames over {} lives, {} boundaries parked on both \
+         sides, {} of them ending the frame still holding the parked pair and {} taken over \
+         by a writer of the game; {} perturbed frames died half-run out of `MAIN` and claim \
+         no frame end), {} distinct targets, no exemption wired and none needed: {report:?}",
+        ride.frames,
+        ride.lives_ridden,
+        ride.pokes,
+        ride.survived,
+        ride.clobbered,
+        ride.ended_early,
+        ride.targets_seen,
+        seed = SEED,
+    );
+}
+
+/// The band has to be able to fail. Parking a **different** pair in the model than
+/// the machine was given — one poke, bytes swapped — must break the ride, and break
+/// it on an axis that carries the latch rather than going unnoticed.
+#[test]
+fn the_ride_notices_a_latch_the_model_parked_wrong() {
+    let previous_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let caught = std::panic::catch_unwind(|| perturbed_pair_ride(0x8ACE, true));
+    std::panic::set_hook(previous_hook);
+    let message = caught
+        .err()
+        .and_then(|payload| payload.downcast_ref::<String>().cloned())
+        .expect("a model parked against a different pair rode on as if nothing happened");
+    assert!(
+        message.contains("sound_pair") || message.contains("speaker") || message.contains("latch"),
+        "the ride did catch the misparked latch, but not on an axis that carries it: {message}"
+    );
+    println!("the perturbed ride bites: a swapped park broke the frame contract");
+}
