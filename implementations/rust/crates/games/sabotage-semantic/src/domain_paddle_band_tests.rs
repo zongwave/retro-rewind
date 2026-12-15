@@ -144,6 +144,23 @@
 //! the [`crate::domain_turret_input_tests`] law ("the sel flag gates the flip") riding a
 //! real corpus for the first time.
 //!
+//! ## 【P152a】the hand stops being a script: aiming at what is falling doubles the ride
+//!
+//! 【P151a】explained the deaths, so the target became obvious: a walker is a **landed para**,
+//! and the only window in which a shell can reach one is before it lands.
+//! [`a_player_that_aims_at_what_is_falling_doubles_the_guns_life`] hands the paddle to a rule
+//! over entity records — aim at the lowest descending para, else the lowest aircraft — picking
+//! the angle by maximising a dot product against [`flight_vector`], which is legal because
+//! `SHELL_DELTA_TABLE` is a **unit fan** (asserted) and because [`port_for_angle`] round-trips
+//! all 49 aimable angles through `read_paddle_value` (asserted). The trigger rules are the two
+//! 【P150a】 ones unchanged, so only the hand differs: the empty-barrel ride dies at **1,282**
+//! instead of 704 and the held ride at **2,033** instead of 1,340, shooting down **12** paras
+//! and 12 aircraft (first para at f151). Both die on the *same* scene, `(1,$04,$04,1,[$34,$04])`,
+//! where P150a's two unaimed scenes differ from each other — the scene is a fingerprint of the
+//! hand, not of the trigger — and both supply the positive witness P151a lacked: `$5B28` 2 with
+//! the walker on side-2's boundary column **21**. Still 0 difficulty, still one seed, and the
+//! hand lags (49.8% of aimed boundaries land on the asked angle; the barrel moves 4/frame).
+
 //! ## 【P151a】the frame every whole-life witness dies on stops being a magic number
 //!
 //! 720 (【P142a】/【P147a】/【P149a】), 1,737 (【P148a】), 1,200 (【P149a】), 704 and 1,340
@@ -3905,6 +3922,12 @@ struct Ride {
     max_census: usize,
     /// Every frame the score went up: `(frame, before, after)`.
     gains: Vec<(u32, u16, u16)>,
+    /// 【P152a】Frames on which a live paratrooper stopped being live **and** the score rose
+    /// the same frame: the shell's own body-kill tail pays 2, a landing pays nothing, so the
+    /// pair separates "the player shot it" from "it reached the ground and became a walker".
+    para_kills: Vec<u32>,
+    /// 【P152a】The same attribution for the aircraft (the flier tail pays 5).
+    flier_kills: Vec<u32>,
     max_score: u16,
     max_difficulty: u8,
     /// The boundary that armed the gun-destroy timer, if the ride reached one.
@@ -3932,13 +3955,138 @@ struct Boom {
     bombs: usize,
 }
 
-/// 【P147a】's fused ride with the trigger handed to `rule`: the press for frame `f` is
-/// decided from the boundary at `f - 1`, the way a player reads the screen, and that one
-/// decision reaches the board through `LDA $C061,X` and the domain through
-/// [`sabotage_domain::GunInput::paddle_buttons`] on the same frame. Counts stay derived
-/// from the port position, the port from the **domain's** `paddle_num`, the fused layer
-/// stays on, and the ride ends at the first `KEYLOOP`.
-fn ride_with_trigger_rule(rule: impl Fn(TriggerView) -> bool) -> Ride {
+/// 【P152a】What the hand on the paddle is allowed to read at a frame boundary: the frame
+/// counter (the older rides' authored zig-zag plan needs it) plus three model readings —
+/// where the barrel is and what is falling. No CPU register, no page byte, no memory read.
+struct HandView {
+    frame: u32,
+    /// `$42EA` as the boundary left it.
+    gun_angle: u8,
+    /// (column, row) of every para that has actually left the aircraft — open chute or free
+    /// fall. The negative countdown slots are still inside the plane.
+    descending: Vec<(u8, u8)>,
+    /// (column, row) of every live aircraft.
+    aircraft: Vec<(u8, u8)>,
+}
+
+/// What the hand decided for the next frame: where port 1 goes, and — for an aiming law —
+/// which angle it was reaching for, so the ride can tell the ask apart from the result.
+struct Command {
+    port: f64,
+    aimed: Option<u8>,
+}
+
+#[derive(Debug)]
+/// What an aiming law itself did, kept apart from [`Ride`] so a hand change cannot quietly
+/// rewrite the trigger numbers P150a pinned.
+struct HandNotes {
+    /// Boundaries where the law named an angle at all.
+    aimed: usize,
+    /// Boundaries where the barrel had actually reached the angle the law asked for one
+    /// boundary earlier.
+    on_target: usize,
+    /// The widest gap between an asked-for angle and the barrel, in angle units.
+    worst_error: u8,
+    /// The first boundary whose frame the law asked for an angle on.
+    first_aim: Option<u32>,
+    /// The boundaries where the law had nothing to aim at and held instead.
+    held: usize,
+}
+
+/// The muzzle a shell wakes on for a gun angle — the pair of tables
+/// [`fire_shell_step`](sabotage_domain::fire_shell_step) reads
+/// ([`SHELL_MUZZLE_ANGLE_TABLE`](sabotage_domain::SHELL_MUZZLE_ANGLE_TABLE) into
+/// [`SHELL_MUZZLE_X_TABLE`](sabotage_domain::SHELL_MUZZLE_X_TABLE)/
+/// [`SHELL_MUZZLE_Y_TABLE`](sabotage_domain::SHELL_MUZZLE_Y_TABLE)). Both bytes are plain
+/// pixel/row integers, so the pair is a place on the playfield.
+fn muzzle_at(angle: u8) -> (u16, u16) {
+    let entry = usize::from(sabotage_domain::SHELL_MUZZLE_ANGLE_TABLE[usize::from(angle)]);
+    (
+        u16::from(sabotage_domain::SHELL_MUZZLE_X_TABLE[entry]),
+        u16::from(sabotage_domain::SHELL_MUZZLE_Y_TABLE[entry]),
+    )
+}
+
+/// One gun angle's flight vector in **screen** coordinates (x right, y down):
+/// [`update_shells`](sabotage_domain::update_shells) adds the table's `dx` and subtracts its
+/// `dy`, so the table's `dy` is screen-**up** — every angle in `4..=52` flies upward and the
+/// angle only chooses how far sideways it goes while it does.
+fn flight_vector(angle: u8) -> (i16, i16) {
+    let index = usize::from(angle) * 4;
+    let pair = |lo: usize, hi: usize| -> i16 {
+        let raw = (u16::from(sabotage_domain::SHELL_DELTA_TABLE[hi]) << 8)
+            | u16::from(sabotage_domain::SHELL_DELTA_TABLE[lo]);
+        raw.cast_signed()
+    };
+    (
+        pair(index + 2, index + 3),
+        pair(index, index + 1).wrapping_neg(),
+    )
+}
+
+/// The pixel an aim at a target standing in `column` should pass through:
+/// [`x_pixel_to_column`](sabotage_domain::x_pixel_to_column) is `pixel / 7 + 1`, so column
+/// `c` owns pixels `7(c-1) ..= 7(c-1)+6` and the middle of that window is the honest ask.
+fn column_centre_pixel(column: u8) -> u16 {
+    u16::from(column.saturating_sub(1)) * 7 + 3
+}
+
+/// The angle whose table flight vector points most directly at `target`, seen from the muzzle
+/// the barrel already has. No trigonometry and no magic numbers:
+/// [`SHELL_DELTA_TABLE`](sabotage_domain::SHELL_DELTA_TABLE) is a **unit fan** — every
+/// reachable entry is 256/256 long, which the ride pins — so maximising the dot product *is*
+/// maximising the cosine. `None` when nothing lies along any of the 49 reachable vectors,
+/// which for a fan that only points upward means "nothing above the muzzle".
+fn angle_aimed_at(muzzle: (u16, u16), target: (u16, u16)) -> Option<u8> {
+    let dx = i64::from(target.0) - i64::from(muzzle.0);
+    let dy = i64::from(target.1) - i64::from(muzzle.1);
+    let mut best: Option<(i64, u8)> = None;
+    for angle in ANGLES_AIMABLE {
+        let (vx, vy) = flight_vector(angle);
+        let dot = i64::from(vx) * dx + i64::from(vy) * dy;
+        if dot > 0 && best.is_none_or(|(ahead, _)| dot > ahead) {
+            best = Some((dot, angle));
+        }
+    }
+    best.map(|(_, angle)| angle)
+}
+
+/// The gun angles a paddle can put the barrel on: `$42EA`'s tracking range, which is also
+/// the range [`port_for_angle`] inverts into.
+const ANGLES_AIMABLE: [u8; 49] = [
+    4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28,
+    29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52,
+];
+
+/// 【P152a】A player model with no frame number in it: point the barrel at the thing that is
+/// about to kill you. P151a settled the death mechanism — the gun dies when a **walking
+/// saboteur** reaches its column, and a walker is what a landed paratrooper becomes — so the
+/// urgent target is the para with the largest row, the one closest to the ground. With
+/// nothing falling there is nothing that can reach the gun, and the law aims at the lowest
+/// aircraft instead, which is where the next para comes from.
+fn aim_at_the_nearest_threat(view: &HandView) -> Option<u8> {
+    let target = view
+        .descending
+        .iter()
+        .max_by_key(|(_, row)| *row)
+        .or_else(|| view.aircraft.iter().max_by_key(|(_, row)| *row))
+        .copied()?;
+    let pixel = column_centre_pixel(target.0);
+    angle_aimed_at(muzzle_at(view.gun_angle), (pixel, u16::from(target.1)))
+}
+
+/// 【P147a】's fused ride with **both** player laws handed in: `hand` chooses the port for
+/// frame `f` and `rule` chooses whether frame `f` presses, each decided from the boundary at
+/// `f - 1` the way a player reads the screen, and each decision reaches the board through
+/// `LDA $C061,X` / `LDA $C061,X`-adjacent `LDA $C062` and the domain through
+/// [`sabotage_domain::GunInput`] on the same frame. Counts stay derived from the port
+/// position, the port choice from the **domain's** `paddle_num`, the fused layer stays on,
+/// and the ride ends at the first `KEYLOOP`. Every boundary still carries the full
+/// `diff_fields` plus the 8,192-byte page.
+fn ride_with_laws(
+    hand: impl Fn(&HandView) -> Command,
+    rule: impl Fn(TriggerView) -> bool,
+) -> (Ride, HandNotes) {
     let count_of = |pos: f64| {
         let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
         read_paddle_count_in_window(window)
@@ -3958,10 +4106,19 @@ fn ride_with_trigger_rule(rule: impl Fn(TriggerView) -> bool) -> Ride {
         shots: Vec::new(),
         max_census: 0,
         gains: Vec::new(),
+        para_kills: Vec::new(),
+        flier_kills: Vec::new(),
         max_score: 0,
         max_difficulty: 0,
         boom: None,
         death: (0, (0, 0, 0, 0, [0, 0])),
+    };
+    let mut notes = HandNotes {
+        aimed: 0,
+        on_target: 0,
+        worst_error: 0,
+        first_aim: None,
+        held: 0,
     };
     // At the first boundary the player has seen nothing yet, so the first frame is not
     // pressed: the rule's own first press is a measurement, not a constant.
@@ -3969,17 +4126,26 @@ fn ride_with_trigger_rule(rule: impl Fn(TriggerView) -> bool) -> Ride {
         gun_under_paddle_control: false,
         shells_in_flight: 0,
     };
+    let mut hand_view = HandView {
+        frame: 0,
+        gun_angle: 4,
+        descending: Vec::new(),
+        aircraft: Vec::new(),
+    };
+    let mut asked: Option<u8> = None;
     let mut prev_score = 0u16;
     let mut frags_before = 0usize;
+    let mut paras_before = 0usize;
+    let mut fliers_before = 0usize;
     let mut frame = 0u32;
     loop {
         let pressed = rule(view);
         m.button_down(0, pressed);
         m.button_down(1, pressed);
-        let port = steer_zigzag_port(frame);
+        let command = hand(&hand_view);
         let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
-        let count = count_of(port_for(num_before, port));
-        let pc = ride_life_frame_fused(&mut m, port);
+        let count = count_of(port_for(num_before, command.port));
+        let pc = ride_life_frame_fused(&mut m, command.port);
         let input = sabotage_domain::GunInput {
             paddle_count: count,
             paddle_buttons: [pressed, pressed],
@@ -4008,6 +4174,22 @@ fn ride_with_trigger_rule(rule: impl Fn(TriggerView) -> bool) -> Ride {
         out.boundaries += 1;
         if pressed {
             out.presses.push(frame);
+        }
+        // The hand is judged a boundary later, against the barrel the board settled on.
+        if let Some(wanted) = asked {
+            let got = board.current_gun_angle;
+            if wanted == got {
+                notes.on_target += 1;
+            }
+            notes.worst_error = notes.worst_error.max(wanted.abs_diff(got));
+        }
+        if command.aimed.is_some() {
+            notes.aimed += 1;
+            if notes.first_aim.is_none() {
+                notes.first_aim = Some(frame);
+            }
+        } else {
+            notes.held += 1;
         }
         if pc == KEYLOOP {
             assert_eq!(
@@ -4053,6 +4235,19 @@ fn ride_with_trigger_rule(rule: impl Fn(TriggerView) -> bool) -> Ride {
             });
         }
         frags_before = board.shrapnel.iter().filter(|s| s.is_active()).count();
+        let paras_now = board.paras.iter().filter(|p| p.is_active()).count();
+        let fliers_now = board.fliers.iter().filter(|f| f.is_active()).count();
+        let scored = board.score.value() > prev_score;
+        if scored {
+            if paras_now < paras_before {
+                out.para_kills.push(frame);
+            }
+            if fliers_now < fliers_before {
+                out.flier_kills.push(frame);
+            }
+        }
+        paras_before = paras_now;
+        fliers_before = fliers_now;
         let census = board.shells.iter().filter(|s| s.active != 0).count();
         if census > view.shells_in_flight {
             out.shots.push(frame);
@@ -4069,10 +4264,48 @@ fn ride_with_trigger_rule(rule: impl Fn(TriggerView) -> bool) -> Ride {
             gun_under_paddle_control: board.paddle_sel_flag != 0,
             shells_in_flight: census,
         };
+        hand_view = HandView {
+            frame: frame + 1,
+            gun_angle: board.current_gun_angle,
+            descending: board
+                .paras
+                .iter()
+                .filter(|p| p.is_active() && (p.is_chute() || p.is_freefall()))
+                .map(|p| (p.x, p.y))
+                .collect(),
+            aircraft: board
+                .fliers
+                .iter()
+                .filter(|f| f.is_active())
+                .map(|f| (f.x_column, f.y))
+                .collect(),
+        };
+        asked = command.aimed;
         frame += 1;
-        assert!(frame < 9_000, "the derived ride stopped dying at all");
+        assert!(frame < 20_000, "the derived ride stopped dying at all");
     }
-    out
+    (out, notes)
+}
+
+/// 【P147a】's fused ride with the trigger handed to `rule`: the press for frame `f` is
+/// decided from the boundary at `f - 1`, the way a player reads the screen, and that one
+/// decision reaches the board through `LDA $C061,X` and the domain through
+/// [`sabotage_domain::GunInput::paddle_buttons`] on the same frame. Counts stay derived
+/// from the port position, the port from the **domain's** `paddle_num`, the fused layer
+/// stays on, and the ride ends at the first `KEYLOOP`.
+///
+/// 【P152a】The hand is [`steer_zigzag_port`], i.e. the authored four-notch plan P142a
+/// wrote: this wrapper is what makes the aimed ride a **single-difference** experiment
+/// against P150a/P151a, whose numbers all come from here.
+fn ride_with_trigger_rule(rule: impl Fn(TriggerView) -> bool) -> Ride {
+    ride_with_laws(
+        |view| Command {
+            port: steer_zigzag_port(view.frame),
+            aimed: None,
+        },
+        rule,
+    )
+    .0
 }
 
 /// 【P150a】the trigger comes from a rule over the model, not from the frame counter.
@@ -4411,4 +4644,254 @@ fn the_death_the_rides_keep_landing_on_is_one_saboteur_arrival_plus_ninety_nine_
             );
         }
     }
+}
+
+/// The port position whose derived count normalizes to `angle` (0x04..=0x34), built from the
+/// domain's own chain: `read_paddle_value` inverted, then the band centre `window = 11c + 5`.
+fn port_for_angle(angle: u8) -> f64 {
+    let normalized = 0x34u16.wrapping_sub(u16::from(angle));
+    let count = ((normalized + 8) << 2) + 2;
+    let window = 11 * count + 5;
+    f64::from(window) / apple2_machine::bus::PADDLE_SCALE
+}
+
+/// 【P152a】第一次有玩家把伞兵打在半空——因为**手**换成了一条只读模型记录的瞄准律。
+///
+/// P151a 把死因钉成了机制（死＝引爆边界＋99，而引爆者是走到炮界列的**破坏者**），P150a 又量到
+/// "扳机怎么按"最多只值 600 帧。这条律不问扳机，问的是**打谁**：破坏者是落了地的伞兵，所以
+/// 唯一窗口在伞兵落地之前 ⇒ 目标＝行号最大的那个已离机的伞兵，没有伞兵时才退到最低的飞机。
+/// 角度不求三角函数：[`SHELL_DELTA_TABLE`](sabotage_domain::SHELL_DELTA_TABLE) 是一张**单位扇面**
+/// ——49 个可瞄角度的合速度全都是 256/256 长（本批第一条 assert）——所以点积最大就是夹角最小。
+/// port 由 [`port_for_angle`] 反推（`read_paddle_value` 的逆），49 格逐格往返本批钉住。
+///
+/// 扳机律**原封不动**沿用 P150a 那两条 ⇒ 这是一次只换一个变量的实验：
+/// * 空膛律：死在 **1,282**（不瞄准的同一扳机是 704，**+578**）；
+/// * 按住律：死在 **2,033**（不瞄准 1,340，**+693**），367 发、**12 个伞兵**（第一只 f151）＋12 架飞机。
+///
+/// 两条瞄准律死在**同一个现场** `(1,$04,$04,1,[$34,$04])`，而 P150a 两条不瞄准的现场互不相同——
+/// 死亡现场是**手**的指纹，不是扳机的。附带一枚正面证人：两条都抓在 `$5B28`=2、破坏者**列 21**
+/// ＝side-2 的炮界列，正是 P151a 承认缺着的那一条。合计 **3,317** 个边界（本台账最宽），
+/// 每帧 `diff_fields` 全空＋整页 8,192 字节逐字节相同。
+///
+/// 没证：① `$42E0` 仍全程 0——波次推进要一条命活到 ~5,000 帧，这里最远 2,033；② 律仍住在测试里，
+/// 域里没有 `PlayerPolicy`；③ 瞄准读的是实体记录，不是页面（"看到"还不是"画出来的"）；
+/// ④ 一粒种子、一套 `RestartInput`；⑤ 残差一分未减（零规则改动，`PIN_FINAL_STATE` 未重钉）；
+/// ⑥ 手是**滞后**的：只有 49.8% 的瞄准边界真的落在了要的角度上，最差差 40 格（炮每帧只走 4 格），
+/// 本批不解释这条滞后值多少帧。
+#[test]
+fn a_player_that_aims_at_what_is_falling_doubles_the_guns_life() {
+    /// 不瞄准的空膛律（P150a）。
+    const DEATH_FRAME_UNAIMED_SPARSE: u32 = 704;
+    /// 不瞄准的按住律（P150a）。
+    const DEATH_FRAME_UNAIMED_DENSE: u32 = 1_340;
+    const DEATH_FRAME_AIMED_SPARSE: u32 = 1_282;
+    const DEATH_FRAME_AIMED_DENSE: u32 = 2_033;
+    /// `explode_gun` 装 `$64` 再被同一帧的尾巴 DEC 成 `$63`，之后 99 次 DEC 才离开 `MAIN`。
+    const GUN_TIMER_FRAMES: u32 = 99;
+    /// 两条瞄准律共用的死亡现场：`$42DF`、`$42E1`、`$42EA`、`$42DE`、`$42DB`。
+    const SCENE_AIMED: (u8, u8, u8, u8, [u8; 2]) = (1, 0x04, 0x04, 1, [0x34, 0x04]);
+    /// P150a 两条不瞄准的现场，用来证明"现场跟着手走"。
+    const SCENE_UNAIMED_SPARSE: (u8, u8, u8, u8, [u8; 2]) = (1, 0x17, 0x23, 1, [0x34, 0x17]);
+    const SCENE_UNAIMED_DENSE: (u8, u8, u8, u8, [u8; 2]) = (1, 0x34, 0x1b, 1, [0x34, 0x34]);
+    /// side-2 的炮界列（side-1 是 16）。
+    const GUN_BOUNDARY_COLUMN_SIDE2: u8 = 21;
+    const PARA_KILLS_DENSE: usize = 12;
+    const FLIER_KILLS_DENSE: usize = 12;
+    const FIRST_PARA_KILL: u32 = 151;
+
+    // ── 律自己的几何：先不跑板子 ────────────────────────────────────────────────────────
+    // ★读数一：扇面是单位的。这条之所以承重，是因为 [`angle_aimed_at`] 只比点积、不比夹角，
+    // 而"点积最大＝夹角最小"只有在各矢量等长时才成立。
+    for angle in ANGLES_AIMABLE {
+        let (vx, vy) = flight_vector(angle);
+        let squared = i64::from(vx) * i64::from(vx) + i64::from(vy) * i64::from(vy);
+        assert!(
+            (65_025..=66_049).contains(&squared),
+            "angle {angle} is no longer a unit vector on the fan: {squared}"
+        );
+    }
+    // ★读数二：反函数是满射的——49 个可瞄角度每个都有一个 port 位置，其派生计数被
+    // `read_paddle_value` 归一化回**同一个**角度。这条是"手能把炮指到律要的角度"的地基。
+    let count_of = |pos: f64| {
+        let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
+        read_paddle_count_in_window(window)
+    };
+    for angle in ANGLES_AIMABLE {
+        assert_eq!(
+            read_paddle_value(count_of(port_for_angle(angle))),
+            angle,
+            "angle {angle} has no paddle position"
+        );
+    }
+    // 列→像素的反向：`x_pixel_to_column` 是 `pixel / 7 + 1`。
+    assert_eq!(column_centre_pixel(1), 3);
+    assert_eq!(column_centre_pixel(40), 276);
+    // ★读数三：律在四个方向上给出机器自己的极限角。`muzzle_at(28)` = (127,156) 是炮口在头顶时
+    // 站的地方；正右方水平⇒扇面最平的那格 4，正左方水平⇒52，右前 45°⇒14。
+    let overhead = muzzle_at(28);
+    assert_eq!(overhead, (127, 156));
+    assert_eq!(angle_aimed_at(overhead, (127, 116)), Some(27));
+    assert_eq!(angle_aimed_at(overhead, (279, 156)), Some(4));
+    assert_eq!(angle_aimed_at(overhead, (0, 156)), Some(52));
+    assert_eq!(angle_aimed_at(overhead, (199, 84)), Some(14));
+    // 正上方是**三格平台**上的平手：27/28/29 的竖直分量都是 256，只有水平分量在差，而目标的
+    // 水平差是 0 ⇒ 点积完全相等，律取最小那格。钉住它，免得以后有人把这条当成 bug。
+    assert_eq!(flight_vector(27).1, flight_vector(28).1);
+    assert_eq!(flight_vector(28).1, flight_vector(29).1);
+    assert_ne!(flight_vector(27).0, flight_vector(29).0);
+    // 扇面只朝上：炮口以下的东西**没有**任何角度能指到——伞兵一旦落到炮口那一行以下，
+    // 弹壳就再也够不着它了。这条就是"必须在落地前打"的几何版。
+    assert_eq!(angle_aimed_at(overhead, (127, 170)), None);
+
+    // ── 两条律，只换手 ─────────────────────────────────────────────────────────────────
+    let aim = |view: &HandView| match aim_at_the_nearest_threat(view) {
+        Some(angle) => Command {
+            port: port_for_angle(angle),
+            aimed: Some(angle),
+        },
+        // 没有可打的东西就**握住**当前角度：仍是一个真实 port 位置，不是冻住的计数。
+        None => Command {
+            port: port_for_angle(view.gun_angle),
+            aimed: None,
+        },
+    };
+    let (sparse, sparse_notes) = ride_with_laws(aim, |v| {
+        v.gun_under_paddle_control && v.shells_in_flight == 0
+    });
+    let (dense, dense_notes) = ride_with_laws(aim, |v| v.gun_under_paddle_control);
+
+    for (name, ride, notes, unaimed, death_frame) in [
+        (
+            "sparse",
+            &sparse,
+            &sparse_notes,
+            DEATH_FRAME_UNAIMED_SPARSE,
+            DEATH_FRAME_AIMED_SPARSE,
+        ),
+        (
+            "dense",
+            &dense,
+            &dense_notes,
+            DEATH_FRAME_UNAIMED_DENSE,
+            DEATH_FRAME_AIMED_DENSE,
+        ),
+    ] {
+        // ★读数四：同一枚扳机律，换了手就晚死一大截。
+        assert_eq!(
+            ride.death.0, death_frame,
+            "{name}: the aimed ride no longer dies where the board put it"
+        );
+        assert!(
+            ride.death.0 > unaimed * 3 / 2,
+            "{name}: aiming stopped buying most again another life: {} vs the {unaimed} it survives unaimed",
+            ride.death.0
+        );
+        // P151a 那条律在新手下仍然成立：死＝引爆＋99。
+        let boom = ride.boom.expect(name);
+        assert_eq!(
+            ride.death.0,
+            boom.frame + GUN_TIMER_FRAMES,
+            "{name}: the aimed death is no longer the explode edge plus the gun timer"
+        );
+        // ★读数五：P151a 缺的那枚正面证人——side 2 的界列 21，两条都抓到了。
+        assert_eq!(
+            (boom.side, boom.walker_column),
+            (2, GUN_BOUNDARY_COLUMN_SIDE2),
+            "{name}: the aimed rides stopped witnessing side 2's boundary column"
+        );
+        // 凶手仍然不是撞击：引爆帧上飞机／伞兵／炸弹全 0，那 14 枚破片是爆炸自己的。
+        assert_eq!(
+            (boom.fliers, boom.paras, boom.bombs),
+            (0, 0, 0),
+            "{name}: something was alive on the aimed explode frame"
+        );
+        assert_eq!(
+            (boom.frags_before, boom.frags_at),
+            (0, 14),
+            "{name}: the burst on the aimed explode frame is no longer the gun's own"
+        );
+        assert_eq!(
+            ride.death.1, SCENE_AIMED,
+            "{name}: the aimed death scene moved off the barrel the law parks"
+        );
+        assert_ne!(
+            ride.death.1, SCENE_UNAIMED_SPARSE,
+            "{name}: the aimed scene stopped being distinguishable from P150a's sparse scene"
+        );
+        assert_ne!(
+            ride.death.1, SCENE_UNAIMED_DENSE,
+            "{name}: the aimed scene stopped being distinguishable from P150a's dense scene"
+        );
+        // 波次推进仍然没走到。
+        assert_eq!(
+            ride.max_difficulty, 0,
+            "{name}: the aimed ride reached a difficulty step, which the ledger has never seen"
+        );
+        assert!(
+            notes.aimed > notes.held,
+            "{name}: the law named a target on fewer boundaries than it held"
+        );
+        assert!(
+            notes.on_target < notes.aimed,
+            "{name}: the barrel no longer lags behind the ask, which the P141a 4-per-frame slew forbids"
+        );
+    }
+
+    // ★读数六：只有密那个玩家真的把伞兵打在了半空——12 次"活伞兵变死＋同帧上分"，
+    // 而落地不会上分，所以这两件事被同一枚分差分开。稀疏律一发一飞，只来得及打下一只。
+    assert_eq!(
+        dense.para_kills.len(),
+        PARA_KILLS_DENSE,
+        "the aimed dense ride no longer shoots down {PARA_KILLS_DENSE} paratroopers: {:?}",
+        dense.para_kills
+    );
+    assert_eq!(
+        dense.para_kills.first().copied(),
+        Some(FIRST_PARA_KILL),
+        "the first paratrooper the law shot down moved off frame {FIRST_PARA_KILL}: {:?}",
+        dense.para_kills
+    );
+    assert_eq!(
+        dense.flier_kills.len(),
+        FLIER_KILLS_DENSE,
+        "the aimed dense ride no longer shoots down {FLIER_KILLS_DENSE} aircraft: {:?}",
+        dense.flier_kills
+    );
+    assert_eq!(
+        (sparse.para_kills.as_slice(), sparse.flier_kills.as_slice()),
+        ([736].as_slice(), [372].as_slice()),
+        "the aimed sparse ride's two kills are no longer one para and one flier"
+    );
+    // 按住律的发射天花板没被手动摇（P150a：`$42D8` 12 格 ÷ 每帧最多三次轮询）。
+    assert_eq!(
+        dense.shots.len(),
+        367,
+        "the aimed dense ride no longer got 367 shots out of the board"
+    );
+    assert!(
+        dense
+            .shots
+            .windows(2)
+            .all(|w| w[1].saturating_sub(w[0]) >= 4),
+        "a shot landed inside $42D8's floor on the aimed dense ride"
+    );
+    assert_eq!(
+        sparse.max_census, 1,
+        "the empty-barrel law no longer keeps one shell in the air at a time"
+    );
+    assert_eq!(
+        dense.max_census, 8,
+        "the aimed dense ride no longer filled all eight shell records"
+    );
+    // 现场跟着手走：两条瞄准律同现场。
+    assert_eq!(
+        sparse.death.1, dense.death.1,
+        "two aimed rides stopped dying on the same scene"
+    );
+    // 语料规模：本台账最宽的一条。
+    assert_eq!(
+        sparse.boundaries + dense.boundaries,
+        3_317,
+        "the aimed corpus is no longer the widest in the ledger"
+    );
 }
