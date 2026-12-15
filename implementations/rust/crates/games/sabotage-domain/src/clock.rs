@@ -106,13 +106,14 @@ use crate::screen::{FlierPose, Screen};
 use crate::sound::{advance_sound, SoundGate};
 use crate::state::{DomainSnapshot, BOMB_SLOTS, FLIER_SLOTS};
 use crate::updates::{
-    bomb_detonation_step, bomb_frame_with_screen, check_sabotage, check_sabotage_with_screen,
-    fire_shell_step, frame_head_step, gun_timer_step, update_bomb_drop, update_bombs,
-    update_flier_create, update_fliers, update_para_drop, update_paras, update_paras_with_page,
-    update_shells, update_shells_with_page_and_tails, update_shrapnel,
-    update_shrapnel_with_page_and_tails, BombDetonationWorld, BombScreenFrame, FireWorld,
-    FrameHeadWorld, GunTimerOutcome, GunTimerWorld, ParaDropWorld, ParaWorld, ShellCollisionWorld,
-    ShellTailReport, ShellTails, ShrapnelPageWorld, ShrapnelTailReport, ShrapnelTails,
+    bomb_detonation_step, bomb_frame_with_screen_and_scan, check_sabotage,
+    check_sabotage_with_screen, fire_shell_step, frame_head_step, gun_timer_step, update_bomb_drop,
+    update_bombs, update_flier_create, update_fliers, update_para_drop, update_paras,
+    update_paras_with_page, update_shells, update_shells_with_page_and_tails, update_shrapnel,
+    update_shrapnel_with_page_and_tails, zero_shell_twin, BombDetonationWorld, BombFrameWorld,
+    BombScanWindow, BombScreenFrame, FireWorld, FrameHeadWorld, GunTimerOutcome, GunTimerWorld,
+    ParaDropWorld, ParaWorld, ShellCollisionWorld, ShellTailReport, ShellTails, ShrapnelPageWorld,
+    ShrapnelTailReport, ShrapnelTails,
 };
 
 /// Advance the domain model by one fixed-step frame.
@@ -601,16 +602,44 @@ fn frame_body(
     // call; without one the frame reports no contact and registers that on
     // its own entry (see [`tick`] versus [`tick_with_screen`]).
     let bomb_frame = match page_frame.as_mut() {
-        Some(pf) => bomb_frame_with_screen(
-            pf.page,
-            &mut snapshot.bombs,
-            &mut BombDetonationWorld {
+        // 【P112a】The frame runs the machine's own interleaving, including the
+        // `$6AE2` kill scan, with the window the shells just left behind: the
+        // table is `$42F5 + 9*i` and the scan walks it at `$42F5 + 5*i` (P111a),
+        // so the argument is a *view* of `snapshot.shells`, derived here rather
+        // than kept as a second copy. Deriving it once at the segment entry is
+        // exact, not an approximation: the scan reads offsets `0..=38` while a
+        // kill writes offsets `40..=75` (`$431D + 5*i`), so no kill can change a
+        // byte a later slot's scan is about to read, and the eight twin bytes are
+        // distinct — the twin writes below are order-independent.
+        Some(pf) => {
+            let mut window =
+                BombScanWindow::from_shell_records(&snapshot.shells, snapshot.shell_window_tail);
+            let mut world = BombFrameWorld {
                 shrapnel: &mut snapshot.shrapnel,
                 rng: &mut snapshot.rng_state,
                 shrapnel_cursor: &mut snapshot.shrapnel_cursor,
                 exploding_gun_counter: &mut snapshot.exploding_gun_counter,
-            },
-        ),
+                score: &mut snapshot.score,
+                sound: &mut snapshot.sound_pair,
+            };
+            let frame = bomb_frame_with_screen_and_scan(
+                pf.page,
+                &mut snapshot.bombs,
+                &mut window,
+                &mut world,
+            );
+            for kill in frame.killed() {
+                zero_shell_twin(
+                    &mut snapshot.shells,
+                    &mut snapshot.shell_window_tail,
+                    kill.scan_slot,
+                );
+            }
+            BombScreenFrame {
+                active_count: frame.active_count,
+                video_contact: frame.video_contact,
+            }
+        }
         None => {
             let frame = update_bombs(&mut snapshot.bombs);
             bomb_detonation_step(

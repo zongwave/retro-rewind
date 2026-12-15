@@ -149,6 +149,10 @@ pub(crate) fn diff_fields(domain: &DomainSnapshot, machine: &DomainSnapshot) -> 
     cmp_scalar!(is_steerable);
     cmp_scalar!(active_bomber_count);
     cmp_scalar!(active_bomb_count);
+    // 【P112a】`$4340`: only a kill writes it, and the frame now pays kills, so
+    // the byte rides the census — a stray machine write here would show up on
+    // every ride instead of going unnoticed.
+    cmp_scalar!(shell_window_tail);
     // 【P90a】not `cmp_scalar!`: the machine export always says `None`
     // (unobserved — it reads RAM only), and an unobserved field cannot
     // contradict anyone. `Some` on the machine side only appears when a

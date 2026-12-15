@@ -1021,9 +1021,14 @@ pub fn bomb_frame_with_screen_and_scan(
     for slot in 0..BOMB_SLOTS {
         let bomb = &mut bombs[slot];
         // `$69E3-$69F7`: the erase pass runs with `$7F` clear, so its contacts
-        // are page business only — no flag, no scan.
+        // are page business only — no flag, no scan. The arrival recorder is fed
+        // here too, not only in [`bomb_sprite_passes`]: since 【P112a】 the frame
+        // runs *this* entry, so a recorder that only the phase-split path feeds
+        // would silently report an empty frame.
         if bomb.old_status != 0 {
-            page.bomb_pass(bomb.old_y, bomb.old_x_hi, bomb_image(bomb.old_x_lo));
+            let image = bomb_image(bomb.old_x_lo);
+            page.record_bomb_draw(false, bomb.old_y, bomb.old_x_hi, image);
+            page.bomb_pass(bomb.old_y, bomb.old_x_hi, image);
         }
         // `$69FF`: the gate, read once, and kept: the kill below rewrites the
         // record's status and this frame still owes the slot its count, mirrors
@@ -1032,7 +1037,9 @@ pub fn bomb_frame_with_screen_and_scan(
         let mut contact = false;
         if gate != 0 {
             // `$6A01 inc $7F` arms this pass; the leg's answer is per byte.
-            let contacts = page.bomb_pass_contacts(bomb.y, bomb.x_hi, bomb_image(bomb.x_lo));
+            let image = bomb_image(bomb.x_lo);
+            page.record_bomb_draw(true, bomb.y, bomb.x_hi, image);
+            let contacts = page.bomb_pass_contacts(bomb.y, bomb.x_hi, image);
             for hit in contacts.iter() {
                 contact = true;
                 let Some(scan_slot) = scan_for_kill(window, hit) else {

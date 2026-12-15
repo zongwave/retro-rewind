@@ -1,4 +1,14 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+
+## P112a（本批）：炸弹段的击杀扫描 `$6AE2` **接进帧模型**——`clock::frame_body` 带页面那一支改跑机器自己的交织（P111a 第⑦条欠的那一步）
+- **改了什么**：`clock.rs` 的 `Some(pf)` 分支由 `bomb_frame_with_screen`（空窗口、永不击杀）换成 `bomb_frame_with_screen_and_scan`，窗口在**段入口**由 `BombScanWindow::from_shell_records(&snapshot.shells, snapshot.shell_window_tail)` 现导出，返回的 `killed()` 逐条走 `zero_shell_twin`；`state.rs` 为此加快照字段 `shell_window_tail`（RAM `$4340`，八元孪生里唯一在 `$42F5..$433C` 表外的字节），`domain_export.rs` 从 RAM 取它，`domain_tick_frame_tests` 的逐帧字段普查带它同乘，`restart.rs` 夹具种 `0xa5` 并验 `$5CF0` 的清零带够不着它；`updates.rs` 的交织入口补上 `record_bomb_draw`（擦/画各一笔）。
+- **精确性论证（不是近似）**：扫描读偏移 `0..=38`、击杀写偏移 `40..=75`，两段不相交，且八个孪生字节 `40+5i` 互不相同 ⇒ 入口算一次窗口 + 事后统一清零与机器边扫边写逐字节同果；写进了 `clock.rs` 的注释。
+- **接线抓到的真缺口**：交织入口此前不喂 `Screen::record_bomb_draw`（只有相位拆分版 `bomb_sprite_passes` 喂），接线会让帧路径上的到达证人收到空日志。补完后做破坏性验证：只摘绘制侧那一笔 ⇒ `domain_leg_arrival_tests` 两条在第 1 帧红（`left: [BombDrawArrival { arm: true, row: 59, col: 29, … }] / right: []`），补回即绿。
+- **残差未变，并拆成两条可证陈述**：① 机—域证人零失配——`sabotage-semantic` **496 passed／21 ignored** 一条没减（bot ride、四生命独立复放、长程扫页、页面新鲜度、到达证人全在闸内）。② 账本侧把"读数变长"与"轨迹动了"分家：`PIN_FINAL_STATE` 重钉 `7,318,575,651,520,553,909`（折叠读 `Debug`，新字段必挪），新增 `frame_fingerprint_p111a`（`strip_snapshot_field` 从 `Debug` 文本删一段；字段消失/重复/成末位即抛）**逐字节复现旧值 `7,851,826,885,677,602,913`**，`PIN_DISTINCT_STATES_P111A = 5,982` 不变 ⇒ 六条命的帧、分数页、页面 digest 一步没挪。
+- **诚实的边界**：自然玩法从未走到命中支（8,630 帧／扫描 6 次／击杀 0 次，P111a），本批的分支是**按构造**被证不是被玩到，故残差本批不会因接线下降；`$4340` 写-only 只会是 0，非零只能来自 RAM 导入；496 次落空仍未归因到画遍/擦遍；无页面的 `clock::tick` 保持空窗口行为。
+- **口径**：按 §0，本批措辞里帧体内的实体子步一律写**段**（弹壳段 `JSR $5EE4`、炸弹段），一次槽池扫描写**遍**，条件跳转两侧才写**腿**（`$6AD6 BEQ $6B1C`）；已发表措辞不回改。
+- **门禁**：`cargo fmt -p sabotage-domain -p sabotage-semantic -- --check` 干净；`cargo clippy -p sabotage-domain -p sabotage-semantic --all-targets` 本批 0 命中（既有命中仍只在 `domain_standalone_replay_tests.rs:219`）；`cargo test -p sabotage-domain` **382 passed／0 failed**；`cargo test -p sabotage-semantic` **496 passed／21 ignored**（132s）。
+
 ## P111a（本批）：炸弹段击杀扫描 `$6AE2` 的**窗口所有权**归位——`ScanRecord` 那笔“谁的字节”的欠账结清（第 1 关的前置）
 - **改了什么**：`sabotage-domain/src/updates.rs` 新增步幅契约 `SHELL_RECORD_STRIDE=9`／`BOMB_SCAN_STRIDE=5`／`BOMB_SCAN_TWIN_OFFSET=$28`、`ShellField`（九字段序）与 `offset()`、`scan_alias`／`scan_slot_aliases`（5i、5i+1、5i+3 落在哪条 record 的哪个字节）、`TwinTarget`／`twin_target`、`shell_record_bytes`／`shell_table_bytes`、`BombScanWindow::from_shell_records`、`zero_shell_twin`；`state.rs` 出 `SHELL_TABLE_BASE=$42F5`；`lib.rs` 导出。`sabotage-semantic` 侧新取证文件 `domain_shell_window_owner_tests.rs`（两条测试＋一条 ignored 打印），`semantic_routines.rs` 的 `check_bomb_coll` 加三条 `#[cfg(test)]` 钩子（进 `$6AC9`／`$6AD6 BEQ $6B1C` 落空／执行 `$6B01 STA $431D,X` 带 X），缺省关死；`domain_bomb_scan_tests` 把四个夹具助手升 `pub(crate)` 复用，不复制第二套量具。
 - **为什么现在做**：`clock::frame_body` 至今调 `bomb_frame_with_screen`（传**空**窗口、永不击杀）而不是 `bomb_frame_with_screen_and_scan`，原因写在 `ScanRecord` 的注释里——写手九字节一条 record，扫描走五字节，两个步幅不可能同时是“同一条 record”。缺的不是接线，是**这个参数该由谁填**。本批把这件事从口头论证变成域侧常量。
@@ -367,9 +377,7 @@ GAME_OVER_PC=0x4044、最后干净边界分数 BCD $20（十进制读数 20）�
 col≥249 的机器证人，未改，开放。③ game over 之后 attract 重绘不建模，ride 止于 GAME_OVER_PC。
 
 **重测无漂移。** domain 375 全过；semantic 478+14 ignored 全过；ledger（ignored）v0..v9 =
-1318/4509/5128/2775/5128/4509/4021/3151/3348/719 与 P93a 钉表逐字相同；fmt/clippy(0)/doc 无新增告警。
-
-
+1318/4509/5128/2775/5128/4509/4021/3151/3348/719 与 P93a 钉表逐字相同；fmt/clippy(0)/doc 无新增告警。  
 ## 2026-12-14 P93a（板骑 2,130→3,112 帧：`$5552` 的 flier 子图取错"时刻"，不是没接线；第一条分歧从「字段+页面」缩成「纯页面 17 字节」）
 
 - ★**勘正 P92b 那句"断点是一个已知未接线的门"——不成立**。`$5491`/`$5552` 早已在页面帧里跑：`Game::tick`→`tick_with_screen`→`update_shrapnel_with_page_and_tails`，闸门就是机器的 `$5460`（领域侧 `Screen::shrapnel_gate`）。rules.rs 里五段 "Wiring status: not wired into the tick" 全是 P46/P60/P61 时代旧账（当时 `Screen` 还不存在，"页面探针无领域契约"这条理由已随 P72a 失效），本批逐条改写，并把"接线＝什么、剩余的Routine 级探针姿态＝`update_*_with_collisions`"分清。
@@ -499,9 +507,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **⑧ 顺手勘正**：`domain_opening_tests` 与 `domain_text_page_tests` 头部那两条"文本页不在域里/print_title 仍未建模"已加【P82a】收口（原文保留，注明现在由谁证）。
 - **没证**：文本页的**作者全集仍未普查**——本批量的是"净变化为 0"，一个写回相同字节的写手看不见，没有做 P80a 那种逐 store 普查；那 64 个 off-screen 字节不进域（机器的 boot 垃圾没有入库，域留 0 并明确报"未作者"）；`DO YOU WANT  STEERABLE SHELLS (Y/N)?` 之后机器**怎么读这个答案**（键循环对 `$C000` 的读法、`$6D8C` 尾段）不在本批；行 ≥ 24 仍拒答；`$7A/$7B` 仍是机器侧游标（模型选择）；本批**不动 HIRES 残差**——它在第二条页轴上，没有新增 HIRES 画手。
 - **下一刀候选**：① **文本页作者普查**（P79a/P80a 那套逐 store 口径搬到 `$0400-$07FF`，把"只有 `$6D8C`"从一条带内读数变成全集结论）；② 把 P80a 的 2,260 条错答接成整帧差分的**残差账**；③ 完整 `Game::tick()` 自主整帧＋长程逐帧对账（终态）。
-- **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0／**domain 363**（+3：`title::tests` 三条）／**semantic 453 pass＋13 ignored**（+3，本模块 0.40 s）／`golden`·`smoke`·`tape_digest` 各 1。远端 SHA 见 tmux。
-
-
+- **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0／**domain 363**（+3：`title::tests` 三条）／**semantic 453 pass＋13 ignored**（+3，本模块 0.40 s）／`golden`·`smoke`·`tape_digest` 各 1。远端 SHA 见 tmux。  
 ## 2026-12-14 P81a（**文本页 `$0400-$07FF` 进了域：第二条页轴第一次有了对象**）：★`TextPage` + 四个打印例程（`$718A`/`$719A`/`$7160`/`$7155`/`$7131`/`$7166`）逐字节对拍，5 条证人全绿；★机器事实＝行表 `$71A3/$71A4` 的带内步距是 `$80` 而一行只画 `$28` ⇒ **行 0 的第 41 个字符落在行 8 的首字节**，不是行 1
 
 - **为什么现在动这条轴**：P79a 的可达性普查给出"HIRES 的 17 个页作者全部已在帧循环内，真正没建模的是文本页（连对象都没有）"，而 P77x/P77y 连续几批的"本批不证明"里都挂着同一条"文本页仍域外"——attract／标题／记分文本在域里**没有作者**。
@@ -512,9 +518,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **⑤ 口径**：比较窗＝整 1 KiB + `$76/$77/$78/$7E`。`$7C/$7D`（被打印的值）与 `$7A/$7B`（**代码流**游标）**故意不比**：域不持这两个对象，比了就是拿机器比机器还长得像证人。
 - **没证**：`$6D8C print_title` 仍未建模——它**内部直接调用**上面这些例程（同一个 dispatch arm 内的 Rust 调用），入口级普查看不见那批访问，且它的字符串是 ROM 内联数据，要先作为数据入库；**本批没有任何一帧玩法画文本**（`Game::tick` 里没有文本写入点）；`$7A/$7B` 不进域是模型选择；行 ≥ 24 的 `set_text_ptr` 域拒答并原样退回（机器会读表后面的字节，那条行为未取证）。
 - **下一刀候选**：① **`print_title` 建模 + 把文本写入接进 `Game::attract`/重启边界**（第一次让域自己画文本页，并按用户口径看它是否让差分残差下降）；② 回到 HIRES：把 P80a 的 2,260 条错答接成整帧差分残差账；③ 完整 `Game::tick()` 自主整帧＋多局长程逐帧对账（终态）。
-- **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0／**domain 360**（+6：`text::tests`）／**semantic 450 pass＋13 ignored**（+5，本模块 0.07 s）／`golden`·`smoke`·`tape_digest` 各 1。远端 SHA 见 tmux。
-
-
+- **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0／**domain 360**（+6：`text::tests`）／**semantic 450 pass＋13 ignored**（+5，本模块 0.07 s）／`golden`·`smoke`·`tape_digest` 各 1。远端 SHA 见 tmux。  
 ## 2026-12-14 P80a（**页面新鲜度搬到 `$5460` 弹片门：门读的是别人刚画上去的那一页**）：★16 条自然骑乘／7,482 帧里 **3,992 条 live 门访问全部**折出与机器在 `jsr $534D` 相同的页面时刻；把帧边界那一页喂给同一个门 ⇒ **2,260 条答错**，机理逐条归因＝**1,956 条假亮全在同帧 `$52F2` 擦除遍**、**304 条漏亮全在同帧前面某槽的画笔或尾**、**0 条来自帧内更早的其它段**
 
 - **问题（为什么这一格和 `$81` 不同）**：`$81` 是炸弹腿自己写的标志，读它就知道它答了什么；`TestShrapnelColl $5460` **只读不写**，而且它读的那一页在这一帧里已经被改过好几轮——`$52F2` 擦除遍先把 14 槽旧位全擦掉，前面槽的 `$5362` 已经把新身画上去，`do_updates` 更早把炮弹/伞兵/飞机/炮座压过同一批字节。P77g 已在**构造帧**上证过"早一步的擦除会让帧边界快照错开门"（`an_earlier_erase_closes_a_gate_the_frame_start_snapshot_would_open`），本批在 `Game` 驱动的**自然骑乘**上把它量成数。
@@ -527,9 +531,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **没证**：只量了"帧边界页"这一种过期喂法（上一帧页、跨槽共用一页都没量）；邻近判据是 5 行×2 字节的**近似**，1/1,956 落空（没按状态位图的真实形状算）；`$5460` 之外（para `check_fall_hit`、shell `$5F58`）仍各需自己的读数点；`fold` 是 32 位摘要（碰撞只会让证人变松，不会让错的通过）；live 门真开门 696 条，其**下游账**（命中→分数→爆破→后续帧）不在本批；`before_segment=0` 只对上述 16 条带成立（爆炸更密、同帧多簇弹片的喂法未量）。
 - **下一刀候选**：① 把这 2,260 条错答**接成整帧差分的残差账**（用户口径：新规则要进帧循环并让残差下降——本批是"读时刻契约"，下一批要让它可差分）；② 文本页 `$0400-$07FF` 建模（HIRES 轴上 17 个页作者已全部可达，文本页是唯一没有对象的页轴）；③ 完整 `Game::tick()` 自主整帧＋多局长程逐帧对账（终态）。
 - **⑦ harness 自查（本批跑出来的两处，都留成断言）**：(a) `$85` 每次门访问必须 `< 14`——门拿它当弹片表下标，越界就是读数点抓到了别人的调用；(b) `is_first` 每帧至多一条为真，**帧 0 允许多一条**，因为 `boot_quiet_game` 在循环第一次 `begin_frame` 之前已经跑过一次 `$52EE`，它的门访问在帧 0 被 drain（同一笔残留也使 `segment_entries` 比 `frames` 多 16＝每粒种子一条），这条口径写进注释，不靠放宽断言蒙过。
-- **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0／**domain 354**（+2：`the_gate_probe_folds_the_answer_and_the_page_it_came_from`、`the_gate_probe_fold_pins_the_page_under_each_call`）／**semantic 445 pass＋13 ignored**（+2：`the_gate_reads_the_page_the_domain_handed_it_on_every_natural_ride` 53 s、`the_flip_classes_are_decided_by_the_three_held_pages_and_the_overlap_rule` 瞬时）／`golden`·`smoke`·`tape_digest` 各 1。远端 SHA 见 tmux。
-
-
+- **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0／**domain 354**（+2：`the_gate_probe_folds_the_answer_and_the_page_it_came_from`、`the_gate_probe_fold_pins_the_page_under_each_call`）／**semantic 445 pass＋13 ignored**（+2：`the_gate_reads_the_page_the_domain_handed_it_on_every_natural_ride` 53 s、`the_flip_classes_are_decided_by_the_three_held_pages_and_the_overlap_rule` 瞬时）／`golden`·`smoke`·`tape_digest` 各 1。远端 SHA 见 tmux。  
 ## 2026-12-14 P79a（**页面新鲜度落到 `$81`：炸弹腿读的到底是哪一页**）：★76/76 条合并笔上域自己的页面时刻＝机器在 `jsr $6A87` 捕获的那一页；把**帧边界那一页**喂给同一个碰撞问题 ⇒ 38 条画腿里 **29 条答错**，且 **29 条的假亮全部落在同帧同记录自己擦除遍刚清掉的窗口里**
 
 - **问题（为什么"页面相同"还不够）**：页面证人比的是一帧的**输出**，而一条腿的碰撞答案是"**它读到那一瞬间的页面**"的函数；帧内页面从来不是 settled 的——`$69D6` 把一条记录的擦与画背靠背跑，槽 0 的那一对跑在槽 1 之前，`do_updates` 更早还把炮弹/伞兵/飞机/炮座重画压在同一批字节上。**合并不在乎它读到什么（同一个字节写同一个地址），只有碰撞答案在乎** ⇒ 一个每帧只取一次页面的调用者可以字节全对、答案全错。P71 从外面量过炮弹 `$5F58` 探针的 staleness（`stale_gate_flips`），本批在**炸弹抽屉自己的 `$81`** 上、从腿内量。
@@ -541,9 +543,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **★⑥ 顺手勘正一处会误导帧模型现状的旧文档**：`updates.rs::shrapnel_draw_leg` 原写"P77g 之后域只暴露这条腿＋机器对拍，中间什么都没有"——**错**：带页面的帧每帧调的就是 `update_shrapnel_with_page_and_tails`（`clock.rs` 的 `$52EE` 段），次序＝`$52F2` 擦遍 → 逐槽 `$5402` 重载 → `$5460` 门（读的就是前面各槽已经画上去的那一页）→ para/flier 命中腿与它们的尾 → 本画腿 → 物理。这条腿**早已在领域帧循环里并参与整帧差分**；不在循环里的只是无页面的运动切片（登记过的分歧）。同批做了一次**页作者可达性普查**（口径：剥掉 `#[cfg(test)]` mod 后的调用图，从 `tick_with_screen`/`update_game_with_screen`/`restart_frame`/`opening` 出发）⇒ `Screen` 的 **17 个页作者全部可达，没有一个在帧循环外**；"还有画手没进帧循环"这句旧话在 HIRES 这条轴上**已不成立**（真正没建模的是文本页 `$0400-$07FF`，它连对象都还没有）。
 - **没证**：真阳性很薄——**38 条画腿只有 1 条真把 `$81` 留下** ⇒ 那 29 条翻案＝28 假阳＋1 丢失，需要一条炸弹真打中炮弹的骑乘才能加宽；只量了"帧边界页"这**一种**过期喂法（拿上一帧页、两槽共用一页都没量）；只覆盖炸弹抽屉（弹片 `$5460` 门、para `check_fall_hit` 各需自己的读数点）；没说错误次序对**后续帧**的影响（翻案数只说这一笔这一帧这一粒种子）；`page_digest_of` 不是校验和（32 位碰撞只会让证人变松，不会让它变错）。
 - **下一刀候选**：① 把同一把量具搬到**弹片 `$5460` 门**（它读的正是同帧前几槽画上去的页面，是最该翻案的一条腿）；② **文本页 `$0400-$07FF` 建模**（可达性普查指出这是 HIRES 之外唯一没有对象的页轴：`$718A set_text_ptr`/`$719A output_char` 的写入律＝`($76),Y ← A|$80` 后 `INC $78`，`$7166`/`$7131`/`$6D8C` 三个调用者，机器侧无需去融合即可按入口 pc 普查）；③ 完整 `Game::tick()` 自主整帧＋多局长程逐帧对账（终态）。
-- **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0／**domain 352**（+1）／**semantic 443 pass＋13 ignored**（+2）／`golden`·`smoke`·`tape_digest` 各 1。远端 SHA 见 tmux。
-
-
+- **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0／**domain 352**（+1）／**semantic 443 pass＋13 ignored**（+2）／`golden`·`smoke`·`tape_digest` 各 1。远端 SHA 见 tmux。  
 ## 2026-12-14 P78b（**腿内到访普查：页面相同 ≠ 画腿跑过**——给抽屉 `$6A87` 的两侧各装一个到访记录器，逐帧比到访序列）：★`$69D6` 被融合层吞掉 ⇒ 机侧 pc 普查恒读 0 次到访；去融合是观察窗而不是第二台机器（有执照证人）
 
 - **问题（为什么页面证人不够）**：本项目每一处页面证人比的都是**结果**——`Game::tick` 与机器帧留下同一份 8 KiB。这种相等对两类错误是盲的：① 一条本该跑的腿没跑（擦除把画腿本会留下的东西重新点亮，**下一帧看起来一模一样**）；② 一条腿跑了两遍。P77y 立的办法＝**要看一条腿自己的决定，就在腿内采样，别在帧边界采**；本批把它用到炸弹抽屉 `$6A87`（`$69D6` 每条活记录调它两次：`$69F4` 携 `$7F=0` 擦，`$6A0F` 携 `$7F≠0` 画）。
@@ -556,9 +556,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **⑦ 域内证人（`updates.rs::bomb_draw_log_tests`）**：顺序＝每记录先擦旧位（`$69E3`/`$69F4`）再画新位（`$69FF`/`$6A0F`）、槽 0 先于槽 1；`old_status == 0` 只画不擦；两条满额记录恰好填满窗口不溢出；**擦笔到访带旧 x 选出的精灵、画笔带新 x**；arming 与否**页字节与返回值全同**（记录器不写页）。
 - **没证**：只覆盖**炸弹**抽屉 `$6A87`——弹片 `$5402`／伞兵／flier／炮座各有入口与融合主人，仍要各配一把（**下一刀①**）；一笔内部除入口状态外无新结论（那一层字节等价属 P74a）；"帧头全死 ⇒ 无到访"是关于观测到的骑乘，不是"没有别的路径进 `$6A87`"的静态证明；执照证人只 60 帧一种子；融合层仍拥有其余例程，去融合只在这 60 帧上被验证为同机。
 - **下一刀候选**：① 同法给其余抽屉做到访普查（弹片 `$5402` → 伞兵 `$4B97`/`$4B7A` → flier → 炮座），**指标＝接入后原页面差分残差下降**【P79a 先做了用户点名的另一格＝页面新鲜度，见顶部；本条仍开放】；② 文本页 `$0400-$07FF` 建模；③ 开场与重启合成单一 `Game::start`；④ 完整 `Game::tick()` 自主整帧＋多局长程逐帧对账（终态）。
-- **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0／**domain 351**（+1）／**semantic 441 pass＋13 ignored**（+3）／`golden`·`smoke`·`tape_digest` 各 1。远端 SHA 见 tmux。
-
-
+- **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0／**domain 351**（+1）／**semantic 441 pass＋13 ignored**（+3）／`golden`·`smoke`·`tape_digest` 各 1。远端 SHA 见 tmux。  
 ## 2026-12-14 P78a（**P77x 的页面残差归因闭合：载体是 `$52E5` 弹片扫描游标——而域早就带着它**）：★游标不动 RNG 流，它决定"哪条槽装哪片"；整份残差是一条**槽序**效应，不是相位效应
 
 - **问题（P77x 留下的）**：重启边界把 RNG 锁存 `$42E5:$42E4` 两侧钉成 `$BEEF` 后，同一粒种子的三条注入骑乘长度与终态全同（都第 493 帧）但页面写数不同（seed 0 `17,383/17,264/17,281`；seed 2 `17,242/17,166/17,206`）。当时写的是"存活的非 RNG 项（saboteur 行走记录／high score／sound 锁存）改像素不改生死，哪一项负责未定"。
@@ -608,9 +606,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **新开放残差（不糊）**：六条注入骑乘长度与终态全同、页面写数却不同（17,383/17,264/17,281 与 17,242/17,166/17,206）⇒ 存活的非 RNG 项**改像素不改生死**，谁负责残差未定。另：`init_game` 每次清 score、状态里无命数字段 ⇒ "第 N 条命还是第 N 局"观测不可判，两种读法都留着。
 - **没证**：第五次重启；按住 paddle／键循环另一点按下的锁存；RNG 是否唯一存活者；设备读数仍 handed-in；开场态仍取自已开机的机器；pageless 场景族未接页。
 - **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0／**domain 350**／**semantic 428 pass＋13 ignored**／`golden`·`smoke`·`tape_digest` 各 1。远端 SHA 见 tmux。
-- **下一刀候选**：① 把注入实验反过来用——在重启边界钉 RNG 后**逐帧比页面残差**，把 17,383 vs 17,264 的差归到具体存活项（顺手就是"存活项→页面作者"的取证）；② pageless 场景族逐条接页（`$5491` shrapnel-para、P43 重启边界、para 家族、freefall collateral、`check_fall_hit` 标记链），**指标是页面残差下降**，不是新增孤立证人。
-
-
+- **下一刀候选**：① 把注入实验反过来用——在重启边界钉 RNG 后**逐帧比页面残差**，把 17,383 vs 17,264 的差归到具体存活项（顺手就是"存活项→页面作者"的取证）；② pageless 场景族逐条接页（`$5491` shrapnel-para、P43 重启边界、para 家族、freefall collateral、`check_fall_hit` 标记链），**指标是页面残差下降**，不是新增孤立证人。  
 ## 2026-12-14 P77w（**状态收编**）：`Game` 从借用改成持有——构造一次骑到底，四局三重启跑在同一个 `Game` 上
 
 - **形状变化**：`Game<'a>{&'a mut …}` → `Game{DomainSnapshot, Screen}`；`new(snapshot, page)` 收所有权，`tick`/`restart_frame` 就地改自己的世界，`snapshot()`/`page()` 是取证的借用窗口，`into_parts()` 才结束会话。帧与帧之间不再把世界交回调用方。
@@ -694,9 +690,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - ★**结论方向变了**：spray 无证不变，但**阻塞的腿不是闩**。`$460C` 最长闩的落体预算是 **114 行**，落地行段只跨 **55 行**（原稿断言两者相等，错），闩足以穿过整段落地行；自然激励真能造出带闩落地的记录，只是它们**每次都落在零高度列**。剩下的缺口是"弹坑/堆积高度恰好落在该列"，不是"状态不存在"。
 - **勘正清单（全部按机器改，不改机器）**：① `QUIET_DEEP` 填实测量；② `no_ride_ever_arms_the_permanent_free_fall_latch` → `a_fired_ride_arms_the_latch_once_and_still_never_sprays`（钉 11/1/{427A}，`armed==0` 只保留"pass 内部 `check_fall_hit` 没写"这条）；③ 表用例：预算 114／跨度 55／114>55 三条分开钉；④⑤ 两条 forced 控制的页面预期改成实测——**一次 pass 边界只在列里留下 spray 那一具身体**（平列拒绝＝零墨），落点行＝`spray_rows`，原稿多算了一具"自己的"身体（画身体是画遍按行闩干的，不是落地分支）。副产品：页面墨现在是 spray／拒绝的**判别量**（1 具 vs 0 具）。
 - 门禁：fmt 净／clippy 我名下 0／`domain 350` + `semantic 415 passed·12 ignored`／golden·smoke·tape_digest 各 1。
-- 本批**不**证明：★`$4B2F` 在任何激励下会发生——只证 quiet／固定瞄准／扫枪三档不发生，扫枪是我造的输入不是录像带；★arming 的归因只到 step 入口（`do_updates` 是整帧扇出，`$4D1F` 与 `$550C` 分不开）；★spray 腿仍未进域帧，域侧连"平列拒绝"这条都还没有；★`$5491` shrapnel-para 照旧未接线。
-
-
+- 本批**不**证明：★`$4B2F` 在任何激励下会发生——只证 quiet／固定瞄准／扫枪三档不发生，扫枪是我造的输入不是录像带；★arming 的归因只到 step 入口（`do_updates` 是整帧扇出，`$4D1F` 与 `$550C` 分不开）；★spray 腿仍未进域帧，域侧连"平列拒绝"这条都还没有；★`$5491` shrapnel-para 照旧未接线。  
 ## 2026-12-14 P77o-b（语义侧新用例，零规则改动）：`$619A` flier-create 门的 RNG 词——机器 trace 到的那个词，现在**就是**域读到的词；P49 的 fork 表塌成一致
 
 - **远端**：P77o ＝ `f38fa29`（两条注册分歧家族带页重骑归零）。本批＝`domain_tick_frame_tests.rs` 新增 `the_flier_create_gate_reads_the_same_word_when_the_page_is_in_the_frame` ＋ P49 条目上一处【P77o-b】勘正。
@@ -705,9 +699,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - ★**方向是"域此前是错的"而不只是"分歧消失了"**：闭合值等于**机器那一侧**。也就是说 pageless 的帧在种子 1/2 漏掉了机器真生成的两架轰炸机，在种子 3/4 **凭空生成**了机器从未生成的两架。钉表里 6（右行）与 8（左行）两种生成体制都还活着，所以"一致"不等于"都不生成"。
 - ★**反空转证人**：`machine_gate_word != frame_start + SHRAPNEL_FRAME_RNG` 仍成立 ⇒ 机器的爆炸依旧在门之前烧 RNG（炸弹没有停止下落），一致是域也烧了同一笔，不是场景安静下来。
 - 门禁：fmt 净／clippy 我名下 0／`the_flier_create_gate*` 两条同绿（pageless 那条钉值不动）。
-- 现场状态：sidecar Darwin 交付了 `domain_collateral_spray_tests.rs`（collateral spray 激励取证），我评审中，未入库。
-
-
+- 现场状态：sidecar Darwin 交付了 `domain_collateral_spray_tests.rs`（collateral spray 激励取证），我评审中，未入库。  
 ## 2026-12-14 P77o（**语义侧新用例，零规则改动**）：把 P41 与 P42/P49 两条**注册分歧家族**用带页的帧重骑——`[38]` 与"两帧分叉"双双归零，证人换成双侧计数
 
 - **远端**：上一批 P77n 见下一段（`54acd92` 代码／`5befdb3` 文档）。本批＝`domain_tick_frame_tests.rs` 新增两条用例＋三处【P77o】勘正。
@@ -717,9 +709,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **口径不动**：pageless `tick` 仍是公开入口，P41/P42/P49 原钉值与判据一字未改，只加【P77o】勘正（家族成因＝缺页面，不是缺规则）。
 - 门禁：**domain 350**／**semantic 405 pass＋9 ignored**（本批 +2）／golden·smoke·tape 各 1／fmt 净／clippy 我名下 0。
 - 本批**不**证明：★仍走 pageless 的其余场景族（P43 重启边界、P44/P45 帧头、para 家族、freefall collateral、`check_fall_hit` 标记链、saboteur 链）**未逐条重骑，闭合与否未知**；★`$5491`/`$5552` 两个读页面的判定仍未接线；★文本页在窗外。
-- 下一批候选：①把上面那族逐条搬进 `tick_with_screen`（**主线**）；②`$5491` shrapnel-para 接线；③Darwin 正在查 collateral spray 的自然激励（sidecar，零 git 写）。
-
-
+- 下一批候选：①把上面那族逐条搬进 `tick_with_screen`（**主线**）；②`$5491` shrapnel-para 接线；③Darwin 正在查 collateral spray 的自然激励（sidecar，零 git 写）。  
 ## 2026-12-14 P77n 落地（**域内有改动**：行走破坏者画手 `$5A6B draw_walking_para` 进域并接进帧）：**深阶段两条生命的整页残差 35/36 字节 → 0**，seed7 822 帧／seed0 864 帧**每帧整页 8 KiB 与机器逐字节相同**
 
 - **远端**：P77n-a `9cca634`（地面带取证文件措辞勘正）／P77n-b `02347c9`（术语收口，回答"为什么叫腿不叫迹"）／P77n-c `15b6911`（`Screen::walking_para_pass`＋`WALK_ART`＋`walk_art()`，域 7 测＋语义 4 测）／**P77n-d `54acd92`**（画遍接进 `check_sabotage` 与 `frame_body`，深阶段残差归零）。入库路线不变（私有 clone `/tmp/apple-clone`；共享 checkout 的 `.git` 对本会话只读）。
@@ -733,9 +723,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **文档连带修正**：`clock.rs` 顶部那份手写"页外画手"清单已删（枪座/flier/破片/伞兵/底座早在 P77c/P77i/P77h/P77l 就进帧，手写清单漂了），改成指向 `frame_body` 里真正交出页面的 match 分支；`README.md` 的 P72a 段那句"Nothing in `clock::tick` uses it yet"同样作废并改写；新增 README `### P77n` 一节与评估文档 P77n 条目。
 - 门禁（提交前实跑）：**domain 350**／**semantic 403 pass＋9 ignored**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 0 warning（顺带修掉本批新增 panic 串 `{:#02X}` 的无效宽度告警）。
 - 本批**不**证明：★开场那张图仍由 `restart_step_with_page` 画**一次**，不在帧里；★collateral spray 仍无证；★8 种子 `domain_tick_frame_tests` 族仍跑 pageless `tick`（**下一批的头一件事**就是把它搬到 `tick_with_screen`）；★`walk_y` 的 `dug` 侧公式与 `$6C06`/`$427A` 两个写手不给新结论；★文本页照旧在比较窗之外。
-- 下一批候选：①把 8 种子族搬到 `tick_with_screen`；②`$5491` shrapnel-para 接线；③collateral spray 找激励；④复查 Darwin 提的 walk=0 阶段残差与 `$6C06`/`$427A` 是否随行走画手接入而消失。
-
-
+- 下一批候选：①把 8 种子族搬到 `tick_with_screen`；②`$5491` shrapnel-para 接线；③collateral spray 找激励；④复查 Darwin 提的 walk=0 阶段残差与 `$6C06`/`$427A` 是否随行走画手接入而消失。  
 ## 2026-12-14 P77n-b 纯文档批次：**术语收口**（回答用户"为什么叫腿，不叫迹"）——零代码改动，`sabotage-domain/README.md` 加 Naming 表、评估文档加第 0 节、P77b 标题加一处【】标注
 
 - **五个受控术语**（判据＝名字能在某个地址上被机器判定真假）：**腿**＝一条具名条件分支的一侧（必须配地址）／**段**＝帧体内按机器次序排的一个实体子步（弹壳段、伞兵段、flier 段、破片段、枪座段；由帧体的 JSR 站点决定）／**遍**＝对整个槽位池的一次完整扫描（擦遍 `$4B7A`、画遍 `$4B97`）／**笔**＝页面上一条字节级读-改-写（`LDA (ptr),Y`→EOR/OR→`STA`）／**轨迹**＝某个读数的时间序列（残差格轨迹 `1C→0E→07→03→01→00`）。
@@ -772,9 +760,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - 门禁：**domain lib 340**／**semantic lib 389 pass＋7 ignored**（389 条默认跑不变；ignored 3→7＝本批 4 条打印探针）／`golden`·`smoke`·`tape_digest` 各 1／`cargo fmt --check` 净（含 `clock.rs` 一处 `&mut pf.page`→`pf.page` 的 needless-borrow，我名下引入）／clippy 两 crate 我名下 0。
 - 本批**不**证明：★**collateral 落地那笔 spray 无证**（见上）；★深阶段那 35/36 字节**没有点名归属**，只证到"域从未在同帧被否决"这一层；★`$4C9C check_fall_hit` 的**页面门控**仍按窗口规则（`rules::para_pair_collision`）实现，`updates.rs` 里"Residual (pending evidence)"那段没闭合——本批只把它从"无条件扫描"改成"画腿真跑才扫描"；★地面带、箱体侧、基座、行走破坏者照旧无画手；★文本页（`$0400-$07FF`）仍在比较窗外；★`domain_tick_frame_tests` 的 8 种子自然玩法照旧走 pageless `tick`。
 - **下一批候选（P77m）**：(a) **点名地面带那位动画画手**（先按 `$5A6B` 的图样/时钟取证人：一位平移的 `08 3E 5D 1C 14 22` 与 `40 60 70 38` 两条序列，看是同一个画手还是两个）；(b) 把 `check_fall_hit` 的**页面门控**换成真读 `Screen`（本批起页面在帧内已可信）；(c) `domain_tick_frame_tests` 8 种子族整体搬到 `tick_with_screen`；(d) collateral spray 找一条能进那条分支的激励（否则删或降级为文档）。
-- **写集**：`sabotage-domain/src/{screen.rs,updates.rs,clock.rs,lib.rs}`（新 API＋3 常量＋接帧）＋ `sabotage-domain/README.md`（一节）＋ `sabotage-semantic/src/{domain_restart_tests.rs,domain_page_long_sweep_tests.rs,lib.rs}`（重钉＋探针）＋ 评估文档 P77l 段＋本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
-
-
+- **写集**：`sabotage-domain/src/{screen.rs,updates.rs,clock.rs,lib.rs}`（新 API＋3 常量＋接帧）＋ `sabotage-domain/README.md`（一节）＋ `sabotage-semantic/src/{domain_restart_tests.rs,domain_page_long_sweep_tests.rs,lib.rs}`（重钉＋探针）＋ 评估文档 P77l 段＋本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。  
 ## 2026-12-14 P77k sabotage-domain D4 第七十九片（**域内零改动**，纯语义侧）：**重启后"第一帧起"整页锁步 240 帧**——状态账本全程为空，第一处页面漂移被逐字节归因到 `$4BCB` 的无伞伞兵身（语义 +1 用例＋1 ignored 探针）
 
 - **上一批远端**：P77j ＝ `7c686d5`（`init_game` 页面尾巴进域，整页由域自造）。入库路线不变（私有 clone `/tmp/apple-clone`；共享 checkout 的 `.git` 对本会话只读 ⇒ 验字节在 clone 里比 `origin/main:路径` 与共享区文件的 `git hash-object`）。
@@ -786,9 +772,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - 门禁：**domain lib 340**／**semantic lib 385 pass＋3 ignored（384+1；ignored 三条＝`domain_bomb_page_sweep_tests` 2＋本批探针 1）**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净（顺带把 `domain_gun_timer_tests.rs` 一处 `assert_eq!` 补回 rustfmt 规范形：`fn_call_width` 60 超限，`origin/main` 那一行是 fmt-dirty）／clippy 两 crate 我名下 0。
 - 本批**不**证明：★残差**没有归零**——本批只点名不负责消掉（P77i 的"接入即塌缩"是下一批的验收口径）；★`$4BE0` 有伞腿、`$4C8E` 的 `check_fall_hit` 副作用、`$7E` 开关只被观测，域内仍无伞兵画手；★"帧 51/槽 0/列 7"是这张夹具（垃圾页＋`0xd9`＋`quiet_input`）的读数，不是玩法结论；★文本页仍域外；★`domain_tick_frame_tests` 的 8 种子自然玩法照旧走 pageless `tick`。
 - **下一批候选（P77l）**：(a) **`$4BCB`/`$4BE0` 两腿进域并接进 `update_paras` 的擦/画两点**，验收＝本批这条 sweep 的残差从"帧 51 起 189 帧"塌缩（首选，头号证据口径）；(b) sidecar 的 `domain_page_long_sweep_tests`（P77j-a，同一条残差在八种子 50-197 帧、以及地面带 175+ 的第二族残差）已绿，单独一笔入库；(c) 8 种子族整体搬到 `tick_with_screen`；(d) 页外 RAM 真写。
-- **写集**：`sabotage-semantic/src/domain_restart_tests.rs`（`DriftFrame` 证人＋`post_restart_sweep` 改双账＋1 钉值用例＋1 ignored 探针）＋ `domain_gun_timer_tests.rs`（仅 fmt）＋评估文档 P77k 段＋本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`；域 crate 与 README 一字未动（本批无域内 API）。
-
-
+- **写集**：`sabotage-semantic/src/domain_restart_tests.rs`（`DriftFrame` 证人＋`post_restart_sweep` 改双账＋1 钉值用例＋1 ignored 探针）＋ `domain_gun_timer_tests.rs`（仅 fmt）＋评估文档 P77k 段＋本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`；域 crate 与 README 一字未动（本批无域内 API）。  
 ## 2026-12-14 P77j-a sabotage-domain D4 第七十八片乙（sidecar Darwin 交付，主线复核入库）：**把"整页零漂移"推到长度轴与阶段轴**——八种子骑到机器离场＋停泊八帧仍逐字节相同、全程 debt=0，残差只在阶段换了之后回来，且回来时是同一块六字节（语义 +4 用例，全默认跑）
 
 - **上一批远端**：P77k ＝ `868fa3d`（重启后第一帧起持页锁步＋首处漂移归因 `$4BCB`）。入库路线不变（私有 clone `/tmp/apple-clone`）。
@@ -899,9 +883,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **门禁**：domain lib **327（325+2）**／semantic lib **359（354+5）**／集成 `golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy `-p sabotage-domain -p sabotage-semantic --all-targets` 我名下 **0**（22＋19 条命中本批未触碰的两个既存文件 `domain_turret_input_tests`／`domain_frame_head_tests`；新增文件自己那条 `needless_range_loop` 已修）／`cargo doc -p sabotage-domain --no-deps` warnings **20**＝基线／`bash tools/check_generated.sh` 两 OK。
 - **本批不证明**：★`draw_gun_base`（`$6C31`）仍在域外 ⇒ 纯擦之后那个"底座"没人补画，页面上的枪座只在"上一帧也亮着枪"的种子里完整；★**没有**跨帧自然玩法证据——`domain_tick_frame_tests` 的 8 种子仍走 pageless `tick`，那族 registered divergence 未被这条入口闭合，本批的整页零豁免是**逐角度单帧**（56×2 双向＋预亮页面＋explode 单帧）；★paddle 默认态会让枪座在页面上自己转起来这件事只在单帧钉住，多帧序列里它与 `$42DF` latch 的交互未量；`init_game`（`$5CEC`）、伞兵/飞机/破片精灵照旧域外。
 - **写集**：`sabotage-domain/src/screen.rs`（`GUN_*` 常量与两张表＋`gun_sprite_index`/`gun_swing_pass`＋文档）＋ `lib.rs`（导出）＋ `clock.rs`（`$4157` 站点接页面＋`swinging_gun_snapshot` 中性 paddle＋2 个帧内单测）＋ `updates.rs`（`GunTimerWorld::screen`＋explode 边缘纯擦＋文档口径）＋ `sabotage-semantic/src/domain_gun_swing_tests.rs`（新，5 例）＋ `lib.rs`（一行 mod）＋ `domain_gun_timer_tests.rs`（构造点跟改）＋ `domain_bomb_frame_tests.rs`（中性 paddle 前提）＋ README HIRES 节 ＋ 评估文档 P77c 段 ＋ 本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
-- **下一步**：(a) **P77d＝把 `PageFrame` 的 flier 精灵窗口从 RAM 解析出来**（`flier_addrs $641F` ＋ `flier_bmp_off $6418[old_x_pixel]`；这段解析现在在 `domain_screenfeed_tests`/`domain_shell_tails_tests`/`domain_shell_chain_tests` 里重复三遍，先抽共享 helper），再把 8 种子自然玩法换成 `tick_with_screen`，量化 divergence 是否闭合——这是"页面成为持续演化的真实状态"的关键一步；(b) `draw_gun_base $6C31`（枪座擦完之后归谁画）与 `init_game $5CEC`；(c) 把 explode 边缘的纯擦搬到自然玩法跨帧对拍。
-
-
+- **下一步**：(a) **P77d＝把 `PageFrame` 的 flier 精灵窗口从 RAM 解析出来**（`flier_addrs $641F` ＋ `flier_bmp_off $6418[old_x_pixel]`；这段解析现在在 `domain_screenfeed_tests`/`domain_shell_tails_tests`/`domain_shell_chain_tests` 里重复三遍，先抽共享 helper），再把 8 种子自然玩法换成 `tick_with_screen`，量化 divergence 是否闭合——这是"页面成为持续演化的真实状态"的关键一步；(b) `draw_gun_base $6C31`（枪座擦完之后归谁画）与 `init_game $5CEC`；(c) 把 explode 边缘的纯擦搬到自然玩法跨帧对拍。  
 ## 2026-12-13 P77b sabotage-domain D4 第七十一片：**弹壳腿进真帧**——`$4263=1` 的帧里 `update_shells` 带着页面与命中尾巴一起跑（`PageFrame`＋`update_shells_with_page_and_tails`，域 +2／语义 +2，机器侧 3 枪角 × 40 帧整页零豁免）
 
 - **上一批远端**：P77a ＝ `ba55367`（origin/main 当时的 tip；7 文件 7/7 字节 SAME）。本批按同一路线入库（私有 clone `/tmp/apple-clone`，不在共享 checkout 里 add/commit）。
@@ -915,9 +897,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **本批不证明**：★三张种子仍清空伞兵/飞机/炸弹/破片、`$42D6`/`$42D7` parked `0xc8`、`$42E8=0`、三个枪角字节相同使 `redraw_gun` 空转 ⇒"整页由开火＋弹壳两条腿解释"只在这三张种子里成立，真帧里那些画手**何时**进场仍未量；★flier 窗口取的是 `no_fliers`（前提＝记录为空），所以真帧里 `$68C2` 的 flier parity **一字节都没真正读过**；`domain_tick_frame_tests` 的 8 种子自然玩法仍走 pageless `tick`，那族 registered divergence **没有**被这条入口闭合；`init_game`/`redraw_gun`/伞兵·飞机·破片画手照旧域外。
 - **写集**：`sabotage-domain/src/updates.rs`（`update_shells_with_page_and_tails`＋`tail_score`＋两段文档口径＋2 域内单测；`ShellTails` **没有**加 `screen` 字段——试过，双 `&mut` 借用冲突，页柄在 `tail_score` 这一点上和 score/RNG 会合，与机器一致）＋ `clock.rs`（`PageFrame`/`NO_FLIER_BITMAPS`/`no_fliers`、`frame_body` 的 `page_frame` 参数、弹壳腿分流、`fire_shell_now(.., Option<&mut Screen>)`）＋ `lib.rs`（导出 `PageFrame`）＋ `sabotage-semantic/src/domain_shell_frame_tests.rs`（新，2 例）＋ `domain_tick_frame_tests.rs`（`diff_fields` 改 `pub(crate)`，仅此一处）＋ `domain_bomb_frame_tests.rs`（3 处调用点跟改）＋ `sabotage-semantic/src/lib.rs`（一行 mod）＋ README HIRES 节 ＋ 评估文档 P77b 段 ＋ 本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
 - **收尾杂务**：仓库根那 9 个 `sabotage-p59..p67-domain.patch` 是导出快照，**不入库**；本批开工实测根目录已无这些文件（`ls sabotage-p*.patch` 空），该悬置项结案。
-- **下一步**：(a) **P77c＝给 `PageFrame` 一个从 RAM 解析真 flier 窗口的 helper**（照 `$68C2-$68D8` 的地址律），然后把 `domain_tick_frame_tests` 的 8 种子自然玩法改用 `tick_with_screen`，量化那族 registered divergence 是否被这条入口闭合——这才是"页面成为持续演化的真实状态"的关键一步；(b) 未建模画手四件：伞兵/飞机/破片精灵、`redraw_gun $4624`、`init_game $5CEC`、saboteur `draw_walking_para`；(c) 击杀帧（页面＋尾巴同框）搬到机器侧对拍。
-
-
+- **下一步**：(a) **P77c＝给 `PageFrame` 一个从 RAM 解析真 flier 窗口的 helper**（照 `$68C2-$68D8` 的地址律），然后把 `domain_tick_frame_tests` 的 8 种子自然玩法改用 `tick_with_screen`，量化那族 registered divergence 是否被这条入口闭合——这才是"页面成为持续演化的真实状态"的关键一步；(b) 未建模画手四件：伞兵/飞机/破片精灵、`redraw_gun $4624`、`init_game $5CEC`、saboteur `draw_walking_para`；(c) 击杀帧（页面＋尾巴同框）搬到机器侧对拍。  
 ## 2026-12-13 P77a sabotage-domain D4 第七十片：**炮弹腿的两遍页面画法进域**——`$5ECA` 入口擦 / `$5F9B` 出口画（`shell_pixel_pass`＋`update_shells_with_page`，域 +4／语义 +5，机器侧 5 例整页零豁免）
 
 - **动机（用户点名的方向＋P76b 的 (a)）**：要把"画、擦、探测、击杀"按真实帧内序接进帧模型，先得有**每帧都画**的画手在域里。炸弹的擦/画两遍 P74b 已经建过，炮弹腿一直留在门外（P63 起 `probe` 是 caller 给的闭包，P72b 只把**地址律**搬进 `Screen::probe_pixel`，页面仍是只读）。本批把这两遍建进域：`shell_frame` 现在按程序序在步进循环**之前**擦记录原位、预算耗尽**之后**画终点位，探针读的就是这遍刚写过的字节。
@@ -930,9 +910,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **门禁**：domain lib **323（319+4）**／semantic lib **352（347+5）**／集成 `golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 指到本批文件 **0**／`cargo doc -p sabotage-domain --no-deps` **20**＝基线／`bash tools/check_generated.sh` 两 OK。
 - **本批不证明**：★五条机器侧用例全是**直接调用 `$5EAC`**（哨兵 `$02FF`／RTL 落 `$0300`）⇒ 帧里没有别的过程，**没证明**这遍与开火画、记分板画在同一帧内的先后；页面只有这一个画手是**构造**出来的（板子清空正是为了让 gate 不能退役、把尾挡在像素判据之外）；`update_shells_with_tails` 仍只配 Resolver，"尾＋页面同时活"的入口还没有；`clock::tick` 整帧仍不带页面；伞兵/飞机/破片/`redraw_gun`/`init_game` 五个画手照旧域外；`$42F5` 记录里窗口字节的归属没碰。
 - **写集**：`sabotage-domain/src/updates.rs`（`shell_pixel_pass`＋`FrameFeed{Resolver,Page}`＋`update_shells_with_page`；`shell_frame` 探针改走 feed、入口擦/出口画按程序序落位；两段文档口径同步；+4 域内单测）＋ `sabotage-domain/src/lib.rs`（3 个导出）＋ `sabotage-semantic/src/domain_shell_page_tests.rs`（新，5 例：暗页上升／亮格上升／本格亮着站着／顶部退役＋一颗旅行中的弹／舵控 8 步＋空槽不碰任何字节）＋ `sabotage-semantic/src/lib.rs`（一行 mod）＋ README HIRES 节 ＋ 评估文档 P77a 段 ＋ 本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
-- **下一步**：(a) **P77b＝放开 `$4263`**，让 `update_shells` 真进帧：真帧序是 `$4135` 先 `check_button`/开火（画枪口与记分板）、`$413B` 就 `update_shells` 把**这一帧刚生成的那颗弹**擦一遍画一遍，`$427D`/`$415C` 再两拍 `check_button`——这是第一个每帧都画的画手在帧模型里跑，判据仍是每帧整页 8 KiB 零豁免；(b) 尾＋页面同活的入口；(c) `init_game $5CEC`／`redraw_gun $4624`。
-
-
+- **下一步**：(a) **P77b＝放开 `$4263`**，让 `update_shells` 真进帧：真帧序是 `$4135` 先 `check_button`/开火（画枪口与记分板）、`$413B` 就 `update_shells` 把**这一帧刚生成的那颗弹**擦一遍画一遍，`$427D`/`$415C` 再两拍 `check_button`——这是第一个每帧都画的画手在帧模型里跑，判据仍是每帧整页 8 KiB 零豁免；(b) 尾＋页面同活的入口；(c) `init_game $5CEC`／`redraw_gun $4624`。  
 ## 2026-12-13 P76b sabotage-domain D4 第六十九片：**把跨帧判据推到 90 帧，量出它的边界在哪**——八发之后棋盘满、页面从此**整帧静音**（`domain_fire_tests` +1 例，纯测试侧）
 
 - **动机（P76a 留下的"不证明"第一条）**：P76a 只跑到 12 帧，我在文档里写明"第 13 帧以后会不会冒出未建模画手**没测**"。本批就是去量这条边界：同一张种子一路跑到 **90 帧**，每帧结束都问一次整页 8 KiB 零豁免。
@@ -944,9 +922,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **门禁**：**semantic lib 347（346+1）**／domain lib **319**（本批零改动）／集成 `golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy `-p sabotage-semantic --all-targets` 指到本批文件 **0**／`bash tools/check_generated.sh` 两 OK。
 - **本批不证明**：★"九十里无外人"仍只属于这张种子——它关掉了弹壳运动、枪座重画与伞兵/飞机生成，真实帧里这些画手一定会来，本批没证明它们**何时**来；满膛平台是 `$4263=0` 的产物，正常帧里记录会退役、平台不会出现；八发之后记分板的具体数值没有逐位预测（只钉了"页面非空＋闪光为暗"）；消抖计数器在真帧的**三个** `check_button` 调用下节奏不同（本帧只有两次）；`clock::tick` 整帧仍不带页面。
 - **写集**：`sabotage-semantic/src/domain_fire_tests.rs`（+1 例 ＋ 1 个分类 helper，90 帧跑测用时 0.18 s）＋ 评估文档 P76b 段 ＋ 本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
-- **下一步**：(a) 把这张种子的**对偶**跑起来——放开 `$4263` 让 `update_shells` 进帧，看第一帧"炮弹自己动"给页面加什么（那才是第一个每帧都画的画手）；(b) `init_game $5CEC` 开局分数；(c) `redraw_gun $4624`。
-
-
+- **下一步**：(a) 把这张种子的**对偶**跑起来——放开 `$4263` 让 `update_shells` 进帧，看第一帧"炮弹自己动"给页面加什么（那才是第一个每帧都画的画手）；(b) `init_game $5CEC` 开局分数；(c) `redraw_gun $4624`。  
 ## 2026-12-13 P76a sabotage-domain D4 第六十八片：**开火帧跨帧跑起来——12 帧每帧整页零豁免 ＋ 两条"单帧看不见"的事实**（`run_fire_frames` ＋ `domain_fire_tests` 3 例，零域代码改动）
 
 - **动机（P75b 末尾的 (a)）**：P75b 的整页零豁免只有**一帧**。页面之所以是"世界状态"而不是"参数"，要看它**跨帧被带着走**时两边是否还对得上。本批把同一条判据跑成 12 帧的**序列**，每帧之间不重置任何状态（shell 板、RNG、分数、消抖计数器、页面全部自己往下传）。
@@ -958,9 +934,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **门禁**：**semantic lib 346（343+3）**／domain lib **319**（本批零改动）／集成 `golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 指到本批文件 **0**／`cargo doc -p sabotage-domain --no-deps` **20**＝基线／`bash tools/check_generated.sh` 两 OK。
 - **本批不证明**：★12 帧仍是**这一张种子**（`$4263=0` 关 `update_shells`、`$42E8=0`、`redraw_gun` 空转、`$42D7` 只在播种时置 2 之后自行递增），跨帧没跑出别的画手，**不等于**别的帧形态也没有——第 13 帧以后是否出现未建模画手没测；两发之后 `3→1` 那一列的字形差值没再单独预测（只钉了前两发）；`clock::tick` 整帧仍不带页面；消抖计数器在**三个** `check_button` 调用（真帧里 `$4135` 那次也在）下的节奏属 `domain_button_tests` 的范围，本批这帧只有两次调用；P71 的"页面新鲜度"其它画手（伞兵/飞机/破片/炮）照旧未做。
 - **写集**：`sabotage-semantic/src/domain_fire_tests.rs`（新增 `FireRun`／`run_fire_frames`／字形差值预测 3 个 helper ＋ 3 例 ＋ 模块头）＋ `sabotage-domain/src/updates.rs`（只改 `muzzle_flash_pass` 的文档，把"没有橡皮擦"写进入口契约）＋ `sabotage-domain/README.md` ＋ 评估文档 P76a 段 ＋ 本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
-- **下一步**：(a) 把跨帧零豁免推到**第二发之后继续跑**（帧数拉长，看谁先来：新画手还是新的页面事实）；(b) `init_game $5CEC` 开局分数；(c) `redraw_gun $4624`；(d) 伞兵/飞机/炮弹腿带页面（它们才是"每帧都画"的画手，跨帧判据对它们最有用）。
-
-
+- **下一步**：(a) 把跨帧零豁免推到**第二发之后继续跑**（帧数拉长，看谁先来：新画手还是新的页面事实）；(b) `init_game $5CEC` 开局分数；(c) `redraw_gun $4624`；(d) 伞兵/飞机/炮弹腿带页面（它们才是"每帧都画"的画手，跨帧判据对它们最有用）。  
 ## 2026-12-13 P75b sabotage-domain D4 第六十七片：**枪口闪进域 ⇒ 开火帧第一次整页零豁免对拍**（`muzzle_flash_pass` ＋ `domain_fire_tests` 3 例，含 49 个枪角扫描）
 
 - **动机（P75a 末尾点名的那一条）**：开火帧的整页对拍只剩 `$5E5B-$5E67` 一个未建模画手挡着。本批把它建进域，于是**第一次**有了一条"从 `MAIN` 起跑整帧、整页 8 KiB 零豁免"的机器证人。
@@ -975,9 +949,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **门禁**：**domain lib 319（316+3）**／**semantic lib 343（340+3）**／集成 `golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 指到本批文件 **0**（顺带清掉本模块 3 处 `useless_conversion`）／`cargo doc -p sabotage-domain --no-deps` **20**＝基线／`bash tools/check_generated.sh` 两 OK。
 - **本批不证明**：★"开火腿是这帧唯一画手"是**这张种子**的性质（`$4263=0` 关掉 `update_shells`、`$42E8=0`、`redraw_gun` 走 `BEQ` 空转），不是整局每一帧的性质；伞兵／飞机／破片／`redraw_gun`／`init_game` 画手仍在域外；`clock::tick` 整帧仍不带页面（fire leg 传 `None`）；页面跨帧新鲜度（P71）没做；枪口像素与记分板字形**重叠**的情形在这张种子里不存在（行 `$9C`＝156 对 180-186），因此没测过。
 - **写集**：`sabotage-domain/src/{updates.rs（入口＋接线＋3 例＋两处文档）、lib.rs(导出)}` ＋ `sabotage-semantic/src/{domain_fire_tests.rs（抽出 `domain_fire_frame`、＋3 例、模块头改写）、domain_score_reduce_tests.rs（1 例预期升级）}` ＋ `sabotage-domain/README.md` ＋ 评估文档 P75b 段 ＋ 本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
-- **下一步**：(a) 开火帧的**跨帧**新鲜度（连续两帧：本帧动过的地址集合恰等上一帧足迹，再下一帧一动不动——照 P74f 三段判据）；(b) `init_game $5CEC` 开局分数；(c) `redraw_gun $4624`；(d) 伞兵/飞机/炮弹腿带页面。
-
-
+- **下一步**：(a) 开火帧的**跨帧**新鲜度（连续两帧：本帧动过的地址集合恰等上一帧足迹，再下一帧一动不动——照 P74f 三段判据）；(b) `init_game $5CEC` 开局分数；(c) `redraw_gun $4624`；(d) 伞兵/飞机/炮弹腿带页面。  
 ## 2026-12-13 P75a sabotage-domain D4 第六十六片：**扣分腿带上页面**——`reduce_score`（`$5BE6-$5C11`）进域，借位钳位是**页面事件**，开火那一腿自己画/擦（`domain_score_reduce_tests` 6 例 ＋ 域单测 3 例）
 
 - **动机（P74g 末尾点名的两条之一）**：画手钉死之后剩"谁调用它并把页面带进来"——`reduce_score`（每一火 `-1`，`$5E7B JSR`）与 `init_game`（开局画分数）。本批做前一条：它已经有整帧对拍的邻居（`domain_fire_tests` 逐帧比 `$42EB/$42EC`），差的只是页面。
@@ -990,9 +962,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **门禁**：**domain lib 316（313+3）**／**semantic lib 340（334+6）**／集成 `golden`·`smoke`·`tape_digest` 各 1／`cargo fmt -p sabotage-domain -p sabotage-semantic -- --check` 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 指到本批文件 **0**／`cargo doc -p sabotage-domain --no-deps` **20**＝基线／`bash tools/check_generated.sh` 两 OK。
 - **本批不证明**：`init_game`（`$5CEC`）开局那一次画的页面后果；伞兵/飞机/炮弹/破片加分腿照旧走无页 `increase_score`，它们的帧还不带页面；`clock::tick` 整帧仍不带页面（fire leg 传 `None`）；★**开火帧的整页对拍仍做不到**——`$5E5B-$5E67` 枪口闪是未建模画手，所以机器侧证据用**直接调用**而非整帧；`redraw_gun` 与其余画手；`$41E8` 尾；P71 页面新鲜度。
 - **写集**：`sabotage-domain/src/{updates.rs(入口+接线+3 例+文档)、lib.rs(导出)、clock.rs(传 None)、README.md}` ＋ `sabotage-semantic/src/{domain_score_reduce_tests.rs(新建 6 例)、domain_fire_tests.rs(3 处构造补 `screen: None`)、lib.rs(mod 一行)}` ＋ 评估文档 P75a 段 ＋ 本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
-- **下一步**：(a) 开火帧的**整页**对拍（先建枪口闪 `$5E5B-$5E67`，它是这条腿上唯一还挡着的画手）；(b) `init_game` 开局分数；(c) 伞兵/飞机/炮弹腿带页面并把 P74f 的三段判据照抄过去做跨帧新鲜度；(d) `redraw_gun $4624`。
-
-
+- **下一步**：(a) 开火帧的**整页**对拍（先建枪口闪 `$5E5B-$5E67`，它是这条腿上唯一还挡着的画手）；(b) `init_game` 开局分数；(c) 伞兵/飞机/炮弹腿带页面并把 P74f 的三段判据照抄过去做跨帧新鲜度；(d) `redraw_gun $4624`。  
 ## 2026-12-13 P74g sabotage-domain D4 第六十五片：**分数画手脱离帧模型单独调用**——100 个分数逐个整页零豁免 ＋ 前导零阶梯 ＋ "再画一次就是擦"被量出来（`domain_score_draw_tests` 4 例）
 
 - **动机（P74e-1 留下的那一半）**：P74e 把 `Screen::score_pass` 放进击杀**那一帧**里对拍，样本是"一个分数、一次 `+$19`、动了哪 13 个字节"——画手的规矩是从一次击杀里**推**出来的。本批把帧整个丢掉：暗页、 poke 分数、在 `jsr` 该留返回地址的地方摆一个桩，直接 `pc=$5C12`，然后**扫一片输入空间**，让画手自己的契约（nibble 顺序、前导零规则、七行、步长 8 的字形表）被**直接**钉住。
@@ -1006,9 +976,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **本批不证明**：★只钉了**画手本身**——`increase_score`（`$5BB8`）之外的调用者仍然没有带页面的路径：`reduce_score`（`$5BE6`，每开一火扣 1，体内两次调它）与 `init_game`（`$5CEC`，开局把分数画上去）的页面后果照旧未建模；融合臂⇄指令流的等价（`routine_equiv_tests` 的事）不在本模块重复；域里的 `SCORE_GLYPHS` 是**开机快照**，机器那张表是 **RAM**（游戏把代码抄过去当表用），两者逐字节相同由 P74e 的 `domain_screen_pin_tests` 钉，本模块不重新钉 ROM/RAM；伞兵/飞机/炮弹/`redraw_gun` 画手、`$41E8` 尾在帧内的位置、别的帧里 `lit()` 的构成，一概没碰。
 - **门禁**：**semantic lib 334（330+4）**／domain lib **313**（本批零改动）／集成 `golden`·`smoke`·`tape_digest` 各 1／`cargo fmt -p sabotage-domain -p sabotage-semantic -- --check` 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 指到本批文件的行数 **0**（其余告警属 `crates/machine/**` 与 Linnaeus 在飞的 `domain_frame_head_tests.rs`）／`cargo doc -p sabotage-domain --no-deps` **20**＝基线／`bash tools/check_generated.sh` 两 OK。
 - **写集**：`sabotage-semantic/src/domain_score_draw_tests.rs`（新建 262 行、4 例）＋ `sabotage-semantic/src/lib.rs`（`#[cfg(test)] mod` 一行）＋ 评估文档 P74g 段 ＋ 本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
-- **下一步（顺序不变）**：(a) 把带页面的分数路径接到别的加分腿（伞兵 `+2`、飞机/破片尾 `+5`）与 `reduce_score`/`init_game`——画手已钉，剩"谁调用它并把页面带进来"；(b) 页面新鲜度推到伞兵/飞机/炮弹（跨帧对拍，P74f 的三段判据形状可照抄）；(c) `$41E8` 尾进帧模型；(d) `redraw_gun`（`$4624`，也是融合臂）等其余画手。
-
-
+- **下一步（顺序不变）**：(a) 把带页面的分数路径接到别的加分腿（伞兵 `+2`、飞机/破片尾 `+5`）与 `reduce_score`/`init_game`——画手已钉，剩"谁调用它并把页面带进来"；(b) 页面新鲜度推到伞兵/飞机/炮弹（跨帧对拍，P74f 的三段判据形状可照抄）；(c) `$41E8` 尾进帧模型；(d) `redraw_gun`（`$4624`，也是融合臂）等其余画手。  
 ## 2026-12-13 P74f sabotage-domain D4 第六十四片：**退休那一步的页面跨帧账**——被击杀与被引爆的弹都欠下一帧一次擦除，只欠一次（机器整帧⇄域整帧，零豁免，3–4 帧连拍）
 
 - **动机（用户在评估里点名的那格）**：P74c 的四帧对拍里"要擦除的那一格"是人手工摆出来的 `retiring` 槽——擦除是**输入**。本批把退休变成**帧内发生的事件**（击杀／引爆），让"欠账"和"还账"都在帧模型里跑，两边各自连跑几帧再逐字节比。这就是页面新鲜度在"实体死亡"这一格上的证据。
@@ -1047,9 +1015,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **写集（零规则、零入口改动）**：`sabotage-semantic/src/domain_bomb_scan_tests.rs` 两处文档（`record_page_debris` 与 ★用例的注释块改成上面的真因果＋读数）＋本段（P74d-2 那条 ★ 原文保留，开头挂勘正标记）。**断言一字未动**：`debris == 13`、控制组整页全等、八个精灵字节不在差集里，全部照旧通过。
 - **门禁**：semantic lib **327**（与 P74d-2 同数——纯注释/文档笔，例数不变）／`cargo fmt -p sabotage-semantic -- --check` 净。
 - **本批不证明**：这 13 个字节的**逐字节复现**（要 P74e-1 把字形表 + 前导零抑制 + 七行 XOR 建进 `Screen` 才谈得上）；`$52EE`/`$5420` 在**别的**帧里到底画不画（本批只说这一帧没进过）；`reduce_score`/`init_game` 那两条调用路的页面后果。
-- **下一步不变（顺序改了）**：P74e-1 = 把 `do_draw_score` 建进域（字形表 `pub static` + `domain_screen_pin_tests` 逐字节钉 ROM；`Screen` 新入口按机器顺序"画旧→加→画新"；`increase_score` 要一条**带页面**的路径，别再复制一份 BCD 配方）⇒ 然后 `domain_bomb_scan_tests` 的击杀类用例改用 `assert_matches`（**零豁免**整页逐字节）。破片画遍降级为"P74e-0 证明本帧未参与，仍属未建模画手"，不再是"13 字节的解释"。
-
-
+- **下一步不变（顺序改了）**：P74e-1 = 把 `do_draw_score` 建进域（字形表 `pub static` + `domain_screen_pin_tests` 逐字节钉 ROM；`Screen` 新入口按机器顺序"画旧→加→画新"；`increase_score` 要一条**带页面**的路径，别再复制一份 BCD 配方）⇒ 然后 `domain_bomb_scan_tests` 的击杀类用例改用 `assert_matches`（**零豁免**整页逐字节）。破片画遍降级为"P74e-0 证明本帧未参与，仍属未建模画手"，不再是"13 字节的解释"。  
 ## 2026-12-13 P74d-2 sabotage-domain D4 第六十一片：**机器整帧 ⇄ 域整帧逐字节对拍**接进击杀扫描（`domain_bomb_scan_tests` 10 例）＋★画手里多出一个名字
 
 - **动机**：P74d-1 的规则只有域单测撑着，而域单测读的是反汇编。本批把那些断言换成**一次 `step()` 对一整帧**的机器对拍：同一个 RAM、同一个 `$69D6` 融合臂、页面＋两条弹记录＋破片块＋RNG＋扫描游标＋`$42E8`＋分数＋音效对全部参与比较。
@@ -1095,9 +1061,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **门禁（私有副本 `/tmp/apple-clone`，基准＝当时 origin/main，不含 Linnaeus 的钩子）**：semantic --lib **304**（293+11）／domain lib **300**（不动）／集成 `golden`·`smoke`·`tape_digest` 各 1／`rustfmt --check` 净／clippy 全 crate **31**＝基线、指向本批文件 **0**／`cargo doc -p sabotage-domain` **20**＝基线。
 - **本批不证明**：一帧内的**页面新鲜度**（画/擦两遍会在步进之间改页面——那正是 P71 帧级喂入要量的，仍在 Linnaeus 手里）；腿里的 `$42F5` 击杀扫描（P74a 的事，本批每个用例先断言那窗口为空）；引爆推出去的破片体（P70b）；以及"tick 已经带页面"（它不带）。
 - **在飞**：Linnaeus＝P71 帧级喂入（`domain_shell_chain_feed_tests.rs` 7 例＋`semantic_routines.rs` 5 处 `#[cfg(test)]` 钩子＋lib.rs 他两行，均未入库）；James＝P69b-2 已入库（`b4fc9ee`），`$40DD` 同帧开火发生率仍开着。
-- **下一步（我这条线的顺序）**：P74c 把"页面进帧模型"做成真的——要么等 P71 的新鲜度读数落定后把两遍喂进 `clock::tick` 的入口，要么先落一版 `FrameWorld` 让 caller 显式带页面走完"擦→画→探测→击杀→音效→实体状态"这条帧内序。**Screen 现在是持续演化的状态而非探针的数据源**，缺的就是这一步。
-
-
+- **下一步（我这条线的顺序）**：P74c 把"页面进帧模型"做成真的——要么等 P71 的新鲜度读数落定后把两遍喂进 `clock::tick` 的入口，要么先落一版 `FrameWorld` 让 caller 显式带页面走完"擦→画→探测→击杀→音效→实体状态"这条帧内序。**Screen 现在是持续演化的状态而非探针的数据源**，缺的就是这一步。  
 ## 2026-12-13 P74a sabotage-domain D4 第五十七片：**画页面的是谁**——炸弹合并腿 `$6A87-$6B1C` 的机器语义（`domain_screen_drawleg_tests` 19 例）
 
 - **动机（还账）**：P72a/P72b 只证了页面的**读**侧，README/评估文档一路挂着"画腿到底写哪些字节"；P73a 把行 160-191 钉成**真实表行**之后，"谁有权在那儿写字节"变成必答——读者得知道写入方是谁。本批把这条腿**逐指令**跑给域看。
@@ -1109,9 +1073,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **深行侧**：这条腿**没有退休守卫**（`$6A90` 直接拿 `$77` 变址，无 `$5FBB` 那种 `y_hi >= $BE`）⇒ 行 160/163/187 当场断言可写，`hires_line(160)==$2250`（P73a 第一条深底）＝"谁写深行"的第一个答案。
 - **门禁（私有副本 `/tmp/apple-clone` 复跑，基准＝当时 origin/main，**不含** Linnaeus 的钩子与用例）**：semantic --lib **293**（274+19）／domain lib **300**（不动）／集成 `golden`·`smoke`·`tape_digest` 各 1／`rustfmt --check` 净／clippy 指向本批文件 **0** 新告警／`cargo doc -p sabotage-domain` **20**＝基线不动。
 - **本批不证明**：`$42F5` 那 5 字节步长窗口归谁（炮弹记录是 9 字节宽，**开放归属**）；尾巴推出去的破片体（P70b 的事）；一帧内页面**新鲜度**（仍在 Linnaeus 手里）；`$81` 屏门作为**域契约**；深行上"真有一颗炸弹画在那儿"的玩法后果（本批只证这条腿**能**写、且写了会走哪三道门）。
-- **在飞**：Linnaeus＝P71 帧级喂入（他的 P71 钩子与 `domain_shell_chain_feed_tests.rs` 仍未入库，lib.rs 他那两行由他自己恢复）；James＝P69b-2 已入库（`b4fc9ee`），`$40DD` 同帧开火发生率仍开着。
-
-
+- **在飞**：Linnaeus＝P71 帧级喂入（他的 P71 钩子与 `domain_shell_chain_feed_tests.rs` 仍未入库，lib.rs 他那两行由他自己恢复）；James＝P69b-2 已入库（`b4fc9ee`），`$40DD` 同帧开火发生率仍开着。  
 ## 2026-12-13 P72b sabotage-domain D4 第五十六片：页面**当成输入**接进炮弹探针（`Screen::as_probe` + `update_shells_with_screen`）——顺手量出 160 行表的越界【★"越界"读法已被 **P73a** 否证：那是 192 项表的普通行；数值全留，语义改判】
 
 - **动机（计划内）**：P72a 只落 surface，探针仍是 caller 递一个已解算 bool。本片把"调用方只交页面"变成真入口，并把"域自己算地址律"钉到机器上。
@@ -1147,9 +1109,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **★量具陷阱两条**：① 行的可用字节是 `line+1..=line+40`（`xc_to_byte` 从 **1** 起），拿 `line..line+40` 判重叠会假红（行 0 与行 64 恰差 40，首尾相接不是重叠）；② 机器的 x 走**字节**寄存器 ⇒ 动态对拍只能扫到 x≤255，256..279 那 24 个像素只能在"表 vs 公式"那条里证。
 - **门禁**：domain lib **297**（290+7）／semantic --lib **270**（260+10，私有副本剔除 James 在飞的 `domain_sound_wiring_tests`）／`rustfmt --check` 四文件净。
 - **未接线＝未证明**：谁画了哪些字节（画/擦两条腿仍在域外）、`$7F` 有没有武装、`$81` 屏门契约——**P70b 声音注册家族的降格条件就是这条屏门契约**。P72b＝把 `Screen` 接进探针（域自足解碰撞）。
-- **在飞两单**：Linnaeus＝P71 `$5EAC` 炮弹命中尾**帧级预测**（三文件交付，已批"私有副本剔除在飞模块取基线"）；James＝P69b-2 仍打回未入库（他的 `domain_sound_wiring_tests.rs` + `lib.rs` 那行 mod **永远不要快照**）。
-
-
+- **在飞两单**：Linnaeus＝P71 `$5EAC` 炮弹命中尾**帧级预测**（三文件交付，已批"私有副本剔除在飞模块取基线"）；James＝P69b-2 仍打回未入库（他的 `domain_sound_wiring_tests.rs` + `lib.rs` 那行 mod **永远不要快照**）。  
 ## 2026-12-12 P70b sabotage-domain D4 第五十四片：声音对 `$6CD5:$6CD6` 进快照契约——`DomainSnapshot::sound_pair` + `clock::tick` 在 `$4138`/`$4280` **两个时刻各调一次** `advance_sound`（P70 段留的两件事一次做完）
 
 - **动机（计划内）**：P70a 把静音门 `$6CD7` 落进契约后，播放器 `$6C5C` 的两个门都在域里了，但**被它门控的那对字节 `$6CD5:$6CD6` 还不是域状态**——`clock::tick` 借一个就地 `[0xff,0x00]` 走过场，于是 tick 内开火尾恒走武装分支（P69b-1 登记的缺口），每帧两次的节律也根本无处落地。本片把对变成状态、把两次调用变成模型。
@@ -1244,9 +1204,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **钉死**：`domain_screenfeed_tests` ×3（阳性对照 / 987654 双线零尾全严格 / 8 种子 129-117-12 + 16 事件 + 2 静默 + 对账方程）；domain 侧 `increase_score`（`$42E4 ^= delta_lo` 前置 + BCD 加）、`shrapnel_frame` 共享体（collisions 版成薄包装）、`ShrapnelTails::burst` 按 slot vs hitting 三分类计数。**不接线**（P46 契约不变：屏仍由调用方喂、`clock.rs::tick` 维持 motion-only `update_shrapnel`；屏馈送属判据层）。
 - **门禁（工作区）**：semantic --lib **238**（3 个 screenfeed 测试换血，总数不变）/ domain lib **270** / 集成 3（golden·smoke·tape_digest）/ `cargo fmt --check` 净 / clippy domain `-D warnings` 0、semantic 22 全基线（本批文件 0 贡献）/ rustdoc domain **20** 回基线（新 doc 一处 `[`increase_score`]` 私链引警告 21→改裸写 `$5BB8`）、semantic 0 / `tools/check_generated.sh` OK（在 `implementations/rust/tools/`）。
 - **交付**：`sabotage-p67-domain.patch` 在工作区根，5 文件（domain `updates.rs`+`lib.rs` / semantic `domain_screenfeed_tests.rs` / 本 HANDOFF / 评估文档 §5+§7），于 `eb841653`+P59..P65b 冻结态（即 `sabotage-p59..p66` 九连之八连）之上全新仓库 `git am` 验证（逐字节 cmp + 门禁全量在克隆里复跑）。主题前缀 **`Sabotage:`**（用户常令）。
-- **P68 候选**：① 屏馈送扩到炮弹链 `$5EAC`（探针在 MoveLoop 内每步读屏 ⇒ 需例程内钩子，P65b 候选②）；② 域内 HIRES 像素模型（终局自足：drawer 族 XOR 建模后判据层不再依赖 harness 录屏，重工程）；③ `$510E` 其余调用方（炸弹 `AddBombShrapnel` type-3、炮击 type-3/4 的帧级接法——spawn 纯函数已在域内，差在各链命中尾的次序接线）；④ 多列挖掘扩展（P59 候选②，仍开放）。
-
-
+- **P68 候选**：① 屏馈送扩到炮弹链 `$5EAC`（探针在 MoveLoop 内每步读屏 ⇒ 需例程内钩子，P65b 候选②）；② 域内 HIRES 像素模型（终局自足：drawer 族 XOR 建模后判据层不再依赖 harness 录屏，重工程）；③ `$510E` 其余调用方（炸弹 `AddBombShrapnel` type-3、炮击 type-3/4 的帧级接法——spawn 纯函数已在域内，差在各链命中尾的次序接线）；④ 多列挖掘扩展（P59 候选②，仍开放）。  
 ## 2026-12-12 P65b sabotage-domain D4 第四十九片：`$52EE` 屏馈送帧级锁步——probe 闭包从「预跑快照」换成「门当下读到的那十个屏幕字节」（`$5460` 公式在 448,602 次自然门调用上逐次复算）；burst 数从 RNG excess 量出而非假设；镜像证人 + 生产代码运动步复现把出域写序分成五类逐类定性（新增 (P) 过格前落地、(Q) 命中尾回填自己槽）；分数钉改成 packed-BCD 等式（★自纠：首版把 BCD 分当二进制减，把一帧正常得分冤成 burst）；8 种子扫描 18 个 burst 帧 = 16 板面事件 + 2 静默剥伞，与 P65a 的 17 para + 1 flier 精确对账 17 = 15 + 2（Rust 领域线）
 
 - **动机（计划内，P65a 推荐候选①）**：P65a 证了 `$5460` 门在自然对局里活着（8 种子 18 次门介导退役），但 P64 的链对拍喂给域的是**预跑屏快照**——`$52EE` 一帧之内自己就改屏（pass1 擦 old → 逐槽画 current），旧快照裁决不了它自己改过的帧。本片把 probe 闭包改成**屏馈送**：harness 在门跑完的那一刻录下机器真正读到的十个屏幕字节，域按槽序消费同一份字节，于是「域看到的」与「机器看到的」是同一份，帧级锁步得以扩过 frame 1200（P65a 的首次退役点）。
@@ -1616,9 +1574,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
 - **夹具（domain_gun_timer_tests.rs 新 ×7；semantic lib.rs 字母序：domain_frame_head_tests 后、domain_para_drop_tests 前）**：板=`$42E8`+`$42EA`+shrapnel 168B（`$5850` 12 并行字段各 14B）+`$52E5`+`$42E4/$42E5`+`$42E6/$42E7`（restart 用例）。种子=P33 范式惰性体减 fire 路径：flier footprint 清零（boot 泄漏 ROM 字节进 `$4345`）、`$4263`=0→只跑 check_button ×2、**`$42DF`=0→两调用皆惰性**（去抖/开火路径出板）、buttons [false,false]、`$42D7`=2（flier 闸不触发）、`$42BB`=0（CP counter 不 wrap）、帧头 9 字节清零、paddle_prev=[$34,$34]+双桨释放→small case（sel=0→paddle_num 翻转，desired 不动）、desired=current=`$42E9`=angle→turret 步/`$4159` redraw 全 no-op。域侧 harness 机器序：check_button#1→update_shrapnel（14 步链+seed 碎片运动，counter 传 seed 值）→check_button#2→gun_timer_step（Restart→promote_high_score 镜像 tick）。用例：①`$00`→全不变；②`$05`→`$04`；③`$02`→`$01`（仍回 MAIN）；④**`$FF`→explode：angle=0、counter=`$63`、shrapnel 生成差分（钉 spawn 映射）、rng=链+spawn**；⑤slot0 预填 status=5 + cursor=`$0D`→首探针 wrap 到 slot0 见占→取 slot1（钉游标/扫描；slot0 本帧 `$52EE` 步运动——fizzle 抽 0x09 不中→status 5 存活，断言钉）；⑥**`$01`→restart：end==KEYLOOP、高分拷贝落地（score>high）**；⑦`$01`+high>score→拷贝让位。
 - **单测**：updates.rs gun_timer_tests ×6（0 无写/`$05`→`$04`/`$64`→`$63`/`$FF`→angle=0+counter=`$63`+生成/**与同参数直接 add_shrapnel 调用对拍（钉 spawn 映射+游标+rng）**/`$01`→Restart 无写）；rules.rs promote_high_score ×2（>、<、==、`$00FF` vs `$0100` 高字节优先；`$9A` vs `$A0` 字节序 vs value() 差异）；clock.rs tick ×3 + 1 修（`$FF`→explode+无 restart；`$01`→restart+高分拷贝+angle 不动+板空；`$01`+high>score→让位；既有 tick_does_not_fire_while_the_gun_timer_gates_the_routine 补 restart_pending/counter==0 断言，旧注释「tick does not step the timer itself」删）。
 - **门禁（工作区）**：domain lib **221**（210+11）/ semantic --lib **176**（169+7）/ 集成 3（golden+smoke+tape_digest）/ fmt --check / clippy sabotage 0 警告（依赖 apple2-machine 7+mos6502-core 2 既有）/ check_generated OK。
-- **P35 候选**：warm_init/init_game 重启转移（restart_pending 消费：init_game `$5CEC` 清板+重载+paddle 校准；is_steerable←0；夹具 key_down 注键 `$C000` bit7）；redraw_gun/`$42E9` 路径（屏+旧角 latch）；分数路径（increase/reduce/display 帧步；rules.rs 已有 add_score/subtract_score_clamped 对拍）；`$69D6` 起爆尾（含 `$81` 渲染耦合位裁决——evaluation doc §5 明示须先决定）；fire 碰撞侧（test_bomb_shot `$5FCF`/test_para_shot `$6018`/test_flier_shot `$688A` HIRES 探针域）。
-
-
+- **P35 候选**：warm_init/init_game 重启转移（restart_pending 消费：init_game `$5CEC` 清板+重载+paddle 校准；is_steerable←0；夹具 key_down 注键 `$C000` bit7）；redraw_gun/`$42E9` 路径（屏+旧角 latch）；分数路径（increase/reduce/display 帧步；rules.rs 已有 add_score/subtract_score_clamped 对拍）；`$69D6` 起爆尾（含 `$81` 渲染耦合位裁决——evaluation doc §5 明示须先决定）；fire 碰撞侧（test_bomb_shot `$5FCF`/test_para_shot `$6018`/test_flier_shot `$688A` HIRES 探针域）。  
 ## 2026-12-11 P33 sabotage-domain D4 第十六片：fire_shell 本体 `$5DEA-$5E82` fire_shell_step——槽扫描+炮口/速度+RNG 三段混+分数尾，tick ×4 消费点 + 夹具（Rust 领域线）
 
 - **实现（updates.rs 新增）**：5 张新表——`SHELL_MUZZLE_ANGLE_TABLE`[53]
@@ -1712,9 +1668,7 @@ col≥249 的机器证人，未改，开放。③ game over 之后 attract 重�
   redraw_gun/`$42E9` 路径（屏+旧角 latch）或分数路径（increase/reduce/
   display 作为帧步；rules.rs 已有 add_score/subtract_score_clamped 对拍）或
   fire 碰撞侧（test_bomb_shot `$5FCF`/test_para_shot `$6018`/test_flier_shot
-  `$688A` HIRES 探针域）。
-
-
+  `$688A` HIRES 探针域）。  
 ## 2026-12-11 P32 sabotage-domain D4 第十五片：fire 按钮去抖 `$423F` check_button_step 接线 tick ×3（Rust 领域线）
 
 - **实现（input.rs 新增）**：ButtonWorld（2 个 `&mut` 字段：paddle_sel_flag
@@ -2725,9 +2679,7 @@ warm-init 入口路径补充。）
 - Execution proof on the gate tape (score bytes at $42EB/$EC): 183 increase
   and 635 decrease events over 20k frames — both paths exercised, the
   0-mismatch result is not a never-ran artifact.  `check_idiom_coverage`
-  49/49.  web bundle untouched (compiled-layer runtime only).
-
-
+  49/49.  web bundle untouched (compiled-layer runtime only).  
 ## 2026-12-06 print_dec16 + print_string hand-written (24/49)
 - Replaced the `$7131-$7166` and `$7166-$718A` span shells in `idiom/text.js`
   with hand-written JS: BCD digit emission with leading-zero suppression

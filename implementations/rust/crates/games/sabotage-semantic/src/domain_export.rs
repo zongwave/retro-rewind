@@ -57,6 +57,9 @@ const FLIER_CREATE_THRESHOLD: usize = 0x42ee;
 const WAVE_COUNTER: usize = 0x42ef;
 
 const SHELL_BASE: usize = 0x42f5;
+/// `$4340`: scan slot 7's twin byte — outside the eight nine-byte records, so it
+/// exports as its own field rather than as part of a shell (see P111a).
+const SHELL_WINDOW_TAIL: usize = 0x4340;
 const SHELL_STRIDE: usize = 9;
 const FLIER_BASE: usize = 0x4345;
 const FLIER_STRIDE: usize = 10;
@@ -141,6 +144,7 @@ pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
 
         ground: std::array::from_fn(|column| ram[GROUND_BASE + column]),
         shells: std::array::from_fn(|slot| shell(ram, SHELL_BASE + slot * SHELL_STRIDE)),
+        shell_window_tail: ram[SHELL_WINDOW_TAIL],
         fliers: std::array::from_fn(|slot| flier(ram, FLIER_BASE + slot * FLIER_STRIDE)),
         paras: std::array::from_fn(|slot| para(ram, PARA_BASE + slot * PARA_STRIDE)),
         bombs: std::array::from_fn(|slot| bomb(ram, slot)),

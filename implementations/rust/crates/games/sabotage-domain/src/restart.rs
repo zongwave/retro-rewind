@@ -420,6 +420,9 @@ mod restart_tests {
             bombs,
             shrapnel,
             shrapnel_cursor: 9,
+            // Set on purpose: `$5CF0` clears `$42F4..$433C`, which stops **short**
+            // of `$4340`, so a restart has to leave this byte alone.
+            shell_window_tail: 0xa5,
         }
     }
 
@@ -462,6 +465,9 @@ mod restart_tests {
         // Entities: shells and fliers clear; the bombs lose their eight
         // fields but keep the velocity indexes; the paras survive whole.
         assert_eq!(snapshot.shells, [Shell::default(); SHELL_SLOTS]);
+        // `$4340` sits past the clear loop's last store (`$42F4+$48 == $433C`), so
+        // the kill scan's outside-the-table twin byte is a survivor of restart.
+        assert_eq!(snapshot.shell_window_tail, before.shell_window_tail);
         assert_eq!(snapshot.fliers, [Flier::default(); FLIER_SLOTS]);
         assert_eq!(snapshot.paras, before.paras);
         for (slot, bomb) in snapshot.bombs.iter().enumerate() {

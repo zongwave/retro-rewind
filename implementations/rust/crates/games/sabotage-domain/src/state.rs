@@ -176,6 +176,16 @@ pub struct DomainSnapshot {
 
     pub ground: [u8; GROUND_COLUMNS],
     pub shells: [Shell; SHELL_SLOTS],
+    /// RAM `$4340`: the one byte of the bomb kill scan's twin window
+    /// (`$431D + 5*i`) that lies **outside** the shell record table.
+    ///
+    /// Seven of the eight bytes a kill zeroes with `$6B01 STA $431D,X` are
+    /// another shell record's byte ([`crate::updates::twin_target`]); scan slot
+    /// 7's is this one — table offset 75, while eight nine-byte records reach
+    /// only 71. Nothing but a kill writes it and the `$6AE2` scan never reads
+    /// it (its reads top out at offset 38), so it is write-only state: exactly
+    /// the kind that disappears from a model unless it is given a home.
+    pub shell_window_tail: u8,
     pub fliers: [Flier; FLIER_SLOTS],
     pub paras: [Para; PARA_SLOTS],
     pub bombs: [Bomb; BOMB_SLOTS],
@@ -236,6 +246,7 @@ impl Default for DomainSnapshot {
             wave_counter: 0,
             ground: [0; GROUND_COLUMNS],
             shells: [Shell::default(); SHELL_SLOTS],
+            shell_window_tail: 0,
             fliers: [Flier::default(); FLIER_SLOTS],
             paras: [Para::default(); PARA_SLOTS],
             bombs: [Bomb::default(); BOMB_SLOTS],

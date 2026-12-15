@@ -103,6 +103,10 @@ struct Ride {
     digests: Vec<u32>,
     /// The full frame-boundary state after every frame (see [`frame_fingerprint`]).
     states: Vec<u64>,
+    /// The same reading as of P111a, i.e. with the byte P112a added taken back out
+    /// (see [`frame_fingerprint_p111a`]). Its pins are what separate "the reading
+    /// got longer" from "the trajectory moved".
+    states_p111a: Vec<u64>,
     /// The snapshot alone after every frame (see [`snapshot_fingerprint`]) - the
     /// part a save game built on [`Game::into_parts`] actually carries.
     snapshots: Vec<u64>,
@@ -143,6 +147,64 @@ fn snapshot_fingerprint(snapshot: &DomainSnapshot) -> u64 {
     fold(0xcbf2_9ce4_8422_2325, format!("{snapshot:?}").as_bytes())
 }
 
+/// The frame reading **as of P111a**: the same text with the byte P112a added
+/// (`DomainSnapshot::shell_window_tail`, RAM `$4340`) taken back out of the snapshot
+/// reading.
+///
+/// A new field moves every fold in this module even when the ride changed nothing,
+/// and "the reading got longer" must not be confused with "the trajectory moved" —
+/// the second is a claim about the game, the first about a `Debug` impl. Stripping is
+/// a fair separation here rather than a cover-up because that byte has exactly one
+/// writer, `$6AFF LDA #$00` with `$6B01 STA $431D,X`: it is only ever written
+/// **zero**, so a board-free ride that starts at zero can never move it. The machine
+/// side of the same byte rides `sabotage-semantic`'s per-frame field census instead.
+fn frame_fingerprint_p111a(game: &Game) -> u64 {
+    let text = strip_snapshot_field(&format!("{:?}", game.snapshot()), "shell_window_tail");
+    let mut hash = fold(0xcbf2_9ce4_8422_2325, text.as_bytes());
+    if let Some(text_page) = game.text() {
+        hash = fold(hash, &text_page.displayed());
+    }
+    fold(hash, &game.page().page_digest().to_le_bytes())
+}
+
+/// Take one field back out of a derived [`Debug`] rendering of a struct, byte-exact.
+///
+/// `Debug` for a struct renders `Name { a: 1, b: 2 }` in declaration order, so a field
+/// added since a pin was taken contributes exactly `name: value, `. The value here is a
+/// `u8`, whose `Debug` never contains `", "`, so the segment ends at the first separator
+/// after it and the deletion reproduces the older rendering byte for byte — which is what
+/// makes the pre-P112a pins reproducible rather than merely close. A field that vanished,
+/// appeared twice, or became the last field trips an assert instead of silently folding a
+/// different string.
+fn strip_snapshot_field(reading: &str, field: &str) -> String {
+    let marker = format!("{field}: ");
+    let at = reading.find(&marker).unwrap_or_else(|| {
+        panic!(
+            "the snapshot reading stopped carrying {field}, so the pre-P112a pins are meaningless"
+        )
+    });
+    assert_eq!(
+        reading[at + marker.len()..].find(&marker),
+        None,
+        "{field} appears twice in the snapshot reading; the strip helper needs updating"
+    );
+    let value_start = at + marker.len();
+    let value_end = reading[value_start..]
+        .find(", ")
+        .map(|offset| value_start + offset)
+        .unwrap_or_else(|| {
+            panic!("{field} became the last field; the strip helper needs updating")
+        });
+    let mut stripped = String::with_capacity(reading.len() - (value_end + 2 - at));
+    stripped.push_str(&reading[..at]);
+    stripped.push_str(&reading[value_end + 2..]);
+    assert!(
+        stripped.len() < reading.len(),
+        "stripping {field} changed nothing"
+    );
+    stripped
+}
+
 /// FNV-1a, 64-bit.
 fn fold(mut hash: u64, bytes: &[u8]) -> u64 {
     for byte in bytes {
@@ -161,6 +223,7 @@ fn ride(game: &mut Game, frames: u32, frame0: u32) -> Ride {
     let mut deaths = Vec::new();
     let mut digests = Vec::with_capacity(frames as usize);
     let mut states = Vec::with_capacity(frames as usize);
+    let mut states_p111a = Vec::with_capacity(frames as usize);
     let mut snapshots = Vec::with_capacity(frames as usize);
     let mut stale_prints = 0u32;
     let mut write_frames = 0u32;
@@ -235,6 +298,7 @@ fn ride(game: &mut Game, frames: u32, frame0: u32) -> Ride {
                 );
                 digests.push(game.page().page_digest());
                 states.push(frame_fingerprint(game));
+                states_p111a.push(frame_fingerprint_p111a(game));
                 continue;
             }
             // The life is over and the death frame has already printed (P86a):
@@ -278,6 +342,7 @@ fn ride(game: &mut Game, frames: u32, frame0: u32) -> Ride {
             latched = STEER_KEY;
             digests.push(game.page().page_digest());
             states.push(frame_fingerprint(game));
+            states_p111a.push(frame_fingerprint_p111a(game));
             continue;
         }
 
@@ -296,12 +361,14 @@ fn ride(game: &mut Game, frames: u32, frame0: u32) -> Ride {
         write_frames += u32::from(after != before_page);
         digests.push(after);
         states.push(frame_fingerprint(game));
+        states_p111a.push(frame_fingerprint_p111a(game));
     }
 
     Ride {
         deaths,
         digests,
         states,
+        states_p111a,
         snapshots,
         stale_prints,
         write_frames,
@@ -363,8 +430,24 @@ const PIN_MODE_COUNTER: u16 = 699;
 // 【P90a】re-pinned: `DomainSnapshot` gained `printout`, and the reading hashes
 // the snapshot's Debug — the pre-P90a value (4_011_990_053_542_839_233) is not
 // reproducible under the extended contract.
-const PIN_FINAL_STATE: u64 = 7_851_826_885_677_602_913;
+// 【P112a】re-pinned again for the same reason: the snapshot gained the `$4340`
+// tail byte (`shell_window_tail`), which this reading hashes. Unlike P90a, the
+// displaced value survives as a live pin — see [`PIN_FINAL_STATE_P111A`] — because
+// P112a moved the **frame path** as well as the reading, and the ride has to be
+// shown to have not moved.
+const PIN_FINAL_STATE: u64 = 7_318_575_651_520_553_909;
 const PIN_DISTINCT_STATES: usize = 5_982;
+/// The ride read the way P111a read it — the same `Debug` text with the byte P112a
+/// added taken back out ([`frame_fingerprint_p111a`]) — and the count of distinct
+/// readings under that older, shorter reading.
+///
+/// These two numbers are the separation the fold re-pin would otherwise destroy: the
+/// pre-P112a value reproducing exactly says the six lives, their frames, their score
+/// pages, and every page digest still come out where P111a left them, i.e. wiring the
+/// `$6AE2` kill scan into the frame body moved no state on this ride. The count riding
+/// along is the witness that the stripped reading is not a degenerate one.
+const PIN_FINAL_STATE_P111A: u64 = 7_851_826_885_677_602_913;
+const PIN_DISTINCT_STATES_P111A: usize = 5_982;
 /// Frame boundaries where the printout the session holds is not what the live
 /// score pair prints — i.e. the 40-column page is **stale memory**, exactly as the
 /// machine's `$0400-$07FF` is stale during play (no store into it while a game
@@ -422,6 +505,22 @@ fn six_board_free_lives_print_the_score_they_died_with() {
         distinct.len(),
         PIN_DISTINCT_STATES,
         "the state reading this ride pinned is not as discriminating as it was"
+    );
+    // The same ride under the pre-P112a reading: P112a wired the kill scan into the
+    // frame body and the reading gained a byte at the same time, and these two pins
+    // are what say the first changed nothing while the second only got longer.
+    let mut distinct_p111a = run.states_p111a.clone();
+    distinct_p111a.sort_unstable();
+    distinct_p111a.dedup();
+    assert_eq!(
+        run.states_p111a[run.states_p111a.len() - 1],
+        PIN_FINAL_STATE_P111A,
+        "the ride's trajectory moved: read without the P112a byte, it no longer ends          where P111a left it - the frame-body change is not state-neutral"
+    );
+    assert_eq!(
+        distinct_p111a.len(),
+        PIN_DISTINCT_STATES_P111A,
+        "the pre-P112a reading stopped discriminating the ride it was pinned on"
     );
     assert_eq!(
         run.stale_prints, PIN_STALE_PRINT_FRAMES,
