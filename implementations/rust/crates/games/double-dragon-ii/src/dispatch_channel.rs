@@ -1,6 +1,19 @@
 //! The forensic line's **dispatch-decision channel** (`dd2-dispatch-decision/v1`,
-//! their P5b96), read on one band: `tape_play1`, which is also band 0 of this
-//! crate's `dd2-trace` goldens.
+//! their P5b96), published on three bands. Two different uses, two different
+//! scopes:
+//!
+//! * `tape_play1` is also band 0 of this crate's `dd2-trace` goldens, so it is the
+//!   only band where a **join** is possible ([`crate::golden_audit::kernel_channel_join`]);
+//! * `tape_advL4` and `tape_fuzz_long` have **no golden on this side**, so they are
+//!   read for one thing only — the frame calibres. They turn the four counts in
+//!   [`DispatchChannel::kernel_straddle`] from a play1 curiosity into a per-band
+//!   reading, and on those two bands [`StraddleCalibre::by_gate`] reproduces the
+//!   cross-tool number this crate cites (their `X95.straddle`: 23 and 27), which is
+//!   the independent evidence that this crate's reader and their judgement
+//!   instrument compute the *same* quantity. The third band's number (35) is
+//!   **this crate's own reading**: they never ran that leg on play1, and their
+//!   P5b96 reply says they do not endorse it — it is quoted as band-labelled here,
+//!   never as one of their readings.
 //!
 //! One JSON object per **gate read**, in recorded order: the row carries the gate
 //! byte it decoded, whether the scan passed, and — for a row that passed — the
@@ -42,16 +55,47 @@ pub const CHANNEL_SCHEMA: &str = "dd2-dispatch-decision/v1";
 
 /// The band [`default_dispatch_channel_play1_path`] hands out.
 pub const BAND_PLAY1: &str = "tape_play1";
+/// The band [`default_dispatch_channel_advl4_path`] hands out.
+pub const BAND_ADVL4: &str = "tape_advL4";
+/// The band [`default_dispatch_channel_fuzz_long_path`] hands out.
+pub const BAND_FUZZ_LONG: &str = "tape_fuzz_long";
 
 /// play1 — the band this crate also holds `dd2-trace` goldens for, which is the
 /// only reason a join is possible at all.
+#[must_use]
 pub fn default_dispatch_channel_play1_path() -> PathBuf {
-    if let Ok(path) = std::env::var("DD2_DISPATCH_CHANNEL_PLAY1") {
+    channel_path(
+        "DD2_DISPATCH_CHANNEL_PLAY1",
+        "p96_dispatch_channel_tape_play1.jsonl",
+    )
+}
+
+/// advL4 — a band with **no golden on this side**, so it can witness the frame
+/// calibres and nothing else: no join, no slot/theta/distance comparison.
+#[must_use]
+pub fn default_dispatch_channel_advl4_path() -> PathBuf {
+    channel_path(
+        "DD2_DISPATCH_CHANNEL_ADVL4",
+        "p96_dispatch_channel_tape_advL4.jsonl",
+    )
+}
+
+/// fuzz_long — same limit as [`default_dispatch_channel_advl4_path`].
+#[must_use]
+pub fn default_dispatch_channel_fuzz_long_path() -> PathBuf {
+    channel_path(
+        "DD2_DISPATCH_CHANNEL_FUZZ_LONG",
+        "p96_dispatch_channel_tape_fuzz_long.jsonl",
+    )
+}
+
+fn channel_path(var: &str, file: &str) -> PathBuf {
+    if let Ok(path) = std::env::var(var) {
         return path.into();
     }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
-        "../../../../js/games/doubledragon_js/workshop/evidence/p96_dispatch_channel_tape_play1.jsonl",
-    )
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
+        "../../../../js/games/doubledragon_js/workshop/evidence/{file}"
+    ))
 }
 
 /// What the channel's `meta` line recorded.

@@ -251,6 +251,16 @@ pub const CHANNELS: &[Channel] = &[
         reader: "tests/dispatch_channel_audit.rs",
     },
     Channel {
+        helper: "dispatch_channel::default_dispatch_channel_advl4_path",
+        file: "p96_dispatch_channel_tape_advL4.jsonl",
+        reader: "tests/dispatch_channel_audit.rs",
+    },
+    Channel {
+        helper: "dispatch_channel::default_dispatch_channel_fuzz_long_path",
+        file: "p96_dispatch_channel_tape_fuzz_long.jsonl",
+        reader: "tests/dispatch_channel_audit.rs",
+    },
+    Channel {
         helper: "kernel_grid::default_kernel_grid_path",
         file: "dd2_kernel_grid_v1.jsonl",
         reader: "tests/machine_grid.rs",
@@ -471,6 +481,12 @@ pub fn resolve(helper: &str) -> Option<PathBuf> {
         "dispatch_channel::default_dispatch_channel_play1_path" => {
             dispatch_channel::default_dispatch_channel_play1_path()
         }
+        "dispatch_channel::default_dispatch_channel_advl4_path" => {
+            dispatch_channel::default_dispatch_channel_advl4_path()
+        }
+        "dispatch_channel::default_dispatch_channel_fuzz_long_path" => {
+            dispatch_channel::default_dispatch_channel_fuzz_long_path()
+        }
         _ => return None,
     })
 }
@@ -529,6 +545,8 @@ pub const EXTRA_AUDITED_FILES: &[&str] = &[
     "implementations/js/games/doubledragon_js/workshop/evidence/p89_theta_bind_tape_play_l12.jsonl",
     "implementations/js/games/doubledragon_js/workshop/evidence/p89_theta_bind_tape_2p.jsonl",
     "implementations/js/games/doubledragon_js/workshop/evidence/p96_dispatch_channel_tape_play1.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p96_dispatch_channel_tape_advL4.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p96_dispatch_channel_tape_fuzz_long.jsonl",
 ];
 
 /// Whether a repository-relative path is allow-listed outside the audited

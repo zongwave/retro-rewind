@@ -31,7 +31,9 @@
 //!   — see `specs/gamediff`, P5c44 §③.
 
 use double_dragon_ii::dispatch_channel::{
-    default_dispatch_channel_play1_path, read_dispatch_channel, BAND_PLAY1, CHANNEL_SCHEMA,
+    default_dispatch_channel_advl4_path, default_dispatch_channel_fuzz_long_path,
+    default_dispatch_channel_play1_path, read_dispatch_channel, DispatchChannel, BAND_ADVL4,
+    BAND_FUZZ_LONG, BAND_PLAY1, CHANNEL_SCHEMA,
 };
 use double_dragon_ii::golden_audit::{
     kernel_channel_findings, kernel_channel_join, ChannelJoinFinding, KernelChannelJoin,
@@ -193,6 +195,125 @@ fn the_five_frame_numbers_are_not_interchangeable() {
     // Their meta counts something else again — decisions cut by a frame boundary,
     // not kernels. Pinning the difference keeps the two quantities apart in writing.
     assert_eq!(channel().meta.counts["frameStraddle"], 43);
+}
+
+/// Per-band frame calibres, `(gate, dispatch, route, jump)`, plus the kernel count
+/// each band's own meta publishes.
+///
+/// Two of these bands have **no golden on this side**, so nothing in this test
+/// joins: they are here to make the calibre a *band* reading instead of a play1
+/// curiosity, and because on those two bands this crate's `by_gate` reproduces
+/// their own cross-tool leg ([`THEIR_X95_PUBLISHED`]) — which is what licenses
+/// reading the third band's number off the same ruler.
+const BAND_CALIBRES: [(&str, usize, usize, usize, usize, usize); 3] = [
+    (BAND_FUZZ_LONG, 715, 23, 21, 20, 10),
+    (BAND_ADVL4, 1_461, 27, 24, 21, 15),
+    (BAND_PLAY1, 1_623, 35, 30, 28, 22),
+];
+
+/// The widest ruler of every published band, as a list of rows rather than a count.
+///
+/// Pinned as rows on purpose: the loop above could silently stop iterating early and
+/// still satisfy every per-band assert it performed, so this list is what makes
+/// "all three bands" a checked statement instead of a comment.
+const WIDEST_RULER_BY_BAND: [(&str, usize); 3] =
+    [(BAND_FUZZ_LONG, 23), (BAND_ADVL4, 27), (BAND_PLAY1, 35)];
+
+/// The two bands their P5b96 judgement instrument actually ran the kernel-frame leg
+/// on (`X95.straddle`), read off their own published stdout. **play1 is absent on
+/// purpose**: they never ran it there and their reply says they do not endorse a
+/// third number, so the 35 above stays this crate's own band-labelled reading and
+/// never becomes one of theirs.
+const THEIR_X95_PUBLISHED: [(&str, usize); 2] = [(BAND_FUZZ_LONG, 23), (BAND_ADVL4, 27)];
+
+fn band_channel(band: &str) -> DispatchChannel {
+    let path = match band {
+        BAND_PLAY1 => default_dispatch_channel_play1_path(),
+        BAND_ADVL4 => default_dispatch_channel_advl4_path(),
+        BAND_FUZZ_LONG => default_dispatch_channel_fuzz_long_path(),
+        other => panic!("no channel path registered for band {other}"),
+    };
+    read_dispatch_channel(path)
+}
+
+/// The four rulers exist on every band they published, in the same strict order,
+/// and where they ran their own version of the widest one this crate lands on the
+/// same number.
+///
+/// Proves the calibre is a band reading (three different quadruples, so no band may
+/// stand in for another), and that this crate's reader computes what their
+/// judgement instrument computes — same hook pair, same counting rule — on the two
+/// bands where both exist. Proves nothing about the two bands it cannot join: no
+/// golden on this side means no slot / theta / distance claim for them, and the
+/// play1 number in `by_gate` is cited nowhere but here.
+#[test]
+fn the_frame_calibres_are_a_per_band_reading_not_a_play1_curiosity() {
+    let mut computed = Vec::new();
+    for (band, kernels, gate, dispatch, route, jump) in BAND_CALIBRES {
+        let channel = band_channel(band);
+        assert_eq!(channel.meta.schema, CHANNEL_SCHEMA, "{band} schema");
+        assert_eq!(channel.meta.tape, band, "the file named by one band's path");
+        let calibre = channel.kernel_straddle();
+        assert_eq!(
+            calibre.kernels, kernels,
+            "{band}: kernels counted from rows"
+        );
+        assert_eq!(
+            channel.meta.counts["kernels"] as usize, kernels,
+            "{band}: the producer's own count agrees with the rows"
+        );
+        assert_eq!(
+            (
+                calibre.by_gate,
+                calibre.by_dispatch,
+                calibre.by_route,
+                calibre.by_jump
+            ),
+            (gate, dispatch, route, jump),
+            "{band} calibres"
+        );
+        assert!(
+            calibre.by_gate > calibre.by_dispatch
+                && calibre.by_dispatch > calibre.by_route
+                && calibre.by_route > calibre.by_jump,
+            "{band}: the four rulers stopped being distinct, so a field swap could              hide behind a coincidence: {calibre:?}"
+        );
+        computed.push((band, calibre.by_gate));
+    }
+
+    // Same ruler, both instruments, on the two bands they ran it.
+    for (band, published) in THEIR_X95_PUBLISHED {
+        let mine = computed
+            .iter()
+            .find(|(name, _)| *name == band)
+            .unwrap_or_else(|| panic!("{band} missing from the measured series"))
+            .1;
+        assert_eq!(
+            mine, published,
+            "{band}: by_gate against their X95.straddle"
+        );
+    }
+
+    // The series itself, row for row: this is the leg that a band quietly dropping
+    // out of the loop cannot pass.
+    assert_eq!(
+        computed,
+        WIDEST_RULER_BY_BAND.to_vec(),
+        "the widest ruler, band by band — a missing row means a band stopped being read, \
+         and a changed row means one band was allowed to stand in for another"
+    );
+
+    // And the third band stays theirs-not-run rather than quietly becoming a
+    // third published number.
+    assert!(
+        !THEIR_X95_PUBLISHED.iter().any(|(band, _)| *band == BAND_PLAY1),
+        "they never ran the kernel-frame leg on play1; if that changes, the pin          above gains a row and this guard moves with it"
+    );
+    assert_eq!(
+        THEIR_X95_PUBLISHED.len(),
+        2,
+        "the cited set shrank or grew; a single-row citation is not a definition check"
+    );
 }
 
 /// The join's readings, pinned.
