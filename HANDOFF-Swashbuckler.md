@@ -790,3 +790,16 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **遗留（维持 §16c）**：低位生物贴脸钳位 golden 帧 e2e —— 捕获设施（archive crack.dsk + build-run.js swash_record.ts）解封在位，需构造"贴脸场景"确定性 tape 另开会话做；未建模 ZP 字段维持 §15u 记录。
 - **写域**：仅 ./HANDOFF-Swashbuckler.md（本段）；引擎/证据/README 零改动。
 - **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
+
+## 16e. 新会话独立复核：D-move 310 判定 + P27/P28 + README 双翼全绿，写域 130 件==origin/main，无待办（2026-12-15 本会话）✅
+- **接管**：接 §16d 后新起（不 resume 旧会话）。自证：pwd=/home/ft/wzong/workspace/retro-rewind；子树 log：本地 HEAD=680a1c1（既有落后），origin/main 最新 swash 提交 **b952e8f(§16d)**+2f34f29(§16c)+4413b30(§16b)+0c63df4(§16a)+08bd275(P28)+d2cb6d5(P27)，其后为 DD2/Sabotage 等非本支线提交；写域提交唯一路径=sab_commit.sh。
+- **写域核对**：swashbuckler_js 子树 + README.md + docs/games/swashbuckler.png + HANDOFF-Swashbuckler.md 共 **130 件磁盘 blob==origin/main（0 失配、0 缺失）**（`git ls-tree -r origin/main -- <域>` 逐件 sha256 对拍）；工作区 M/?? 属同 blob 显示差与他机运行物，未触碰。关键件：png sha256=**8cc6a215…**、568×192、git blob=**620ca086f…**；home_shot.js `FRAME=2263`（注释 FRAME=2262/播 2263 差 1 口径在位）；README.md disk==origin/main。
+- **§15o 分叉复核（p25_recount.js 复跑 exit 0，裁断按 §15o 决断树）**：RAW diff=310 → 按非线性 HGR 映射重清实体列(c9-15/17-23/32-37)后**背景差异=0/8192**（旧 bg_chk.js 线性掩列实际没清任何字节，310=原始全量差）→ <310 档查左人形 → c9-15 带差异=0（排除）→ 310 全在 y64-127 实体带 c17-23(玩家134)+c32-37(右敌176)、方向全 idle 有值/D 侧 0x00、512 空洞全等 ⇒ **310=进实战首帧 f0 空带帧位差（抓帧帧号伪影），跨 run 采集差解释成立，非渲染 bug、非左人形**（与 §15q/16a/16b/16c/16d 逐字一致）。
+- **p27_compare.js（exit 0）**：D-move renderHires **0/8192**（df1==f1、df3==f3、df4..df10==f5..f11、稳定帧 df11..13==f11，9 帧断言+3 稳定帧）+ **idle 28/28**（$09C8/$09C9 残值对齐）；golden sha 全命中（f0=70a14c2e…/f1=e6f65360…/f3=b42f7ba1…/f5=f11=a85f6d67…）。
+- **P28 低姿态直查（p28_cmp_right3.js exit 0）**：[FIXED] JS f12-state(pose=0x20,pos=0x1e) vs f0013_p20 → **0/8192** firstIdx=-1；[OLD-BUG] sheet[pose&0x1F] → 104/8192 firstIdx=839；[unclamped pos=0x20] → 89/8192 —— 与 §15z/16a/16b/16c/16d 一致。
+- **README 双翼（用户任务：右帧=左右两侧敌人进攻）**：scan_wing.js 复跑 **704 候选、f=2262 score=0 首选**（ed20 rr28 ll12 dR8=dL8 全对称、rp0x11 lp0x19 pp0x08、双活无低位）——与 §16d 一致，右帧渲染图即此帧。
+- **回归门**：本会话零引擎改动、纯只读复核（四脚本均只读、无写盘），基线 _smoke a779d9c3 / _flowsim / _fx / _tone / _bot 维持 §16d 记录不复跑。
+- **/tmp**：自建只读校验 scratch `/tmp/wr_dom_check.sh` 用毕 python 删除；未触碰他人运行物（/tmp/swash/、/tmp/sabwt.*、/tmp/golden_*、apple2-golden 共享进程等）。
+- **遗留（维持 §16d）**：低位生物贴脸钳位 golden 帧 e2e —— 捕获设施（archive crack.dsk + build-run.js swash_record.ts）解封在位，需构造"贴脸场景"确定性 tape **另开会话、且须用户明确启动指令后**再做；未建模 ZP 字段维持 §15u 记录。
+- **写域**：仅 ./HANDOFF-Swashbuckler.md（本段）；引擎/证据/README 零改动。
+- **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
