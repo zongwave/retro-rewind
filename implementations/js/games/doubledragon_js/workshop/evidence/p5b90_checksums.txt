@@ -1,0 +1,43 @@
+# P5b90 checksums（入库件 sha256 ＋ input: 行钉外部输入 sha256；由 evidence/p5b90_runs.sh ⑦ 步生成）
+4a15eaccf7230a93fefe5976cf0d02c1b9c470ef65f39dc5814a3e0c8b2534e2  tools/p90_band_map.js
+ea9910d2a79dd57f18033489ba8c529eac7dd8dba3025dfcf26dd6c832a79bc3  evidence/p90_bandmap_check.py
+042b1196cb980c3acbacdfd764d2e099f70f82ea4975bca0ea09f08a55e15b77  evidence/p90_battery.py
+9560ca04daae4c4f1e3e1a222926d905295f80a776d4ca2b05c85f81b355dc2f  evidence/p5b90_runs.sh
+6b2b1220d36e27ce1a303c3b7f5ea89293c4989465cc7e16f6e5ef075e4f3389  evidence/p5b90_band_map.md
+8ac06f7fb3f2543e66caf72d76fe6885e0cdcbe0fdd9e3a84ba05d23c266c51b  evidence/p5b90_bandmap.txt
+b20f3b9dfac33a9404fa6650e0ffaa9c58ecfdbdfac9960b559aac8862266c55  evidence/p5b90_check_out.txt
+49f9bee36312ae1a6b8e42c1dd8a6a10b86e75ad8ab58e2864aa167545e1db58  evidence/p5b90_battery_out.txt
+input: 4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  tapes/tape_2p.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 2ee11faf22c7222809fde6184d0ff0161cd1aca3ece065ee92e88591b99e96fc  tapes/tape_advance_p1.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: ad9f3242c366993605ae0cd05c96d03b2922b9c368b4bcbb6d7b532020a1a788  tapes/tape_advL2.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 74213d58c0d9d32dfc4fa56b55db954eb4c6b0e6cc19fc64e0552c40854463b7  tapes/tape_advL3.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 8a22a5d83099528a9e68aa3a12cd0967b790933d78b3cc0938994a964d2e0bd2  tapes/tape_bot10.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: a5eeead90ad7d18064b2eeac5b6090039c1bc6a2940951be12627a8aef74e7ef  tapes/tape_bot6.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: a1e78388fd677efd722bd74e626575474e2f02e171f1c5fd36566728a6f8849b  tapes/tape_bot8_smoke.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 17b67c161f5bc12acaa98b42fe5bff16651a5651c9dd6efc8a49f06fdc8c2e89  tapes/tape_bot9.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: a21c7f2700b5811c9117d4cf1bc10bcc8cb227d789bfa9090785a2cb05b5b105  tapes/tape_bot_l5c.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: ed9de517cb1b997d07ebec3e5aad74dcbf4550ee678ec455a41ce78069f405d9  tapes/tape_bot_l5c_short.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 7990c9f44ebc048f2fbd89e2240132e4c3fd47c81e6b150dede38dc1247f5ebd  tapes/tape_bot_l5g.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 6564ec0b1fe1e24619dca54ec65a7b5765918e9af7d01a592829e0d8b9175ad9  tapes/tape_bot_l5.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 7a5c1619188195c64b5762478448b0de841e862203803a7a400ee663f9eba7f5  tapes/tape_fuzz.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: c8135e41fff8ec13d00572d2bd6643c6a22f2d1bbe153e322cffb81356386d96  tapes/tape_fuzz_long.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 3dc337252a218a9017298331605d391d5c3e73a7561682dce093956febb8682b  tapes/tape_gameover.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: ffba1a7052eb6f9adfaa2568704f05f340c0457ce888080e4f5a625cbb468552  tapes/tape_L00.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 2ee47126bd54513ce0ac4dd228990f93f67dc42f4b66266a99bf20d9c0e48b20  tapes/tape_L04.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 9e569d8c8b5be4e66082d32b632b4475ef9f362f2f08190109e62453a874b98a  tapes/tape_L06.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 9ac2f83ae3187132c132dd6966d0cb90c907c07aed3a571f387388eb0ac42071  tapes/tape_L08.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 144b1ac6bd954f340e263a241251bb5d780d337f74e16245fc2bc7361c396fb6  tapes/tape_long.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 0092c64ed92c76a88df3a020fdb53a49dc8a88f2509517559854555fa7c046aa  tapes/tape_menu.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 1c0f9a3c4f19516edbdc1f0e3e5d5e891854fc8edc493b33441825dee1554cae  tapes/tape_pause.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 6574a512c6a9735cf74bf7032eea6c22413e686502e047d4f6811c1712a7ffd9  tapes/tape_play1_12k.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e  tapes/tape_play1.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 0890d6a3cb6dee65365be3b2c9bdda32cbeaee388bcb8ea03a90c4ff01673e53  tapes/tape_play2.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 7b07e20263dcc1bee45ec910d37a0c3cb8e1f7f0b25f2ed9aa1cc25b2974277a  tapes/tape_play_l10.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 691ef77ce56645fe7b559ea00f361f9c6fa3ba504ea0aeb476b9af8a10f2919a  tapes/tape_play_l12.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 88f9de8264222003a326e22a1ecdecd048aa3c17ca295ece8b3be3cd127ece90  tapes/tape_play_l4.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: b7ec88cd069822e8c055bdc0deae5aeba340b54b53adfc912f1d6457c40697c3  tapes/tape_play_l6.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 844a74d0b3713b648bcbeffa25d63551a775bbe26ba1c4a5ff2825bce8023f59  tapes/tape_play_l8.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: 0c49e87b805b103f04640ef2aa506b2722bbad25931c9d3dded3186f0a997ab9  tapes/tape_poke_lvl2.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: c798291ee3e76c490d4bcd8a9428ab90a88eea76eb6637faf6c0c2db8f6651d4  tapes/tape_script.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+input: eafd9e8f7167eb747e58d477cfaec7708fa0636e11e15a570ac7c39235154fef  raw_A.jsonl（第一轮原始地图全量计数，现产流不入库；②步两跑逐字节相同可复算；行内不带输出目录路径，换目录复跑仍逐字节相同）

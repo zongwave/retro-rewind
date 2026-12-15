@@ -1,0 +1,30 @@
+[BASE] rc=0 FAIL=0 OBS=65
+  shaBandit        CAUGHT   OK | 红={'C1': 1}
+  metaGone         CAUGHT   OK | 红={'C1': 1}
+  errInject        CAUGHT   OK | 红={'C1': 1}
+  budgetDrift      CAUGHT   OK | 红={'C1': 1}
+  dropBand         CAUGHT   OK | 红={'C1': 1}
+  condFlip         CAUGHT   OK | 红={'C2': 1}
+  dslotOffByOne    CAUGHT   OK | 红={'C2': 1}
+  a84TailMask      CAUGHT   OK | 红={'C2': 1}
+  rdSiteMinus      CAUGHT   OK | 红={'C3': 1}
+  idx0Zero         CAUGHT   OK | 红={'C3': 22}
+  copyDrop         CAUGHT   OK | 红={'C3': 2}
+  unresOne         CAUGHT   OK | 红={'C3': 1}
+  slotLeak         CAUGHT   OK | 红={'C3': 1}
+  swWipe           CAUGHT   OK | 红={'C2': 1}
+  jsrDelta         CAUGHT   OK | 红={'C2': 1, 'C4': 1}
+  witnessK         CAUGHT   OK | 红={'C2': 1, 'C4': 1, 'C5': 1}
+  rosterShrink     CAUGHT   OK | 红={'C6': 1}
+  hookedZero       CAUGHT   OK | 红={'C6': 1}
+  vocabBreak       CAUGHT   OK | 红={'C2': 1, 'C7': 1}
+  unclaimedRead    CAUGHT   OK | 红={'C3': 1}
+  pinOnly          PIN      OK | 语义层=静默 带钉={'C9': 1}
+  nocandGrow       REGISTER OK | OBS 65→66 红=无
+  b5sBlind         VACUOUS  OK | 判据无反应（按设计）
+  offRosterBlind   VACUOUS  OK | 判据无反应（按设计）
+  foldedTextBlind  VACUOUS  OK | 判据无反应（按设计）
+  srcFrames2Blind  VACUOUS  OK | 判据无反应（按设计）
+  thCellBlind      VACUOUS  OK | 判据无反应（按设计）
+  missingRaw       THROW    抛了
+[总计] 变异 28 条 ＝ CAUGHT 20 / PIN 1 / REGISTER 1 / VACUOUS 5 / THROW 1

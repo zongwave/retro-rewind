@@ -1,0 +1,298 @@
+# P5b90 观测带地图（由 evidence/p90_bandmap_check.py 缺省档生成；工具＝tools/p90_band_map.js）
+# 每格：P=该带有该条证人  ·=无  o=本带条件站无样本但别的读者有  T=首现在窗口末 10%（不算已覆盖）
+# !=两通道不等  ==JSR 通道与内核入口相等；行末＝带属性（p=pokes f=frames2 r=resets s=softlock）
+
+band                     B5  B7 L2S K2S E2H E2R A84 DSY THL  SW KSD KDD KTD JSR   K/L/JSR  src
+----------------------------------------------------------------------------------------------------------------------
+tape_2p                   ·   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   9810/1030/9810  f(11000帧,预算11000)
+tape_L00                  ·   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   5674/1692/5674  r(60000帧,预算12000)
+tape_L04                  P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   6012/1251/6012  pr(60000帧,预算12000)
+tape_L06                  ·   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   2138/ 284/2138  pr(60000帧,预算12000)
+tape_L08                  ·   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   3864/ 779/3864  pr(60000帧,预算12000)
+tape_advL2                P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   3853/1109/3853  pr(50000帧,预算12000)
+tape_advL3                P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   5512/1226/5512  p(60000帧,预算12000)
+tape_advL4                P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   4990/1935/4990  p(60000帧,预算11200)
+tape_advance_p1           P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   3800/ 192/3800  p(60000帧,预算12000)
+tape_bot10                P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   8024/2137/8024  -(60000帧,预算12000)
+tape_bot6                 P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   7800/2210/7800  -(90000帧,预算12000)
+tape_bot8_smoke           P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   6780/1804/6780  -(15000帧,预算12000)
+tape_bot9                 P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   7692/2411/7692  -(60000帧,预算12000)
+tape_bot_l5               ·   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =  12339/2774/12339  p(60000帧,预算12000)
+tape_bot_l5c              ·   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =  12302/2661/12302  p(60000帧,预算12000)
+tape_bot_l5c_short        ·   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =  12302/2661/12302  p(33000帧,预算12000)
+tape_bot_l5g              ·   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =  12742/3201/12742  p(60000帧,预算12000)
+tape_fuzz                 ·   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   2038/ 179/2038  -(3600帧,预算3600)
+tape_fuzz_long            P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   1971/ 490/1971  -(20000帧,预算12000)
+tape_gameover             P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   7011/1110/7011  -(20300帧,预算12000)
+tape_long                 P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   3786/ 455/3786  -(20000帧,预算12000)
+tape_menu                 ·   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   6013/ 621/6013  -(17000帧,预算12000)
+tape_pause                ·   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =    954/ 119/ 954  -(3600帧,预算3600)
+tape_play1                ·   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   5445/ 330/5445  -(60000帧,预算12000)
+tape_play1_12k            ·   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   5445/ 330/5445  -(12000帧,预算12000)
+tape_play2                P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   8858/1850/8858  -(90000帧,预算12000)
+tape_play_l10             P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   5274/1516/5274  p(100000帧,预算12000)
+tape_play_l12             P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   6808/1454/6808  pr(100000帧,预算13200)
+tape_play_l4              P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   6892/1894/6892  pr(100000帧,预算12000)
+tape_play_l6              P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   4679/1259/4679  pr(100000帧,预算12000)
+tape_play_l8              P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   2929/1013/2929  pr(100000帧,预算12000)
+tape_poke_lvl2            P   P   ·   P   P   ·   ·   P   ·   P   ·   ·   ·   =   4628/ 232/4628  p(20000帧,预算12000)
+tape_script               ·   P   ·   ·   P   ·   ·   ·   ·   P   ·   ·   ·   =      0/   0/   0  -(3600帧,预算3600)
+
+# ── 槽 2..6 的 θ 单元由谁写（跨带汇总；装载站 ph$181bd 全库只服务槽 0/1）──
+  $311：共 26951 笔 36 站 ⇒ ph$129ec×8285, ph$129b9×3513, ph$13256×3438, ph$129c0×2763, ph$1324a×2518, ph$1309e×1172（另 30 站）
+  $312：共 26393 笔 36 站 ⇒ ph$129ec×8270, ph$129c0×5737, ph$1324a×1937, ph$129b9×1768, ph$13256×1767, ph$129f3×1416（另 30 站）
+  $313：共 56 笔 5 站 ⇒ ph$1fd7b×33, ph$0a01c×11, ph$09093×6, ph$0a275×5, ph$102bb×1
+  $314：共 53 笔 4 站 ⇒ ph$1fd7b×33, ph$0a01c×10, ph$0a275×5, ph$09093×5
+  $315：共 37 笔 4 站 ⇒ ph$1fd7b×33, ph$0a01c×2, ph$0a275×1, ph$09093×1
+
+# ── 逐条件明细（只有 P／o／T／! 的带才列，值＝原始计数串）──
+
+== B5_ring_bit5  （19/33 条带有证人）
+   tape_L04                 present@33
+   tape_advL2               present@60
+   tape_advL3               present@60
+   tape_advL4               present@120
+   tape_advance_p1          present@21
+   tape_bot10               present@60
+   tape_bot6                present@120
+   tape_bot8_smoke          present@60
+   tape_bot9                present@76
+   tape_fuzz_long           present@88
+   tape_gameover            present@60
+   tape_long                present@60
+   tape_play2               present@75
+   tape_play_l10            present@60
+   tape_play_l12            present@60
+   tape_play_l4             present@60
+   tape_play_l6             present@60
+   tape_play_l8             present@60
+   tape_poke_lvl2           present@14
+
+== B5_ring_bit7_clear  （33/33 条带有证人）
+   tape_2p                  present@12693
+   tape_L00                 present@20517
+   tape_L04                 present@11822
+   tape_L06                 present@6574
+   tape_L08                 present@17502
+   tape_advL2               present@18358
+   tape_advL3               present@17373
+   tape_advL4               present@13263
+   tape_advance_p1          present@7039
+   tape_bot10               present@21676
+   tape_bot6                present@21870
+   tape_bot8_smoke          present@22175
+   tape_bot9                present@22233
+   tape_bot_l5              present@19630
+   tape_bot_l5c             present@19630
+   tape_bot_l5c_short       present@19630
+   tape_bot_l5g             present@19630
+   tape_fuzz                present@3267
+   tape_fuzz_long           present@17174
+   tape_gameover            present@20793
+   tape_long                present@11742
+   tape_menu                present@11642
+   tape_pause               present@2738
+   tape_play1               present@10662
+   tape_play1_12k           present@10662
+   tape_play2               present@18431
+   tape_play_l10            present@18496
+   tape_play_l12            present@12437
+   tape_play_l4             present@12694
+   tape_play_l6             present@13174
+   tape_play_l8             present@12765
+   tape_poke_lvl2           present@9710
+   tape_script              present@690
+
+== L2S_loader_slot2plus  （0/33 条带有证人）
+   无：33 条带全部无样本 ⇒ 需要新的观测来源，不是新的带
+
+== K2S_kernel_dpos_slot2plus  （32/33 条带有证人）
+   tape_2p                  present@s2x1807,s3x1813
+   tape_L00                 present@s2x1956,s3x425
+   tape_L04                 present@s2x1187,s3x1304
+   tape_L06                 present@s2x385,s3x280
+   tape_L08                 present@s2x1089,s3x538
+   tape_advL2               present@s2x812,s3x947
+   tape_advL3               present@s2x1076,s3x815
+   tape_advL4               present@s2x944,s3x1496,s4x27
+   tape_advance_p1          present@s2x693,s3x607,s4x44,s5x22
+   tape_bot10               present@s2x1333,s3x2314
+   tape_bot6                present@s2x1679,s3x1938
+   tape_bot8_smoke          present@s2x1947,s3x1090
+   tape_bot9                present@s2x2067,s3x1492
+   tape_bot_l5              present@s2x3779,s3x3827
+   tape_bot_l5c             present@s2x3779,s3x3827
+   tape_bot_l5c_short       present@s2x3779,s3x3827
+   tape_bot_l5g             present@s2x3848,s3x3868
+   tape_fuzz                present@s2x380,s3x386
+   tape_fuzz_long           present@s2x177,s3x200
+   tape_gameover            present@s2x1309,s3x1477
+   tape_long                present@s2x340,s3x405
+   tape_menu                present@s2x1266,s3x323
+   tape_pause               present@s2x231,s3x276
+   tape_play1               present@s2x904,s3x892
+   tape_play1_12k           present@s2x904,s3x892
+   tape_play2               present@s2x1668,s3x1538
+   tape_play_l10            present@s2x1418,s3x807
+   tape_play_l12            present@s2x1452,s3x1360,s4x204,s5x208,s6x22
+   tape_play_l4             present@s2x2053,s3x1538,s4x7,s5x11,s6x19
+   tape_play_l6             present@s2x816,s3x1038
+   tape_play_l8             present@s2x480,s3x728
+   tape_poke_lvl2           present@s2x850,s3x929,s4x22,s5x22
+
+== E2H_high_nibble  （33/33 条带有证人）
+   tape_2p                  present@ph$186e1[h0h4h8],ph$198e4[h0h4h8],ph$1fd96[h0h1h4h8]
+   tape_L00                 present@ph$18216[h4h8],ph$182cb[h0h4h8],ph$186e1[h0h1h4h8],ph$198e4[h0h1h4h8],ph$1fd96[h0h1h4h8]
+   tape_L04                 present@ph$18216[h4],ph$182cb[h0h4h8],ph$182e9[h4],ph$186e1[h0h1h4h8],ph$198e4[h0h1h4h8],ph$1fd96[h0h1h4h8]
+   tape_L06                 present@ph$186e1[h0h4h8],ph$198e4[h0h4h8],ph$1fd96[h0h1h4h8]
+   tape_L08                 present@ph$18216[h4],ph$182cb[h4],ph$182e9[h4],ph$186e1[h0h1h4h8],ph$198e4[h0h1h4h8],ph$1fd96[h0h1h4h8]
+   tape_advL2               present@ph$18216[h4h8],ph$182cb[h0h1h4h8],ph$182e9[h4],ph$186e1[h0h1h4h8],ph$198e4[h0h1h4h8],ph$1fd96[h0h1h4h8]
+   tape_advL3               present@ph$18216[h4h8],ph$182cb[h0h1h4h8],ph$186e1[h0h1h4h8],ph$198e4[h0h1h4h8],ph$1fd96[h0h1h4h8]
+   tape_advL4               present@ph$18216[h4h8],ph$182cb[h0h4h8],ph$182e9[h8],ph$186e1[h0h4h8],ph$198e4[h0h4h8],ph$1fd96[h0h1h4h8]
+   tape_advance_p1          present@ph$18216[h4h8hc],ph$18220[hc],ph$186e1[h0h1h4h8hc],ph$198e4[h0h1h4h8hc],ph$1fd96[h0h1h4h8hc]
+   tape_bot10               present@ph$18216[h4h8],ph$182cb[h0h4h8],ph$182e9[h4],ph$186e1[h0h4h8],ph$198e4[h0h4h8],ph$1fd96[h0h1h4h8]
+   tape_bot6                present@ph$18216[h4h8],ph$182cb[h0h4h8],ph$182e9[h8],ph$186e1[h0h4h8],ph$198e4[h0h4h8],ph$1fd96[h0h1h4h8]
+   tape_bot8_smoke          present@ph$18216[h4h8],ph$182cb[h0h8],ph$186e1[h0h4h8hc],ph$198e4[h0h4h8hc],ph$1fd96[h0h1h4h8hc]
+   tape_bot9                present@ph$18216[h4h8],ph$182cb[h0h4h8],ph$182e9[h4],ph$186e1[h0h4h8],ph$198e4[h0h4h8],ph$1fd96[h0h1h4h8]
+   tape_bot_l5              present@ph$18216[h4h8],ph$186e1[h0h4h8],ph$198e4[h0h4h8],ph$1fd96[h0h1h4h8]
+   tape_bot_l5c             present@ph$18216[h4h8],ph$186e1[h0h4h8],ph$198e4[h0h4h8],ph$1fd96[h0h1h4h8]
+   tape_bot_l5c_short       present@ph$18216[h4h8],ph$186e1[h0h4h8],ph$198e4[h0h4h8],ph$1fd96[h0h1h4h8]
+   tape_bot_l5g             present@ph$18216[h4h8],ph$186e1[h0h4h8],ph$198e4[h0h4h8],ph$1fd96[h0h1h4h8]
+   tape_fuzz                present@ph$18216[hche],ph$18220[hche],ph$182ad[he],ph$186e1[h0h1h2h3h4h5h6h7h8h9hahbhchdhehf],ph$198e4[h0h1h2h3h4h5h6h7h8h9hahbhchdhehf],ph$1fd96[h0h1h2h3h4h5h6h7h8h9hahbhchdhehf]
+   tape_fuzz_long           present@ph$18216[h4h6h8h9hbhchdhehf],ph$18220[hchdhehf],ph$182ad[hche],ph$186e1[h0h1h2h3h4h5h6h7h8h9hahbhchdhehf],ph$198e4[h0h1h2h3h4h5h6h7h8h9hahbhchdhehf],ph$1fd96[h0h1h2h3h4h5h6h7h8h9hahbhchdhehf]
+   tape_gameover            present@ph$18216[h4h8],ph$182cb[h0h4h8],ph$186e1[h0h4h8],ph$198e4[h0h4h8],ph$1fd96[h0h1h4h8]
+   tape_long                present@ph$18216[h4h8h9],ph$186e1[h0h1h4h8h9],ph$198e4[h0h1h4h8h9],ph$1fd96[h0h1h4h8h9]
+   tape_menu                present@ph$18216[h8],ph$186e1[h0h4h8],ph$198e4[h0h4h8],ph$1fd96[h0h1h4h8]
+   tape_pause               present@ph$18216[h4h8hc],ph$18220[hc],ph$182cb[h0h4],ph$186e1[h0h1h4h5h8h9hc],ph$198e4[h0h1h4h5h8h9hc],ph$1fd96[h0h1h4h5h8h9hc]
+   tape_play1               present@ph$18216[h4h8hc],ph$18220[hc],ph$186e1[h0h1h4h8hc],ph$198e4[h0h1h4h8hc],ph$1fd96[h0h1h4h8hc]
+   tape_play1_12k           present@ph$18216[h4h8hc],ph$18220[hc],ph$186e1[h0h1h4h8hc],ph$198e4[h0h1h4h8hc],ph$1fd96[h0h1h4h8hc]
+   tape_play2               present@ph$18216[h4h8],ph$186e1[h0h4h8],ph$198e4[h0h4h8],ph$1fd96[h0h1h4h8]
+   tape_play_l10            present@ph$18216[h4h8],ph$182cb[h0h4h8],ph$182e9[h4],ph$186e1[h0h1h4h8],ph$198e4[h0h1h4h8],ph$1fd96[h0h1h4h8]
+   tape_play_l12            present@ph$18216[h4h8],ph$182cb[h0h4h8],ph$186e1[h0h4h8],ph$198e4[h0h4h8],ph$1fd96[h0h1h4h8]
+   tape_play_l4             present@ph$18216[h4h8],ph$182cb[h0h4h8],ph$182e9[h4],ph$186e1[h0h4h8],ph$198e4[h0h4h8],ph$1fd96[h0h1h4h8]
+   tape_play_l6             present@ph$18216[h4h8],ph$182cb[h0h4h8],ph$186e1[h0h1h4h8],ph$198e4[h0h1h4h8],ph$1fd96[h0h1h4h8]
+   tape_play_l8             present@ph$18216[h4h8],ph$182cb[h0h4h8],ph$182e9[h4h8],ph$186e1[h0h4h8],ph$198e4[h0h1h4h8],ph$1fd96[h0h1h4h8]
+   tape_poke_lvl2           present@ph$18216[hc],ph$18220[hc],ph$186e1[h0h1h4h8hc],ph$198e4[h0h1h4h8hc],ph$1fd96[h0h1h4h8hc]
+   tape_script              present@ph$1fd96[h0h1h4h8hc]
+
+== E2H_readers_executed  （0/33 条带有证人）
+   无：33 条带全部无样本 ⇒ 需要新的观测来源，不是新的带
+
+== A84_anim_tag  （0/33 条带有证人）
+   无：33 条带全部无样本 ⇒ 需要新的观测来源，不是新的带
+
+== DSLOT_dist_write_slot1plus  （32/33 条带有证人）
+   tape_2p                  present@b$316|ix1x1510,b$316|ix2x1410,b$316|ix3x1410
+   tape_L00                 present@b$316|ix2x1375,b$316|ix3x202
+   tape_L04                 present@b$316|ix2x1245,b$316|ix3x985
+   tape_L06                 present@b$316|ix2x368,b$316|ix3x436
+   tape_L08                 present@b$316|ix2x1178,b$316|ix3x175
+   tape_advL2               present@b$316|ix2x727,b$316|ix3x416
+   tape_advL3               present@b$316|ix2x763,b$316|ix3x1789
+   tape_advL4               present@b$316|ix2x388,b$316|ix3x297,b$316|ix4x2
+   tape_advance_p1          present@b$316|ix2x664,b$316|ix3x486,b$316|ix4x2,b$316|ix5x1
+   tape_bot10               present@b$316|ix2x847,b$316|ix3x1723
+   tape_bot6                present@b$316|ix2x944,b$316|ix3x1193
+   tape_bot8_smoke          present@b$316|ix2x1578,b$316|ix3x442
+   tape_bot9                present@b$316|ix2x1087,b$316|ix3x975
+   tape_bot_l5              present@b$316|ix2x4521,b$316|ix3x4489
+   tape_bot_l5c             present@b$316|ix2x4521,b$316|ix3x4489
+   tape_bot_l5c_short       present@b$316|ix2x4521,b$316|ix3x4489
+   tape_bot_l5g             present@b$316|ix2x4319,b$316|ix3x4360
+   tape_fuzz                present@b$316|ix1x361,b$316|ix2x321,b$316|ix3x275
+   tape_fuzz_long           present@b$316|ix2x77,b$316|ix3x34
+   tape_gameover            present@b$316|ix2x1001,b$316|ix3x1640
+   tape_long                present@b$316|ix1x2155,b$316|ix2x300,b$316|ix3x205
+   tape_menu                present@b$316|ix2x938,b$316|ix3x2368
+   tape_pause               present@b$316|ix2x133,b$316|ix3x175
+   tape_play1               present@b$316|ix2x1301,b$316|ix3x1390
+   tape_play1_12k           present@b$316|ix2x1301,b$316|ix3x1390
+   tape_play2               present@b$316|ix2x2000,b$316|ix3x2119
+   tape_play_l10            present@b$316|ix2x1358,b$316|ix3x249
+   tape_play_l12            present@b$316|ix2x1199,b$316|ix3x712,b$316|ix4x7,b$316|ix5x9,b$316|ix6x1
+   tape_play_l4             present@b$316|ix2x1011,b$316|ix3x537,b$316|ix4x7,b$316|ix5x11,b$316|ix6x19
+   tape_play_l6             present@b$316|ix1x245,b$316|ix2x767,b$316|ix3x392
+   tape_play_l8             present@b$316|ix2x488,b$316|ix3x241
+   tape_poke_lvl2           present@b$316|ix2x905,b$316|ix3x823,b$316|ix4x1,b$316|ix5x1
+
+== THL_theta_legs  （0/33 条带有证人）
+   无：33 条带全部无样本 ⇒ 需要新的观测来源，不是新的带
+
+== THL_slot2plus_writers  （33/33 条带有证人）
+   tape_2p                  present@$311x818笔10站,$312x697笔12站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_L00                 present@$311x1215笔17站,$312x155笔14站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_L04                 present@$311x947笔19站,$312x968笔19站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_L06                 present@$311x192笔14站,$312x136笔7站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_L08                 present@$311x423笔14站,$312x366笔13站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_advL2               present@$311x615笔17站,$312x614笔17站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_advL3               present@$311x644笔14站,$312x458笔17站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_advL4               present@$311x641笔21站,$312x955笔22站,$313x3笔3站,$314x1笔1站,$315x1笔1站
+   tape_advance_p1          present@$311x423笔20站,$312x471笔19站,$313x5笔3站,$314x3笔3站,$315x1笔1站
+   tape_bot10               present@$311x960笔17站,$312x1719笔18站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_bot6                present@$311x1010笔24站,$312x1474笔22站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_bot8_smoke          present@$311x1206笔19站,$312x896笔22站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_bot9                present@$311x1404笔24站,$312x1086笔20站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_bot_l5              present@$311x1917笔9站,$312x1930笔14站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_bot_l5c             present@$311x1917笔9站,$312x1930笔14站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_bot_l5c_short       present@$311x1917笔9站,$312x1930笔14站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_bot_l5g             present@$311x2050笔8站,$312x2028笔11站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_fuzz                present@$311x127笔9站,$312x169笔12站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_fuzz_long           present@$311x100笔16站,$312x56笔15站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_gameover            present@$311x744笔16站,$312x975笔20站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_long                present@$311x214笔9站,$312x158笔10站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_menu                present@$311x537笔11站,$312x245笔13站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_pause               present@$311x103笔15站,$312x214笔15站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_play1               present@$311x475笔15站,$312x723笔16站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_play1_12k           present@$311x475笔15站,$312x723笔16站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_play2               present@$311x1045笔20站,$312x1102笔18站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_play_l10            present@$311x941笔17站,$312x464笔18站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_play_l12            present@$311x1164笔19站,$312x1012笔19站,$313x14笔5站,$314x15笔4站,$315x3笔3站
+   tape_play_l4             present@$311x1406笔21站,$312x1128笔22站,$313x3笔3站,$314x3笔3站,$315x3笔3站
+   tape_play_l6             present@$311x559笔15站,$312x564笔16站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_play_l8             present@$311x317笔17站,$312x459笔16站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+   tape_poke_lvl2           present@$311x444笔20站,$312x587笔17站,$313x3笔3站,$314x3笔3站,$315x1笔1站
+   tape_script              present@$311x1笔1站,$312x1笔1站,$313x1笔1站,$314x1笔1站,$315x1笔1站
+
+== K_slot_domain  （0/33 条带有证人）
+   无：33 条带全部无样本 ⇒ 需要新的观测来源，不是新的带
+
+== K_dpos_domain  （0/33 条带有证人）
+   无：33 条带全部无样本 ⇒ 需要新的观测来源，不是新的带
+
+== K_theta_domain  （0/33 条带有证人）
+   无：33 条带全部无样本 ⇒ 需要新的观测来源，不是新的带
+
+== JSR_vs_kernel  （33/33 条带有证人）
+   tape_2p                  equal@9810
+   tape_L00                 equal@5674
+   tape_L04                 equal@6012
+   tape_L06                 equal@2138
+   tape_L08                 equal@3864
+   tape_advL2               equal@3853
+   tape_advL3               equal@5512
+   tape_advL4               equal@4990
+   tape_advance_p1          equal@3800
+   tape_bot10               equal@8024
+   tape_bot6                equal@7800
+   tape_bot8_smoke          equal@6780
+   tape_bot9                equal@7692
+   tape_bot_l5              equal@12339
+   tape_bot_l5c             equal@12302
+   tape_bot_l5c_short       equal@12302
+   tape_bot_l5g             equal@12742
+   tape_fuzz                equal@2038
+   tape_fuzz_long           equal@1971
+   tape_gameover            equal@7011
+   tape_long                equal@3786
+   tape_menu                equal@6013
+   tape_pause               equal@954
+   tape_play1               equal@5445
+   tape_play1_12k           equal@5445
+   tape_play2               equal@8858
+   tape_play_l10            equal@5274
+   tape_play_l12            equal@6808
+   tape_play_l4             equal@6892
+   tape_play_l6             equal@4679
+   tape_play_l8             equal@2929
+   tape_poke_lvl2           equal@4628
+   tape_script              equal@0
