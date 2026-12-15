@@ -987,6 +987,19 @@ pub const GUN_FIRST_COLUMN: u8 = 0x11;
 /// twelve-row window, which is why barrel and pedestal tile instead of
 /// overlapping.
 pub const GUN_BASE_FIRST_ROW: u8 = 0xa9;
+/// `$6C33 ldx #$AE` — the row `draw_gun_base` **starts** its walk at, walking `DEX` down
+/// to [`GUN_BASE_FIRST_ROW`] (`$6C56 cpx #$A9` / `$6C58 bcs`). The pedestal's six rows are
+/// therefore stored **top-of-address-last**: the routine's very first store is at the
+/// `GUN_BASE_WALK_START_ROW` line and its last at the [`GUN_BASE_FIRST_ROW`] line.
+///
+/// This is a separate constant from [`GUN_BASE_FIRST_ROW`] on purpose. The six rows and 18
+/// stores are the same set either way, and because the merge is XOR the **final page is
+/// identical** if you walk the other direction — so nothing a boundary reading can see
+/// (whole-page equality, store counts) distinguishes the two orders. 【P167a】's in-frame
+/// page-change stream is what caught it: at f5,054 the pedestal accounted for all 18 writes
+/// of the frame's only ordering residual, the machine starting at `$3AE2` (row $AE) and the
+/// domain at `$26E2` (row $A9).
+pub const GUN_BASE_WALK_START_ROW: u8 = 0xae;
 pub const GUN_BASE_ROWS: usize = 6;
 /// `$6C33 ldy #$12` — and the routine walks Y up to `$14` only through
 /// `iny`/`iny`/`dey`/`dey`, so its three columns are `$12..=$14`.
@@ -2352,13 +2365,19 @@ impl Screen {
         // 【P116a】This leg owns every byte it merges until the next declaration.
         self.painter = PageWriter::GunBase;
         let mut written = 0;
-        for row in 0..GUN_BASE_ROWS {
+        // 【P168a】`$6C33 ldx #$AE` … `$6C54 dex` / `$6C56 cpx #$A9` / `$6C58 bcs`: the
+        // routine walks the six rows **downward**, so its first store is the row
+        // `$AE` line and its last is the row `$A9` line. Walking upward instead
+        // paints the identical page — the merge is XOR over 18 distinct addresses
+        // — which is exactly why no boundary reading ever noticed; the in-frame
+        // page-change stream (【P167a】) is the instrument that can see it.
+        for row in (GUN_BASE_FIRST_ROW..=GUN_BASE_WALK_START_ROW).rev() {
             for (column, &mask) in GUN_BASE_MASKS.iter().enumerate() {
                 // One byte per store: the routine reloads `lda #imm` between
                 // the three stores, so there is no contiguous run to merge
-                // (unlike a barrel row).
-                let addr = hires_line(GUN_BASE_FIRST_ROW + row as u8)
-                    + u16::from(GUN_BASE_FIRST_COLUMN + column as u8);
+                // (unlike a barrel row). `iny`/`iny` between the three stores
+                // and `dey`/`dey` at the tail put all three columns on one line.
+                let addr = hires_line(row) + u16::from(GUN_BASE_FIRST_COLUMN + column as u8);
                 let _ = self.xor_draw(addr, &[mask]);
                 written += 1;
             }
@@ -3017,6 +3036,38 @@ mod tests {
     /// and the loop bounds are the rows: `$A9..=$AE`. `LDY #$12` with the routine's
     /// `INY`/`INY`/`DEY`/`DEY` walk gives columns `$12,$13,$14`, and the three
     /// `LDA #imm` operands are the masks in store order.
+    /// 【P168a】★The pedestal walk goes **downward**, from the row `draw_gun_base` loads into X.
+    ///
+    /// Six rows and 18 stores are the same set either way, and the merge is a XOR over 18
+    /// distinct addresses, so the **finished page is identical** walking upward — every boundary
+    /// reading (whole-page equality, store counts) is blind to the direction. What gives the
+    /// direction away is the in-frame page-change stream (【P167a】), where it was the whole of
+    /// f5,054's ordering residual: the board's first pedestal store is `$3AE2` (row `$AE`), the
+    /// domain's used to be `$26E2` (row `$A9`).
+    #[test]
+    fn the_gun_base_pass_walks_the_pedestal_downward_from_the_row_it_starts_on() {
+        let mut screen = Screen::new();
+        screen.arm_page_change_log();
+        assert_eq!(screen.gun_base_pass(), GUN_BASE_ROWS * GUN_BASE_MASKS.len());
+        let changes = screen.page_changes();
+        assert_eq!(changes.len(), GUN_BASE_ROWS * GUN_BASE_MASKS.len());
+        for (index, change) in changes.iter().enumerate() {
+            let row = GUN_BASE_WALK_START_ROW - (index / GUN_BASE_MASKS.len()) as u8;
+            let column = index % GUN_BASE_MASKS.len();
+            assert_eq!(
+                change.addr,
+                hires_line(row) + u16::from(GUN_BASE_FIRST_COLUMN + column as u8),
+                "store {index} should sit on row {row:02X} (walking down from \
+                 GUN_BASE_WALK_START_ROW) at column {:02X}",
+                GUN_BASE_FIRST_COLUMN + column as u8
+            );
+            assert_eq!(
+                change.after, GUN_BASE_MASKS[column],
+                "store {index} reloads the accumulator with the column's own immediate"
+            );
+        }
+    }
+
     #[test]
     fn gun_base_pass_paints_the_pedestal_and_is_its_own_inverse() {
         // A structural cross-check between two independently read constants: the

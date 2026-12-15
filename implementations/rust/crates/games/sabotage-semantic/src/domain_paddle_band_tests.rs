@@ -9009,10 +9009,6 @@ fn p167_probe_compare_the_two_inframe_page_streams() {
     }
 }
 
-/// The three unrolled `STA` addresses of the gun-base erase, from 【P160a】's writer census. They
-/// only appear in 【P167a】's second witness, as the fingerprint of the residual.
-const GUN_BASE_ERASE_STORE_PCS: [u16; 3] = [0x6C43, 0x6C4A, 0x6C51];
-
 /// 【P167a】witness · 一帧的页面时间线被**按序**复现。
 ///
 /// 证了什么：帧 4,966 里机器一共动了 212 笔页面字节，域在同一条边界状态上跑**一次普通
@@ -9020,7 +9016,8 @@ const GUN_BASE_ERASE_STORE_PCS: [u16; 3] = [0x6C43, 0x6C4A, 0x6C51];
 /// 也就是说这一帧的**帧内顺序**被完整复现了，不再只是"边界终页相同"。
 ///
 /// 没证什么：只测了这一帧、这一个种子（`rng_seed = 0`）。另一帧（5,054）仍有顺序残差，见
-/// [`the_inframe_page_residual_is_order_not_content`]；跨帧的顺序、以及其他种子尚未纳入。
+/// 另一帧（5,054）当时仍有顺序残差，那条证人写在 `the_frame_that_carried_the_inframe_order_residual_now_replays_in_full`
+/// 里（【P168a】已把那一帧接进全序）；跨帧的顺序、以及其他种子尚未纳入。
 #[test]
 fn the_domain_replays_one_frames_page_writes_in_the_boards_order() {
     let (machine, domain) = p167_frame_streams(0, 4_966);
@@ -9055,53 +9052,52 @@ fn the_domain_replays_one_frames_page_writes_in_the_boards_order() {
     );
 }
 
-/// 【P167a】witness · 剩下的残差是**顺序**残差，不是**内容**残差。
+/// 【P167a】找到了残差、【P168a】把它清零的那一帧：帧 5,054 现在也**全序**。
 ///
-/// 证了什么：帧 5,054 两侧各 258 笔页面改动，`(地址, 新字节)` 多重集完全相等（域缺 0 / 域多 0），
-/// 所以差的只是先后：同序前缀停在 240。分岔之后剩下的 18 笔，域侧全出自 `gun-base` 一名，机器
-/// 侧全出自 [`GUN_BASE_ERASE_STORE_PCS`] 三条存储 —— 也就是【P167a】之后唯一的帧内顺序缺口就是
-/// **枪座底座擦除遍在帧里的位置**。
+/// 证了什么：这一帧两侧各 258 笔页面改动，同序前缀 = 258 = 全长度，域缺 0／域多 0，且没有
+/// 任何一处可分岔。【P167a】量它的时候同序前缀停在 **240**，剩下 18 笔机器侧的 pc 全是
+/// `$6C43`／`$6C4A`／`$6C51`（各 6 次）、域侧写手名全是 `gun-base`——也就是**枪座底座**：
+/// 机器 `$6C33 ldx #$AE` 起、`$6C54 dex` / `$6C56 cpx #$A9` / `$6C58 bcs` 沿六行**向下**走，
+/// 第一笔落 `$3AE2`（行 `$AE`）；域原先从行 `$A9` 向上走，第一笔落 `$26E2`。六行 18 笔的
+/// **集合与终页完全相同**（XOR 可交换），所以边界整页对账永远看不见这个方向差，只有帧内
+/// 页面改动流能看见。域侧的方向由
+/// 域侧的方向由域内单元证人 `screen.rs` 的
+/// `the_gun_base_pass_walks_the_pedestal_downward_from_the_row_it_starts_on` 单独钉住。
 ///
-/// 没证什么：没证枪座底座*应该*排在哪一步（那是下一批的事），也没证这 18 笔的顺序残差在别的帧
-/// 不出现。同序前缀只按下限钉：修好枪座底座后它应升到 258，那时这条证人仍然通过，请把残差断言
-/// 一并删掉。
+/// 没证什么：仍只有种子 0 的这一帧与 f4,966 那一帧；跨帧顺序、其他种子、其他关卡阶段都没测
+/// （五帧全序的读数是探针跑的，见台账）。这条证人**只在顺序重新出错时**失败：如果哪天底座
+/// 又改成向上走，或帧里另一处写手的顺序动了，`first_divergence` 会指出是哪一笔。
 #[test]
-fn the_inframe_page_residual_is_order_not_content() {
+fn the_frame_that_carried_the_inframe_order_residual_now_replays_in_full() {
     let (machine, domain) = p167_frame_streams(0, 5_054);
     let hit = p167_align(&machine, &domain);
+    assert!(
+        hit.machine >= 250,
+        "this frame carried 258 page writes in 【P167a】; a much smaller number means the ride \
+         no longer reaches it: {}",
+        hit.machine
+    );
     assert_eq!(
         hit.machine, hit.domain,
         "same frame, same number of page writes expected on both sides"
     );
     assert_eq!(
         hit.missing, 0,
-        "a page write the domain never made means a missing writer, not an ordering gap"
+        "the domain never makes a page write the board skipped"
     );
     assert_eq!(
         hit.extra, 0,
-        "a page write the board never made means an extra writer, not an ordering gap"
+        "the board never makes a page write the domain skipped"
     );
-    assert!(
-        hit.common_prefix >= 240,
-        "the ordered prefix regressed below the 240/258 【P167a】 reading: {:?}",
+    assert_eq!(
+        hit.common_prefix, hit.machine,
+        "f5,054 was 【P167a】's residual frame (240/258) and 【P168a】 closed it: the pedestal \
+         walk must stay downward from GUN_BASE_WALK_START_ROW; first divergence {:?}",
         hit.first_divergence
     );
-    let domain_writers: std::collections::BTreeSet<&str> = domain
-        .iter()
-        .skip(hit.common_prefix)
-        .map(|c| c.writer.name())
-        .collect();
     assert!(
-        domain_writers.is_empty() || domain_writers == std::collections::BTreeSet::from(["gun-base"]),
-        "after 【P167a】 the only writer allowed to be out of order is the gun base: {domain_writers:?}"
-    );
-    let machine_pcs: std::collections::BTreeSet<u16> = machine
-        .iter()
-        .skip(hit.common_prefix)
-        .map(|w| w.pc)
-        .collect();
-    assert!(
-        machine_pcs.is_empty() || machine_pcs == std::collections::BTreeSet::from(GUN_BASE_ERASE_STORE_PCS),
-        "the machine side of the same residual should be the gun-base erase stores: {machine_pcs:?}"
+        hit.first_divergence.is_none(),
+        "an ordered replay has no place to part company: {:?}",
+        hit.first_divergence
     );
 }
