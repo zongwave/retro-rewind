@@ -485,3 +485,31 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **复现**（crack 盘，share 层）：`swash_record.ts --boundary 0a8f --frames N --hires-dump N --tape <[]|["D",...]>`；
   判定脚本 `node workshop/evidence/p25_bgcross_1215/p25_recount.js`；完整证据/表/断言见同目录 `p25_verdict.md`。
 - **归档**：`workshop/evidence/p25_bgcross_1215/` 现含 7 件：bg_chk.js(旧、留痕) + hr_f0/f1 + dv_f0/f3/f5 + p25_recount.js；sha256 见 p25_verdict.md。
+
+## 15r. P26 结案：r0B43 物理钳位补全 + renderHires 落地 + D-move 对拍 0/8192（2026-12-15 本会话)✅
+- **接 §15q 开放项**（"JS renderHires 仍未实现，实现后对拍 dv_f1/f3/f5 目标 0/8192"）：
+  **两笔改动一起做**——① `js/game.js` 的 `r0B43` 段按 golden 反汇编补全五个缺失钳位；② `renderHires` 落地。
+- **r0B43 补全（$0B43 五段缺钳位根因，golden 实证）**：旧实现只剩"玩家钳位+四距+右人形 d≤2 推开+R08 下限 7"，
+  缺以下五段（/tmp/golden_0b40.bin $B90-$C08 反汇编，`node /tmp/disa.js`）：
+  ① R08 上限 $1E（$0B9F-$0BA8）；② 左人形贴脸推开整段（$0BAB-$0BB7：$08D8≤2 → DEC $08D1，且 DEC 归零才 INC $ED）；
+  ③ $08D1 符号环（$0BC5 bmi：负值 INC 到非负）+ 下限 1（$0BBE-$0BC2）；④ 右低位贴脸推开（$0BD1-$0BE2：$08D9≤2 → INC $08D2，
+  顶 $1E 才 DEC $ED）+ $08D2 钳位 [7,$1E]（$0BE4-$0BFC）；⑤ 左低位上限 $21（$0BFF-$0C08）。
+- **效果的 golden 实证（关键——根因链闭合）**：R08 由 $20→$1E、L08 由 0→1、D-run 两 run 一致；
+  这些全是 idle/D-move 帧比对里唯一的 310 失配源（玩家位置差一列/敌人贴脸推开触发态错），不是脚本/节拍错。
+- **renderHires 实现（js/game.js §16c）**：`hiresOff(y,c)=(y&7)*0x400+((y>>3)&7)*0x80+(y>>6)*0x28+c`；
+  `Uint8Array.from(HIRES_BG)` 真拷贝（防共享底层）后 OR-blit 玩家($E8@$ED)+右人形($08DE@$08D0)+右低位+左人形+左低位
+  （按在场位 $00E9/$09CD/$09CE/$09CF 判定，口径同 render()）。背景资产 `gen/hires_bg.gen.js`（golden f0 空带帧＝纯背景，
+  sha256=70a14c2e…）=HIRES_BG 真源；index.html 引入；API export renderHires/hiresOff。
+- **D-move 逐字节对拍（p26_compare.js 正式脚本）**：makeWorld→N→anyPress→第 2 步注入 D→onFrame 收集 renderHires。
+  断言表（map12.js 实证映射，hires fN 标签滞后 1 为 §15q 既有抓帧伪影）：**JS df1==f1、df3==f3、df4..df11==f5..f11，
+  全 0/8192**；稳定帧 df11..13 diff(f11)=0。**D-move 失配彻底清零** —— 310 系 golden 帧位差，JS 渲染本身逐字节对拍通过。
+- **idle 全字段对齐（复核，诚实口径）**：JS df2..df12 ↔ golden idle f1..f11 连续 11 帧对，28 数值字段中 **26/28 逐字段全等**；
+  仅 `$09C8/$09C9` 恒异（golden 210/1 = 右人形步进段残值，JS 0/0 = 段外）——恒差、不参与渲染（$08DE/$08D0 等同），
+  系右人形步进自动机相位差，属既有建模域外、本批不证明（__zp 页字节未做逐字节对齐）。
+- **三回归门全绿**：_smoke PASS（hash=**a779d9c3**，旧 b9780fa8）、_flowsim PASS（改 3 处断言：L08 0→1 钳位、
+  起刺帧要先钳 $20→$1E 再级联 ⇒ $09C5=7 → $08D0 $26→$24、$09C5=0x15 → $22→$20）、_bot PASS 27 runs 0 掉命；
+  另 _fx / _tone 全绿。
+- **归档**：`workshop/evidence/p25_renderhires_1215/` = golden/（dv_hires_f00..11 + dv_zp/idle_zp f00..11 共 36 件）
+  + p26_compare.js（正式对拍脚本，exit 0 即 PASS）。证据 sha256：dv_hires_f0=70a14c2e…、f1=e6f65360…、f3=b42f7ba1…、
+  f5=f11=a85f6d67…（稳定帧同 sha，跨帧成员完整性）。
+- **遗留**：`$09C8/$09C9` 右人形步进段残值对齐、`__zp` 页逐字节对齐、低位生物贴脸钳位 e2e（有 flowsim 单测无 golden 帧）。

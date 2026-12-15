@@ -84,7 +84,9 @@ function distL(w, d) { w.z.$08D1 = (w.z.$ED - d) & 0xFF; }   // $08D8 = $ED - $0
   assert.strictEqual(w.z.$09C5, 1, '右人形击杀计数 ++');
   assert.strictEqual(w.z.$09CD, 0x80, 'score=1 为奇 → $1854 只派左人形');
   assert.strictEqual(w.z.$00E9, 0x00, '同时右人形清场');
-  assert.strictEqual(w.z.$08D1, 0, '左人形从左侧边界进场');
+  // P26 修正：$0B43 左人形下限钳位（$BBE-$BC2 of golden $0B40 dump）——左人形从左侧边界以 $08D1=0
+  // 进场，物理帧即被钳到 1（golden idle ZP f0 L08=0 → f1 L08=1 同款）。旧的 0 是缺钳位实现下的臆造。
+  assert.strictEqual(w.z.$08D1, 1, '左人形从左侧边界进场并被 $0B43 钳到 1');
   assert.ok(w.hitLog.some(h => h.kill === 1));
 }
 // 6) 射程边界：$08D7=9 命中（$10FF `> 9` 才拒）、=10 落空、$11 起手时同距离变成对拼 $1186
@@ -133,14 +135,17 @@ function distL(w, d) { w.z.$08D1 = (w.z.$ED - d) & 0xFF; }   // $08D8 = $ED - $0
   press(w, 'L');                                           // 射程 8 内击杀左人形 → $114F → $1854 双开
   assert.strictEqual(w.z.$00E9 & 0x80, 0x80, '双开：右人形旗 $00E9 置位（$1898）');
   assert.strictEqual(w.z.$09CD & 0x80, 0x80, '双开：左人形旗 $09CD 置位');
-  assert.strictEqual(w.z.$08D0, 0x26, '$09C5=7 → 6 对外推：$08D0 $20→$26（$1A92 级联，旧表 1 对是误读）');
+  // P26 修正：L 起刺帧 $0A8F → $0B43 先做上限钳位 $08D0 $20→$1E，级联才从 $1E 起 +6 ⇒ $24
+  // （旧 0x26 是缺上限钳位时期产物；$0B43 反汇编 B9F-BA8 实证）
+  assert.strictEqual(w.z.$08D0, 0x24, '$09C5=7 → 6 对外推：钳位后 $1E 起 +6 = $24（$1A92 级联）');
   assert.strictEqual(w.z.$08D1, (0x0B - 6) & 0xFF, '$08D1 同退 6 步（8 位回绕口径）');
   const v = live(); freeze(v); face(v, false);
   v.z.$00E9 = 0x00; v.z.$09CD = 0x80; v.z.$09D1 = 0x18;
   v.z.$09C5 = 0x15; v.z.$09C0 = 0x25;                      // ≥$14 档
   v.z.$08D0 = 0x20; distL(v, 5);
   press(v, 'L');
-  assert.strictEqual(v.z.$08D0, 0x22, '$09C5=0x15 → 只 2 对外推（$1AAA 入口）');
+  // P26 同上：起刺帧先钳 $20→$1E，2 对级联 +2 ⇒ $20
+  assert.strictEqual(v.z.$08D0, 0x20, '$09C5=0x15 → 钳位后 2 对外推 = $1E+2 = $20');
 }
 // 7) 被刺（$1281 d<4 → $1340）：命 -1、L 键门禁关（$135C=$80）、$180D 重开本回合而非结束
 {

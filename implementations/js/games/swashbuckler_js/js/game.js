@@ -25,6 +25,15 @@ if (!SPR0 && typeof require === 'function') {
     try { SPR0 = require(p); break; } catch (e) { /* 该路径不适用 */ }
   }
 }
+
+// ---------- P26 背景页派生资产（gen/hires_bg.gen.js：golden 抓帧 f0 纯背景 = HGR page1 8192B） ----------
+let HIRESBG_B64 = (typeof globalThis !== 'undefined' && globalThis.SWASH_HIRES_BG) ? globalThis.SWASH_HIRES_BG.b64 : null;
+if (!HIRESBG_B64 && typeof require === 'function') {
+  for (const p of ['../gen/hires_bg.gen.js', '../../gen/hires_bg.gen.js']) {
+    try { HIRESBG_B64 = require(p).b64; break; } catch (e) { /* 该路径不适用 */ }
+  }
+}
+const HIRES_BG = HIRESBG_B64 ? b64ToBytes(HIRESBG_B64) : new Uint8Array(8192);
 let SPR_CACHE = null;
 function spriteSheet() {
   if (SPR_CACHE) return SPR_CACHE;
@@ -205,7 +214,23 @@ function r0B43(w) {
     z.$08D0++;
     if (z.$08D0 >= 0x1E) z.$ED--;   // $0B8A: 顶到右边界则玩家被拉回
   }
-  if (z.$08D0 < 7) z.$08D0 = 7;    // $0B90 下限钳位
+  // P26 补全（golden $0B43 反汇编实证，/tmp/golden_0b40.bin $B90-$C08）：
+  // 旧实现只实现前四段，后面五个钳位/推开段全缺 ⇒ JS R08 停在 32($20) 而非 golden 30($1E)。
+  if (z.$08D0 < 7) z.$08D0 = 7;                                 // $0B90-$0B9C 下限（下限分支跳过上限）
+  else if (z.$08D0 >= 0x1E) z.$08D0 = 0x1E;                     // $0B9F-$0BA8 上限 $1E
+  if (z.$08D8 <= 2) {                                           // $0BAB-$0BB7 左人形贴脸推它
+    z.$08D1 = (z.$08D1 - 1) & 0xFF;                             // $0BB2 dec
+    if (z.$08D1 === 0) z.$ED = (z.$ED + 1) & 0xFF;              // $0BB5/$0BB7：DEC 归零才拉回玩家
+  }
+  while ((z.$08D1 & 0x80) !== 0) z.$08D1 = (z.$08D1 + 1) & 0xFF; // $0BC5 bmi 环：负值 INC 到非负
+  if (z.$08D1 < 1) z.$08D1 = (z.$08D1 + 1) & 0xFF;              // $0BBE/$0BC2 下限 1
+  if (z.$08D9 <= 2) {                                           // $0BD1-$0BE2 右低位贴脸推它
+    z.$08D2 = (z.$08D2 + 1) & 0xFF;                             // $0BD8 inc
+    if (z.$08D2 >= 0x1E) z.$ED = (z.$ED - 1) & 0xFF;            // $0BDB-$0BE2：顶右边界玩家被拉回
+  }
+  if (z.$08D2 < 7) z.$08D2 = 7;                                 // $0BE4-$0BED 下限 7
+  else if (z.$08D2 >= 0x1E) z.$08D2 = 0x1E;                     // $0BF3-$0BFC 上限 $1E
+  if (z.$08D3 >= 0x21) z.$08D3 = 0x21;                          // $0BFF-$0C08 左低位上限 $21
 }
 function r0A8F(w) {                // $0A8F：物理 + 双缓冲出帧 + 5 个 actor 的绘制派发
   r0B43(w);
@@ -1014,6 +1039,40 @@ function render(world, buf) {
   return buf;
 }
 
+// ---------- 16c. P26 黄金对拍渲染：HGR page1 8192 字节（hires 布局非线性） ----------
+// off(y,c) = (y&7)*0x400 + ((y>>3)&7)*0x80 + (y>>6)*0x28 + c（40 字节/行）。
+function hiresOff(y, c) { return (y & 7) * 0x400 + ((y >> 3) & 7) * 0x80 + (y >> 6) * 0x28 + c; }
+// 与 render() 同口径（同一 $0A55 精灵数据、同一在场位判定），只是改成“每字节 7 bit 的 HGR 显存”。
+// 玩家恒画（pose=$E8 pos=$ED）；actor 按在场位逐一 OR 置位（原机显存置位/无清场路径）。
+function renderHires(w) {
+  const z = w.z;
+  const buf = Uint8Array.from(HIRES_BG);   // 真拷贝（Uint8Array.from 深拷贝，防共享底层）
+  const sheet = spriteSheet();
+  const blit = (pose, pos) => {
+    const q = sheet && sheet[pose & 0x1F];
+    if (!q || !q.rows) return;
+    const c0 = pos - q.xoff;
+    for (let r = 0; r < q.rows; r++) {
+      const y = q.row0 + r;
+      if (y < 0 || y >= 192) continue;
+      const base = hiresOff(y, 0);
+      for (let b = 0; b < q.wb; b++) {
+        const byte = q.bytes[r * q.wb + b];
+        if (!byte) continue;
+        const c = c0 + b;
+        if (c < 0 || c >= 40) continue;    // 横向按 40 字节行裁切（同 render() x∈[0,280) 口径）
+        buf[base + c] |= byte;
+      }
+    }
+  };
+  blit(z.$E8, z.$ED);                                      // 玩家
+  if (z.$00E9 & 0x80) blit(z.$08DE, z.$08D0);              // 右人形
+  if (z.$09CD & 0x80) blit(z.$09D1, z.$08D1);              // 左人形
+  if (z.$09CE & 0x80) blit(z.$09D2, z.$08D2);              // 右低位生物
+  if (z.$09CF & 0x80) blit(z.$09D3, z.$08D3);              // 左低位生物
+  return buf;
+}
+
 // ---------- 17. 反射式 bot（确定性自检/演示用；口径完全按 $10E2 的射程表） ----------
 function botKey(w) {
   const z = w.z, faceR = () => (z.$E3 & 0x40) !== 0;
@@ -1126,7 +1185,7 @@ if (typeof require !== 'undefined' && require.main === module && process.argv.in
   render(w, buf);
   bufferAscii(buf);
 }
-const API = { makeWorld, tick, render, botKey, press, step, score, restart, scriptRun, botRun, hash16, bufferAscii,
+const API = { makeWorld, tick, render, renderHires, hiresOff, botKey, press, step, score, restart, scriptRun, botRun, hash16, bufferAscii,
   W, H, SPR: SPR0, POSE, APOSE, KEYMAP, MILESTONES, readBest, writeBest, CYC_PER_TICK };
 if (typeof module !== 'undefined') module.exports = API;
 if (typeof window !== 'undefined') window.Swash = API;
