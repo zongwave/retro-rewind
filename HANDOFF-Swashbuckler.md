@@ -438,3 +438,35 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   层叠纯视觉自证零模拟差）。六门全绿，smoke 基线 b9780fa8 未漂移（scriptRun 只对末帧取哈希）。
 - 金口：P21（玩家被刺可见）+ P23（击杀确信画面）覆盖用户三项主诉的"被击/刺中/倒地"；
   序列级实机对拍（$0A8F 口径）留下一步。
+
+## 15o. P25 进行中：idle 逐像素达成；D-move 帧 310 失配的跨 run 线索（coord 代记 12-15，前会话 512K 溢出报废）
+- **已达**：idle 全帧还原 0/8192——逐像素一致在 idle 帧达成（renderHires 路线兑现，对齐 sabotage 同级标准）。GitHub main=3954248。
+- **进行中**：D-move 帧 310/8192 失配，待定"跨 run 背景差异"还是"没画左人形"。
+- **coord 预跑（本段数字出处=workshop/evidence/p25_bgcross_1215/，三件 sha256 见该目录 git 前记录：bg_chk.js=89812ce2…、hr.hires_f1.bin=e6f65360…、dv.hires_f0.bin=70a14c2e…）**：
+  `node workshop/evidence/p25_bgcross_1215/bg_chk.js` ⇒ **跨 run 背景差异=310/8192，与 D 帧失配数 310 精确相等**；差异字节 idle 侧有值（0x10/0x58/0x0f/0x6e…）D 侧=0x00，偏移 0x4c/0xc9-0xcd/0x14a-0x14c/0x1b9-0x1bb 落在人形列区。
+- **口径警告（下一步先修这个再下结论）**：bg_chk.js 的 clearCols 用**线性** r*256+c 掩列，而 hires 布局非线性（$2000+(y&7)*$400+((y>>3)&7)*$80+(y>>6)*$28+col）——"背景"残差里混着没清干净的人形像素。按非线性映射重清后重数：若仍=310 ⇒ 跨 run 背景差异成立（golden 两 run 采到不同画面态，D 帧 310 失配全数由capture 差解释，非渲染 bug）；若 <310 ⇒ 差额才是渲染缺口（查左人形）。
+- **接续纪律**：本地 main 落后 origin 属既有状态，提交唯一路径=sab_commit.sh；本支线写域=implementations/js/games/swashbuckler_js/** + HANDOFF-Swashbuckler.md；/tmp 只做抓帧运行期 scratch，先归档证据再清（本目录三件已归档，/tmp 原件可删）；**kt31 后端禁 goal**（goal 注入×kt sglang 互斥必 400，会话报废级）。
+
+## 15p. README 首页拼图右帧换"双翼夹击"（2026-12-15 本会话）✅
+- **用户指令**：GitHub README 首页 swashbuckler 拼图右侧战斗画面换为**左右两侧都有敌人进攻**。
+- **根因**：旧右帧=bot seed7 @ 3412 步，帧态 f3412 左人形已被击杀（$09CD bit6=1，lp=0x1E 死亡定格）⇒
+  画面只有右侧敌人在打、左侧是尸体，不符"两侧进攻"。"我"新扫 30K 帧确认 3412 是唯一这类单翼死敌帧。
+- **选帧（确定性，无 RNG）**：scan2 过滤=双敌在场且存活（$00E9/$09CD bit7=1 & bit6=0）+ 真两翼
+  （rr>=ed && ll<=ed）+ 双距≤15 + 无 hit/fx/残影/被刺/刺姿保持 + 非死亡定格 ⇒ 673 帧；按
+  对称/居中/进攻姿评分取 top；外部多模态 VQA（huangshan .30:8008，脚本 /tmp/vqa.js，**不进本会话 history**）
+  三轮对比：f3412 单敌 vs f5365 三体、f5365(玩家突刺) vs f5375(玩家待机)（后者包围感强）、
+  f7814 vs f7818（7818 双翼更近更对称）；定量像素（左/中/右带 on-pixel）f7818 最平衡（L=497/R=575）。
+  **终选 f7818**。
+- **口径坑（已踩）**：workshop 老工具（scan2/render_cand）的"帧 f"= 第 f+1 步后状态（step 先于记录），
+  home_shot.js 的循环 `f<FRAME` 走 FRAME 步 ⇒ 差一步（7818 步时 pp 已从 0x08 变 0x04）。
+  home_shot 用 **FRAME=7819 步 = scan2 帧号 7818**，与 VQA 认证帧 cand_07818.png 像素一致。
+- **改动**：`workshop/tools/home_shot.js` ① ROOT 由硬编码 Windows 绝对路径改 `__dirname` 相对解析
+  （Linux 工作区可跑，同 _browsim.js 先例）；② `FRAME=7819` 并注释双翼选帧依据。
+  `docs/games/swashbuckler.png` 重生成 568×192（左=标题页 280 + gap 8 + 右=战斗帧 280）。
+  README.md 未动（alt 文本仍准确）。
+- **验收**：`/tmp/val_shot.js` 解码拼图 PNG —— 尺寸 568×192 ✓；左半=标题页独立渲染 0 mismatch ✓；
+  右半=cand_07818.png（VQA 认证帧）逐像素 0 mismatch ✓；数值=7819 步后 ed=19 rr=28 ll=9
+  rh=9 lh=10 rp=0x11 lp=0x19 pp=0x08（玩家待机居中）双敌存活 无特效/低位生物 ✓；终检 VQA：
+  "左右两侧各有一名敌人同时进攻，无重叠/遮挡/空白" ✓。提交 push origin main = `ea59a629`（SAME x2）。
+- **遗留**：P25 D-move 310/8192 失配判定未接回（bg_chk.js clearCols 线性掩列系已知缺陷，需按非线性映射
+  `(y&7)*0x400+((y>>3)&7)*0x80+(y>>6)*0x28` 重清后重数）；本轮被 README 拼图任务让位。
