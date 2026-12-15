@@ -1,0 +1,122 @@
+== 带 tape_fuzz_long ==
+  [OK]   tape_fuzz_long.schema 口径三件套 =["dd2-dist7-val/v1", "tape_fuzz_long", "dd2-dist7-stream/v3"]
+  [OK]   tape_fuzz_long.counts 写／内核笔数⇄行数 =[322, 715, 322, 715]
+  [OK]   tape_fuzz_long.ring 指令环装钩面 =[521, 24, 0, 0, 31, 48]
+  [OK]   tape_fuzz_long.enAttach tr／en 落字段 =[322, 322, 322]
+  [OK]   tape_fuzz_long.valStat 值算式桶直方 ={"carryIn": 7, "shift": 230, "mem:rom": 34, "tx": 4, "imm": 47}
+  [OK]   tape_fuzz_long.ok 复算全中 =[0, 322, 322]
+  [OK]   tape_fuzz_long.zero 十个「必须为零／登记值」 =[0, 0, 0, 0, 0, 0, 0, 0, 0, 31]
+  [OK]   tape_fuzz_long.noop 空入口（重入即 return 的入口壳） =[0, 0]
+  [OK]   tape_fuzz_long.split 入口边界返回分类（空入口／拆分入口／def 侧／折半入口侧） =[0, 0, 0, 0, 0, 0]
+  [OK]   tape_fuzz_long.noopZero 本带没有 busy 让位的真重入空入口（登记值 0）
+  [OK]   tape_fuzz_long.splitSplitLeg 折半入口侧拆分（0）不超过折半总数（230）
+  [OK]   tape_fuzz_long.romLeg ROM 源读数腿笔数（逐笔与仓库 ROM 字节对拍） =34
+  [OK]   tape_fuzz_long.fold 折半两问（A＝pre／入口读的就是这一格） =[230, 230, 230]
+  [OK]   tape_fuzz_long.foldRows 行上 fold 旗标条数⇄桶数 =230
+  [OK]   tape_fuzz_long.sitesN 每站笔数 ={"ph$1fd7b": 7, "ph$081ce": 230, "ph$08204": 34, "ph$0826e": 4, "ph$08c94": 12, "ph$083b9": 3, "ph$08674": 5, "ph$08d9d": 10, "ph$086e0": 4, "ph$086bb
+  [OK]   tape_fuzz_long.sitesRout 每站例程 ={"ph$1fd7b": "page4_fill_shift", "ph$081ce": "slot_decay_tail_81ca", "ph$08204": "slot_restart_tail_81f2", "ph$0826e": "slot_timer_preset_825c", "ph$0
+  [OK]   tape_fuzz_long.sitesKinds 每站桶 ={"ph$1fd7b": {"carryIn": 7}, "ph$081ce": {"shift": 230}, "ph$08204": {"mem:rom": 34}, "ph$0826e": {"tx": 4}, "ph$08c94": {"imm": 12}, "ph$083b9": {"im
+  [OK]   tape_fuzz_long.sitesDefs 每站 def 指令址 ={"ph$1fd7b": ["ph$1fd6e pha"], "ph$081ce": ["ph$081cd lsr"], "ph$08204": ["ph$08201 lda"], "ph$0826e": ["ph$0826d tya"], "ph$08c94": ["ph$08c92 lda"],
+  [OK]   tape_fuzz_long.sitesVals 每站写入值直方 ={"ph$1fd7b": {"val:0": 7}, "ph$081ce": {"val:0": 213, "val:1": 11, "val:2": 6}, "ph$08204": {"val:2": 23, "val:4": 11}, "ph$0826e": {"val:5": 4}, "ph$
+  [OK]   tape_fuzz_long.romTables ROM 表址⇄笔数⇄值⇄ea ={"ph$08242": {"n": 23, "vals": {"val:2": 23}, "ea": {"ea:$8242": 23}}, "ph$08240": {"n": 11, "vals": {"val:4": 11}, "ea": {"ea:$8240": 11}}}
+  [OK]   tape_fuzz_long.ramCells RAM 源（三带应为空＝距离参数不从别的 RAM 单元取） ={}
+  [OK]   tape_fuzz_long.carry carryIn 7 笔：入口寄存器值＝post
+  [OK]   tape_fuzz_long.carryN carryIn 条数 =[7, 7]
+  [OK]   tape_fuzz_long.foldEach 折半桶逐行 pre>>1＝post（230 笔）
+  [OK]   tape_fuzz_long.immRom 立即数桶 def 全是 ROM 的 lda #（47 笔）
+  [OK]   tape_fuzz_long.pair 内核 d⇄同槽最后一笔写 =[715, 0, 0]
+  [OK]   tape_fuzz_long.pairPy 同一条腿 python 复算 =[715, 0, 0]
+  [OK]   tape_fuzz_long.unfed 写入≠生效（件登记⇄python 复算） =[46, 46]
+  [OK]   tape_fuzz_long.writersIdle 本带没跑到的写手例程 =["anim7_relay18_86fa", "anim8_relay18_871d", "anim9_hold_8740", "knockback_state19_8e4c", "pose7_bfstate_889d", "pose7_refresh2_88ff", "pose7scale_a_8
+  [OK]   tape_fuzz_long.order v 行序号递增＋k 行 ks 连续
+  [OK]   tape_fuzz_long.p98sha 对照件 sha⇄已发表 checksums ="5050dce73f6dc5b7"
+  [OK]   tape_fuzz_long.x98counts 上一批入库通道件行数字 =[322, 715]
+  [OK]   tape_fuzz_long.x98unfed unfed 在 p98 件里独立复算同数 =46
+  [OK]   tape_fuzz_long.x98decay 折半站笔数⇄shift 桶（P5b97 发表口径） =[230, 230]
+  [OK]   tape_fuzz_long.x98restart ROM 表读全部出自重开尾一站 =34
+
+== 带 tape_advL4 ==
+  [OK]   tape_advL4.schema 口径三件套 =["dd2-dist7-val/v1", "tape_advL4", "dd2-dist7-stream/v3"]
+  [OK]   tape_advL4.counts 写／内核笔数⇄行数 =[311, 1461, 311, 1461]
+  [OK]   tape_advL4.ring 指令环装钩面 =[521, 24, 0, 0, 33, 48]
+  [OK]   tape_advL4.enAttach tr／en 落字段 =[311, 311, 311]
+  [OK]   tape_advL4.valStat 值算式桶直方 ={"carryIn": 7, "shift": 166, "mem:rom": 61, "tx": 18, "imm": 59}
+  [OK]   tape_advL4.ok 复算全中 =[0, 311, 311]
+  [OK]   tape_advL4.zero 十个「必须为零／登记值」 =[0, 0, 0, 0, 0, 0, 0, 0, 0, 33]
+  [OK]   tape_advL4.noop 空入口（重入即 return 的入口壳） =[0, 0]
+  [OK]   tape_advL4.split 入口边界返回分类（空入口／拆分入口／def 侧／折半入口侧） =[0, 0, 3, 3, 0, 1]
+  [OK]   tape_advL4.noopZero 本带没有 busy 让位的真重入空入口（登记值 0）
+  [OK]   tape_advL4.splitSplitLeg 折半入口侧拆分（1）不超过折半总数（166）
+  [OK]   tape_advL4.romLeg ROM 源读数腿笔数（逐笔与仓库 ROM 字节对拍） =61
+  [OK]   tape_advL4.fold 折半两问（A＝pre／入口读的就是这一格） =[166, 166, 166]
+  [OK]   tape_advL4.foldRows 行上 fold 旗标条数⇄桶数 =166
+  [OK]   tape_advL4.sitesN 每站笔数 ={"ph$1fd7b": 7, "ph$081ce": 166, "ph$08204": 61, "ph$0826e": 18, "ph$08d9d": 13, "ph$08c94": 15, "ph$086e0": 5, "ph$08726": 3, "ph$08749": 4, "ph$0890
+  [OK]   tape_advL4.sitesRout 每站例程 ={"ph$1fd7b": "page4_fill_shift", "ph$081ce": "slot_decay_tail_81ca", "ph$08204": "slot_restart_tail_81f2", "ph$0826e": "slot_timer_preset_825c", "ph$0
+  [OK]   tape_advL4.sitesKinds 每站桶 ={"ph$1fd7b": {"carryIn": 7}, "ph$081ce": {"shift": 166}, "ph$08204": {"mem:rom": 61}, "ph$0826e": {"tx": 18}, "ph$08d9d": {"imm": 13}, "ph$08c94": {"i
+  [OK]   tape_advL4.sitesDefs 每站 def 指令址 ={"ph$1fd7b": ["ph$1fd6e pha"], "ph$081ce": ["ph$081cd lsr"], "ph$08204": ["ph$08201 lda"], "ph$0826e": ["ph$0826d tya"], "ph$08d9d": ["ph$08d9b lda"],
+  [OK]   tape_advL4.sitesVals 每站写入值直方 ={"ph$1fd7b": {"val:0": 7}, "ph$081ce": {"val:0": 151, "val:1": 10, "val:2": 5}, "ph$08204": {"val:4": 28, "val:2": 33}, "ph$0826e": {"val:5": 18}, "ph
+  [OK]   tape_advL4.romTables ROM 表址⇄笔数⇄值⇄ea ={"ph$08240": {"n": 28, "vals": {"val:4": 28}, "ea": {"ea:$8240": 28}}, "ph$08242": {"n": 27, "vals": {"val:2": 27}, "ea": {"ea:$8242": 27}}, "ph$08243
+  [OK]   tape_advL4.ramCells RAM 源（三带应为空＝距离参数不从别的 RAM 单元取） ={}
+  [OK]   tape_advL4.carry carryIn 7 笔：入口寄存器值＝post
+  [OK]   tape_advL4.carryN carryIn 条数 =[7, 7]
+  [OK]   tape_advL4.foldEach 折半桶逐行 pre>>1＝post（166 笔）
+  [OK]   tape_advL4.immRom 立即数桶 def 全是 ROM 的 lda #（59 笔）
+  [OK]   tape_advL4.pair 内核 d⇄同槽最后一笔写 =[1461, 0, 0]
+  [OK]   tape_advL4.pairPy 同一条腿 python 复算 =[1461, 0, 0]
+  [OK]   tape_advL4.unfed 写入≠生效（件登记⇄python 复算） =[60, 60]
+  [OK]   tape_advL4.writersIdle 本带没跑到的写手例程 =["pose7_timer_c_89a6", "slot_init_tail_a_8343", "slot_init_tail_b_83ad", "state06_watch_9247"]
+  [OK]   tape_advL4.order v 行序号递增＋k 行 ks 连续
+  [OK]   tape_advL4.p98sha 对照件 sha⇄已发表 checksums ="9e897f8db0f11c76"
+  [OK]   tape_advL4.x98counts 上一批入库通道件行数字 =[311, 1461]
+  [OK]   tape_advL4.x98unfed unfed 在 p98 件里独立复算同数 =60
+  [OK]   tape_advL4.x98decay 折半站笔数⇄shift 桶（P5b97 发表口径） =[166, 166]
+  [OK]   tape_advL4.x98restart ROM 表读全部出自重开尾一站 =61
+
+== 带 tape_play1 ==
+  [OK]   tape_play1.schema 口径三件套 =["dd2-dist7-val/v1", "tape_play1", "dd2-dist7-stream/v3"]
+  [OK]   tape_play1.counts 写／内核笔数⇄行数 =[879, 1623, 879, 1623]
+  [OK]   tape_play1.ring 指令环装钩面 =[521, 24, 0, 0, 26, 48]
+  [OK]   tape_play1.enAttach tr／en 落字段 =[879, 878, 879]
+  [OK]   tape_play1.valStat 值算式桶直方 ={"carryIn": 7, "shift": 724, "mem:rom": 69, "tx": 10, "imm": 69}
+  [OK]   tape_play1.ok 复算全中 =[0, 879, 879]
+  [OK]   tape_play1.zero 十个「必须为零／登记值」 =[0, 0, 0, 0, 0, 0, 0, 0, 0, 26]
+  [OK]   tape_play1.noop 空入口（重入即 return 的入口壳） =[0, 0]
+  [OK]   tape_play1.split 入口边界返回分类（空入口／拆分入口／def 侧／折半入口侧） =[0, 0, 1, 1, 0, 1]
+  [OK]   tape_play1.noopZero 本带没有 busy 让位的真重入空入口（登记值 0）
+  [OK]   tape_play1.splitSplitLeg 折半入口侧拆分（1）不超过折半总数（724）
+  [OK]   tape_play1.romLeg ROM 源读数腿笔数（逐笔与仓库 ROM 字节对拍） =69
+  [OK]   tape_play1.fold 折半两问（A＝pre／入口读的就是这一格） =[724, 724, 724]
+  [OK]   tape_play1.foldRows 行上 fold 旗标条数⇄桶数 =724
+  [OK]   tape_play1.sitesN 每站笔数 ={"ph$1fd7b": 7, "ph$081ce": 724, "ph$08204": 69, "ph$0826e": 10, "ph$08d9d": 5, "ph$08c94": 13, "ph$083b9": 1, "ph$083db": 1, "ph$09250": 1, "ph$08674
+  [OK]   tape_play1.sitesRout 每站例程 ={"ph$1fd7b": "page4_fill_shift", "ph$081ce": "slot_decay_tail_81ca", "ph$08204": "slot_restart_tail_81f2", "ph$0826e": "slot_timer_preset_825c", "ph$0
+  [OK]   tape_play1.sitesKinds 每站桶 ={"ph$1fd7b": {"carryIn": 7}, "ph$081ce": {"shift": 724}, "ph$08204": {"mem:rom": 69}, "ph$0826e": {"tx": 10}, "ph$08d9d": {"imm": 5}, "ph$08c94": {"im
+  [OK]   tape_play1.sitesDefs 每站 def 指令址 ={"ph$1fd7b": ["ph$1fd6e pha"], "ph$081ce": ["ph$081cd lsr"], "ph$08204": ["ph$08201 lda"], "ph$0826e": ["ph$0826d tya"], "ph$08d9d": ["ph$08d9b lda"],
+  [OK]   tape_play1.sitesVals 每站写入值直方 ={"ph$1fd7b": {"val:0": 7}, "ph$081ce": {"val:0": 692, "val:1": 32}, "ph$08204": {"val:4": 13, "val:2": 56}, "ph$0826e": {"val:5": 10}, "ph$08d9d": {"v
+  [OK]   tape_play1.romTables ROM 表址⇄笔数⇄值⇄ea ={"ph$08240": {"n": 13, "vals": {"val:4": 13}, "ea": {"ea:$8240": 13}}, "ph$08242": {"n": 56, "vals": {"val:2": 56}, "ea": {"ea:$8242": 56}}}
+  [OK]   tape_play1.ramCells RAM 源（三带应为空＝距离参数不从别的 RAM 单元取） ={}
+  [OK]   tape_play1.carry carryIn 7 笔：入口寄存器值＝post
+  [OK]   tape_play1.carryN carryIn 条数 =[7, 7]
+  [OK]   tape_play1.foldEach 折半桶逐行 pre>>1＝post（724 笔）
+  [OK]   tape_play1.immRom 立即数桶 def 全是 ROM 的 lda #（69 笔）
+  [OK]   tape_play1.pair 内核 d⇄同槽最后一笔写 =[1623, 0, 0]
+  [OK]   tape_play1.pairPy 同一条腿 python 复算 =[1623, 0, 0]
+  [OK]   tape_play1.unfed 写入≠生效（件登记⇄python 复算） =[64, 64]
+  [OK]   tape_play1.winKinds 已发表窗 f>=3227 内的桶直方 ={"mem:rom": 69, "tx": 10, "imm": 69, "shift": 721}
+  [OK]   tape_play1.writersIdle 本带没跑到的写手例程 =["pose7_bfstate_889d", "pose7_refresh2_88ff", "pose7_timer_c_89a6", "slot_init_tail_a_8343", "state13_flip_8d49", "state28_partnerlock_9321"]
+  [OK]   tape_play1.order v 行序号递增＋k 行 ks 连续
+  [OK]   tape_play1.p98sha 对照件 sha⇄已发表 checksums ="010ca6c1dea630dd"
+  [OK]   tape_play1.x98counts 上一批入库通道件行数字 =[879, 1623]
+  [OK]   tape_play1.x98unfed unfed 在 p98 件里独立复算同数 =64
+  [OK]   tape_play1.x98decay 折半站笔数⇄shift 桶（P5b97 发表口径） =[724, 724]
+  [OK]   tape_play1.x98restart ROM 表读全部出自重开尾一站 =69
+
+== 跨带腿 ==
+  [OK]   C.writersUnion 三条带观察到的写手例程并集=24（清单=24）
+  [OK]   C.writersUnionEqSites98 并集⇄三条带 p98 件例程并集（V2 交给本件的那条腿）
+  [OK]   C.unfed 三带写入≠生效笔数 =[46, 60, 64]
+  [OK]   C.valTotal 三带写笔数合计 =[1512]
+  [OK]   C.fold 三带折半笔数／ROM 源笔数 =[1120, 164]
+  [OK]   C.romTabs 三带 ROM 表址并集 =[["ph$08240", "ph$08242", "ph$08243"]]
+  [OK]   C.kinds 三带值算式桶并集 =[["carryIn", "imm", "mem:rom", "shift", "tx"]]
+  [OK]   C.split 三带入口边界分类合计（拆分入口／折半入口侧／def 侧／空入口） =[4, 2, 0, 0]
+总计 FAIL=0（OK 腿 114 条）

@@ -1,0 +1,6 @@
+BASE 判据全绿（FAIL=0）
+格=62 BASE=1 CAUGHT=57 REGISTER=4 VACUOUS=0 THROW=0 BAD=0
+  R01_opcodeTable REGISTER：V3 操作码穷尽＝静态读 ROM：负责人＝采集器 --selfcheck＋每次跑通道件现算
+  R02_mnCross REGISTER：V4b 本表 mn⇄SS.dec mn＝静态读 ROM：负责人同上
+  R03_streamDeterminism REGISTER：A/B 两跑逐字节＝runs.sh 第②步负责，本电池不动机器
+  R04_pairV8 REGISTER：V8 的输入字段（verdict/wI/wPost/wIp）全被 V98 逐行钉住＝数据注入打不到：负责人＝判据 pairPy 的 python 独立复算＋runs.sh 第⑥步

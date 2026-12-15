@@ -1,0 +1,6 @@
+# P5b99 跑名册：带名 帧预算 跨工具对照件
+# 第三列 p98＝对照件走已入库的 evidence/p98_dist7_rp_channel_<带>.jsonl（另一套量具的独立产出，
+# 本批不另跑流；通道件的 V8 配对腿逐条与它比，判据另有双向缺失腿）
+tape_fuzz_long 2600 p98
+tape_advL4 4200 p98
+tape_play1 6000 p98
