@@ -112,7 +112,10 @@ pub(crate) fn displayed_of(m: &SemanticMachine) -> [u8; DISPLAYED_CELLS] {
 ///
 /// * the session **has** a printout → it equals the machine's 960 displayed cells
 ///   byte for byte. This is the axis that goes live on the death frame, whose
-///   `$400E` reprint the domain has run inside its own `tick` since P86a;
+///   `$400E` reprint the domain has run inside its own `tick` since P86a. 【P120a】
+///   counts this shape: `predicted` is how many boundaries closed as a two-sided
+///   prediction, and a failure names the first cell that disagrees rather than
+///   dumping 960 bytes;
 /// * the session has **none** → the machine's page must equal the *previous*
 ///   boundary's. A page that moves while the domain is blind is the save-game hole
 ///   `sabotage-domain`'s `lifecycle_tests` measures (the printout is state the
@@ -121,9 +124,46 @@ pub(crate) fn displayed_of(m: &SemanticMachine) -> [u8; DISPLAYED_CELLS] {
 ///
 /// The check is a per-boundary delta, not a comparison against the ride's start, so
 /// a reprint in the wrong frame is caught at that frame, not at the end.
+///
+/// 【P120a】the two shapes are counted, because the ledger's claim about the text
+/// axis is now "every boundary of the long rides closed as a **prediction**". A
+/// claim of that shape needs a reading of the other shape, not a sentence: a ride
+/// that quietly lost its page would keep comparing 960 cells against nothing at all,
+/// and only `pageless` moves. The domain-side law sits next to it, in
+/// `sabotage-domain`'s `lifecycle_tests::the_printout_is_authored_once_and_replaced_once_per_death`.
 #[derive(Default)]
 pub(crate) struct TextAxis {
     previous: Option<[u8; DISPLAYED_CELLS]>,
+    /// Boundaries closed **two-sided**: the session had a printout and its own 960
+    /// cells were compared against the board's.
+    pub(crate) predicted: u64,
+    /// Boundaries closed **one-sided**: the session was pageless, so only the
+    /// board's own delta could be checked. Zero on every ride that opens its own
+    /// game; non-zero means a page went missing mid-ride.
+    pub(crate) pageless: u64,
+}
+
+/// The first displayed cell where a predicted page and the board's page disagree,
+/// phrased so a failure points at a **cell** (row/column, with both bytes) instead
+/// of printing the whole 960-byte image.
+fn first_text_break(predicted: &[u8], shown: &[u8]) -> String {
+    let cols = usize::from(TEXT_COLS);
+    predicted
+        .iter()
+        .zip(shown.iter())
+        .position(|(left, right)| left != right)
+        .map_or_else(
+            || "no displayed cell differs".to_string(),
+            |index| {
+                format!(
+                    "row {} column {}: the session holds {:02X}, the board shows {:02X}",
+                    index / cols,
+                    index % cols,
+                    predicted[index],
+                    shown[index]
+                )
+            },
+        )
 }
 
 impl TextAxis {
@@ -137,11 +177,16 @@ impl TextAxis {
     pub(crate) fn boundary(&mut self, game: &Game, m: &SemanticMachine, tag: &str) {
         let shown = displayed_of(m);
         match game.text() {
-            Some(printed) => assert_eq!(
-                printed.displayed(),
-                shown,
-                "{tag}: the printout left the machine's 40-column page"
-            ),
+            Some(printed) => {
+                let predicted = printed.displayed();
+                assert_eq!(
+                    predicted,
+                    shown,
+                    "{tag}: the printout left the machine's 40-column page - {}",
+                    first_text_break(&predicted, &shown)
+                );
+                self.predicted += 1;
+            }
             None => {
                 if let Some(previous) = self.previous {
                     assert_eq!(
@@ -149,6 +194,7 @@ impl TextAxis {
                         "{tag}: the machine moved its text page while the domain was pageless"
                     );
                 }
+                self.pageless += 1;
             }
         }
         self.previous = Some(shown);

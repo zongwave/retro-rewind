@@ -65,8 +65,8 @@ use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use crate::domain_title_screen_tests::{displayed_of, off_screen_of, OffScreenAxis, TextAxis};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput, RestartInput, RestartOutcome,
-    OFF_SCREEN_BYTES,
+    text_line_addr, Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput, RestartInput,
+    RestartOutcome, OFF_SCREEN_BYTES, TEXT_COLS,
 };
 
 /// The gun's screen position: the walker boundary sits at ground columns 16/21
@@ -2085,4 +2085,117 @@ pub(crate) fn bot_ride_frame(
         page_break_report(domain_page, &diff, &state.recent, game.snapshot()),
     );
     None
+}
+
+/// 【P120a】The text axis has teeth, and they bite on a **cell**.
+///
+/// The ledger now claims every one of its text boundaries closed as a two-sided
+/// prediction (`four_lives_then_replay` asserts `pageless == 0`), and a claim of that
+/// shape is worth exactly what its failure looks like. So this witness puts the one
+/// machine event the axis is meant to catch onto a live ride — the board changing a
+/// displayed text cell that the domain's model says nobody touches while a life plays
+/// (`domain_text_author_tests` censuses those stores at zero, P83a) — and asks two
+/// things of [`TextAxis::boundary`]:
+///
+/// * it must **reject** the boundary, on the frame it happened rather than at the
+///   end of the ride, because the axis is a per-boundary comparison;
+/// * it must say **which cell**, since "the pages differ" over a 960-byte image is
+///   not information a reader can act on.
+///
+/// Then it puts the byte back and asks the axis to close the same boundary quietly,
+/// which is the half that keeps a permanently-red axis from passing as a witness.
+///
+/// What this does **not** prove: that the machine ever does this. It does the other
+/// direction — the model says it will notice if it does.
+#[test]
+fn the_text_axis_names_the_cell_the_board_moved() {
+    const SEED: u16 = 0x8ACE;
+    const RIDE_FRAMES: u32 = 120;
+    /// A cell the title printout authors, so the session holds a specific byte there
+    /// and a one-bit change cannot land on the predicted value by accident.
+    const ROW: u8 = 3;
+    const COLUMN: u8 = 7;
+
+    /// Run `probe`, returning its panic message. The panic hook is parked so the
+    /// expected failure does not spray a backtrace through the test log.
+    fn panic_message(probe: impl FnOnce() + std::panic::UnwindSafe) -> Option<String> {
+        std::panic::catch_unwind(probe)
+            .err()
+            .and_then(|payload| payload.downcast_ref::<String>().cloned())
+    }
+
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(SEED);
+    for frame in 0..RIDE_FRAMES {
+        if bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+            &mut NoTap,
+        )
+        .is_some()
+        {
+            panic!("the ride died at frame {frame}, too short to poke a live text cell");
+        }
+    }
+    assert_eq!(
+        state.text.pageless, 0,
+        "the ride closed {} boundaries with no printout, so this witness would be \
+         testing the one-sided shape",
+        state.text.pageless
+    );
+    let predicted = game
+        .text()
+        .expect("a ride that opened its own game always has a printout")
+        .displayed();
+    let cell = usize::from(ROW) * usize::from(TEXT_COLS) + usize::from(COLUMN);
+    assert_ne!(
+        predicted[cell], 0,
+        "row {ROW} column {COLUMN} is dark in the printout, so a poke there proves nothing"
+    );
+
+    let addr = text_line_addr(ROW) + u16::from(COLUMN);
+    let before = m.peek(addr);
+    let previous_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    m.poke(addr, before ^ 0x20);
+    let tampered = panic_message(std::panic::AssertUnwindSafe(|| {
+        state
+            .text
+            .boundary(&game, &m, "seed 0x8ACE: witness ride, tampered cell")
+    }));
+    m.poke(addr, before);
+    let restored = panic_message(std::panic::AssertUnwindSafe(|| {
+        state
+            .text
+            .boundary(&game, &m, "seed 0x8ACE: witness ride, byte restored")
+    }));
+    std::panic::set_hook(previous_hook);
+
+    let message = tampered.expect("a poked text cell closed the boundary unnoticed");
+    assert!(
+        message.contains("the printout left"),
+        "the failure did not come from the prediction half of the axis: {message}"
+    );
+    assert!(
+        message.contains(&format!("row {ROW} column {COLUMN}")),
+        "the failure did not name the cell: {message}"
+    );
+    assert!(
+        message.contains(&format!("{:02X}", predicted[cell])),
+        "the failure did not show what the session predicted: {message}"
+    );
+    assert!(
+        restored.is_none(),
+        "the axis stayed red after the byte went back, so it was not watching the poke: \
+         {}",
+        restored.expect("a panic payload that is not a String")
+    );
+    println!(
+        "text teeth: one bit at {} (row {ROW} column {COLUMN}) rejected on the frame it \
+         happened, naming the cell; the same boundary closed clean once the byte went back",
+        addr
+    );
 }

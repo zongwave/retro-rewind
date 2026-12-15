@@ -113,6 +113,20 @@ struct Ride {
     /// Frame boundaries where the printout the session shows is **not** what the
     /// live score pair would print: the page is stale memory, as on the machine.
     stale_prints: u32,
+    /// Frame boundaries where the session had **no** printout mounted. A board-free
+    /// ride authors one at its opening frame and never loses it, so this reads zero —
+    /// and it is read, not asserted in prose, because [`Game::text`] is an `Option`
+    /// and a ride that silently lost the page would otherwise keep passing every
+    /// other witness in this module (P120a).
+    pageless_frames: u32,
+    /// The frames in which the mounted printout was **replaced**: the printout
+    /// event. [`Game::text`] can move on exactly one kind of frame — the one whose
+    /// [`Game::tick`] runs the warm-init boundary itself (【P86a】) — so this counter
+    /// is the printout's write log, and [`Ride::printout_event_frames`] says which.
+    printout_events: u32,
+    /// Which frames those events landed on, for the law in
+    /// [`the_printout_is_authored_once_and_replaced_once_per_death`].
+    printout_event_frames: Vec<u32>,
     write_frames: u32,
     parked_frames: u32,
     distinct_sounds: usize,
@@ -226,6 +240,8 @@ fn ride(game: &mut Game, frames: u32, frame0: u32) -> Ride {
     let mut states_p111a = Vec::with_capacity(frames as usize);
     let mut snapshots = Vec::with_capacity(frames as usize);
     let mut stale_prints = 0u32;
+    let mut pageless_frames = 0u32;
+    let mut printout_event_frames: Vec<u32> = Vec::new();
     let mut write_frames = 0u32;
     let mut parked_frames = 0u32;
     let mut sounds = std::collections::BTreeSet::new();
@@ -244,6 +260,7 @@ fn ride(game: &mut Game, frames: u32, frame0: u32) -> Ride {
             fresh.print_title(snapshot.score, snapshot.high_score);
             stale_prints += u32::from(printed.displayed() != fresh.displayed());
         }
+        pageless_frames += u32::from(game.text().is_none());
         let live = [
             snapshot.shells.iter().filter(|s| s.active != 0).count(),
             snapshot.fliers.iter().filter(|f| f.status != 0).count(),
@@ -340,6 +357,8 @@ fn ride(game: &mut Game, frames: u32, frame0: u32) -> Ride {
                 "frame {frame}: the steer key was refused after a death"
             );
             latched = STEER_KEY;
+            printout_event_frames
+                .extend((game.text().map(|text| text.displayed()) != before_text).then_some(frame));
             digests.push(game.page().page_digest());
             states.push(frame_fingerprint(game));
             states_p111a.push(frame_fingerprint_p111a(game));
@@ -359,6 +378,8 @@ fn ride(game: &mut Game, frames: u32, frame0: u32) -> Ride {
         latched &= 0x7f;
         let after = game.page().page_digest();
         write_frames += u32::from(after != before_page);
+        printout_event_frames
+            .extend((game.text().map(|text| text.displayed()) != before_text).then_some(frame));
         digests.push(after);
         states.push(frame_fingerprint(game));
         states_p111a.push(frame_fingerprint_p111a(game));
@@ -371,6 +392,9 @@ fn ride(game: &mut Game, frames: u32, frame0: u32) -> Ride {
         states_p111a,
         snapshots,
         stale_prints,
+        pageless_frames,
+        printout_events: printout_event_frames.len() as u32,
+        printout_event_frames,
         write_frames,
         parked_frames,
         distinct_sounds: sounds.len(),
@@ -684,5 +708,101 @@ fn a_board_free_ride_replays_itself_state_after_state() {
         after.deaths.len(),
         first.deaths.iter().filter(|d| d.frame >= FORK_AT).count(),
         "the split ride ended a different number of lives after the fork"
+    );
+}
+
+/// 【P120a】The printout is a **once-authored, once-per-death event**, read off the
+/// board-free ride instead of asserted in prose.
+///
+/// [`Game::text`] is an `Option`, and two kinds of caller live on whichever side of
+/// that `Option` a frame falls. A save game built on [`Game::into_parts`] loses the
+/// page, and [`a_board_free_ride_replays_itself_state_after_state`] counts how long
+/// it stays lost. The rides in `sabotage-semantic` do the opposite: they read the
+/// mounted page as a **prediction** — every boundary they close compares the
+/// session's own 960 displayed cells against the board's — and that is only a
+/// two-sided claim on a frame where a page is mounted at all. Until this batch that
+/// "on a frame where…" rested on the harness noticing, not on the domain.
+///
+/// So the law is stated where it belongs, on the domain's own ride:
+///
+/// * a session that has played its opening frame mounts a printout and **nothing
+///   clears it** — `pageless_frames` reads zero across all six lives;
+/// * the only frames that **replace** it are the frames whose [`Game::tick`] runs
+///   the warm-init boundary (【P86a】): exactly one per death, landing on the frame
+///   *before* the ride records that death, because the frame body that dies raises
+///   [`DomainSnapshot::restart_pending`] and prints in the same frame.
+///
+/// What this does **not** prove: that the page matches the Apple II's `$0400-$07FF`.
+/// That is the `sabotage-semantic` rides' claim, and they close it cell by cell
+/// against the board; this witness only fixes *when the domain is allowed to change
+/// its own mind about the page*.
+#[test]
+fn the_printout_is_authored_once_and_replaced_once_per_death() {
+    /// The frame a death is recorded on, minus the frame whose `tick` died: the
+    /// dying frame body prints, then the key loop spins `PARKED_PER_DEATH` parked
+    /// passes, and only on the following frame does this ride record the death.
+    const DEATH_RECORD_DELAY: u32 = PARKED_PER_DEATH + 1;
+    let mut game = cold_open();
+    assert!(
+        game.text().is_some(),
+        "the opening frame mounted no printout, so the ride below would measure nothing"
+    );
+    let opening_pair = (
+        game.snapshot().score.value(),
+        game.snapshot().high_score.value(),
+    );
+    let run = ride(&mut game, RIDE_FRAMES, 0);
+    assert_eq!(
+        run.pageless_frames, 0,
+        "a board-free ride rode {} boundaries without a printout: the page is authored at \
+         the opening frame and nothing in a frame body clears it",
+        run.pageless_frames
+    );
+    // Which deaths are *visible*: `print_title` is a pure function of the score pair,
+    // so a death that dies with the pair already mounted reprints byte-identical
+    // bytes and moves nothing (【P84a】 states this for the machine's reboot; this is
+    // the same fact read off the domain's own page).
+    let mut visible: Vec<u32> = Vec::new();
+    let mut mounted = opening_pair;
+    for death in &run.deaths {
+        let printed = (death.score, death.high);
+        if printed != mounted {
+            visible.push(death.frame - DEATH_RECORD_DELAY);
+            mounted = printed;
+        }
+    }
+    assert_eq!(
+        run.printout_event_frames,
+        visible,
+        "the printout moved on {} frames, the deaths explain {} of them: every visible \
+         replacement must belong to a dying frame, and every dying frame whose score pair \
+         differs must show",
+        run.printout_event_frames.len(),
+        visible.len()
+    );
+    assert_eq!(
+        run.printout_events as usize,
+        visible.len(),
+        "the event counter and the event ledger disagree"
+    );
+    assert!(
+        run.deaths.len() > visible.len(),
+        "with no invisible reprint this witness would not be separating an event from a byte"
+    );
+    println!(
+        "printout law: authored at frame 0 and never cleared across {} boundaries; replaced \
+         on {} of {} deaths at {:?} ({} reprints were byte-identical because the score pair \
+         was already mounted: opening {:04}/{:04}, deaths {:?})",
+        RIDE_FRAMES,
+        visible.len(),
+        run.deaths.len(),
+        run.printout_event_frames,
+        run.deaths.len() - visible.len(),
+        opening_pair.0,
+        opening_pair.1,
+        run.deaths
+            .iter()
+            .map(|death| (death.frame, death.score))
+            .collect::<Vec<_>>()
     );
 }

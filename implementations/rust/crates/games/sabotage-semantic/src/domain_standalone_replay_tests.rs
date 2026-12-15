@@ -191,8 +191,10 @@ impl RideTap for Recorder {
 /// stream with no machine at all, three axes hashed against the ride. Returns
 /// the **replayed** session's speaker shape — boundaries that strobed at all and
 /// total `$C030` reads it predicted for itself — which the caller checks against
-/// [`SPEAKER_SHAPE`].
-fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) -> (usize, u64) {
+/// [`SPEAKER_SHAPE`], plus how many of the ride's own boundaries closed as a
+/// **two-sided text prediction** (【P120a】: the other shape, a boundary where the
+/// session had no page mounted, is asserted to never happen here).
+fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) -> (usize, u64, u64) {
     // ---- Phase A: the ride, machine-cross-checked every asserted frame.
     let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
     // An un-stepped machine: the attract state and opening page the replay
@@ -393,6 +395,10 @@ fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) -> (
         DISPLAYED_CELLS,
         replay.snapshot().score
     );
+    println!(
+        "seed {seed:#06x}: text axis closed {} boundaries as a two-sided prediction          (domain's own 960 cells against the board's), {} with no page mounted",
+        state.text.predicted, state.text.pageless
+    );
     // The ridden session and the machine-free session end as the same state:
     // the ride's final snapshot is the one the machine cross-checked every
     // frame, so field equality here is transitively machine equality. The
@@ -403,7 +409,24 @@ fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) -> (
         diffs.is_empty(),
         "the replay ended somewhere else: {diffs:?}"
     );
-    (replay_spkr_boundaries, replay_spkr_reads)
+    // 【P120a】The text axis of this ride was a **prediction**, not a watch, at every
+    // single boundary: the session mounted a printout from its opening frame, so the
+    // 960 cells compared against the board were the domain's own. `pageless` is the
+    // other shape — a boundary where the session had no page and the axis could only
+    // diff the board against itself — and it reads zero, which is what lets the ledger
+    // say "every text boundary was byte-compared against a prediction". The law behind
+    // it is the domain's: `lifecycle_tests::the_printout_is_authored_once_and_replaced_once_per_death`.
+    assert_eq!(
+        state.text.pageless, 0,
+        "seed {seed:#06x}: {}/{} of this ride's boundaries were closed with no printout          mounted, so the text axis there was a one-sided watch, not a prediction",
+        state.text.pageless,
+        state.text.predicted + state.text.pageless,
+    );
+    (
+        replay_spkr_boundaries,
+        replay_spkr_reads,
+        state.text.predicted,
+    )
 }
 
 /// The ledger: every rideable seed, four lives on the board (three death
@@ -427,6 +450,22 @@ const SPEAKER_SHAPE: [(u16, usize, u64); 5] = [
     (0xA5A5, 16_792, 594_634),
 ];
 
+/// 【P120a】The **text shape** of the same five streams, pinned the same way the
+/// speaker shape is: boundaries on which the ride compared the domain's own 960
+/// cells against the board's. Every one of them is a two-sided prediction — the
+/// other shape, a boundary closed with no page mounted, is asserted to be zero
+/// inside [`four_lives_then_replay`] — so this table is the ledger's reading for
+/// the claim "the text axis never degraded to watching the board against itself".
+/// It counts the ride's own boundaries, which include the parked passes a crossing
+/// takes two of, so it is a slightly larger set than the recorded replay stream.
+const TEXT_PREDICTED_SHAPE: [(u16, u64); 5] = [
+    (0x8ACE, 12_545),
+    (0x1234, 14_488),
+    (0x0001, 11_351),
+    (0x291B, 12_140),
+    (0xA5A5, 17_857),
+];
+
 #[test]
 #[ignore = "long ride: four lives on the board for five seeds, then standalone"]
 fn the_four_life_ride_replays_with_no_machine() {
@@ -436,7 +475,8 @@ fn the_four_life_ride_replays_with_no_machine() {
     // cumulative): 0x8ACE 2,426/7,729/12,144 · 0x1234 3,772/8,823/14,087 ·
     // 0x0001 5,446/7,095/10,950 · 0x291B 5,068/8,360/11,739 ·
     // 0xA5A5 6,706/12,450/17,456.
-    for ((seed, floor1, floor2, floor3), (_, shape_boundaries, shape_reads)) in [
+    let mut predicted_text = 0u64;
+    for (((seed, floor1, floor2, floor3), (_, shape_boundaries, shape_reads)), shape_text) in [
         (0x8ACEu16, 2_000u32, 4_000u32, 10_000u32),
         (0x1234, 3_000, 6_000, 12_000),
         (0x0001, 4_000, 6_000, 9_000),
@@ -445,15 +485,25 @@ fn the_four_life_ride_replays_with_no_machine() {
     ]
     .into_iter()
     .zip(SPEAKER_SHAPE)
+    .zip(TEXT_PREDICTED_SHAPE.map(|(_, predicted)| predicted))
     {
-        let (boundaries, reads) = four_lives_then_replay(seed, floor1, floor2, floor3);
+        let (boundaries, reads, text_predicted) =
+            four_lives_then_replay(seed, floor1, floor2, floor3);
         assert_eq!(
             (boundaries, reads),
             (shape_boundaries, shape_reads),
             "seed {seed:#06x}: the replayed session's speaker shape moved to \
              ({boundaries} sounding boundaries, {reads} reads)",
         );
+        assert_eq!(
+            text_predicted, shape_text,
+            "seed {seed:#06x}: the text axis closed {text_predicted} boundaries as a \
+             two-sided prediction, not the pinned {shape_text} — a life moved, or the \
+             axis lost its page somewhere",
+        );
+        predicted_text += text_predicted;
     }
+    println!("five seeds closed {predicted_text} text boundaries as two-sided predictions");
 }
 
 /// Byte-level comparison has to have teeth, or "byte-compared" is a wording

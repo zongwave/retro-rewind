@@ -489,12 +489,35 @@ pub fn update_game_with_screen(
 }
 
 /// The body proper. `page_frame` is `Some` for a caller that owns the HiRES page and
-/// `None` for the page-less entries, which is the whole difference between them:
-/// the bomb slice computes its `$81` contact flags from the page or reports no
-/// contact, and the shell leg runs `$5ECA`/`$5F9B`/`$5F70` plus the hit tails on
-/// the page or runs the motion-only [`update_shells`] slice with no probe at all
-/// (P77b put that leg on the page; the `$52EE` shrapnel leg, the gun redraw and
-/// the sprite drawers still read `None` and stay where they were).
+/// `None` for the page-less entries, which is the whole difference between them.
+///
+/// **Which legs that hands over, read off the body rather than from history** (P120a
+/// 勘正: until now this paragraph still said the `$52EE` shrapnel leg, the gun redraw
+/// and the sprite drawers "read `None` and stay where they were", a P77b-era sentence
+/// that had simply stopped being true — and a reader who believed it would wonder why
+/// the rides compare 8 KiB per frame at all):
+///
+/// * `check_sabotage` carries the walker's `$59F9`/`$5A67` pair — the ground band's
+///   writer, which is why it runs first, exactly as the machine's `$412F` group does;
+/// * `update_paras` runs the `$4BEE`/`$4C43` sprite legs;
+/// * the shell fire lays the `$5DDB` muzzle pixel, and the `$5EAC` whole runs as
+///   [`update_shells_with_page_and_tails`]: `$5ECA`/`$5F9B` both pixel passes, the
+///   per-step probe, the ordered parity tests, and the hit tails that drag the burst,
+///   the sound pair and the `$5C12` score digits;
+/// * the bomb slice erases with `$7F` clear and draws, and **computes its `$81`
+///   contacts from that page** — so `None` does not mean "no bomb", it means no
+///   contact can be reported;
+/// * the flier's two legs merge through [`Screen::flier_swing_pass`] (`$6368-$6417`),
+///   the `$52EE` shrapnel merge and its tails through
+///   [`update_shrapnel_with_page_and_tails`] (`$5420-$545F`), and the turret's redraw
+///   through [`Screen::gun_swing_pass`] (`$4665`-`$468F`);
+/// * the gun-timer tail's explosion block takes the page too, because blowing the gun
+///   up redraws its base and spawns the fragments.
+///
+/// Every one of them stamps a [`PageWriter`](crate::PageWriter) before it merges, so a
+/// byte in a page the domain authored can be traced to the leg that wrote it
+/// (P116a). What `None` still costs a caller is exactly that: no probe, no contacts,
+/// no drawing — never a different rule.
 fn frame_body(
     snapshot: &mut DomainSnapshot,
     mut page_frame: Option<&mut PageFrame<'_>>,
