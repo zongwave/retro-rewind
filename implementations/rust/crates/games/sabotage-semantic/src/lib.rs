@@ -80,6 +80,8 @@ mod domain_leg_arrival_tests;
 #[cfg(test)]
 mod domain_opening_tests;
 #[cfg(test)]
+mod domain_paddle_band_tests;
+#[cfg(test)]
 mod domain_page_long_sweep_tests;
 #[cfg(test)]
 mod domain_page_writer_census_tests;
@@ -366,13 +368,24 @@ impl SemanticMachine {
     /// cycle count, not a register. The bus models exactly that (`$C064` is high
     /// while `accesses - trigger < paddle * PADDLE_SCALE`), so a parked paddle at
     /// `0.0` exits the loop on its first read and the count is `0` — derived, not
-    /// assumed. A paddle away from rest needs the front end's timing model, so
-    /// this asserts instead of inventing a number.
+    /// assumed.
+    ///
+    /// 【P137a】what this paragraph used to say about a paddle *away* from rest was
+    /// wrong. The timing model is in the bus and a moved port does drive the game's own
+    /// counter: `domain_paddle_band_tests` rides the opening restart with a port off
+    /// rest and reads the count the busy-wait leaves at `$4225` — about 250 counts per
+    /// unit of port travel, i.e. the window `$C070` opens divided by the loop's cost per
+    /// iteration. What still stops this function from naming a moved count is a shape
+    /// problem, not a missing model: a count belongs to a *call*, and one frame can make
+    /// two of them against two different ports (`$42DE` walks 0 then 1 on the restart
+    /// tail), while [`sabotage_domain::GunInput::paddle_count`] carries one number per
+    /// frame. The assert stays, for that reason instead of the old one.
     pub fn device_readings(&self) -> sabotage_domain::GunInput {
         debug_assert!(
             self.bus.paddle[0] == 0.0 && self.bus.paddle[1] == 0.0,
-            "device_readings only derives the count for parked paddles; a moved paddle \
-             needs the front end's timing model"
+            "device_readings names one count per frame, but a moved port's count belongs \
+             to a read_paddle call, and a frame can make two of them against two ports \
+             (P137a measured $42DE walking 0 then 1 on the restart tail)"
         );
         sabotage_domain::GunInput {
             keyboard: self.bus.key,

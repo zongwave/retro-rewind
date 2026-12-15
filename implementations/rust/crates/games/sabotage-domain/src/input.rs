@@ -65,6 +65,13 @@ pub struct GunInput {
 /// value never exceeds `$30`), so the reading is `$34 - $74`. The reading
 /// therefore spans `4..=$34`, the gun-angle range, with the count extremes
 /// mapping onto it: `0` → `$34`, `$FF` → `$04`.
+///
+/// 【P137a】compared with the board at counts that are not `0` for the first time: with
+/// the ports moved on the opening restart, the byte this returns for the second call's
+/// count is the byte the 6502's own shift/subtract/clamp chain left in `A` at `$40DD`
+/// (counts 25, 75, 150, 225, 255 — both clamps and the dead band under `$24` counts,
+/// which still reads `$34`). Before that this function had only ever been checked at a
+/// count of `0`, where every clamp is invisible.
 pub fn read_paddle_value(count: u8) -> u8 {
     // `$4226-$4227`: two logical shifts right.
     let shifted = count >> 2;

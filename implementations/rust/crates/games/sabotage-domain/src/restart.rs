@@ -277,6 +277,19 @@ pub const RESTART_LATE_ENTRY_X: u8 = 0xff;
 ///   crossings: at a resting paddle it is `read_paddle_value(0)` = `$34`, and the
 ///   restart's `$40E1` store is what makes it the new wave's first drop budget.
 ///
+/// 【P137a】that order stopped being an inference in the same session that turned the pair
+/// into a pin. With the two ports moved apart on the board
+/// (`sabotage-semantic`'s `domain_paddle_band_tests`), `X` — which is also the port index
+/// the call reads — walks `0, 1` at `$4225`; port 0's count goes far past the dead band
+/// and `A` still lands on the resting `$34`; port 1's count moves `A` down to `$04`. The
+/// second reading is the one that survives, on eight bands.
+///
+/// 【P137a】one caution that only shows up once the ports move: `paddle_prev` is a *shared*
+/// byte. The first frame body reads a port again and overwrites both halves of it, while
+/// `$42DB` keeps the calibration byte — so this function reports the latch only until a
+/// frame body has run, which is exactly the moment [`crate::Game::restart_after_death`]
+/// reads it. Handing it a snapshot from further along reports the frame's own reading.
+///
 /// Read it **after** the restart step (that is when the calibration pair exists), which
 /// is how [`crate::Game::restart_after_death`] uses it.
 #[must_use]
