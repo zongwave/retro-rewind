@@ -197,6 +197,23 @@
 //! thereby claimed: that the model owns those two bytes (one leg measures the
 //! writes it does not see), and anything about walking or sliding.
 //!
+//! The **thirteenth** channel is an *external account* rather than another machine
+//! grid: [`dispatch_channel`] reads the forensic line's decision channel
+//! (`dd2-dispatch-decision/v1`, their P5b96) on `tape_play1` — one row per scan-gate
+//! read, carrying the gate byte, the routing index, the handler it landed on and the
+//! kernel entry that came out, with **five** frame numbers per decision. Because that
+//! band is also this crate's band 0, [`golden_audit::kernel_channel_join`] can line
+//! the two collectors up: 1,623 kernel entries on both sides, and slot / entry frame /
+//! angle / distance agree on every one. Treat that as an identity check on *both*
+//! pipelines, never as a second observation of the machine — both channels record the
+//! same runtime. Two calibres are pinned so they cannot be conflated: the frame field
+//! another channel may compare kernel events by is `kf` (their §1), and this crate's
+//! own straddle counts the pair the `rd` hook sits on, so its counterpart is `jf`
+//! (22), not the gate-read frame (35). No field of this channel is a rule input: a
+//! handler name stays a label, `meta.mSet` is pinned as a *band* reading (their three
+//! bands give three sets, intersection `{0, 1, 2, 27}`), and no `R-*` name or phase in
+//! [`Game::tick`] comes out of it.
+//!
 //! Verification plumbing, **not** a rule channel: [`golden_audit`] pins the
 //! *identity* of every golden this crate reads — the path helpers in the
 //! modules above are the inventory, `golden-manifest.sha256.txt` records
@@ -238,6 +255,7 @@
 pub mod advtail;
 pub mod advtail_grid;
 pub mod angletable;
+pub mod dispatch_channel;
 pub mod distcell;
 pub mod domain;
 pub mod game;

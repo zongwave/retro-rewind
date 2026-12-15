@@ -246,6 +246,11 @@ pub const CHANNELS: &[Channel] = &[
         reader: "tests/param_identity.rs, tests/index_channel_audit.rs",
     },
     Channel {
+        helper: "dispatch_channel::default_dispatch_channel_play1_path",
+        file: "p96_dispatch_channel_tape_play1.jsonl",
+        reader: "tests/dispatch_channel_audit.rs",
+    },
+    Channel {
         helper: "kernel_grid::default_kernel_grid_path",
         file: "dd2_kernel_grid_v1.jsonl",
         reader: "tests/machine_grid.rs",
@@ -415,9 +420,9 @@ pub const AUDITED_EXTENSIONS: &[&str] = &["jsonl"];
 /// treats as a finding rather than a silent skip.
 pub fn resolve(helper: &str) -> Option<PathBuf> {
     use crate::{
-        advtail_grid, angletable, gate_grid, hitgate_grid, kernel_grid, nest_grid, postgate_grid,
-        predicate_grid, prgimage, record_grid, rowhandler_grid, rowinterp_grid, state_pred_grid,
-        trace,
+        advtail_grid, angletable, dispatch_channel, gate_grid, hitgate_grid, kernel_grid,
+        nest_grid, postgate_grid, predicate_grid, prgimage, record_grid, rowhandler_grid,
+        rowinterp_grid, state_pred_grid, trace,
     };
     Some(match helper {
         "trace::default_trace_path" => trace::default_trace_path(),
@@ -463,6 +468,9 @@ pub fn resolve(helper: &str) -> Option<PathBuf> {
             angletable::default_theta_bind_play_l12_path()
         }
         "angletable::default_theta_bind_2p_path" => angletable::default_theta_bind_2p_path(),
+        "dispatch_channel::default_dispatch_channel_play1_path" => {
+            dispatch_channel::default_dispatch_channel_play1_path()
+        }
         _ => return None,
     })
 }
@@ -520,6 +528,7 @@ pub const EXTRA_AUDITED_FILES: &[&str] = &[
     "implementations/js/games/doubledragon_js/workshop/evidence/p89_theta_bind_tape_advL4.jsonl",
     "implementations/js/games/doubledragon_js/workshop/evidence/p89_theta_bind_tape_play_l12.jsonl",
     "implementations/js/games/doubledragon_js/workshop/evidence/p89_theta_bind_tape_2p.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p96_dispatch_channel_tape_play1.jsonl",
 ];
 
 /// Whether a repository-relative path is allow-listed outside the audited
@@ -5543,6 +5552,267 @@ pub fn kernel_slot_handoff_findings(
                 kernels: count,
             });
         }
+    }
+    findings
+}
+
+// P5c44 — the forensic line's dispatch channel lines up with this crate's kernel
+// events one for one, on the one band both lines recorded.
+//
+// P5b96 recorded, per scan-gate read, the whole decision: gate byte, whether the
+// scan let the slot through, the routing index, the handler it landed on, and the
+// motion-kernel entry that came out of it. Their band `tape_play1` is this crate's
+// band 0, so for the first time two independently built collectors describe the
+// same kernel calls, and [`kernel_channel_join`] can line the two sequences up and
+// compare them field by field: slot, entry frame, θ, d. On that band both count
+// **1623** kernel entries and none of the four fields disagrees.
+//
+// ★ What that agreement does and does not buy. Two collectors agreeing is a
+// witness against *my* pipeline (a lost or duplicated event, a slot tag read off
+// the wrong token, an off-by-one frame) — it is not a second proof of the machine
+// fact, because both channels are recordings of the same runtime. Read it as the
+// identity check that lets the rest of this crate's kernel-side readings be
+// quoted across the two lines without re-explaining them.
+//
+// ★ The calibre, which is the part that used to be folklore. A decision row carries
+// five frame numbers, and the one that matches this crate's kernel events is
+// `kf`, the kernel-entry frame (their §1). The straddle this module already
+// publishes — a kernel whose dispatch read landed in an earlier frame bucket —
+// counts the pair (dispatch read, kernel entry), and the `rd` hook sits on the
+// indirect jump itself, so its counterpart in their file is `jf`, not `f`. The two
+// numbers differ by design (22 against 35 on this band), so the join compares the
+// two definitions **per kernel** rather than comparing totals: `straddle_disagree`
+// is where a future re-recording would show the two definitions having drifted onto
+// different stations.
+//
+// What this join may not be used for: no field of it enters a rule or
+// `Game::tick()`; a handler name stays a label; `meta.mSet` is a band-relative
+// observation set pinned as a reading; and a row whose kernel is absent says
+// nothing about why the kernel did not run (their §不可交).
+
+/// Two collectors' accounts of the same kernel calls, compared.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct KernelChannelJoin {
+    /// Kernel entries in this crate's v6 golden, whole tape.
+    pub ours: usize,
+    /// Rows in their channel that carry a kernel, whole recording.
+    pub theirs: usize,
+    /// Paired kernels whose slot tags disagree.
+    pub slot_mismatch: usize,
+    /// Paired kernels whose frame disagrees with their kernel-entry frame.
+    pub frame_mismatch: usize,
+    /// Paired kernels whose θ disagrees.
+    pub theta_mismatch: usize,
+    /// Paired kernels whose distance disagrees.
+    pub dist_mismatch: usize,
+    /// Paired kernels for which this module's straddle definition and their
+    /// `jf != kf` definition give the same answer.
+    pub straddle_agree: usize,
+    /// Paired kernels where the two definitions disagree — the number that means a
+    /// station has moved under one of the two collectors.
+    pub straddle_disagree: usize,
+    /// This module's straddle over the same kernel set.
+    pub our_straddle: usize,
+    /// Their straddle counted against the gate-read frame, for contrast: this is
+    /// the number their §1 quotes, and it is **not** the comparable one.
+    pub their_straddle_by_gate: usize,
+    /// Their straddle counted against the indirect-jump frame: the comparable one.
+    pub their_straddle_by_jump: usize,
+    /// Distance values at kernel entries, this crate's collector.
+    pub our_dist: BTreeMap<u8, usize>,
+    /// Distance values at kernel entries, their collector.
+    pub their_dist: BTreeMap<u8, usize>,
+    /// First field disagreement, as `(field, kernel index, ours, theirs)`.
+    pub first_field_disagreement: Option<(&'static str, usize, u32, u32)>,
+    /// First kernel whose two straddle definitions disagree.
+    pub first_straddle_disagreement: Option<(usize, bool, bool)>,
+}
+
+/// Pair the two accounts and count. One pairing serves the pinned counters and
+/// [`kernel_channel_findings`], for the same reason [`kernel_handoff`] exists.
+///
+/// The pairing is positional: both sides list kernel entries in execution order,
+/// this crate's on the shared `@n` ordinal line and theirs on their row line. If the
+/// counts differ the zip stops at the shorter side and the count finding fires —
+/// the surplus is never matched by index arithmetic, which would hide where it is.
+#[must_use]
+pub fn kernel_channel_join(
+    kernels: &[FlowKernel],
+    rows: &[crate::trace::IndexRow],
+    channel: &crate::dispatch_channel::DispatchChannel,
+) -> KernelChannelJoin {
+    let (_, pairs) = kernel_handoff(kernels, rows);
+    let mut calls: Vec<&FlowKernel> = kernels.iter().collect();
+    calls.sort_by_key(|kernel| kernel.ordinal);
+    let theirs = channel.kernel_rows();
+    let mut out = KernelChannelJoin {
+        ours: pairs.len(),
+        theirs: theirs.len(),
+        ..KernelChannelJoin::default()
+    };
+    let calibre = channel.kernel_straddle();
+    out.their_straddle_by_gate = calibre.by_gate;
+    out.their_straddle_by_jump = calibre.by_jump;
+    for (index, ((pair, call), row)) in pairs
+        .iter()
+        .zip(calls.iter())
+        .zip(theirs.iter())
+        .enumerate()
+    {
+        let Some(kernel_frame) = row.kernel_frame else {
+            continue;
+        };
+        *out.our_dist.entry(call.dist).or_default() += 1;
+        *out.their_dist
+            .entry(row.kernel_dist.unwrap_or_default())
+            .or_default() += 1;
+        let checks: [(&str, u64, u64); 3] = [
+            ("slot", u64::from(pair.slot), u64::from(row.slot)),
+            ("frame", pair.frame, kernel_frame),
+            (
+                "theta",
+                u64::from(call.theta),
+                u64::from(row.kernel_angle.unwrap_or_default()),
+            ),
+        ];
+        for (field, ours, their_value) in checks {
+            if ours != their_value {
+                if out.first_field_disagreement.is_none() {
+                    out.first_field_disagreement = Some((
+                        field,
+                        index,
+                        u32::try_from(ours).unwrap_or(u32::MAX),
+                        u32::try_from(their_value).unwrap_or(u32::MAX),
+                    ));
+                }
+                match field {
+                    "slot" => out.slot_mismatch += 1,
+                    "frame" => out.frame_mismatch += 1,
+                    _ => out.theta_mismatch += 1,
+                }
+            }
+        }
+        let their_dist = u64::from(row.kernel_dist.unwrap_or_default());
+        if u64::from(call.dist) != their_dist {
+            if out.first_field_disagreement.is_none() {
+                out.first_field_disagreement = Some((
+                    "dist",
+                    index,
+                    u32::from(call.dist),
+                    u32::from(row.kernel_dist.unwrap_or_default()),
+                ));
+            }
+            out.dist_mismatch += 1;
+        }
+        let ours_straddle = pair.read.is_some_and(|read| read.frame != pair.frame);
+        let their_straddle = row.jump_frame != Some(kernel_frame);
+        if ours_straddle {
+            out.our_straddle += 1;
+        }
+        if ours_straddle == their_straddle {
+            out.straddle_agree += 1;
+        } else {
+            if out.first_straddle_disagreement.is_none() {
+                out.first_straddle_disagreement = Some((index, ours_straddle, their_straddle));
+            }
+            out.straddle_disagree += 1;
+        }
+    }
+    out
+}
+
+/// One way the two accounts stop agreeing.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum ChannelJoinFinding {
+    /// The two collectors counted a different number of kernel entries: whatever
+    /// else follows, the sequences are not two accounts of the same calls and every
+    /// positional comparison above is meaningless.
+    ChannelKernelCountsDiffer {
+        /// This crate's count.
+        ours: usize,
+        /// Their count.
+        theirs: usize,
+    },
+    /// A paired kernel carries a different value in the two accounts.
+    KernelFieldDisagrees {
+        /// Which field.
+        field: &'static str,
+        /// Position in the kernel sequence.
+        index: usize,
+        /// This crate's value.
+        ours: u32,
+        /// Their value.
+        theirs: u32,
+    },
+    /// A kernel that this module counts as straddling a frame boundary is not the
+    /// same kernel their `jf != kf` counts, or the other way round: the two
+    /// definitions are no longer about the same pair of stations.
+    StraddleDefinitionsDisagree {
+        /// Position in the kernel sequence.
+        index: usize,
+        /// This module's answer.
+        ours: bool,
+        /// Their `jf != kf` answer.
+        theirs: bool,
+    },
+    /// The two collectors disagree about which distances the kernel was entered
+    /// with — the range statement P5c44 registered for `R-PARAM-1`, which is a
+    /// statement about *readings*, not about any load constant.
+    KernelDistValueSetsDiffer {
+        /// Values only this crate's collector saw.
+        only_ours: Vec<u8>,
+        /// Values only their collector saw.
+        only_theirs: Vec<u8>,
+    },
+}
+
+/// Every way the two accounts differ, from the same pairing the counters came from.
+#[must_use]
+pub fn kernel_channel_findings(
+    kernels: &[FlowKernel],
+    rows: &[crate::trace::IndexRow],
+    channel: &crate::dispatch_channel::DispatchChannel,
+) -> Vec<ChannelJoinFinding> {
+    let join = kernel_channel_join(kernels, rows, channel);
+    let mut findings = Vec::new();
+    if join.ours != join.theirs {
+        findings.push(ChannelJoinFinding::ChannelKernelCountsDiffer {
+            ours: join.ours,
+            theirs: join.theirs,
+        });
+    }
+    if let Some((field, index, ours, theirs)) = join.first_field_disagreement {
+        findings.push(ChannelJoinFinding::KernelFieldDisagrees {
+            field,
+            index,
+            ours,
+            theirs,
+        });
+    }
+    if let Some((index, ours, theirs)) = join.first_straddle_disagreement {
+        findings.push(ChannelJoinFinding::StraddleDefinitionsDisagree {
+            index,
+            ours,
+            theirs,
+        });
+    }
+    let only_ours: Vec<u8> = join
+        .our_dist
+        .keys()
+        .filter(|value| !join.their_dist.contains_key(value))
+        .copied()
+        .collect();
+    let only_theirs: Vec<u8> = join
+        .their_dist
+        .keys()
+        .filter(|value| !join.our_dist.contains_key(value))
+        .copied()
+        .collect();
+    if !only_ours.is_empty() || !only_theirs.is_empty() {
+        findings.push(ChannelJoinFinding::KernelDistValueSetsDiffer {
+            only_ours,
+            only_theirs,
+        });
     }
     findings
 }

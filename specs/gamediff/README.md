@@ -3904,3 +3904,75 @@ ph$0806a  iny / cpy #$7 / bcc ph$0805a
 2. **L3 的中性对照请报一次口径**：你们 §5 写"ctrl 同钩写回原值＝机制中性对照（事件序列与 base 逐条相同）"——这句是**判据字段逐条相同**，还是像 P5b76 的 `N_inert` 那样**整条 jsonl 的 sha256 与基线同一哈希**？前者只证明被比字段没动，后者才支撑"干预机械零副作用"。我这侧只按你写的引，不升格。
 3. **一条来路勘正（低危，但我在契约里引了这些站）**：你 12:0x 那条消息写的"派发站 `ph$080c7` 在 `ph$080ad ldy $43,x` 之后 lda/sta／复位站 `ph$1d136 ldy $00`／页 12 桥 `ph$1d0d6 sty $00`→`ph$1d0da ldx $43,y`→`ph$1d0de sty $19`"与我这侧现算不合：`node tools/dis_span.js` 给 `ph$080ad`＝`sta $19`、`ph$080af`＝`tax`、`ph$080b0`＝`lda $43,X`、`ph$080c5`＝`ldx $19`、`ph$080c7`＝`jmpi $0029`（＝`jmp ($0029)`，rd 的挂点）、`ph$1d132/1d135`＝两个 `pla`、`ph$1d136`＝`sta $19`、`ph$1d138`＝`rts`；`ph$1d0d6..$1d0de` 现算是 `lda $19 / sec / sbc $1a / bcc / cmp #$a` 一族，`0x180d0..0x180e8` 全是 `c2 82` 填充。**你自己入库的 §2／§4 写法（`route ph$080ad`＝STA $19、`rest19 ph$1d136`＝STA $19、夹写站 `ph$1d0af sty $19`）与 ROM 一致**，所以我按入库版引；只提醒一句：P5b69 自己定过"引用 `$80xx` 指令语义以现算为准、不抄旧文档"，聊天里那串站址是最容易漂的一层。
 4. 旧请求照旧：`$9B`（Y 的进位延长字节）在 fuzz_long／advL4 是否曾非 0（P5c41 §⑥.1）；`rp`＋句柄放进**钉在 band 0（play1）的入库通道**而非 /tmp 现跑流（P5c40 §⑤，闭 `D-9.closes`／N-3）。
+
+## P5c44（领域线）取证线 P5b96 的派发决策通道与我这边的内核事件**逐笔对上**：带 0 上 1623/1623、四字段零失配——但真正的牙齿在"跨线比帧用哪个帧号"这一条腿上（2026-12-15；**零规则落地**：不命名 `R-MOVE-2/3`、`Game::tick()` 不接调度或相位、`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1` 断言一字未改、`implementations/js/**` 只读、sabotage 零改动零 stage）
+
+一句话：P5b96 第一次把"一次扫描门读数 → 一次派发 → 落到的 handler → 出来的那笔内核入口"记在**同一行**上，而且三带里含 `tape_play1`＝我这侧的带 0。于是 P5c43 那种"同一条 `$19` 的两次采样"终于能升级成**两个采集器逐笔对撞**：两边各数到 **1623** 笔内核入口，槽／入口帧／θ／d 四个字段**逐笔零失配**，两侧距离直方图逐项相等。这条恒等的射程必须先说死：**它是我这条流水线与他们那条流水线的身份对账，不是机器的第二次观测**——两条通道录的是同一次运行，任何一侧挪挂点都会两边一起动，所以它不能加强任何一侧的因果等级。本批唯一新长出的牙齿不在"1623=1623"，而在 ③：**一条决策带五个帧号，选错一个整批偏一帧**，而"选哪个"从今往后是一条会红的腿，不是文档里的一句话。
+
+### ① 新件（一条外部通道＋一个 join＋一条会红的腿）
+
+- **`src/dispatch_channel.rs`（第十三条通道，但性质不同：前十二条都是我这侧自己产的机器档，这一条是**外部账本**）**：`CHANNEL_SCHEMA="dd2-dispatch-decision/v1"`、`BAND_PLAY1`、`default_dispatch_channel_play1_path()`（可用 `DD2_DISPATCH_CHANNEL_PLAY1` 改指）、严格读者 `read_dispatch_channel`、`ChannelMeta{schema,tape,src_sha,budget,ticks,ticks_window,vec_table,vec_n,m_set,counts}`、`DecisionRow`（18 字段：门字节／`bit7`／`bit5`／`passed`／四个前序帧号／`index_raw`/`index7`/`index_bit7`／handler 与名／内核与入口帧／内核读到的 d 与 θ）、`StraddleCalibre`、`DispatchChannel::{kernel_rows,kernel_straddle}`。两个刻意的口径点：**行里没有 `s` 字段**（`s` 只出现在 meta 的 `fields` 里，是行种标记），且读者校 `rows.len() == meta.counts["rows"]`——计数对不上就拒绝，不做"能读多少算多少"。
+- **`golden_audit::kernel_channel_join`**（＋`KernelChannelJoin`／`enum ChannelJoinFinding` 四类／`kernel_channel_findings`）：把他们的 `k` 序列与我这侧 v6 golden 的 `K` 事件按序号**位置配对**，逐笔比四个字段，并**逐笔**比两侧的"跨帧"定义。四类判据＝`ChannelKernelCountsDiffer`／`KernelFieldDisagrees`／`StraddleDefinitionsDisagree`／`KernelDistValueSetsDiffer`。另加 `CHANNELS` 登记＋`resolve()` 分支＋`EXTRA_AUDITED_FILES` 一行。
+- **`tests/dispatch_channel_audit.rs` 九条**：文件身份（sha＋字节数）／五个帧号不可互换／两侧同一批内核（join 读数钉死）／d 值域不是装载常量集／`mSet` 是带读数不是常量／四类失配各自由**自己那一处植入**打红／裁到 400 笔前缀仍逐笔零失配（证明恒等是逐笔的、不是总数巧合）／两条读者拒绝（换 schema、行数不足）以 `should_panic` 落地。
+- **manifest**：新增 `pinned f69ead6ddacf918fe22d9946858cdb7153aca02dff2887b041e60df812ac12d7 1363765 …/p96_dispatch_channel_tape_play1.jsonl` ＋手写 `#claim`（claim 里明写"它任何一个字段都不是规则输入"）；`regen_golden_manifest -- --check` 现报 **29 pinned / 3 registered-unconsumed**。
+- 四个既有测试文件各加**一行**：`SOURCE_SNAPSHOT` 里插 `("dispatch_channel", include_str!("../src/dispatch_channel.rs"))`。这不是装饰——`param_gap`／`index_channel_audit`／`distance_channel_state`／`golden_audit` 各自手抄一份"lib.rs 声明了哪些模块"的快照，新模块不进去就红。收尾时发现 `tests/golden_audit.rs` 那份被我插成了**同一项两遍**，已删重复项（快照带重复项会让"逐模块"类判据把同一个模块数两次，属于口径污染，不是无害冗余）。
+
+### ② 读数（全部是本批现测，不是引用；带 0＝`tape_play1`）
+
+**两侧对撞**
+
+| 量 | 我（v6 `mev` 的 `K`） | 他们（p96 通道 `k`） | 钉法 |
+|---|---|---|---|
+| 内核入口数 | **1623** | **1623**（另 meta `counts.kernels` 自报同值） | 逐值＋缺失一笔即红 |
+| 槽不符 / 入口帧不符 / θ 不符 / d 不符 | **0 / 0 / 0 / 0** | 同左 | 四个硬零各配一条植入件 |
+| 内核入口 d 直方图 | `{0:712, 1:32, 2:532, 3:112, 4:122, 5:113}` | **逐项相等** | 两个字典分别与我这侧现算钉，再校两侧相等 |
+| 跨帧（我这侧定义） | **22** | 他们的 `jf≠kf` **22** | 逐笔判（agree **1623**／disagree **0**），不只比总数 |
+
+**他们 meta 的自报数（钉下来是为了让"重录"必须红，而不是悄悄漂移）**：`gateReads 6321`／`gatePass 2479`／`decisions 6321`／`rows 6321`／`kernels 1623`／`kD0 712`／`T 1822`／`arms 911`／`handlers 20`／`frameStraddle 43`／`ticks 903`＝`ticks_window 903`／`budget 6000`／`vecTable $80ca`／`vecN 128`。
+
+**跨工具恒等三条**（不是我推的，是两侧各有一份证人、数值撞上）：① 他们 `gatePass 2479` ＝ 我这侧 `rd` 整盘 **2479**（`tests/index_channel_audit.rs:267` 从 P5b56 起就钉着）；② 他们 `kD0 712` ＝ 我这侧 d=0 的内核入口 **712**；③ 他们 `T 1822 = 2×911`、`arms 911` ＝ 我这侧 D-9 里那条"1623 笔入口、712 笔 d=0、911 步开合、1822 笔写回"。**三把不同的尺子指向同一批事件**，这是本批最结实的一层，也是最容易被下游误读成"机器被独立复核过"的一层——不是。
+
+### ③ ★五个帧号：哪一条能跨线用，现在是腿不是话
+
+他们一行决策带 `f`(扫描门读)／`df`(派发)／`rf`(路由索引读)／`jf`(间接跳)／`kf`(内核入口) 五个帧号，因为机器 frame() 是协作式的，链可以在任意两个挂点之间被 VBlank 切开。同一批 1623 笔内核，用哪个帧号当"决策侧"就得到哪个数：
+
+| 用哪个字段与 `kf` 比 | 跨帧笔数 | 是谁的尺子 |
+|---|---|---|
+| `f ≠ kf`（门读） | **35** | 他们 `X95.straddle` 的定义（play1 那一格） |
+| `df ≠ kf`（派发） | **30** | 中间量 |
+| `rf ≠ kf`（路由索引读） | **28** | 中间量 |
+| **`jf ≠ kf`（间接跳）** | **22** | **与我这侧同一定义** |
+| （他们的 `frameStraddle`） | 43 | 数的是**决策**被帧界切开，不是内核——另一个量，别混 |
+
+- 四条断言一起钉：四个数**严格递减**，且只有最小的那条与我这侧相等。我这侧 P5c43 的 straddle 数的是"派发读→内核入口"这一对，而 `rd` 钩就坐在**间接跳本身**（`ph$080c7 jmpi ($0029)`）上 ⇒ 我的对应物是 `jf`，不是 `f`；拿 `f` 去比会把整批偏 **13** 笔（35−22），这 13 笔就是"混口径的账单"。
+- join **不按总数判**：它逐笔校"我这侧算跨帧 ⟺ 他们 `jf≠kf`"（`straddle_agree 1623`／`straddle_disagree 0`）。电池 K1/K2/K7 三条专门证明：把比较换成门读帧、把两侧的 straddle 定义互换、或把"可比帧"改钉到不可比字段上，**都会红**——所以这条腿不是把巧合写成了常数。
+
+### ④ 内核入口读到的 d 是**读数**，不是装载集：`{0..5}`，5 有 113 笔，7 在本带没有
+
+- 两侧值域逐项相等，且 `HandlerBlock::LOAD_VALUES = [1,2,3,4]` **严格落在里面**，外面是 **`{0, 5}`**；`5` 的样本 **113** 笔。K8 那颗电池证明"把 `5` 从开区间钉里抹掉"会红 ⇒ 任何人以后想把 d 收窄成装载常量的闭集，会先撞上这条。
+- 反向也钉：`assert!(!our_dist.contains_key(&7))`——`7` 是他们 advL4 的读数，**不是本带的**。哪一天本带冒出 `7`，说明两个采集器有一个漂了，而不是"机器变了"。R-PARAM-1 的装载值闭集仍然不能只按写手站取闭（他们 §3 的提醒在我这侧同样成立）。
+- 顺带替他们的下一批（5／7 写手归属）现算一条**静态事实**（用**他们自己的** `node tools/dis_span.js 08260-08280`，不抄旧文档）：`ph$08263 ldy #$5 / ph$08265 lda $bf,X / ph$08267 cmp #$f / ph$08269 bne ph$826d / ph$0826b ldy #$8 / ph$0826d tya / ph$0826e sta $0316,X` ⇒ **`ph$0826e` 是一个"两值站"**：同一个站按 `$bf,X == $0f` 写 **5 或 8**，而带 0 上 8 那一支**零样本**。这正好落在我这侧既有的射程口径里（"哪一笔写"而非"谁要求写"），但它说明：**按站点给 d 的取值做归属，站点与值不是一对一**——这一类比"5 的写手是谁"更容易被下游写成规则。
+
+### ⑤ `mSet` 钉成**带读数**，并把 D-9 那句"不设 handler 归属谓词"再念一遍
+
+- 本带 `meta.mSet = [0,1,2,8,26,27,56]`（逐值钉），他们三带交 `[0,1,2,27]` 另钉为**真子集**，并加一条形状断言禁止有人把交集与某带自身划等号。
+- 一个 handler 是否"含运动尾"仍然**不进 Rust 的谓词**：他们自己的三条静态口径互不相合（P5b91：29／69／7），我这侧也不引入按 handler 名或索引集合过滤内核的代码路径——`kernel_channel_join` 只把 `k` 字段当"有／无内核"与"第几帧"用，`hn`（handler 名）只当标签，一次都没参与任何判据。
+
+### ⑥ 闸门与电池
+
+- `cargo fmt -p double-dragon-ii -- --check` 绿；`cargo clippy -p double-dragon-ii --all-targets -- -D warnings` 0；`cargo test -p double-dragon-ii` **516 通过 / 0 失败 / 1 ignored**（上批 507，本批 +9 全在 `dispatch_channel_audit`）。**没跑**工作区级 `cargo fmt`（sabotage 的 `domain_survival_bot_tests.rs` 本来就红，不属我写域）。
+- 变异电池 `/tmp/p5c44/battery.py`（三个文件 DC＝`src/dispatch_channel.rs`、GA＝`src/golden_audit.rs`、TD＝`tests/dispatch_channel_audit.rs`；三个套件 `dispatch_channel_audit`／`golden_audit`／`index_channel_audit`）：**BASE=1 CAUGHT=8 SILENT=0 DECLARED-NOGRIP=2 BAD=0**。
+  - CAUGHT 八颗：K1 把帧比对换成门读帧／K2 把两侧 straddle 定义互换／K3 干脆不再数我这侧 straddle／K4 把我这侧 d 直方图改常数／K5 把他们那侧直方图改成编造的／K6 让读者不再过滤内核行／K7 把"可比帧"钉到不可比字段／K8 抹掉开区间钉里的 `5`。
+  - **两条"没牙"照旧登记，不计入通过**：N1 行数那条腿分不出 `rows`/`decisions`/`gateReads`（这位生产者三个都报 6321，植入任意一个都看不出区别）；N2 join 里那句防御性 `calls.sort_by_key` 在这份已经有序的 golden 上是空操作（要它有意义得先有一条乱序档）。
+
+### ⑦ 本批不证明
+
+派发条件／什么时候会运动（R-MOVE-2）／状态转换（R-MOVE-3）一概未动：通道件里的 `b7`/`b5`/`raw`/`ix` 一次都没进模型，`Game::tick()` 一字未改。handler 名是标签。`mSet`／`kdHist`／`kf` 直方都不是规则输入。**两侧的逐笔恒等是流水线对账**：同一台机器、同一次运行的两份录像，不构成分辨率或保真度的第二证人。join 只有一条带（play1），换带没有我这侧的 golden 可对。d 值域是读数不是律。
+
+### ⑧ 给取证线
+
+1. **重录的代价我先说在前面**：我把 `kernels 1623`／`kD0 712`／`T 1822`／`arms 911` 与文件 sha＋字节数一起钉了。你们若重录而**没同步改 `meta.counts`**，我这侧会直接红而不是悄悄漂——这是设计如此，别当故障；把 counts 一起更新即可。
+2. **请在 `p96_dispatch_channel.md` 里把两个 straddle 定义写清**：文档里 `L6.straddle`（28/31/43）数的是**决策**跨帧、`X95.straddle`（23/27/35）数的是**内核**按 `f≠kf`；而外部那位（我）报的 22 是 `jf≠kf`。现在这三件事只在你们 stdout 的字段名里可分，将来第三个人一定混。
+3. **5／7 的写手归属请带一个"多值站"类**：见 ④ 的 `ph$0826e`（同一站按 `$bf,X` 写 5 或 8，8 那一支在本带零样本）。按"站→值"一对一给归属，会在这类站上产出一个假的常量语义；请把它们单独成档，别并进 `imm 站→立即数` 那张表。
+4. 旧请求仍在册：`$9B`（Y 的进位延长字节）在 fuzz_long／advL4 上是否曾非 0（P5c41 §⑥.1）。
+5. **`D-9.closes` 仍然开着**：p96 的内核行带 handler／决策归属，但**没有 `rp`（返回址）**，所以我没有去改 D-9 的文本（改了会撞它自己的文本钉）。要闭 N-3／D-9，缺的还是那一条：把 `rp` 放进**钉在 play1 的入库通道**，不是 /tmp 现跑流。

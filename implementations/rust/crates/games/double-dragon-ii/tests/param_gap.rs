@@ -48,6 +48,10 @@ const SOURCE_SNAPSHOT: &[(&str, &str)] = &[
     ("advtail", include_str!("../src/advtail.rs")),
     ("advtail_grid", include_str!("../src/advtail_grid.rs")),
     ("angletable", include_str!("../src/angletable.rs")),
+    (
+        "dispatch_channel",
+        include_str!("../src/dispatch_channel.rs"),
+    ),
     ("distcell", include_str!("../src/distcell.rs")),
     ("domain", include_str!("../src/domain.rs")),
     ("game", include_str!("../src/game.rs")),

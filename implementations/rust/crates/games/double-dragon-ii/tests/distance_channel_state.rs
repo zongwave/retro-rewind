@@ -133,6 +133,10 @@ const DOMAIN_SNAPSHOT: &[SourceFile] = &[
 const REGISTER_SNAPSHOT: &[SourceFile] = &[
     ("motion", include_str!("../src/motion.rs")),
     ("param", include_str!("../src/param.rs")),
+    (
+        "dispatch_channel",
+        include_str!("../src/dispatch_channel.rs"),
+    ),
     ("distcell", include_str!("../src/distcell.rs")),
 ];
 
