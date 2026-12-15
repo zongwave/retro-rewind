@@ -94,6 +94,12 @@ const BOMB_DROP_BUDGET: u16 = 0x42db;
 /// spent a wave: a ride that never empties `$42DB` never raises the difficulty either, and
 /// every shape it pins is then a shape of one single difficulty level.
 const DIFFICULTY_BYTE: u16 = 0x42e0;
+/// ★【P133a】The ceiling `$42E0` cannot pass: `$40D9` reads the difficulty and **returns before**
+/// the increment once it sits at the last entry of the two threshold tables, so the ladder the
+/// bomber reset climbs stops at index 5 of [`sabotage_domain::rules::PARA_THRESHOLDS`] rather than
+/// running off the end of either table. Taken from the domain's own table length rather than
+/// retyped, so a table that gains an entry moves this ceiling with it.
+const DIFFICULTY_CEILING: u8 = sabotage_domain::rules::PARA_THRESHOLDS.len() as u8 - 1;
 /// The frame head's **delay gate** `$42D9` (【P131a】): a nonzero value decrements and sends the
 /// frame straight to the update group, so the bomber gate at `$40BF` — and with it the reset at
 /// `$40C9` — is not even looked at. Together with [`BOMB_DROP_BUDGET`] this is the second of the
@@ -984,6 +990,19 @@ struct PerturbedRide {
     /// entry that raises it is reachable only through the bomber reset, so this is the ride's
     /// coverage claim about itself: 0 means the whole corpus was measured at difficulty zero.
     difficulty_max: u8,
+    /// ★【P133a】Boundaries ridden at each difficulty level, indexed by `$42E0`. `difficulty_max`
+    /// alone cannot tell a ride that spent four frames at level 3 from one that spent four
+    /// thousand, and the second reading is what makes a table entry a witness rather than a
+    /// glimpse. Sum of this array is `frames`.
+    difficulty_hist: [u32; 6],
+    /// 【P133a】The first boundary that read each level (`None` = never reached). Kept per level
+    /// rather than once, because the ladder's *order* is part of the claim: level k+1 first appears
+    /// after level k, and only after the reset re-armed its own delay.
+    first_frame_at_difficulty: [Option<u32>; 6],
+    /// 【P133a】The two threshold bytes `$440D`/`$4413` held at that first boundary. The late entry
+    /// loads them in the same frame body that raises the difficulty, so this is the table entry the
+    /// reset asked the board for at that level — for levels 2..5 these were prose until this batch.
+    thresholds_at_difficulty: [Option<(u8, u8)>; 6],
     /// 【P129a】The ride frame on which the first self-earned latch came up (0 when none did):
     /// how long a world has to survive before the game arms bombers by itself.
     latch_frame: u32,
@@ -1212,7 +1231,64 @@ struct Band {
     /// A restart zeroes `$42E0`, so the lever re-arms once per life. That is the same question put
     /// to each life, not a second helping of the same poke. Model side:
     /// [`sabotage_domain::Game::park_bomb_drop_budget`].
-    poke_until_first_rise: bool,
+    ///
+    /// 【P133a】Which level the lever lets go of the world at is now [`BudgetLever`]'s question, not
+    /// this field's: the same empty budget that P132a released after one rise can now be held all
+    /// the way to the difficulty ceiling instead.
+    budget_lever: BudgetLever,
+}
+
+/// How long the harness keeps handing the world an empty drop budget (`$42DB` ← 0 on both sides),
+/// read off the game's own difficulty byte `$42E0` at every boundary. The three settings differ
+/// **only** in when the lever lets go; none of them touches a gate byte or a rule.
+///
+/// Why this is an enum and not a bool: 【P132a】 needed the lever to die at the first rise, because
+/// that batch's whole claim was about the boundary where difficulty leaves 0 — anything later would
+/// have been a different ride with a different trajectory. 【P133a】 wants the opposite: a band that
+/// keeps handing the empty budget so the reset fires again roughly every `LDA #$64` frames, which is
+/// the only way this ledger can ask the board for the four table entries above level 1. Two
+/// lifetimes for one lever, so the lever names both.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BudgetLever {
+    /// Never hand an empty budget. Every boundary of these bands is what 【P131a】 measured: the
+    /// budget is armed by the game (52 at a restart, `(difficulty + 1) * 4` at a wave flip) and
+    /// never once reaches zero, so the bomber reset is never permitted.
+    Off,
+    /// 【P132a】Hand it while the game still sits at difficulty 0; the first frame that raises the
+    /// difficulty ends the perturbation, so every boundary after it is as unforced as a quiet
+    /// band's — the phase byte included.
+    EmptyUntilFirstRise,
+    /// ★【P133a】Hand it while the game sits **below the difficulty ceiling**, and let go the moment
+    /// `$42E0` reads [`DIFFICULTY_CEILING`]. One empty budget buys one reset, the reset re-arms its
+    /// own delay with `LDA #$64`, and the next reset comes ≈101 boundaries later — so the band rides
+    /// the whole ladder (1 → 2 → 3 → 4 → 5) inside one life and then runs unforced at the ceiling.
+    /// Being let go is deliberate: a band that poked forever would measure only the lever, and the
+    /// difficulty-5 life is the part worth having.
+    EmptyUntilCeiling,
+}
+
+/// Does this lever still want the empty budget at a boundary where the game reads `difficulty`?
+fn lever_hands_budget(lever: BudgetLever, difficulty: u8) -> bool {
+    match lever {
+        BudgetLever::Off => false,
+        BudgetLever::EmptyUntilFirstRise => difficulty == 0,
+        BudgetLever::EmptyUntilCeiling => difficulty < DIFFICULTY_CEILING,
+    }
+}
+
+/// Does this lever still want the wave handed to it at a boundary where the game reads
+/// `difficulty`? Both empty-budget levers need a nonzero phase for as long as they hold the budget,
+/// because the bomber gate at `$40BF` reads the phase byte before it will fall through to the reset.
+fn lever_hands_phase(lever: BudgetLever, difficulty: u8) -> bool {
+    match lever {
+        // A band that never touches the budget may still hand the wave (that is what the two
+        // 【P126a】 phase bands do), so this lever does not constrain the phase.
+        BudgetLever::Off => true,
+        BudgetLever::EmptyUntilFirstRise => difficulty == 0,
+        // Letting go of both bytes at once is what buys a difficulty-ceiling life that is as
+        // unforced as a quiet band's — the part of this band that is not about the lever.
+        BudgetLever::EmptyUntilCeiling => difficulty < DIFFICULTY_CEILING,
+    }
 }
 
 /// Lives to play through, as `(cap, floor)` per life. The floors sit just under the
@@ -1363,7 +1439,7 @@ const BAND_8ACE: Band = Band {
     lives: &LIFE_CAPS_8ACE,
     floors: RIDE_FLOORS_8ACE,
     phase: false,
-    poke_until_first_rise: false,
+    budget_lever: BudgetLever::Off,
 };
 const BAND_291B: Band = Band {
     seed: 0x291B,
@@ -1371,7 +1447,7 @@ const BAND_291B: Band = Band {
     lives: &[(12_000, 4_000), (60_000, 2_500), (60_000, 2_500)],
     floors: RIDE_FLOORS_291B,
     phase: false,
-    poke_until_first_rise: false,
+    budget_lever: BudgetLever::Off,
 };
 
 /// 【P125a】The same two worlds played by the **worse player** (tuning-ledger row 0: cadence
@@ -1384,7 +1460,7 @@ const BAND_8ACE_SPRAY: Band = Band {
     lives: &LIFE_CAPS_SPRAY_8ACE,
     floors: spray_floors(SPRAY_FLOORS_REACHED),
     phase: false,
-    poke_until_first_rise: false,
+    budget_lever: BudgetLever::Off,
 };
 const BAND_291B_SPRAY: Band = Band {
     seed: 0x291B,
@@ -1392,7 +1468,7 @@ const BAND_291B_SPRAY: Band = Band {
     lives: &LIFE_CAPS_SPRAY_291B,
     floors: spray_floors(SPRAY_FLOORS_REACHED),
     phase: false,
-    poke_until_first_rise: false,
+    budget_lever: BudgetLever::Off,
 };
 
 /// 【P126a】The lever on, the shipped policy, one world each. Eight lives because a live
@@ -1406,7 +1482,7 @@ const BAND_BOMBER_8ACE: Band = Band {
     lives: &LIFE_CAPS_BOMBER_8ACE,
     floors: RIDE_FLOORS_BOMBER_8ACE,
     phase: true,
-    poke_until_first_rise: false,
+    budget_lever: BudgetLever::Off,
 };
 const BAND_BOMBER_291B: Band = Band {
     seed: 0x291B,
@@ -1414,8 +1490,92 @@ const BAND_BOMBER_291B: Band = Band {
     lives: &LIFE_CAPS_BOMBER_291B,
     floors: RIDE_FLOORS_BOMBER_291B,
     phase: true,
-    poke_until_first_rise: false,
+    budget_lever: BudgetLever::Off,
 };
+
+/// ★【P133a】The band that climbs the ladder: the phase lever plus an empty drop budget held until
+/// the game itself reaches the difficulty ceiling. Every reset re-arms its own delay with
+/// `LDA #$64`, so one level costs ≈101 boundaries and one life is enough to walk the ladder once.
+/// Lives and floors are deliberately wide here — this band's shape is what the batch goes on to
+/// measure, and a floor written before the measurement would be a floor written to match the answer.
+const BAND_LADDER_8ACE: Band = Band {
+    seed: 0x8ACE,
+    policy: BotPolicy::Spray,
+    lives: &LIFE_CAPS_LADDER_8ACE,
+    floors: LADDER_FLOORS_8ACE,
+    phase: true,
+    budget_lever: BudgetLever::EmptyUntilCeiling,
+};
+
+/// 【measured then pinned · P133a】Two lives are enough to walk the ladder twice: 1,286 / 1,158
+/// frames on 0x8ACE and 1,146 / 1,014 on 0x291B. A life that stops dying on schedule (or outlives
+/// its shape) goes red instead of riding on with a different world under it.
+const LIFE_CAPS_LADDER_8ACE: [(u32, u32); 2] = [(12_000, 1_250), (12_000, 1_120)];
+/// 【measured then pinned · P133a】Only the three branches whose gates need neither a live bomb nor
+/// a live bomber are claimed here: the band spends its first 405 boundaries in a world the lever
+/// keeps empty, and the ≈1,100 boundaries left are the only ones the world gets to itself.
+const LADDER_FLOORS_8ACE: [(usize, u32); N_TARGETS] =
+    spray_floors([(4, 1_300), (5, 210), (8, 650)]);
+/// 【P133a】The same ladder on the second world.
+const BAND_LADDER_291B: Band = Band {
+    seed: 0x291B,
+    policy: BotPolicy::Spray,
+    lives: &LIFE_CAPS_LADDER_291B,
+    floors: LADDER_FLOORS_291B,
+    phase: true,
+    budget_lever: BudgetLever::EmptyUntilCeiling,
+};
+/// 【measured then pinned · P133a】see [`LIFE_CAPS_LADDER_8ACE`].
+const LIFE_CAPS_LADDER_291B: [(u32, u32); 2] = [(12_000, 1_110), (12_000, 970)];
+/// 【measured then pinned · P133a】see [`LADDER_FLOORS_8ACE`].
+const LADDER_FLOORS_291B: [(usize, u32); N_TARGETS] =
+    spray_floors([(4, 1_120), (5, 180), (8, 550)]);
+
+/// ★【measured · P133a】The boundary at which each difficulty level first appeared — **the same six
+/// numbers on both seeds**. Level 0 is the ride's own opening, level 1 arrives one warmup plus one
+/// boundary in (122, exactly where 【P132a】 pinned its single rise), and every level after it costs
+/// exactly [`LADDER_LEVEL_STEP`] boundaries.
+const LADDER_FIRST_BOUNDARIES: [Option<u32>; 6] = [
+    Some(0),
+    Some(122),
+    Some(223),
+    Some(324),
+    Some(425),
+    Some(526),
+];
+/// 【measured · P133a】One difficulty level costs the reset's own delay re-arm: `LDA #$64` is 100
+/// frames for `$42D9` to count down before `$40B4` lets the next reset through, plus the boundary
+/// that spends it. Only the first step (0 → 1) is longer, and only because of [`WARMUP_FRAMES`].
+const LADDER_LEVEL_STEP: u32 = 101;
+/// 【measured · P133a】Boundaries carrying the reset's conjunction on a ladder ride: **10 = two
+/// lives × five levels**. Every permitted reset is accounted for by a level first appearing and
+/// every level by a permitted reset — the law 【P131a】 wrote down but had never seen exercised.
+const LADDER_PERMITTED_RESETS: u32 = 10;
+/// 【measured · P133a】Boundaries where the lever itself held the empty budget. Counted, never
+/// inferred, and kept apart from every number it is supposed to explain.
+const LADDER_LEVER_BOUNDARIES: u32 = 810;
+/// 【measured · P133a】Boundaries ridden at each difficulty level on 0x8ACE. Levels 1..=4 are
+/// **202 on both seeds** (101 boundaries twice, once per life); only the level-5 tail knows which
+/// world it is in, because that is the part of the ride where the lever has let go.
+const LADDER_HIST_8ACE: [u32; 6] = [244, 202, 202, 202, 202, 1_394];
+/// 【measured · P133a】see [`LADDER_HIST_8ACE`].
+const LADDER_HIST_291B: [u32; 6] = [244, 202, 202, 202, 202, 1_110];
+/// 【measured · P133a】frames / lives / census / parked-pair shape of the two ladder rides.
+const LADDER_FRAMES_8ACE: u32 = 2_447;
+/// 【measured · P133a】see [`LADDER_FRAMES_8ACE`].
+const LADDER_LIFE_FRAMES_8ACE: [u32; 2] = [1_286, 1_158];
+/// 【measured · P133a】see [`LADDER_FRAMES_8ACE`].
+const LADDER_HITS_8ACE: [u32; N_TARGETS] = [0, 0, 0, 0, 1_325, 221, 0, 0, 660, 0];
+/// 【measured · P133a】see [`LADDER_FRAMES_8ACE`].
+const LADDER_SHAPE_8ACE: (u32, u32, u32) = (2_206, 1_069, 1_135);
+/// 【measured · P133a】see [`LADDER_FRAMES_8ACE`].
+const LADDER_FRAMES_291B: u32 = 2_163;
+/// 【measured · P133a】see [`LADDER_FRAMES_8ACE`].
+const LADDER_LIFE_FRAMES_291B: [u32; 2] = [1_146, 1_014];
+/// 【measured · P133a】see [`LADDER_FRAMES_8ACE`].
+const LADDER_HITS_291B: [u32; N_TARGETS] = [0, 0, 0, 0, 1_156, 192, 0, 0, 574, 0];
+/// 【measured · P133a】see [`LADDER_FRAMES_8ACE`].
+const LADDER_SHAPE_291B: (u32, u32, u32) = (1_922, 933, 987);
 
 /// 【P132a】The band that asks the reset to run: the phase lever **and** an empty drop budget,
 /// both handed to both sides only while the game is still at difficulty 0. Lives and floors are
@@ -1427,7 +1587,7 @@ const BAND_RELEASE_8ACE: Band = Band {
     lives: &LIFE_CAPS_RELEASE_8ACE,
     floors: RIDE_FLOORS_RELEASE_8ACE,
     phase: true,
-    poke_until_first_rise: true,
+    budget_lever: BudgetLever::EmptyUntilFirstRise,
 };
 
 /// 【measured · P132a】The census this ride actually fired: 0 / 0 / 0 / 0 / 6,106 / 1,018 /
@@ -1679,7 +1839,7 @@ fn perturbed_pair_ride(band: &Band, mispark: bool) -> PerturbedRide {
             &mut tap,
             seed,
             band.phase,
-            band.poke_until_first_rise,
+            band.budget_lever,
             mispark,
             frame,
             cap,
@@ -1716,7 +1876,7 @@ fn perturb_one_life(
     tap: &mut dyn RideTap,
     seed: u16,
     phase: bool,
-    until_first_rise: bool,
+    lever: BudgetLever,
     mispark: bool,
     mut frame: u32,
     cap: u32,
@@ -1737,11 +1897,11 @@ fn perturb_one_life(
              {opened}"
         );
         let forcing = phase && frame - opened > WARMUP_FRAMES;
-        // 【P132a】The self-terminating half of the budget lever: every poke this boundary would
-        // make is gated on the game still sitting at difficulty 0, so the first frame that raises
-        // the difficulty ends the perturbation and the rest of the ride is unforced.
-        let still_zero = !until_first_rise || m.peek(DIFFICULTY_BYTE) == 0;
-        let poked = forcing && still_zero;
+        // 【P132a】The self-terminating half of the budget lever: every poke this boundary would make
+        // is gated on the game's own `$42E0`, so the level the lever stops at is a property of the
+        // band ([`BudgetLever`]) rather than of this loop. The rest of the ride is unforced.
+        let difficulty = m.peek(DIFFICULTY_BYTE);
+        let poked = forcing && lever_hands_phase(lever, difficulty);
         if poked {
             // The one byte the game's own wave dispatch writes at `$4118-$411D`. Both sides
             // get it at the same boundary; the two gate bytes stay untouched (they are what
@@ -1750,7 +1910,7 @@ fn perturb_one_life(
             game.park_bomber_phase(1);
             out.phases_poked += 1;
         }
-        if until_first_rise && forcing && still_zero {
+        if forcing && lever_hands_budget(lever, difficulty) {
             // 【P132a】The empty quota: the byte the bomber gate reads before it will fall through
             // to the reset. Both sides get it, so the reset — if it comes — comes because the
             // gate let the frame through, not because one side was left holding a different byte.
@@ -1759,7 +1919,22 @@ fn perturb_one_life(
             out.budgets_poked += 1;
         }
         let gate = gates(m);
-        out.difficulty_max = out.difficulty_max.max(m.peek(DIFFICULTY_BYTE));
+        out.difficulty_max = out.difficulty_max.max(difficulty);
+        // ★【P133a】The ladder as a shape, read at every boundary on both sides (the difficulty byte
+        // rides `diff_fields`, so a model that climbed differently would fail the frame contract
+        // before reaching any assert below). The ceiling is asserted rather than counted because
+        // `$40D9`'s guard is the thing being ridden: a ride that saw 6 would mean both sides of the
+        // pair disagree with the listing, not that the histogram needs a wider array.
+        assert!(
+            difficulty <= DIFFICULTY_CEILING,
+            "seed {seed:#06x} at frame {frame}: `$42E0` read {difficulty}, past the ceiling              {DIFFICULTY_CEILING} — `$40D9` guards that line, and every level pin in this file              would have to be re-read"
+        );
+        out.difficulty_hist[difficulty as usize] += 1;
+        if out.first_frame_at_difficulty[difficulty as usize].is_none() {
+            out.first_frame_at_difficulty[difficulty as usize] = Some(frame);
+            out.thresholds_at_difficulty[difficulty as usize] =
+                Some((m.peek(PARA_DROP_THRESHOLD), m.peek(FLIER_CREATE_THRESHOLD)));
+        }
         // 【P128a】The wave cycle, read at the boundary and only where the harness kept its
         // hands off the byte: start, run length, and — the part no ride has ever watched —
         // the game clearing its own phase byte.
@@ -3031,3 +3206,349 @@ const DEATHS_AT_WINDOW_END: (bool, bool) = (false, true);
 /// 【measured · P132a】How many ticks that window ran before the control died (【P126a】's
 /// wave-kills-the-player frame, seen one boundary later as the pending flag).
 const RELEASE_WINDOW_TICKS: u32 = 284;
+
+/// ★The difficulty ladder, walked on the board rather than read out of a listing.
+///
+/// 【P132a】 got one reset: it handed the world an empty drop budget until the game left difficulty
+/// 0, and let go. This band holds the same empty budget until the game reaches the ceiling
+/// [`DIFFICULTY_CEILING`], which means the reset is permitted again after every `LDA #$64` delay
+/// re-arm — so the same `$40C9` → `$40DD` fall-through runs five times in one life instead of once.
+///
+/// ★What the board returned, and what none of this ledger had before: all six entries of both ROM
+/// threshold tables. `$440D`/`$4413` read (80, 64), (120, 100), (160, 144), (200, 174), (230, 214),
+/// (254, 254) as the ride passed levels 0 through 5 — decimal, i.e. `PARA_THRESHOLDS`/
+/// `FLIER_THRESHOLDS` entry by entry. Entry 0 was known from init and entry 1 from 【P132a】;
+/// entries 2..=5 existed in this repository only as transcribed bytes with no ride ever having
+/// loaded them. Now every one of them has been read off both worlds, on a boundary where the
+/// difficulty byte sitting next to it named the index, with the whole frame contract comparing
+/// `difficulty`, `para_drop_threshold` and `flier_create_threshold` byte for byte.
+///
+/// ★The geometry is the second finding, and it is seed-independent: level k first appears at
+/// [`LADDER_FIRST_BOUNDARIES[k]`] on **both** 0x8ACE and 0x291B, so each step costs exactly
+/// [`LADDER_LEVEL_STEP`] = 101 boundaries, which is `LDA #$64` plus the boundary that spends it.
+/// Neither side was told that number; it is what the delay counter does to a reset that keeps being
+/// permitted.
+///
+/// ★And 【P131a】's unexercised law is exercised: it said a permitted reset must raise the
+/// difficulty, having never seen one permitted. Here the conjunction holds [`LADDER_PERMITTED_RESETS`]
+/// = 10 times over two lives, and the ladder has exactly five levels to give per life — ten gates,
+/// ten rises, none left over.
+#[test]
+fn the_difficulty_ladder_walks_to_its_ceiling_on_the_board() {
+    let ride = perturbed_pair_ride(&BAND_LADDER_8ACE, false);
+    assert_band_census(&BAND_LADDER_8ACE, &ride);
+    assert_eq!(
+        (ride.frames, ride.lives_ridden, ride.life_frames.as_slice()),
+        (
+            LADDER_FRAMES_8ACE,
+            LADDER_LIFE_FRAMES_8ACE.len() as u32,
+            LADDER_LIFE_FRAMES_8ACE.as_slice()
+        ),
+        "the ladder band's trajectory moved: {} frames over {} lives {:?}, pinned {} over {} \
+         lives {:?}",
+        ride.frames,
+        ride.lives_ridden,
+        ride.life_frames,
+        LADDER_FRAMES_8ACE,
+        LADDER_LIFE_FRAMES_8ACE.len() as u32,
+        LADDER_LIFE_FRAMES_8ACE,
+    );
+    assert_eq!(
+        (ride.fired, (ride.pokes, ride.survived, ride.clobbered)),
+        (LADDER_HITS_8ACE, LADDER_SHAPE_8ACE),
+        "the ladder band's census moved: {:?} hits in the shape {:?}, pinned {:?} in {:?} — this \
+         ride's world is no longer the one the ladder was climbed in",
+        ride.fired,
+        (ride.pokes, ride.survived, ride.clobbered),
+        LADDER_HITS_8ACE,
+        LADDER_SHAPE_8ACE,
+    );
+    assert_eq!(
+        ride.difficulty_max, DIFFICULTY_CEILING,
+        "the ride topped out at difficulty {}, not the ceiling {DIFFICULTY_CEILING} that `$40D9` \
+         guards — either the ladder stopped short or the ceiling moved",
+        ride.difficulty_max
+    );
+    assert_eq!(
+        ride.first_frame_at_difficulty, LADDER_FIRST_BOUNDARIES,
+        "the ladder's own geometry moved: levels first appeared at {:?}, pinned {:?} — these six \
+         numbers are identical on both worlds, so a change here is a change in the frame head, not \
+         in this seed's luck",
+        ride.first_frame_at_difficulty, LADDER_FIRST_BOUNDARIES,
+    );
+    assert_eq!(
+        ride.difficulty_hist, LADDER_HIST_8ACE,
+        "the ride spent its boundaries differently per level: {:?}, pinned {:?}",
+        ride.difficulty_hist, LADDER_HIST_8ACE
+    );
+    // The step: one permitted reset per level, one level per delay re-arm. Level 0 → 1 is the
+    // exception the warmup writes, so the claim is about the five boundaries a ride can only reach
+    // by being permitted four more times.
+    for level in 2..=DIFFICULTY_CEILING as usize {
+        let before = ride.first_frame_at_difficulty[level - 1]
+            .expect("a ride that reached a level reached the one below it");
+        let here = ride.first_frame_at_difficulty[level]
+            .expect("the pinned ladder reached every level below the ceiling");
+        assert_eq!(
+            here - before,
+            LADDER_LEVEL_STEP,
+            "difficulty {level} first appeared {} boundaries after difficulty {}, pinned \
+             {LADDER_LEVEL_STEP} — that pin is `LDA #$64` being re-armed by the reset itself, so \
+             either the delay re-arm moved or the reset stopped being permitted on schedule",
+            here - before,
+            level - 1
+        );
+    }
+    // ★The tables, entry by entry, including the four this ledger had never loaded.
+    for (level, loaded) in ride.thresholds_at_difficulty.iter().enumerate() {
+        assert_eq!(
+            *loaded,
+            Some((
+                sabotage_domain::rules::PARA_THRESHOLDS[level],
+                sabotage_domain::rules::FLIER_THRESHOLDS[level]
+            )),
+            "at difficulty {level} the board held ({}, {}) in `$440D`/`$4413`, not table entry \
+             {level} ({}, {}) — the late entry indexes the two tables by the difficulty it just \
+             stored, and until P133a only entries 0 and 1 had ever been witnessed loading",
+            loaded.map_or(0, |t| t.0),
+            loaded.map_or(0, |t| t.1),
+            sabotage_domain::rules::PARA_THRESHOLDS[level],
+            sabotage_domain::rules::FLIER_THRESHOLDS[level],
+        );
+    }
+    // The lever, counted apart from what it explains, and the law it was there to exercise.
+    assert_eq!(
+        (
+            ride.budgets_poked,
+            ride.phases_poked,
+            ride.release_gate_boundaries
+        ),
+        (
+            LADDER_LEVER_BOUNDARIES,
+            LADDER_LEVER_BOUNDARIES,
+            LADDER_PERMITTED_RESETS
+        ),
+        "the lever's own count moved: {} budget boundaries and {} phase boundaries handing \
+         {:?}, {} boundaries carrying the reset's conjunction (pinned {} / {} / {}) — ten gates is \
+         two lives times the five levels the ladder has to give, and it is the ten rises the array \
+         above accounts for",
+        ride.budgets_poked,
+        ride.phases_poked,
+        ride.thresholds_at_difficulty,
+        ride.release_gate_boundaries,
+        LADDER_LEVER_BOUNDARIES,
+        LADDER_LEVER_BOUNDARIES,
+        LADDER_PERMITTED_RESETS
+    );
+}
+
+/// The same ladder on the second world, because the geometry claim is "the frame head does this",
+/// not "0x8ACE happens to do this". The two rides differ in exactly one place: how long the
+/// unforced life at the ceiling runs (1,394 boundaries against 1,110), which is the player's
+/// business and not the reset's.
+#[test]
+fn a_second_world_climbs_the_same_ladder_at_the_same_rate() {
+    let ride = perturbed_pair_ride(&BAND_LADDER_291B, false);
+    assert_band_census(&BAND_LADDER_291B, &ride);
+    assert_eq!(
+        (
+            ride.frames,
+            ride.life_frames.as_slice(),
+            (ride.pokes, ride.survived, ride.clobbered)
+        ),
+        (
+            LADDER_FRAMES_291B,
+            LADDER_LIFE_FRAMES_291B.as_slice(),
+            LADDER_SHAPE_291B
+        ),
+        "the second ladder ride moved: {} frames, lives {:?}, shape {:?} (pinned {}, {:?}, {:?})",
+        ride.frames,
+        ride.life_frames,
+        (ride.pokes, ride.survived, ride.clobbered),
+        LADDER_FRAMES_291B,
+        LADDER_LIFE_FRAMES_291B,
+        LADDER_SHAPE_291B,
+    );
+    assert_eq!(
+        ride.fired, LADDER_HITS_291B,
+        "the second ladder ride's census moved: {:?}",
+        ride.fired
+    );
+    assert_eq!(
+        (
+            ride.difficulty_max,
+            ride.first_frame_at_difficulty,
+            ride.release_gate_boundaries
+        ),
+        (
+            DIFFICULTY_CEILING,
+            LADDER_FIRST_BOUNDARIES,
+            LADDER_PERMITTED_RESETS
+        ),
+        "this world climbed differently: max {}, levels at {:?}, {} permitted resets (pinned {}, \
+         the same {:?} as 0x8ACE, {}) — the ladder's timing is the frame head's, not the seed's",
+        ride.difficulty_max,
+        ride.first_frame_at_difficulty,
+        ride.release_gate_boundaries,
+        DIFFICULTY_CEILING,
+        LADDER_FIRST_BOUNDARIES,
+        LADDER_PERMITTED_RESETS
+    );
+    assert_eq!(
+        ride.difficulty_hist, LADDER_HIST_291B,
+        "this world spent its boundaries differently per level: {:?}, pinned {:?} — only the last \
+         entry is allowed to differ from 0x8ACE, and only because the unforced life is a different \
+         length",
+        ride.difficulty_hist, LADDER_HIST_291B
+    );
+    for (level, loaded) in ride.thresholds_at_difficulty.iter().enumerate() {
+        assert_eq!(
+            *loaded,
+            Some((
+                sabotage_domain::rules::PARA_THRESHOLDS[level],
+                sabotage_domain::rules::FLIER_THRESHOLDS[level]
+            )),
+            "on the second world at difficulty {level} the tables loaded {loaded:?} instead of \
+             ({}, {})",
+            sabotage_domain::rules::PARA_THRESHOLDS[level],
+            sabotage_domain::rules::FLIER_THRESHOLDS[level],
+        );
+    }
+}
+
+/// ★`$40D9` — the guard that makes the ceiling a ceiling — ridden for [`LADDER_MODEL_TICKS`] frames
+/// without a board, a bot, or a page reader.
+///
+/// The band cannot answer this one, and the reason is worth keeping straight: the band **lets go**
+/// of the budget at the ceiling on purpose, so on the board the reset is never permitted up there
+/// and the guard is never asked. This ride does the opposite. It hands an armed wave and an empty
+/// quota forever, past the ceiling, so the frame head is permitted to reset roughly every 101
+/// boundaries for the whole window — and every one of those permissions lands on the branch that
+/// reads the difficulty, sees the ceiling, and returns before the increment.
+///
+/// What the window shows: the ladder is climbed once — levels 1..=5 first read at ticks 1, 102,
+/// 203, 304, 405, so every rung costs [`LADDER_LEVEL_STEP`] just as it does on the board, and
+/// difficulty 0 is never read at a boundary at all because the first frame body already resets — and
+/// the wave is then taken back
+/// [`LADDER_MODEL_CLEARS_AT_CEILING`] more times with the difficulty **not moving**. The wave coming
+/// back zero matters: inside a frame body the only writer of that zero is the bomber reset, so
+/// those 492 are 492 resets that ran to completion at the ceiling and declined to make the ceiling
+/// six. A model that ignored `$40D9` would be reading difficulty 6 within a second of gameplay.
+#[test]
+fn the_difficulty_ceiling_holds_while_the_reset_keeps_running() {
+    for seed in [0x8ACE_u16, 0x291B] {
+        let mut game = domain_opening_seeded(Bcd16::new(0x34, 0x12), seed);
+        game.warm_init();
+        let mut hist = [0u32; 6];
+        let mut first_at = [0u32; 6];
+        let mut clears = [0u32; 6];
+        let mut rises = 0u8;
+        let mut seen = 0u8;
+        let mut ticks = 0u32;
+        for tick in 1..=LADDER_MODEL_TICKS {
+            assert!(
+                !game.snapshot().restart_pending,
+                "seed {seed:#06x}: the ceiling world killed the player at tick {tick}, so the \
+                 window below is not the one that was measured"
+            );
+            game.park_bomber_phase(1);
+            game.park_bomb_drop_budget(0);
+            game.tick(quiet_input());
+            ticks += 1;
+            let snap = game.snapshot();
+            assert!(
+                snap.difficulty <= DIFFICULTY_CEILING,
+                "seed {seed:#06x} at tick {tick}: difficulty read {} past the ceiling \
+                 {DIFFICULTY_CEILING} — `$40D9` guards that line",
+                snap.difficulty
+            );
+            let level = snap.difficulty as usize;
+            hist[level] += 1;
+            if first_at[level] == 0 {
+                first_at[level] = tick;
+            }
+            if snap.bomber_mode == 0 {
+                clears[level] += 1;
+            }
+            if snap.difficulty > seen {
+                rises += 1;
+                seen = snap.difficulty;
+            }
+        }
+        assert_eq!(
+            (ticks, rises, seen),
+            (LADDER_MODEL_TICKS, DIFFICULTY_CEILING, DIFFICULTY_CEILING),
+            "seed {seed:#06x}: {} ticks produced {} rises to difficulty {} (pinned \
+             {LADDER_MODEL_TICKS} ticks and {DIFFICULTY_CEILING} rises to the ceiling) — the ladder \
+             has exactly one rung per level, so a sixth rise means the guard stopped being asked",
+            ticks,
+            rises,
+            seen
+        );
+        assert_eq!(
+            (hist, first_at),
+            (LADDER_MODEL_HIST, LADDER_MODEL_FIRST_LEVELS),
+            "seed {seed:#06x}: the model spent its window differently — {hist:?} first seen at \
+             {first_at:?} (pinned {:?} first seen at {:?}; the leading 0 means level 0 is never \
+             observed at a boundary, because the first frame body already resets)",
+            LADDER_MODEL_HIST,
+            LADDER_MODEL_FIRST_LEVELS
+        );
+        assert_eq!(
+            clears, LADDER_MODEL_CLEARS,
+            "seed {seed:#06x}: the wave came back zero {clears:?} times by level (pinned \
+             {LADDER_MODEL_CLEARS:?}) — the last entry is the count of completed resets **at** the \
+             ceiling, and a ceiling that clears less often while the difficulty stays put means \
+             `$40D9` now returns before the wave is taken back, which is a different game",
+        );
+        // Level 0 is **never** observed at a boundary here, so the first rung has no lower rung to
+        // be measured against: the very first frame body already resets, which is why the board
+        // bands' first step (122) is not this ride's (1). Pinned as a zero with its meaning.
+        assert_eq!(
+            first_at[0], 0,
+            "seed {seed:#06x}: difficulty 0 was first read at tick {}, but this ride should never \
+             read it at a boundary — the very first frame body already runs the reset",
+            first_at[0]
+        );
+        for level in 2..=usize::from(DIFFICULTY_CEILING) {
+            assert_eq!(
+                first_at[level] - first_at[level - 1],
+                LADDER_LEVEL_STEP,
+                "seed {seed:#06x}: in the model too, level {level} came {} ticks after level {} \
+                 (pinned {LADDER_LEVEL_STEP})",
+                first_at[level] - first_at[level - 1],
+                level - 1
+            );
+        }
+        assert_eq!(
+            (
+                game.snapshot().para_drop_threshold,
+                game.snapshot().flier_create_threshold
+            ),
+            (
+                sabotage_domain::rules::PARA_THRESHOLDS[DIFFICULTY_CEILING as usize],
+                sabotage_domain::rules::FLIER_THRESHOLDS[DIFFICULTY_CEILING as usize]
+            ),
+            "seed {seed:#06x}: after {LADDER_MODEL_TICKS} ticks at the ceiling the two threshold \
+             bytes no longer sit at the ceiling's table entry ({} / {}) — the guard that stops the \
+             difficulty also stops the late entry from indexing past the last entry, and those two \
+             claims ride together",
+            sabotage_domain::rules::PARA_THRESHOLDS[DIFFICULTY_CEILING as usize],
+            sabotage_domain::rules::FLIER_THRESHOLDS[DIFFICULTY_CEILING as usize]
+        );
+    }
+}
+
+/// 【measured · P133a】The model-only ladder: 50,000 ticks of "hand the wave, hand the empty quota,
+/// tick". `first_at[0]` stays 0 because level 0 is never observed at a boundary — the very first
+/// frame body already resets. The board bands read level 1 at boundary 122 for the same reason plus
+/// the 120 warmup frames they pay. See
+/// [`the_difficulty_ceiling_holds_while_the_reset_keeps_running`].
+const LADDER_MODEL_TICKS: u32 = 50_000;
+/// 【measured · P133a】see [`LADDER_MODEL_TICKS`].
+const LADDER_MODEL_HIST: [u32; 6] = [0, 101, 101, 101, 101, 49_596];
+/// 【measured · P133a】see [`LADDER_MODEL_TICKS`].
+const LADDER_MODEL_FIRST_LEVELS: [u32; 6] = [0, 1, 102, 203, 304, 405];
+/// 【measured · P133a】One clear per level on the way up, then 492 at the ceiling: the guard firing
+/// without ever stopping the reset. See [`LADDER_MODEL_TICKS`].
+const LADDER_MODEL_CLEARS: [u32; 6] = [0, 1, 1, 1, 1, 492];
