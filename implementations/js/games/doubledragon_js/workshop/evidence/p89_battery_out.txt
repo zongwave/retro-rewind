@@ -1,0 +1,46 @@
+BASE     judge 三带缺省档                三带缺省档绿（PASS=39）且两跑 stdout 逐字节相同
+BASE     tool  短窗缺省档                短窗 3400 帧绿且两跑产出逐字节相同
+CAUGHT   judge  wpost            ["[tape_advL4] L2 W 序列第 6 笔起不符（共 1 笔）：本件 (4, 783, 'ph$1fd7b', 'sta ($4),Y', 255, 1) vs p87 (4, 783, 'ph$1fd7b', 'sta ($4),Y', 255, 0)"]
+CAUGHT   judge  wpre             ["[tape_advL4] L2 W 序列第 0 笔起不符（共 1 笔）：本件 (4, 789, 'ph$1fd7b', 'sta ($4),Y', 0, 0) vs p87 (4, 789, 'ph$1fd7b', 'sta ($4),Y', 255, 0)"]
+CAUGHT   judge  wtxt             ["[tape_advL4] L2 W 序列第 0 笔起不符（共 1 笔）：本件 (4, 789, 'ph$1fd7b', 'sta $ff,x', 255, 0) vs p87 (4, 789, 'ph$1fd7b', 'sta ($4),Y', 255, 0)"]
+CAUGHT   judge  wip              ["[tape_advL4] L2 W 序列第 0 笔起不符（共 1 笔）：本件 (4, 789, 'ph$7ffff', 'sta ($4),Y', 255, 0) vs p87 (4, 789, 'ph$1fd7b', 'sta ($4),Y', 255, 0)"]
+CAUGHT   judge  wcell            ["[tape_advL4] L2 W 序列第 6 笔起不符（共 1 笔）：本件 (4, 784, 'ph$1fd7b', 'sta ($4),Y', 255, 0) vs p87 (4, 783, 'ph$1fd7b', 'sta ($4),Y', 255, 0)"]
+CAUGHT   judge  wdrop            ['[tape_advL4] L2 W 行数与 P5b87 入库件不等：本件 3549 vs p87 3550＝两套采集器事件集不同']
+CAUGHT   judge  wadd             ['[tape_advL4] L2 W 行数与 P5b87 入库件不等：本件 3551 vs p87 3550＝两套采集器事件集不同']
+CAUGHT   judge  wdropcell        ['[tape_advL4] L4 K 归属违例：值不符 0 笔（首例 []）／无可追写 1999 笔']
+CAUGHT   judge  kth              ["[tape_advL4] L4 K 归属违例：值不符 1 笔（首例 [(2530, 0, 1, 'ph$1fd7b', 0)]）／无可追写 0 笔"]
+CAUGHT   judge  kd0              ['[tape_advL4] L7 方向码→内核 d==0 早返笔数与钉值不符：实观 {"1": 32, "2": 24, "5": 14, "6": 6, "9": 5, "a": 4} vs 钉值 {"1": 32, "2": 23, "5": 14, "6": 6, "9": 5, "a": 4}']
+CAUGHT   judge  kf               ['[tape_advL4] L1 结构违例 na=0 序号线=0 帧号=1 落窗=0 槽号=0 无K的T=0']
+CAUGHT   judge  seq              ['[tape_advL4] L1 结构违例 na=0 序号线=1 帧号=0 落窗=0 槽号=0 无K的T=0']
+CAUGHT   judge  lslot            ['[tape_advL4] L1 结构违例 na=0 序号线=0 帧号=0 落窗=0 槽号=1 无K的T=0']
+CAUGHT   judge  ly               ["[tape_advL4] L3 装载站表律违例 1 笔，首例 {'s': 10, 't': 'L', 'f': 2530, 'slot': 0, 'th': 192, 'y': 8, 'e2': 2, 'nib': 2}"]
+CAUGHT   judge  tdx              ["[tape_advL4] L6 数值复算违例 1 笔（首例 [{'s': 15, 't': 'T', 'f': 2532, 'slot': 0, 'axis': 'X-', 'th': 192, 'd': 4, 'dx': -509, 'dy': 0}]）／d==0 的 T 0 笔"]
+CAUGHT   judge  tth              ["[tape_advL4] L6 数值复算违例 1 笔（首例 [{'s': 15, 't': 'T', 'f': 2532, 'slot': 0, 'axis': 'X-', 'th': 128, 'd': 4, 'dx': -510, 'dy': 0}]）／d==0 的 T 0 笔"]
+CAUGHT   judge  td               ["[tape_advL4] L6 数值复算违例 1 笔（首例 [{'s': 15, 't': 'T', 'f': 2532, 'slot': 0, 'axis': 'X-', 'th': 192, 'd': 3, 'dx': -510, 'dy': 0}]）／d==0 的 T 0 笔"]
+CAUGHT   judge  tzd              ["[tape_advL4] L6 数值复算违例 1 笔（首例 [{'s': 15, 't': 'T', 'f': 2532, 'slot': 0, 'axis': 'X-', 'th': 192, 'd': 0, 'dx': -510, 'dy': 0}]）／d==0 的 T 1 笔"]
+CAUGHT   judge  tdel             ["[tape_advL4] L1 meta.gates 行数与事件行实数不符：{'W': 3550, 'L': 1935, 'K': 4990, 'T': 8738} vs {'W': 3550, 'L': 1935, 'K': 4990, 'T': 8737}＝meta 与事件流自相矛盾"]
+CAUGHT   judge  metaschema       ['[tape_advL4] L0 schema 不是 dd2-theta-bind/v1：dd2-theta-bind/v0']
+CAUGHT   judge  metatable        ['[tape_advL4] L0 采集器现取表与本判据常量不同＝镜像漂移，全部预测作废']
+CAUGHT   judge  metaframes       ['[tape_advL4] L0 带名/帧数与钉值不符：tape_advL4/11199']
+CAUGHT   judge  metapair         ['[tape_advL4] L1 meta.gates 里 poke 落窗=0／配对违例=1 必须为 0']
+CAUGHT   judge  metarowsK        ["[tape_advL4] L1 meta.gates 行数与事件行实数不符：{'W': 3550, 'L': 1935, 'K': 4991, 'T': 8738} vs {'W': 3550, 'L': 1935, 'K': 4990, 'T': 8738}＝meta 与事件流自相矛盾"]
+REGISTER judge  kthL-noL4        摘掉一层后另一条独立腿仍红：["[tape_advL4] L7 方向码 K 笔数与钉值不符：不符 {'2': (384, 385)}／钉值非零而实观为零 {}"]
+REGISTER judge  kthL-noL47       注入确实改了件，摘掉该层后转绿＝这条腿是唯一证人（不是摆设）
+REGISTER judge  tdx-noL6         注入确实改了件，摘掉该层后转绿＝这条腿是唯一证人（不是摆设）
+REGISTER judge  ly-noL3          注入确实改了件，摘掉该层后转绿＝这条腿是唯一证人（不是摆设）
+REGISTER judge  seq-noL1         注入确实改了件，摘掉该层后转绿＝这条腿是唯一证人（不是摆设）
+REGISTER judge  wpost-noL2       摘掉一层后另一条独立腿仍红：["[tape_advL4] L4 K 归属违例：值不符 1 笔（首例 [(2530, 0, 0, 'ph$1fd7b', 1)]）／无可追写 0 笔"]
+REGISTER judge  wpost-noL24      注入确实改了件，摘掉该层后转绿＝这条腿是唯一证人（不是摆设）
+REGISTER judge  kd0-noL7         注入确实改了件，摘掉该层后转绿＝这条腿是唯一证人（不是摆设）
+VACUOUS  judge  kd_free          判据只在 L7 读 K.d 是否为零（nibKd0 钉值），不读它的数值；T 行另带自己的 d 供 L6 复算 ⇒ 非零改非零无层可读
+VACUOUS  judge  e2high           装载站现场只把 e2 的低四位 nib 送进表律（$8705[nib]）；高四位没有任何判据层读取，其语义归属属本批开放项
+VACUOUS  judge  metasha_free     绑定件的录像带 sha 由 evidence/p5b89_checksums.txt 的 input: 行钉；L0 校验的是现场哈希，不读 meta.tapeSha256
+VACUOUS  judge  metaaddr_free    meta 的地址栏（angStore/loadIp/kernelIp/distExcluded）由文档与站点自检承载；L0 只钉 schema／带名帧数／两张表／四臂地址
+CAUGHT   tool   t_lwrong         load=247 且非零退出（闸门行：['[闸门] V1 na=0  V2 装载站表律违例=247  V3 T 重入=0  V4 丢弃 W=0  V5 poke 落窗=0  V6 配对违例=0(其中整对丢失 0)  V7 丢弃 T=0']）
+CAUGHT   tool   t_dropt          pair=35 且非零退出（闸门行：['[闸门] V1 na=0  V2 装载站表律违例=0  V3 T 重入=0  V4 丢弃 W=0  V5 poke 落窗=0  V6 配对违例=35(其中整对丢失 23)  V7 丢弃 T=58']）
+VACUOUS  tool   t_tunpaired      产出与短窗干净档逐字节同＝带内四个坐标变换件（$9F30/$9F4A/$9F64/$9F7E）没有四臂之外的调用者：关掉栈过滤后短窗 T 仍是一笔不差（1708 笔，逐字节同）⇒ 栈过滤在本观测带内不可观测；V6 配对腿的真证人另有 t_dropt（整对里抽掉一条 ⇒ pair 闸门非零）
+VACUOUS  tool   t_knoslot        产出与短窗干净档逐字节同＝带内 $19 恒落 0..6（L1 的槽号违例=0 是同一事实的下游读数），关掉守卫不会有任何一笔走出守卫范围
+VACUOUS  tool   t_nosite         产出与短窗干净档逐字节同＝站点自检只在镜像／idiom 漂移时才有牙；同一镜像下它只读不写，关掉后事件流与 meta 全部相同
+CAUGHT   tool   t_dropw_full     L2 单独摘出来仍然抓到（摘 1/4/5/7 后红因 ['[tape_advL4] L2 W 行数与 P5b87 入库件不等：本件 3311 vs p87 3550＝两套采集器事件集不同']）
+[电池] BASE=2 CAUGHT=27 REGISTER=8 VACUOUS=7
+[结论] BAD/MISSED=0
