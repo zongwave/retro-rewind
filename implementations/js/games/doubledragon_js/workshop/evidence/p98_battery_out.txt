@@ -1,0 +1,46 @@
+[BASE] 判据跑原始三带 rc=0（FAIL=0，284 行报告）
+[CAUGHT] 内核行的 ret 站换成另一条合法站（带 tape_play1，期望 CAUGHT/L2.kcallFromRows，rc=1）
+[CAUGHT] 内核行 ra 挪一格（键与帧分家）（带 tape_advL4，期望 CAUGHT/L0.keyFormula，rc=1）
+[CAUGHT] 内核行 jsrPh 换到 ph$09f30（带 tape_play1，期望 CAUGHT/L0.keyFormula，rc=1）
+[CAUGHT] caller 表的调用方例程改名（带 tape_fuzz_long，期望 CAUGHT/L2.kcallTab，rc=1）
+[CAUGHT] 写手站的例程头改成 ph$08000（带 tape_play1，期望 CAUGHT/L1.siteTab，rc=1）
+[CAUGHT] 一条玩法站的 ret 站拆成两条（带 tape_advL4，期望 CAUGHT/L1.retsOne，rc=1）
+[CAUGHT] caller 的 d=0 笔数 +1（带 tape_play1，期望 CAUGHT/L2.kcallTab，rc=1）
+[CAUGHT] 窗前内核抬进已发表窗（带 tape_play1，期望 CAUGHT/L2.win.rows，rc=1）
+[CAUGHT] 通道③ miss 记一笔（带 tape_fuzz_long，期望 CAUGHT/L3.chan，rc=1）
+[CAUGHT] 写行互证 ok→ne（带 tape_play1，期望 CAUGHT/L3.route，rc=1）
+[CAUGHT] 内核互证 ne +1（合计不再等于 K）（带 tape_advL4，期望 CAUGHT/L3.kRouteSum，rc=1）
+[CAUGHT] 派发对子键改名（自对→非自对）（带 tape_play1，期望 CAUGHT/L3.kRoutePairs，rc=1）
+[CAUGHT] 影子三档 meta q−1 e+1（带 tape_fuzz_long，期望 CAUGHT/L3.shadow，rc=1）
+[CAUGHT] 影子行 q→e（meta 不动）（带 tape_play1，期望 CAUGHT/L3.shadowRows，rc=1）
+[CAUGHT] 抹平一笔 X 差异（带 tape_advL4，期望 CAUGHT/L3.xNe，rc=1）
+[CAUGHT] 名册档 ros 3→2（带 tape_play1，期望 CAUGHT/L3.ros，rc=1）
+[CAUGHT] 末尾补一笔无人回指的写（写入≠生效 +1）（带 tape_play1，期望 CAUGHT/L4.unfed，rc=1）
+[CAUGHT] 内核配对结论 ok→bad（带 tape_advL4，期望 CAUGHT/L4.pairVerdict，rc=1）
+[CAUGHT] 内核序号跳一格（带 tape_play1，期望 CAUGHT/L0.ksOrdinal，rc=1）
+[CAUGHT] 事件序号打平（配对前提破）（带 tape_fuzz_long，期望 CAUGHT/L0.iMonotone，rc=1）
+[CAUGHT] 内核行目标例程名改写（带 tape_play1，期望 CAUGHT/L0.kTgtLab，rc=1）
+[CAUGHT] 第 1 层帧凭空填一条（带 tape_advL4，期望 CAUGHT/L0.l1Null，rc=1）
+[CAUGHT] 喂过内核的写挪槽 2→3（带 tape_play1，期望 CAUGHT/L4.pairRecompute，rc=1）
+[CAUGHT] rp 反解失败表凭空填一项（带 tape_fuzz_long，期望 CAUGHT/L0.missTab，rc=1）
+[VACUOUS] 站表自带的 ip 字段改写（判据按字典键读）（带 tape_play1，期望 VACUOUS，rc=0）
+[VACUOUS] 源流名册／影子账改写（采集器自检＋runs ① 负责）（带 tape_advL4，期望 VACUOUS，rc=0）
+[CAUGHT] 内核 θ +1（跨批证人 X97 拦住 v1 公共字段被动）（带 tape_play1，期望 CAUGHT/X97.kSeq，rc=1）
+[CAUGHT] 源流 schema 换回 v1（带 tape_play1，期望 V1，rc=2）
+[CAUGHT] rp 口径行丢掉 ra−2 记法（带 tape_play1，期望 V1，rc=2）
+[CAUGHT] 观测窗口收窄到 $0316..$0319（带 tape_play1，期望 V1，rc=2）
+[CAUGHT] sum.wWrites 与行对不上（带 tape_advL4，期望 V1，rc=2）
+[CAUGHT] sum.kernels 与行对不上（带 tape_fuzz_long，期望 V1，rc=2）
+[CAUGHT] sum.rpTaken≠w+k（带 tape_play1，期望 V1，rc=2）
+[CAUGHT] sum.rpW 与行数分家（带 tape_advL4，期望 V1，rc=2）
+[CAUGHT] 事件序号打平（带 tape_play1，期望 V1，rc=2）
+[CAUGHT] 内核事件缺 sp（rp 字段不齐）（带 tape_fuzz_long，期望 V1，rc=2）
+[CAUGHT] 玩法写值与 v1 入库读数差 1（带 tape_play1，期望 V8，rc=2）
+[CAUGHT] 内核 d 与 v1 入库读数差 1（带 tape_play1，期望 V8，rc=2）
+[CAUGHT] 内核七格读数与 v1 不等（带 tape_advL4，期望 V8，rc=2）
+[CAUGHT] 写事件帧号与 v1 不等（带 tape_fuzz_long，期望 V8，rc=2）
+[CAUGHT] ros=3 却无 JSR 执行记录（带 tape_play1，期望 V12，rc=2）
+[CAUGHT] ros=1 却有 JSR 执行记录（带 tape_advL4，期望 V12，rc=2）
+[CAUGHT] 内核行的 JSR 目标换成别的例程（带 tape_play1，期望 V11，rc=2）
+[REGISTER] phRa 指到非 JSR 字节（只换档，裁剪器不硬闸）（带 tape_play1，期望 REGISTER，rc=0）
+总计 格=45 BASE 1 CAUGHT 41 REGISTER 1 VACUOUS 2 THROW 0 BAD 0
