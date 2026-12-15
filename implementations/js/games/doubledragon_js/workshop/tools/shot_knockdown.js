@@ -24,6 +24,7 @@ const SCALE = parseInt(arg("scale", "2"), 10);
 const NS = parseInt(arg("slots", "7"), 10);           // 槽数（0＝玩家，1..6 敌人）
 const ROW = parseInt(arg("row", "24"), 10);           // 同行判定：|dy| 上限
 const NEAR = parseInt(arg("near", "40"), 10);         // 攻击距离：同屏 |dx| 上限（像元）
+const DY24K = parseInt(arg("dy24", "0"), 10);       // >0：命中须同一纵深行（24 位纵坐标差上限）
 const WIN = parseInt(arg("win", "10"), 10);           // 按键窗口：踢需在最近 N 帧内出现过
 const MIN_KB = parseInt(arg("kb", "2"), 10);          // 击退：16 帧内敌人远离玩家的像素下限
 const MIN_HOLD = parseInt(arg("hold", "12"), 10);     // 新动画态维持帧下限
@@ -63,14 +64,15 @@ const T = { scr: new Uint8Array(NF * NS), x: new Uint8Array(NF * NS), y: new Uin
 /* --kick：单遍扫描。命中（玩家按着 B＋身边敌人当帧换动画路由索引）当场记下，
  * 前视到期（被推开够远且新态维持住）时把接触窗前后各几帧直接出图，省掉第二遍重放；
  * 快照留在最近 KEEP 帧的环里，环外的帧不出图。*/
-const KICK = has("kick"), KEEP = 26;
+const KICK = has("kick"), KEEP = parseInt(arg("keep", "26"), 10);
 const LOOKK = parseInt(arg("look", "16"), 10), MIN_KB2 = parseInt(arg("kb2", "8"), 10);
 const LEAD = parseInt(arg("lead", "6"), 10), TAIL = parseInt(arg("tail", "4"), 10);
 const MAXEV = parseInt(arg("maxev", "8"), 10), BWIN = parseInt(arg("bwin", "0"), 10);
 const AIR = parseInt(arg("air", "0"), 10);   // >0：要求前视窗内敌人 24 位纵坐标高出玩家 ≥AIR
+const PXLO = parseInt(arg("pxlo", "0"), 10), PXHI = parseInt(arg("pxhi", "256"), 10);   // 玩家像元窗口：首页构图要两侧留白
 /* --quick：只要 --dump 时跳过整带时间线那一遍（重放一遍即可出图）*/
-const TPASS = !has("quick") || has("scan") || has("kick");
-const ring = new Map(), pend = [], kickRows = [];
+const TPASS = !has("quick") || has("scan") || has("kick") || has("down");
+const ring = new Map(), ring2 = new Map(), R2 = 40, pend = [], kickRows = [];
 for (let f = 0; TPASS && f < NF; f++) {
   if (resets.has(f)) boot();
   const bits = frames[f] | 0;
@@ -85,6 +87,7 @@ for (let f = 0; TPASS && f < NF; f++) {
     T.y92[i] = ram[0x92 + s]; T.y9b[i] = ram[0x9b + s];   // 纵坐标＝$9B:$92:$89（24 位，p5b 已证）
   }
   if (f % 5000 === 0 && f > 0) console.error("  重放 " + f + "/" + NF);
+  if (has("down")) { ring2.set(f, m.ppu.snapshot()); while (ring2.size > R2) ring2.delete(ring2.keys().next().value); }
   if (KICK) {
     ring.set(f, m.ppu.snapshot());
     while (ring.size > KEEP) ring.delete(ring.keys().next().value);
@@ -114,11 +117,17 @@ for (let f = 0; TPASS && f < NF; f++) {
     let bheld = (bits & 2) !== 0;                          // 玩家此刻按着 B＝踢
     for (let u = 1; !bheld && u <= BWIN; u++) bheld = (T.bits[f - u] & 2) !== 0;   // 允许提前 N 帧按下
     if (live && bheld) {
+      if (T.x[f * NS] < PXLO || T.x[f * NS] > PXHI) continue;
       for (let s = 1; s < NS; s++) {
         const i = f * NS + s, pl = f * NS;
         if (!T.on[i] || !T.on[i - NS] || T.h[i] === T.h[i - NS]) continue;
         const dx = T.x[i] - T.x[pl], dy = T.y[i] - T.y[pl];
-        if (T.scr[i] !== T.scr[pl] || Math.abs(dy) > ROW || Math.abs(dx) > NEAR) continue;
+        if (T.scr[i] !== T.scr[pl] || Math.abs(dx) > NEAR) continue;
+        // 同一纵深行：给了 --dy24 就按 24 位纵坐标 $9B:$92:$89 判——只比 $89 低字节会在跨页时把同一行误判成不同行
+        if (DY24K > 0) {
+          const dd = (T.y9b[i] * 65536 + T.y92[i] * 256 + T.y[i]) - (T.y9b[pl] * 65536 + T.y92[pl] * 256 + T.y[pl]);
+          if (Math.abs(dd) > DY24K) continue;
+        } else if (Math.abs(dy) > ROW) continue;
         pend.push({ f, slot: s, dx, dy });
       }
     }
@@ -127,10 +136,84 @@ for (let f = 0; TPASS && f < NF; f++) {
 if (KICK) {
   console.log("# --kick 命中＝玩家按着 B＋同屏同行 |dy|≤" + ROW + " 且 |dx|≤" + NEAR +
               " 的敌人当帧换动画路由索引＋前视 " + LOOKK + " 帧被推开 ≥" + MIN_KB2 +
-              "px（B 允许在命中前 " + BWIN + " 帧内按下）且新态维持到前视尾" + (AIR ? "＋前视窗内敌人高出玩家 ≥" + AIR : "") + "；事件=" + kickRows.length +
+              "px（B 允许在命中前 " + BWIN + " 帧内按下；玩家像元在 " + PXLO + ".." + PXHI + " 窗口内）且新态维持到前视尾" + (AIR ? "＋前视窗内敌人高出玩家 ≥" + AIR : "") + "；事件=" + kickRows.length +
               "，每事件出图 ≤" + (LEAD + 2) + " 帧（f-" + LEAD + "…f 与 f+" + TAIL + "），上限 --maxev=" + MAXEV);
   console.log("frame\tslot\tdx像元\tdy\t旧索引\t新索引\t前视帧\t击退px\t腾空量");
   for (const r of kickRows) console.log(r);
+  process.exit(0);
+}
+
+/* --down：找「玩家站着、身边一具不动的躯体、其余敌人都不在附近」的画面——首页配图要的干净构图。
+ * 判据：躯体槽连续 FLAT 帧索引不变且位移 ≤1 像元；离玩家 [NEARLO,NEARHI] 像元、同屏；
+ *      其余占用槽离玩家 >FAR 像元（或压根不占用）；玩家自己的动画索引在整段里也不变（站着不动）。*/
+if (has("down")) {
+  const FLAT = parseInt(arg("flat", "14"), 10), NEARLO = parseInt(arg("nearlo", "10"), 10);
+  const ARRV = parseInt(arg("arrv", "6"), 10);
+  const NEARHI = parseInt(arg("nearhi", "55"), 10), FAR = parseInt(arg("far", "80"), 10);
+  const EVERY = parseInt(arg("every", "3"), 10), STEP = parseInt(arg("step", "6"), 10);
+  const DY24 = parseInt(arg("dy24", "0"), 10);      // >0：躯体与玩家须在同一纵深带（24 位纵坐标差上限）
+  const PSTALL = !has("nopstill");                  // 玩家索引整段不变（站着）；--nopstill 放开
+  const NEARK = parseInt(arg("neark", "40"), 10);
+  const KICKW = parseInt(arg("kickw", "0"), 10);     // >0：要求静止段前 N 帧内有"踢"证人（玩家按 B＋同屏同距＋该槽当帧换动画索引）
+  const kickWit = (f, s) => {
+    if (!KICKW) return -1;
+    for (let u = f; u > Math.max(1, f - KICKW); u--) {
+      const i = u * NS + s, pl = u * NS;
+      if (!T.on[i] || !T.on[i - NS] || !T.on[pl] || T.h[i] === T.h[i - NS]) continue;
+      if ((T.bits[u] & 2) === 0) continue;                     // 玩家按着 B＝踢
+      if (T.scr[i] !== T.scr[pl] || Math.abs(T.x[i] - T.x[pl]) > NEARK) continue;
+      return u;
+    }
+    return -1;
+  };
+  const y24 = (i) => T.y9b[i] * 65536 + T.y92[i] * 256 + T.y[i];
+  const rows = [];
+  let last = -999;
+  for (let f = FLAT + 1; f < NF - 1; f += STEP) {
+    const pl = f * NS; if (!T.on[pl]) continue;
+    if (T.x[pl] < PXLO || T.x[pl] > PXHI) continue;
+    let pStill = true;
+    for (let u = f - FLAT; u <= f; u++) if (T.h[u * NS] !== T.h[pl]) pStill = false;
+    if (PSTALL && !pStill) continue;
+    for (let s = 1; s < NS; s++) {
+      const i = f * NS + s; if (!T.on[i]) continue;
+      let still = true;
+      for (let u = f - FLAT; u <= f; u++) {
+        const j = u * NS + s;
+        if (!T.on[j] || T.h[j] !== T.h[i] || Math.abs(T.x[j] - T.x[i]) > 1 || T.scr[j] !== T.scr[i]) still = false;
+      }
+      if (!still) continue;
+      if (ARRV > 0) {                                   // 这具躯体是"被打到这里停下的"：静止段之前 20 帧内走过 ≥ARRV 像元
+        const w0 = (f - FLAT - 20) * NS + s, w1 = (f - FLAT) * NS + s;
+        if (w0 < 0 || !T.on[w0] || !T.on[w1]) continue;
+        if (Math.abs(T.x[w1] - T.x[w0]) < ARRV) continue;
+      }
+      const d = Math.abs(T.x[i] - T.x[pl]);
+      if (T.scr[i] !== T.scr[pl] || d < NEARLO || d > NEARHI) continue;
+      const kw = kickWit(f, s);
+      if (KICKW > 0 && kw < 0) continue;
+      const dy = y24(i) - y24(pl);
+      if (DY24 > 0 && Math.abs(dy) > DY24) continue;
+      let clear = true;
+      for (let t = 1; t < NS; t++) {
+        if (t === s) continue;
+        const k = f * NS + t;
+        if (T.on[k] && (T.scr[k] === T.scr[pl] ? Math.abs(T.x[k] - T.x[pl]) <= FAR : false)) clear = false;
+      }
+      if (!clear) continue;
+      if (f - last < EVERY * STEP) continue;
+      last = f;
+      rows.push([f, s, T.x[pl], T.x[i], d, "0x" + T.h[i].toString(16), "0x" + T.h[pl].toString(16), dy, kw].join("\t"));
+      for (let u = 0; u <= EVERY; u++) { const q = f + u * STEP; if (q < NF && ring2.has(q)) emit(q, ring2.get(q)); }
+      if (rows.length >= MAXEV) { f = NF; break; }
+    }
+  }
+  console.log("# --down 判据＝躯体槽 " + FLAT + " 帧索引不变且位移 ≤1 像元＋离玩家 " + NEARLO + ".." + NEARHI +
+              " 像元同屏＋其余占用槽离玩家 >" + FAR + " 像元＋玩家像元 " + PXLO + ".." + PXHI +
+              (DY24 ? "＋纵深带 |Δy24|≤" + DY24 : "") + (PSTALL ? "＋玩家自身索引不变" : "＋玩家索引可变") +
+              "＋静止段之前 20 帧内走过 ≥" + ARRV + " 像元（被打到这儿停下的）" + (KICKW ? "＋静止段前 " + KICKW + " 帧内的踢证人（B＋同屏 ≤" + NEARK + "px＋换索引）" : "") + "；事件=" + rows.length + " 上限 --maxev=" + MAXEV);
+  console.log("frame\tslot\t玩家像元\t躯体像元\t间距\t躯体索引\t玩家索引\tΔy24\t踢证人帧");
+  for (const r of rows) console.log(r);
   process.exit(0);
 }
 

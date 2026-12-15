@@ -27,7 +27,7 @@ JavaScript。每改写一批都要对拍——同一份输入，参考模拟器�
 ## 双截龙 II · NES
 
 <div align="center">
-  <a href="implementations/js/games/doubledragon_js/"><img src="docs/games/dd2.png" width="480" alt="双截龙 II 复刻实际运行画面：敌人被玩家踢倒在街面上，另一名敌人迎面上来"></a>
+  <a href="implementations/js/games/doubledragon_js/"><img src="docs/games/dd2.png" width="480" alt="双截龙 II 复刻实际运行画面：玩家把一名敌人踢翻腾空"></a>
 </div>
 
 **[▶ 在线试玩](https://zongwave.github.io/retro-rewind/implementations/js/games/doubledragon_js/)** ｜ [README](implementations/js/games/doubledragon_js/README.md) ｜ [闸门脚本](implementations/js/games/doubledragon_js/workshop/README.md)
