@@ -852,8 +852,8 @@ fn gate_never_moves_before_the_first_call() {
 // ---------------------------------------------------------------------------
 
 use crate::domain_survival_bot_tests::{
-    bot_ride_frame, cross_the_boundary, start_a_bot_ride, BotHistory, Latch, NoTap, RideState,
-    RideTap,
+    bot_ride_frame, cross_the_boundary, start_a_bot_ride, BotHistory, BotPolicy, Latch, NoTap,
+    RideState, RideTap,
 };
 use sabotage_domain::Game;
 
@@ -876,6 +876,9 @@ struct PerturbedRide {
     fired: [u32; N_TARGETS],
     targets_seen: usize,
     lives_ridden: u32,
+    /// How long each life actually ran, in the order ridden — 【P125a】, because the
+    /// band's floors are per life and the worse player's lives are ~2.6x shorter.
+    life_frames: Vec<u32>,
 }
 
 /// One trajectory the band can ride: the seed, the per-life `(cap, floor)` the ride has
@@ -887,9 +890,20 @@ struct PerturbedRide {
 /// **seeds and trajectories**, so the second entry below is a different seed, not the
 /// same seed played worse. A second trajectory is the only shape that can tell "the gate
 /// needs this" from "this world happened to make it easy".
+///
+/// 【P125a】`policy` opens the dimension 【P124a】left closed on this band: until now both
+/// trajectories were the **same player**, so every hit count conflated "the gate needs
+/// this" with "this player never creates the state". Four bands now — two seeds x two
+/// policies — which is the whole cross product, not a third sample of one row.
+///
+/// `lives` is a slice rather than `[_; 3]` because the worse player dies ~2.6x sooner
+/// (ledger: 938 / 1,776 / 2,872 against 2,426 / 7,729 / 12,144): the spray bands need more
+/// lives to reach a comparable frame budget, and a fixed three would have compared a
+/// longer ride against a shorter one and called it a policy effect.
 struct Band {
     seed: u16,
-    lives: [(u32, u32); 3],
+    policy: BotPolicy,
+    lives: &'static [(u32, u32)],
     floors: [(usize, u32); N_TARGETS],
 }
 
@@ -943,6 +957,12 @@ const RIDE_FLOORS_291B: [(usize, u32); N_TARGETS] = [
 /// is the two-sided version, kept so the second trajectory has something to differ from).
 const HITS_8ACE_P119A: [u32; N_TARGETS] = [7, 6, 6, 7, 6_763, 1_129, 347, 41, 3_427, 46];
 
+/// 【measured at P119a, pinned as data at 【P125a】】The 0x8ACE band's latch shape — 11,779
+/// parked boundaries, 5,861 of them still holding the pair at the frame end, 5,915 taken
+/// over, 3 dying half-way out of `MAIN`. Until now these numbers lived only in the P119a
+/// prose; the survival-share claim in 【P125a】 needs them next to the other three bands.
+const SHAPE_8ACE_P119A: (u32, u32, u32) = (11_779, 5_861, 5_915);
+
 /// 【measured on this batch's run】The 0x291B band's shape: 11,737 frames over three lives
 /// (the ledger's 11,739 less the two frames the crossings account for differently, so the
 /// deaths are the same deaths), the per-target census, and how the parked pairs fared —
@@ -965,14 +985,93 @@ const CLOBBERED_291B: u32 = 5_356;
 /// The two trajectories this band rides, in order: the P119a world and the P124a one.
 const BAND_8ACE: Band = Band {
     seed: 0x8ACE,
-    lives: LIFE_CAPS_8ACE,
+    policy: BotPolicy::Cadenced,
+    lives: &LIFE_CAPS_8ACE,
     floors: RIDE_FLOORS_8ACE,
 };
 const BAND_291B: Band = Band {
     seed: 0x291B,
-    lives: [(12_000, 4_000), (60_000, 2_500), (60_000, 2_500)],
+    policy: BotPolicy::Cadenced,
+    lives: &[(12_000, 4_000), (60_000, 2_500), (60_000, 2_500)],
     floors: RIDE_FLOORS_291B,
 };
+
+/// 【P125a】The same two worlds played by the **worse player** (tuning-ledger row 0: cadence
+/// only, no steering, hands never leave the trigger). Same seeds, same ten targets, same
+/// per-frame contract — only `RideState::policy` differs, so a hit count that moves is a
+/// statement about how the player plays, not about the draw.
+const BAND_8ACE_SPRAY: Band = Band {
+    seed: 0x8ACE,
+    policy: BotPolicy::Spray,
+    lives: &LIFE_CAPS_SPRAY_8ACE,
+    floors: spray_floors(SPRAY_FLOORS_REACHED),
+};
+const BAND_291B_SPRAY: Band = Band {
+    seed: 0x291B,
+    policy: BotPolicy::Spray,
+    lives: &LIFE_CAPS_SPRAY_291B,
+    floors: spray_floors(SPRAY_FLOORS_REACHED),
+};
+
+/// Widen the three reached branches into the ten-slot floor table the band contract wants.
+const fn spray_floors(reached: [(usize, u32); 3]) -> [(usize, u32); N_TARGETS] {
+    let mut out = [(0usize, 0u32); N_TARGETS];
+    let mut i = 0;
+    while i < 3 {
+        let (target, floor) = reached[i];
+        out[target] = (target, floor);
+        i += 1;
+    }
+    out
+}
+
+/// 【measured then pinned】The spray lives: 938 / 834 / 1,092 / 1,191 / 1,367 / 926 / 992 /
+/// 653 frames on 0x8ACE and 921 / 952 / 1,214 / 1,007 / 932 / 1,053 / 866 / 1,125 on 0x291B.
+/// Eight lives rather than three because the worse player dies ~2.6x sooner; the floors sit
+/// a little under each measured life so a life that stops dying on schedule (or outlives its
+/// shape) goes red instead of quietly becoming a different ride.
+const LIFE_CAPS_SPRAY_8ACE: [(u32, u32); 8] = [
+    (12_000, 900),
+    (12_000, 800),
+    (12_000, 1_050),
+    (12_000, 1_150),
+    (12_000, 1_330),
+    (12_000, 900),
+    (12_000, 950),
+    (12_000, 620),
+];
+const LIFE_CAPS_SPRAY_291B: [(u32, u32); 8] = [
+    (12_000, 890),
+    (12_000, 920),
+    (12_000, 1_180),
+    (12_000, 980),
+    (12_000, 900),
+    (12_000, 1_020),
+    (12_000, 830),
+    (12_000, 1_090),
+];
+
+/// Per-target floors for the two spray bands: only the three branches whose gates need
+/// **neither a live bomb nor a live bomber** are claimed here. The other seven floors are
+/// deliberately zero — this band does not cover them, and that is the finding, so the zeros
+/// are claimed where they can be seen: by the equality pins below, not by a silent floor.
+const SPRAY_FLOORS_REACHED: [(usize, u32); 3] = [(4, 4_200), (5, 690), (8, 2_100)];
+
+/// 【measured】The spray census on 0x8ACE: 8,014 frames over 8 lives, 7,041 parked
+/// boundaries (3,446 still holding the pair at the frame end, 3,587 taken over by a writer
+/// of the game), and **three** targets reached — 4,228 / 702 / 2,111 on
+/// `an-idle-pair-refuses-to-arm` / `the-idle-class-is-bit7-not-the-literal-ff` /
+/// `the-step-counter-is-masked-to-its-low-nibble`. Every one of the other seven is a hard
+/// zero on **both** spray bands.
+const FRAMES_8ACE_SPRAY: u32 = 8_014;
+const HITS_8ACE_SPRAY: [u32; N_TARGETS] = [0, 0, 0, 0, 4_228, 702, 0, 0, 2_111, 0];
+const SHAPE_8ACE_SPRAY: (u32, u32, u32) = (7_041, 3_446, 3_587);
+
+/// 【measured】Same on the second world: 8,091 frames / 8 lives / 7,118 parked /
+/// 3,475 survived / 3,635 taken over, same three branches, same seven zeros.
+const FRAMES_291B_SPRAY: u32 = 8_091;
+const HITS_291B_SPRAY: [u32; N_TARGETS] = [0, 0, 0, 0, 4_273, 709, 0, 0, 2_136, 0];
+const SHAPE_291B_SPRAY: (u32, u32, u32) = (7_118, 3_475, 3_635);
 
 /// Ride three lives on `seed`, parking a qualifying target's pair on both sides at
 /// every boundary after the warmup. `mispark` is the teeth switch: the model gets a
@@ -981,10 +1080,11 @@ const BAND_291B: Band = Band {
 fn perturbed_pair_ride(band: &Band, mispark: bool) -> PerturbedRide {
     let seed = band.seed;
     let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
+    state.policy = band.policy;
     let mut tap = NoTap;
     let mut out = PerturbedRide::default();
     let mut frame = 0u32;
-    for (life, (cap, floor)) in band.lives.into_iter().enumerate() {
+    for (life, &(cap, floor)) in band.lives.iter().enumerate() {
         frame = perturb_one_life(
             &mut m,
             &mut game,
@@ -1095,6 +1195,7 @@ fn perturb_one_life(
         frame += 1;
     }
     out.lives_ridden += 1;
+    out.life_frames.push(frame - opened);
     frame
 }
 
@@ -1149,7 +1250,7 @@ fn assert_band_census(band: &Band, ride: &PerturbedRide) {
         "[sound-ride] seed {seed:#06x}: {} frames over {} lives, {} boundaries parked on both \
          sides, {} of them ending the frame still holding the parked pair and {} taken over \
          by a writer of the game; {} perturbed frames died half-run out of `MAIN` and claim \
-         no frame end), {} distinct targets, no exemption wired and none needed: {report:?}",
+         no frame end), {} distinct targets, no exemption wired and none needed (per-life {life:?}): {report:?}",
         ride.frames,
         ride.lives_ridden,
         ride.pokes,
@@ -1158,6 +1259,7 @@ fn assert_band_census(band: &Band, ride: &PerturbedRide) {
         ride.ended_early,
         ride.targets_seen,
         seed = band.seed,
+        life = ride.life_frames,
     );
 }
 
@@ -1170,6 +1272,16 @@ fn the_perturbed_pair_rides_the_full_frame_contract() {
     assert_eq!(
         ride.fired, HITS_8ACE_P119A,
         "the 0x8ACE band's own census moved; the floors are one-sided, this is not"
+    );
+    // 【P125a】The latch shape joins the census: parked / survived / taken over, for the
+    // first time as an equality pin rather than as prose.
+    assert_eq!(
+        (ride.pokes, ride.survived, ride.clobbered),
+        SHAPE_8ACE_P119A,
+        "the 0x8ACE latch shape moved: {} parked / {} survived a frame / {} taken over,          pinned {SHAPE_8ACE_P119A:?}",
+        ride.pokes,
+        ride.survived,
+        ride.clobbered,
     );
 }
 
@@ -1235,4 +1347,141 @@ fn the_ride_notices_a_latch_the_model_parked_wrong() {
         "the ride did catch the misparked latch, but not on an axis that carries it: {message}"
     );
     println!("the perturbed ride bites: a swapped park broke the frame contract");
+}
+
+/// 【P125a】The cross product's empty cell: **the same two worlds played by a different
+/// player**. 【P124a】rode a second seed with the same policy and found the four gate-order
+/// branches still at 6-8 hits, which it read as "rarity is how the bot plays, not the draw"
+/// — a claim about the player, tested with the player dimension welded shut. This band opens
+/// that cell: [`BotPolicy::Spray`] (tuning-ledger row 0 — cadence only, no steering, the
+/// barrel left wherever the game put it), same seeds, same ten targets, same per-frame
+/// contract, nothing added to the harness.
+///
+/// ★It goes the other way than "more frames of the same player", and the reading is sharper
+/// for that: spray reaches **exactly three** of the ten branches, the same three on both
+/// seeds, and the other seven are hard zeros. The three it reaches are precisely the targets
+/// whose [`GateNeed`] asks for nothing beyond the pair being quiet (`Quiet` / `BothShut`);
+/// the seven it loses are precisely the ones whose gates need a busy world — `$6CD7 != 0`,
+/// the live-bomb count recomputed every frame, or `$42D5 != 0`, the live-bomber count. A
+/// player that dies every ~650-1,400 frames never sees a bomber wave. So the 6-8 hits on the
+/// cadenced bands are **progress-gated**: neither a third seed nor a third policy forces them,
+/// and the seam that does already exists — the bomber-phase poke 【P109a】's directed band
+/// rides, where these same targets hit hundreds to thousands of times.
+///
+/// The second reading is about the latch rather than the branches. The share of parked
+/// boundaries still holding the parked pair at the frame end is 49.7% / 52.8% for the two
+/// cadenced bands and 48.9% / 48.8% for these two: about half of all parked pairs live a
+/// whole frame of the player whoever plays, so that number describes the pair's three
+/// writers, not the bot.
+#[test]
+fn a_worse_player_rides_the_same_two_worlds() {
+    let spray = perturbed_pair_ride(&BAND_8ACE_SPRAY, false);
+    assert_band_census(&BAND_8ACE_SPRAY, &spray);
+    assert_eq!(
+        spray.frames, FRAMES_8ACE_SPRAY,
+        "the 0x8ACE spray band rode {} frames over {:?}, not the pinned {FRAMES_8ACE_SPRAY} — \
+         the lives this band measured are no longer the lives the ledger prints",
+        spray.frames, spray.life_frames,
+    );
+    assert_eq!(
+        spray.fired, HITS_8ACE_SPRAY,
+        "the 0x8ACE spray census moved (pinned {HITS_8ACE_SPRAY:?}); the zeros are part of the \
+         pin, so a branch appearing here is as much a finding as one disappearing"
+    );
+    assert_eq!(
+        (spray.pokes, spray.survived, spray.clobbered),
+        SHAPE_8ACE_SPRAY,
+        "the 0x8ACE spray latch shape moved: {} parked / {} survived / {} taken over, pinned \
+         {SHAPE_8ACE_SPRAY:?}",
+        spray.pokes,
+        spray.survived,
+        spray.clobbered,
+    );
+
+    let other = perturbed_pair_ride(&BAND_291B_SPRAY, false);
+    assert_band_census(&BAND_291B_SPRAY, &other);
+    assert_eq!(
+        other.frames, FRAMES_291B_SPRAY,
+        "the 0x291B spray band rode {} frames over {:?}, not the pinned {FRAMES_291B_SPRAY}",
+        other.frames, other.life_frames,
+    );
+    assert_eq!(
+        other.fired, HITS_291B_SPRAY,
+        "the 0x291B spray census moved (pinned {HITS_291B_SPRAY:?})"
+    );
+    assert_eq!(
+        (other.pokes, other.survived, other.clobbered),
+        SHAPE_291B_SPRAY,
+        "the 0x291B spray latch shape moved: {} parked / {} survived / {} taken over, pinned \
+         {SHAPE_291B_SPRAY:?}",
+        other.pokes,
+        other.survived,
+        other.clobbered,
+    );
+
+    // ★The rule the two spray bands agree on, stated against the table rather than against a
+    // remembered list: the worse player reaches a branch **iff** its honest gate needs nothing
+    // but the pair being quiet.
+    for (index, target) in TARGETS.iter().enumerate() {
+        let needs_a_busy_world = !matches!(target.need, GateNeed::Quiet | GateNeed::BothShut);
+        assert_eq!(
+            (
+                HITS_8ACE_SPRAY[index] > 0,
+                HITS_291B_SPRAY[index] > 0,
+                !needs_a_busy_world
+            ),
+            (
+                !needs_a_busy_world,
+                !needs_a_busy_world,
+                !needs_a_busy_world
+            ),
+            "target {} ({:?}) broke the rule: the spray player reaches exactly the branches \
+             whose gates need neither a live bomb nor a live bomber, and the two worlds agreed \
+             on that set",
+            target.name,
+            target.need,
+        );
+        // And nothing is lost the other way round: whatever the worse player reaches, the
+        // shipped player reached too, on both seeds.
+        if HITS_8ACE_SPRAY[index] > 0 {
+            assert!(
+                HITS_8ACE_P119A[index] > 0 && HITS_291B[index] > 0,
+                "target {} shows up for the worse player but not for the shipped one — the \
+                 cadenced census would have to be re-read, not this band",
+                target.name,
+            );
+        }
+    }
+
+    // The latch reading, computed from the four pinned shapes rather than from a fifth ride.
+    let shares = [
+        (
+            SHAPE_8ACE_P119A.1 * 1_000 / SHAPE_8ACE_P119A.0,
+            "0x8ACE cadenced",
+        ),
+        (SURVIVED_291B * 1_000 / POKES_291B, "0x291B cadenced"),
+        (
+            SHAPE_8ACE_SPRAY.1 * 1_000 / SHAPE_8ACE_SPRAY.0,
+            "0x8ACE spray",
+        ),
+        (
+            SHAPE_291B_SPRAY.1 * 1_000 / SHAPE_291B_SPRAY.0,
+            "0x291B spray",
+        ),
+    ];
+    let lowest = *shares.iter().map(|(share, _)| share).min().unwrap();
+    let highest = *shares.iter().map(|(share, _)| share).max().unwrap();
+    assert!(
+        highest - lowest <= 60,
+        "the share of parked boundaries whose pair survives a whole frame is no longer \
+         player-independent: {shares:?} spans {} per mille, pinned inside 60",
+        highest - lowest,
+    );
+    println!(
+        "[sound-ride] parked-pair survival share (per mille): {:?}",
+        shares
+            .iter()
+            .map(|(share, band)| format!("{band}={share}"))
+            .collect::<Vec<_>>()
+    );
 }
