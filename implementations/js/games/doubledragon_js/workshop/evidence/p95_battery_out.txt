@@ -1,0 +1,18 @@
+[P5b95 电池] 格子=16 流=10
+[BASE] PB01 BASE 宿主=无变异 预期=无红 实得=｜不变异：整份判据必须 FAIL=0
+[CAUGHT] PB02 CAUGHT 宿主=A_base_tape_fuzz_long_f2600.jsonl 预期=C5,C8 实得=C5,C8｜删掉一个被内核引用的派发事件→内核 openI 与流序重算脱钩(C5)；派发站计数是登记栏对登记栏，不带 C1/C2
+[CAUGHT] PB03 CAUGHT 宿主=A_int_movzero_tape_fuzz_long_f2600_s0a5.jsonl 预期=C5 实得=C5｜篡一个内核入口看到的目标槽（int 流，非干预发）→配对恒等失配(C5)
+[CAUGHT] PB04 CAUGHT 宿主=A_base_tape_advL4_f4200.jsonl 预期=C2,C8 实得=C2,C8｜篡一笔 pre→全局 pre/post 链断裂且登记里没这条(C2)；宿主选 advL4 base 不连带 ctrl
+[CAUGHT] PB05 CAUGHT 宿主=A_base_tape_fuzz_long_f2600.jsonl 预期=C2,C3 实得=C2,C3｜Σ站.n 少记一笔→账目闭合(C2)与该站 hit×factor 恒等(C3)同时红
+[CAUGHT] PB06 CAUGHT 宿主=A_base_tape_fuzz_long_f2600.jsonl 预期=C6,C8,C9 实得=C6,C8,C9｜把派发站一笔写伪造成括号内夹写→夹写笔数、逐站 wph 多重集、夹写站集三处同时对不上(C6)
+[CAUGHT] PB07 CAUGHT 宿主=A_base_tape_fuzz_long_f2600.jsonl 预期=C6,C8,C9 实得=C6,C8,C9｜夹写宿主改成家族外的名字→越出声明家族(C6)且两带夹写宿主集不同形(C9)
+[CAUGHT] PB08 CAUGHT 宿主=A_base_tape_fuzz_long_f2600.jsonl 预期=C6,C8 实得=C6,C8｜save/restore 括号 saved≠restored→还回去的账不平(C6)
+[CAUGHT] PB09 CAUGHT 宿主=A_int_movlive_tape_fuzz_long_f2600_s3a71.jsonl 预期=C5 实得=C5｜篡内核入口登记的前一笔写手→流序重算不等且站集越出 {派发站,弹栈复位站}(C5)
+[CAUGHT] PB10 CAUGHT 宿主=A_int_movlive_tape_fuzz_long_f2600_s3a71.jsonl 预期=C8 实得=C8｜iv 目标槽与文件名/入口现场 dv 脱钩→干预自洽红(C8)
+[CAUGHT] PB11 CAUGHT 宿主=A_int_movlive_tape_fuzz_long_f2600_s3a71.jsonl 预期=C12,C8 实得=C12,C8｜抹掉 movlive 落点那一笔的 delta→当拍目标槽没有 Δ≠0 写回(C8)＋由 x0/x1/y0/y1 重组的 Δ 与登记不等(C12)
+[CAUGHT] PB12 CAUGHT 宿主=A_int_movzero_tape_fuzz_long_f2600_s0a5.jsonl 预期=C10,C8 实得=C10,C8｜文件名/at 前进一步→落点与 base 现推的 R 规则脱钩(C8)＋文件名与 meta 不符(C10)
+[CAUGHT] PB13 CAUGHT 宿主=A_base_tape_fuzz_long_f2600.jsonl 预期=C10 实得=C10｜篡 srcSha256→带原件现算 sha 不等(C10)
+[CAUGHT] PB14 CAUGHT 宿主=A_base_tape_fuzz_long_f2600.jsonl 预期=C5,C7,C8 实得=C5,C7,C8｜删一个内核入口事件→配对计数与登记脱钩(C5)且与 P5b93 的 K 多重集双向缺失(C7)
+[REGISTER] PB15 REGISTER 宿主=A_base_tape_advL4_f4200.jsonl 预期=无红 实得=｜改站点宿主名→判据不读 perSite.host 作证人；站点→例程的调用者归属由 P5b47／P5b53 负责｜报告逐字节不变
+[VACUOUS] PB16 VACUOUS 宿主=A_base_tape_advL4_f4200.jsonl 预期=无红 实得=｜改 writersActive 报告清单→整份报告应逐字节不变（纯报告字段不作证人）｜报告逐字节不变
+[总计] BASE 1 CAUGHT 13 REGISTER 1 VACUOUS 1 THROW 0 BAD 0

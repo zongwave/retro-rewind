@@ -1,0 +1,36 @@
+[P5b95 判据] 流数=10 组数=2
+      C3 base_tape_advL4_f4200.jsonl 地道层例外站比率={"ph$0ab12": 8}（一次钩子执行＝整段手写例程的内部写）
+      C3 base_tape_fuzz_long_f2600.jsonl 地道层例外站比率={"ph$0ab12": 8}（一次钩子执行＝整段手写例程的内部写）
+      C3 ctrl_movlive_tape_advL4_f4200_s3a623.jsonl 地道层例外站比率={"ph$0ab12": 8}（一次钩子执行＝整段手写例程的内部写）
+      C3 ctrl_movlive_tape_fuzz_long_f2600_s3a71.jsonl 地道层例外站比率={"ph$0ab12": 8}（一次钩子执行＝整段手写例程的内部写）
+      C3 ctrl_movzero_tape_advL4_f4200_s1a4.jsonl 地道层例外站比率={"ph$0ab12": 8}（一次钩子执行＝整段手写例程的内部写）
+      C3 ctrl_movzero_tape_fuzz_long_f2600_s0a5.jsonl 地道层例外站比率={"ph$0ab12": 8}（一次钩子执行＝整段手写例程的内部写）
+      C3 int_movlive_tape_advL4_f4200_s3a623.jsonl 地道层例外站比率={"ph$0ab12": 8}（一次钩子执行＝整段手写例程的内部写）
+      C3 int_movlive_tape_fuzz_long_f2600_s3a71.jsonl 地道层例外站比率={"ph$0ab12": 8}（一次钩子执行＝整段手写例程的内部写）
+      C3 int_movzero_tape_advL4_f4200_s1a4.jsonl 地道层例外站比率={"ph$0ab12": 8}（一次钩子执行＝整段手写例程的内部写）
+      C3 int_movzero_tape_fuzz_long_f2600_s0a5.jsonl 地道层例外站比率={"ph$0ab12": 8}（一次钩子执行＝整段手写例程的内部写）
+      C4 J/I 形态 0 笔；ea 全部独立复算命中 $19
+      C5 base_tape_advL4_f4200.jsonl 配对 1461/1461 全中；入口前最后写手站集=ph$080ad,ph$1d136
+      C5 base_tape_fuzz_long_f2600.jsonl 配对 715/715 全中；入口前最后写手站集=ph$080ad,ph$1d136
+      C5 ctrl_movlive_tape_advL4_f4200_s3a623.jsonl 配对 1461/1461 全中；入口前最后写手站集=ph$080ad,ph$1d136
+      C5 ctrl_movlive_tape_fuzz_long_f2600_s3a71.jsonl 配对 715/715 全中；入口前最后写手站集=ph$080ad,ph$1d136
+      C5 ctrl_movzero_tape_advL4_f4200_s1a4.jsonl 配对 1461/1461 全中；入口前最后写手站集=ph$080ad,ph$1d136
+      C5 ctrl_movzero_tape_fuzz_long_f2600_s0a5.jsonl 配对 715/715 全中；入口前最后写手站集=ph$080ad,ph$1d136
+      C5 int_movlive_tape_advL4_f4200_s3a623.jsonl 配对 1541/1541 全中；入口前最后写手站集=ph$080ad,ph$1d136
+      C5 int_movlive_tape_fuzz_long_f2600_s3a71.jsonl 配对 715/715 全中；入口前最后写手站集=ph$080ad,ph$1d136
+      C5 int_movzero_tape_advL4_f4200_s1a4.jsonl 配对 1460/1460 全中；入口前最后写手站集=ph$080ad,ph$1d136
+      C5 int_movzero_tape_fuzz_long_f2600_s0a5.jsonl 配对 715/715 全中；入口前最后写手站集=ph$080ad,ph$1d136
+      C7 tape_advL4|4200 K 1461 双向缺失 0/0；T 2620 缺失 0/0；拍 950 路由 2197
+      C7 tape_fuzz_long|2600 K 715 双向缺失 0/0；T 972 缺失 0/0；拍 655 路由 1483
+      C8 int_movlive_tape_advL4_f4200_s3a623.jsonl iv f3106 tk403 槽 0→3（dDisp=4 dTarget=1）干预后 $19 写数=86383
+      C8 int_movzero_tape_advL4_f4200_s1a4.jsonl iv f2532 tk116 槽 0→1（dDisp=4 dTarget=0）干预后 $19 写数=126273
+      C8 int_movlive_tape_fuzz_long_f2600_s3a71.jsonl iv f453 tk141 槽 0→3（dDisp=4 dTarget=2）干预后 $19 写数=106771
+      C8 int_movzero_tape_fuzz_long_f2600_s0a5.jsonl iv f371 tk116 槽 2→0（dDisp=2 dTarget=0）干预后 $19 写数=110083
+      C9 地道层站比率 两带同形 [["ph$0ab12", 8]]
+      C9 lastW站集 两带同形 ["ph$080ad", "ph$1d136"]
+      C9 夹写站集 两带同形 ["ph$1d0af", "ph$1d0c8", "ph$1d0e4", "ph$1d12e", "ph$1d136"]
+      C9 夹写宿主集 两带同形 ["mirror_sort_oam_y", "oam_swap_update_d0a0"]
+      C9 rosterOut 两带同形 []
+      C9 unhosted 两带同形 []
+      C9 配对违例 两带同形 [0, 0, 0]
+[总计] FAIL=0 OBS=0 流数=10 组数=2

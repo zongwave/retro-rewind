@@ -1,0 +1,14 @@
+# P5b95 跑名册：带 帧预算 模式 op 目标槽 内核入口全局序号（base 行用 - 占位）
+# 干预落点由 base 流的 R 规则推导（判据 C8 现推对账；推导过程见 p5b95 文档 §5）：
+#   R1 movzero＝最早满足「d>0 且当拍该槽有 Δ≠0 写回 且存在 d==0 且当拍无写回的目标槽」的 K
+#   R2 movlive＝R1 之后最早满足「d>0 且当拍该槽有 Δ≠0 写回 且存在 d>0 且当拍无写回的目标槽」的 K
+tape_fuzz_long 2600 base - - -
+tape_fuzz_long 2600 ctrl movzero 0 5
+tape_fuzz_long 2600 int movzero 0 5
+tape_fuzz_long 2600 ctrl movlive 3 71
+tape_fuzz_long 2600 int movlive 3 71
+tape_advL4 4200 base - - -
+tape_advL4 4200 ctrl movzero 1 4
+tape_advL4 4200 int movzero 1 4
+tape_advL4 4200 ctrl movlive 3 623
+tape_advL4 4200 int movlive 3 623
