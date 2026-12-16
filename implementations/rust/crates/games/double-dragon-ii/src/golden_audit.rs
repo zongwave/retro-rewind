@@ -10399,6 +10399,94 @@ pub const DIST_READ_ROWS: &[LifecycleRow] = &[
 ];
 
 // ===========================================================================
+// P5c54 — the physical mapping the committed ROM viewports are listed under
+// ===========================================================================
+
+/// What the two `$8000..$FFFF` cartridge viewports in `tapes/` do and do not say
+/// about the bank behind `$C000`/`$E000`.
+///
+/// This is a register about **this crate's input**, kept next to the reading
+/// registers because it is the same hazard the forensic line documented when it
+/// retracted its p108 target roster (P5b109: `bank = (phys >> 14) & 3` wrapped banks
+/// 8..15 into 0..3, in *both* of their implementations at once, because the second
+/// had copied the first's formula). Their conclusion — "an independent recomputation
+/// that copies the formula is not independent" — is the reason this row is measured
+/// against bytes instead of being argued from a bank expression.
+pub const ROM_VIEWPORT_ROWS: &[LifecycleRow] = &[
+    LifecycleRow {
+        id: "V-1",
+        behaviour: "the two committed cartridge viewports and the reference machine disagree \
+                    about their own upper half, and the disagreement is inside the goldens. Both \
+                    segments (`dd2_advtail_grid_v1.jsonl`, `dd2_rowhandler_grid_v1.jsonl`, both \
+                    `t:\"raw\"` `lo=8000 hi=10000`, 32,768 bytes, byte-identical to each other) are \
+                    listed with `flat(a) = a`, and measured against the 262,144-byte physical PRG \
+                    image this crate already reads (`dd2_source_domain_v1.jsonl` `t:\"prg\"`, same \
+                    `head.romMd5`): window 0 is bank 4 at **8192/8192**, window 1 is bank 5 at \
+                    **8192/8192**, window 2 is bank **6** at 8192/8192 and window 3 is bank **7** at \
+                    8192/8192 — the next two banks in cartridge-file order. The mapping the same \
+                    goldens record, `head.consts.pg0 = \"4,5,14,15\"`, puts banks **14/15** behind \
+                    those two windows, and those banks agree with the committed bytes only \
+                    **110/8192** and **107/8192** times. The recorded mapping is not the lonely \
+                    claimant: the emulator the producer's reference machine is built from resets a \
+                    mapper-4 board's two fixed windows to the last 16 KiB pair, and this ROM's header \
+                    declares `prg16 = 8` (16 8 KiB slots), so its reset state is `[0,1,14,15]` — which \
+                    is what `newMachine()` then leaves in place after overriding only slots 0/1 to \
+                    4/5. So the claim and the machine agree on banks 14/15 and the bytes are the \
+                    odd one out: the segment was written by iterating the raw cartridge image at the \
+                    logical address instead of through the mapping the same file describes. What the \
+                    crate does with that is refuse rather than adjudicate: the two readers that index \
+                    the viewport flat (`advtail::Rom::read`, `rowinterp::Mem::rd_rom`) stop at \
+                    `advtail::ROM_UPPER_REFUSAL` = `$C000`, joining the reader that already could not \
+                    reach it (`rowhandler::Rom::read` computes `pg[win]*$2000 + (a & $1FFF) - $8000`, \
+                    which lands outside a 32,768-byte viewport for any upper window). This crate does \
+                    **not** substitute banks 14/15 from the published image: that would make it the \
+                    author of a golden's ROM content. `tests/prg_mapping.rs` measures every count \
+                    above and shows that a bank expression truncated to a narrower field — the exact \
+                    P5b109 shape, which leaves banks 0..3 as fixed points and so stays green on the \
+                    `$8000..$BFFF` rows where all of this code lives — would have reported 71/170/202/125 \
+                    instead of 8192 four times, i.e. the accident class is visible from here",
+        band: "no band and no frame window: a property of two whole `raw` segments and one whole \
+               `prg` segment in `tapes/`, measured at read time by `tests/prg_mapping.rs`, not a \
+               count over a replay. The reachability half has the test suite as its scope, and no \
+               wider: turning the refusal into a touch-logging probe and running every test binary \
+               that does not itself aim at the line (28 result blocks = the lib unit tests plus 27 \
+               integration targets, the suite minus `prg_mapping` and its doc-test: 621 passed, 0 \
+               failed) logged **zero** reads at `$C000` or above, which says the refusal is closed **for the committed goldens** and is not a \
+               static proof that no model read can reach `$BFFF`+",
+        citation: "in-repo, read-only: the two producer tools state the claim \
+                   (`workshop/tools/advtail_grid.js:125-128` `PG0=[4,5,14,15]` as \"the reference \
+                   machine's default mapping\", `:718` `rawNote` \"listed at flat = logical address, \
+                   only holds under pg=4,5,14,15\", `:725` emitting `PRG[a]` for `a = $8000..$FFFF` \
+                   where `PRG` is the raw image from byte 16; `workshop/tools/rowhandler_grid.js:64` \
+                   and `:1329` likewise), and the machine those tools drive is \
+                   `games/doubledragon_js/dd2-bundle.js` — mapper 4 with `meta.prg16 = 8` and \
+                   `meta.md5 = b83eaf48d6047101ad604c830ba44e3a` (the same identity every golden \
+                   records as `romMd5`), whose `Mmc3` constructor/reset sets the fixed pair to \
+                   `((prg8k.length/2)-1)*2` = 14/15 (`:835-847`) and whose `newMachine()` in \
+                   `advtail_grid.js:150` overrides only slots 0/1. The byte counts are this crate's \
+                   own measurement (`tests/prg_mapping.rs`). The forensic line's own uncertainty in \
+                   the same address region is P5b109 §2's remark that its eight pairing mismatches \
+                   are all `$E000+` shim names",
+        status: RowStatus::Unmodelled {
+            why_not: "this is a machine-layer fact about a golden, not a domain behaviour, and the \
+                      fix is not this crate's to invent: substituting banks 14/15 under `$C000`/`$E000` \
+                      would make this crate the author of a golden's ROM content and would change what \
+                      every present and future read above `$BFFF` returns, on a reading of the emulator \
+                      rather than on a re-emit of the segment. The other way — trusting the committed \
+                      bytes — answers such a read with a bank the reference machine never had. Both are \
+                      worse than stopping, and nothing in `tapes/` reads that high today",
+            closes: ClosingRef::Reading(
+                "a producer-side re-emit of the two upper windows through its own `pgOf` (or the `raw` \
+                 segment narrowed to `$8000..$BFFF`, which is all the code these goldens carry), after \
+                 which this crate re-measures the four counts and retires the refusal. A record-time \
+                 readout of `mmc3.prg[0..4]` next to the segment closes the same question from the \
+                 other side",
+            ),
+        },
+    },
+];
+
+// ===========================================================================
 // P5c33 — the high-slot arm of `hit_target_gate_b14b`, as P5b81 handed it over
 // ===========================================================================
 

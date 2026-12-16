@@ -189,6 +189,32 @@ impl Mem {
     }
 }
 
+/// The first logical address this crate refuses to read out of the committed
+/// viewport.
+///
+/// The viewport is listed with `flat(a) = a`: byte `$8000` first, `$FFFF` last.
+/// That is the cartridge **file** order, and it agrees with what the reference
+/// machine could see exactly where the file order and the recorded window mapping
+/// agree, which is `$8000..$BFFF` (windows 0/1 = banks 4/5 of the published PRG
+/// image, `8192/8192` byte matches each). Above `$BFFF` they do not: the
+/// viewport's upper half is byte-for-byte banks 6/7, while the golden's own
+/// `head.consts.pg0` = `4,5,14,15` puts banks 14/15 behind those windows, and
+/// those banks match the committed bytes only `110/8192` and `107/8192` times.
+/// That is not a third opinion about the mapping: the golden's own `pg0` and the
+/// emulator's reset logic for this ROM's header (`prg16 = 8`, so the fixed pair
+/// resets to the last 16 KiB = banks 14/15) agree with each other, and the bytes are
+/// the statement that does not fit — the segment was listed by iterating the raw
+/// cartridge image at the logical address instead of through the mapping the same
+/// file describes.
+///
+/// A read at `$C000` and above would therefore return a plausible byte off a bank the
+/// reference machine never had, so [`Rom::read`] refuses. It also does **not**
+/// substitute banks 14/15 from the published image: that would make this crate the
+/// author of a golden's ROM content. The gap and its exit are registered as
+/// [`crate::golden_audit::ROM_VIEWPORT_ROWS`] row `V-1`, and `tests/prg_mapping.rs`
+/// measures every count named above and witnesses the refusal from both readers.
+pub const ROM_UPPER_REFUSAL: u16 = 0xC000;
+
 /// ROM viewport `$8000..$FFFF` (`head.raw` of the grid golden).
 #[derive(Clone, Debug)]
 pub struct Rom {
@@ -205,10 +231,21 @@ impl Rom {
     /// One ROM read, with the point's table overlay applied on top. The overlay
     /// is what lets the golden cover a real table entry (the `H-OVL` layer)
     /// without rewriting the committed ROM image.
+    ///
+    /// An address at or above [`ROM_UPPER_REFUSAL`] is refused rather than
+    /// answered from the viewport's upper half; see that constant. Every point of
+    /// the committed golden reads inside `$8000..$BFFF`, so the refusal is closed
+    /// for the goldens in `tapes/` and only becomes reachable if a future tape
+    /// moves a stream pointer or a dispatch target above `$BFFF`.
     pub fn read(&self, a: u16, ov: &BTreeMap<u16, u8>) -> u8 {
         if let Some(v) = ov.get(&a) {
             return *v;
         }
+        assert!(
+            a < ROM_UPPER_REFUSAL,
+            "model read at ${a:04x} is inside the viewport's upper half, which the golden lists \
+             in cartridge-file order rather than under its own recorded mapping (V-1)"
+        );
         let off = usize::from(a)
             .checked_sub(0x8000)
             .unwrap_or_else(|| panic!("model read below the ROM viewport: ${a:04x}"));

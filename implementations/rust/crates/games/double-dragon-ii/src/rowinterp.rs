@@ -437,8 +437,23 @@ impl Mem {
         }
     }
     /// Read ROM through the two overlays.
+    ///
+    /// Reads at or above [`crate::advtail::ROM_UPPER_REFUSAL`] are refused: this
+    /// channel's `raw` segment is the same cartridge-file-ordered viewport (its own
+    /// note claims "logical address = phys" for all of `$8000..$FFFF`), and the upper
+    /// half of that claim is not evidence for what the reference machine had behind
+    /// `$C000`/`$E000` — see [`crate::golden_audit::ROM_VIEWPORT_ROWS`] row `V-1`.
+    /// The two reads this channel actually makes from ROM are the row-pointer table
+    /// at `$BA32` (index masked to `0..=127`, so the far end is `$BB31`) and the
+    /// attribute table at `$AE79`, both inside `$8000..$BFFF`; a wild row pointer
+    /// above `$BFFF` therefore stops here instead of returning a file-order byte.
     pub fn rd_rom(&self, a: u16) -> u8 {
         assert!(a >= ROM_LO, "ROM read below the viewport: ${a:04x}");
+        assert!(
+            a < crate::advtail::ROM_UPPER_REFUSAL,
+            "ROM read at ${a:04x} is inside the viewport's upper half, listed in file order \
+             and not under the recorded mapping (V-1)"
+        );
         if a >= PTAB && usize::from(a) < usize::from(PTAB) + OVERLAY_N {
             return self.ov_ptab[usize::from(a) - usize::from(PTAB)];
         }
