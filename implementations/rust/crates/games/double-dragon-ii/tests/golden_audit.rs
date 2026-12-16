@@ -988,6 +988,7 @@ const SOURCE_SNAPSHOT: &[(&str, &str)] = &[
     ("state_pred", include_str!("../src/state_pred.rs")),
     ("state_pred_grid", include_str!("../src/state_pred_grid.rs")),
     ("trace", include_str!("../src/trace.rs")),
+    ("trace_lineage", include_str!("../src/trace_lineage.rs")),
 ];
 
 /// The crate root, for the same reason: it is what decides which module even

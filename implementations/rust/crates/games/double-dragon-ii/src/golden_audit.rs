@@ -245,6 +245,16 @@ pub const CHANNELS: &[Channel] = &[
         reader: "tests/trace_golden.rs, tests/model_vs_trace.rs",
     },
     Channel {
+        helper: "trace::default_trace_v4_path",
+        file: "trace_play1_v4.jsonl",
+        reader: "tests/trace_lineage.rs",
+    },
+    Channel {
+        helper: "trace::default_trace_v5_path",
+        file: "trace_play1_v5.jsonl",
+        reader: "tests/trace_lineage.rs",
+    },
+    Channel {
         helper: "trace::default_trace_v6_path",
         file: "trace_play1_v6.jsonl",
         reader: "tests/param_identity.rs, tests/index_channel_audit.rs",
@@ -504,6 +514,8 @@ pub const OVERRIDE_ENV_VARS: &[&str] = &[
     "DD2_TRACE",
     "DD2_TRACE_V2",
     "DD2_TRACE_V3",
+    "DD2_TRACE_V4",
+    "DD2_TRACE_V5",
     "DD2_TRACE_V6",
     "DD2_KERNEL_GRID",
     "DD2_PREDICATE_GRID",
@@ -569,6 +581,8 @@ pub fn resolve(helper: &str) -> Option<PathBuf> {
         "trace::default_trace_path" => trace::default_trace_path(),
         "trace::default_trace_v2_path" => trace::default_trace_v2_path(),
         "trace::default_trace_v3_path" => trace::default_trace_v3_path(),
+        "trace::default_trace_v4_path" => trace::default_trace_v4_path(),
+        "trace::default_trace_v5_path" => trace::default_trace_v5_path(),
         "trace::default_trace_v6_path" => trace::default_trace_v6_path(),
         "kernel_grid::default_kernel_grid_path" => kernel_grid::default_kernel_grid_path(),
         "predicate_grid::default_predicate_grid_path" => {
@@ -3094,8 +3108,20 @@ pub fn reconcile_axis_reads(
 ///
 /// P5b54 landed right after that: `trace_play1_v5.jsonl` adds `rw`, the writes
 /// to the routing index itself, so A-5 has an observation upstream too. Same
-/// answer — the rows still say `None`, and v5 is likewise registered
-/// identity-only until a reader exists.
+/// answer — the rows still say `None`, and v5 was registered identity-only at
+/// that point (P5c60 gave it a reader; see the P5c60 paragraph below).
+///
+/// P5c60 opened v4 and v5 as well, but for a different question again:
+/// [`crate::trace_lineage`] compares the six band-0 tiers cell by cell and finds
+/// one recorded run at increasing field depth — 6,000 rows and an identical `f`
+/// column in all six, key sets nested `v1 < v2 < v3 < v4 < v5 = v6`, zero
+/// differing cells for every adjacent pair except v5/v6, and there 2,940 of
+/// 162,000 cells differ, all on the four event keys, vanishing when the `@n`
+/// suffix is removed from 7,303 tokens. Both files have a reader and a pin now.
+/// The rows still say `None`, and this time the reason is measured rather than
+/// administrative: the only new thing those readers do is compare a byte against
+/// another tier's copy of the same byte, which is an identity statement about the
+/// recordings and not the residency payload A-5 asked for.
 ///
 /// P5c20 opened v6 (`trace_play1_v6.jsonl`: the v5 record verbatim plus each
 /// event's `@n` ordinal), so that file has a reader and a pin now — and the rows

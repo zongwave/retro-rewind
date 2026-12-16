@@ -1026,6 +1026,7 @@ const SNAPSHOT: &[(&str, &str)] = &[
     ("state_pred", include_str!("../src/state_pred.rs")),
     ("state_pred_grid", include_str!("../src/state_pred_grid.rs")),
     ("trace", include_str!("../src/trace.rs")),
+    ("trace_lineage", include_str!("../src/trace_lineage.rs")),
 ];
 
 /// The crate root: it decides which module is compiled at all.

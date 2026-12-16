@@ -308,6 +308,32 @@ pub fn default_trace_v2_path() -> std::path::PathBuf {
         .join("../../../../js/games/doubledragon_js/workshop/tapes/trace_play1_v2.jsonl")
 }
 
+/// Locate the v4 golden (env override `DD2_TRACE_V4`, else repo-relative).
+///
+/// v4 is v3's field tree plus `rt`/`rd`/`we`. Opened by
+/// [`crate::trace_lineage`] for the tier-lineage witness only: the three added
+/// keys are compared between tiers, never interpreted, so requirement rows A-5
+/// and A-6 in [`crate::golden_audit::PARAM_REQUIREMENTS`] stay `None`.
+pub fn default_trace_v4_path() -> std::path::PathBuf {
+    if let Ok(p) = std::env::var("DD2_TRACE_V4") {
+        return p.into();
+    }
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../js/games/doubledragon_js/workshop/tapes/trace_play1_v4.jsonl")
+}
+
+/// Locate the v5 golden (env override `DD2_TRACE_V5`, else repo-relative).
+///
+/// v5 is v4's field tree plus `rw`; it is the tier that carries the same 27 keys
+/// as v6 and is therefore the file the ordinal claim is checked against.
+pub fn default_trace_v5_path() -> std::path::PathBuf {
+    if let Ok(p) = std::env::var("DD2_TRACE_V5") {
+        return p.into();
+    }
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../js/games/doubledragon_js/workshop/tapes/trace_play1_v5.jsonl")
+}
+
 // ---------------------------------------------------------------------------
 // dd2-trace/v6: the event-ordinal line
 // ---------------------------------------------------------------------------

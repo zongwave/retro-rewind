@@ -302,6 +302,7 @@ pub mod rowinterp_grid;
 pub mod state_pred;
 pub mod state_pred_grid;
 pub mod trace;
+pub mod trace_lineage;
 
 pub use domain::{EntityTable, Pad, PadLatch, SceneMode, Slot, SlotState, WorldPos};
 pub use game::Game;
