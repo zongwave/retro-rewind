@@ -54,6 +54,7 @@
 //! * no bank arithmetic of ours is offered as a better answer than the golden's.
 
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::panic;
 use std::path::Path;
 
@@ -62,7 +63,9 @@ use double_dragon_ii::advtail_grid::{default_advtail_grid_path, read_advtail_gri
 use double_dragon_ii::golden_audit::{
     lifecycle_findings, LifecycleFinding, LifecycleRow, RowStatus, SourceFile, ROM_VIEWPORT_ROWS,
 };
-use double_dragon_ii::prgimage::{default_prg_image_path, read_prg_image};
+use double_dragon_ii::prgimage::{
+    default_prg_image_path, read_prg_image, PrgImage, Site, PRG_PHYS_BYTES,
+};
 use double_dragon_ii::rowhandler_grid::{default_grid_path, read_grid};
 use double_dragon_ii::rowinterp;
 use double_dragon_ii::rowinterp_grid::{default_rowinterp_grid_path, read_rowinterp_grid};
@@ -441,4 +444,136 @@ fn a_viewport_row_claiming_an_item_that_is_not_there_fires() {
 #[test]
 fn the_refusal_line_is_where_the_register_says_it_is() {
     assert_eq!(ROM_UPPER_REFUSAL, 0xc000, "the refusal line, pinned");
+}
+
+// ---------------------------------------------------------------------------
+// ⑦ A capture cannot certify its own provenance
+// ---------------------------------------------------------------------------
+
+/// How this image was captured used to be a *sentence*: the head's `prgNote` says
+/// the run was never erased, and this crate's doc repeated it. A sentence is not a
+/// witness, and the failure mode is specific — `enableCompiled(...,{erase:true})`
+/// replaces proven code ranges with `$ff`, and the forensic line measured the
+/// damage as 60 of 756 probed cells disagreeing with the CPU's own read, every one
+/// of them inside such a range (P5b118, `1ff9bef`).
+///
+/// So the claim is checked against the second view the same file ships: each
+/// `t:"site"` line records a window the producer *decoded*, with the bytes it read
+/// at that physical offset. A capture and a decode walk bytes differently; if they
+/// agree at every recorded window, the image is not an erased view of the machine.
+#[test]
+fn the_recorded_decode_bytes_are_the_bytes_the_image_holds() {
+    let image = read_prg_image(default_prg_image_path());
+
+    // Every recorded window matches the image at its own offset, out of every
+    // recorded window. This is the whole claim.
+    assert_eq!(image.sites.len(), 739, "the producer's window count moved");
+    assert_eq!(
+        image.decode_mismatches(),
+        Vec::<(usize, String, String)>::new(),
+        "a decoded window does not match the bytes this crate's replays fetch"
+    );
+
+    // The artifact's signature, asked about directly rather than inferred.
+    assert_eq!(
+        image.recorded_ff_opcodes(),
+        Vec::<usize>::new(),
+        "an opcode byte reads $ff where a window was decoded: this image is an erased view"
+    );
+
+    // Non-vacuity. The image is full of $ff — that is what unused PRG looks like —
+    // so "no mismatch" is only meaningful because it is asked at decoded offsets.
+    assert_eq!(
+        image.ff_bytes(),
+        13_164,
+        "the image's $ff population changed, so the claim above needs re-reading"
+    );
+
+    // Scope of the witness: 739 store/RMW windows, not "all code". Quoting this leg
+    // as coverage of the whole cartridge would over-read it.
+    let families: BTreeSet<&str> = image.sites.iter().map(|s| s.mn.as_str()).collect();
+    assert_eq!(
+        families,
+        ["asl", "dec", "inc", "lsr", "rol", "ror", "sta", "stx", "sty"]
+            .into_iter()
+            .collect::<BTreeSet<&str>>(),
+        "the decoded family changed"
+    );
+
+    // The sentence stays, but as data with a name, not as the reason.
+    assert!(
+        image.note.contains("erase"),
+        "head.prgNote stopped saying what the capture claims: {:?}",
+        image.note
+    );
+}
+
+/// The leg above can only report what the file holds, and this file holds no
+/// artifact — so on its own it cannot tell "the image is clean" from "the probe is
+/// blind". This control builds both machines on purpose, which is also the only way
+/// to show the `$ff` question is being asked at all.
+#[test]
+fn the_probe_reports_the_erasure_it_claims_to_detect() {
+    let mut clean = vec![0x00u8; PRG_PHYS_BYTES];
+    for (offset, byte) in [(0x100usize, 0x9cu8), (0x101, 0xbf), (0x200, 0x6c)] {
+        clean[offset] = byte;
+    }
+    let code = vec![
+        Site {
+            ph: 0x100,
+            bytes: vec![0x9c, 0xbf],
+            mn: "stx".to_string(),
+        },
+        Site {
+            ph: 0x200,
+            bytes: vec![0x6c],
+            mn: "jmp".to_string(),
+        },
+    ];
+    let image = |bytes: Vec<u8>, sites: Vec<Site>| PrgImage {
+        rom_md5: "fixture".to_string(),
+        bytes,
+        note: "fixture".to_string(),
+        sites,
+    };
+
+    // A clean image, decoded honestly: nothing to report.
+    let good = image(clean.clone(), code.clone());
+    assert!(good.decode_mismatches().is_empty());
+    assert!(good.recorded_ff_opcodes().is_empty());
+
+    // The same offsets seen through an erased capture: the decode still remembers
+    // `9c bf`, the image now answers `ff ff`.
+    let mut erased = clean.clone();
+    erased[0x100] = 0xff;
+    erased[0x101] = 0xff;
+    let bad = image(erased.clone(), code.clone());
+    assert_eq!(
+        bad.decode_mismatches(),
+        vec![(0x100, "9cbf".to_string(), "ffff".to_string())],
+        "the probe missed the erasure it exists to find"
+    );
+
+    // The limit of the probe, drawn on purpose. Had the *decode* walked the erased
+    // view too, it would have recorded `ff ff` as well and the two views would
+    // agree while both were wrong. `$ff` sitting where a window was decoded is what
+    // answers that, and it is why the real leg asks both questions, not one.
+    let both_erased = image(
+        erased,
+        vec![Site {
+            ph: 0x100,
+            bytes: vec![0xff, 0xff],
+            mn: "stx".to_string(),
+        }],
+    );
+    assert!(
+        both_erased.decode_mismatches().is_empty(),
+        "agreement alone was supposed to be enough, and it is not"
+    );
+    assert_eq!(
+        both_erased.recorded_ff_opcodes(),
+        vec![0x100],
+        "the self-agreeing pair went unreported"
+    );
+    assert_eq!(both_erased.ff_bytes(), 2, "the $ff census is not counting");
 }

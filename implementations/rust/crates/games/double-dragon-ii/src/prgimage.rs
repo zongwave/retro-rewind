@@ -6,10 +6,13 @@
 //! line with the ROM's md5 and byte count, one `t:"prg"` line carrying the
 //! whole 256 KiB physical PRG image as one hex run, and one `t:"site"` line per
 //! decoded instruction window. The bytes are the machine's own: the head's
-//! `prgNote` says the image is address-increasing and was never erased, so a
-//! 16-byte ROM table can be read at its physical offset without any bank
-//! arithmetic — a table that lives in one 8K slot is at the same physical
-//! offset whenever the machine reaches it.
+//! `head.prgNote` *claims* the image is address-increasing and was never erased.
+//! The claim is no longer taken on faith: it is checked against the file's own
+//! decoded windows by `tests/prg_mapping.rs::the_recorded_decode_bytes_are_the_bytes_
+//! the_image_holds`, whose control shows what a blind probe would have looked like.
+//! Given that, a 16-byte ROM table can be read at its physical offset without any
+//! bank arithmetic — a table in one 8K slot sits at the same physical offset
+//! whenever the machine reaches it.
 //!
 //! Why this exists as its own module rather than a constant: every rule that
 //! reads a ROM table can either *restate* the table (which is a claim about the
@@ -67,6 +70,28 @@ pub struct PrgImage {
     pub rom_md5: String,
     /// The physical PRG bytes, `PRG_PHYS_BYTES` long.
     pub bytes: Vec<u8>,
+    /// `head.prgNote` — the producer's own sentence about how this image was
+    /// captured, kept as *data*. The erasure question is answered by
+    /// [`PrgImage::decode_mismatches`], not by this sentence; the field exists so
+    /// no one mistakes the sentence for the witness.
+    pub note: String,
+    /// Every `t:"site"` window the producer decoded, with the bytes it recorded
+    /// there. A second, differently-produced view of the same offsets: this file's
+    /// image is a capture, the decode walked bytes the way a CPU fetch does, so the
+    /// two agreeing is not one measurement agreeing with itself.
+    pub sites: Vec<Site>,
+}
+
+/// One decoded instruction window (`t:"site"`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Site {
+    /// `ph` — the physical PRG offset the window was decoded at, an index into
+    /// [`PrgImage::bytes`] and not a logical address.
+    pub ph: usize,
+    /// `bytes` — the instruction bytes as the decode recorded them.
+    pub bytes: Vec<u8>,
+    /// `mn` — the mnemonic recorded with them.
+    pub mn: String,
 }
 
 impl PrgImage {
@@ -87,6 +112,63 @@ impl PrgImage {
         out.copy_from_slice(&self.bytes[start..end]);
         out
     }
+
+    /// Recorded windows whose bytes are **not** what the image holds at `ph`,
+    /// as `(phys, recorded, found)`.
+    ///
+    /// This is the check that separates a capture from an erased view of the same
+    /// machine: the `enableCompiled({erase:true})` artifact replaces proven code
+    /// ranges with `$ff`, so an erased image disagrees exactly where a window was
+    /// decoded. Corroborated from the other side by P5b118 (forensic line).
+    #[must_use]
+    pub fn decode_mismatches(&self) -> Vec<(usize, String, String)> {
+        self.sites
+            .iter()
+            .filter_map(|site| {
+                let end = site.ph + site.bytes.len();
+                if end > self.bytes.len() {
+                    return Some((site.ph, hex_run(&site.bytes), String::new()));
+                }
+                let found = &self.bytes[site.ph..end];
+                (found != &site.bytes[..]).then(|| (site.ph, hex_run(&site.bytes), hex_run(found)))
+            })
+            .collect()
+    }
+
+    /// Phys offsets of recorded windows whose **opcode byte is `$ff`** — the
+    /// artifact's signature, which is what an erased range would have produced.
+    #[must_use]
+    pub fn recorded_ff_opcodes(&self) -> Vec<usize> {
+        self.sites
+            .iter()
+            .filter(|site| site.bytes.first() == Some(&0xff))
+            .map(|site| site.ph)
+            .collect()
+    }
+
+    /// Count of `$ff` bytes anywhere in the image, pinned so the zero-mismatch
+    /// claim above cannot be read as "this image contains no `$ff`". It does; it
+    /// only holds none where a window was decoded.
+    #[must_use]
+    pub fn ff_bytes(&self) -> usize {
+        self.bytes.iter().filter(|byte| **byte == 0xff).count()
+    }
+}
+
+/// Lower-case hex, for mismatch reports only.
+fn hex_run(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// Hex run to bytes, `None` on odd length or a non-hex character.
+fn bytes_from_hex(run: &str) -> Option<Vec<u8>> {
+    if run.is_empty() || !run.len().is_multiple_of(2) {
+        return None;
+    }
+    run.as_bytes()
+        .chunks(2)
+        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok())
+        .collect()
 }
 
 /// Read the channel. Deliberately strict: a missing head, a second image line,
@@ -100,7 +182,9 @@ pub fn read_prg_image<P: AsRef<Path>>(path: P) -> PrgImage {
     let open = |what: &str| -> ! { panic!("{shown}: {what}") };
     let text = std::fs::read_to_string(path).unwrap_or_else(|e| open(&format!("cannot read: {e}")));
     let mut rom_md5: Option<String> = None;
+    let mut note: Option<String> = None;
     let mut image: Option<Vec<u8>> = None;
+    let mut sites: Vec<Site> = Vec::new();
     for line in text.lines().filter(|l| !l.is_empty()) {
         let v: Value = serde_json::from_str(line)
             .unwrap_or_else(|e| panic!("{}: bad json line: {e}", path.display()));
@@ -110,6 +194,10 @@ pub fn read_prg_image<P: AsRef<Path>>(path: P) -> PrgImage {
                     open("a second head line");
                 }
                 rom_md5 = Some(v["romMd5"].as_str().unwrap_or_default().to_string());
+                if note.is_some() {
+                    open("a head line twice over");
+                }
+                note = Some(v["prgNote"].as_str().unwrap_or_default().to_string());
                 let claimed = v["prgPhysBytes"].as_u64().unwrap_or_default() as usize;
                 assert_eq!(
                     claimed,
@@ -149,6 +237,28 @@ pub fn read_prg_image<P: AsRef<Path>>(path: P) -> PrgImage {
                 }
                 image = Some(bytes);
             }
+            "site" => {
+                let ph = v["ph"].as_u64().unwrap_or_default() as usize;
+                let run = v["bytes"].as_str().unwrap_or_default();
+                let Some(bytes) = bytes_from_hex(run) else {
+                    open(&format!(
+                        "site line at phys{ph:#07x} has no usable bytes {run:?}"
+                    ));
+                };
+                if !v["mn"].is_string() {
+                    open(&format!("site line at phys{ph:#07x} has no mnemonic"));
+                }
+                assert!(
+                    ph + bytes.len() <= PRG_PHYS_BYTES,
+                    "{}: site at phys {ph:#x} runs past the {PRG_PHYS_BYTES}-byte image",
+                    path.display()
+                );
+                sites.push(Site {
+                    ph,
+                    bytes,
+                    mn: v["mn"].as_str().unwrap_or_default().to_string(),
+                });
+            }
             _ => {}
         }
     }
@@ -158,5 +268,11 @@ pub fn read_prg_image<P: AsRef<Path>>(path: P) -> PrgImage {
     let Some(bytes) = image else {
         open("no prg line");
     };
-    PrgImage { rom_md5, bytes }
+    assert!(!sites.is_empty(), "{}: no site lines", path.display());
+    PrgImage {
+        rom_md5,
+        bytes,
+        note: note.unwrap_or_default(),
+        sites,
+    }
 }
