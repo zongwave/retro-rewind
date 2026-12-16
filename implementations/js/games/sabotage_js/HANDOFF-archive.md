@@ -4,6 +4,15 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P179a（已推 `193f1ce`）：**★最宽的那条机器对账（5,283 边界＝死帧 f5,282＋那一格）也改由「按」驱动——两侧 `$C000` 逐字节对 **10,565** 次，而 36 条手柄证人引用的每个数字一位没动**
+
+- 证了什么：共享驱动 `ride_with_laws_seeded`（【P147a】起所有旗舰骑法走的那条缝：seed-0 弹先打的命 5,283 边界，另有【P155a】seed 轴与【P156a】等变体）的键盘半不再吃读数——开局新助手 `opening_from_press_seeded`（`press_key(STEER_CODE)`＋`Game::restart_from_press`），逐帧 `Game::tick_from_hand(count, [pressed, pressed])`。
+- ★比对＝**帧前＋帧后各一次**，不变量钉在驱动里：`assert_eq!(latch_checks, 2 * out.boundaries - 1)`（开局那一帧没有 session 可问 ⇒ −1）⇒ 旗舰那条 **10,565** 次；★assert 写在驱动内，凡走这条缝的骑法一律自带它，不再是一批一份。
+- ★**账上一位没改**＝这条换法是**转录**不是重新调参：死帧 5,282／带宽 5,283／涨分台阶／命中名册全部原样绿。顺带把【P178a】那条“位 7 之下 0 与裸码等价”的单元断言搬到 5,283 个真实边界上跑：整条命两侧都答裸码 `0x59`，**两侧同答**本身成了被观察的事实。
+- 牙：`KeyLatch::clear_strobe` 连 code 一起擦 ⇒ 旗舰骑法第 0 帧帧后比对红（域 `0x00`／板 `0x59`，`domain_paddle_band_tests.rs:4531`）；已回滚，域侧与 origin 逐字节相同。
+- 没证：`Game::tick` 的 `keyboard` 入口与 `device_readings` 形状 assert 仍在（甲剩这半句）；**开局那一帧的帧体内侧字节仍是 caller 递的** `quiet_input()` 的 0（`restart_from_press` 的 `frame:` 参数仍带键盘半）；手柄仍是读数；`RestartInput::keyboard` 仍在。**残差未减 ⇒ 完成度不变（≈70%）**。
+- 闸门：`sabotage-semantic --lib` **560 passed / 38 ignored**（129.8 s，与【P178a】同数：只改驱动，一条证人也没新增）／`sabotage-domain` **435 passed**／`check --all-targets` 两条目标干净／`fmt --check` 净／clippy 两 crate 内仍只剩既有一条。
+
 ## P178a（已推 `d39cf5a`）：**★最宽的那条整命差分（734 个边界）的键盘半也换了激励——域不再被喂 `$C000` 读数，而是两侧各自报出自己那颗闩，逐字节比 **1,465** 次（这个数被 `LATCH_BYTE_CHECKS` 钉成一个数，不是一句「每个边界都比」）**
 
 - 证了什么：`domain_paddle_band_tests::a_whole_life_rides_on_derived_counts_alone`（【P142a】那条 734 边界 = 720 帧生活 + 死亡帧 + 两次 parked 空转 + reload tail + 重启帧 + 新命 10 帧）从「喂读数」改成「手按」：开局 `Game::opening_from_press`、逐帧 `Game::tick_from_hand`、parked 每趟 `Game::restart_from_press` ⇒ `StillWaiting`、重启 `Game::restart_from_press`（读的是手在 `$4044` 之前武装的那颗闩，`$404B` 花掉它）。★**原有断言一位没动**（734 边界 `diff_fields` 全空 + 整页 8,192 B 等 + 三条计数牙），换的只是激励口径。

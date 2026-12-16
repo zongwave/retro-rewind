@@ -2659,3 +2659,13 @@ clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那�
 clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那一条；★另在 `/tmp/apple-clone`
 （origin/main `728b395` ＋ 本批 5 个文件）复跑全绿，且 `apple2-machine`／`mos6502-core`／`Cargo.lock`
 与工作区逐文件同 blob。
+
+**——P185a 落地（`d40f445`：重启帧的 paddle 来自 reload tail 写过的 port，不是死掉那条命站着的那个）**：**"哪一帧读哪个 port"这条问题被证成两条不同的律，而最宽那条位置骑法从此跨得过一次死亡**
+
+- ★新域侧常数 `RELOAD_TAIL_BODY_PADDLE = 1`（`restart.rs`）：普通帧读会话自己 `$42DE` 在帧体之前点名的 port（【P137a】／【P139a】），而重启帧读**尾巴写完两次之后留下的那个**——顺序是【P134a】推导、【P137a】双 port 摆开量得、【P142a】量到重启帧体吃 `(port 1, count 75)`。它与 `player_policy::STEERING_PADDLE` 数值同为 1 而不同律（一个说"两次校准里哪次是最后一次"，一个说"手挂在哪个 port"），两 crate 内无相等断言把它们焊在一起。
+- ★它**事后读不回来**：尾巴武装的那个帧体在小幅移动时又把 `$42DE` 翻一次（【P139a】），所以重启之后的会话开在另一个 port 上——这正是这个知识必须是**具名常数**而不是"去会话里读一下"的理由；域侧证人把这条也钉住了（`tick_positions` 在重启后吃 `75` 而非 `212`，与机器侧新命从 port 0 开跑同向）。
+- ★两条位置形门 `Game::opening_from_press_at_positions`／`Game::restart_from_press_at_positions`：调用者只交两个旋钮位置与一个按钮，门里没有 count／window／caller 报的 port 序号 ⇒ 【P184a】开的那条"前端只有位置"的路第一次跨过死亡与重启。
+- ★新证人 `domain_host_position_tests::a_whole_life_rides_on_positions_alone`：**1,051** 帧的命（死在 f1,050）＋两次 parked＋reload tail＋重启帧＋新命 10 帧，手柄半全程只有位置；三道神（两侧自报 `$C000`／逐字段 `diff_fields`／整页 8,192 B）跑满 **1,064** 个边界，闩互比 **2,125** 次；命内两 port 读法 **1,049 / 2**、新命十帧 `(port,count)` 竖列、命头命尾各六格全部钉成数。
+- ★量出来的分歧＝本批的内容：把重启帧体的 count 取自"死人站着的 port"（实测 `num_before = 0`）⇒ 就在**重启那一格**与机器分岔（`desired_gun_angle` 52 vs 4／`current_gun_angle` 8 vs 4／`paddle_prev` `[52,52]` vs `[52,42]`／`paddle_num` 1 vs 0／`paddle_sel_flag` 1 vs 0）；换成 tail 的 port 后逐字段与整页全等。牙：常数改成 `0` ⇒ 语义证人红在开局帧、域侧两条同时红（其中一条被夹具守卫"attract 会话不许停在尾巴终点 port"拦下 ⇒ 守卫在位）。
+**本批不证明**：尾巴写入顺序本身仍是【P134a】推导＋【P137a】／【P142a】量得，未从反汇编重推；位置→count 的标尺仍是这台模拟器的 `PADDLE_SCALE`；新命只骑到第 10 帧（第二条命自己的死亡、以及两次命之间挪过旋钮的重启不在窗口内）；按钮半仍只证到"按下去会落到页面上"；`GunInput::keyboard` 字段本体／`device_readings` 形状 assert／harness 自带的那半个闩模型照旧挂着。**残差一分未减** ⇒ 完成度不变（仍 ≈70%）。
+闸门：`sabotage-domain` **440 passed**、`sabotage-semantic --lib` **563 passed / 38 ignored**（129.7 s）、`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`cargo fmt` 已跑、clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那一条；★入库基底换过人（origin/main 已被 swashbuckler 线推到 `a83f25c`），先核 `git diff --name-only 783f3dc..origin/main -- implementations/rust` 为空 ⇒ 闸门数与那份树逐字对应，再在其上快照提交并逐文件比 blob 全 SAME。
