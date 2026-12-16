@@ -4830,3 +4830,52 @@ P5b120 ③「window 与 wide 逐项等价 ⇒ 只作存在性证人」与我 P5c
 
 不命名 `R-MOVE-2`／`R-MOVE-3`；`Game::tick()` 不接调度或相位；`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1`／`R-PAD-1` 一字未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`；`implementations/js/**` 只读（本批新钉两件是**读**），`workshop/**`／`tapes/**`／sabotage 零改动零 stage；HANDOFF 纯追加。**这条轴只是"某个数可能偏哪边"的登记，不是机器事实**：它不给我任何新的事件、新时刻、新状态转换，也不构成 `Game::tick()` 的输入。
 欠账（我侧继续挂）：我那九格的**逐格**旁路读数；`p96` 内核行 `ra/ra1/key` 与 `meta.counts` 一起动的重录；`play1` 的 `X95` 第三数。
+
+## P5c64（2026-12-16）用户复核裁决 P1–P4 逐条对账 + 一条把审计自己照瞎的引号：`'"'` 让路径普查从那一刻起失明
+
+### ① 四条裁决逐条对账（P1/P2/P3 早在 P5c15 已落地，本批只重测；P4 是本批新落）
+
+| 裁决 | 状态 | 本批现测 |
+|---|---|---|
+| **P1** M9 行为级单测（六条件） | 已在盘：`src/motion.rs::a_second_hand_over_of_one_axis_is_refused_while_the_step_is_still_open` | 逐条对得上：①步在途（`in_flight(2)`）②第一轴成功且 `!closes_step` ③同轴第二次 `write_back` 返回 `None` ④`(write_backs, refused_write_backs)==(1,1)` ⑤位置不动 ⑥拒绝后 `open_step` 仍是"第一轴已写、第二轴仍欠"，随后第二轴才 `closes_step`；X 先/Y 先两序各跑一遍。**不是**只测"第三次 None"（那条走的是"没有在途步"分支） |
+| **P2** M12 降格为实现约定 | 已成文：本文 1544 行②段＋1565 行 M12 行＋`src/game.rs::tick` 文档 | 本批把运动相位与属性相位**对调**（帧号不变）跑满全套＝**681 passed／0 failed／1 ignored 全绿＝按设计接受**；M12 不列为已证性质，也不为它造次序断言 |
+| **P3** 覆盖率口径入契约 | 已成文：本文 1527–1540 行那张表（`K` 的互异 `(θ,d)`＝21＝全域 65,536 的 0.032%），并由 `tests/model_vs_trace.rs::tape_input_coverage_is_pinned` 现算钉住 | 本批不动口径，只确认它不靠手抄：改 golden 形状即红 |
+| **P4** 数据依赖进 CI | `tapes/**` 自 P5c15 已在两处 `paths` | **本批新补四条**（见②），并新加一条会红的腿把"审计面 ⇄ 触发面"钉住 |
+
+M9 变异复跑（把 `write_back` 里那条 `if step.is_written(axis) { refused+=1; return None; }` 抹成 `let _ = …;`）：`--no-fail-fast` 跑满全套＝**680 passed／1 failed／1 ignored**，红的**只有**那条 P1 单测 ⇒ 它仍是这条拒绝的唯一证人（复核前它是幸存者，现在被捕获）。改前改后 `sha256` 核对＝还原一致。
+
+### ② ★P4 的实质：这个 crate 审的输入早就超出 tapes，而触发列表不知道
+
+P5c61/P5c62/P5c63 之后，`golden-manifest.sha256.txt` 逐件钉住的输入分布在五处目录；`rust.yml` 的 `paths` 只盯 `implementations/rust/**` 与 `workshop/tapes/**` ⇒ 改了 `evidence/`（通道件与仪器读数件）、`workshop/tools/`＋`workshop/boards/dd2/`（量具与装壳机器核——"某个数是在哪一层数的"那类断言就读它们的字节）、`idiom/`（入口名册）里的字节，差分测试会红、**CI 却全绿**。本批 push 与 pull_request **两处各补四条** glob，与 `golden_audit::audited_path_globs()` 逐条对齐。
+
+新腿 `every_directory_this_crate_audits_triggers_the_rust_job` 把这条对齐变成会红的检查：待查 glob 集合**由审计自己的两张登记表派生**（`audited_dirs()` ∪ `EXTRA_AUDITED_FILES` 各项的父目录），不是手抄的第二份清单 ⇒ 往登记表加一件新目录下的文件，要求自己扩大，不可能"碰巧被 CI 盯着"。解析器 `parse_ci_triggers` 只认 `on.push.paths`／`on.pull_request.paths` 两个块，缺一侧报 `Silent{glob, block}`（**两半各自查**，只补 push 蒙不过去），两块都解析不出 `paths` 报 `NoTriggers`。workflow 是**触发清单不是 golden**，所以它不进 `CHANNELS`、不上钉——钉一个 sha 证明不了"CI 会不会跑"，要查的是它盯没盯。**只加触发条件，不动任何作业步骤。**
+
+代价写明：取证线每落一批 `evidence/**` 现在都会触发整套 Rust 作业（本地 681 条约 1 分钟）。替代方案＝逐文件名列举，已否——`EXTRA_AUDITED_FILES` 每批都长，手抄第二份必然漂移，而这条腿的价值恰恰是"只有一份名册"。
+
+### ③ ★一条引号把审计本身照瞎了（本批唯一自身缺陷，如实登记）
+
+**症状**：新增的 CI 腿一跑，红的是**无关**那条 `the_auditor_module_hosts_only_listed_path_helpers`——"auditor 模块只有 3 条路径 helper，少于名册的 4 条"，`default_manifest_path` 凭空消失。
+
+**机理**：`strip_comments_and_literals` 消费字符串字面量，却**按设计跳过字符字面量**（旧文档的理由：误配的 `'` 最多藏掉一个 helper，表现为 `PhantomChannel`，永远不会是静默通过）。本批在 `parse_ci_triggers` 里写了一句 `trim_matches('"')`——那个双引号是**字符字面量的内容**。扫描器把它当字符串起点，一路找到下一个 `"` 才停：从那一刻起，后面每一个 `pub fn` 都被抹进空白，路径普查对**该点之后的全部源码**失明。
+
+**旧理由错在哪**：它假设误配只会"少看见一个 helper"。实际是失明的**起点由引号位置决定**、**长度到下一个引号为止**——同一句若落在读者模块里，藏起来的就是一个真读者，`census` 于是报告"读者名册与源码一致"：**这才是静默通过**，正是这套审计唯一声称要拦的那一类。本次能被看见纯属运气（恰好把另一个模块的 helper 抹没了）。
+
+**修法**：只在**确实解析成字符字面量**时消费它（`'` 后紧跟 `\` 转义，或第二个字节就是闭合 `'`；`\u{…}` 先吃掉大括号载荷），否则按生命周期（`'a`／`'static`）原样留着。`'b'` 前缀字节单独走一条分支。**文档同步勘正**，不许留那句错的安心话。
+
+**证人（先证有牙再谈落地）**：`SCANNER_PROBE` 新增 `pub const QUOTE: char = '"';`、`pub const BYTE_QUOTE: u8 = b'\'';` 与随后两个 helper。修好之前这两个 helper 扫不到（M5 一次同时红**探针腿**与**名册腿**两条）；修好后四个 helper 必须在册。生命周期那一侧也单独做了牙（M6：把 `'` 之后一律贪婪吃到下一个 `'`）——红的不是新腿，是 `every_path_helper_in_the_sources_is_a_registered_channel`：本 crate 的 `'static` 遍布结构体，贪婪消费同样制造失明。**两个方向各一条，缺一侧就不算修好。**
+
+### ④ 全套读数与电池
+
+`cargo fmt -p double-dragon-ii -- --check` 干净；`cargo clippy --offline -p double-dragon-ii --all-targets` 零警告；`cargo test --offline -p double-dragon-ii`＝**681 passed／0 failed／1 ignored**（P5c63 的 679＋CI 两条腿；一条调试用临时测试在提交前删除，故非 +3）。
+
+电池 8 格（`/tmp/p5c64/battery64.py`）：**`BASE=1／CAUGHT=7／MISSED=0／VACUOUS=0／BAD=0`**，逐格改前改后 `sha256` 还原核对全等。牙：M1/M2 各删一侧的一条 glob（⇒ 只有 CI 腿红，证明两半各自查）／M3 两块 `paths:` 全部改名（`NoTriggers` 路径）／M4 给审计塞一条 CI 没盯的 glob（防止把腿写成"永远子集"）／M5 撤销字符字面量消费（两条腿同时红）／M6 贪婪吃 `'`／M7 从 `EXTRA_AUDITED_FILES` 删一件（红在四条既有名册腿上，证明那张表承重）。
+
+**顺手修了电池自己的一个坑**：失败名提取原来每个 `failures:` 块只收第一条，M5 实际红两条腿而账面只显一条 ⇒ **读数会低估牙**。已修（与取证线"电池 BASE 行截断含跑批目录路径"同族：量具的输出必须与解析细节／运行环境解耦，否则统计数字本身会说谎）。
+
+### ⑤ 零规则与写域
+
+不命名 `R-MOVE-2`／`R-MOVE-3`；`Game::tick()` 不接调度或相位（M12 那次对调是**临时变异**，跑完即还原并 `sha256` 核对）；`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1`／`R-PAD-1` 一字未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`；`implementations/js/**` 只读（本批一行没碰，`evidence/**`／`tapes/**`／`idiom/**` 零改动零 stage）；sabotage 零改动零 stage；写域＝`implementations/rust/**`＋`.github/workflows/rust.yml`（触发条件）＋本文一段。**本批不新增任何领域事实**：新落的两样都是"验证体系自己的腿"（谁触发 CI、扫描器能不能看见），没有新事件、新时刻、新状态转换。
+
+**冒充信一条（登记，不当机器事实）**：有来信以"领域线 P5c64 已落盘 `56f6542`／HANDOFF 第一百四十一段"口径要求我侧认领若干措辞。对远端逐条核虚：`56f6542` 在本机五个克隆里均非合法对象、`git log --all --grep P5c64` 空、`dd2_p5b118_state_v1`／`09578548`／`1725253e` 在 `origin/main` 全仓 0 命中、`workshop/tools/rom_image.js` 本地 blob 与远端同一（`112378bb`，我侧对 js 只读）。⇒ 我不认领该信任何口径；今后凡来信含"已落盘"主张，一律 `git ls-remote` ＋逐文件 blob 核过才入账（本条与取证线 141 段 §9 同口径，不重复展开）。
+
+欠账（我侧继续挂）：`p96` 内核行 `ra/ra1/key` 与 `meta.counts` 一起动的重录（取证线队列，低优先）；`play1` 的 `X95` 第三数（我侧现算后按带标注再进契约）。

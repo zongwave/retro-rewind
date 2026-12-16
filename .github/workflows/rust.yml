@@ -10,6 +10,15 @@ on:
       # DD2 领域差分（double-dragon-ii）的 golden 全部住在这里：Rust 代码没动但 golden 被重录，
       # 差分测试同样必须重跑（P9 那类"CI 路径过滤器漏了真正的依赖"的镜像）。
       - "implementations/js/games/doubledragon_js/workshop/tapes/**"
+      # P5c64：P5c61/P5c62/P5c63 之后，这个 crate 审的输入早就不只 tapes 目录——evidence/（通道件与
+      # 仪器读数件）、workshop/tools/ 与 workshop/boards/（量具与装壳的机器核：关于"某个数是在哪一层
+      # 数的"的断言就读它们的字节）、idiom/（入口名册）。它们全部被 golden-manifest.sha256.txt 逐件钉住，
+      # 却不在触发列表里 ⇒ 改了这些字节、差分变红，CI 却全绿。下面四条与 Rust 侧
+      # golden_audit::audited_path_globs() 逐条对齐，由 tests/golden_audit.rs 里那条腿强制（漏一条＝红）。
+      - "implementations/js/games/doubledragon_js/workshop/evidence/**"
+      - "implementations/js/games/doubledragon_js/workshop/tools/**"
+      - "implementations/js/games/doubledragon_js/workshop/boards/dd2/**"
+      - "implementations/js/games/doubledragon_js/idiom/**"
       - ".github/workflows/rust.yml"
   pull_request:
     paths:
@@ -19,6 +28,15 @@ on:
       # DD2 领域差分（double-dragon-ii）的 golden 全部住在这里：Rust 代码没动但 golden 被重录，
       # 差分测试同样必须重跑（P9 那类"CI 路径过滤器漏了真正的依赖"的镜像）。
       - "implementations/js/games/doubledragon_js/workshop/tapes/**"
+      # P5c64：P5c61/P5c62/P5c63 之后，这个 crate 审的输入早就不只 tapes 目录——evidence/（通道件与
+      # 仪器读数件）、workshop/tools/ 与 workshop/boards/（量具与装壳的机器核：关于"某个数是在哪一层
+      # 数的"的断言就读它们的字节）、idiom/（入口名册）。它们全部被 golden-manifest.sha256.txt 逐件钉住，
+      # 却不在触发列表里 ⇒ 改了这些字节、差分变红，CI 却全绿。下面四条与 Rust 侧
+      # golden_audit::audited_path_globs() 逐条对齐，由 tests/golden_audit.rs 里那条腿强制（漏一条＝红）。
+      - "implementations/js/games/doubledragon_js/workshop/evidence/**"
+      - "implementations/js/games/doubledragon_js/workshop/tools/**"
+      - "implementations/js/games/doubledragon_js/workshop/boards/dd2/**"
+      - "implementations/js/games/doubledragon_js/idiom/**"
       - ".github/workflows/rust.yml"
   workflow_dispatch:
 

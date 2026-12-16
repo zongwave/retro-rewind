@@ -31,11 +31,13 @@
 //! rules themselves.
 
 use double_dragon_ii::golden_audit::{
-    active_overrides, audit, census, consumed_relative_paths, declared_modules,
-    default_manifest_path, hash_file, is_extra_audited, load_law_findings, names_angle_as_input,
-    path_helpers, probe_world, repo_relative, resolve, sha256_hex, tapes_dir, CensusFinding,
-    Channel, Entry, Finding, Kind, LoadLawFinding, Manifest, World, AUDITED_EXTENSIONS,
-    AUDITOR_MODULE, AUDITOR_PATH_HELPERS, CHANNELS, EXTRA_AUDITED_FILES, OVERRIDE_ENV_VARS,
+    active_overrides, audit, audit_ci, audited_path_globs, census, ci_find_trigger,
+    consumed_relative_paths, declared_modules, default_manifest_path, hash_file, is_extra_audited,
+    load_law_findings, names_angle_as_input, parse_ci_triggers, path_helpers, probe_world,
+    repo_relative, repo_root, resolve, sha256_hex, tapes_dir, CensusFinding, Channel, CiFinding,
+    CiTriggers, Entry, Finding, Kind, LoadLawFinding, Manifest, World, AUDITED_EXTENSIONS,
+    AUDITOR_MODULE, AUDITOR_PATH_HELPERS, CHANNELS, CI_TRIGGER_BLOCKS, CI_WORKFLOW_FILE,
+    EXTRA_AUDITED_FILES, OVERRIDE_ENV_VARS,
 };
 use std::path::Path;
 use std::sync::OnceLock;
@@ -1158,6 +1160,9 @@ mod fake_block {}
 pub const PROSE: &str = "pub fn fake_in_string() -> PathBuf";
 pub const BYTES: &[u8] = b"pub fn fake_in_bytes() -> PathBuf";
 pub const RAW: &str = r#"pub fn fake_in_raw_string() -> PathBuf"#;
+pub const QUOTE: char = '"';
+pub const BYTE_QUOTE: u8 = b'\'';
+pub const AFTER_QUOTES: &str = "closes any desync the two lines above could start";
 
 /// Real, wrapped the way rustfmt may write it.
 pub fn default_real_grid_path(
@@ -1166,6 +1171,15 @@ pub fn default_real_grid_path(
 }
 
 pub fn bare_style() -> PathBuf {
+    unimplemented!()
+}
+
+/// Behind a char literal holding a double quote: a scanner that does not
+/// consume char literals goes blind from there on and never sees these two.
+pub fn hidden_behind_quote() -> PathBuf {
+    unimplemented!()
+}
+pub fn hidden_behind_byte_quote() -> PathBuf {
     unimplemented!()
 }
 
@@ -1187,9 +1201,11 @@ fn the_helper_scanner_reads_signatures_not_prose() {
         path_helpers(SCANNER_PROBE),
         vec![
             "default_real_grid_path".to_string(),
-            "bare_style".to_string()
+            "bare_style".to_string(),
+            "hidden_behind_quote".to_string(),
+            "hidden_behind_byte_quote".to_string()
         ],
-        "the scanner must find both spellings of a real helper and nothing else"
+        "the scanner must find both spellings of a real helper, keep looking          past char literals, and find nothing else"
     );
     assert_eq!(
         declared_modules(SCANNER_PROBE),
@@ -1473,4 +1489,107 @@ fn an_unregistered_override_cannot_walk_past_the_guard() {
         read.len(),
         OVERRIDE_ENV_VARS.len()
     );
+}
+
+// ---------------------------------------------------------------------------
+// Class 9: the trigger list -- does CI even re-run when these bytes move?
+// ---------------------------------------------------------------------------
+
+/// The identity audit above answers "are these the bytes we reviewed". It is
+/// worth nothing on a machine that never re-ran: the manifest lives in the crate,
+/// while the bytes it pins live under `implementations/js/**`, and a `paths:`
+/// filter that does not name those directories means a re-recorded or edited
+/// golden moves a differential with CI **green**. P5c15 fixed that for the tape
+/// directory alone; since then this crate started auditing five more directories
+/// (evidence, tools, boards, idiom), so the requirement is derived from the
+/// registries here instead of from somebody's memory.
+#[test]
+fn every_directory_this_crate_audits_triggers_the_rust_job() {
+    let path = repo_root().join(CI_WORKFLOW_FILE);
+    assert_eq!(
+        repo_relative(&path),
+        CI_WORKFLOW_FILE,
+        "repo_root no longer names the repository the workflow lives in"
+    );
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("{} is unreadable: {e}", path.display()));
+    let triggers = parse_ci_triggers(&text);
+    let audited = audited_path_globs();
+    assert!(
+        audited.len() >= 5,
+        "only {audited:?}: the derivation is not seeing the registries"
+    );
+    assert!(
+        audited.contains(&format!("{}/{}", repo_relative(&tapes_dir()), "**")),
+        "the tape directory this crate's goldens live in is not in the derived set"
+    );
+    for file in EXTRA_AUDITED_FILES {
+        let dir = Path::new(file)
+            .parent()
+            .expect("an audited file names a directory");
+        let glob = format!("{}/{}", dir.to_string_lossy().replace('\\', "/"), "**");
+        assert!(audited.contains(&glob), "{file} derives to {glob}, absent");
+    }
+    assert_eq!(
+        audit_ci(&triggers, &audited)
+            .iter()
+            .map(CiFinding::describe)
+            .collect::<Vec<_>>(),
+        Vec::<String>::new(),
+        "an input this crate audits re-runs no Rust job ({audited:?})"
+    );
+}
+
+/// The P5c15 shape of the failure: a pattern added to `push` and not to
+/// `pull_request` (or the reverse) watches half the traffic. A green run of the
+/// leg above must not be able to hide that, so the two-sided rule gets its own
+/// synthetic witness — this is also the teeth of `audit_ci`: the same function
+/// over a one-sided list is not empty.
+#[test]
+fn a_trigger_on_one_side_only_is_reported() {
+    let audited: std::collections::BTreeSet<String> =
+        ["data/a/**".to_string(), "data/b/**".to_string()]
+            .into_iter()
+            .collect();
+    let both = "on:\n  push:\n    paths:\n      - \"data/a/**\"\n      - \"data/b/**\"\n  \
+       pull_request:\n    paths:\n      - \"data/a/**\"\n      - \"data/b/**\"\njobs:\n";
+    assert_eq!(audit_ci(&parse_ci_triggers(both), &audited), Vec::new());
+
+    let one_sided = "on:\n  push:\n    paths:\n      - \"data/a/**\"\n  pull_request:\n    \
+       paths:\n      - \"data/a/**\"\n      - \"data/b/**\"\njobs:\n";
+    let findings = audit_ci(&parse_ci_triggers(one_sided), &audited);
+    assert_eq!(
+        findings,
+        vec![CiFinding::Silent {
+            glob: "data/b/**".to_string(),
+            block: "push",
+        }],
+        "a pattern present on one side only must name the block that lacks it"
+    );
+
+    // An empty parse (unknown workflow shape) may never read as "all watched".
+    let unparseable = "name: Rust\njobs:\n  test:\n    runs-on: ubuntu-latest\n";
+    assert_eq!(
+        audit_ci(&parse_ci_triggers(unparseable), &audited),
+        vec![CiFinding::NoTriggers],
+        "the trigger scan found no paths: at all"
+    );
+    let empty_pull = "on:\n  push:\n    paths:\n      - \"data/a/**\"\n      - \"data/b/**\"\n";
+    assert_eq!(audit_ci(&parse_ci_triggers(empty_pull), &audited).len(), 2);
+
+    // Where a pattern lives, reported rather than assumed.
+    assert_eq!(
+        ci_find_trigger(both, "data/b/**"),
+        CI_TRIGGER_BLOCKS.to_vec(),
+        "a watched directory is watched in both blocks"
+    );
+    assert_eq!(
+        ci_find_trigger(one_sided, "data/b/**"),
+        vec!["pull_request"]
+    );
+    assert_eq!(
+        ci_find_trigger(unparseable, "data/a/**"),
+        Vec::<&'static str>::new(),
+    );
+    let _ = CiTriggers::default();
 }

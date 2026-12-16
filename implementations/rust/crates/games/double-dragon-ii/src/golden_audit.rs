@@ -970,6 +970,186 @@ pub fn is_extra_audited(path: &str) -> bool {
     EXTRA_AUDITED_FILES.contains(&path)
 }
 
+/// The CI job that re-runs this crate, by repository-relative path. The test
+/// `every_directory_this_crate_audits_triggers_the_rust_job` opens it (joined to
+/// [`repo_root`]): a workflow is a **trigger list**, not golden data, so it gets
+/// no [`CHANNELS`] entry and no pin — a pin would prove nothing about a workflow,
+/// and what has to be checked is whether the workflow watches anything at all.
+pub const CI_WORKFLOW_FILE: &str = ".github/workflows/rust.yml";
+
+/// Repo-relative globs the workflow is *required* to watch: one `<dir>/**` per
+/// directory this crate audits. Built from [`audited_dirs`] and
+/// [`EXTRA_AUDITED_FILES`] — the same two registries the auditor walks — so a new
+/// audited file in a new directory extends the requirement by itself and cannot
+/// be watched by CI "by accident".
+#[must_use]
+pub fn audited_path_globs() -> BTreeSet<String> {
+    let mut out: BTreeSet<String> = audited_dirs()
+        .iter()
+        .map(|dir| format!("{}/{}", repo_relative(dir), "**"))
+        .collect();
+    for file in EXTRA_AUDITED_FILES {
+        let dir = Path::new(file)
+            .parent()
+            .unwrap_or_else(|| panic!("{file} names no directory"));
+        out.insert(format!(
+            "{}/{}",
+            dir.to_string_lossy().replace('\\', "/"),
+            "**"
+        ));
+    }
+    out
+}
+
+/// The two `paths:` lists of a workflow's `on:` block, exactly as written.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CiTriggers {
+    /// Patterns under `on.push.paths`.
+    pub push: BTreeSet<String>,
+    /// Patterns under `on.pull_request.paths`.
+    pub pull_request: BTreeSet<String>,
+}
+
+impl CiTriggers {
+    pub(crate) fn block_mut(&mut self, which: &str) -> &mut BTreeSet<String> {
+        match which {
+            "push" => &mut self.push,
+            _ => &mut self.pull_request,
+        }
+    }
+
+    /// Patterns of one block by name (`"push"` / `"pull_request"`).
+    #[must_use]
+    pub fn block(&self, which: &str) -> &BTreeSet<String> {
+        match which {
+            "push" => &self.push,
+            _ => &self.pull_request,
+        }
+    }
+}
+
+/// The blocks this auditor looks at, in report order.
+pub const CI_TRIGGER_BLOCKS: [&str; 2] = ["push", "pull_request"];
+
+/// Read the trigger lists out of workflow text. Deliberately small: a `key:` line
+/// at two-space indent opens a block, a `paths:` line inside it starts collecting,
+/// `- "pattern"` lines are the entries, and any zero-indent line (e.g. `jobs:`)
+/// ends the `on:` block. **A workflow written another way parses to two empty
+/// sets**, which [`audit_ci`] then reports as every audited directory being
+/// silent: an empty parse cannot pass quietly.
+#[must_use]
+pub fn parse_ci_triggers(text: &str) -> CiTriggers {
+    let mut out = CiTriggers::default();
+    let mut block: Option<&str> = None;
+    let mut in_paths = false;
+    for line in text.lines() {
+        if line.trim().is_empty() || line.trim_start().starts_with('#') {
+            continue;
+        }
+        if !line.starts_with(' ') {
+            block = None;
+            in_paths = false;
+            continue;
+        }
+        let indent = line.len() - line.trim_start().len();
+        let body = line.trim();
+        if indent <= 2 && body.ends_with(':') {
+            let name = body.trim_end_matches(':');
+            block = if name == "push" {
+                Some("push")
+            } else if name == "pull_request" {
+                Some("pull_request")
+            } else {
+                None
+            };
+            in_paths = false;
+            continue;
+        }
+        if indent <= 2 {
+            block = None;
+            in_paths = false;
+            continue;
+        }
+        if body == "paths:" {
+            in_paths = block.is_some();
+            continue;
+        }
+        if in_paths {
+            if let Some(item) = body.strip_prefix("- ") {
+                if let Some(which) = block {
+                    let glob = item.trim().trim_matches('"').to_string();
+                    out.block_mut(which).insert(glob);
+                }
+            } else {
+                in_paths = false;
+            }
+        }
+    }
+    out
+}
+
+/// Which block a pattern came from; needed because the two lists drift apart by
+/// editing only one of them (the P5c15 lesson: the tape path had to be added to
+/// `push` **and** `pull_request`).
+pub fn ci_find_trigger(text: &str, glob: &str) -> Vec<&'static str> {
+    let triggers = parse_ci_triggers(text);
+    CI_TRIGGER_BLOCKS
+        .iter()
+        .copied()
+        .filter(|which| triggers.block(which).contains(glob))
+        .collect()
+}
+
+/// One way CI can stay silent about a byte this crate audits.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CiFinding {
+    /// An audited glob is absent from one of the two trigger lists.
+    Silent {
+        /// The `<dir>/**` pattern nobody watches.
+        glob: String,
+        /// Which block is missing it.
+        block: &'static str,
+    },
+    /// The workflow declares no trigger at all for this crate's data.
+    NoTriggers,
+}
+
+impl CiFinding {
+    /// One-line description for failure messages.
+    #[must_use]
+    pub fn describe(&self) -> String {
+        match self {
+            CiFinding::Silent { glob, block } => format!(
+                "`{CI_WORKFLOW_FILE}` lists `{glob}` in neither the right shape nor at all:                  a change under that directory re-runs no Rust job, so a re-recorded or edited                  input moves a differential with CI green (missing from `{block}`)"
+            ),
+            CiFinding::NoTriggers => format!(
+                "`{CI_WORKFLOW_FILE}` parsed with no `paths:` entry: the trigger scan saw no                  workflow shape it knows, which must never read as \"everything is watched\""
+            ),
+        }
+    }
+}
+
+/// What the workflow's trigger lists say about the directories this crate audits.
+#[must_use]
+pub fn audit_ci(triggers: &CiTriggers, audited: &BTreeSet<String>) -> Vec<CiFinding> {
+    let mut out = Vec::new();
+    if triggers.push.is_empty() && triggers.pull_request.is_empty() {
+        out.push(CiFinding::NoTriggers);
+        return out;
+    }
+    for glob in audited {
+        for which in CI_TRIGGER_BLOCKS {
+            if !triggers.block(which).contains(glob) {
+                out.push(CiFinding::Silent {
+                    glob: glob.clone(),
+                    block: which,
+                });
+            }
+        }
+    }
+    out
+}
+
 /// Absolute path -> repository-relative path with `/` separators. Components
 /// are collapsed lexically (the helpers build absolute paths from
 /// `CARGO_MANIFEST_DIR`, so this is exact even for a file that is absent).
@@ -1788,10 +1968,42 @@ fn skip_quoted(b: &[u8], mut i: usize, raw: bool, hashes: usize) -> usize {
     i
 }
 
-/// Blank out comments and string literals so prose that *describes* a
-/// signature is not mistaken for one. Block comments nest, as they do in Rust.
-/// Character literals are left alone on purpose: a mis-paired `'` could only
-/// hide a helper, which shows up as `PhantomChannel`, never as a silent pass.
+/// If `b[i]` opens a char literal, return the index just past its closing
+/// quote; when the quote is a lifetime (`'a`, `'static`) or otherwise
+/// ambiguous, return `None` so the caller leaves the byte alone.
+fn skip_char_literal(b: &[u8], i: usize) -> Option<usize> {
+    let mut k = i + 1;
+    if b.get(k) == Some(&b'\\') {
+        k += 2;
+        if b.get(k - 1) == Some(&b'u') {
+            while b.get(k).is_some_and(|c| *c != b'}') {
+                k += 1;
+            }
+            k += 1;
+        }
+    } else {
+        k += 1;
+    }
+    if b.get(k) == Some(&b'\'') {
+        Some(k + 1)
+    } else {
+        None
+    }
+}
+
+/// Blank out comments, string literals, and char literals so prose that
+/// *describes* a signature is not mistaken for one. Block comments nest, as
+/// they do in Rust.
+///
+/// A char literal is consumed only when it parses as one (a `\`-escape or one
+/// scalar between the quotes); an ambiguous `'` is read as a lifetime and left
+/// alone. The previous version left every `'` alone and justified it wrongly:
+/// one `trim_matches` call holding a double-quote char literal desynchronised
+/// the string scanner below, which then blanked out every `pub fn` after it. A helper going
+/// missing is only a safe `PhantomChannel` when someone notices the blind
+/// spot -- this one made the allow-list census red for the wrong reason, and
+/// the same desync one line earlier in a reader module would have hidden a
+/// real reader instead.
 pub fn strip_comments_and_literals(src: &str) -> String {
     let b = src.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(b.len());
@@ -1818,6 +2030,28 @@ pub fn strip_comments_and_literals(src: &str) -> String {
                 }
             }
             out.push(b' ');
+        } else if c == b'\'' && !prev_ident {
+            match skip_char_literal(b, i) {
+                Some(next) => {
+                    i = next;
+                    out.push(b' ');
+                }
+                None => {
+                    out.push(c);
+                    i += 1;
+                }
+            }
+        } else if c == b'b' && !prev_ident && b.get(i + 1) == Some(&b'\'') {
+            match skip_char_literal(b, i + 1) {
+                Some(next) => {
+                    i = next;
+                    out.push(b' ');
+                }
+                None => {
+                    out.push(c);
+                    i += 1;
+                }
+            }
         } else if c == b'"' {
             i = skip_quoted(b, i + 1, false, 0);
             out.push(b' ');
