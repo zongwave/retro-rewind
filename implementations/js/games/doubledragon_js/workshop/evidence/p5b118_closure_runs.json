@@ -1,0 +1,1711 @@
+{
+ "meta": {
+  "schema": "dd2-p5b118-closure-runs/v1",
+  "batch": "P5b118",
+  "tools": [
+   "tools/p118_block_closure.js",
+   "tools/p118b_static_vs_dynamic.js"
+  ],
+  "ledger": "evidence/p5b118_closure_ledger.md",
+  "closureFile": "evidence/p5b118_closure.json",
+  "staticLeg": "rb(a)=ROM 文件序：$8000-$9fff→R[0x10000+(a-$8000)]，$a000-$bfff→R[0x12000+(a-$a000)]（P5c54 口径；与脚本引擎执行时映射的窗一致，由 25 格基址正对照＋17 组合动态包含双重钉住）",
+  "tableBound": "模式表 $8B21 起、每项 2 字节；m00..m0e 共 15 项＝$8b21..$8b3e，紧接 m00 描述子数组 $8b3f ⇒ 表界由首张描述子数组起点钉住；m0f 起读到的是描述子字节被当表项（m0f=$8b5d 恰＝m00 的 st0 检索流地址）",
+  "capNote": "检索环上限 64 条＝INY 的 8 位回绕（静态）；全空退 rec0；记录可选条件＝key 严格大于其前缀最大值",
+  "closureSeeds": "三带实测 25 格 ∪ mode 0..0x1f × state 0（越表 mode 全部 unresolved，只作反证不作证据）",
+  "bossinj_non_golden": true,
+  "tape_sha": {
+   "tapes/tape_play1.json": "6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e",
+   "tapes/tape_advL4.json": "42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831",
+   "evidence/p5b113_tape_bossinj_s3.json": "0b5c55917699c99d3bca00a16d5e49cd87285cfe97e0ba81465059611d495bf7"
+  }
+ },
+ "keyFindings": {
+  "modesInTable": 15,
+  "modesWith1dInNextDomain": [],
+  "nextDomainUnionInTable": [
+   "00",
+   "01",
+   "02",
+   "03",
+   "04",
+   "05",
+   "06",
+   "07",
+   "08",
+   "09",
+   "0a",
+   "0b",
+   "0c",
+   "0d",
+   "0e",
+   "0f",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14",
+   "15",
+   "16",
+   "20"
+  ],
+  "anyAbnormalBlock": false,
+  "anyUnresolvedBlockInTable": false,
+  "dynamicCombos": 17,
+  "dynamicViolations": 0
+ },
+ "inTableModes": [
+  {
+   "mode": "m00",
+   "P": "$8b3f",
+   "states": [
+    "00"
+   ],
+   "streams": 1,
+   "blocks": 6,
+   "tags": [
+    "00",
+    "01",
+    "02",
+    "03"
+   ],
+   "nextDomain": [
+    "00"
+   ],
+   "nextHist": {
+    "00": 14
+   },
+   "has1d": false,
+   "unresolvedStreams": 0,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": [
+     "$8ba1",
+     "$8bba",
+     "$8bc7",
+     "$8bd4",
+     "$8be1",
+     "$8bee"
+    ]
+   }
+  },
+  {
+   "mode": "m01",
+   "P": "$8ca8",
+   "states": [
+    "00",
+    "01",
+    "06",
+    "0b",
+    "0c",
+    "0d"
+   ],
+   "streams": 6,
+   "blocks": 6,
+   "tags": [
+    "00",
+    "03"
+   ],
+   "nextDomain": [
+    "00",
+    "01",
+    "06",
+    "0b",
+    "0c",
+    "0d"
+   ],
+   "nextHist": {
+    "00": 3,
+    "0b": 5,
+    "01": 4,
+    "0c": 4,
+    "06": 3,
+    "0d": 3
+   },
+   "has1d": false,
+   "unresolvedStreams": 0,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": [
+     "$8d1e"
+    ],
+    "01": [
+     "$8d37"
+    ],
+    "0b": [
+     "$8dff"
+    ],
+    "0c": [
+     "$8e18"
+    ],
+    "06": [
+     "$8d9b"
+    ],
+    "0d": [
+     "$8e31"
+    ]
+   }
+  },
+  {
+   "mode": "m02",
+   "P": "$8e3e",
+   "states": [
+    "00"
+   ],
+   "streams": 1,
+   "blocks": 3,
+   "tags": [
+    "00",
+    "01",
+    "03"
+   ],
+   "nextDomain": [
+    "00"
+   ],
+   "nextHist": {
+    "00": 9
+   },
+   "has1d": false,
+   "unresolvedStreams": 0,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": [
+     "$8e54",
+     "$8e6d",
+     "$8e7a"
+    ]
+   }
+  },
+  {
+   "mode": "m03",
+   "P": "$8e8d",
+   "states": [
+    "00",
+    "01"
+   ],
+   "streams": 2,
+   "blocks": 5,
+   "tags": [
+    "00",
+    "02",
+    "03"
+   ],
+   "nextDomain": [
+    "00",
+    "01"
+   ],
+   "nextHist": {
+    "00": 7,
+    "01": 8
+   },
+   "has1d": false,
+   "unresolvedStreams": 0,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": [
+     "$8eb4",
+     "$8ecd",
+     "$8eda",
+     "$8ee7"
+    ],
+    "01": [
+     "$8efa"
+    ]
+   }
+  },
+  {
+   "mode": "m04",
+   "P": "$8f2c",
+   "states": [
+    "00",
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08",
+    "09"
+   ],
+   "streams": 10,
+   "blocks": 14,
+   "tags": [
+    "00",
+    "01",
+    "02",
+    "03"
+   ],
+   "nextDomain": [
+    "00",
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08",
+    "09"
+   ],
+   "nextHist": {
+    "03": 3,
+    "04": 4,
+    "09": 15,
+    "06": 4,
+    "00": 3,
+    "05": 2,
+    "07": 4,
+    "08": 3,
+    "01": 5,
+    "02": 2
+   },
+   "has1d": false,
+   "unresolvedStreams": 0,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": [
+     "$8fee"
+    ],
+    "04": [
+     "$9007"
+    ],
+    "05": [
+     "$9020",
+     "$902d"
+    ],
+    "09": [
+     "$9099"
+    ],
+    "03": [
+     "$8f96"
+    ],
+    "06": [
+     "$9040"
+    ],
+    "07": [
+     "$9059"
+    ],
+    "08": [
+     "$9072",
+     "$907f",
+     "$908c"
+    ],
+    "01": [
+     "$8faf"
+    ],
+    "02": [
+     "$8fc8",
+     "$8fe1"
+    ]
+   }
+  },
+  {
+   "mode": "m05",
+   "P": "$90b2",
+   "states": [
+    "00",
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08",
+    "0b",
+    "0c",
+    "0d",
+    "0e",
+    "0f",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16"
+   ],
+   "streams": 21,
+   "blocks": 52,
+   "tags": [
+    "00",
+    "01",
+    "02",
+    "03"
+   ],
+   "nextDomain": [
+    "00",
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08",
+    "0b",
+    "0c",
+    "0d",
+    "0e",
+    "0f",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16"
+   ],
+   "nextHist": {
+    "10": 5,
+    "11": 6,
+    "12": 5,
+    "13": 4,
+    "14": 4,
+    "15": 4,
+    "16": 6,
+    "00": 7,
+    "01": 4,
+    "02": 19,
+    "03": 8,
+    "04": 7,
+    "05": 6,
+    "06": 17,
+    "0c": 4,
+    "0b": 4,
+    "07": 4,
+    "0f": 4,
+    "08": 6,
+    "0d": 4,
+    "0e": 4
+   },
+   "has1d": false,
+   "unresolvedStreams": 0,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "10": [
+     "$9556",
+     "$9563"
+    ],
+    "11": [
+     "$9576",
+     "$958f"
+    ],
+    "12": [
+     "$959c",
+     "$95a9"
+    ],
+    "13": [
+     "$95bc"
+    ],
+    "14": [
+     "$95d5"
+    ],
+    "15": [
+     "$95ee"
+    ],
+    "16": [
+     "$9607",
+     "$9620"
+    ],
+    "00": [
+     "$9262",
+     "$927b",
+     "$9288"
+    ],
+    "01": [
+     "$9295",
+     "$92a2",
+     "$92af"
+    ],
+    "02": [
+     "$92bc",
+     "$92d5",
+     "$92e2",
+     "$92ef",
+     "$92fc",
+     "$9309",
+     "$9316",
+     "$9323"
+    ],
+    "03": [
+     "$9330",
+     "$933d",
+     "$934a"
+    ],
+    "04": [
+     "$9357",
+     "$9364",
+     "$9371"
+    ],
+    "05": [
+     "$937e",
+     "$938b",
+     "$9398"
+    ],
+    "06": [
+     "$93a5",
+     "$93b2",
+     "$93bf",
+     "$93cc",
+     "$93d9",
+     "$93e6",
+     "$93f3"
+    ],
+    "0c": [
+     "$94f2"
+    ],
+    "0b": [
+     "$94d9"
+    ],
+    "07": [
+     "$9406",
+     "$9413",
+     "$9420"
+    ],
+    "0f": [
+     "$953d"
+    ],
+    "08": [
+     "$942d",
+     "$943a",
+     "$9447"
+    ],
+    "0d": [
+     "$950b"
+    ],
+    "0e": [
+     "$9524"
+    ]
+   }
+  },
+  {
+   "mode": "m06",
+   "P": "$9702",
+   "states": [
+    "00",
+    "07",
+    "08",
+    "09",
+    "0a",
+    "0b",
+    "0c",
+    "0d",
+    "0e",
+    "0f",
+    "20"
+   ],
+   "streams": 11,
+   "blocks": 11,
+   "tags": [
+    "00",
+    "03"
+   ],
+   "nextDomain": [
+    "00",
+    "07",
+    "08",
+    "09",
+    "0a",
+    "0b",
+    "0c",
+    "0d",
+    "0e",
+    "0f",
+    "20"
+   ],
+   "nextHist": {
+    "20": 5,
+    "00": 3,
+    "07": 4,
+    "08": 4,
+    "09": 4,
+    "0a": 4,
+    "0b": 4,
+    "0e": 4,
+    "0c": 4,
+    "0f": 4,
+    "0d": 4
+   },
+   "has1d": false,
+   "unresolvedStreams": 0,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "20": [
+     "$9b4b"
+    ],
+    "00": [
+     "$982b"
+    ],
+    "07": [
+     "$98da"
+    ],
+    "08": [
+     "$98f3"
+    ],
+    "09": [
+     "$990c"
+    ],
+    "0a": [
+     "$9925"
+    ],
+    "0b": [
+     "$993e"
+    ],
+    "0e": [
+     "$9989"
+    ],
+    "0c": [
+     "$9957"
+    ],
+    "0f": [
+     "$99a2"
+    ],
+    "0d": [
+     "$9970"
+    ]
+   }
+  },
+  {
+   "mode": "m07",
+   "P": "$9b64",
+   "states": [
+    "00",
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08"
+   ],
+   "streams": 9,
+   "blocks": 9,
+   "tags": [
+    "00",
+    "03"
+   ],
+   "nextDomain": [
+    "00",
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08"
+   ],
+   "nextHist": {
+    "00": 4,
+    "05": 4,
+    "01": 3,
+    "02": 4,
+    "06": 4,
+    "08": 4,
+    "03": 4,
+    "04": 5,
+    "07": 4
+   },
+   "has1d": false,
+   "unresolvedStreams": 0,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": [
+     "$9bb5"
+    ],
+    "05": [
+     "$9c32"
+    ],
+    "01": [
+     "$9bce"
+    ],
+    "02": [
+     "$9be7"
+    ],
+    "06": [
+     "$9c4b"
+    ],
+    "08": [
+     "$9c7d"
+    ],
+    "03": [
+     "$9c00"
+    ],
+    "04": [
+     "$9c19"
+    ],
+    "07": [
+     "$9c64"
+    ]
+   }
+  },
+  {
+   "mode": "m08",
+   "P": "$9c96",
+   "states": [
+    "00",
+    "01"
+   ],
+   "streams": 2,
+   "blocks": 2,
+   "tags": [
+    "00",
+    "03"
+   ],
+   "nextDomain": [
+    "00",
+    "01"
+   ],
+   "nextHist": {
+    "00": 3,
+    "01": 5
+   },
+   "has1d": false,
+   "unresolvedStreams": 0,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": [
+     "$9ca8"
+    ],
+    "01": [
+     "$9cc1"
+    ]
+   }
+  },
+  {
+   "mode": "m09",
+   "P": "$9cda",
+   "states": [
+    "00",
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "0c",
+    "0d"
+   ],
+   "streams": 8,
+   "blocks": 8,
+   "tags": [
+    "00",
+    "03"
+   ],
+   "nextDomain": [
+    "00",
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "0c",
+    "0d"
+   ],
+   "nextHist": {
+    "00": 4,
+    "01": 5,
+    "0d": 4,
+    "02": 4,
+    "03": 3,
+    "04": 5,
+    "05": 4,
+    "0c": 3
+   },
+   "has1d": false,
+   "unresolvedStreams": 0,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": [
+     "$9d73"
+    ],
+    "01": [
+     "$9d8c"
+    ],
+    "0d": [
+     "$9eb8"
+    ],
+    "02": [
+     "$9da5"
+    ],
+    "03": [
+     "$9dbe"
+    ],
+    "04": [
+     "$9dd7"
+    ],
+    "05": [
+     "$9df0"
+    ],
+    "0c": [
+     "$9e9f"
+    ]
+   }
+  },
+  {
+   "mode": "m0a",
+   "P": "$9c96",
+   "states": [
+    "00",
+    "01"
+   ],
+   "streams": 2,
+   "blocks": 2,
+   "tags": [
+    "00",
+    "03"
+   ],
+   "nextDomain": [
+    "00",
+    "01"
+   ],
+   "nextHist": {
+    "00": 3,
+    "01": 5
+   },
+   "has1d": false,
+   "unresolvedStreams": 0,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": [
+     "$9ca8"
+    ],
+    "01": [
+     "$9cc1"
+    ]
+   }
+  },
+  {
+   "mode": "m0b",
+   "P": "$9f1c",
+   "states": [
+    "00",
+    "02",
+    "03"
+   ],
+   "streams": 3,
+   "blocks": 7,
+   "tags": [
+    "00",
+    "01",
+    "02",
+    "03"
+   ],
+   "nextDomain": [
+    "00",
+    "02",
+    "03"
+   ],
+   "nextHist": {
+    "00": 6,
+    "03": 8,
+    "02": 5
+   },
+   "has1d": false,
+   "unresolvedStreams": 0,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": [
+     "$9f54",
+     "$9f61",
+     "$9f6e",
+     "$9f7b"
+    ],
+    "02": [
+     "$9fa2",
+     "$9fbb"
+    ],
+    "03": [
+     "$9fce"
+    ]
+   }
+  },
+  {
+   "mode": "m0c",
+   "P": "$9fe7",
+   "states": [
+    "00",
+    "01",
+    "02",
+    "03"
+   ],
+   "streams": 4,
+   "blocks": 13,
+   "tags": [
+    "00",
+    "01",
+    "02",
+    "03"
+   ],
+   "nextDomain": [
+    "00",
+    "01",
+    "02",
+    "03"
+   ],
+   "nextHist": {
+    "00": 7,
+    "02": 10,
+    "03": 9,
+    "01": 7
+   },
+   "has1d": false,
+   "unresolvedStreams": 0,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": [
+     "$a02f",
+     "$a03c",
+     "$a049",
+     "$a056",
+     "$a063",
+     "$a070"
+    ],
+    "02": [
+     "$a0c3",
+     "$a0dc"
+    ],
+    "03": [
+     "$a0e9"
+    ],
+    "01": [
+     "$a083",
+     "$a09c",
+     "$a0a9",
+     "$a0b6"
+    ]
+   }
+  },
+  {
+   "mode": "m0d",
+   "P": "$a102",
+   "states": [
+    "00"
+   ],
+   "streams": 1,
+   "blocks": 1,
+   "tags": [
+    "00"
+   ],
+   "nextDomain": [
+    "00"
+   ],
+   "nextHist": {
+    "00": 2
+   },
+   "has1d": false,
+   "unresolvedStreams": 0,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": [
+     "$a10b"
+    ]
+   }
+  },
+  {
+   "mode": "m0e",
+   "P": "$a102",
+   "states": [
+    "00"
+   ],
+   "streams": 1,
+   "blocks": 1,
+   "tags": [
+    "00"
+   ],
+   "nextDomain": [
+    "00"
+   ],
+   "nextHist": {
+    "00": 2
+   },
+   "has1d": false,
+   "unresolvedStreams": 0,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": [
+     "$a10b"
+    ]
+   }
+  }
+ ],
+ "outOfTableModes": [
+  {
+   "mode": "m0f",
+   "P": "$8b5d",
+   "states": [
+    "00"
+   ],
+   "streams": 1,
+   "blocks": 0,
+   "tags": [],
+   "nextDomain": [],
+   "nextHist": {},
+   "has1d": false,
+   "unresolvedStreams": 1,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": []
+   }
+  },
+  {
+   "mode": "m11",
+   "P": "$7580",
+   "states": [
+    "00"
+   ],
+   "streams": 0,
+   "blocks": 0,
+   "tags": [],
+   "nextDomain": [],
+   "nextHist": {},
+   "has1d": false,
+   "unresolvedStreams": 1,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {}
+  },
+  {
+   "mode": "m12",
+   "P": "$a08b",
+   "states": [
+    "00"
+   ],
+   "streams": 1,
+   "blocks": 0,
+   "tags": [],
+   "nextDomain": [],
+   "nextHist": {},
+   "has1d": false,
+   "unresolvedStreams": 1,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": []
+   }
+  },
+  {
+   "mode": "m13",
+   "P": "$8000",
+   "states": [
+    "00"
+   ],
+   "streams": 1,
+   "blocks": 0,
+   "tags": [],
+   "nextDomain": [],
+   "nextHist": {},
+   "has1d": false,
+   "unresolvedStreams": 1,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": []
+   }
+  },
+  {
+   "mode": "m14",
+   "P": "$8b81",
+   "states": [
+    "00"
+   ],
+   "streams": 1,
+   "blocks": 0,
+   "tags": [],
+   "nextDomain": [],
+   "nextHist": {},
+   "has1d": false,
+   "unresolvedStreams": 1,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": []
+   }
+  },
+  {
+   "mode": "m15",
+   "P": "$00b0",
+   "states": [
+    "00"
+   ],
+   "streams": 0,
+   "blocks": 0,
+   "tags": [],
+   "nextDomain": [],
+   "nextHist": {},
+   "has1d": false,
+   "unresolvedStreams": 1,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {}
+  },
+  {
+   "mode": "m16",
+   "P": "$8d80",
+   "states": [
+    "00"
+   ],
+   "streams": 1,
+   "blocks": 0,
+   "tags": [],
+   "nextDomain": [],
+   "nextHist": {},
+   "has1d": false,
+   "unresolvedStreams": 1,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": []
+   }
+  },
+  {
+   "mode": "m17",
+   "P": "$008b",
+   "states": [
+    "00"
+   ],
+   "streams": 0,
+   "blocks": 0,
+   "tags": [],
+   "nextDomain": [],
+   "nextHist": {},
+   "has1d": false,
+   "unresolvedStreams": 1,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {}
+  },
+  {
+   "mode": "m18",
+   "P": "$8700",
+   "states": [
+    "00"
+   ],
+   "streams": 1,
+   "blocks": 0,
+   "tags": [],
+   "nextDomain": [],
+   "nextHist": {},
+   "has1d": false,
+   "unresolvedStreams": 1,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": []
+   }
+  },
+  {
+   "mode": "m19",
+   "P": "$8b91",
+   "states": [
+    "00"
+   ],
+   "streams": 1,
+   "blocks": 0,
+   "tags": [],
+   "nextDomain": [],
+   "nextHist": {},
+   "has1d": false,
+   "unresolvedStreams": 1,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": []
+   }
+  },
+  {
+   "mode": "m1a",
+   "P": "$0160",
+   "states": [
+    "00"
+   ],
+   "streams": 0,
+   "blocks": 0,
+   "tags": [],
+   "nextDomain": [],
+   "nextHist": {},
+   "has1d": false,
+   "unresolvedStreams": 1,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {}
+  },
+  {
+   "mode": "m1b",
+   "P": "$9500",
+   "states": [
+    "00"
+   ],
+   "streams": 1,
+   "blocks": 0,
+   "tags": [],
+   "nextDomain": [],
+   "nextHist": {},
+   "has1d": false,
+   "unresolvedStreams": 1,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": []
+   }
+  },
+  {
+   "mode": "m1c",
+   "P": "$b08b",
+   "states": [
+    "00",
+    "51",
+    "a9",
+    "f0"
+   ],
+   "streams": 4,
+   "blocks": 5,
+   "tags": [
+    "3d",
+    "5e",
+    "6c"
+   ],
+   "nextDomain": [
+    "51",
+    "a9",
+    "f0"
+   ],
+   "nextHist": {
+    "51": 1,
+    "a9": 1,
+    "f0": 1
+   },
+   "has1d": false,
+   "unresolvedStreams": 3,
+   "unresolvedBlocks": 2,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "51": [],
+    "00": [
+     "$a9b2",
+     "$6045",
+     "$b033",
+     "$0464",
+     "$a904"
+    ],
+    "a9": [],
+    "f0": []
+   }
+  },
+  {
+   "mode": "m1d",
+   "P": "$8001",
+   "states": [
+    "00",
+    "03",
+    "29",
+    "7f",
+    "ff"
+   ],
+   "streams": 5,
+   "blocks": 5,
+   "tags": [
+    "01",
+    "29",
+    "38",
+    "40"
+   ],
+   "nextDomain": [
+    "03",
+    "29",
+    "7f",
+    "ff"
+   ],
+   "nextHist": {
+    "29": 2,
+    "03": 2,
+    "ff": 2,
+    "7f": 4
+   },
+   "has1d": false,
+   "unresolvedStreams": 3,
+   "unresolvedBlocks": 3,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "29": [],
+    "00": [
+     "$4898",
+     "$a548",
+     "$9500"
+    ],
+    "03": [
+     "$4c80",
+     "$c74c",
+     "$a548",
+     "$9500"
+    ],
+    "ff": [],
+    "7f": []
+   }
+  },
+  {
+   "mode": "m1e",
+   "P": "$010f",
+   "states": [
+    "00"
+   ],
+   "streams": 0,
+   "blocks": 0,
+   "tags": [],
+   "nextDomain": [],
+   "nextHist": {},
+   "has1d": false,
+   "unresolvedStreams": 1,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {}
+  },
+  {
+   "mode": "m1f",
+   "P": "$8ba1",
+   "states": [
+    "00"
+   ],
+   "streams": 1,
+   "blocks": 0,
+   "tags": [],
+   "nextDomain": [],
+   "nextHist": {},
+   "has1d": false,
+   "unresolvedStreams": 1,
+   "unresolvedBlocks": 0,
+   "abnormalBlocks": 0,
+   "selByState": {
+    "00": []
+   }
+  }
+ ],
+ "dynamicVsStatic": {
+  "dynamicCombos": 17,
+  "violations": 0,
+  "violationKeys": [],
+  "combos": [
+   {
+    "k": "m00|st00",
+    "n": 20004,
+    "dynPtrs": [
+     "$8ba1",
+     "$8bba",
+     "$8bc7",
+     "$8bd4",
+     "$8be1"
+    ],
+    "staticSel": [
+     "$8ba1",
+     "$8bba",
+     "$8bc7",
+     "$8bd4",
+     "$8be1",
+     "$8bee"
+    ],
+    "staticTags": [
+     "00",
+     "01",
+     "02",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   },
+   {
+    "k": "m01|st00",
+    "n": 270,
+    "dynPtrs": [
+     "$8d1e"
+    ],
+    "staticSel": [
+     "$8d1e"
+    ],
+    "staticTags": [
+     "00",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   },
+   {
+    "k": "m01|st01",
+    "n": 548,
+    "dynPtrs": [
+     "$8d37"
+    ],
+    "staticSel": [
+     "$8d37"
+    ],
+    "staticTags": [
+     "00",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   },
+   {
+    "k": "m02|st00",
+    "n": 12,
+    "dynPtrs": [
+     "$8e7a"
+    ],
+    "staticSel": [
+     "$8e54",
+     "$8e6d",
+     "$8e7a"
+    ],
+    "staticTags": [
+     "00",
+     "01",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   },
+   {
+    "k": "m03|st00",
+    "n": 36,
+    "dynPtrs": [
+     "$8eb4",
+     "$8ecd"
+    ],
+    "staticSel": [
+     "$8eb4",
+     "$8ecd",
+     "$8eda",
+     "$8ee7"
+    ],
+    "staticTags": [
+     "00",
+     "02",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   },
+   {
+    "k": "m04|st00",
+    "n": 101,
+    "dynPtrs": [
+     "$8fee"
+    ],
+    "staticSel": [
+     "$8fee"
+    ],
+    "staticTags": [
+     "00",
+     "01",
+     "02",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   },
+   {
+    "k": "m04|st04",
+    "n": 21,
+    "dynPtrs": [
+     "$9007"
+    ],
+    "staticSel": [
+     "$9007"
+    ],
+    "staticTags": [
+     "00",
+     "01",
+     "02",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   },
+   {
+    "k": "m04|st05",
+    "n": 26,
+    "dynPtrs": [
+     "$9020",
+     "$902d"
+    ],
+    "staticSel": [
+     "$9020",
+     "$902d"
+    ],
+    "staticTags": [
+     "00",
+     "01",
+     "02",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   },
+   {
+    "k": "m04|st09",
+    "n": 18,
+    "dynPtrs": [
+     "$9099"
+    ],
+    "staticSel": [
+     "$9099"
+    ],
+    "staticTags": [
+     "00",
+     "01",
+     "02",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   },
+   {
+    "k": "m05|st00",
+    "n": 38455,
+    "dynPtrs": [
+     "$9262",
+     "$927b",
+     "$9288"
+    ],
+    "staticSel": [
+     "$9262",
+     "$927b",
+     "$9288"
+    ],
+    "staticTags": [
+     "00",
+     "01",
+     "02",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   },
+   {
+    "k": "m06|st00",
+    "n": 6,
+    "dynPtrs": [
+     "$982b"
+    ],
+    "staticSel": [
+     "$982b"
+    ],
+    "staticTags": [
+     "00",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   },
+   {
+    "k": "m07|st00",
+    "n": 38,
+    "dynPtrs": [
+     "$9bb5"
+    ],
+    "staticSel": [
+     "$9bb5"
+    ],
+    "staticTags": [
+     "00",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   },
+   {
+    "k": "m08|st00",
+    "n": 596,
+    "dynPtrs": [
+     "$9ca8"
+    ],
+    "staticSel": [
+     "$9ca8"
+    ],
+    "staticTags": [
+     "00",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   },
+   {
+    "k": "m09|st00",
+    "n": 302,
+    "dynPtrs": [
+     "$9d73"
+    ],
+    "staticSel": [
+     "$9d73"
+    ],
+    "staticTags": [
+     "00",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   },
+   {
+    "k": "m0a|st00",
+    "n": 935,
+    "dynPtrs": [
+     "$9ca8"
+    ],
+    "staticSel": [
+     "$9ca8"
+    ],
+    "staticTags": [
+     "00",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   },
+   {
+    "k": "m0b|st00",
+    "n": 425,
+    "dynPtrs": [
+     "$9f54",
+     "$9f61",
+     "$9f6e"
+    ],
+    "staticSel": [
+     "$9f54",
+     "$9f61",
+     "$9f6e",
+     "$9f7b"
+    ],
+    "staticTags": [
+     "00",
+     "01",
+     "02",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   },
+   {
+    "k": "m0b|st02",
+    "n": 63,
+    "dynPtrs": [
+     "$9fa2"
+    ],
+    "staticSel": [
+     "$9fa2",
+     "$9fbb"
+    ],
+    "staticTags": [
+     "00",
+     "01",
+     "02",
+     "03"
+    ],
+    "tagViol": [],
+    "ptrViol": [],
+    "stateOutsideClosure": false
+   }
+  ],
+  "eraseAudit": {
+   "windowsTotal": 73,
+   "windowsRom": 63,
+   "windowsSame": 37,
+   "windowsDiff": 26,
+   "windowsRam": 10,
+   "cells": 756,
+   "sameCells": 696,
+   "diffCells": 60,
+   "diffInsideCodeRanges": 60,
+   "diffOutsideCodeRanges": []
+  }
+ },
+ "eraseAudit": {
+  "finding": "p117b 的 12 字节窗口读的是 bus.mem；erased 机上代码段格子＝$ff，不是 CPU 读到的值",
+  "detail": {
+   "windowsTotal": 73,
+   "windowsRom": 63,
+   "windowsSame": 37,
+   "windowsDiff": 26,
+   "windowsRam": 10,
+   "cells": 756,
+   "sameCells": 696,
+   "diffCells": 60,
+   "diffInsideCodeRanges": 60,
+   "diffOutsideCodeRanges": []
+  },
+  "rule": "ROM 窗内取字节一律走文件序或 bus.read8；bus.mem 只在“该格不在 dd2.code.ranges 登记段内”时可信",
+  "probe": {
+   "note": "advL4 跑到 f2999 就地探针（该刻 $8000 窗映射 ph$18xxx，仅作 mem/read8 差异样本）",
+   "cells": {
+    "$8e48": {
+     "mem": "ff",
+     "read8": "d0",
+     "romFileAtPhys": "d0",
+     "inCodeRange": true
+    },
+    "$8e4a": {
+     "mem": "ff",
+     "read8": "a9",
+     "romFileAtPhys": "a9",
+     "inCodeRange": true
+    },
+    "$8ba1": {
+     "mem": "ff",
+     "read8": "3e",
+     "romFileAtPhys": "3e",
+     "inCodeRange": true
+    },
+    "$8b21": {
+     "mem": "ff",
+     "read8": "ce",
+     "romFileAtPhys": "ce",
+     "inCodeRange": true
+    },
+    "$8b5d": {
+     "mem": "01",
+     "read8": "01",
+     "romFileAtPhys": "01",
+     "inCodeRange": false
+    },
+    "$8f6e": {
+     "mem": "8f",
+     "read8": "8f",
+     "romFileAtPhys": "8f",
+     "inCodeRange": false
+    }
+   }
+  },
+  "behaviourCheck": "同带跑 erase:true/false（codeConst 均在）三带各 3000 帧：$0300-$042f 与 $0018-$002f 的 25 帧节律哈希逐格相等、脚本通道($1E/$03AA/$03AC)写事件序列逐笔相等（play1 101／advL4 10457／bossinj 10870 笔）⇒ 行为侧仍与 ROM 一致，污染的只是“直接探 mem”的取证件"
+ }
+}
