@@ -1136,3 +1136,13 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **回归门（当前磁盘 = origin/main 引擎 + P30，本会话实跑全绿）**：`p31_zp_writes.js` PASS｜`zp_page_audit.js` PASS（C 节措辞升级为指向 P31，输出逻辑不变）｜`p28_cmp_right3.js` PASS（FIXED 0/8192）｜`p29_cmp_facehug.js` PASS｜`p30_cmp_pages.js` PASS（1:1 全量）｜`_smoke.js` hash=**a779d9c3**（引擎零改动，基线不变）｜`_flowsim.js`/`_fx.js`/`_tone.js`（bursts=[5,2]）/`_bot.js` 全 PASS。
 - **遗留**：§15u 遗留①（未建模 ZP 5 字节）**收口**为本 P 实证结论；open 项维持——②f7818 已退化（§15s，不归案）、③p29 README 坐标口径注明（可选，未并入本 P 以免扩大面）。
 - **写域/提交**：新增 `p31_zp_write_sites_1216/` 3 件 + 扩展 `p25_renderhires_1215/zp_page_audit.js` + HANDOFF-Swashbuckler.md（本段）。**引擎/测试/其它证据零改动**。提交前缀 `Swashbuckler`，走 `sab_commit.sh` 单路径。
+
+## 20. P32 p29 坐标口径注记收口：comparator 改经 hiresOff 逆映射打印+断言屏幕坐标 c14-19×y112-123（2026-12-16 本会话）✅
+- **接入**：接 §19（P31 收口）后继续；目标=闭合 §17/§18/§19 遗留③"p29 README 与 comparator 坐标口径注明（可选）"。本 P 仅动 p29 证据目录 + HANDOFF，**引擎/测试/其它证据零改动**。
+- **发现（本会话新取证）**：comparator `p29_cmp_facehug.js` 早期 [3] 打印 `差集列域=[32,33,34,35,38,39]  y 范围=[y4,y28]`，该组数字是对 **8192B 线性文件偏移**的直接位分解（`i&39`、`(i>>6)&7`…），而 Apple II HGR 页内存布局 `hiresOff(y,c)=(y&7)*0x400+((y>>3)&7)*0x80+(y>>6)*0x28+c`（js/game.js:1048）的 0x400/0x80/0x28 步长**非 2 的幂** ⇒ 该位分解**不等于**屏幕坐标，属历史欠标注（§16u/README 的 c/y 才是屏幕坐标）。全枚举反查表（0..191×0..39×hiresOff）逐字节验证：45 个差集字节全部落在**屏幕列 14-19 × 行 112-123**（反解唯一、0 碰撞）——与 §16u/README 完全一致，无实测矛盾，纯口径标注问题。
+- **修改（comparator）**：新增 `INV` 逆映射反查表 + `screenSet()`，[3] 增打印 `★屏幕坐标(经 hiresOff 逆映射)` 并**硬断言** `== c14-19 × y112-123`（新增 1 档 ok()）；原"文件偏移分解"保留但显式标注"非坐标"。其余 4 档断言（FIXED 0/8192 / IDLE 配对 / 增量全等 / OLD-BUG>50）原样保留。
+- **修改（README）**：新增 `## 坐标口径注记` 一节（P32，闭合遗留③），说明 §16u 坐标=屏幕坐标、旧 comparator 数字=文件偏移位分解非坐标、修正方式与校验命令。
+- **SHA256SUMS**：p29 目录 11 件重算（forge×3 + trace + golden×6 + comparator）——仅 `p29_cmp_facehug.js` 哈希变更（0df1014c→a8e28524），其余全部与入库值一致，`sha256sum -c` exit 0 全 11 中。
+- **回归门（本会话实跑）**：`p29_cmp_facehug.js` PASS（新断言 + 原 4 档全绿）｜`p31_zp_writes.js` PASS｜`zp_page_audit.js` PASS｜`p28_cmp_right3.js` PASS（FIXED 0/8192）｜`p30_cmp_pages.js` PASS（1:1 全量）｜`_smoke.js` hash=**a779d9c3** 不变｜`_flowsim.js`/`_fx.js`/`_tone.js`(bursts=[5,2])/`_bot.js` 全 PASS。
+- **p26_compare.js 说明（非 P32 回归，勿误据）**：p26_compare.js 是 P26 时代的 **lag-1 口径** 对拍脚本（`df4..11↔f5..f11`）；P30 根因修复后其 `df4↔f5=33/8192` 断言按 lag-1 预期**必然失败**——P30 已用 `p30_cmp_pages.js`（1:1 口径 dfN↔fN 全量 0/8192）取代其为权威门。本文件自 P30 起就是"既有历史脚本被超车"状态（本会话未改它，blob 与 origin/main 逐字节一致）。为免后人误当回归，特此注明：**p26_compare.js 的 lag-1 分支断言属 P30 前的口径，不再作为当前回归门**；D-move 权威门 = p30_cmp_pages.js。
+- **写域/提交**：p29_facehug_1216/（comparator + README + SHA256SUMS）+ HANDOFF-Swashbuckler.md（本段）。引擎/测试/其它证据零改动。提交前缀 `Swashbuckler`，走 `sab_commit.sh` 单路径。

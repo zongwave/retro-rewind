@@ -62,11 +62,13 @@ function renderMasked(t){
 const diff = (a,b) => { let n=0,fi=-1; for(let i=0;i<8192;i++) if(a[i]!==b[i]){ n++; if(fi<0) fi=i; } return {n,fi}; };
 // 差集落点（哪 256B 页/行组/列域），用于 [3] 与 §16u 定性（c14-19 × y112-123）对拍
 function diffSet(a,b){ const s=[]; for(let i=0;i<8192;i++) if(a[i]!==b[i]) s.push(i); return s; }
-const yOf = i => { // hires 线性 i → y（40B/行，反查 hiresOff）
-  const col = i & 39, t = (i >> 6) & 7, q = (i >> 11) & 7, k = i >> 14;
-  return k*64 + q*8 + t;
-};
-function cols(ss){ const cs=new Set(); for(const i of ss) cs.add(i&39); return [...cs].sort((a,b)=>a-b); }
+// hiresOff(y,c)=(y&7)*0x400 + ((y>>3)&7)*0x80 + (y>>6)*0x28 + c（js/game.js:1048）。
+// 页面线性文件偏移 i 只有经过该逆映射才是屏幕坐标；直接的位分解（i&39/(i>>6)&7/(i>>11)&7/(i>>14)）
+// 因 0x400/0x80/0x28 非纯 2 次幂步长，得到的不是 (c,y)（历史欠标注，见 P32 README 注记）。
+// 这里用全枚举反查表，得到字节级精确的屏幕 (y,c) 集合。
+const INV = (() => { const m = new Array(8192).fill(null); for (let y=0;y<192;y++) for (let c=0;c<40;c++) m[(y&7)*0x400 + ((y>>3)&7)*0x80 + (y>>6)*0x28 + c] = [y,c]; return m; })();
+function screenSet(ss){ const ys=new Set(), cs=new Set(); for (const i of ss) { const v = INV[i]; if (v) { ys.add(v[0]); cs.add(v[1]); } } return { ys:[...ys].sort((a,b)=>a-b), cs:[...cs].sort((a,b)=>a-b) }; }
+function flatCols(ss){ const cs=new Set(); for(const i of ss) cs.add(i&39); return [...cs].sort((a,b)=>a-b); } // 仅作偏移分解展示，非屏幕列
 
 const t9 = trace.find(x=>x.f===9), t10 = trace.find(x=>x.f===10);
 const g0 = G("f0010.p1.bin"), g1 = G("f0011.p1.bin");
@@ -91,7 +93,13 @@ const jsSet = diffSet(js10, js9), gSet = diffSet(g1, g0);
 const jsOnly = jsSet.filter(i=>!gSet.includes(i)), gOnly = gSet.filter(i=>!jsSet.includes(i));
 console.log("[3 DELTA] JS 差集="+jsSet.length+"  golden 差集="+gSet.length+"  JS-only="+jsOnly.length+"  golden-only="+gOnly.length);
 ok(jsOnly.length===0 && gOnly.length===0, "JS 增量与 golden 增量像素集合完全一致");
-if (jsSet.length) console.log("         差集列域="+JSON.stringify(cols(jsSet))+"  y 范围=[y"+yOf(Math.min(...jsSet))+",y"+yOf(Math.max(...jsSet))+"]（预期 c14-19 × y112-123，§16u）");
+const scr = screenSet(jsSet);
+if (jsSet.length) {
+  console.log("         文件偏移分解(非坐标): 偏移低6位域="+JSON.stringify(flatCols(jsSet))+"  偏移min/max=0x"+Math.min(...jsSet).toString(16)+"/0x"+Math.max(...jsSet).toString(16));
+  console.log("         ★屏幕坐标(经 hiresOff 逆映射, page=1): 列 = ["+scr.cs.join(",")+"] 行 = ["+scr.ys.join(",")+"]");
+}
+ok(scr.cs.join(",")==="14,15,16,17,18,19" && scr.ys.join(",")===[112,113,114,115,116,117,118,119,120,121,122,123].join(","),
+   "   差集像素屏幕坐标 == c14-19 × y112-123（与 §16u/README 口径一致，非文件偏移）");
 console.log("         golden f0011 相对 idle 增删/改写 = 增 "+(gSet.filter(i=>g0[i]===0).length)+" / 删 "+(gSet.filter(i=>g1[i]===0).length)+" / 改写 "+(gSet.filter(i=>g0[i]!==0&&g1[i]!==0).length)+"（对照 §16u：34/0/11）");
 
 // [4] OLD-BUG 反证档
