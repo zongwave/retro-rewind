@@ -116,3 +116,71 @@ pub(crate) const STACK_PAGE: u16 = 0x0100;
 pub(crate) const HIGH_BYTE_MASK: u16 = 0xff00;
 /// The low byte of a 16-bit word. See [`HIGH_BYTE_MASK`].
 pub(crate) const LOW_BYTE_MASK: u16 = 0x00ff;
+
+// ——————————————————————————————————————————————————————————————
+// 【P187a】the state bytes the fused layer touches most, named.
+//
+// Every name below is one this crate's witnesses and [`crate::domain_export`] have been
+// using for batches; the routine layer was the last place still writing the digit. The
+// docs say who attests each one, so a reader who doubts a name has a witness to read.
+// ——————————————————————————————————————————————————————————————
+
+/// `$42EB`/`$42EC`: the current score, little-endian word — the pair the retirement paths
+/// pay into (【P156a】`+$19` for a shell-tail kill) and the pair the high-score print reads.
+/// Attested as `domain_export::CUR_SCORE` and `SCORE_LO`/`SCORE_HI` in the frame witnesses.
+pub(crate) const SCORE_LO: u16 = 0x42eb;
+/// `$42EC`: high byte of [`SCORE_LO`].
+pub(crate) const SCORE_HI: u16 = 0x42ec;
+
+/// `$42D8`: the button-polling budget the fire check burns a step from each time it is
+/// polled (at most three polls a frame — 【P149a】's `10,11,12,0` cadence). Attested as
+/// `domain_button_tests::BUTTON_FIRE_COUNTER` and `domain_export::BUTTON_FIRE_COUNTER`.
+pub(crate) const BUTTON_FIRE_COUNTER: u16 = 0x42d8;
+
+/// `$42DA`: which plane is currently the bomber — the byte the wave clock hands a wave to
+/// a flier and the bomb-drop gate reads. Attested as `domain_bomb_drop_tests::BOMBER_MODE`
+/// and `domain_export::BOMBER_MODE`.
+pub(crate) const BOMBER_MODE: u16 = 0x42da;
+
+/// `$42DB`: the drop counter — how much longer the current bomber waits before releasing.
+/// Decrement paths are what 【P154a】/【P155a】 read as "the word buys doors". Attested as
+/// `domain_bomb_drop_tests::BOMB_DROP_COUNTER` and `domain_export::BOMB_DROP_COUNTER`.
+pub(crate) const BOMB_DROP_COUNTER: u16 = 0x42db;
+
+/// `$42DE`: the paddle-select byte — which of the two paddles a read answers for. It
+/// flips every frame until armed (【P137a】/【P139a】), and the reload tail leaves it on the
+/// port [`sabotage_domain::RELOAD_TAIL_BODY_PADDLE`] names (【P134a】顺序／【P185a】量得).
+/// Attested as `domain_button_tests::PADDLE_NUM` and `domain_export::PADDLE_NUM`.
+pub(crate) const PADDLE_NUM: u16 = 0x42de;
+
+/// `$42DF`: the paddle-select armed flag — set, it stops the per-frame flip and every
+/// frame reads the same port (【P150a】's "hold the button down" experiment). Attested as
+/// `domain_button_tests::PADDLE_SEL_FLAG` and `domain_export::PADDLE_SEL_FLAG`.
+pub(crate) const PADDLE_SEL_FLAG: u16 = 0x42df;
+
+/// `$42E1`: the angle the turret is being steered *toward*, kept beside [`CURRENT_GUN_ANGLE`]
+/// (which the barrel actually draws at). The five-field restart divergence 【P185a】 measured
+/// is `desired_gun_angle` 52 vs `current_gun_angle` 4. Attested as
+/// `domain_export::DESIRED_GUN_ANGLE`.
+pub(crate) const DESIRED_GUN_ANGLE: u16 = 0x42e1;
+
+/// `$5B28`: the side flag — which side of the screen the sabotage logic is working for
+/// this pass. Attested as `domain_export::SABOTAGE_SIDE` and the ground-band / para-drop /
+/// restart witnesses; 【P151a】 used it to ask who wrote the `$FF`.
+pub(crate) const SABOTAGE_SIDE: u16 = 0x5b28;
+
+/// `$4EDE`: the table turning a game x coordinate into the byte column it lands in, read
+/// indexed (`LDA $4EDE,Y` / `LDY $4EDE,X`). Sister of [`XC_TO_PIXEL_TABLE`] (`$4FF6`),
+/// which answers the pixel-within-byte for the same coordinate. Attested as
+/// `domain_export::XC_TO_BYTE_TABLE`.
+pub(crate) const XC_TO_BYTE_TABLE: u16 = 0x4ede;
+
+/// `$6277`: the per-row table the flier's drawn rows come from — indexed by row, compared
+/// against the ground band. Attested as `domain_flier_create_tests::FLIER_ROWS_TABLE` and
+/// `domain_bomb_drop_tests::FLIER_ROWS_TABLE`.
+pub(crate) const FLIER_ROWS_TABLE: u16 = 0x6277;
+
+/// `$6429`: how many helicopters the current wave still owes — the counter a wave arms and
+/// the create path decrements. Attested as `domain_saboteur_tests::HELI_COUNT` and
+/// `domain_export::HELICOPTER_COUNT`; 【P155a】 showed dice move *this*, not the wave clock.
+pub(crate) const HELI_COUNT: u16 = 0x6429;

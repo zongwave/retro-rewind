@@ -29,8 +29,10 @@
 //! # Why a budget instead of zero
 //!
 //! `semantic_routines` — the fused routine layer, which reproduces each ROM routine's bus
-//! accesses instruction for instruction — carried **986** bare sites before this batch and
-//! reads **674** now: the 28 addresses its routines write inline most often are spelled once
+//! accesses instruction for instruction — carried **986** bare sites before 【P165a】, read
+//! **674** after it, and reads **602** after 【P187a】 named twelve more state bytes
+//! (score word, fire counter, bomber mode/drop counter, paddle select pair, desired gun
+//! angle, sabotage side, the two coordinate tables, the helicopter counter): the 28 addresses its routines write inline most often are spelled once
 //! in [`crate::ram_map`], which removed **312** sites. `lib.rs` went from **9** to **zero**
 //! (the HIRES and text windows its hash walks, the main-RAM window, the size of the erase
 //! mask, FNV-1a's prime), and `domain_export` handed **16** of its own literals to the
@@ -234,7 +236,8 @@ fn production_files() -> Vec<std::path::PathBuf> {
 /// addresses the project chose.
 const EXCLUDED: [&str; 1] = ["generated"];
 
-/// The per-file ceiling on bare sites, pinned at the number 【P165a】 left behind.
+/// The per-file ceiling on bare sites, pinned at the number the last batch left behind
+/// (【P165a】 set it at 986→674; 【P187a】 named twelve more state bytes and set 602).
 /// Lowering a number is the intended edit; raising one needs a sentence about why an
 /// address could not be named in [`crate::ram_map`].
 const BUDGET: [(&str, usize); 6] = [
@@ -243,7 +246,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 674),
+    ("semantic_routines", 602),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to
@@ -306,10 +309,11 @@ fn production_bare_addresses_stay_under_budget() {
          bare sites: {offenders:?}",
     );
     // The floor is the other half of the ratchet: a budget can be met by naming addresses or
-    // by deleting them. Measured the same way after 【P165a】: 198 named sites across the six production files, of which 23
-    // are the registry this batch introduced.
+    // by deleting them. Measured the same way after 【P187a】: 210 named sites across the six
+    // production files — 【P165a】's 198 (23 of them the registry it introduced) plus the 12 state
+    // bytes 【P187a】 added to [`crate::ram_map`].
     assert!(
-        named_total >= 198,
+        named_total >= 210,
         "only {named_total} hex literals sit in named definitions across {} production files: \
          the budget is being met by deleting provenance, not by naming addresses",
         files.len()
