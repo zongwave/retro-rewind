@@ -828,6 +828,50 @@ mod tests {
     }
 
     #[test]
+    fn a_pending_press_shares_the_policy_frame() {
+        // 【P175a】The policy door and the keyboard door are the same door: a hand
+        // that pressed has its strobe carried by `tick_with_policy` exactly as it is
+        // carried by `Game::tick_from_hand`, and the two readings of the same
+        // boundary — the session's, and the free wiring function's — differ by that
+        // one field and no other.
+        let mut game = crate::Game::opening_after_keyloop(
+            crate::Bcd16::ZERO,
+            crate::RestartInput {
+                keyboard: 0xd9,
+                paddle_counts: [0, 0],
+            },
+            crate::GunInput::default(),
+        );
+        assert_eq!(game.keyboard_reading(), KEYBOARD_AT_REST);
+
+        game.press_key(0x20);
+        assert_eq!(game.keyboard_reading(), 0xa0);
+        let with_press = game.policy_input(Some(GUN_ANGLE_MIN), true);
+        let without = policy_input_for(
+            game.snapshot().current_gun_angle,
+            game.snapshot().paddle_num,
+            Some(GUN_ANGLE_MIN),
+            true,
+        );
+        assert_eq!(
+            with_press.keyboard, 0xa0,
+            "the press rides the policy input"
+        );
+        assert_eq!(without.keyboard, KEYBOARD_AT_REST);
+        assert_eq!(
+            with_press.paddle_count, without.paddle_count,
+            "the press is the only difference"
+        );
+        assert_eq!(with_press.paddle_buttons, without.paddle_buttons);
+
+        // And the frame spends it: the next boundary reads the code without the
+        // strobe, because `$4173` ran inside the frame that fired.
+        let ran = game.tick_with_policy(aim_at_nearest_threat, press_while_steerable);
+        assert_eq!(ran.keyboard, 0xa0);
+        assert_eq!(game.keyboard_reading(), 0x20);
+    }
+
+    #[test]
     fn a_policy_frame_returns_the_input_it_ran_on() {
         // The seam a front end uses: nothing but the domain, one frame, and the input the frame
         // actually consumed comes back out rather than having to be re-derived.
@@ -1097,14 +1141,24 @@ impl Game {
     ///
     /// Built **before** the tick and returned, so a ride can log the decision it made instead
     /// of guessing it afterwards.
+    ///
+    /// 【P175a】the keyboard half comes from this session's own [`KeyLatch`], so a
+    /// hand that pressed through [`Game::press_key`] fires through the policy path
+    /// as well. [`policy_input_for`] — the free function, which is what the wiring
+    /// witnesses interrogate — still answers the resting latch, and
+    /// [`a_pending_press_shares_the_policy_frame`] pins that the pair differ by that
+    /// one field and no other once something is pending.
     #[must_use]
     pub fn policy_input(&self, ask: Option<u8>, pressed: bool) -> GunInput {
-        policy_input_for(
-            self.snapshot().current_gun_angle,
-            self.snapshot().paddle_num,
-            ask,
-            pressed,
-        )
+        GunInput {
+            keyboard: self.keyboard_reading(),
+            ..policy_input_for(
+                self.snapshot().current_gun_angle,
+                self.snapshot().paddle_num,
+                ask,
+                pressed,
+            )
+        }
     }
 
     /// One frame with a player in the loop: read this boundary twice

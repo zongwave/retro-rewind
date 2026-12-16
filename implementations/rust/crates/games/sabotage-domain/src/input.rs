@@ -11,6 +11,12 @@
 //! dispatch with its `$34`/`$04` clamps, the paddle normalization, the
 //! movement threshold and the paddle-number flip.
 //!
+//! 【P175a】the `$C000` **latch itself** moved in as [`KeyLatch`]. It is not the
+//! same claim as the dispatch: the dispatch says what the frame does with a byte
+//! it is handed, the latch says what the byte *is* — and until now only an
+//! emulator's bus knew that, so a caller without a board had no way to say "the
+//! hand pressed", only a way to report what a board had already latched.
+//!
 //! The machine runs this section every frame — after the flier-create gate
 //! (`$415F`) and immediately before the turret rotation step (`$41CA`) —
 //! and the tick places [`turret_input_step`] in exactly that position.
@@ -239,7 +245,7 @@ pub fn turret_input_step(world: &mut TurretInputWorld<'_>, input: GunInput) -> b
     // `BPL` test — a byte without bit 7 is "no key", however the low bits
     // look.
     let mut fire_requested = false;
-    if input.keyboard & 0x80 != 0 {
+    if input.keyboard & KEY_STROBE_BIT != 0 {
         match input.keyboard {
             // `$4176-$4185`: left — +6 (the `ADC #$05` rides the carry the
             // equal `CMP #$C4` set), clamped at $34.
@@ -359,6 +365,107 @@ pub fn check_button_step(world: &mut ButtonWorld<'_>, paddle_num: u8, button: [b
     // debounce counter, whatever fire_shell's own gate decides.
     *world.button_fire_counter = 0x0c;
     true
+}
+
+/// The bit `$C000` carries the strobe in — and the bit `STX $C010` clears.
+///
+/// Named because the two halves of a `$C000` reading are two different claims:
+/// this bit is "a hand pressed since the program last looked", the other seven
+/// are "and this was the key". Only the first one is ever cleared.
+pub const KEY_STROBE_BIT: u8 = 0x80;
+
+/// The seven bits of a `$C000` reading that carry the key's ASCII code. No clear
+/// touches them: `$C010` erases the strobe and leaves the code, which is why the
+/// board answers `$20` on the frame after it answered `$A0`.
+pub const KEY_CODE_BITS: u8 = 0x7f;
+
+/// The `$C000` key latch — two facts, of which the program destroys exactly one.
+/// 【P175a】
+///
+/// * the **code** of the last key pressed, seven bits, which nothing in the game
+///   ever clears: a frame later the same key is still readable, `$20` where the
+///   press read `$A0`, `$44` where it read `$C4`;
+/// * the **strobe** in [`KEY_STROBE_BIT`], which the hand sets and only the
+///   *program* resets — the frame body's `STX $C010` at `$4173`, reached only on
+///   the branch `BPL $41A1` did not take, and the key loop's pair at
+///   `$4041`/`$404B`.
+///
+/// Two consequences the board was made to state rather than imply
+/// (`sabotage-semantic`'s `domain_device_ride_tests::one_key_press_strobes_exactly_one_frame`):
+/// a press is **one frame's event, never a frame's state** — the same key held for
+/// four frames offers bit 7 on one of them and buys one gun step — and **releasing
+/// is not a reading**, because nothing ever distinguishes a released key from a
+/// held one once the strobe is gone. That is why this type has a `press` and no
+/// `release`.
+///
+/// It is deliberately **not** [`crate::DomainSnapshot`] state. The snapshot is what
+/// the program's own RAM holds at a boundary and is compared field for field
+/// against the machine; the latch lives in the bus, outside the 48 KiB, and the
+/// frame that dies proves the difference (the code is still `$20` at `KEYLOOP`
+/// while `restart_pending` is raised in the snapshot and cleared in the latch).
+/// It lives on [`crate::Game`] instead, which is where a session's non-RAM state
+/// belongs — and that placement is the whole of what P175a buys: until now only an
+/// emulator's bus could say which frame the hand pressed on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct KeyLatch {
+    /// The seven-bit code of the last press, kept across every clear.
+    code: u8,
+    /// Bit 7: set by [`KeyLatch::press`], cleared by [`KeyLatch::clear_strobe`].
+    strobed: bool,
+}
+
+impl KeyLatch {
+    /// The latch a board that has never seen a key answers with: `$00`, strobe
+    /// clear. Equal to [`Default::default`], named because the rides talk about a
+    /// resting keyboard the way they talk about a resting paddle.
+    #[must_use]
+    pub const fn at_rest() -> Self {
+        Self {
+            code: 0,
+            strobed: false,
+        }
+    }
+
+    /// A hand presses `ascii`. The high bit belongs to the hardware, not to the
+    /// caller, so it is masked off here and re-appears in [`KeyLatch::reading`].
+    ///
+    /// Pressing a key whose code is already latched **re-arms the strobe**, and
+    /// that is the only way a held key keeps buying anything: a front end that
+    /// wants fire every frame has to press every frame, because the board's own
+    /// `$4173` clears the strobe out from under it.
+    pub fn press(&mut self, ascii: u8) {
+        self.code = ascii & KEY_CODE_BITS;
+        self.strobed = true;
+    }
+
+    /// The byte the next `LDA $C000` reads.
+    #[must_use]
+    pub const fn reading(&self) -> u8 {
+        if self.strobed {
+            self.code | KEY_STROBE_BIT
+        } else {
+            self.code
+        }
+    }
+
+    /// `STX $C010` — the program's clear, reached from three sites and never from
+    /// the hand. Idempotent, which is what lets one call cover a frame that clears
+    /// twice (the frame body at `$4173`, then warm init at `$4041`).
+    pub fn clear_strobe(&mut self) {
+        self.strobed = false;
+    }
+
+    /// Whether this latch still owes the program a key.
+    #[must_use]
+    pub const fn is_strobed(&self) -> bool {
+        self.strobed
+    }
+
+    /// The last code latched, without the strobe — the half `$C010` never touches.
+    #[must_use]
+    pub const fn code(&self) -> u8 {
+        self.code
+    }
 }
 
 #[cfg(test)]
@@ -955,5 +1062,77 @@ mod tests {
         let fire = button_step(&mut sel, &mut counter, 0, [true, false]);
         assert!(fire);
         assert_eq!(counter, 0x0c);
+    }
+}
+
+#[cfg(test)]
+mod key_latch_tests {
+    use super::{KeyLatch, KEY_CODE_BITS, KEY_STROBE_BIT};
+
+    #[test]
+    fn a_resting_keyboard_answers_zero_and_default_agrees() {
+        assert_eq!(KeyLatch::at_rest().reading(), 0);
+        assert_eq!(KeyLatch::default(), KeyLatch::at_rest());
+        assert!(!KeyLatch::at_rest().is_strobed());
+    }
+
+    #[test]
+    fn the_press_sets_the_strobe_and_the_clear_leaves_the_code() {
+        let mut latch = KeyLatch::at_rest();
+        // The hand offers seven bits; the board answers eight.
+        latch.press(0x20);
+        assert_eq!(latch.reading(), 0xa0);
+        assert!(latch.is_strobed());
+        latch.clear_strobe();
+        assert_eq!(latch.reading(), 0x20, "only the strobe is ever cleared");
+        latch.clear_strobe();
+        assert_eq!(latch.reading(), 0x20, "and the clear is idempotent");
+    }
+
+    #[test]
+    fn a_key_held_across_frames_offers_the_strobe_once() {
+        // The board's own reading, restated without a board: press once, then let
+        // four frame bodies look. `domain_device_ride_tests` pins the same four
+        // bytes (`[0xc4, 0x44, 0x44, 0x44]`) against the 6502.
+        let mut latch = KeyLatch::at_rest();
+        latch.press(0x44);
+        let seen: Vec<u8> = (0..4)
+            .map(|_| {
+                let byte = latch.reading();
+                latch.clear_strobe();
+                byte
+            })
+            .collect();
+        assert_eq!(seen, vec![0xc4, 0x44, 0x44, 0x44]);
+        assert_eq!(latch.code(), 0x44, "the code outlives every strobe");
+    }
+
+    #[test]
+    fn pressing_again_re_arms_the_strobe_and_a_new_code_replaces_the_old() {
+        let mut latch = KeyLatch::at_rest();
+        latch.press(0x20);
+        latch.clear_strobe();
+        latch.press(0x44);
+        assert_eq!(latch.reading(), 0xc4);
+        // The high bit the caller passes is the hardware's, not the hand's.
+        let mut noisy = KeyLatch::at_rest();
+        noisy.press(0xa0);
+        assert_eq!(noisy.reading(), 0xa0);
+        assert_eq!(noisy.code(), 0x20);
+        assert_eq!(KEY_STROBE_BIT | KEY_CODE_BITS, 0xff);
+    }
+
+    #[test]
+    fn releasing_is_not_a_reading() {
+        // There is no `release` on this type, and this is the witness: once the
+        // program has cleared the strobe, a released key and a held key leave the
+        // same byte, so the domain that models the second cannot tell the first.
+        let mut held = KeyLatch::at_rest();
+        held.press(0x20);
+        held.clear_strobe();
+        let mut let_go = KeyLatch::at_rest();
+        let_go.press(0x20);
+        let_go.clear_strobe();
+        assert_eq!(held, let_go);
     }
 }

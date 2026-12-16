@@ -52,9 +52,9 @@ pub use game::{Game, OpeningInput};
 pub use input::{
     check_button_step, paddle_count_for_angle, paddle_window_for_count,
     read_paddle_count_in_window, read_paddle_value, turret_input_step, ButtonWorld, GunInput,
-    TurretInputWorld, PADDLE_COUNT_BAND_MID, PADDLE_COUNT_CEILING, PADDLE_COUNT_SHIFT,
-    PADDLE_NORMALIZE_CEILING, PADDLE_NORMALIZE_DROP, PADDLE_POLL_LOOP_ACCESS, PADDLE_READING_TOP,
-    PADDLE_WINDOW_BAND_MID,
+    KeyLatch, TurretInputWorld, KEY_CODE_BITS, KEY_STROBE_BIT, PADDLE_COUNT_BAND_MID,
+    PADDLE_COUNT_CEILING, PADDLE_COUNT_SHIFT, PADDLE_NORMALIZE_CEILING, PADDLE_NORMALIZE_DROP,
+    PADDLE_POLL_LOOP_ACCESS, PADDLE_READING_TOP, PADDLE_WINDOW_BAND_MID,
 };
 pub use player_policy::{
     aim_at_nearest_threat, aimable_angles, angle_aimed_at, angle_led_at, column_centre_pixel,

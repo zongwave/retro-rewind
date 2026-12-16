@@ -36,7 +36,7 @@
 
 use crate::clock::{tick_with_screen, update_game_with_screen, FrameSound, PageFrame};
 use crate::flier_art::{flier_bitmaps, flier_leg_arts};
-use crate::input::GunInput;
+use crate::input::{GunInput, KeyLatch};
 use crate::restart::restart_late_entry;
 use crate::restart::{
     late_entry_step, restart_step_with_page, LateEntryInput, RestartInput, RestartOutcome,
@@ -86,6 +86,22 @@ pub struct Game {
     /// is the read. Deliberately **not** snapshot state: it reports the frame
     /// rather than carrying any of it, so adding it cannot move a state fold.
     last_sound: Option<FrameSound>,
+    /// The `$C000` **key latch** — the board's, not the program's — now owned by
+    /// the session. 【P175a】
+    ///
+    /// This is the state the ledger's 「哪一帧按下」 question turns on. Every ride in
+    /// this workspace has answered "the hand pressed on frame N" by *replaying the
+    /// byte* the emulator's bus had latched by then, so the emulator was the thing
+    /// that remembered the press. [`Game::press_key` remembers it here instead, and
+    /// [`Game::tick_from_hand`] resolves it into the frame's reading with
+    /// [`Game::tick`]'s clear, so a session can now say which frames its own hand
+    /// pressed on with no board anywhere near it.
+    ///
+    /// See [`KeyLatch`] for why this is not [`DomainSnapshot`] state: the snapshot
+    /// is the program's RAM and is diffed field by field against the machine; the
+    /// latch lives in the bus, outside the 48 KiB, and dies with the session rather
+    /// than with the run.
+    keyboard: KeyLatch,
 }
 
 /// What the opening frame reads from the outside world.
@@ -127,6 +143,7 @@ impl Game {
             page,
             text,
             last_sound: None,
+            keyboard: KeyLatch::at_rest(),
         }
     }
 
@@ -168,6 +185,7 @@ impl Game {
             page: Screen::default(),
             text: Some(text),
             last_sound: None,
+            keyboard: KeyLatch::at_rest(),
         }
     }
 
@@ -233,6 +251,12 @@ impl Game {
             high_score: self.snapshot.high_score,
         });
         self.text = Some(text);
+        // `$4041 STX $C010`, the `STX $C010` warm init runs on its way into the key
+        // loop: anything still strobed when the life ended is swallowed before the
+        // loop ever reads it. [`Game::tick`] has already run this clear for a
+        // session that died inside a frame body; the call stays for the forensics
+        // that stop a board at `$400E` and call this boundary directly.
+        self.keyboard.clear_strobe();
     }
 
     /// The first frame boundary of a fresh game, produced without a board.
@@ -347,9 +371,74 @@ impl Game {
         let legs = flier_leg_arts(&self.snapshot.fliers);
         let mut frame = PageFrame::new(&mut self.page, &bitmaps, &legs);
         self.last_sound = Some(tick_with_screen(&mut self.snapshot, &mut frame, input));
+        // `$4173`: the frame body clears the key strobe it just read, and warm
+        // init's own `STX $C010` at `$4041` clears it again on a frame that dies —
+        // idempotent, so one call covers both. A session driven from the board
+        // never has a strobe here to clear (its latch was never armed), which is
+        // what keeps this a no-op for every ride that feeds [`Game::tick`] the
+        // emulator's reading instead of a press.
+        self.keyboard.clear_strobe();
         if !was_pending && self.snapshot.restart_pending {
             self.warm_init();
         }
+    }
+
+    /// The session's `$C000` latch. 【P175a】See [`KeyLatch`].
+    #[must_use]
+    pub const fn keyboard(&self) -> KeyLatch {
+        self.keyboard
+    }
+
+    /// The byte the next frame body's `LDA $C000` reads: the latch's reading, which
+    /// is also the read the `sabotage-semantic` rides compare the emulator's bus
+    /// against.
+    #[must_use]
+    pub const fn keyboard_reading(&self) -> u8 {
+        self.keyboard.reading()
+    }
+
+    /// A hand presses `ascii` between two frames. 【P175a】
+    ///
+    /// Between frames is the only resolution the board offers, and this call keeps
+    /// to it: the press belongs to the **next** frame body that looks, and to
+    /// exactly one of them ([`KeyLatch`]). Calling it twice before a frame runs is
+    /// the same event as calling it once, unless the code differs — the latch holds
+    /// a code and a strobe, not a queue.
+    ///
+    /// A press arriving while the session is parked at the key loop is **not**
+    /// routed here: the key loop reads its own `$C000` and hands that byte to
+    /// [`Game::restart_frame`]/[`Game::restart_after_death`] as
+    /// [`RestartInput::keyboard`]. The latch is still the right model of what the
+    /// loop does with it — `$404B` clears whatever the loop saw, which is why the
+    /// key that was merely *held* through the death frame can never be the key that
+    /// opens the next life, and both `restart_*` calls clear the latch when their
+    /// reading carried the strobe.
+    pub fn press_key(&mut self, ascii: u8) {
+        self.keyboard.press(ascii);
+    }
+
+    /// One frame driven by a **hand** rather than by a board's readings. 【P175a】
+    ///
+    /// The keyboard half of the frame's readings comes out of this session's own
+    /// latch, so the only thing left for a caller to supply is the paddle half —
+    /// and that stays a caller's reading for a measured reason, not an unfinished
+    /// one: a paddle count belongs to a `read_paddle` *call* and one frame makes two
+    /// of them against two ports (【P137a】, recorded on
+    /// `SemanticMachine::device_readings`), whereas a key press belongs to a frame
+    /// and can therefore be modelled. A front end that knows the port *position*
+    /// turns it into a count with [`crate::read_paddle_count_in_window`], which is how the
+    /// rides feed this call without ever reading a CPU.
+    ///
+    /// Returns the [`GunInput`] the frame ran on, so a ride can log what the hand's
+    /// press actually offered instead of reconstructing it afterwards.
+    pub fn tick_from_hand(&mut self, paddle_count: u8, paddle_buttons: [bool; 2]) -> GunInput {
+        let input = GunInput {
+            keyboard: self.keyboard.reading(),
+            paddle_count,
+            paddle_buttons,
+        };
+        self.tick(input);
+        input
     }
 
     /// The restart frame: the key-loop pass, the late-entry latch, and the
@@ -395,6 +484,7 @@ impl Game {
         input: GunInput,
     ) -> RestartOutcome {
         let outcome = restart_step_with_page(&mut self.snapshot, restart, &mut self.page);
+        self.note_key_loop_reading(restart);
         if outcome != RestartOutcome::Restarted {
             return outcome;
         }
@@ -421,6 +511,7 @@ impl Game {
         input: GunInput,
     ) -> RestartOutcome {
         let outcome = restart_step_with_page(&mut self.snapshot, restart, &mut self.page);
+        self.note_key_loop_reading(restart);
         if outcome != RestartOutcome::Restarted {
             return outcome;
         }
@@ -428,10 +519,26 @@ impl Game {
         self.finish_restart(late, input)
     }
 
+    /// `$404B`: a key the wait loop saw has its strobe cleared whether or not the
+    /// code was one it accepted — `$4049/$404B` run before the `$CE`/`$D9`
+    /// compares, so a wrong key is spent, not left over for the next frame. A
+    /// reading without the strobe is the loop spinning on nothing, which clears
+    /// nothing.
+    fn note_key_loop_reading(&mut self, restart: RestartInput) {
+        if restart.keyboard & crate::input::KEY_STROBE_BIT != 0 {
+            self.keyboard.clear_strobe();
+        }
+    }
+
     /// The half of a restart that runs once the key loop has accepted a steer key: the
     /// late-entry header, then the frame body — with no frame head, which is the machine's
     /// shape (see [`Game::restart_frame`]).
     fn finish_restart(&mut self, late: LateEntryInput, input: GunInput) -> RestartOutcome {
+        // `$404B`: the key loop clears the strobe the moment it sees one, before it
+        // compares the code, and the restart frame's body clears it again at
+        // `$4173`. Either way the accepted key is spent — it does not also fire or
+        // steer the frame it opened.
+        self.keyboard.clear_strobe();
         late_entry_step(&mut self.snapshot, late);
         let bitmaps = flier_bitmaps(&self.snapshot.fliers);
         let legs = flier_leg_arts(&self.snapshot.fliers);
