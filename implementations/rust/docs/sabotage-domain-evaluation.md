@@ -2619,3 +2619,43 @@ clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那�
 闸门：`sabotage-domain` **436 passed**、`sabotage-semantic --lib` **560 passed / 38 ignored**（129.95 s）、
 `cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`fmt --check` 净、
 clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那一条。
+
+**——P184a 落地（`36445e5`：前端只剩两根电位器和一个按钮——`Game::tick_positions(position, fire)` 把「这一帧读哪个 port」交还给会话自己，六十帧里域侧零 count／零 window／零模拟器常数）**：**本批证明了什么**
+
+- ★**链的正向半第一次落在域里**：`PADDLE_FULL_TRAVEL_WINDOW_ACCESS = 2756.0` 与
+  `paddle_count_for_position`／`paddle_counts_for_positions`（`sabotage-domain/src/input.rs`）。此前
+  `input.rs` 只有 `paddle_window_for_count` 这半条逆向链——【P144a】起每条骑法都是"从 count 倒推该把
+  port 摆到哪儿"，于是**没有模拟器的调用者**要想正着走，只能去 `use apple2_machine::bus::PADDLE_SCALE`，
+  把模拟器的尺子请进一个零依赖 crate。现在位置进、count 出：`floor(position × 2756)` 交给
+  `read_paddle_count_in_window`（那 11 访问的轮询循环照旧只收整遍）。
+- ★**两个问题都由域自己答**（`Game::tick_positions`）：**读哪个 port** ＝ 会话自己的 `$42DE`
+  （`DomainSnapshot::paddle_num`，在帧体之前读）——【P137a】量出一帧能对两个 port 各读一次，
+  【P139a】量出运动门未上弦时它每帧翻转，所以"前端猜一个 port"会隔一帧喂错一次；**该 port 的 count**
+  ＝ 位置过上面那道正向门。`fire` 一次按两个按钮索引（【P149a】那条"两个索引一起按"的口径）。
+- ★**两 crate 各存一份的那个数被逐点钉死**（新证人
+  `sabotage-semantic/src/domain_host_position_tests.rs::the_domain_and_the_bus_quote_the_same_full_travel_scale`）：
+  14 个位置上域的正向门与 `apple2_machine::bus::PADDLE_SCALE` 的算术逐点相等，含饱和与钳位两端
+  （`1.01→253`、`1.60→255`、`−0.5→0`）与 `(0.00,0)(0.30,75)(0.60,150)(0.10,25)(0.80,200)(1.00,250)`
+  那一组实测对。★这条断言**只能**放在 semantic 侧：`sabotage-domain` 零依赖、零 dev-deps，依赖图上
+  没有任何东西能替它把关，测试里也不许出现 `apple2_machine`。
+- ★**六十帧只吃位置的骑法**（同文件 `sixty_frames_of_two_moving_trimpots_and_one_button`）：两个 port
+  每帧都在动（port0 `0.05/0.45/0.85/0.25`、port1 `0.30/0.60/0.60/0.10`，每 3 帧换档，`fire` 每 4 帧一按），
+  域侧全程不出现 count／window／模拟器常量；每帧三道神＝两侧各自报自己的 `$C000` 闩（合计 **119** 次，
+  钉成常数）＋逐字段 `diff_fields` 空＋整页 8,192 字节等；`(port, count)` 列手写钉死。
+  ★**为什么两个 port 都得动**：本仓库每条骑法过去都把 port 0 停着（`set_paddle(0, 0.0)`），那种摆位下
+  "永远读 port 1"的驱动照样喂得出 `0`，选 port 这件事量不出来。牙（两处变异，跑完回滚）：
+  `position[num]` 写死成 `position[1]` ⇒ 第 1 帧红 `(0, 75)` vs `(0, 12)`；丢掉按钮 ⇒ 第 7 帧整页红。
+- ★一条顺带的实测纠正了"每帧翻转"的想当然：这条计划下 `$42DE` 只在头三帧交替
+  （`[(1,75),(0,12),(1,75)]`），此后 **58/60** 帧停在 port 0——交替只是门未上弦时的律（【P139a】）。
+
+**本批不证明**：死亡与其后的重启那半条链仍以 derived count 走（那半条仍归【P147a】），本批的 port 计划
+六十帧内不死；重启门的**校准对**确实由位置喂（开局就是经 `restart_from_press_by_hand` 进去的，且 port 0
+这次没停着 ⇒ 尾巴那两读不再可交换），但一次**真实死亡**的 tail/body count 不是；2756 不是硬件事实
+（它是这台模拟器的 `PADDLE_SCALE` 落在轮询循环指令代价上的产物），两条证人只把它钉给彼此；射击规则本身
+仍是 `domain_fire_tests` 的地盘；`sabotage-native` 那三种模式没动（前端接线仍在写权限之外）；
+**残差一分未减** ⇒ 完成度不变（仍 ≈70%）。
+闸门：`sabotage-domain` **438 passed**、`sabotage-semantic --lib` **562 passed / 38 ignored**（129.3 s）、
+`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`cargo fmt` 两 crate 已跑、
+clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那一条；★另在 `/tmp/apple-clone`
+（origin/main `728b395` ＋ 本批 5 个文件）复跑全绿，且 `apple2-machine`／`mos6502-core`／`Cargo.lock`
+与工作区逐文件同 blob。

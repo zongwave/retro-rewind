@@ -4,6 +4,15 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P178a（已推 `d39cf5a`）：**★最宽的那条整命差分（734 个边界）的键盘半也换了激励——域不再被喂 `$C000` 读数，而是两侧各自报出自己那颗闩，逐字节比 **1,465** 次（这个数被 `LATCH_BYTE_CHECKS` 钉成一个数，不是一句「每个边界都比」）**
+
+- 证了什么：`domain_paddle_band_tests::a_whole_life_rides_on_derived_counts_alone`（【P142a】那条 734 边界 = 720 帧生活 + 死亡帧 + 两次 parked 空转 + reload tail + 重启帧 + 新命 10 帧）从「喂读数」改成「手按」：开局 `Game::opening_from_press`、逐帧 `Game::tick_from_hand`、parked 每趟 `Game::restart_from_press` ⇒ `StillWaiting`、重启 `Game::restart_from_press`（读的是手在 `$4044` 之前武装的那颗闩，`$404B` 花掉它）。★**原有断言一位没动**（734 边界 `diff_fields` 全空 + 整页 8,192 B 等 + 三条计数牙），换的只是激励口径。
+- ★比对点位＝帧前（session 已存在时）／帧后／parked 每趟／按下载荷／重启帧后／新命每帧前后 ⇒ **1,465**，紧跟 `BOUNDARIES_P142A` 那条同数 assert，所以「每个边界都比」是一个可失败的数。
+- ★新增 `SemanticMachine::key_latch_byte()`（只读 `bus.key`），doc 写明它为何**不进** `device_readings`：键盘＝**帧**粒度、任意边界可比；paddle count＝`read_paddle` **调用**粒度、一帧可能对两个 port 各读一次（【P137a】）——那正是那根 `debug_assert` 拒绝糊过去的事，port 动过的 ride 没有「这一帧的 count」可命名，键盘证人不该为了拿一个字节去编一个计数。
+- 牙（变异自检）：`tick_from_hand` 改喂 0 不读闩 ⇒ 第 1 帧 `the frame did not run on the latch the domain reported` 红；`KeyLatch::clear_strobe` 连 code 一起擦 ⇒ 第 0 帧帧后比对红（域 `0x00`／板 `0x59`）。
+- 没证：`Game::tick(GunInput)` 的 `keyboard` 入口仍在、`device_readings` 那根形状 assert 未拆 ⇒ 账上「甲」仍剩这半句；手柄（paddle）仍是读数驱动；★那条 5,283 边界的射击整命（`ride_with_laws`）本批没动。
+- 闸门：`sabotage-domain` **435 passed**（未动）／`sabotage-semantic --lib` **560 passed / 38 ignored**（129.5 s，未动——本批只改既有测试的激励，一条证人也没新增）／`cargo check --all-targets` 两条目标干净／`fmt --check` 净／clippy 两 crate 内仍只剩既有一条。**残差一分未减、零规则改动** ⇒ **整体完成度不因此提高**（仍 ≈70%）。
+
 ## P177a（已推 `634abf7`）：**★board-free 长跑改由「按」驱动，而 P87a–P112a 的桩一位没动——"桩没动"本身就是等价转录的证据**（变异：每个静默帧都按一次 ⇒ 死亡帧立刻变 `[1188, 2099, 3031, 4275, 5004]`）
 
 - 证了什么：`lifecycle_tests` 里最后一处手写 `$C000` 字节没了。脚本按键＝`Game::press_key`，跑帧＝`Game::tick_from_hand`，每一遍 key loop＝`Game::restart_from_press`，开局＝新构造器 `Game::opening_from_press`（把**手按的七位码**`0x59` 喂进与后面五条命同一扇门，`Game::opening_after_keyloop` 那种手打 `0xD9` 从此只出现在"字节那扇门"的对照证人里）。本模块的 board-free 路径不再点名任何 `$C000` 读数；手柄那半根仍是读数，理由照旧钉在 `tick_from_hand` 上（一个 count 属于一次 `read_paddle` 调用）。
