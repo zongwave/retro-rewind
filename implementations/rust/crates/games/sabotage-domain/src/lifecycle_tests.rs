@@ -30,6 +30,15 @@
 //!   frames from this fork. Both halves are pinned, so a change in either direction
 //!   is a fact and not a surprise.
 //!
+//! P176a/P177a added the press side: [`the_press_and_the_byte_open_the_same_life`]
+//! (a [`Game::press_key`] and a hand-typed `$C000` byte open one and the same life) and
+//! [`a_quiet_opening_key_moves_the_whole_run`] (what happens when the press that opened a
+//! life is *not* followed by a second offer). With [`ride`] now running on presses and
+//! [`Game::tick_from_hand`] alone — every death-frame pin of P87a-P112a unmoved, which is what
+//! makes that a transcription and not a new stimulus — no board-free path in this module names
+//! a `$C000` reading any more. The paddle half stays a reading on purpose
+//! ([`Game::tick_from_hand`] says why).
+//!
 //! What this module does **not** prove: that any of it matches the Apple II.
 //! That is what the `sabotage-semantic` rides are for, and they pin the same
 //! rules frame by frame against the board. A board-free run can only be checked
@@ -47,6 +56,36 @@ use crate::text::TextPage;
 
 /// The `$C000` byte the steer key answers with at `$4044` (`Y` strobes as `$D9`).
 const STEER_KEY: u8 = 0xd9;
+/// ★【P177a】The steer key's seven-bit **code** — what a hand offers, as opposed to the
+/// strobed [`STEER_KEY`] a board's `$C000` answers with. The two spell the same key from
+/// the two sides of the bus, and [`Game::restart_from_press`] is where one becomes the
+/// other.
+const STEER_CODE: u8 = STEER_KEY & KEY_CODE_BITS;
+/// ★【P177a】What the scripted hand does with the key that opened a life, on the frame
+/// **after** the restart frame.
+///
+/// [`Game::restart_from_press`] spends the press it accepted (【P175a】: `$404B` clears the
+/// strobe before it compares the code), so whatever the next frame reads is a **new**
+/// event, and there are two legal answers:
+///
+/// * [`Repress::Yes`] — the hand offers the steer key once more. This is what the ride did
+///   all along while it still typed the byte itself: the old `latched = STEER_KEY` left
+///   bit 7 armed for exactly one more frame body, and the frame body's `_ => fire_requested`
+///   branch turned it into a shell. It is a legal player (a second press), and it is the one
+///   whose trajectory 【P87a】-【P112a】 pinned, so [`ride`] keeps it and the transcription
+///   below has to reproduce it event for event — every pin staying where it was **is** that
+///   proof.
+/// * [`Repress::No`] — the press is spent and the hand is quiet. Same rules, same script,
+///   one fewer shell per life, and the lives get measurably longer
+///   ([`a_quiet_opening_key_moves_the_whole_run`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Repress {
+    /// Offer the steer key again on the first frame body after the restart.
+    Yes,
+    /// Let the accepted press be the only one.
+    No,
+}
+
 /// What a front end with **parked** paddles hands `late_entry_step`: `$34` is
 /// `read_paddle_value(0)`, and `$FF` is what the key loop leaves in X.
 const PARKED_LATE: LateEntryInput = LateEntryInput { x: 0xff, a: 0x34 };
@@ -79,14 +118,10 @@ fn scripted_key(frame: u32) -> Option<u8> {
 /// compared, and it is the reason flipping this constructor is a witness rather than a
 /// silent swap of constants.
 fn cold_open() -> Game {
-    Game::opening_after_keyloop(
-        SAVED_HIGH,
-        RestartInput {
-            keyboard: STEER_KEY,
-            paddle_counts: [0, 0],
-        },
-        GunInput::default(),
-    )
+    // ★【P177a】a **press**, not a byte: the first life opens through the same door as the
+    // five that follow it in [`ride`], so nothing in this module's board-free path names a
+    // `$C000` reading any more.
+    Game::opening_from_press(SAVED_HIGH, STEER_CODE, [0, 0], GunInput::default())
 }
 
 /// A paddle count that is **not** parked: [`read_paddle_value`] maps it to a reading
@@ -217,9 +252,6 @@ fn the_opening_frame_needs_no_cpu_registers() {
 ///    the next pass, which is what keeps "spent" from meaning "stuck".
 #[test]
 fn the_press_and_the_byte_open_the_same_life() {
-    /// The seven-bit code the steer key keeps after its strobe has been spent.
-    const STEER_CODE: u8 = STEER_KEY & KEY_CODE_BITS;
-
     // Door A: a hand. Nothing on this side names a $C000 byte.
     let mut pressed = Game::attract(SAVED_HIGH);
     pressed.press_key(STEER_CODE);
@@ -324,6 +356,72 @@ fn the_press_and_the_byte_open_the_same_life() {
         handed.snapshot(),
         "the press that arrived after an empty spin opened a different life than the
          byte did; the empty pass must leave the session free to be opened"
+    );
+}
+
+/// ★【P177a】The same script with the opening key **spent once** is a different player.
+///
+/// 【P175a】 says the press that opened a life is spent (`$404B` clears the strobe before
+/// the code is even compared), so the frame after a restart reads whatever the hand does
+/// **next**. [`Repress::Yes`] answers "one more offer of the same key" — that is the
+/// stimulus 【P87a】-【P112a】 pinned, and the press transcription now reproduces it event
+/// for event, which is exactly what "every pin above stayed where it was" proves — and the
+/// frame body's `_ => fire_requested` branch turns that offer into a shell. This witness
+/// answers "nothing", and the run is not a rounding difference: the first two deaths land
+/// identically (they precede the first frame the re-offer was ever spent on), then the
+/// trajectory separates and the lives get longer — **five** deaths inside the same 6,000
+/// frames where the pinned run has six, the third life alone 619 frames longer, and the
+/// wave counter 699 → 459 because the script simply has not scored enough to get through
+/// its waves.
+///
+/// Pinned because "a legal player, not a bug" is only prose until the numbers are on the
+/// table. These are measurements of this deterministic run, **not** of the Apple II — the
+/// machine-side anchor for the underlying law is 【P175a】's death-frame witness, which read
+/// the board's own latch back at `$59` after accepting the key.
+#[test]
+fn a_quiet_opening_key_moves_the_whole_run() {
+    /// Which lives end, and when, with the re-offer taken out.
+    const QUIET_DEATH_FRAMES: [u32; 5] = [1050, 2109, 3289, 4385, 5541];
+    /// What each of those lives dies owning.
+    const QUIET_DEATH_SCORES: [u16; 5] = [0, 1, 0, 0, 0];
+    /// The wave counter the shorter scoring reaches, and the busiest each entity class got.
+    const QUIET_MODE_COUNTER: u16 = 459;
+    const QUIET_MAX_LIVE: [usize; 5] = [2, 4, 5, 0, 14];
+
+    let mut game = cold_open();
+    let run = ride(&mut game, RIDE_FRAMES, 0, Repress::No);
+    let frames: Vec<u32> = run.deaths.iter().map(|death| death.frame).collect();
+    let scores: Vec<u16> = run.deaths.iter().map(|death| death.score).collect();
+    assert_eq!(
+        frames, QUIET_DEATH_FRAMES,
+        "which lives end, and when, for the quiet hand"
+    );
+    assert_eq!(
+        scores, QUIET_DEATH_SCORES,
+        "what the quiet hand dies owning"
+    );
+    assert_eq!(run.mode_counter, QUIET_MODE_COUNTER);
+    assert_eq!(run.max_live, QUIET_MAX_LIVE);
+    // ★Where the two runs separate is the claim itself: the first two deaths are shared
+    // (nothing has been re-offered yet), and the third one is where the re-offer used to
+    // buy a shell on the frame right after the second restart.
+    assert_eq!(
+        &frames[..2],
+        &PIN_DEATH_FRAMES[..2],
+        "the quiet hand is expected to agree with the pinned one until the first restart the
+         re-offer was spent on; agreeing past that would mean this run is the same run"
+    );
+    assert!(
+        frames[2] > PIN_DEATH_FRAMES[2],
+        "one shell per life is worth {} frames here, so the quiet hand should live longer,
+         not die at the same moment",
+        frames[2] - PIN_DEATH_FRAMES[2]
+    );
+    assert_eq!(
+        run.deaths.len(),
+        QUIET_DEATH_FRAMES.len(),
+        "the pinned run spends six lives in {RIDE_FRAMES} frames; this one spends {}",
+        run.deaths.len()
     );
 }
 
@@ -475,9 +573,18 @@ fn fold(mut hash: u64, bytes: &[u8]) -> u64 {
 /// Ride `frames` frames of the scripted player, starting at frame number
 /// `frame0` (only the script cares). The session answers its own key loops:
 /// a parked pass reports [`RestartOutcome::StillWaiting`] and must change
-/// nothing, then the steer key restarts the world in place.
-fn ride(game: &mut Game, frames: u32, frame0: u32) -> Ride {
-    let mut latched = STEER_KEY;
+/// nothing, then a press of the steer key restarts the world in place.
+///
+/// P177a: the keyboard reaches the session as **presses** only — [`Game::press_key`] when the
+/// script says a key, [`Game::tick_from_hand`] to run the frame, [`Game::restart_from_press`]
+/// at every key loop — where before it was a byte this function maintained by hand. The
+/// stimulus is unchanged and the unchanged pins are the evidence; see [`Repress`] for the one
+/// frame class where the old byte meant more than the code alone (the frame after a restart).
+fn ride(game: &mut Game, frames: u32, frame0: u32, repress: Repress) -> Ride {
+    // Set when a life has just been opened by a press and the hand still owes that one
+    // extra offer [`Repress::Yes`] describes. [`scripted_key`] outranks it, exactly as the
+    // old single `latched` slot let the script's key overwrite the steer byte.
+    let mut owed = false;
     let mut deaths = Vec::new();
     let mut digests = Vec::with_capacity(frames as usize);
     let mut states = Vec::with_capacity(frames as usize);
@@ -536,14 +643,10 @@ fn ride(game: &mut Game, frames: u32, frame0: u32) -> Ride {
                 parked += 1;
                 parked_frames += 1;
                 assert_eq!(
-                    game.restart_frame(
-                        RestartInput {
-                            keyboard: 0,
-                            paddle_counts: [0, 0],
-                        },
-                        PARKED_LATE,
-                        GunInput::default(),
-                    ),
+                    // The accepted key's strobe was spent by the pass that died with the
+                    // frame body's `$4173`, so a pass with nobody pressing answers from the
+                    // bare code the latch keeps: [`RestartOutcome::StillWaiting`].
+                    game.restart_from_press([0, 0], GunInput::default()),
                     RestartOutcome::StillWaiting,
                     "frame {frame}: the key loop ran a frame body it does not have"
                 );
@@ -588,19 +691,18 @@ fn ride(game: &mut Game, frames: u32, frame0: u32) -> Ride {
                 page: before_page,
             });
             parked = 0;
+            // A **new** press opens the next life: the key that died with the last one has
+            // been spent (`$404B`), so the hand has to press again — which is what
+            // 【P175a】's death-frame law says the board does, and what the old hand-typed
+            // `latched = STEER_KEY` silently did not (it left the strobe armed one more
+            // frame, i.e. a fire the loop had already paid for).
+            game.press_key(STEER_CODE);
             assert_eq!(
-                game.restart_frame(
-                    RestartInput {
-                        keyboard: STEER_KEY,
-                        paddle_counts: [0, 0],
-                    },
-                    PARKED_LATE,
-                    GunInput::default(),
-                ),
+                game.restart_from_press([0, 0], GunInput::default()),
                 RestartOutcome::Restarted,
                 "frame {frame}: the steer key was refused after a death"
             );
-            latched = STEER_KEY;
+            owed = repress == Repress::Yes;
             printout_event_frames
                 .extend((game.text().map(|text| text.displayed()) != before_text).then_some(frame));
             digests.push(game.page().page_digest());
@@ -610,16 +712,14 @@ fn ride(game: &mut Game, frames: u32, frame0: u32) -> Ride {
         }
 
         if let Some(key) = scripted_key(frame) {
-            latched = 0x80 | key;
+            game.press_key(key);
+        } else if owed {
+            game.press_key(STEER_CODE);
         }
-        game.tick(GunInput {
-            keyboard: latched,
-            paddle_count: 0,
-            paddle_buttons: [false, false],
-        });
-        // The frame body clears the strobe bit while the latch keeps the key,
-        // which is what the bus does to `$C000` when the frame reads `$C010`.
-        latched &= 0x7f;
+        owed = false;
+        // The scripted player's paddle stays parked at count 0; only the keyboard half
+        // comes from the hand, which is the whole claim of this call ([`Game::tick_from_hand`]).
+        game.tick_from_hand(0, [false, false]);
         let after = game.page().page_digest();
         write_frames += u32::from(after != before_page);
         printout_event_frames
@@ -727,7 +827,7 @@ const PIN_STALE_PRINT_FRAMES: u32 = 2_178;
 #[test]
 fn six_board_free_lives_print_the_score_they_died_with() {
     let mut game = cold_open();
-    let run = ride(&mut game, RIDE_FRAMES, 0);
+    let run = ride(&mut game, RIDE_FRAMES, 0, Repress::Yes);
 
     let frames: Vec<u32> = run.deaths.iter().map(|death| death.frame).collect();
     let scores: Vec<u16> = run.deaths.iter().map(|death| death.score).collect();
@@ -851,14 +951,14 @@ fn a_board_free_ride_replays_itself_state_after_state() {
     const PIN_PRINT_LOSS_FRAMES: usize = 0;
 
     let mut whole = cold_open();
-    let first = ride(&mut whole, REPLAY_FRAMES, 0);
+    let first = ride(&mut whole, REPLAY_FRAMES, 0, Repress::Yes);
     assert!(
         !first.deaths.is_empty(),
         "the replay would be vacuous without a death inside it"
     );
 
     let mut repeat = cold_open();
-    let second = ride(&mut repeat, REPLAY_FRAMES, 0);
+    let second = ride(&mut repeat, REPLAY_FRAMES, 0, Repress::Yes);
     assert_eq!(
         first.digests, second.digests,
         "the same script and start state did not produce the same page"
@@ -874,7 +974,7 @@ fn a_board_free_ride_replays_itself_state_after_state() {
 
     // --- hand a running session through the save-game boundary and back ---
     let mut head = cold_open();
-    let before = ride(&mut head, FORK_AT, 0);
+    let before = ride(&mut head, FORK_AT, 0, Repress::Yes);
     assert_eq!(
         before.digests,
         first.digests[..FORK_AT as usize],
@@ -903,7 +1003,7 @@ fn a_board_free_ride_replays_itself_state_after_state() {
     );
     let reseeded_text = tail.text().cloned();
 
-    let after = ride(&mut tail, REPLAY_FRAMES - FORK_AT, FORK_AT);
+    let after = ride(&mut tail, REPLAY_FRAMES - FORK_AT, FORK_AT, Repress::Yes);
     assert_eq!(
         after.digests,
         first.digests[FORK_AT as usize..],
@@ -995,7 +1095,7 @@ fn the_printout_is_authored_once_and_replaced_once_per_death() {
         game.snapshot().score.value(),
         game.snapshot().high_score.value(),
     );
-    let run = ride(&mut game, RIDE_FRAMES, 0);
+    let run = ride(&mut game, RIDE_FRAMES, 0, Repress::Yes);
     assert_eq!(
         run.pageless_frames, 0,
         "a board-free ride rode {} boundaries without a printout: the page is authored at \

@@ -339,6 +339,45 @@ impl Game {
         game
     }
 
+    /// ★【P177a】The opening a **hand** can be given: the same first frame as
+    /// [`Game::opening_after_keyloop`], built by pressing the steer **code** rather than
+    /// by naming the strobed `$C000` byte the key loop answers with.
+    ///
+    /// The point is not the sugar — it is that the opening now runs through the same door
+    /// as every later life: the press goes into the session's own [`KeyLatch`] and
+    /// [`Game::restart_from_press`] reads it back at `$4044`'s moment, so a front end is
+    /// built out of one kind of event only (a press between frames, plus the paddle
+    /// counts the calibration reads). The board-free ride in `lifecycle_tests` is the
+    /// witness that attract-play-die-restart needs nothing else: its six lives all open on
+    /// presses, the first one included.
+    ///
+    /// `steer_key` is a seven-bit code — `$D9`/`$CE`'s other half, `0x59` or `0x4E`.
+    /// Handing a strobed byte is the caller's business in the hardware's direction, not in
+    /// the hand's ([`KeyLatch::press`] masks it for exactly that reason).
+    ///
+    /// # Panics
+    ///
+    /// Exactly as [`Game::opening`] does, when `steer_key` is not a code the loop accepts:
+    /// the waiting shape is [`Game::attract`] plus [`Game::press_key`] and
+    /// [`Game::restart_from_press`].
+    pub fn opening_from_press(
+        high_score: Bcd16,
+        steer_key: u8,
+        paddle_counts: [u8; 2],
+        frame: GunInput,
+    ) -> Self {
+        let mut game = Self::attract(high_score);
+        game.press_key(steer_key);
+        assert_eq!(
+            game.restart_from_press(paddle_counts, frame),
+            RestartOutcome::Restarted,
+            "opening_from_press() needs a code the key loop accepts; with one it declines
+             the machine keeps spinning at $4044, so the caller wants Game::attract plus
+             Game::press_key and Game::restart_from_press"
+        );
+        game
+    }
+
     /// One machine frame: the domain resolves the flier windows and leg art
     /// from its own tables and art (records in, bytes out - see
     /// [`crate::flier_art`]), assembles the [`PageFrame`], and runs
