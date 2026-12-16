@@ -1078,3 +1078,21 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **遗留（维持 §16u/16y）**：低位生物贴脸钳位 golden 帧 e2e 执行——捕获设施+就绪配方已在 p29_facehug_1216/README.md（含 §16r 笔误结算 + §16u 预飞），**需用户明确启动指令后另开会话**再做；未建模 ZP 字段维持 §15u 记录。
 - **写域**：仅 ./HANDOFF-Swashbuckler.md（本段）；引擎/证据/README 零改动。
 - **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
+
+## 17. P29 低位生物贴脸钳位 golden e2e 执行——四种断言全绿结案（2026-12-16 本会话）✅
+- **接入**：接 §16z 遗留门控项（"低位生物贴脸钳位 golden 帧 e2e 执行"，§16u 预飞 + §16r 笔误结算已就绪）以新会话执行。用户指令「请继续 Swashbuckler 任务」=启动授权；本会话按 p29 README 操作书第 2-3 步开跑 comparator + 回归门。本会话**零引擎/零测试改动**，仅新增 comparator 并归档。
+- **自证**：pwd=/home/ft/wzong/workspace/retro-rewind；本地 HEAD=680a1c1（P24 既存落后，禁 pull/rebase/reset/stash/merge）；origin/main 最新 swash HANDOFF=25a1e69 §16z（P29 证据目录 10 件已在 origin）；写域=swashbuckler_js 子树 + HANDOFF-Swashbuckler.md；提交唯一路径=sab_commit.sh。
+- **P29 comparator（新建）**：`workshop/evidence/p29_facehug_1216/p29_cmp_facehug.js`（模板=p28_pose_direct_1215/p28_cmp_right3.js 同构；读 game.js + trace_p28_forge.json + golden/，喂 p29 README「JS 对拍重放状态元组」→ renderHires vs golden 逐字节，`node p29_cmp_facehug.js` exit 0）：
+  - **[1 FIXED]** renderHires(f10 LCF=0x80 pose=0x21 pos=$0E) vs golden/f0011.p1 → **0/8192** firstIdx=-1（左低位贴脸渲染路径逐像素命中，主证）
+  - **[2 IDLE-PAIR]** renderHires(f9 LCF=0x00) vs golden/f0010.p1（=idle e6f65360…）→ **0/8192**（dump 通道忠实 + 全屏背景零漂移，副证）
+  - **[3 DELTA-XMATCH]** JS f10-f9 差集（45 字节）≡ golden f0011-f0010 差集（45=45 全等，JS-only=0 / golden-only=0）⇒ 左低位 blit 恰为唯一增量；golden 增量=增 **34** / 删 **0** / 改写 **11**，与 §16u 预飞定性（34/0/11）逐项一致
+  - **[4 OLD-BUG &0x1F]** pose 0x21 被 &0x1F 拆成 sheet[0x01] → **129/8192** firstIdx=438（显著失配，证明 sheet[pose] 直查修复必需；与 P28 OLD-BUG 档 104/8192 同法互证）
+  - **[5] 诚实口径**：facehug 位 $0E < 左低位上界 $21（$0BFF-$0C08）＝应位有效 ⇒ [未钳位 pos] 在此位是 VACUOUS 空变异（去掉钳位也同结果），**不设伪证档**以免无判别力自证（脚本注释已说明）
+  - 输出结语：`PASS  P29 左低位贴脸 golden e2e：FIXED 0/8192 + IDLE 配对 0/8192 + 增量全等 + OLD-BUG 反证成立`
+- **列域口径勘正（归档，非结果冲突）**：comparator 诊断行/列用**线性 40B/行反查**之 `yOf(i)`（col=i&39、y=k*64+q*8+t），实测差集列域=[32,33,34,35,38,39]、y∈[y4,y28]；而 §16u README 的「c14-19 × y112-123」用**真实 HGR 非线性行装**的屏幕绝对坐标（行组基址=(y&7)*0x400+((y>>3)&7)*0x80+((y>>6)*0x28)）。同一 45 字节差集的两种表示——命中同一物证，不影响任何结论；FIXED 0/8192 为逐字节主证，不依赖口径。可选后续：README 该条补一行坐标口径注。
+- **SHA256SUMS**：p29_facehug_1216/ 10 件→**11 件**（追加 `p29_cmp_facehug.js` sha256=`0df1014c…5cb`），`sha256sum -c` exit 0 全 11 中。
+- **回归门（当前磁盘==origin/main 引擎，本会话实跑全绿）**：`_smoke.js` PASS **hash=a779d9c3**（==历史基线，score=64/kills=64/rounds=6）｜`_flowsim.js` PASS（15 组，含低位生物/空转帧/HUD/里程碑）｜`_fx.js` PASS｜`_tone.js` PASS（bursts=[5,2]）｜`_bot.js` PASS（bot 27 跑 0 掉命/score==kills）。零引擎改动 ⇒ 基线不变。
+- **/tmp**：本会话零自建 scratch；comparator 只读无写盘；未触碰他人运行物（/tmp/swash/、/tmp/sabwt.*、/tmp/golden_*、apple2-golden 共享进程等）。
+- **遗留（P29 门控项已闭环，从遗留清单移除）**：低位生物贴脸钳位 golden e2e ✅ **结案**。剩余：①未建模 ZP 字段（$EF 流式回显、$F9/$FB/$FC/$FD 开局常量，§15u 记录，无捕获设施阻塞）；②f7818 已退化（如需复刻需重跑 scan_wing，§15s）；③（可选）p29 README「c14-19×y112-123」与 comparator「[32..39]×[y4,y28]」坐标口径注明。
+- **写域**：= p29_facehug_1216/p29_cmp_facehug.js（新增）+ p29_facehug_1216/SHA256SUMS.txt（10→11）+ HANDOFF-Swashbuckler.md（本段）；引擎/测试/其它证据零改动。
+- **提交**：sab_commit.sh —— 清单（p29_cmp_facehug.js + SHA256SUMS.txt + 本段 HANDOFF）。
