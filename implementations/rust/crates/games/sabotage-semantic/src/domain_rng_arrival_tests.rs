@@ -900,8 +900,10 @@ fn a_firing_life_censuses_the_kill_side_sites() {
     let mut frames = 0u32;
     let mut shots = 0u32;
     let mut max_arrivals = 0usize;
-    // Stores at `$5169`/`$5171` the machine made that no ShrapnelBurst arrival dates:
-    // the five burst calls the domain still runs without a page.
+    // 【P199c】Stores at `$5169`/`$5171` the machine made that no ShrapnelBurst
+    // arrival dates. 【P199a】measured this at 106 frames carrying 2,184 draws - the
+    // five burst calls the domain ran without a page; the five are now wired, so the
+    // pair is a zero that the per-frame count assert below has to keep earning.
     let mut burst_gap_frames = 0u32;
     let mut burst_gap_stores = 0u64;
     // Draws at sites the quiet-life census never listed (the score XOR and anything
@@ -909,7 +911,7 @@ fn a_firing_life_censuses_the_kill_side_sites() {
     let mut new_site_frames = 0u32;
     let mut new_site_draws = 0u64;
     let mut score_arrivals = 0u64;
-    let mut burst_stamps = 0u64;
+    let mut burst_matched = 0u64;
     let mut muzzle_matched = 0u64;
     let mut score_matched = 0u64;
     loop {
@@ -1070,20 +1072,62 @@ fn a_firing_life_censuses_the_kill_side_sites() {
             );
         }
         score_matched += score_stamps.len() as u64;
-        let burst_draws = draws
+        // 【P199c】the burst chains, placed store for store. The machine's `$5169`
+        // (low byte) and `$5171` (high byte) stores in bus order pair one-for-one
+        // with the session's ShrapnelBurst arrivals, whichever of the six `add_shrapnel`
+        // calls made them - so the check covers the gun-explode chain 【P198a】 dated
+        // *and* the five calls it left unplaced: a shell's para/bomb/flier tails, a
+        // shrapnel tail's own burst, a para landing or pair-mark, and a bomb's own
+        // death tail. Undated draws, if any remained, count as a named gap.
+        let burst_draws: Vec<_> = draws
             .iter()
             .filter(|d| d.pc == BURST_RNG_LO_SITE || d.pc == BURST_RNG_HI_SITE)
-            .count();
-        let burst_stamps_frame = arrivals
+            .collect();
+        let burst_stamps: Vec<_> = arrivals
             .arrivals()
             .iter()
             .filter(|a| a.writer == RngWriter::ShrapnelBurst)
-            .count();
-        if burst_draws > burst_stamps_frame {
+            .collect();
+        if burst_draws.len() > burst_stamps.len() {
             burst_gap_frames += 1;
-            burst_gap_stores += (burst_draws - burst_stamps_frame) as u64;
+            burst_gap_stores += (burst_draws.len() - burst_stamps.len()) as u64;
         }
-        burst_stamps += burst_stamps_frame as u64;
+        assert_eq!(
+            burst_stamps.len(),
+            burst_draws.len(),
+            "frame {frames}: the machine stored the burst's RNG word {} times while the \
+             session stamped {}",
+            burst_draws.len(),
+            burst_stamps.len()
+        );
+        for (arrival, draw) in burst_stamps.iter().zip(burst_draws.iter()) {
+            let low = draw.pc == BURST_RNG_LO_SITE;
+            assert_eq!(
+                draw.addr,
+                if low { RNG_WORD_LO } else { RNG_WORD_HI },
+                "frame {frames}: a burst store at ${:#06X} wrote ${:#06X}",
+                draw.pc,
+                draw.addr
+            );
+            assert_eq!(
+                arrival.stores_before, draw.page_before,
+                "frame {frames}: a burst store sits at {} page stores on the session's \
+                 side and {} on the machine's",
+                arrival.stores_before, draw.page_before
+            );
+            let stored = if low {
+                arrival.rng_after as u8
+            } else {
+                (arrival.rng_after >> 8) as u8
+            };
+            assert_eq!(
+                stored, draw.val,
+                "frame {frames}: the session's burst left {stored:#04X} where the machine \
+                 stored {:#04X}",
+                draw.val
+            );
+        }
+        burst_matched += burst_stamps.len() as u64;
         let quiet_sites = [
             PARA_ROTATE_SITE,
             PARA_GATE_SITE,
@@ -1172,20 +1216,29 @@ fn a_firing_life_censuses_the_kill_side_sites() {
     );
     assert_eq!(new_site_frames, 1_246, "the fresh-site frames moved");
     assert_eq!(new_site_draws, 3_680, "the fresh-site draws moved");
+    // 【P199c】Every burst store the ride's machine made is now dated and matched:
+    // 1,107 low and 1,107 high, which is the census above's own count for those two
+    // sites, so the placed chain and the bus agree without a remainder.
+    assert_eq!(
+        burst_matched, 2_214,
+        "not every burst store was placed-and-matched"
+    );
     // The kill tails' three sibling sites store in equal measure - one draw each per
     // tail event - which is what makes them a triple worth naming together.
     assert_eq!(sites[&0x5E3B], 1_195, "the $5E3B site's count moved");
     assert_eq!(sites[&0x5E4D], 1_195, "the $5E4D site's count moved");
     assert_eq!(sites[&0x5E58], 1_195, "the $5E58 site's count moved");
-    // The burst calls the domain runs without a page: undated draws, named, not
-    // folded into the placed total. The 30 dated stores are the gun-explode chain
-    // 【P198a】 placed (the death frame itself is not compared, matching the quiet
-    // witnesses' boundary).
+    // The gap 【P199a】 named is closed: no frame carries a burst store the session
+    // failed to date. A ride that reaches a burst call the domain still cannot date
+    // would move this pair off zero, which is why the pair stays pinned rather than
+    // being deleted along with the counting code.
     assert_eq!(
         (burst_gap_frames, burst_gap_stores),
-        (106, 2_184),
-        "the unplaced burst calls' gap changed shape"
+        (BURST_GAP_FRAMES, BURST_GAP_STORES),
+        "an unplaced burst call came back on the firing ride"
     );
-    assert_eq!(burst_stamps, 30, "the placed burst chain moved");
-    assert_eq!(max_arrivals, 44, "the busiest frame's window load moved");
+    // 【P199c】the frame that carries a bomb's or a tail's burst next to its own slot
+    // steps loads the window harder than the quiet life's death frame did: 78, which
+    // is why `RNG_ARRIVAL_CAPACITY` grew from 64 to 128.
+    assert_eq!(max_arrivals, 78, "the busiest frame's window load moved");
 }

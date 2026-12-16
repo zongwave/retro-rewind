@@ -370,6 +370,9 @@ fn diff_detonation_case(
             exploding_gun_counter: &mut exp_timer,
         },
         video_contact,
+        // 【P199c】No page on this side: a board diff has no write axis, which is
+        // exactly the case the chain stays unplaced for.
+        None,
     );
 
     let mut m = SemanticMachine::new();

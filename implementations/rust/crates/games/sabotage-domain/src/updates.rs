@@ -321,10 +321,14 @@ pub fn bomb_detonation_step(
     bombs: &mut [Bomb; BOMB_SLOTS],
     world: &mut BombDetonationWorld<'_>,
     video_contact: [bool; BOMB_SLOTS],
+    mut page: Option<&mut Screen>,
 ) {
     for (slot, bomb) in bombs.iter_mut().enumerate() {
         let gate = bomb.status;
-        detonate_bomb_slot(bomb, world, video_contact[slot], gate);
+        // 【P199c】`Option`, not `&mut`: each slot's burst dates its own chain and
+        // hands the page back, so a caller with a page passes one down and a
+        // pageless caller (the motion-only tick) still gets the honest gap.
+        detonate_bomb_slot(bomb, world, video_contact[slot], gate, page.as_deref_mut());
     }
 }
 
@@ -336,6 +340,7 @@ fn detonate_bomb_slot(
     world: &mut BombDetonationWorld<'_>,
     video_contact: bool,
     gate: u8,
+    page: Option<&mut Screen>,
 ) {
     // `$69FF` keeps an inactive record out of the tail, and the
     // `$6A61 CMP #$9B` + BCC never reads the flag below the floor.
@@ -362,9 +367,13 @@ fn detonate_bomb_slot(
     let result = add_shrapnel(world.shrapnel, *world.rng, *world.shrapnel_cursor, &spawn);
     *world.rng = result.rng;
     *world.shrapnel_cursor = result.last_slot;
-    // 【P198a】The call's `result.steps` is deliberately left unplaced: this caller
-    // holds no page, so its draws stay a named bus-side gap the ride witness pins,
-    // rather than a position this routine cannot witness.
+    // 【P199c】【P198a】left this chain unplaced because the routine had no page in
+    // hand. The caller now threads one down, so the burst dates itself at the
+    // machine's moment - after the record retires, before the gun-destroy timer
+    // arms - and a caller that still has no page leaves the named gap.
+    if let Some(page) = page {
+        page.note_rng_steps(result.steps);
+    }
     // `$6A77-$6A79`: arm the gun-destroy timer.
     *world.exploding_gun_counter = 0xff;
 }
@@ -420,7 +429,7 @@ fn bomb_image(frame: u8) -> &'static [u8; 8] {
 /// ```text
 /// let flags = bomb_sprite_passes(&mut page, &bombs);   // $69E3-$6A11
 /// update_bombs(&mut bombs);                            // $6A17-$6A5E
-/// bomb_detonation_step(&mut bombs, &mut world, flags); // $6A61-$6A7C
+/// bomb_detonation_step(&mut bombs, &mut world, flags, page); // $6A61-$6A7C
 /// ```
 ///
 /// The order is the machine's, not a style choice: the passes read the pre-motion
@@ -548,8 +557,10 @@ pub fn bomb_frame_with_screen(
     let video_contact = bomb_sprite_passes(page, bombs);
     // `$6A17-$6A5E`.
     let frame = update_bombs(bombs);
-    // `$6A61-$6A7C`, with the flags this frame's draw produced.
-    bomb_detonation_step(bombs, world, video_contact);
+    // `$6A61-$6A7C`, with the flags this frame's draw produced. The page goes down
+    // with them: a detonation inside this frame runs its burst through the same
+    // page whose passes just ran, so the chain lands after those stores.
+    bomb_detonation_step(bombs, world, video_contact, Some(page));
     BombScreenFrame {
         active_count: frame.active_count,
         video_contact,
@@ -976,10 +987,13 @@ fn bomb_shot_tail(page: &mut Screen, bomb: &Bomb, world: &mut BombFrameWorld<'_>
     let result = add_shrapnel(world.shrapnel, *world.rng, *world.shrapnel_cursor, &spawn);
     *world.rng = result.rng;
     *world.shrapnel_cursor = result.last_slot;
-    // 【P198a】The call's `result.steps` stays unplaced even though this caller holds
-    // `page`: no ridden life buys this call yet (a quiet player never shoots a bomb
-    // down), so its position on the axis would be a date with no machine witness. The
-    // gap stays named until a ride that kills a bomb can check it.
+    // 【P199c】The chain is dated here - after the sound byte's position and
+    // **ahead** of the `+$19` `increase_score_with_screen` below, which is `$6B20`'s
+    // own order (`JSR $510E` then `lda #$19` / `jsr $5BB8`). Named honestly: the
+    // firing ride's own tooth sweep never buys this call - its player shoots no bomb
+    // down in 5,128 frames, so commenting this line out leaves that witness green.
+    // The placement is the routine's order, not a claim a board has checked yet.
+    page.note_rng_steps(result.steps);
     *world.sound = ShellTailKind::Bomb.sound();
     increase_score_with_screen(
         page,
@@ -1091,7 +1105,15 @@ pub fn bomb_frame_with_screen_and_scan(
             shrapnel_cursor: &mut *world.shrapnel_cursor,
             exploding_gun_counter: &mut *world.exploding_gun_counter,
         };
-        detonate_bomb_slot(&mut bombs[slot], &mut detonation, contact, gate);
+        // 【P199c】`&mut *page` reborrow, not a move: the next slot's two passes
+        // still need the page after this slot's burst dated itself.
+        detonate_bomb_slot(
+            &mut bombs[slot],
+            &mut detonation,
+            contact,
+            gate,
+            Some(&mut *page),
+        );
     }
     frame
 }
@@ -1409,7 +1431,7 @@ fn update_paras_inner(
                         world.ground[column] = dug;
                         collateral = Some(para_collateral_spray_row(ground_height));
                         increase_para_score_with_page(&mut page, world);
-                        spawn_para_shrapnel(world, para, 0);
+                        spawn_para_shrapnel(&mut page, world, para, 0);
                     }
                     // $4B4E-$4B57: effect 7, at the machine's moment — after
                     // the collateral burst ($4B4B), before its own burst
@@ -1419,7 +1441,7 @@ fn update_paras_inner(
                     *world.sound = [7, 0];
                     // $4B4E NoCollateral (also the collateral fall-through):
                     // one more burst, then the second score add.
-                    spawn_para_shrapnel(world, para, 0);
+                    spawn_para_shrapnel(&mut page, world, para, 0);
                     increase_para_score_with_page(&mut page, world);
                     // $4B66-$4B68: the free-fall landing stores `$00` into the draw
                     // latch, so the draw leg takes the `$4BB1` delay branch — no
@@ -1489,7 +1511,7 @@ fn update_paras_inner(
             // explode_para with type 1 ($4D22) at the candidate's current
             // record values — no score.
             cand.status = 0xff;
-            spawn_para_shrapnel(world, cand, 1);
+            spawn_para_shrapnel(&mut page, world, cand, 1);
         }
     }
 }
@@ -1648,7 +1670,12 @@ pub fn reduce_score_with_screen(page: &mut Screen, score: &mut Bcd16, delta: Bcd
 /// `$4D36` explode_para: a shrapnel burst of type `kind` at the para's own
 /// position with zero velocity biases. The landing path passes 0
 /// (`$4B49`/`$4B55`); the `check_fall_hit` mark passes 1 (`$4D22`).
-fn spawn_para_shrapnel(world: &mut ParaWorld, para: &Para, kind: u8) {
+fn spawn_para_shrapnel(
+    page: &mut Option<&mut Screen>,
+    world: &mut ParaWorld,
+    para: &Para,
+    kind: u8,
+) {
     let spawn = ShrapnelSpawn {
         kind,
         row: para.y,
@@ -1658,9 +1685,13 @@ fn spawn_para_shrapnel(world: &mut ParaWorld, para: &Para, kind: u8) {
     let result = add_shrapnel(world.shrapnel, *world.rng, *world.shrapnel_cursor, &spawn);
     *world.rng = result.rng;
     *world.shrapnel_cursor = result.last_slot;
-    // 【P198a】The call's `result.steps` is deliberately left unplaced: this caller
-    // holds no page, so its draws stay a named bus-side gap the ride witness pins,
-    // rather than a position this routine cannot witness.
+    // 【P199c】The chain goes on the axis through the same `Option` the score add
+    // beside it uses ([`increase_para_score_with_page`]): the landing leg runs with
+    // the page for both of its routines or for neither, and the pair keeps the
+    // machine's order (`$4B4B` burst, `$4B5A` burst, score adds between them).
+    if let Some(page) = page.as_mut() {
+        page.note_rng_steps(result.steps);
+    }
 }
 
 /// `$60B8`: the per-gun-angle shell velocity table, 53 entries of four
@@ -2266,8 +2297,9 @@ impl<'a> ShellTails<'a> {
     /// `$510E`: one hit tail's burst, run at the machine's moment with the
     /// machine's own parameter record. Counts the scheduled fragment steps
     /// from the **entry** RNG (the schedule is read before the call burns it)
-    /// and tallies the slots the call claimed.
-    fn burst(&mut self, spawn: &ShrapnelSpawn) {
+    /// and tallies the slots the call claimed. 【P199c】returns the call's own RNG
+    /// chain so the caller can date it on the frame's write axis.
+    fn burst(&mut self, spawn: &ShrapnelSpawn) -> RngSteps {
         let before = *self.shrapnel;
         let rng_entry = *self.rng;
         self.report.frag_attempts +=
@@ -2275,9 +2307,9 @@ impl<'a> ShellTails<'a> {
         let result = add_shrapnel(self.shrapnel, *self.rng, *self.shrapnel_cursor, spawn);
         *self.rng = result.rng;
         *self.shrapnel_cursor = result.last_slot;
-        // 【P198a】The call's `result.steps` is deliberately left unplaced: this caller
-        // holds no page, so its draws stay a named bus-side gap the ride witness pins,
-        // rather than a position this routine cannot witness.
+        // 【P199c】The chain leaves with the return value: these tails never hold the
+        // page, but their caller runs inside [`shell_frame`] next to a
+        // [`FrameFeed`], which dates it at the machine's moment.
         self.report.hit_tails += 1;
         for (slot, (was, now)) in before.iter().zip(self.shrapnel.iter()).enumerate() {
             if shrapnel_spawn_fields_match(was, now) {
@@ -2289,6 +2321,7 @@ impl<'a> ShellTails<'a> {
                 self.report.frags_overwritten += 1;
             }
         }
+        result.steps
     }
 
     /// `$6CD5`/`$6CD6` plus the per-family counters and the event record, run
@@ -2416,6 +2449,18 @@ impl FrameFeed<'_> {
             shell_pixel_pass(page, x_hi, y_hi);
         }
     }
+
+    /// 【P199c】Date one hit tail's own RNG chain on the frame's write axis; a no-op
+    /// while the page is outside, which is the honest gap rather than a position of
+    /// zero - the same rule [`ShrapnelFrameFeed::note_rng_step`] states for the
+    /// shrapnel side. Called at the `JSR $510E` moment, so the burst's stores sit
+    /// where the machine put them: after the probe paints that stepped on, before
+    /// the sound byte and the score add the same tail writes.
+    fn note_rng_steps(&mut self, steps: RngSteps) {
+        if let Self::Page(page) = self {
+            page.note_rng_steps(steps);
+        }
+    }
 }
 
 /// `$5EAC-$5FCE`: the eight-slot shell frame — motion, the two boundary
@@ -2511,13 +2556,16 @@ fn shell_frame(
                     t.sound.copy_from_slice(&kind.sound());
                     // ... $6089: the burst at the para's drawn position
                     // (x / old_y) with the $02 y-velocity bias ...
-                    t.burst(&ShrapnelSpawn {
+                    let steps = t.burst(&ShrapnelSpawn {
                         kind: kind.frag_kind(),
                         row: para.old_y,
                         col_hi: para.x,
                         y_velocity_bias_raw: 0x02,
                         ..ShrapnelSpawn::default()
                     });
+                    // 【P199c】`$6089` - the burst's own stores, dated before the
+                    // status write and the score add that follow it.
+                    feed.note_rng_steps(steps);
                 }
                 // $6096/$609D: status after the burst, written
                 // unconditionally (the shrapnel-side para leg's $5517
@@ -2547,13 +2595,16 @@ fn shell_frame(
                         // sound write, and it reads the bomb's **live**
                         // x_lo/x_hi/y — while the hit test above used
                         // old_x_hi/old_y. Two coordinate sources, one frame.
-                        t.burst(&ShrapnelSpawn {
+                        let steps = t.burst(&ShrapnelSpawn {
                             kind: ShellTailKind::Bomb.frag_kind(),
                             row: bomb.y,
                             col_hi: bomb.x_hi,
                             col_lo: bomb.x_lo.wrapping_add(3),
                             ..ShrapnelSpawn::default()
                         });
+                        // 【P199c】`$6B2F` inside BombShotFx: burst first, sound and
+                        // the `+$19` after - so the chain lands ahead of both.
+                        feed.note_rng_steps(steps);
                         // $6B22/$6B29, then the $6B2C tail call into
                         // IncreaseScore(#$19) inside the same routine — a
                         // BCD add, so nineteen points.
@@ -2575,7 +2626,7 @@ fn shell_frame(
                         // $690F: geometry from the old_* mirror, with the
                         // velocity bytes used raw as the bias bytes ($510E
                         // does the x8 itself).
-                        t.burst(&ShrapnelSpawn {
+                        let steps = t.burst(&ShrapnelSpawn {
                             kind: ShellTailKind::Flier.frag_kind(),
                             row: flier.old_y,
                             col_hi: flier.old_x_column,
@@ -2583,6 +2634,8 @@ fn shell_frame(
                             x_velocity_bias_raw: flier.x_velocity,
                             y_velocity_bias_raw: flier.y_velocity,
                         });
+                        // 【P199c】`$690F`: burst before `$691E`'s score.
+                        feed.note_rng_steps(steps);
                         // $6914/$691B, then $691E IncreaseScore(+5).
                         t.sound.copy_from_slice(&ShellTailKind::Flier.sound());
                         tail_score(&mut feed, t, ShellTailKind::Flier);
@@ -4159,7 +4212,7 @@ impl<'a> ShrapnelTails<'a> {
         rng: &mut u16,
         hitting: usize,
         spawn: &ShrapnelSpawn,
-    ) {
+    ) -> RngSteps {
         let before = *slots;
         // The schedule is read from the entry RNG, before the call burns it.
         let rng_entry = *rng;
@@ -4168,9 +4221,8 @@ impl<'a> ShrapnelTails<'a> {
         let result = add_shrapnel(slots, *rng, *self.shrapnel_cursor, spawn);
         *rng = result.rng;
         *self.shrapnel_cursor = result.last_slot;
-        // 【P198a】The call's `result.steps` is deliberately left unplaced: this caller
-        // holds no page, so its draws stay a named bus-side gap the ride witness pins,
-        // rather than a position this routine cannot witness.
+        // 【P199c】Like [`ShellTails::burst`], the chain leaves with the return value
+        // and the caller dates it through the feed it already holds.
         self.report.hit_tails += 1;
         for (slot, (was, now)) in before.iter().zip(slots.iter()).enumerate() {
             if shrapnel_spawn_fields_match(was, now) {
@@ -4186,6 +4238,7 @@ impl<'a> ShrapnelTails<'a> {
                 std::cmp::Ordering::Greater => self.report.frags_ahead += 1,
             }
         }
+        result.steps
     }
 }
 
@@ -4237,6 +4290,15 @@ impl ShrapnelFrameFeed<'_> {
     fn note_rng_step(&mut self, slot: usize, rng_after: u16) {
         if let Self::Page(page) = self {
             page.note_rng_draw(RngWriter::ShrapnelSlot, slot as u8, rng_after);
+        }
+    }
+
+    /// 【P199c】Place a hit tail's whole burst chain, in the order `$510E` made its
+    /// stores, on the frame's write axis - the chain form of [`Self::note_rng_step`],
+    /// with the same no-page rule.
+    fn note_rng_steps(&mut self, steps: RngSteps) {
+        if let Self::Page(page) = self {
+            page.note_rng_steps(steps);
         }
     }
 
@@ -4349,7 +4411,7 @@ fn shrapnel_frame(
                             // position (old_y / x), col_lo 0, x bias 0,
                             // y bias 1 — and no score.
                             let para = paras[slot as usize];
-                            tails.burst(
+                            let steps = tails.burst(
                                 slots,
                                 rng,
                                 index,
@@ -4361,6 +4423,13 @@ fn shrapnel_frame(
                                     ..ShrapnelSpawn::default()
                                 },
                             );
+                            // 【P199c】`$5527-$553B`: the burst is the chute-pop's
+                            // only RNG spend, and it precedes the next slot's legs.
+                            // Named honestly: no fragment pops a chute on the firing
+                            // ride, so this line has no ridden witness yet (the tooth
+                            // sweep finds it green when removed) - unlike its body-shot
+                            // and flier siblings below, both of which the ride buys.
+                            feed.note_rng_steps(steps);
                         }
                     }
                     // `$5514-$5527`: a body-row hit kills the record — and
@@ -4373,7 +4442,7 @@ fn shrapnel_frame(
                         if let Some(tails) = tails.as_mut() {
                             feed.score(rng, tails.score, 2);
                             let para = paras[slot as usize];
-                            tails.burst(
+                            let steps = tails.burst(
                                 slots,
                                 rng,
                                 index,
@@ -4385,6 +4454,10 @@ fn shrapnel_frame(
                                     ..ShrapnelSpawn::default()
                                 },
                             );
+                            // 【P199c】The body-shot's burst follows the `feed.score`
+                            // above it, which is the machine's order at
+                            // `$551F`/`$5527` - so the chain is dated after that XOR.
+                            feed.note_rng_steps(steps);
                         }
                     }
                 }
@@ -4400,7 +4473,7 @@ fn shrapnel_frame(
                     // x bias and 0 as the y bias; `$562B-$562F` then scores 5
                     // — the opposite order to the para leg, and observable
                     // through the RNG.
-                    tails.burst(
+                    let steps = tails.burst(
                         slots,
                         rng,
                         index,
@@ -4413,6 +4486,9 @@ fn shrapnel_frame(
                             ..ShrapnelSpawn::default()
                         },
                     );
+                    // 【P199c】`$5612-$5628` before `$562B`'s five points: the
+                    // opposite order to the para leg, and now visible as such.
+                    feed.note_rng_steps(steps);
                     feed.score(rng, tails.score, 5);
                 }
             }
@@ -6234,7 +6310,7 @@ mod bomb_detonation_tests {
         let mut bombs = [Bomb::default(); BOMB_SLOTS];
         bombs[0] = bomb(1, 0xac, 25, 4, 7);
         let mut world = DetonationWorld::new();
-        bomb_detonation_step(&mut bombs, &mut world.world(), [false; BOMB_SLOTS]);
+        bomb_detonation_step(&mut bombs, &mut world.world(), [false; BOMB_SLOTS], None);
         // `$6A6D`: the record retires; the mirrors and the post-motion
         // position keep the values the motion slice left.
         assert_eq!(
@@ -6269,7 +6345,7 @@ mod bomb_detonation_tests {
         let mut bombs = [Bomb::default(); BOMB_SLOTS];
         bombs[0] = bomb(1, 0xab, 25, 4, 7);
         let mut world = DetonationWorld::new();
-        bomb_detonation_step(&mut bombs, &mut world.world(), [false; BOMB_SLOTS]);
+        bomb_detonation_step(&mut bombs, &mut world.world(), [false; BOMB_SLOTS], None);
         assert_eq!(bombs[0], bomb(1, 0xab, 25, 4, 7));
         assert_eq!(world.gun_timer, 0);
         assert_eq!(world.rng, 0x1234);
@@ -6289,7 +6365,7 @@ mod bomb_detonation_tests {
             let mut bombs = [Bomb::default(); BOMB_SLOTS];
             bombs[0] = bomb(1, y, 25, 4, 7);
             let mut world = DetonationWorld::new();
-            bomb_detonation_step(&mut bombs, &mut world.world(), [false; BOMB_SLOTS]);
+            bomb_detonation_step(&mut bombs, &mut world.world(), [false; BOMB_SLOTS], None);
             assert_eq!(bombs[0].status, 1, "y={y:#04x}");
             assert_eq!(world.gun_timer, 0, "y={y:#04x}");
         }
@@ -6303,7 +6379,7 @@ mod bomb_detonation_tests {
             let mut bombs = [Bomb::default(); BOMB_SLOTS];
             bombs[0] = bomb(1, y, 25, 4, 7);
             let mut world = DetonationWorld::new();
-            bomb_detonation_step(&mut bombs, &mut world.world(), [true, false]);
+            bomb_detonation_step(&mut bombs, &mut world.world(), [true, false], None);
             assert_eq!(bombs[0].status, 0, "y={y:#04x}");
             assert_eq!(world.gun_timer, 0xff, "y={y:#04x}");
             let mut board = [Shrapnel::default(); SHRAPNEL_SLOTS];
@@ -6323,14 +6399,14 @@ mod bomb_detonation_tests {
         let mut bombs = [Bomb::default(); BOMB_SLOTS];
         bombs[0] = bomb(1, 0x9a, 25, 4, 7);
         let mut world = DetonationWorld::new();
-        bomb_detonation_step(&mut bombs, &mut world.world(), [true, false]);
+        bomb_detonation_step(&mut bombs, &mut world.world(), [true, false], None);
         assert_eq!(bombs[0].status, 1);
         assert_eq!(world.gun_timer, 0);
 
         let mut bombs = [Bomb::default(); BOMB_SLOTS];
         bombs[0] = bomb(1, 0x9b, 25, 4, 7);
         let mut world = DetonationWorld::new();
-        bomb_detonation_step(&mut bombs, &mut world.world(), [true, false]);
+        bomb_detonation_step(&mut bombs, &mut world.world(), [true, false], None);
         assert_eq!(bombs[0].status, 0);
         assert_eq!(world.gun_timer, 0xff);
     }
@@ -6341,7 +6417,7 @@ mod bomb_detonation_tests {
         // 0's record stays active and only slot 1 bursts.
         let mut bombs = [bomb(1, 0xa0, 25, 4, 7), bomb(1, 0xa0, 30, 8, 3)];
         let mut world = DetonationWorld::new();
-        bomb_detonation_step(&mut bombs, &mut world.world(), [false, true]);
+        bomb_detonation_step(&mut bombs, &mut world.world(), [false, true], None);
         assert_eq!(bombs[0].status, 1);
         assert_eq!(bombs[1].status, 0);
         assert_eq!(world.gun_timer, 0xff);
@@ -6362,7 +6438,7 @@ mod bomb_detonation_tests {
         bombs[0] = bomb(0, 0xff, 25, 4, 7);
         let mut world = DetonationWorld::new();
         // Even with the flag set: the status gate runs first.
-        bomb_detonation_step(&mut bombs, &mut world.world(), [true, false]);
+        bomb_detonation_step(&mut bombs, &mut world.world(), [true, false], None);
         assert_eq!(bombs[0], bomb(0, 0xff, 25, 4, 7));
         assert_eq!(world.gun_timer, 0);
         assert_eq!(world.rng, 0x1234);
@@ -6377,7 +6453,7 @@ mod bomb_detonation_tests {
         let mut world = DetonationWorld::new();
         // Below the contact floor the flag is never read, so `[true, _]`
         // cannot resurrect it either.
-        bomb_detonation_step(&mut bombs, &mut world.world(), [true, false]);
+        bomb_detonation_step(&mut bombs, &mut world.world(), [true, false], None);
         assert_eq!(bombs[0].status, 1);
         assert_eq!(world.gun_timer, 0);
     }
@@ -6386,7 +6462,7 @@ mod bomb_detonation_tests {
     fn both_bombs_detonate_in_slot_order() {
         let mut bombs = [bomb(1, 0xac, 10, 2, 0), bomb(0xff, 0xad, 30, 5, 3)];
         let mut world = DetonationWorld::new();
-        bomb_detonation_step(&mut bombs, &mut world.world(), [false; BOMB_SLOTS]);
+        bomb_detonation_step(&mut bombs, &mut world.world(), [false; BOMB_SLOTS], None);
         assert_eq!(bombs[0].status, 0);
         assert_eq!(bombs[1].status, 0);
         assert_eq!(world.gun_timer, 0xff);

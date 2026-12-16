@@ -758,6 +758,10 @@ fn frame_body(
                     exploding_gun_counter: &mut snapshot.exploding_gun_counter,
                 },
                 [false; BOMB_SLOTS],
+                // 【P199c】The motion-only tick has no page and therefore no axis to
+                // date a burst on; the chain stays the named gap rather than taking
+                // a position of zero.
+                None,
             );
             BombScreenFrame {
                 active_count: frame.active_count,

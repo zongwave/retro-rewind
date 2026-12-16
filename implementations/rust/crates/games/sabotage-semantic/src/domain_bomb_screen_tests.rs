@@ -330,7 +330,9 @@ fn domain_frame(
 ) -> [bool; BOMB_SLOTS] {
     let flags = bomb_sprite_passes(page, bombs);
     update_bombs(bombs);
-    bomb_detonation_step(bombs, world, flags);
+    // 【P199c】The page goes down to the tail as the frame's own: a detonation here
+    // dates its burst chain on the same axis the two sprite passes just wrote.
+    bomb_detonation_step(bombs, world, flags, Some(&mut *page));
     flags
 }
 

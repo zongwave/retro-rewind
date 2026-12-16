@@ -2028,7 +2028,16 @@ impl RngArrival {
 /// above minus the drop rotation the same frame can also carry. Sixty-four leaves
 /// that worst case named here rather than one store away from an overflow the
 /// unconditional assert in [`Screen::note_rng_steps`] would then catch.
-pub const RNG_ARRIVAL_CAPACITY: usize = 64;
+///
+/// 【P199c】raised it to a hundred twenty-eight once the five remaining
+/// `add_shrapnel` calls started dating their own chains: a shell's kill tail bursts
+/// in the same frame that carries its own slot steps, and a frame that shoots a bomb
+/// down bursts twice over (the tail's `+$19` burst and the detonation's). The firing
+/// ride - `sabotage-semantic`'s `a_firing_life_censuses_the_kill_side_sites`, 5,128
+/// frames under the volley law - measures its busiest frame at **78** arrivals and
+/// pins that number, so a frame reaching 128 has grown a write axis this ledger has
+/// not read, which is what the overflow assert is for.
+pub const RNG_ARRIVAL_CAPACITY: usize = 128;
 
 /// A fixed window over one frame's [`RngArrival`]s, in the order the steps ran.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
