@@ -410,15 +410,40 @@
 //!   `GunInput` is the same seam as the opening, on a non-parked ride.
 //! * **`restart_after_death` needed no rule change**: 734 boundaries, `diff_fields` empty on
 //!   all of them and the death frame carries only the standing `restart_pending` difference.
+//!
+//! ## 【P183a】every door in this file is a hand's door: no `RestartInput`, no byte-shaped tick
+//!
+//! This module grew the paddle rules, and it was also the last corpus that still **named the
+//! `$C000` byte to start a life**: 12 openings went through [`Game::opening_after_keyloop`],
+//! 5 seeded openings through this file's byte-gate helper, 2 restarts through
+//! [`Game::restart_after_death`] carrying a `RestartInput`, and 14 frames through a record whose
+//! keyboard half only ever carried `0`. All 33 now come through the doors the rest of the
+//! workspace uses — [`Game::opening_from_press_by_hand`], `opening_from_press_seeded`,
+//! [`Game::press_key`] + [`Game::restart_from_press_by_hand`] — and every frame after them is
+//! `Game::tick(count, buttons)`. What that buys is not tidiness: the keyboard half those frame
+//! bodies see is now the session's **own spent latch** (the bare steer code, `$59`) instead of a
+//! `0` a harness typed, so 33 more openings are tested on the same door the board-free rides run
+//! on — and `GunInput::keyboard` has no reader left anywhere in this file. The corpus did not
+//! move: 560 passed / 38 ignored, and every number quoted above it with it, which is what makes
+//! this a transcription rather than a re-tune.
+//!
+//! ★Two mutations say the new doors carry the old doors' weight: `band.third` → `band.third + $40`
+//! in [`the_opening_frame_holds_with_a_moved_paddle`]'s domain-authored opening answers with five
+//! fields off (`desired_gun_angle` 44 against the board's 4, `paddle_num` 1 against 0, and three
+//! more), and deleting the one `press_key` from
+//! [`the_reload_tail_re_calibrates_the_paddle_and_wipes_the_gun`]'s restart answers
+//! `StillWaiting` to a press the board takes. ★What this does **not** close: a ride still builds
+//! one `GunInput` *record* per frame to tell board and domain the same count (that record's
+//! keyboard half is `quiet_input()`'s `0`), and the field itself stays for `turret_input_step` to
+//! read — P183a removed readers, not the field.
 
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::{booted_machine, booted_machine_seeded, RNG_STEP};
-use crate::domain_tick_frame_tests::tick_on_record;
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    read_paddle_count_in_window, read_paddle_value, Bcd16, DomainSnapshot, Game, RestartInput,
-    RestartOutcome, BOMB_CONTACT_FLOOR, BOMB_SLOTS,
+    read_paddle_count_in_window, read_paddle_value, Bcd16, DomainSnapshot, Game, RestartOutcome,
+    BOMB_CONTACT_FLOOR, BOMB_SLOTS,
 };
 
 /// The steer key the key loop accepts: `$D9` ("Y").
@@ -602,13 +627,12 @@ fn the_paddle_behind_the_restart_latch() {
         );
 
         // ---- the same opening, authored by the domain with the board's own counts --
-        let game = Game::opening_after_keyloop(
+        let game = Game::opening_from_press_by_hand(
             Bcd16::ZERO,
-            RestartInput {
-                keyboard: STEER_KEY,
-                paddle_counts: band.counts,
-            },
-            quiet_input(),
+            STEER_CODE,
+            band.counts,
+            0,
+            [false, false],
         );
         let board: DomainSnapshot = m.domain_snapshot();
         assert_eq!(
@@ -802,16 +826,12 @@ fn the_opening_frame_holds_with_a_moved_paddle() {
         );
 
         // ---- the same frame, authored by the domain with the board's own counts ----
-        let game = Game::opening_after_keyloop(
+        let game = Game::opening_from_press_by_hand(
             Bcd16::ZERO,
-            RestartInput {
-                keyboard: STEER_KEY,
-                paddle_counts: band.counts,
-            },
-            sabotage_domain::GunInput {
-                paddle_count: band.third,
-                ..quiet_input()
-            },
+            STEER_CODE,
+            band.counts,
+            band.third,
+            [false, false],
         );
         let diffs = diff_fields(game.snapshot(), &board);
         assert!(
@@ -827,16 +847,12 @@ fn the_opening_frame_holds_with_a_moved_paddle() {
         );
 
         // ---- does the number this frame was handed actually enter the model? --------
-        let perturbed = Game::opening_after_keyloop(
+        let perturbed = Game::opening_from_press_by_hand(
             Bcd16::ZERO,
-            RestartInput {
-                keyboard: STEER_KEY,
-                paddle_counts: band.counts,
-            },
-            sabotage_domain::GunInput {
-                paddle_count: band.third.wrapping_add(0x40),
-                ..quiet_input()
-            },
+            STEER_CODE,
+            band.counts,
+            band.third.wrapping_add(0x40),
+            [false, false],
         );
         assert_ne!(
             perturbed.snapshot().paddle_prev[1],
@@ -1016,16 +1032,12 @@ fn the_gun_chases_a_paddle_that_moves_between_frames() {
             );
             let count = band.calls[frame].1;
             let game = game.get_or_insert_with(|| {
-                Game::opening_after_keyloop(
+                Game::opening_from_press_by_hand(
                     Bcd16::ZERO,
-                    RestartInput {
-                        keyboard: STEER_KEY,
-                        paddle_counts: band.calib,
-                    },
-                    sabotage_domain::GunInput {
-                        paddle_count: count,
-                        ..quiet_input()
-                    },
+                    STEER_CODE,
+                    band.calib,
+                    count,
+                    [false, false],
                 )
             });
             if frame > 0 {
@@ -1285,17 +1297,16 @@ fn the_dead_band_is_exactly_one_pixel_wide() {
                 ..quiet_input()
             };
             let game = game.get_or_insert_with(|| {
-                Game::opening_after_keyloop(
+                Game::opening_from_press_by_hand(
                     Bcd16::ZERO,
-                    RestartInput {
-                        keyboard: STEER_KEY,
-                        paddle_counts: [0, 150],
-                    },
-                    input,
+                    STEER_CODE,
+                    [0, 150],
+                    input.paddle_count,
+                    input.paddle_buttons,
                 )
             });
             if frame > 0 {
-                tick_on_record(game, input);
+                game.tick(input.paddle_count, input.paddle_buttons);
             }
             let diffs = diff_fields(game.snapshot(), &board);
             assert!(
@@ -1546,17 +1557,16 @@ fn the_gun_lands_on_the_target_instead_of_stepping_past_it() {
                 ..quiet_input()
             };
             let game = game.get_or_insert_with(|| {
-                Game::opening_after_keyloop(
+                Game::opening_from_press_by_hand(
                     Bcd16::ZERO,
-                    RestartInput {
-                        keyboard: STEER_KEY,
-                        paddle_counts: [0, 150],
-                    },
-                    input,
+                    STEER_CODE,
+                    [0, 150],
+                    input.paddle_count,
+                    input.paddle_buttons,
                 )
             });
             if frame > 0 {
-                tick_on_record(game, input);
+                game.tick(input.paddle_count, input.paddle_buttons);
             }
             let diffs = diff_fields(game.snapshot(), &board);
             assert!(
@@ -1759,17 +1769,16 @@ fn the_reload_tail_re_calibrates_the_paddle_and_wipes_the_gun() {
             ..quiet_input()
         };
         let game = game.get_or_insert_with(|| {
-            Game::opening_after_keyloop(
+            Game::opening_from_press_by_hand(
                 Bcd16::ZERO,
-                RestartInput {
-                    keyboard: STEER_KEY,
-                    paddle_counts: [0, 150],
-                },
-                input,
+                STEER_CODE,
+                [0, 150],
+                input.paddle_count,
+                input.paddle_buttons,
             )
         });
         if frame > 0 {
-            tick_on_record(game, input);
+            game.tick(input.paddle_count, input.paddle_buttons);
         }
         let board = m.domain_snapshot();
         let diffs = diff_fields(game.snapshot(), &board);
@@ -1896,15 +1905,11 @@ fn the_reload_tail_re_calibrates_the_paddle_and_wipes_the_gun() {
         "the restart frame stopped reading the paddle once, on port 1"
     );
     let game = game.as_mut().expect("game");
-    let outcome = game.restart_after_death(
-        RestartInput {
-            keyboard: STEER_KEY,
-            paddle_counts: [tail_calls[0].1, tail_calls[1].1],
-        },
-        sabotage_domain::GunInput {
-            paddle_count: RESTART_BODY_CALL.1,
-            ..quiet_input()
-        },
+    game.press_key(STEER_CODE);
+    let outcome = game.restart_from_press_by_hand(
+        [tail_calls[0].1, tail_calls[1].1],
+        RESTART_BODY_CALL.1,
+        [false, false],
     );
     assert_eq!(
         outcome,
@@ -2257,17 +2262,16 @@ fn the_gun_lands_on_the_remainder_going_down_and_on_both_clamps() {
                 ..quiet_input()
             };
             let game = game.get_or_insert_with(|| {
-                Game::opening_after_keyloop(
+                Game::opening_from_press_by_hand(
                     Bcd16::ZERO,
-                    RestartInput {
-                        keyboard: STEER_KEY,
-                        paddle_counts: [0, 150],
-                    },
-                    input,
+                    STEER_CODE,
+                    [0, 150],
+                    input.paddle_count,
+                    input.paddle_buttons,
                 )
             });
             if frame > 0 {
-                tick_on_record(game, input);
+                game.tick(input.paddle_count, input.paddle_buttons);
             }
             let diffs = diff_fields(game.snapshot(), &board);
             assert!(
@@ -2454,17 +2458,16 @@ fn the_paddle_count_the_frame_loop_needs_no_longer_comes_from_the_board() {
             ..quiet_input()
         };
         let game = game.get_or_insert_with(|| {
-            Game::opening_after_keyloop(
+            Game::opening_from_press_by_hand(
                 Bcd16::ZERO,
-                RestartInput {
-                    keyboard: STEER_KEY,
-                    paddle_counts: [count_of(PORT0), count_of(PORTS[0])],
-                },
-                input,
+                STEER_CODE,
+                [count_of(PORT0), count_of(PORTS[0])],
+                input.paddle_count,
+                input.paddle_buttons,
             )
         });
         if frame > 0 {
-            tick_on_record(game, input);
+            game.tick(input.paddle_count, input.paddle_buttons);
         }
         fed.push(count);
         let board = m.domain_snapshot();
@@ -2604,17 +2607,16 @@ fn ride_clamp_band(ports: &[f64]) -> ClampBandCols {
             ..quiet_input()
         };
         let game = game.get_or_insert_with(|| {
-            Game::opening_after_keyloop(
+            Game::opening_from_press_by_hand(
                 Bcd16::ZERO,
-                RestartInput {
-                    keyboard: STEER_KEY,
-                    paddle_counts: [count_of(0.0), count_of(ports[0])],
-                },
-                input,
+                STEER_CODE,
+                [count_of(0.0), count_of(ports[0])],
+                input.paddle_count,
+                input.paddle_buttons,
             )
         });
         if frame > 0 {
-            tick_on_record(game, input);
+            game.tick(input.paddle_count, input.paddle_buttons);
         }
         let board = m.domain_snapshot();
         let diffs = diff_fields(game.snapshot(), &board);
@@ -3471,17 +3473,16 @@ fn a_second_death_and_the_third_life_also_run_on_derived_counts() {
                 ..quiet_input()
             };
             let game = game.get_or_insert_with(|| {
-                Game::opening_after_keyloop(
+                Game::opening_from_press_by_hand(
                     Bcd16::ZERO,
-                    RestartInput {
-                        keyboard: STEER_KEY,
-                        paddle_counts: [count_of(0.0), count_of(steer_zigzag_port(0))],
-                    },
-                    input,
+                    STEER_CODE,
+                    [count_of(0.0), count_of(steer_zigzag_port(0))],
+                    input.paddle_count,
+                    input.paddle_buttons,
                 )
             });
             if frame > 0 {
-                tick_on_record(game, input);
+                game.tick(input.paddle_count, input.paddle_buttons);
             }
             let board = m.domain_snapshot();
             let diffs = diff_fields(game.snapshot(), &board);
@@ -3609,16 +3610,9 @@ fn a_second_death_and_the_third_life_also_run_on_derived_counts() {
             "death {death}: the derived restart-frame pair moved"
         );
         let game = game.as_mut().expect("game");
-        let outcome = game.restart_after_death(
-            RestartInput {
-                keyboard: STEER_KEY,
-                paddle_counts: [tail[0].1, tail[1].1],
-            },
-            sabotage_domain::GunInput {
-                paddle_count: body_pair.1,
-                ..quiet_input()
-            },
-        );
+        game.press_key(STEER_CODE);
+        let outcome =
+            game.restart_from_press_by_hand([tail[0].1, tail[1].1], body_pair.1, [false, false]);
         assert_eq!(
             outcome,
             sabotage_domain::RestartOutcome::Restarted,
@@ -3883,17 +3877,16 @@ fn firing_the_button_buys_the_gun_four_hundred_and_eighty_more_frames() {
             ..quiet_input()
         };
         let game = game.get_or_insert_with(|| {
-            Game::opening_after_keyloop(
+            Game::opening_from_press_by_hand(
                 Bcd16::ZERO,
-                RestartInput {
-                    keyboard: STEER_KEY,
-                    paddle_counts: [count_of(0.0), count_of(steer_zigzag_port(0))],
-                },
-                input,
+                STEER_CODE,
+                [count_of(0.0), count_of(steer_zigzag_port(0))],
+                input.paddle_count,
+                input.paddle_buttons,
             )
         });
         if frame > 0 {
-            tick_on_record(game, input);
+            game.tick(input.paddle_count, input.paddle_buttons);
         }
         let board = m.domain_snapshot();
         let diffs = diff_fields(game.snapshot(), &board);
@@ -4308,52 +4301,27 @@ fn shoot_the_bombs_first(view: &HandView) -> Option<u8> {
     sabotage_domain::shoot_bombs_first(&view.sight.sight())
 }
 
-/// 【P155a】the domain's opening frame with the power-on RNG word parked at `rng_seed`.
+/// 【P155a】the domain's opening frame with the power-on RNG word parked at `rng_seed`, and
+/// 【P179a】the steer key arriving as a **press**.
 ///
 /// Not a second opening: 【P94b】's seam, reused — the seed goes onto the state the opening
 /// frame **consumes**, never over the state it produced (seeding afterwards breaks the machine
 /// and the domain together, because the frame body draws from the word before it steps; the
 /// sibling [`domain_opening_tests::domain_opening_seeded`] documents the same hole).
 ///
-/// ★For `rng_seed == 0` this is `Game::opening_after_keyloop` verbatim, and that is measured
-/// rather than assumed: the word [`Game::attract`] carries is the one the boot leaves at
-/// `$42E4`, so the seed-0 branch hands on the same snapshot. Every number 【P147a】–【P154a】
-/// quoted comes out of that branch, unchanged.
-fn opening_after_keyloop_seeded(
-    rng_seed: u16,
-    high_score: Bcd16,
-    restart: RestartInput,
-    frame: sabotage_domain::GunInput,
-) -> Game {
-    let attract = Game::attract(high_score);
-    assert_eq!(
-        attract.snapshot().rng_state,
-        0,
-        "the unseeded opening no longer carries the power-on word the boot leaves at $42E4, so
-         seed 0 stops being this ride's zeroth case and every number above it needs re-quoting"
-    );
-    let mut game = if rng_seed == 0 {
-        attract
-    } else {
-        let (mut snapshot, page) = attract.into_parts();
-        snapshot.rng_state = rng_seed;
-        Game::new(snapshot, page)
-    };
-    assert_eq!(
-        game.restart_after_death(restart, frame),
-        RestartOutcome::Restarted,
-        "a seeded opening still needs the key the loop accepts"
-    );
-    game
-}
-
-/// 【P179a】[`opening_after_keyloop_seeded`] with the steer key arriving as a **press**.
+/// ★For `rng_seed == 0` this is `Game::opening_from_press_by_hand` verbatim, and that is measured
+/// rather than assumed: the word [`Game::attract`] carries is the one the boot leaves at `$42E4`,
+/// so the seed-0 branch hands on the same snapshot. Every number 【P147a】–【P154a】 quoted comes
+/// out of that branch, unchanged.
 ///
-/// Same seed, same word at `$42E4`, same paddle counts, same first frame body — only who holds
-/// the byte changes: the session arms its own `KeyLatch` with the seven-bit `steer_code`, and
-/// [`Game::restart_from_press`] reads it at `$4044`'s moment, so the frame body's keyboard half is
-/// no longer handed in from outside. ★Every number the rides built on this seam quote (【P147a】
-/// onward) came out unchanged, which is what makes the swap a transcription and not a re-tune.
+/// Same seed, same word at `$42E4`, same paddle counts, same first frame body as the byte door it
+/// replaced — only **who holds the byte** changes: the session arms its own `KeyLatch` with the
+/// seven-bit `steer_code`, and [`Game::restart_from_press_by_hand`] reads it at `$4044`'s moment,
+/// so the frame body's keyboard half is no longer handed in from outside. ★Every number the rides
+/// built on this seam quote (【P147a】 onward) came out unchanged, which is what makes the swap a
+/// transcription and not a re-tune. ★【P183a】retired the byte-gate twin this doc used to name:
+/// every seeded opening in this file now comes through this door, so nothing here can reach a
+/// `RestartInput` any more.
 fn opening_from_press_seeded(
     rng_seed: u16,
     high_score: Bcd16,
@@ -5992,7 +5960,7 @@ fn p154_probe_shoot_the_bombs() {
 /// Until now this file had ridden exactly one value of the game's dice: `$42E4`/`$42E5`, the
 /// word the frame body adds `$291B` to every frame (【P94b】), and the emulator's boot leaves
 /// `$0000` there — so every ride from 【P147a】 to 【P154a】 is seed 0.
-/// [`booted_machine_seeded`] and [`opening_after_keyloop_seeded`] park a different word on both
+/// [`booted_machine_seeded`] and [`opening_from_press_seeded`] park a different word on both
 /// sides at the one seam the machine parks it at, which turns "is the wave the dice or the
 /// frame head's counter?" into a measurement instead of an argument.
 ///
@@ -6166,7 +6134,7 @@ fn a_second_power_on_word_moves_the_dice_not_the_wave_clock() {
 ///
 /// The word at `$42E4`/`$42E5` is the game's only dice, and until now this file had ridden
 /// exactly one value of it: the emulator's boot leaves `$0000`, so 【P147a】 through 【P154a】
-/// are all seed 0. [`booted_machine_seeded`] and [`opening_after_keyloop_seeded`] park a
+/// are all seed 0. [`booted_machine_seeded`] and [`opening_from_press_seeded`] park a
 /// different word on both sides at the one seam the machine parks it at, which turns the
 /// question into a measurement:
 ///
@@ -6314,18 +6282,17 @@ fn p156_ride_to_boundary(
             "the ride died at frame {frame}, before the frame asked for"
         );
         let game = game.get_or_insert_with(|| {
-            opening_after_keyloop_seeded(
+            opening_from_press_seeded(
                 rng_seed,
                 Bcd16::ZERO,
-                RestartInput {
-                    keyboard: STEER_KEY,
-                    paddle_counts: [count_of(0.0), count_of(steer_zigzag_port(0))],
-                },
-                input,
+                STEER_CODE,
+                [count_of(0.0), count_of(steer_zigzag_port(0))],
+                input.paddle_count,
+                input.paddle_buttons,
             )
         });
         if frame > 0 {
-            tick_on_record(game, input);
+            game.tick(input.paddle_count, input.paddle_buttons);
         }
         let board = m.domain_snapshot();
         let diffs = diff_fields(game.snapshot(), &board);
@@ -6585,7 +6552,7 @@ fn p156_trace_frame_watched(
          what was logged is not one whole frame"
     );
 
-    tick_on_record(&mut game, input);
+    game.tick(input.paddle_count, input.paddle_buttons);
     let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
     assert!(
         diffs.is_empty(),
@@ -8044,14 +8011,13 @@ fn domain_ride_with_policy_seeded(rng_seed: u16, aim: AimLaw, trigger: TriggerLa
         None,
         false,
     );
-    let mut game = opening_after_keyloop_seeded(
+    let mut game = opening_from_press_seeded(
         rng_seed,
         Bcd16::ZERO,
-        RestartInput {
-            keyboard: STEER_KEY,
-            paddle_counts: [port_count(0.0), port_count(steer_zigzag_port(0))],
-        },
-        first,
+        STEER_CODE,
+        [port_count(0.0), port_count(steer_zigzag_port(0))],
+        first.paddle_count,
+        first.paddle_buttons,
     );
     let mut out = PolicyRide {
         death_frame: 0,
@@ -8264,14 +8230,13 @@ fn ride_with_domain_policy_seeded(rng_seed: u16, aim: AimLaw, trigger: TriggerLa
     m.set_paddle(1, steer_zigzag_port(0));
     m.key_down(STEER_KEY);
     assert!(m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok());
-    let mut game = opening_after_keyloop_seeded(
+    let mut game = opening_from_press_seeded(
         rng_seed,
         Bcd16::ZERO,
-        RestartInput {
-            keyboard: STEER_KEY,
-            paddle_counts: [port_count(0.0), port_count(steer_zigzag_port(0))],
-        },
-        first,
+        STEER_CODE,
+        [port_count(0.0), port_count(steer_zigzag_port(0))],
+        first.paddle_count,
+        first.paddle_buttons,
     );
     let mut out = PolicyRide {
         death_frame: 0,
@@ -8297,7 +8262,7 @@ fn ride_with_domain_policy_seeded(rng_seed: u16, aim: AimLaw, trigger: TriggerLa
         m.button_down(1, input.paddle_buttons[1]);
         let pc = ride_life_frame_fused(&mut m, port_for_count(input.paddle_count));
         if frame > 0 {
-            tick_on_record(&mut game, input);
+            game.tick(input.paddle_count, input.paddle_buttons);
         }
         let board = m.domain_snapshot();
         let diffs = diff_fields(game.snapshot(), &board);
@@ -8643,18 +8608,17 @@ fn p166_search_seeded(rng_seed: u16, fuse: bool) -> P166Search {
         };
 
         let game = game.get_or_insert_with(|| {
-            opening_after_keyloop_seeded(
+            opening_from_press_seeded(
                 rng_seed,
                 Bcd16::ZERO,
-                RestartInput {
-                    keyboard: STEER_KEY,
-                    paddle_counts: [count_of(0.0), count_of(steer_zigzag_port(0))],
-                },
-                input,
+                STEER_CODE,
+                [count_of(0.0), count_of(steer_zigzag_port(0))],
+                input.paddle_count,
+                input.paddle_buttons,
             )
         });
         if frame > 0 {
-            tick_on_record(game, input);
+            game.tick(input.paddle_count, input.paddle_buttons);
         }
         let board = m.domain_snapshot();
         let diffs = diff_fields(game.snapshot(), &board);
@@ -9055,7 +9019,7 @@ fn p167_frame_streams(
 
     // ── the domain's stream, same boundary, one ordinary tick ─────────────────
     game.arm_page_change_log();
-    tick_on_record(&mut game, input);
+    game.tick(input.paddle_count, input.paddle_buttons);
     let domain = game.page().page_changes().to_vec();
 
     // The boundary law still holds after both streams, or the two sides were not tracing the same
@@ -9919,14 +9883,13 @@ fn p169_ride_tracing_frames_from(
         }
 
         let game = game.get_or_insert_with(|| {
-            opening_after_keyloop_seeded(
+            opening_from_press_seeded(
                 rng_seed,
                 Bcd16::ZERO,
-                RestartInput {
-                    keyboard: STEER_KEY,
-                    paddle_counts: [count_of(0.0), count_of(steer_zigzag_port(0))],
-                },
-                input,
+                STEER_CODE,
+                [count_of(0.0), count_of(steer_zigzag_port(0))],
+                input.paddle_count,
+                input.paddle_buttons,
             )
         });
         if frame > 0 {
@@ -9958,7 +9921,7 @@ fn p169_ride_tracing_frames_from(
                 // frame's page changes, which is what `arm_page_change_log` above feeds.
                 game.arm_sound_arrivals();
             }
-            tick_on_record(game, input);
+            game.tick(input.paddle_count, input.paddle_buttons);
         }
         let board = m.domain_snapshot();
         let diffs = diff_fields(game.snapshot(), &board);
