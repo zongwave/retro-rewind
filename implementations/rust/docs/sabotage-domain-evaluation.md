@@ -2587,3 +2587,35 @@ clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那�
 闸门：`sabotage-domain` **436 passed**、`sabotage-semantic --lib` **560 passed / 38 ignored**（129.5 s）、
 `cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`fmt --check` 净、
 clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那一条。
+
+**——P183a 落地（`accb199`：paddle 语料那 29 处字节门清零——12 处开局／5 处带子开局／2 处重启／14 处走帧全搬到手形门，`Game::opening_after_keyloop` 在整个 `sabotage-semantic` 落到 0 个调用者）**：**本批证明了什么**
+
+- ★**最厚的那份手柄语料换了开门的写法**（`domain_paddle_band_tests`，36 条证人）：12 处
+  `Game::opening_after_keyloop(hi, RestartInput{ keyboard: STEER_KEY, … }, frame)` →
+  `Game::opening_from_press_by_hand(hi, STEER_CODE, counts, count, buttons)`；5 处本文件的字节门 helper
+  `opening_after_keyloop_seeded` → 【P179a】的手形姊妹 `opening_from_press_seeded`（helper 删除，【P155a】
+  那套"种子只准进被消耗的快照"的文档并入幸存那一个）；2 处 `restart_after_death(RestartInput{…})` →
+  `press_key(STEER_CODE)`＋`restart_from_press_by_hand`；14 处 `tick_on_record(g, record)` →
+  `g.tick(record.paddle_count, record.paddle_buttons)`。⇒ 同一条 grep 尺子数三扇门在全 crate 的文本出现次数
+  **55 → 26**，本文件 **29 → 0**；`keyboard:` 字段写入 **55 → 36**。
+- ★**帧体吃的那个字节换了来源**：这 33 个开局／重启的帧体键盘半不再是 harness 手写的 `quiet_input()` 那个 `0`，
+  而是会话自己的闩在花掉两次选通（`$404B`＋`$4173`）之后答的**裸码 `$59`** ⇒ 本模块与 board-free 骑乘
+  （【P177a】/【P180a】）走同一扇门，"位 7 之下无消费者"从"两条最宽对账（734／5,283 边界）"扩到
+  **这份语料 36 条证人覆盖的全部开局与重启**。
+- ★**语料一位没动**：`sabotage-domain` **436 passed**、`sabotage-semantic --lib` **560 passed / 38 ignored**，
+  与【P182b】基线逐项同数，本模块引用的每个数字（1 像素死带／带尾计数／`$2A` 再标定／734 边界…）原样
+  ⇒ 转录，不是重新调参。
+- ★**牙**（变异自检，跑完即回滚）：开局那一格 `band.third` → `band.third + $40` ⇒ 五个字段离板
+  （`desired_gun_angle` 44 vs 4、`current_gun_angle` 8 vs 4、`paddle_prev [52,44]` vs `[52,52]`、
+  `paddle_num` 1 vs 0、`paddle_sel_flag` 1 vs 0）；重启去掉那一按 ⇒ `StillWaiting` vs `Restarted`。
+- ★**一条负结果进了账**：同一个扰动换成 `+1` **全绿**——`read_paddle_value` 进门先 `>>2`，低两位被丢掉
+  ⇒ "这一格承重"要用 `>>2` 之后的差去撞；拿最低位扰动只会得到一条假绿。这条适用于一切 count 敏感性证人。
+
+**本批不证明**：**字段本体还在**——`GunInput::keyboard` 仍被 `turret_input_step` 与 `RestartInput::keyboard` 读；
+全 crate 还剩 26 处三扇门的文本出现，其中"字节门 vs 手形门开出同一条命"那两处对照是**故意留着**的
+（域内 `lifecycle_tests` 同理 ⇒ `opening_after_keyloop` 在语义侧 0 调用者，但不是死码）；★每条 ride 仍逐帧造一条
+`GunInput` **记录**（键盘半＝`quiet_input()` 的 `0`）用来把同一个 count 同时告诉板子与域，那 10 处
+`keyboard: 0x…` 与这根记录一起留给下一批；帧内哪一刻花的选通仍未证；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）。
+闸门：`sabotage-domain` **436 passed**、`sabotage-semantic --lib` **560 passed / 38 ignored**（129.95 s）、
+`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`fmt --check` 净、
+clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那一条。

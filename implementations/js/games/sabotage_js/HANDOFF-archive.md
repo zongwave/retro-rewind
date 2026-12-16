@@ -4,6 +4,13 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P177a（已推 `634abf7`）：**★board-free 长跑改由「按」驱动，而 P87a–P112a 的桩一位没动——"桩没动"本身就是等价转录的证据**（变异：每个静默帧都按一次 ⇒ 死亡帧立刻变 `[1188, 2099, 3031, 4275, 5004]`）
+
+- 证了什么：`lifecycle_tests` 里最后一处手写 `$C000` 字节没了。脚本按键＝`Game::press_key`，跑帧＝`Game::tick_from_hand`，每一遍 key loop＝`Game::restart_from_press`，开局＝新构造器 `Game::opening_from_press`（把**手按的七位码**`0x59` 喂进与后面五条命同一扇门，`Game::opening_after_keyloop` 那种手打 `0xD9` 从此只出现在"字节那扇门"的对照证人里）。本模块的 board-free 路径不再点名任何 `$C000` 读数；手柄那半根仍是读数，理由照旧钉在 `tick_from_hand` 上（一个 count 属于一次 `read_paddle` 调用）。
+- ★**"激励没换"是被证的，不是声明的**：六条命的死亡帧／死亡分数／六张死亡页面／末页／`write_frames`／`lit_flier_frames`／`distinct_sounds`／`max_live`／`mode_counter`／`final_state`／`distinct_states`／P111a 那两条／`stale_prints`，加上重放证人与打印证人，**一次通过、零重钉**。变异自检（已回滚）＝把"重启后再按一次"扩成"每个静默帧都按" ⇒ 死亡帧变 `[1188, 2099, 3031, 4275, 5004]`、六命变五命 ⇒ 桩对"多按一次"敏感，"桩没动"不是钝尺子。
+- ★`Repress` 把旧字节真正的岔口点名成两条律：**Yes**＝重开那一遍之后再递一次同一枚键（旧激励，桩属于它；帧体 `_ => fire_requested` 把它变成一发弹壳）；**No**＝那一按花掉就完。新证人 `a_quiet_opening_key_moves_the_whole_run` 钉住 No 的测量：五命 `[1050, 2109, 3289, 4385, 5541]`、分数 `[0,1,0,0,0]`、前两条命与钉桩**同帧**（岔口之前）、第三条命 2670→**3289**（＋619）、`mode` 699→459、`max_live` `[3,4,7,0,14]`→`[2,4,5,0,14]`、`stale` 2178→1466 ⇒ **这条脚本下"每命多发的一发"值六百多帧**，是"玩家节奏"能撬动世界的第一枚数量级读数。
+- 没证：No 那条轨迹是**自洽测量**，没有机器侧对账（这条律的机器侧锚仍是【P175a】死帧证人——板子自己的闩在接受之后读回 `$59`）；`Repress` 只建模"重启后那一帧"，其它帧按与不按仍全由脚本决定；没拆 `Game::tick` 的板级读数门（`GunInput::keyboard` 入口仍在）与 `device_readings` 那根"一帧两个计数"形状 assert ⇒ 账上"甲"仍剩这半句；**残差一分未减、零规则改动、无 `Game::tick()` 长程差分** ⇒ 完成度不因此提高（≈70%）。
+- 闸门：`cargo test -p sabotage-domain` **435 passed**（＋1）；`cargo test -p sabotage-semantic --lib` **560 passed / 38 ignored**（130 s，未动）；`cargo check -p sabotage-semantic -p sabotage-domain --all-targets` 两条目标干净；`cargo fmt -- --check` 净；clippy（先 touch 两个 `lib.rs`）两 crate 内仍只剩 `domain_standalone_replay_tests.rs:349` 那一条。
 ## P176a（已推 `8a3ff9e`）：**★重开那扇门改由「按」驱动——`Game::restart_from_press` 从会话自己的 `KeyLatch` 取 `$C000`，而取样时刻本身就是被证的东西（`$4044` 的读跑在 `$404B` 清选通之前）**
 
 - 证了什么：公共 API 上最后一扇要求"点名一枚 soft-switch 读数"的门有了对门。`Game::restart_from_press(paddle_counts, input)` 先取本会话闩的 `reading()` 再走 `restart_after_death`，"重开一局"从此只需要说**按了哪个键、什么时候按**；`paddle_counts` 仍留在调用方手里，理由与 `tick_from_hand` 同一条度量（一个 count 属于一次 `read_paddle` 调用，这一遍对两个 port 各读一次），不是没做完。
