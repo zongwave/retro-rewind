@@ -52,10 +52,15 @@
 //! peak for the whole `cargo test` invocation) — the rides share the
 //! harness thread pool, so carrying them costs ~30 s of wall clock rather than their own
 //! sum. The price is written down here so nobody re-silences the claim by reflex.
-//! ★What the gate still does not buy: the input stream Phase B replays was recorded from
-//! a Phase A ride that *did* step the board, so it pins "given this stream of player
-//! decisions the world evolves with no RAM read", not "the domain chooses those decisions
-//! well" — and the oracle is recorded machine truth, not an independent spec.
+//! ★What moved in 【P190a】: Phase B no longer *replays* the player's key. Each frame the
+//! session asks 【P189a】's own volley law, which reads the session's own `VolleySight` and
+//! answers with a key or keeps both hands off — so the claim is now "the domain, alone,
+//! decides the key stream, and the world it then evolves is still the board's page byte for
+//! byte". ★What it still does not buy: the **paddle** half is still the recorded device
+//! reading (a position script, not a decision), a stream is played back with the policy
+//! *shape* Phase A chose rather than having one chosen for it, the cross-check truth is that
+//! same Phase A ride (which did step the board) rather than an independent spec, and the law
+//! is the measured shipped shape, not a policy the domain picked because it plays well.
 
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::domain_opening_seeded;
@@ -63,12 +68,12 @@ use crate::domain_survival_bot_tests::{
     bot_life_to_death, bot_ride_frame, cross_the_boundary, sound_of, start_a_bot_ride, BotPolicy,
     FrameTruth, RideTap,
 };
-use crate::domain_tick_frame_tests::tick_on_record;
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use sabotage_domain::rules::{FLIER_THRESHOLDS, PARA_THRESHOLDS};
 use sabotage_domain::{
-    read_paddle_value, Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput, Printout,
-    RestartInput, RestartOutcome, TextPage, DISPLAYED_CELLS, HIRES_PAGE_SIZE, TEXT_COLS,
+    next_cadence_only_key, next_volley_key, read_paddle_value, Bcd16, DomainSnapshot, Game,
+    GunInput, LateEntryInput, Printout, RestartInput, RestartOutcome, TextPage, VolleyMemory,
+    DISPLAYED_CELLS, HIRES_PAGE_SIZE, KEY_CODE_BITS, KEY_STROBE_BIT, TEXT_COLS,
 };
 
 const LIFE4_FRAMES: u32 = 400;
@@ -212,6 +217,11 @@ fn assert_spkr_truth(shown: Option<u64>, recorded: Option<u64>, tag: &str) {
 #[derive(Default)]
 struct Recorder {
     frames: Vec<ReplayFrame>,
+    /// 【P190a】Which policy **shape** played this stream. The stream has to declare it,
+    /// because Phase B now re-*decides* the key instead of replaying it (see
+    /// [`decide_and_tick`]) and a decision needs the same law the ride was played with —
+    /// `Cadenced` steers and hands off during the explode countdown, `Spray` does neither.
+    policy: BotPolicy,
 }
 
 impl RideTap for Recorder {
@@ -261,6 +271,15 @@ impl ReplayFrame {
 }
 
 impl Recorder {
+    /// A stream that declares the shape it was played with. `Recorder::default()` is the
+    /// shipped `Cadenced` shape, so only the other rows of the tuning ledger need this.
+    fn played_with(policy: BotPolicy) -> Self {
+        Self {
+            frames: Vec::new(),
+            policy,
+        }
+    }
+
     /// The whole stream's payload, summed field by field.
     fn payload(&self) -> StreamPayload {
         self.frames
@@ -664,7 +683,7 @@ fn the_replay_stream_carries_no_machine_text_truth() {
     let attract: DomainSnapshot = m.domain_snapshot();
     let opening_page = page_of(&m);
     state.policy = BotPolicy::Spray;
-    let mut recorder = Recorder::default();
+    let mut recorder = Recorder::played_with(BotPolicy::Spray);
     let (death, frame) = bot_life_to_death(
         &mut m,
         &mut game,
@@ -799,7 +818,7 @@ fn ride_a_short_spray_stream(seed: u16) -> (DomainSnapshot, Vec<u8>, Recorder, G
     let attract: DomainSnapshot = m.domain_snapshot();
     let opening_page = page_of(&m);
     state.policy = BotPolicy::Spray;
-    let mut recorder = Recorder::default();
+    let mut recorder = Recorder::played_with(BotPolicy::Spray);
     let (_death, frame) = bot_life_to_death(
         &mut m,
         &mut game,
@@ -1060,6 +1079,63 @@ struct StreamClaims<'a> {
 /// session derives its own `$40DD` pair), while `Some(pair)` hands a latch in and exists
 /// only so [`the_recorded_truth_notices_a_wrong_restart_latch`] can ask which claim of the
 /// recorded artifact a *wrong* pair breaks. Every production-shaped caller passes `None`.
+/// One machine-free frame where the **player's side is decided, not replayed** (【P190a】).
+///
+/// 【P189a】 gave the domain its volley law; this is the seam that lets a *session with no
+/// machine* use it: read the session's own [`sabotage_domain::VolleySight`], ask the law for
+/// this frame, press what it answers (or nothing), then tick with the recorded **paddle** half.
+/// The recorded frame is still on the stream, and it is the cross-check: its keyboard byte is
+/// the one the board's `$C000` held while the machine was in the loop, so each frame asks two
+/// separate questions — did the domain *decide* the same press the ride made (a decision, from
+/// world state alone), and did the session's own latch then answer the same byte (the strobe
+/// spent at the same moment). The first is the autonomy claim; the second is why the page
+/// downstream of it can still be expected to match.
+///
+/// `issued` is the caller's clock and stays the caller's: the sweep phase belongs with
+/// whatever counts frames, exactly as 【P121a】 left it with the ride's latch.
+fn decide_and_tick(
+    replay: &mut Game,
+    memory: &mut VolleyMemory,
+    policy: BotPolicy,
+    issued: u32,
+    recorded: GunInput,
+    tag: &str,
+) -> GunInput {
+    let key = match policy {
+        BotPolicy::Cadenced => {
+            let sight = replay.snapshot().volley_sight();
+            next_volley_key(memory, &sight, issued)
+        }
+        BotPolicy::Spray => next_cadence_only_key(memory),
+    };
+    let strobed = recorded.keyboard & KEY_STROBE_BIT != 0;
+    assert_eq!(
+        strobed,
+        key.is_some(),
+        "{tag}: the board held a {} key while the domain's own {} law answered {} — \
+         one side is deciding from a world the other is not looking at",
+        if strobed { "strobed" } else { "bare" },
+        if matches!(policy, BotPolicy::Cadenced) {
+            "cadenced"
+        } else {
+            "cadence-only"
+        },
+        key.map_or("nothing".to_string(), |key| format!("{key:#04x}")),
+    );
+    if let Some(key) = key {
+        assert_eq!(
+            recorded.keyboard & KEY_CODE_BITS,
+            key,
+            "{tag}: both sides pressed on this frame but not the same key: the ride issued \
+             {:#04x}, the domain's law named {:#04x}",
+            recorded.keyboard & KEY_CODE_BITS,
+            key,
+        );
+        replay.press_key(key);
+    }
+    replay.tick(recorded.paddle_count, recorded.paddle_buttons)
+}
+
 fn replay_the_stream(
     seed: u16,
     attract: &DomainSnapshot,
@@ -1094,10 +1170,33 @@ fn replay_the_stream(
     // against a constant.
     let mut previous_claim: Option<Printout> = None;
     let mut claim_replacements = 0u32;
+    // 【P190a】The session plays itself: its own policy memory, and its own clock. `issued`
+    // counts the **policy** frames of this stream — a restart frame carries no decision, which
+    // is exactly how the ride's latch counter skipped it — so the sweep phase lines up with the
+    // ride's without anyone handing a frame number across.
+    let mut volley = VolleyMemory::at_rest();
+    let mut issued: u32 = 0;
+    let mut decisions = 0u32;
     for (index, recorded) in recorder.frames.iter().enumerate() {
         match recorded.tick {
             Some(input) => {
-                tick_on_record(&mut replay, input);
+                let answered = decide_and_tick(
+                    &mut replay,
+                    &mut volley,
+                    recorder.policy,
+                    issued,
+                    input,
+                    &format!("replay frame {index}"),
+                );
+                assert_eq!(
+                    answered.keyboard, input.keyboard,
+                    "replay frame {index}: the session's own latch answered {:#04x} where the ride \
+                     left {:#04x} — a key the domain decided (or refused) here spent or set its \
+                     strobe at a moment the board's did not",
+                    answered.keyboard, input.keyboard,
+                );
+                decisions += u32::from(answered.keyboard & KEY_STROBE_BIT != 0);
+                issued += 1;
                 if replay.snapshot().restart_pending {
                     pending_seen = true;
                     if recorded.page_bytes.is_some() {
@@ -1115,16 +1214,30 @@ fn replay_the_stream(
                     pending_seen,
                     "replay frame {index}: a restart arrived without the domain ever raising restart_pending"
                 );
+                // ★【P190a】The crossing presses its own key on the **session**, the way
+                // the ride does (`cross_the_boundary` presses `'Y'` on the domain before it
+                // restarts), and then walks the **hand** door — which reads the strobed byte
+                // from that latch for the key loop and the bare code for the restart frame's
+                // body, and leaves the latch resting on the bare code. Until this batch the
+                // replay reached the crossing through the byte door (`keyboard: 0xd9`) without
+                // ever pressing, so after a restart the ride's latch held `'Y'` while the
+                // replay's still held the bot's last volley key: the frame body asks nothing of
+                // a byte below the strobe, so nothing downstream noticed — until the new
+                // per-frame latch comparison 【P190a】 added in [`decide_and_tick`] asked what
+                // the session answers on a frame the policy leaves **idle**, and it answered
+                // `0x20` where the ride had left `0x59` (frame 1776 of the spray stream).
+                replay.press_key(b'Y');
+                // ★【P135a】The honest path hands in **nothing**: the session says what
+                // the reload tail left at `$40DD`, and the recorded truth below is what
+                // says whether that answer is the machine's. `handed` exists only for
+                // the witness that pokes this seam with a wrong pair, and that seam is a
+                // machine-shaped door by nature — it has to name the latch it corrupts.
                 let restart = RestartInput {
                     keyboard: 0xd9,
                     paddle_counts: [0, 0],
                 };
-                // ★【P135a】The honest path hands in **nothing**: the session says what
-                // the reload tail left at `$40DD`, and the recorded truth below is what
-                // says whether that answer is the machine's. `handed` exists only for
-                // the witness that pokes this seam with a wrong pair.
                 let outcome = match handed {
-                    None => replay.restart_after_death(restart, quiet_input()),
+                    None => replay.restart_from_press_by_hand([0, 0], 0, [false, false]),
                     Some(latch) => replay.restart_frame(restart, latch, quiet_input()),
                 };
                 assert_eq!(
@@ -1204,9 +1317,17 @@ fn replay_the_stream(
          from the session's own claim, not recorded",
         payload.text
     );
+    // A law that had silently gone mute would pass the per-frame equality only by never
+    // pressing; the report line below claims the session played, so make it pay for it.
+    assert!(
+        decisions * 4 > issued,
+        "seed {seed:#06x}: the domain's own law issued {decisions} keys over {issued} policy \
+         frames — too few to be the player this stream was measured with",
+    );
     let report = claims.report;
     println!(
         "{report}: replayed {} frame boundaries with no machine, {replays} restarts, \
+         {decisions} keys decided by the session's own law over {issued} policy frames, \
          {byte_compared} of them byte-compared on all {} page bytes plus the speaker axis \
          ({replay_spkr_boundaries} of them sounding, {replay_spkr_reads} reads predicted by \
          the session alone) and their {} text cells **derived** from the session's own \
@@ -1291,7 +1412,7 @@ fn a_second_policy_rides_the_contract_and_replays_with_no_machine() {
     let opening_page = page_of(&m);
     // The seam: nothing else about the ride changes.
     state.policy = BotPolicy::Spray;
-    let mut recorder = Recorder::default();
+    let mut recorder = Recorder::played_with(BotPolicy::Spray);
 
     let (death1, frame) = bot_life_to_death(
         &mut m,
