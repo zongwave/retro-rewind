@@ -4,6 +4,15 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P187a（已推 `8c50a1d`）：**★融合层那 72 处裸地址换成 `ram_map` 的名字——`semantic_routines` 674→602、named 198→210，12 个最常出现的状态字节在生产代码里各只写一次（`sabotage-domain` 440／`sabotage-semantic` 563−38 同数）**
+
+- 证了什么：**用户常令"地址必须有说出出处的名字"在最后一个没闸门的层落地一次**。`semantic_routines`（逐指令复现 ROM 例程总线访问的那一层）里 12 个高频状态字节具名，**72 处**内联地址消失——`SCORE_LO`/`SCORE_HI`（`$42EB/$42EC`）、`BUTTON_FIRE_COUNTER`（`$42D8`）、`BOMBER_MODE`（`$42DA`）、`BOMB_DROP_COUNTER`（`$42DB`）、`PADDLE_NUM`（`$42DE`）、`PADDLE_SEL_FLAG`（`$42DF`）、`DESIRED_GUN_ANGLE`（`$42E1`）、`SABOTAGE_SIDE`（`$5B28`）、`XC_TO_BYTE_TABLE`（`$4EDE`）、`FLIER_ROWS_TABLE`（`$6277`）、`HELI_COUNT`（`$6429`）。
+- ★名字**一个都不是新起的**：每条 doc 写明谁在为它作证——`domain_export` 的 registry 常量、`domain_button_tests`／`domain_bomb_drop_tests`／`domain_saboteur_tests`／`domain_flier_create_tests` 等证人里的同名常量，再把【P134a】【P137a】【P139a】【P149a】【P150a】【P151a】【P154a】【P155a】【P185a】留在注释里。★改的只是"数字写在哪一格"：**没有一个 digit 被改动**，也没有新增语义主张。
+- 闸门自己的牙（这条最值钱）：`hex_ledger_tests` 在数掉下来那一刻**当场红**「semantic_routines: 602 bare, **below budget: lower the number**」⇒ 数与源码不许脱钩；预算 674→**602**、下限 named 198→**210**（那 12 枚新常数正是这 12 格，所以想靠删名字凑预算也会被下限拦下）。
+- 牙（变异，跑完已回滚）：新常数 `SCORE_LO` 写成 `0x42ed`（错一格）⇒ `domain_fire_tests` 整片红（`the_score_clamps_at_zero`／`a_fire_frame_draws_the_muzzle_and_the_scoreboard_and_nothing_else` 等）⇒ 写错 digit 当天就会响，这批不是"改注释"。
+- 没证：**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 **0**、新增行为 0。**剩下的 602 处仍是硬债**，且集中在例程体内联的**记录块字段**（`$4348`–`$434D`／`$4370`–`$4371`／`$5B26`–`$5B2B`／`$6B4B`–`$6B57`）——要先证清"基址＋步长＋这一格是谁"才敢命名，硬凑名字比不命名更坏；`domain_export` 那批 `usize` 常量与 `ram_map` 的 `u16` 常量仍是**两份声明**（同值同出处，本批不合并）；harness 那半个闩模型、`device_readings` 形状 assert 照旧挂着。
+- 闸门：`sabotage-domain --lib` **440 passed**（同数）／`sabotage-semantic --lib` **563 passed / 38 ignored**（130.9 s，同数）／`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净／`cargo fmt` 已跑／`hex_ledger` 五条绿（6 production files／210 named／bare 除 `semantic_routines=602` 全 0）。★入库基底＝自己的 P186b `de13ee1`（无人插队），推完 173 个 sabotage 路径逐文件比 blob 全 SAME。
+
 ## P186a（已推 `36e3c51`）：**★「按」这扇门从此交不出 `$C000` 读数——`restart_from_press`／`opening_from_press` 两扇字节形门删除，还能点名 byte 的门只剩三扇机器形门（`sabotage-domain` 440／`sabotage-semantic` 563−38 **同数**＝本批是转录的证据）**
 
 - 证了什么：**删门**。`Game::restart_from_press(paddle_counts, GunInput)` 与 `Game::opening_from_press(...)` 从 API 上消失——★它们名字叫"按"，签名里却留着调用者写 `$C000` 读数的格子（帧体那一格）。两 crate 之外调用者为 **0**（`grep -rn` 扫遍 `implementations/rust` 只命中这两个 crate），域内 6＋1 处调用点全部搬进手形门，两处刻意要点名 byte 的证人搬到机器形门 `restart_after_death`。⇒ 现在"被玩家按开一命"这条路径上没有任何地方能写出一帧的 `$C000` 读数；还能点名 byte 的门只剩 `Game::opening`／`opening_after_keyloop`／`restart_after_death`，全部是"复现一次机器跑"的形。
