@@ -1,0 +1,280 @@
+P5b115 静态：状态单元 $0359..$035f 写手站与读侧站点的指令上下文（node tools/p115_st7_writes.js --selfcheck --dump=<文件>）
+说明：上下文只是**线性回看窗口**（从 站点-24 字节线性解码取末尾 4 条），线性反汇编可能错位（例：某站窗口里出现 `rts $59bd` 这类误解码）——要定例程内真实控制流请用 `node tools/disph.js <lo> <hi> --from <例程入口>`；值源判定以动态通道的逐站点值域为准，不在此推断。
+
+W ph$0a022  [slot_record_copy_9ff5]  sig×1  sta $0359,Y
+      ph$0a018  sta $29
+      ph$0a01a  lda $29
+      ph$0a01c  sta $030f,Y
+      ph$0a01f  lda $0359,X
+
+W ph$0a34f  [slot_rec_copy_pair_a34c]  sig×1  sta $0359,Y
+      ph$0a347  ldy $1c
+      ph$0a349  ldx $19
+      ph$0a34b  rts $59bd
+      ph$0a34c  lda $0359,X
+
+W ph$10132  [slot_script_tick_80c7]  sig×5  sta $0359,X
+      ph$10129  jsr $8994
+      ph$1012c  bcs ph$10185
+      ph$1012e  bcc ph$1013d
+      ph$10130  lda $1a
+
+W ph$1019e  [slot_script_tick_80c7]  sig×5  sta $0359,X
+      ph$10196  bne ph$1019c
+      ph$10198  lda #$7
+      ph$1019a  sta $43,X
+      ph$1019c  lda $1a
+
+W ph$101cc  [cmd_state_assign_81ca]  sig×5  sta $0359,X
+      ph$101c2  beq ph$101ca
+      ph$101c4  jsr $8601
+      ph$101c7  jmp $81d7
+      ph$101ca  lda $1a
+
+W ph$10270  [script_cmd_8236]  sig×5  sta $0359,X
+      ph$10268  beq ph$10279
+      ph$1026a  cmp #$1
+      ph$1026c  beq ph$102c2
+      ph$1026e  lda $1a
+
+W ph$102c9  [script_swap_delta_82c2]  sig×1  sta $0359,X
+      ph$102c1  rts $59bd
+      ph$102c2  lda $0359,X
+      ph$102c5  sta $24
+      ph$102c7  lda $1a
+
+W ph$102d1  [script_swap_delta_82c2]  sig×1  sta $0359,X
+      ph$102c7  lda $1a
+      ph$102c9  sta $0359,X
+      ph$102cc  jsr $85d3
+      ph$102cf  lda $24
+
+W ph$102e3  [script_swap_delta_82c2]  sig×5  sta $0359,X
+      ph$102db  lda $2c
+      ph$102dd  sbc $2a
+      ph$102df  bcc ph$10279
+      ph$102e1  lda $1a
+
+W ph$1040b  [script_relocate_83b0]  sig×1  sta $0359,X
+      ph$10404  lda #$0
+      ph$10406  sta $43,X
+      ph$10408  iny $2fb1
+      ph$10409  lda ($2f),Y
+
+W ph$104ee  [scene_slot_init_84ca]  sig×1  sta $0359,X
+      ph$104e6  lda $3c,X
+      ph$104e8  and #$2
+      ph$104ea  bne ph$10500
+      ph$104ec  lda #$1
+
+W ph$1052f  [mode_gate_8507]  sig×1  sta $0359,X
+      ph$10528  sec $04e9
+      ph$10529  sbc #$4
+      ph$1052b  tay $58b9
+      ph$1052c  lda $8558,Y
+
+W ph$10541  [mode_gate_alt_8535]  sig×1  sta $0359,X
+      ph$1053a  sec $12e9
+      ph$1053b  sbc #$12
+      ph$1053d  tay $5bb9
+      ph$1053e  lda $855b,Y
+
+W ph$1095f  [slot_target_arrive_88f3]  sig×1  sta $0359,X
+      ph$10956  lda $a139,Y
+      ph$10959  sta $2a
+      ph$1095b  ldy #$6
+      ph$1095d  lda ($29),Y
+
+W ph$109cc  [mode_state_remap_89b3]  sig×1  sta $0359,X
+      ph$109c4  beq ph$109d8
+      ph$109c6  cmp #$4
+      ph$109c8  beq ph$109d1
+      ph$109ca  lda #$d
+
+W ph$109d3  [mode_state_remap_89b3]  sig×1  sta $0359,X
+      ph$109ca  lda #$d
+      ph$109cc  sta $0359,X
+      ph$109cf  bne ph$10a24
+      ph$109d1  lda #$9
+
+W ph$109da  [mode_state_remap_89b3]  sig×1  sta $0359,X
+      ph$109d1  lda #$9
+      ph$109d3  sta $0359,X
+      ph$109d6  bne ph$10a24
+      ph$109d8  lda #$a
+
+W ph$109ec  [mode_state_remap_89b3]  sig×1  sta $0359,X
+      ph$109e4  bcc ph$109f1
+      ph$109e6  cmp #$1e
+      ph$109e8  bcc ph$109f8
+      ph$109ea  lda #$13
+
+W ph$109f3  [mode_state_remap_89b3]  sig×1  sta $0359,X
+      ph$109ea  lda #$13
+      ph$109ec  sta $0359,X
+      ph$109ef  bne ph$10a24
+      ph$109f1  lda #$e
+
+W ph$109fa  [mode_state_remap_89b3]  sig×1  sta $0359,X
+      ph$109f1  lda #$e
+      ph$109f3  sta $0359,X
+      ph$109f6  bne ph$10a24
+      ph$109f8  lda #$f
+
+W ph$10a01  [mode_state_remap_89b3]  sig×1  sta $0359,X
+      ph$109f8  lda #$f
+      ph$109fa  sta $0359,X
+      ph$109fd  bne ph$10a24
+      ph$109ff  lda #$8
+
+W ph$10a13  [mode_state_remap_89b3]  sig×1  sta $0359,X
+      ph$10a0b  beq ph$10a18
+      ph$10a0d  cmp #$e
+      ph$10a0f  beq ph$10a1f
+      ph$10a11  lda #$2
+
+W ph$10a1a  [mode_state_remap_89b3]  sig×1  sta $0359,X
+      ph$10a11  lda #$2
+      ph$10a13  sta $0359,X
+      ph$10a16  bne ph$10a24
+      ph$10a18  lda #$c
+
+W ph$10a21  [mode_state_remap_89b3]  sig×1  sta $0359,X
+      ph$10a18  lda #$c
+      ph$10a1a  sta $0359,X
+      ph$10a1d  bne ph$10a24
+      ph$10a1f  lda #$3
+
+W ph$10a62  [obj_dist_arbitrate_8a2d]  sig×1  sta $0359,X
+      ph$10a5a  bne ph$10a62
+      ph$10a5c  lda #$10
+      ph$10a5e  bne ph$10a62
+      ph$10a60  lda #$18
+
+W ph$10aa8  [obj_dist_arbitrate_8a2d]  sig×1  sta $0359,X
+      ph$10a9f  lda $03ad
+      ph$10aa2  sta $0361,X
+      ph$10aa5  rts $22a5
+      ph$10aa6  lda $22
+
+W ph$10b98  [(未在册)]  sig×1  sty $035f
+      ph$10b8d  isb $49ff,Y
+      ph$10b90  sty $ffff
+      ph$10b93  lsr $8c,X
+      ph$10b95  rla $6f03,Y
+
+W ph$18b9a  [pad_hint_gate_8b56]  sig×1  sta $0359
+      ph$18b92  lda $4b
+      ph$18b94  and #$fb
+      ph$18b96  sta $4b
+      ph$18b98  lda #$2
+
+W ph$18b9d  [pad_hint_gate_8b56]  sig×1  sta $035a
+      ph$18b94  and #$fb
+      ph$18b96  sta $4b
+      ph$18b98  lda #$2
+      ph$18b9a  sta $0359
+
+W ph$195e4  [player_spawn_init_95ad]  sig×1  sta $0359
+      ph$195da  sta $f3
+      ph$195dc  sta $f4
+      ph$195de  sta $0369
+      ph$195e1  sta $036a
+
+W ph$195e7  [player_spawn_init_95ad]  sig×1  sta $035a
+      ph$195dc  sta $f4
+      ph$195de  sta $0369
+      ph$195e1  sta $036a
+      ph$195e4  sta $0359
+
+W ph$1bcad  [scene_gate_bc14]  sig×1  sta $0359,X
+      ph$1bca5  sta $92,X
+      ph$1bca7  sta $9b,X
+      ph$1bca9  iny $ceb9
+      ph$1bcaa  lda $bcce,Y
+
+W ph$1d17c  [enemy_spawn_sweep_d140]  sig×1  sta $0359,Y
+      ph$1d172  dec $03cc,X
+      ph$1d175  lda $9
+      ph$1d177  bmi ph$1d1cf
+      ph$1d179  inc $03cc,X
+
+R ph$1031f  读侧 → 后继 cmp #$a
+      ph$10318  lda $0422
+      ph$1031b  cmp #$5
+      ph$1031d  bne ph$10332
+
+R ph$1050e  读侧 → 后继 cmp #$4
+      ph$10507  lda $0422
+      ph$1050a  cmp #$6
+      ph$1050c  bne ph$10556
+
+R ph$10569  读侧 → 后继 cmp #$1
+      ph$10563  cmp #$4
+      ph$10565  bne ph$105a5
+      ph$10567  ldy #$0
+
+R ph$109df  读侧 → 后继 cmp #$1a
+      ph$109d7  jmp $0aa9
+      ph$109da  sta $0359,X
+      ph$109dd  bne ph$10a24
+
+R ph$10a06  读侧 → 后继 cmp #$d
+      ph$109ff  lda #$8
+      ph$10a01  sta $0359,X
+      ph$10a04  bne ph$10a24
+
+R ph$10af2  读侧 → 后继 cmp #$2
+      ph$10aeb  lda $0422
+      ph$10aee  cmp #$3
+      ph$10af0  bne ph$10b1f
+
+R ph$12c57  读侧 → 后继 cmp $035b,X
+      ph$12c4f  bcs ph$12c68
+      ph$12c51  inc $0472,X
+      ph$12c54  ldy $0456,X
+
+R ph$12e39  读侧 → 后继 cmp $035b,X
+      ph$12e30  sta $0311,X
+      ph$12e33  inc $0472,X
+      ph$12e36  ldy $0456,X
+
+R ph$12e7b  读侧 → 后继 cmp $035b,X
+      ph$12e75  sta $6c,X
+      ph$12e77  rts $56bc
+      ph$12e78  ldy $0456,X
+
+R ph$12eef  读侧 → 后继 cmp $035b,X
+      ph$12ee8  rts $2320
+      ph$12ee9  jsr $b223
+      ph$12eec  ldy $0456,X
+
+R ph$133a8  读侧 → 后继 cmp $035b,X
+      ph$133a2  and #$7f
+      ph$133a4  cmp #$65
+      ph$133a6  bne ph$133ee
+
+R ph$13435  读侧 → 后继 cmp $035b,X
+      ph$1342c  isb $ffff,Y
+      ph$1342f  isb $ffff,Y
+      ph$13432  ldy $0456,X
+
+R ph$1874b  读侧 → 后继 cmp #$a
+      ph$18744  ldx $3b
+      ph$18746  lda $004a,X
+      ph$18749  bmi ph$18781
+
+R ph$18c64  读侧 → 后继 cmp #$1d　★$1D 判等
+      ph$18c5e  ldx #$0
+      ph$18c60  lda $3c,X
+      ph$18c62  bpl ph$18c6b
+
+R ph$1abd4  读侧 → 后继 cmp #$1
+      ph$1abcd  jmp $ac4e
+      ph$1abd0  lda #$1
+      ph$1abd2  sta $19
+
+R ph$1ac2a  读侧 → 后继 cmp #$a
+      ph$1ac25  iny $1984
+      ph$1ac26  sty $19
+      ph$1ac28  ldy #$0
