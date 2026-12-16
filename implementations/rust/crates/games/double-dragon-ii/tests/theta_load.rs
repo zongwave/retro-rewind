@@ -169,6 +169,15 @@ const CENSUS: [(&str, u32, u32, u32, u32); 3] = [
 
 /// Total loads and kernel entries over the three bands, as the register rows
 /// quote them (N-1/N-2 say 4,419 loads; N-3 says 21,608 kernel entries).
+///
+/// The figure was quoted as 4,319 in the forensic line's own prose for one batch.
+/// They corrected it to a typo in HANDOFF 第一百二十三段 §⑧ (commit `2d36e28`), and
+/// the artifact agrees rather than merely permitting it: each
+/// `p86_load_channel_<band>.jsonl` carries `meta.counts` with `D == rows == R`
+/// at 1,935 / 1,454 / 1,030 and exactly that many data rows (sha256
+/// `c086616d…` / `9b75622b…` / `9aaacc2d…`), so 4,319 names nothing measurable in
+/// the landed files. The sum is still derived band by band below, never typed in:
+/// a re-recording moves this constant or reddens the leg, not the other way round.
 const LOADS_TOTAL: u32 = 4419;
 const KERNELS_TOTAL: u32 = 21608;
 

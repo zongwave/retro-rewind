@@ -17,7 +17,10 @@
 //!      "0 read-modify-write writes" would be equally consistent with a classifier
 //!      that always says no;
 //!   3. the counts describing one byte on one tape are not interchangeable
-//!      ([`five_counts_one_byte_no_two_of_them_are_the_same_thing()`]).
+//!      ([`five_counts_one_byte_no_two_of_them_are_the_same_thing()`]);
+//!   4. a frame-end sample of a byte is not the ledger of writes to it, in either
+//!      direction ([`a_frame_end_sample_is_not_a_write_ledger()`]) - the forensic
+//!      line's P5b114 wording, measured on a byte both sides hold.
 //!
 //! Scope, stated before any number: three bands of the forensic line's channels
 //! (`p89`/`p111`), whole bands rather than a frame window, and byte addresses
@@ -33,7 +36,8 @@ use double_dragon_ii::angletable::{
 };
 use double_dragon_ii::e0_channel::{
     default_e0_channel_advl4_path, default_e0_channel_fuzz_long_path,
-    default_e0_channel_play1_path, read_e0_channel, E0Channel, E0_CHANNEL_SCHEMA,
+    default_e0_channel_play1_path, read_e0_channel, E0Channel, BAND_ADVL4, BAND_FUZZ_LONG,
+    BAND_PLAY1, E0_CHANNEL_SCHEMA,
 };
 use double_dragon_ii::golden_audit::{ANGLE_WINDOW_WRITE_FORM_ROWS, E0_WRITE_FORM_ROWS};
 use double_dragon_ii::trace::{default_trace_v2_path, read_trace};
@@ -519,5 +523,114 @@ fn the_paths_are_the_published_ones() {
             "p111_e0_channel_tape_fuzz_long.jsonl",
         ],
         "a helper stopped naming the file the manifest pins"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 5. a frame-end sample is a different instrument than a write ledger
+// ---------------------------------------------------------------------------
+
+/// Group the producer's per-write ledger by frame: `(rows, frames touched,
+/// frames whose toggle count is even, the busiest frame)`.
+///
+/// Every row in that ledger **moves** bit 4 (`pre` and `v` differ in that bit), so
+/// a frame holding an even number of rows ends with bit 4 exactly where the frame
+/// began. This is the shape that makes the two instruments non-interchangeable:
+/// to a reader that samples the byte at frame boundaries, such a frame is
+/// indistinguishable from a frame in which nothing touched the bit at all.
+fn bit4_ledger_by_frame(c: &E0Channel) -> (u64, usize, usize, usize) {
+    let mut per_frame: std::collections::BTreeMap<u64, usize> = std::collections::BTreeMap::new();
+    for flip in &c.flips {
+        *per_frame.entry(flip.frame).or_insert(0) += 1;
+    }
+    let rows: usize = per_frame.values().sum();
+    let even = per_frame.values().filter(|count| *count % 2 == 0).count();
+    (
+        rows as u64,
+        per_frame.len(),
+        even,
+        per_frame.values().copied().max().unwrap_or_default(),
+    )
+}
+
+/// The forensic line's P5b114 wording — "a frame-end reading is not a decision
+/// station" — measured on a byte we both hold. It fails in **both** directions,
+/// so neither instrument can be repaired into the other by rescaling.
+///
+/// * Under-reporting, measured here: on `tape_play1` the ledger has 161
+///   bit-4-moving writes spread over 80 frames, and 63 of those 80 frames
+///   (78.8%) hold an even number of them — for those frames a frame-end sample of
+///   bit 4 says "nothing happened" no matter what the station did.
+/// * Over-reporting, published by them for `$D1`: four frames end with `$D1 >= 3`
+///   while the station that tests the gate ran zero times. A frame-end condition
+///   can be satisfied without the decision ever being taken.
+///
+/// Caveat that keeps this honest: the frame-end column of this file counts the
+/// **whole byte**, so an even number of bit-4 toggles does not force a frame to
+/// be invisible — other bits can still make the byte differ. What the numbers
+/// license is only "the two counts are different populations", never "74 of the
+/// 161 writes were seen".
+/// Per band: `(rows, frames touched, frames whose toggles cancel, the busiest
+/// frame)`. Measured from the channels, pinned so a re-recording moves the table
+/// rather than the wording.
+const BIT4_LEDGER: [(&str, u64, usize, usize, usize); 3] = [
+    (BAND_PLAY1, 161, 80, 63, 4),
+    (BAND_ADVL4, 669, 302, 295, 6),
+    (BAND_FUZZ_LONG, 2_221, 747, 598, 9),
+];
+
+#[test]
+fn a_frame_end_sample_is_not_a_write_ledger() {
+    for (band, rows, touched, even, busiest) in BIT4_LEDGER {
+        let c = e0(band);
+        assert_eq!(
+            (rows, touched, even, busiest),
+            bit4_ledger_by_frame(c),
+            "{band}: the bit-4 ledger grouped by frame moved"
+        );
+        assert_eq!(
+            rows,
+            c.flips.len() as u64,
+            "{band}: every row belongs to a frame"
+        );
+        assert!(
+            even * 2 > touched,
+            "{band}: the blind-to-bit-4 case is no longer the majority ({even} of {touched} \
+             frames), so this leg's wording has to be re-derived"
+        );
+        assert!(
+            (touched as u64) < rows,
+            "{band}: the ledger is no longer finer-grained than the frame, so frame and \
+             station have collapsed into one instrument"
+        );
+    }
+    // The frame-end instrument exists on one band only (the other two have no
+    // `dd2-trace` golden here), so the cross-instrument part is play1-scoped.
+    let (rows, touched, cancelling, _) = bit4_ledger_by_frame(e0(BAND_PLAY1));
+
+    let (comparisons, changes) = frame_end_e0_changes();
+    assert_eq!(
+        (comparisons, changes),
+        (5_999, 74),
+        "the frame-end reading of $E0 on our own golden moved"
+    );
+    assert!(
+        changes < touched as u64,
+        "a frame-end sample now sees at least as many changed frames as the ledger \
+         touched ({changes} vs {touched}): one of the two instruments changed"
+    );
+
+    // Four populations, four numbers: writes, frames touched, frames where those
+    // writes cancel on bit 4, frames where our byte differs. Nothing may be
+    // divided or multiplied to get from one to another.
+    let distinct: std::collections::BTreeSet<u64> =
+        [rows, touched as u64, cancelling as u64, changes]
+            .into_iter()
+            .collect();
+    assert_eq!(
+        distinct.len(),
+        4,
+        "two of {{rows, frames touched, cancelling frames, frame-end changes}} became \
+        the same number: {distinct:?}"
     );
 }
