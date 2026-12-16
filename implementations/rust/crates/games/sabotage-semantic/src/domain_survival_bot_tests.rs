@@ -61,13 +61,12 @@ use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::{
     booted_machine, booted_machine_seeded, domain_opening, domain_opening_seeded,
 };
-use crate::domain_tick_frame_tests::tick_on_record;
-use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
+use crate::domain_tick_frame_tests::diff_fields;
 use crate::domain_title_screen_tests::{off_screen_of, OffScreenAxis, TextAxis};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
     restart_late_entry, text_line_addr, Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput,
-    RestartInput, RestartOutcome, OFF_SCREEN_BYTES, TEXT_COLS,
+    RestartOutcome, OFF_SCREEN_BYTES, TEXT_COLS,
 };
 
 /// The gun's screen position: the walker boundary sits at ground columns 16/21
@@ -376,10 +375,11 @@ fn bot_ride(frames: u32, cap_alive: u32) -> BotRide {
         let key = decide(&view, &mut history, latch.frame);
         if let Some(key) = key {
             latch.issue(key);
+            game.press_key(key);
         }
-        let input = latch.input();
+        // ★【P182a】the script presses; the session answers for itself.
         latch.advance();
-        tick_on_record(&mut game, input);
+        game.tick(0, [false, false]);
         let after = BotView::from_snapshot(game.snapshot());
         // A strobe on a fire frame with the pool not full is one shot the bot
         // pulled; a para that vanished **while a shell of ours was in the air**
@@ -696,10 +696,11 @@ fn bot_ride_variant(frames: u32, variant: u8) -> u32 {
         };
         if let Some(key) = key {
             latch.issue(key);
+            game.press_key(key);
         }
-        let input = latch.input();
+        // ★【P182a】the script presses; the session answers for itself.
         latch.advance();
-        tick_on_record(&mut game, input);
+        game.tick(0, [false, false]);
         if game.snapshot().restart_pending {
             return frame;
         }
@@ -929,6 +930,7 @@ fn the_board_ride_holds_through_the_whole_game() {
         if let Some(key) = key {
             m.key_down(key);
             latch.issue(key);
+            game.press_key(key);
         }
         let reading = m.device_readings();
         let input = latch.input();
@@ -936,7 +938,17 @@ fn the_board_ride_holds_through_the_whole_game() {
             reading, input,
             "frame {frame}: the device ports did not hand over the byte the latch predicts"
         );
-        tick_on_record(&mut game, input);
+        // ★【P182a】the line above pins the **model** to the **board**; the domain no longer
+        // borrows either of them — it answers from its own latch, and that answer is what
+        // gets compared, per frame rather than per boundary (【P178a】/【P179a】 compared at
+        // boundaries). A frame the two latches answer differently has nowhere to hide.
+        let ran = game.tick(reading.paddle_count, reading.paddle_buttons);
+        assert_eq!(
+            ran.keyboard, reading.keyboard,
+            "frame {frame}: the session's own latch answered {:#04x} where the board's $C000 \
+             held {:#04x} — one side spent or set its strobe at a moment the other does not",
+            ran.keyboard, reading.keyboard
+        );
         latch.advance();
         let spkr_before = m.bus.spkr;
         let pc = m.run_frame(400_000);
@@ -1412,6 +1424,7 @@ fn board_ride_from_seed(seed: u16, cap: u32) -> (u32, u16, usize) {
         if let Some(key) = key {
             m.key_down(key);
             latch.issue(key);
+            game.press_key(key);
         }
         let reading = m.device_readings();
         let input = latch.input();
@@ -1419,7 +1432,17 @@ fn board_ride_from_seed(seed: u16, cap: u32) -> (u32, u16, usize) {
             reading, input,
             "seed {seed:#06x} frame {frame}: the device ports did not hand over the byte the latch predicts"
         );
-        tick_on_record(&mut game, input);
+        // ★【P182a】the domain answers this frame from its own latch; the byte it answers
+        // with is checked against the board's `$C000` on **this** frame, so a latch that
+        // spends or sets its strobe one frame off cannot ride past the boundary check.
+        let ran = game.tick(reading.paddle_count, reading.paddle_buttons);
+        assert_eq!(
+            ran.keyboard, reading.keyboard,
+            "seed {seed:#06x} frame {frame}: the session's own latch answered {:#04x} where the \
+             board's $C000 held {:#04x} — one side spent or set its strobe at a moment the \
+             other does not",
+            ran.keyboard, reading.keyboard
+        );
         latch.advance();
         let pc = m.run_frame(400_000);
         m.key_up();
@@ -1841,7 +1864,16 @@ pub(crate) fn cross_the_boundary(
 
     // The steer key, then the restart frame. The registers at `$40DD` are read
     // from the machine and handed to the domain, not assumed.
+    //
+    // ★【P182a】the same press goes to the **session** as well. Before this line the harness
+    // pressed the board and told its **own** latch model about it（【P121a】's
+    // `settle_after_harness_key`）but never the domain, so after a crossing the board rested
+    // on `'Y'` while the session still rested on whatever the bot last pulled — the frame
+    // body never noticed because a byte below the strobe asks for nothing, but the two
+    // latches were no longer the same state, and the hand door below would have had the
+    // session decline a key it was never shown.
     m.key_down(b'Y');
+    game.press_key(b'Y');
     let spkr_before = m.bus.spkr;
     m.run_until(|pc| pc == LATE_ENTRY, 200_000)
         .unwrap_or_else(|_| {
@@ -1894,13 +1926,10 @@ pub(crate) fn cross_the_boundary(
     // this ledger handed the machine's registers to the domain, so the latch was a copied
     // constant; from here every death of every band is a board witness that the
     // derivation is the machine's own value.
-    let outcome = game.restart_after_death(
-        RestartInput {
-            keyboard: 0xd9,
-            paddle_counts: [0, 0],
-        },
-        quiet_input(),
-    );
+    // ★【P182a】the hand door: the session reads its **own** latch for the key loop (which
+    // now holds the `'Y'` pressed above, strobed — the byte the byte door used to hand in by
+    // hand) and its bare code for the restart frame's body.
+    let outcome = game.restart_from_press_by_hand([0, 0], 0, [false, false]);
     assert_eq!(
         outcome,
         RestartOutcome::Restarted,
@@ -2171,14 +2200,27 @@ pub(crate) fn bot_ride_frame(
     if let Some(key) = state.policy.decide(&domain_view, history, latch.frame) {
         m.key_down(key);
         latch.issue(key);
+        game.press_key(key);
     }
+    let reading = m.device_readings();
     assert_eq!(
-        m.device_readings(),
+        reading,
         latch.input(),
         "frame {frame}: the device ports did not hand over the byte the latch predicts"
     );
-    let input = latch.input();
-    tick_on_record(game, input);
+    // ★【P182a】the flagship ride no longer feeds the domain a byte at all: the harness
+    // presses on **both** sides and each answers for itself. The line above keeps the
+    // harness's own model honest against the board; the line below is the new axis —
+    // the **session's** latch against the **board's**, per frame (【P178a】/【P179a】 only
+    // compared at boundaries), and `input` now carries what the domain actually answered.
+    let ran = game.tick(reading.paddle_count, reading.paddle_buttons);
+    assert_eq!(
+        ran.keyboard, reading.keyboard,
+        "frame {frame}: the session's own latch answered {:#04x} where the board's $C000 held \
+         {:#04x} — one side spent or set its strobe at a moment the other does not",
+        ran.keyboard, reading.keyboard
+    );
+    let input = ran;
     latch.advance();
     let spkr_before = m.bus.spkr;
     let pc = m.run_frame(400_000);

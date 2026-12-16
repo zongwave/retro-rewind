@@ -62,6 +62,11 @@ use sabotage_domain::{
 
 /// The steer key the key loop accepts: `$D9` ("Y").
 const STEER_KEY: u8 = 0xd9;
+/// ★【P182a】The **code** under that byte — what the latch keeps answering after the key
+/// loop spent the strobe at `$404B`. Both constructors below **press** this instead of
+/// handing a reading over, so the session's latch rests on the same byte the board's does
+/// (and a ride that starts here can compare the two latches from its very first frame).
+const STEER_CODE: u8 = STEER_KEY & sabotage_domain::KEY_CODE_BITS;
 
 /// The register values the late-entry header (`$40DD`) is entered with on the
 /// frame that leaves the key loop: `X` after the reload tail's walk, `A` from
@@ -69,8 +74,8 @@ const STEER_KEY: u8 = 0xd9;
 /// seed — pin 2 checks them by failing the whole page if they are wrong.
 ///
 /// ★【P136a】this stopped being an **input** and became the **pin**. Both constructors below
-/// derive the pair the way a restart does ([`Game::opening_after_keyloop`] /
-/// [`Game::restart_after_death`]) and then assert the byte that reached the drop budget
+/// derive the pair the way a restart does ([`Game::opening_from_press_by_hand`] /
+/// [`Game::restart_from_press_by_hand`], ★【P182a】the hand doors) and then assert the byte that reached the drop budget
 /// (`$42DB`) is `LATE_AT_OPENING.a`, so "the value has not drifted" and "the model computes
 /// it" remain two separate claims — and the board-compared openings in this file are
 /// themselves witnesses for the derivation, because a wrong derivation now moves their page.
@@ -94,14 +99,11 @@ pub(crate) fn booted_machine(high_score: u32) -> SemanticMachine {
 
 /// The domain's own opening frame, for the same steer key and parked paddles.
 pub(crate) fn domain_opening(high_score: Bcd16) -> Game {
-    let game = Game::opening_after_keyloop(
-        high_score,
-        RestartInput {
-            keyboard: STEER_KEY,
-            paddle_counts: [0, 0],
-        },
-        quiet_input(),
-    );
+    // ★【P182a】the **hand** door: press the steer code once and let the session's own
+    // latch answer both the `$4044` key loop and the opening frame's body. The byte door
+    // this replaces handed the body a `keyboard:` reading, which is the half the board
+    // has already spent by then (【P180a】: `$404B` and `$4173` each take one).
+    let game = Game::opening_from_press_by_hand(high_score, STEER_CODE, [0, 0], 0, [false, false]);
     assert_eq!(
         game.snapshot().bomb_drop_counter,
         LATE_AT_OPENING.a,
@@ -151,14 +153,11 @@ pub(crate) fn domain_opening_seeded(high_score: Bcd16, rng_seed: u16) -> Game {
     let (mut snapshot, page) = Game::attract(high_score).into_parts();
     snapshot.rng_state = rng_seed;
     let mut game = Game::new(snapshot, page);
+    // ★【P182a】same hand door as `domain_opening`: one press, then the session reads its
+    // own latch on both halves of the restart.
+    game.press_key(STEER_CODE);
     assert_eq!(
-        game.restart_after_death(
-            RestartInput {
-                keyboard: STEER_KEY,
-                paddle_counts: [0, 0],
-            },
-            quiet_input(),
-        ),
+        game.restart_from_press_by_hand([0, 0], 0, [false, false]),
         RestartOutcome::Restarted,
         "a seeded opening still needs the steer key the loop accepts"
     );
