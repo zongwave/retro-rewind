@@ -4,6 +4,13 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P168a/P168b（已推 `dae56ca`／`3d3fafc`）：**帧内页面顺序残差清零——枪座底座那六行是「向下」走的（`$6C33 ldx #$AE` → `$6C54 dex`／`$6C56 cpx #$A9`／`$6C58 bcs`，第一笔 `$3AE2`、最后一笔 `$26E2`），修完五帧全部逐笔同序（58／212／258／168／198 全序）**
+
+- 证了什么：域此前从行 `$A9` 向上走 ⇒ 六行 18 笔是同一批地址、合并是 XOR、地址互不相同 ⇒ **终页逐字节相同**，所以边界整页对账／存储条数／死亡指纹／写手普查**没有一条会红**；只有【P167a】的帧内流抓得到。⇒ "**边界相同不等于帧内时序相同**"第二次独立命中（第一次是飞艇摆动的整块擦画 vs 逐行擦画交替）。新增具名常量 `GUN_BASE_WALK_START_ROW = $AE`（`GUN_BASE_FIRST_ROW` 保留为窗口上沿，免得 "FIRST" 被读成遍历起点）。
+- ★性质判定：`$AE` 起步与 `dex/cpx/bcs` 早写在 `semantic_routines::draw_gun_base` 的转写里 ⇒ 这是**复刻缺口**而非取证缺口；帧内流的价值不在发现新指令，而在发现"已经知道却写错了的东西"。
+- 证人分工：域侧 `the_gun_base_pass_walks_the_pedestal_downward_from_the_row_it_starts_on`（这一遍**内部**的 18 个地址）／语义侧 `the_frame_that_carried_the_inframe_order_residual_now_replays_in_full`（**整帧**全序）——不可互替：把这一遍挪到帧里别处，域侧照样绿。【P167a】那条"残差是顺序不是内容"的钉桩按其自述约定删除。
+- 闸门：`sabotage-domain` **420 passed**（＋1）。
+
 ## P167a/P167b（已推 `db932f0`／`d278096`）：**★页面搬进「帧内」观察集：`Screen` 多一条 `PageChange{addr,before,after,writer}` 流，机器侧逐指令取整页改动流（必须 `defuse_routines(true)`）、域侧只跑一次普通 `Game::tick`，两条流按 `(addr, after)` 对齐报「同序前缀＋多重集差」**
 
 - 证了什么：五帧读数（种子 0，机器＝域＝同序前缀）58／212／258→240／168／198，`域缺 0`／`域多 0` 全程成立 ⇒ 内容一直全等、差的只是帧内**先后**；顺手抓出错序一条：`flier_swing_pass` 原写"先擦完 10 行再画完 10 行"，板子是每行 `$63BA/$63C5/$63D0/$63DB` 擦四笔紧跟 `$63EB/$63F6/$6401/$640C` 画四笔（XOR 可交换 ⇒ 边界永远看不见）。
