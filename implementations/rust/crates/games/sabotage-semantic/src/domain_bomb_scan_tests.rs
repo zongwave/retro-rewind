@@ -30,14 +30,20 @@
 
 use crate::domain_bomb_frame_tests::{
     assert_window_matches, machine_frame, scan_window_from_machine, sprite_bytes, Case, DomainSide,
-    Seed, Slot, Triple, BOMB_COUNT, GUN_TIMER, SCAN_STRIDE, SCAN_TWIN, SHELL_WINDOW, STATUS,
+    Seed, Slot, Triple, BOMB_COUNT, FRAME_ENTRY, GUN_TIMER, PULLED_RETURN, RETURN_STUB,
+    SCAN_STRIDE, SCAN_TWIN, SHELL_WINDOW, STATUS,
+};
+// 【P199e】the routine-level placement witness: the census recorder and the three sites
+// its claims are named by.
+use crate::domain_rng_arrival_tests::{
+    Ridden, BURST_RNG_HI_SITE, BURST_RNG_LO_SITE, SCORE_XOR_SITE,
 };
 use crate::SemanticMachine;
 use sabotage_domain::rules::BOMB_IMAGES;
 use sabotage_domain::{
     hires_line, x_pixel_mask, x_pixel_to_column, Bcd16, BombKill, BombScanFrame, BombScanWindow,
-    BOMB_DX, SCORE_DIGITS, SCORE_FIRST_COLUMN, SCORE_FIRST_ROW, SCORE_GLYPHS, SCORE_GLYPH_ROWS,
-    SHRAPNEL_SLOTS,
+    RngWriter, BOMB_DX, SCORE_DIGITS, SCORE_FIRST_COLUMN, SCORE_FIRST_ROW, SCORE_GLYPHS,
+    SCORE_GLYPH_ROWS, SHRAPNEL_SLOTS,
 };
 
 /// The standing fixture: one fresh bomb at `(100, 20)` in sprite frame 0, whose
@@ -725,4 +731,163 @@ fn a_killed_bomb_owes_next_frames_erase_and_pays_it_once() {
             "${addr:04X} came back: the erase pass paid the debt twice"
         );
     }
+}
+
+/// 【P199e】The kill tail's burst chain, **dated** on the frame's own write axis.
+///
+/// 【P199c】wired this chain into the axis and then its own tooth sweep found the
+/// firing ride never buys it: 5,128 frames of the shipped volley law and not one bomb
+/// shot down, so removing the placement left that witness green. Everything else about
+/// this frame has been machine-witnessed here for ages - the whole 8 KiB page, the RNG
+/// word, the shrapnel board, the score, the sound pair - which is what makes the one
+/// missing fact worth naming: **where in the frame's store stream** the burst spent the
+/// word. This case supplies it at routine level: [`Ridden::census_routine`] runs the
+/// same `$69D6` frame with the fused layer off, so every store at `$5169`/`$5171`/`$5BC1`
+/// carries its pc and the HIRES count that preceded it, and the session's own
+/// [`RngArrivals`](sabotage_domain::RngArrivals) window answers for the same writes.
+///
+/// The claim is the interleaving, not three separate counts: one burst of `2n` stores
+/// and the kill's `+$19` XOR, in the machine's order, byte for byte, position for
+/// position - so a placement moved after the score, or a chain that forgot a store,
+/// reddens here even with every end-state byte still equal.
+#[test]
+fn a_killed_bombs_burst_is_dated_before_the_score_it_precedes() {
+    let byte = sprite_byte(SPRITE, ROW_OFF, 0);
+    let pixel = overlapping_pixel(COL, byte).expect("the left byte carries a pixel bit");
+    let case = Case::new([Slot::fresh(Triple::new(ROW, COL, SPRITE)), Slot::IDLE])
+        .lit(vec![(page_byte(ROW, COL, ROW_OFF, 0), 0x01)])
+        .scan(&[Seed::armed(0, scanned_row(ROW, ROW_OFF), pixel)]);
+
+    // The session's side, on the same RAM, with its write axis armed before the frame.
+    let booted = case.boot();
+    let mut domain = DomainSide::from_machine(&booted);
+    domain.arm_page_log();
+    let mut window = scan_window_from_machine(&booted);
+    let frame = domain.frame_with_scan(&mut window);
+    assert_eq!(frame.kill_count, 1, "the fixture lost its kill");
+
+    // The machine's side: the same booted case, one routine, every store recorded.
+    let mut r = Ridden::attach(case.boot());
+    let steps = r.census_routine(FRAME_ENTRY, RETURN_STUB, PULLED_RETURN, 400_000);
+    assert!(
+        steps > 1_000,
+        "the routine came back in {steps} steps - too few to have drawn, scanned and killed"
+    );
+
+    let placed = [BURST_RNG_LO_SITE, BURST_RNG_HI_SITE, SCORE_XOR_SITE];
+    let bus: Vec<_> = r
+        .logical_draws()
+        .iter()
+        .filter(|d| placed.contains(&d.pc))
+        .cloned()
+        .collect();
+    let burst = bus
+        .iter()
+        .filter(|d| d.pc == BURST_RNG_LO_SITE || d.pc == BURST_RNG_HI_SITE)
+        .count();
+    assert!(
+        burst >= 2 && burst % 2 == 0,
+        "the kill tail stored its burst {burst} times: a burst is one pair per fragment"
+    );
+    assert_eq!(
+        bus.iter().filter(|d| d.pc == SCORE_XOR_SITE).count(),
+        1,
+        "this frame's kill pays for exactly one IncreaseScore XOR"
+    );
+
+    let arrivals = domain.rng_arrivals();
+    assert_eq!(
+        arrivals.overflow(),
+        0,
+        "the kill frame outgrew the arrival window"
+    );
+    let stamps: Vec<_> = arrivals
+        .arrivals()
+        .iter()
+        .filter(|a| {
+            matches!(
+                a.writer,
+                RngWriter::ShrapnelBurst | RngWriter::IncreaseScoreXor
+            )
+        })
+        .collect();
+    assert_eq!(
+        stamps.len(),
+        bus.len(),
+        "the machine stored {} writes at the kill tail's sites while the session placed {}",
+        bus.len(),
+        stamps.len()
+    );
+    for (index, (arrival, draw)) in stamps.iter().zip(bus.iter()).enumerate() {
+        let expected = if draw.pc == SCORE_XOR_SITE {
+            RngWriter::IncreaseScoreXor
+        } else {
+            RngWriter::ShrapnelBurst
+        };
+        assert_eq!(
+            arrival.writer, expected,
+            "store {index}: the machine wrote ${:#06X} while the session placed {:?}",
+            draw.pc, arrival.writer
+        );
+        assert_eq!(
+            arrival.stores_before, draw.page_before,
+            "store {index}: the session placed it after {} page stores where the machine \
+             had taken {}",
+            arrival.stores_before, draw.page_before
+        );
+        let low = draw.pc != BURST_RNG_HI_SITE;
+        let stored = if low {
+            arrival.rng_after as u8
+        } else {
+            (arrival.rng_after >> 8) as u8
+        };
+        assert_eq!(
+            stored, draw.val,
+            "store {index}: the session left {stored:#04X} where the machine stored {:#04X}",
+            draw.val
+        );
+    }
+
+    // The order the comments in `updates.rs` claim, now read off the board rather than
+    // asserted from the disassembly: the burst first, the score's XOR **last** — and
+    // the XOR sits ahead of the 42 digit stores its own `IncreaseScore` call makes
+    // (【P195a】's reading, here on the kill tail instead of a bare call), which is why
+    // the two ends of this chain share one `page_before`.
+    let xor_at = bus
+        .iter()
+        .position(|d| d.pc == SCORE_XOR_SITE)
+        .expect("the XOR store, counted above");
+    assert_eq!(
+        stamps[xor_at].writer,
+        RngWriter::IncreaseScoreXor,
+        "the session's XOR is not the last of the chain either"
+    );
+    assert_eq!(
+        xor_at,
+        bus.len() - 1,
+        "the score's XOR is not the tail of the kill chain: {} stores followed it",
+        bus.len() - 1 - xor_at
+    );
+    assert_eq!(
+        bus[xor_at].page_before, bus[0].page_before,
+        "the kill's XOR no longer shares the burst's position: it moved behind some page work"
+    );
+    assert_eq!(
+        bus[0].page_before, 1,
+        "the kill fired on a page the pass had not merged onto: this case is meant to kill on          the byte whose merge made the contact, one store in"
+    );
+    // ★The whole store stream, not just the three dated sites: the pass merges the
+    // killing byte, the tail spends the word and repaints the scoreboard, and only then
+    // does the loop merge the sprite's remaining seven bytes. Nothing but the order the
+    // board itself took.
+    assert_eq!(
+        r.page_stream(),
+        domain.page_store_stream(),
+        "the frame's gross page store stream no longer matches store for store"
+    );
+    assert_eq!(
+        r.page_stores(),
+        domain.page_store_count(),
+        "the frame's page stores no longer agree on the far side of the chain"
+    );
 }

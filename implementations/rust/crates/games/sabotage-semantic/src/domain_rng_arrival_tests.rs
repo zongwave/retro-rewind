@@ -113,13 +113,13 @@ const INC_RNG_HI_SITE: u16 = 0x61AE;
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Draw {
     /// The instruction that stored.
-    pc: u16,
+    pub(crate) pc: u16,
     /// `$42E4` or `$42E5`.
-    addr: u16,
+    pub(crate) addr: u16,
     /// The byte stored.
-    val: u8,
+    pub(crate) val: u8,
     /// How many HIRES stores the frame had already taken when this one landed.
-    page_before: u64,
+    pub(crate) page_before: u64,
 }
 
 /// The machine's bus behind an RNG store recorder. Nothing else is added: reads,
@@ -330,6 +330,56 @@ impl Ridden {
                 return pc;
             }
         }
+    }
+
+    /// 【P199e】Run **one routine** under the census instead of a frame of the main
+    /// loop: the same prologue the routine-level harness uses
+    /// ([`crate::domain_bomb_frame_tests::machine_frame`]), then step until the pulled
+    /// return address is back on the PC. [`Ridden::attach`] already dropped the fused
+    /// layer, so every pc the recorder sees is an instruction inside the ROM routine -
+    /// which is what makes this the machine's half of a **placement** witness: a
+    /// routine-level fixture that used to compare only end states can now say where in
+    /// the frame's own store stream each RNG draw landed. Returns the steps taken; the
+    /// pc it landed on is asserted here, so a case cannot silently run past its return.
+    pub(crate) fn census_routine(
+        &mut self,
+        entry: u16,
+        return_stub: u16,
+        pulled_return: u16,
+        max_steps: u64,
+    ) -> u64 {
+        self.cpu.pc = entry;
+        self.cpu.sp = 0xfd;
+        self.bus.inner.poke(0x01fe, pulled_return as u8);
+        self.bus.inner.poke(0x01ff, (pulled_return >> 8) as u8);
+        self.cpu.crashed = false;
+        self.cpu.reset_pending = false;
+        self.cpu.pending_nmi = false;
+        self.cpu.pending_irq = false;
+        self.bus.begin_frame();
+        let mut steps = 0u64;
+        while self.cpu.pc != return_stub {
+            assert!(
+                steps < max_steps,
+                "the routine at {entry:#06X} never returned to {return_stub:#04X} within {max_steps} steps"
+            );
+            self.step();
+            steps += 1;
+        }
+        assert!(!self.cpu.crashed, "the routine crashed");
+        assert!(!self.cpu.reset_pending, "the routine asked for a reset");
+        steps
+    }
+
+    /// 【P199e】This window's RNG draws, one entry per draw (the
+    /// [`CensusBus::logical_draws`] currency the placement witnesses speak).
+    pub(crate) fn logical_draws(&self) -> Vec<Draw> {
+        self.bus.logical_draws()
+    }
+
+    /// 【P199e】How many HIRES stores this window has taken so far.
+    pub(crate) fn page_stores(&self) -> u64 {
+        self.bus.page_stores
     }
 
     /// 【P196a】Open the bus's next frame window (the recorder half of a frame; the
@@ -637,12 +687,12 @@ const CREATE_LO_SITE: u16 = 0x61A9;
 const CREATE_HI_SITE: u16 = 0x61AE;
 /// `$5169`/`$5171`: the burst's `+$7B` step, placed by 【P198a】 at the gun-explode call
 /// (`add_shrapnel` hands its chain back through `ShrapnelSpawnResult::steps`).
-const BURST_RNG_LO_SITE: u16 = 0x5169;
+pub(crate) const BURST_RNG_LO_SITE: u16 = 0x5169;
 /// `$5171`: that step's high byte.
-const BURST_RNG_HI_SITE: u16 = 0x5171;
+pub(crate) const BURST_RNG_HI_SITE: u16 = 0x5171;
 /// 【P199b】`$5BC1`: the score delta XOR-ed into the RNG low byte inside
 /// `IncreaseScore`. The domain's twin is [`RngWriter::IncreaseScoreXor`].
-const SCORE_XOR_SITE: u16 = 0x5BC1;
+pub(crate) const SCORE_XOR_SITE: u16 = 0x5BC1;
 /// 【P199b】`$5E3B`/`$5E4D`/`$5E58`: the three muzzle-mix stores of `fire_shell`
 /// (low, high, low). The domain's twin is [`RngWriter::MuzzleMix`].
 const MUZZLE_MIX_SITES: [u16; 3] = [0x5E3B, 0x5E4D, 0x5E58];

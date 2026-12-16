@@ -14,7 +14,9 @@ use crate::rules::{
     FLIER_SUB_IMAGE, FLIER_THRESHOLDS, PARA_THRESHOLDS,
 };
 use crate::score::{Bcd16, Fixed8x8};
-use crate::screen::{PageWriter, RngStep, RngSteps, RngWriter, Screen, SpriteContact};
+use crate::screen::{
+    PageWriter, RngStep, RngSteps, RngWriter, Screen, SpriteContact, SpriteContacts,
+};
 use crate::spawn::{add_shrapnel, ShrapnelSpawn, COUNT_TAB};
 use crate::state::{
     store_high_byte, store_low_byte, SaboteurWalk, BOMB_SLOTS, FLIER_SLOTS, GROUND_COLUMNS,
@@ -989,10 +991,16 @@ fn bomb_shot_tail(page: &mut Screen, bomb: &Bomb, world: &mut BombFrameWorld<'_>
     *world.shrapnel_cursor = result.last_slot;
     // 【P199c】The chain is dated here - after the sound byte's position and
     // **ahead** of the `+$19` `increase_score_with_screen` below, which is `$6B20`'s
-    // own order (`JSR $510E` then `lda #$19` / `jsr $5BB8`). Named honestly: the
-    // firing ride's own tooth sweep never buys this call - its player shoots no bomb
-    // down in 5,128 frames, so commenting this line out leaves that witness green.
-    // The placement is the routine's order, not a claim a board has checked yet.
+    // own order (`JSR $510E` then `lda #$19` / `jsr $5BB8`).
+    //
+    // 【P199e】closed the gap this note left open. The firing ride still never buys
+    // it (its player shoots no bomb down in 5,128 frames), but the routine-level
+    // census does: `domain_bomb_scan_tests::a_killed_bombs_burst_is_dated_before_the_score_it_precedes`
+    // runs this `$69D6` frame with the fused layer off and compares every store at
+    // `$5169`/`$5171`/`$5BC1` - writer, byte, and how many HIRES stores the frame had
+    // taken when it landed - plus the pass's whole store stream. Removing this line
+    // reddens it ("the machine stored 29 writes at the kill tail's sites while the
+    // session placed 1").
     page.note_rng_steps(result.steps);
     *world.sound = ShellTailKind::Bomb.sound();
     increase_score_with_screen(
@@ -1072,25 +1080,42 @@ pub fn bomb_frame_with_screen_and_scan(
             let image = bomb_image(bomb.x_lo);
             page.set_writer(PageWriter::BombDraw);
             page.record_bomb_draw(true, bomb.y, bomb.x_hi, image);
-            let contacts = page.bomb_pass_contacts(bomb.y, bomb.x_hi, image);
-            page.record_bomb_contacts(true, &contacts);
-            for hit in contacts.iter() {
-                contact = true;
-                let Some(scan_slot) = scan_for_kill(window, hit) else {
-                    continue;
-                };
-                // `$6B03 ldx $76` / `$6B06 sta $6B51,X`.
-                bomb.status = 0;
-                debug_assert!(
-                    frame.kill_count < BOMB_KILLS_PER_FRAME,
-                    "more kills than bytes"
-                );
-                frame.kills[frame.kill_count] = BombKill {
-                    bomb_slot: slot,
-                    scan_slot,
-                };
-                frame.kill_count += 1;
-                bomb_shot_tail(page, bomb, world);
+            // ★【P199e】one byte at a time, because `$6A90` is one byte at a time:
+            // `$6AA5 sta ($7D),Y` merges a byte, `$6AA7 cmp`/`$6AAA beq` asks about
+            // **that** byte and `$6AAC jsr $6AC9` scans it — so a kill's whole tail
+            // (`jsr $6B1D` → shrapnel's RNG, the sound pair, `jmp $5BB8` → the score's
+            // 42 digit stores) lands **inside** the merge loop, before `$6AAF iny`
+            // moves on. Running [`Screen::bomb_pass_contacts`] to completion first and
+            // the scan afterwards put the burst behind all eight stores; the board's
+            // store census says it took one. The page the tail repaints is therefore
+            // the page the *next* byte of this sprite merges into, which is the reading
+            // [`Screen::bomb_pass_byte`] exists to give.
+            for (row_off, pair) in image.as_chunks::<2>().0.iter().enumerate() {
+                let row_off = u8::try_from(row_off).expect("four rows per frame");
+                for (side, &byte) in pair.iter().enumerate() {
+                    let side = u8::try_from(side).expect("two bytes per row");
+                    let Some(hit) = page.bomb_pass_byte(bomb.y, bomb.x_hi, row_off, side, byte)
+                    else {
+                        continue;
+                    };
+                    contact = true;
+                    page.record_bomb_contacts(true, &SpriteContacts::one(hit));
+                    let Some(scan_slot) = scan_for_kill(window, &hit) else {
+                        continue;
+                    };
+                    // `$6B03 ldx $76` / `$6B06 sta $6B51,X`.
+                    bomb.status = 0;
+                    debug_assert!(
+                        frame.kill_count < BOMB_KILLS_PER_FRAME,
+                        "more kills than bytes"
+                    );
+                    frame.kills[frame.kill_count] = BombKill {
+                        bomb_slot: slot,
+                        scan_slot,
+                    };
+                    frame.kill_count += 1;
+                    bomb_shot_tail(page, bomb, world);
+                }
             }
         }
         frame.video_contact[slot] = contact;

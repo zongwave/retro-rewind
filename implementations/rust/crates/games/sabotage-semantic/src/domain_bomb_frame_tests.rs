@@ -56,12 +56,12 @@ use sabotage_domain::{
 
 /// The whole `$69D6-$6A86` routine as the backend exports it: one step, one
 /// frame, including both sprite passes (the arm issues `jsr $6A87` itself).
-const FRAME_ENTRY: u16 = 0x69d6;
+pub(crate) const FRAME_ENTRY: u16 = 0x69d6;
 /// Where the routine's `rts` lands: `Cpu::pull` increments `sp` before reading,
 /// so with `sp = $FD` the caller frame sits at `$01FE`/`$01FF`, and `rts` returns
 /// to the pulled value plus one.
-const RETURN_STUB: u16 = 0x0300;
-const PULLED_RETURN: u16 = RETURN_STUB - 1;
+pub(crate) const RETURN_STUB: u16 = 0x0300;
+pub(crate) const PULLED_RETURN: u16 = RETURN_STUB - 1;
 
 /// `$6B49 + slot`: the nine parallel two-byte-per-slot fields. Stepping by 4
 /// across nine fields would write `$6B5B`/`$6B5C` — the first two `BOMB_DX`
@@ -527,6 +527,41 @@ impl DomainSide {
             score: Bcd16::new(m.peek(SCORE_LO), m.peek(SCORE_HI)),
             sound: [m.peek(SOUND_NUM), m.peek(SOUND_CTR)],
         }
+    }
+
+    /// 【P199e】Arm this side's page log **and open the frame's net window**, so the frame
+    /// about to run can be asked where in its own write stream each RNG store landed.
+    /// Paired with [`Self::rng_arrivals`], the two turn a routine-level fixture into a
+    /// witness on the frame's axis, which until now only the whole-life rides could give.
+    ///
+    /// ★The two calls are one door on purpose. [`Screen::arm_page_change_log`] alone
+    /// leaves [`Screen::frame_started`] false, and `note_byte_stored` returns on that
+    /// gate — so an armed-but-unanchored session counts zero stores and every
+    /// [`RngArrival::stores_before`](sabotage_domain::RngArrival) comes back `$0000`,
+    /// which is exactly the reading that would lie about the frame's order. The door
+    /// below is the close-anchor-begin shape [`crate::game::Game::tick_on`] lays.
+    pub(crate) fn arm_page_log(&mut self) {
+        self.page.arm_page_change_log();
+        self.page.close_net_window();
+        self.page.anchor_net();
+        self.page.begin_frame();
+    }
+
+    /// 【P199e】How many HIRES stores this side's frame window has taken — the same
+    /// currency [`sabotage_domain::Screen::frame_store_count`] and the machine's
+    /// store census speak, so the far side of the chain can be compared as a total.
+    pub(crate) fn page_store_count(&self) -> u64 {
+        self.page.frame_store_count()
+    }
+
+    /// 【P199e】This side's frame store stream (page offsets, store order).
+    pub(crate) fn page_store_stream(&self) -> &[u16] {
+        self.page.frame_store_stream()
+    }
+
+    /// 【P199e】The arrivals this side's frame placed, in the order it placed them.
+    pub(crate) fn rng_arrivals(&self) -> sabotage_domain::RngArrivals {
+        self.page.rng_arrivals()
     }
 
     /// The kill-carrying frame: [`bomb_frame_with_screen_and_scan`] over the same

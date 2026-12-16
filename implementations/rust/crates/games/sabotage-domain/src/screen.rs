@@ -1614,6 +1614,16 @@ impl SpriteContacts {
         self.len() - self.own_sprite()
     }
 
+    /// 【P199e】A pass log holding exactly one contact, for the interleaved driver in
+    /// [`crate::updates::bomb_frame_with_screen_and_scan`], which hands each byte to
+    /// [`Screen::record_bomb_contacts`] as the merge reaches it instead of collecting
+    /// the sprite first.
+    pub(crate) fn one(contact: SpriteContact) -> Self {
+        let mut out = Self::default();
+        out.push(contact);
+        out
+    }
+
     fn push(&mut self, contact: SpriteContact) {
         self.items[self.len] = contact;
         self.len += 1;
@@ -3181,36 +3191,78 @@ impl Screen {
             "a sprite whose top row is {row} runs off the {HIRES_ROWS}-row line table"
         );
         let mut log = SpriteContacts::default();
-        // The frame is four rows of two bytes, in row-major order: `$6ABF dey`
-        // / `$6AC0 inx` / `$6AC1 inx` step the sprite two bytes per row.
         for (row_off, pair) in sprite.as_chunks::<2>().0.iter().enumerate() {
             let offset = u8::try_from(row_off).expect("four rows per frame");
-            let line = hires_line(row + offset);
-            // $6A9C inc $77 runs before the merge, so the leg's own row reading
-            // is one past the row being written, and $6AEA cpy $77 confirms it.
-            let row_after = row.wrapping_add(offset).wrapping_add(1);
             for (side, &byte) in pair.iter().enumerate() {
                 let side = u8::try_from(side).expect("two bytes per row");
-                // `Y` is a byte register and `$6AAF iny` steps it, so the right
-                // byte of a column-255 sprite lands at column 0 of the same
-                // line. P94a pinned this against the leg itself.
-                let addr = line.wrapping_add(u16::from(col.wrapping_add(side)));
-                // Read before the merge: [`Screen::byte_at`] checks the same range
-                // [`Screen::xor_draw`] does, so this moves no panic - only its line.
-                let lit_before = self.byte_at(addr);
-                let owner_before = self.last_writer[usize::from(addr - HIRES_PAGE_BASE)];
-                if self.xor_draw(addr, &[byte]) {
-                    log.push(SpriteContact {
-                        row_after,
-                        column: col.wrapping_add(side),
-                        sprite_byte: byte,
-                        lit_before,
-                        owner_before,
-                    });
+                if let Some(contact) = self.bomb_pass_byte(row, col, offset, side, byte) {
+                    log.push(contact);
                 }
             }
         }
         log
+    }
+
+    /// 【P199e】**One byte** of the pass: merge `(row + row_off, col + side)` and answer
+    /// for that byte alone, leaving the rest of the sprite untouched.
+    ///
+    /// This is the granularity `$6A90` actually runs at. `$6AA5 sta ($7D),Y` lands a
+    /// byte and `$6AA7 cmp` / `$6AAA beq` / `$6AAC jsr $6AC9` answer for **that same
+    /// byte** inside the same iteration, so a contact does not wait for the sprite:
+    /// the scan, the kill, `jsr $6B1D` and the score's 42 digit stores all land before
+    /// `$6AAF iny` moves to the next byte. 【P74d-2】pinned the pass's eight bytes and
+    /// 【P199c】pinned the burst's RNG placement; this is where the two meet, and the
+    /// frame's gross store stream is the axis that shows it — 【P199e】's
+    /// `a_killed_bombs_burst_is_dated_before_the_score_it_precedes` found the
+    /// whole-sprite form placing the kill after all eight stores where the board had
+    /// taken one.
+    ///
+    /// The values carried out are the ones the scan compares against — `$77` **after**
+    /// `$6A9C`'s `inc` and `Y` after `$6AAF`'s `iny` — and `lit_before` / `owner_before`
+    /// are read **before** this merge, so a page the kill has already repainted changes
+    /// what a later byte of the same sprite reports. That is the point of the per-byte
+    /// form: [`Screen::record_bomb_contacts`]' ledger and the scan's argument see the
+    /// page as the merge loop sees it.
+    ///
+    /// # Panics
+    ///
+    /// As [`Screen::bomb_pass_contacts`], which is now a wrapper over this: a byte
+    /// register walking off the line table, or a merged byte outside the page.
+    pub fn bomb_pass_byte(
+        &mut self,
+        row: u8,
+        col: u8,
+        row_off: u8,
+        side: u8,
+        byte: u8,
+    ) -> Option<SpriteContact> {
+        assert!(
+            row_off < 4 && side < 2,
+            "a bomb sprite is four rows of two bytes, not row_off {row_off} side {side}"
+        );
+        assert!(
+            usize::from(row) + 3 < HIRES_ROWS,
+            "a sprite whose top row is {row} runs off the {HIRES_ROWS}-row line table"
+        );
+        let line = hires_line(row + row_off);
+        // $6A9C inc $77 runs before the merge, so the leg's own row reading
+        // is one past the row being written, and $6AEA cpy $77 confirms it.
+        let row_after = row.wrapping_add(row_off).wrapping_add(1);
+        // `Y` is a byte register and `$6AAF iny` steps it, so the right
+        // byte of a column-255 sprite lands at column 0 of the same
+        // line. P94a pinned this against the leg itself.
+        let addr = line.wrapping_add(u16::from(col.wrapping_add(side)));
+        // Read before the merge: [`Screen::byte_at`] checks the same range
+        // [`Screen::xor_draw`] does, so this moves no panic - only its line.
+        let lit_before = self.byte_at(addr);
+        let owner_before = self.last_writer[usize::from(addr - HIRES_PAGE_BASE)];
+        self.xor_draw(addr, &[byte]).then(|| SpriteContact {
+            row_after,
+            column: col.wrapping_add(side),
+            sprite_byte: byte,
+            lit_before,
+            owner_before,
+        })
     }
 
     /// `$5420-$545F`: one shrapnel fragment leg — the drawer's merge, used by
