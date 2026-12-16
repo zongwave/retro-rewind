@@ -21,7 +21,10 @@
 //! this motion diff.
 
 use crate::SemanticMachine;
-use sabotage_domain::{update_shells, Fixed8x8, Shell, SHELL_DELTA_TABLE, SHELL_SLOTS};
+use sabotage_domain::{
+    update_shells, Fixed8x8, Shell, ShellField, SHELL_DELTA_TABLE, SHELL_RECORD_STRIDE,
+    SHELL_SLOTS, SHELL_TABLE_BASE,
+};
 
 const SENTINEL: u16 = 0x02ff;
 const SHELL_BASE: u16 = 0x42f5;
@@ -232,4 +235,61 @@ fn two_shells_advance_independently() {
     for (slot, shell) in after.iter().enumerate().skip(1).take(SHELL_SLOTS - 2) {
         assert_eq!(*shell, Shell::default(), "slot {slot} untouched");
     }
+}
+
+/// 【P218a】address-law witness for the shell-record block the fused layer just
+/// adopted. The three lenses here are ones no existing shell test provides:
+/// 1. **Law** — every production constant must equal the literal the listing spells
+///    (`STA $42F4,X` @ `$5CF0`, `LDA/STA $42F5,X` @ `$5DF1`/`$5E02`, … through
+///    `STA $42F9,X` @ `$5FB5`), and the field names must be the domain's own
+///    [`ShellField`] offsets, not a parallel spelling.
+/// 2. **Span** — the `$5CEC` clear loop's `X = #$48..0` run is `1 + 8 * 9` stores:
+///    the pre-byte plus exactly eight records, `$42F4..=$433C`, with the next
+///    byte (`$433D`, twin-window tail past the loop) untouched by it.
+/// 3. **No drift** — the base is the domain's `SHELL_TABLE_BASE` itself, so the
+///    replay layer and the fused layer cannot each keep their own table address.
+#[test]
+fn the_shell_record_block_is_the_listing_the_fused_layer_spells() {
+    // Lens 1: constants vs listing literals ($42F4..$42FD), by role.
+    assert_eq!(crate::ram_map::SHELL_PRE_BYTE, 0x42f4, "clear-loop head");
+    let fields = [
+        ("status", crate::ram_map::SHELL_ACTIVE, ShellField::Active),
+        ("x.hi", crate::ram_map::SHELL_X_HI, ShellField::XHi),
+        ("x.lo", crate::ram_map::SHELL_X_LO, ShellField::XLo),
+        ("y.hi", crate::ram_map::SHELL_Y_HI, ShellField::YHi),
+        ("y.lo", crate::ram_map::SHELL_Y_LO, ShellField::YLo),
+        ("dx.hi", crate::ram_map::SHELL_DX_HI, ShellField::DxHi),
+        ("dx.lo", crate::ram_map::SHELL_DX_LO, ShellField::DxLo),
+        ("dy.hi", crate::ram_map::SHELL_DY_HI, ShellField::DyHi),
+        ("dy.lo", crate::ram_map::SHELL_DY_LO, ShellField::DyLo),
+    ];
+    assert_eq!(fields.len(), SHELL_RECORD_STRIDE, "a record is its fields");
+    for (offset, (name, got, field)) in fields.iter().enumerate() {
+        assert_eq!(field.offset(), offset, "{name}: domain field order");
+        assert_eq!(
+            *got,
+            SHELL_TABLE_BASE + offset as u16,
+            "{name}: base + offset law"
+        );
+        assert_eq!(
+            *got,
+            SHELL_BASE + offset as u16,
+            "{name}: vs this file's literal"
+        );
+    }
+    assert_eq!(SHELL_TABLE_BASE, 0x42f5, "record base vs listing literal");
+    // Lens 2: the clear span is pre-byte + 8 records, ending on $433C.
+    let clear_span: u16 = 0x48 + 1;
+    assert_eq!(
+        usize::from(clear_span),
+        1 + SHELL_SLOTS * SHELL_RECORD_STRIDE,
+        "the $5CEC loop count is one pre-byte plus every record"
+    );
+    assert_eq!(
+        crate::ram_map::SHELL_PRE_BYTE + clear_span,
+        SHELL_BASE + u16::try_from(SHELL_SLOTS * SHELL_RECORD_STRIDE).unwrap(),
+        "last zeroed byte $433C is one before the first byte past the table"
+    );
+    // Lens 3: one base, owned by the domain.
+    assert_eq!(crate::ram_map::SHELL_TABLE_BASE, SHELL_TABLE_BASE);
 }

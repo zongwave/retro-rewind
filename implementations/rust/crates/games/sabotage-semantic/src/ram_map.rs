@@ -368,6 +368,64 @@ pub(crate) const SHRAPNEL_SPAWN_COLOR_SET: u16 =
 /// [`sabotage_domain::FRAG_TYPE_TABLE`].
 pub(crate) const SHRAPNEL_SPAWN_FRAGMENT_TABLE: u16 = 0x526c;
 
+/// Head of the eight **shell records** — the 9-byte records at
+/// `$42F5 + 9*i` that `fire_shell` claims and `update_shells` walks and writes back.
+/// Spelled from [`sabotage_domain::SHELL_TABLE_BASE`], which the domain already owns:
+/// the stride **is** [`sabotage_domain::SHELL_RECORD_STRIDE`] and every field below is
+/// derived through [`sabotage_domain::ShellField::offset`], so the fused layer cannot
+/// drift from the layout the domain replays. 【P216a】/【P217a】 closed the spawner's
+/// data island; this closes the record table its product lives in.
+pub(crate) const SHELL_TABLE_BASE: u16 = sabotage_domain::SHELL_TABLE_BASE;
+
+/// `$42F4`: the **pre-byte** in front of the record array — the first byte stored by the
+/// init/restart clear loop (`$5CEC` loads `X = #$48` and `$5CF0` stores zero down to
+/// `X = 0`, which is `1 + 8 * 9` stores covering `$42F4..=$433C`: pre-byte plus exactly
+/// eight records). No reader in any routine read so far touches it — 【P218a】 claims no
+/// semantics beyond "head of the cleared span"; the domain's restart layer calls it the
+/// `$42F4` pre-byte for the same reason.
+pub(crate) const SHELL_PRE_BYTE: u16 = SHELL_TABLE_BASE - 1;
+
+/// `+0`: the record's **status** — `fire_shell` claims a free slot with `STA $42F5,X`
+/// (`$5E02`, after the `LDA $42F5,X` free-scan at `$5DF1`), `update_shells` tests it per
+/// slot (`$5EB0`) and retires the shell by storing zero (`$5FBF`), and the draw pass'
+/// kill scan reads it first (`$6AE2`).
+pub(crate) const SHELL_ACTIVE: u16 =
+    SHELL_TABLE_BASE + sabotage_domain::ShellField::Active.offset() as u16;
+/// `+1`: the shell's **page column** — the byte both `update_shells` (`$5ED7`) and the
+/// kill scan (`$6AEF`) feed to `XC_TO_BYTE_TABLE`/`XC_TO_PIXEL_TABLE`, and the low half
+/// of the 16-bit column accumulator (`$7D`/`$7E`) that the step adds into.
+pub(crate) const SHELL_X_HI: u16 =
+    SHELL_TABLE_BASE + sabotage_domain::ShellField::XHi.offset() as u16;
+/// `+2`: the column's **sub-pixel low half** (written back at `$5FAB` from the `$7E`
+/// accumulator).
+pub(crate) const SHELL_X_LO: u16 =
+    SHELL_TABLE_BASE + sabotage_domain::ShellField::XLo.offset() as u16;
+/// `+3`: the shell's **page row** — indexed into `HIRES_ROW_HIGH_TABLE`/
+/// `HIRES_ROW_LOW_TABLE` to address the pixel (`$5ECA`), compared against the row the
+/// draw pass is on (`CPY $77` at `$6AEA`), and against `#$BE` for the off-screen test.
+pub(crate) const SHELL_Y_HI: u16 =
+    SHELL_TABLE_BASE + sabotage_domain::ShellField::YHi.offset() as u16;
+/// `+4`: the row's **sub-pixel low half** (written back at `$5FB5`).
+pub(crate) const SHELL_Y_LO: u16 =
+    SHELL_TABLE_BASE + sabotage_domain::ShellField::YLo.offset() as u16;
+/// `+5`/`+6`: the signed **per-step x delta** (hi/lo) that `$5F1C..` adds into
+/// `(SHELL_X_HI, SHELL_X_LO)` each step; seeded at fire time from the gun-angle row
+/// `$60B8 + 4 * CURRENT_GUN_ANGLE` (`$60BB` → this byte, `$60BA` → the next) and reused
+/// verbatim whenever the steering flag `$60AD` reads zero.
+pub(crate) const SHELL_DX_HI: u16 =
+    SHELL_TABLE_BASE + sabotage_domain::ShellField::DxHi.offset() as u16;
+/// `+6`: low half of [`SHELL_DX_HI`]'s pair.
+pub(crate) const SHELL_DX_LO: u16 =
+    SHELL_TABLE_BASE + sabotage_domain::ShellField::DxLo.offset() as u16;
+/// `+7`/`+8`: the signed **per-step y delta** (hi/lo) that `$5F2D..` **subtracts** from
+/// `(SHELL_Y_HI, SHELL_Y_LO)` — the shell rises; seeded at fire time from `$60B9`/
+/// `$60B8` of the same gun-angle row.
+pub(crate) const SHELL_DY_HI: u16 =
+    SHELL_TABLE_BASE + sabotage_domain::ShellField::DyHi.offset() as u16;
+/// `+8`: low half of [`SHELL_DY_HI`]'s pair.
+pub(crate) const SHELL_DY_LO: u16 =
+    SHELL_TABLE_BASE + sabotage_domain::ShellField::DyLo.offset() as u16;
+
 /// `$6B51`: a bomb record's live `status` — the byte every retirement path in
 /// 【P156a】–【P159a】's list writes, and the one the draw pass' own shell check would
 /// write at `$6B06`.

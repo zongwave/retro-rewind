@@ -269,6 +269,13 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// dispatcher keys on) and `$525A` (a branch target *inside* `add_shrapnel` — the give-up path
 /// of the free-slot scan, reached by `JMP` from `$519C`): addresses of code, which the standard
 /// leaves literal, not data whose role a name could state.
+/// ★【P218a】 named the whole shell-record block `$42F4..$42FD` — the pre-byte the
+/// `$5CEC` clear loop starts on, the record base, and the nine fields of the 9-byte
+/// record, every one derived through [`sabotage_domain::ShellField::offset`] so the
+/// fused layer and the domain replay cannot keep separate spellings of the table
+/// `fire_shell` fills and `update_shells` walks — which removed **31** sites,
+/// and set 384). The stride-5 kill scan over this stride-9 table needed no new
+/// name: the domain already spells that mismatch (`BOMB_SCAN_STRIDE`, `ScanAlias`).
 /// Lowering a number is the intended edit; raising one needs a sentence about why an
 /// address could not be named in [`crate::ram_map`].
 const BUDGET: [(&str, usize); 6] = [
@@ -277,7 +284,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 415),
+    ("semantic_routines", 384),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to

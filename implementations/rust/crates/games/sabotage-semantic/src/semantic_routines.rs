@@ -22,17 +22,19 @@ use crate::ram_map::{
     HIGH_BYTE_MASK, HIRES_ROW_HIGH_TABLE, HIRES_ROW_LOW_TABLE, LOW_BYTE_MASK, PADDLE_NUM,
     PADDLE_SEL_FLAG, PARA_BASE, PARA_EXTRA_DROP, PARA_HORIZ_MVMT, PARA_OLD_STATUS, PARA_X,
     PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y, RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE, SABO_ANIM_MODE,
-    SCORE_HI, SCORE_LO, SHRAPNEL_COLOR, SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS,
-    SHRAPNEL_OLD_X_COLUMN, SHRAPNEL_OLD_X_PIXEL_X8, SHRAPNEL_OLD_Y, SHRAPNEL_SPAWN_COLOR,
-    SHRAPNEL_SPAWN_COLOR_REROLLS, SHRAPNEL_SPAWN_COLOR_SET, SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET,
-    SHRAPNEL_SPAWN_COL_HI, SHRAPNEL_SPAWN_COL_LO, SHRAPNEL_SPAWN_COUNT_TABLE,
-    SHRAPNEL_SPAWN_ENTRY_X, SHRAPNEL_SPAWN_ENTRY_Y, SHRAPNEL_SPAWN_FRAGMENTS_LEFT,
-    SHRAPNEL_SPAWN_FRAGMENT_TABLE, SHRAPNEL_SPAWN_KIND, SHRAPNEL_SPAWN_ROW,
-    SHRAPNEL_SPAWN_SCAN_CURSOR, SHRAPNEL_SPAWN_VELOCITY_MASK, SHRAPNEL_SPAWN_XPOS_HALF,
-    SHRAPNEL_SPAWN_XPOS_MASK, SHRAPNEL_SPAWN_X_VELOCITY_BIAS, SHRAPNEL_SPAWN_YPOS_HALF,
-    SHRAPNEL_SPAWN_YPOS_MASK, SHRAPNEL_SPAWN_Y_VELOCITY_BIAS, SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN,
-    SHRAPNEL_X_PIXEL_X8, SHRAPNEL_X_VELOCITY, SHRAPNEL_Y, SHRAPNEL_Y_VELOCITY, SOUND_EFFECT,
-    SOUND_STEP, STACK_PAGE, WALK_IN_PROGRESS, WAVE_COUNTER, XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
+    SCORE_HI, SCORE_LO, SHELL_ACTIVE, SHELL_DX_HI, SHELL_DX_LO, SHELL_DY_HI, SHELL_DY_LO,
+    SHELL_PRE_BYTE, SHELL_X_HI, SHELL_X_LO, SHELL_Y_HI, SHELL_Y_LO, SHRAPNEL_COLOR,
+    SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS, SHRAPNEL_OLD_X_COLUMN, SHRAPNEL_OLD_X_PIXEL_X8,
+    SHRAPNEL_OLD_Y, SHRAPNEL_SPAWN_COLOR, SHRAPNEL_SPAWN_COLOR_REROLLS, SHRAPNEL_SPAWN_COLOR_SET,
+    SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET, SHRAPNEL_SPAWN_COL_HI, SHRAPNEL_SPAWN_COL_LO,
+    SHRAPNEL_SPAWN_COUNT_TABLE, SHRAPNEL_SPAWN_ENTRY_X, SHRAPNEL_SPAWN_ENTRY_Y,
+    SHRAPNEL_SPAWN_FRAGMENTS_LEFT, SHRAPNEL_SPAWN_FRAGMENT_TABLE, SHRAPNEL_SPAWN_KIND,
+    SHRAPNEL_SPAWN_ROW, SHRAPNEL_SPAWN_SCAN_CURSOR, SHRAPNEL_SPAWN_VELOCITY_MASK,
+    SHRAPNEL_SPAWN_XPOS_HALF, SHRAPNEL_SPAWN_XPOS_MASK, SHRAPNEL_SPAWN_X_VELOCITY_BIAS,
+    SHRAPNEL_SPAWN_YPOS_HALF, SHRAPNEL_SPAWN_YPOS_MASK, SHRAPNEL_SPAWN_Y_VELOCITY_BIAS,
+    SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN, SHRAPNEL_X_PIXEL_X8, SHRAPNEL_X_VELOCITY, SHRAPNEL_Y,
+    SHRAPNEL_Y_VELOCITY, SOUND_EFFECT, SOUND_STEP, STACK_PAGE, WALK_IN_PROGRESS, WAVE_COUNTER,
+    XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
 };
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
@@ -4011,16 +4013,16 @@ fn check_bomb_coll<B: Bus>(c: &mut Cpu, bus: &mut B, entry: u16) -> bool {
     crate::domain_shell_window_owner_tests::note_armed_scan();
     ldx_imm(c, bus, 0x00);
     loop {
-        ldy_abs_x(c, bus, 0x42F5);
+        ldy_abs_x(c, bus, SHELL_ACTIVE);
         let zero = c.z;
         let _ = branch_rel(c, bus, 0xF0, 0x28, zero, 0xBC);
         if !zero {
-            ldy_abs_x(c, bus, 0x42F8);
+            ldy_abs_x(c, bus, SHELL_Y_HI);
             cpy_zp(c, bus, 0x77);
             let zero = c.z;
             let _ = branch_rel(c, bus, 0xD0, 0x21, !zero, 0xBC);
             if zero {
-                ldy_abs_x(c, bus, 0x42F6);
+                ldy_abs_x(c, bus, SHELL_X_HI);
                 lda_abs_y(c, bus, XC_TO_BYTE_TABLE);
                 cmp_zp(c, bus, 0x7B);
                 let zero = c.z;
@@ -5319,7 +5321,7 @@ fn init_game<B: Bus>(c: &mut Cpu, bus: &mut B) {
     ldx_imm(c, bus, 0x48);
     lda_imm(c, bus, 0x00);
     loop {
-        sta_abs_x(c, bus, 0x42F4);
+        sta_abs_x(c, bus, SHELL_PRE_BYTE);
         dex(c, bus, 0xD0);
         if !branch_rel(c, bus, 0xD0, 0xFA, !c.z, 0xA2) {
             break;
@@ -6161,7 +6163,7 @@ fn fire_shell<B: Bus>(c: &mut Cpu, bus: &mut B) {
 
     ldx_imm(c, bus, 0x00);
     loop {
-        lda_abs_x(c, bus, 0x42F5);
+        lda_abs_x(c, bus, SHELL_ACTIVE);
         let found = c.z;
         if branch_rel(c, bus, 0xF0, 0x0A, found, 0x8A) {
             break;
@@ -6182,33 +6184,33 @@ fn fire_shell<B: Bus>(c: &mut Cpu, bus: &mut B) {
     }
 
     lda_imm(c, bus, 0x01);
-    sta_abs_x(c, bus, 0x42F5);
+    sta_abs_x(c, bus, SHELL_ACTIVE);
     lda_imm(c, bus, 0x00);
-    sta_abs_x(c, bus, 0x42F7);
-    sta_abs_x(c, bus, 0x42F9);
+    sta_abs_x(c, bus, SHELL_X_LO);
+    sta_abs_x(c, bus, SHELL_Y_LO);
 
     lda_abs(c, bus, CURRENT_GUN_ANGLE);
     asl_a(c, bus, 0x0A);
     asl_a(c, bus, 0xA8);
     tay(c, bus, 0xB9);
     lda_abs_y(c, bus, 0x60B8);
-    sta_abs_x(c, bus, 0x42FD);
+    sta_abs_x(c, bus, SHELL_DY_LO);
     lda_abs_y(c, bus, 0x60B9);
-    sta_abs_x(c, bus, 0x42FC);
+    sta_abs_x(c, bus, SHELL_DY_HI);
     lda_abs_y(c, bus, 0x60BA);
-    sta_abs_x(c, bus, 0x42FB);
+    sta_abs_x(c, bus, SHELL_DX_LO);
     lda_abs_y(c, bus, 0x60BB);
-    sta_abs_x(c, bus, 0x42FA);
+    sta_abs_x(c, bus, SHELL_DX_HI);
 
     ldy_abs(c, bus, CURRENT_GUN_ANGLE);
     lda_abs_y(c, bus, 0x469D);
     tay(c, bus, 0xB9);
     lda_abs_y(c, bus, 0x5E83);
-    sta_abs_x(c, bus, 0x42F6);
+    sta_abs_x(c, bus, SHELL_X_HI);
     eor_abs(c, bus, RNG_WORD_LO);
     sta_abs(c, bus, RNG_WORD_LO);
     lda_abs_y(c, bus, 0x5E84);
-    sta_abs_x(c, bus, 0x42F8);
+    sta_abs_x(c, bus, SHELL_Y_HI);
     tay(c, bus, 0xB9);
     lda_abs_y(c, bus, HIRES_ROW_HIGH_TABLE);
     sta_zp(c, bus, 0x77);
@@ -6219,7 +6221,7 @@ fn fire_shell<B: Bus>(c: &mut Cpu, bus: &mut B) {
     eor_abs(c, bus, RNG_WORD_LO);
     sta_abs(c, bus, RNG_WORD_LO);
 
-    lda_abs_x(c, bus, 0x42F6);
+    lda_abs_x(c, bus, SHELL_X_HI);
     tax(c, bus, 0xBC);
     ldy_abs_x(c, bus, XC_TO_BYTE_TABLE);
     lda_abs_x(c, bus, XC_TO_PIXEL_TABLE);
@@ -6672,16 +6674,16 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
     ldy_imm(c, bus, 0x00);
     loop {
         sty_zp(c, bus, 0x78);
-        lda_abs_y(c, bus, 0x42F5);
+        lda_abs_y(c, bus, SHELL_ACTIVE);
         let active = !c.z;
         let mut disable = false;
         if branch_rel(c, bus, 0xD0, 0x15, active, 0xA0) {
-            ldx_abs_y(c, bus, 0x42F8);
+            ldx_abs_y(c, bus, SHELL_Y_HI);
             lda_abs_x(c, bus, HIRES_ROW_HIGH_TABLE);
             sta_zp(c, bus, 0x77);
             lda_abs_x(c, bus, HIRES_ROW_LOW_TABLE);
             sta_zp(c, bus, 0x76);
-            ldx_abs_y(c, bus, 0x42F6);
+            ldx_abs_y(c, bus, SHELL_X_HI);
             ldy_abs_x(c, bus, XC_TO_BYTE_TABLE);
             lda_abs_x(c, bus, XC_TO_PIXEL_TABLE);
             #[cfg(test)]
@@ -6706,25 +6708,25 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
                 sta_zp(c, bus, 0x7A);
             } else {
                 ldx_zp(c, bus, 0x78);
-                lda_abs_x(c, bus, 0x42FA);
+                lda_abs_x(c, bus, SHELL_DX_HI);
                 sta_zp(c, bus, 0x7A);
-                lda_abs_x(c, bus, 0x42FB);
+                lda_abs_x(c, bus, SHELL_DX_LO);
                 sta_zp(c, bus, 0x79);
-                lda_abs_x(c, bus, 0x42FC);
+                lda_abs_x(c, bus, SHELL_DY_HI);
                 sta_zp(c, bus, 0x7C);
-                lda_abs_x(c, bus, 0x42FD);
+                lda_abs_x(c, bus, SHELL_DY_LO);
                 sta_zp(c, bus, 0x7B);
                 jmp_abs(c, bus, 0x5F1C);
             }
 
             ldx_zp(c, bus, 0x78);
-            lda_abs_x(c, bus, 0x42F6);
+            lda_abs_x(c, bus, SHELL_X_HI);
             sta_zp(c, bus, 0x7D);
-            lda_abs_x(c, bus, 0x42F7);
+            lda_abs_x(c, bus, SHELL_X_LO);
             sta_zp(c, bus, 0x7E);
-            lda_abs_x(c, bus, 0x42F8);
+            lda_abs_x(c, bus, SHELL_Y_HI);
             sta_zp(c, bus, 0x7F);
-            lda_abs_x(c, bus, 0x42F9);
+            lda_abs_x(c, bus, SHELL_Y_LO);
             sta_zp(c, bus, 0x80);
             lda_abs(c, bus, 0x60AD);
             eor_imm(c, bus, 0x01);
@@ -6841,13 +6843,13 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
                 sta_ind_y(c, bus, 0x76);
                 ldy_zp(c, bus, 0x78);
                 lda_zp(c, bus, 0x7D);
-                sta_abs_y(c, bus, 0x42F6);
+                sta_abs_y(c, bus, SHELL_X_HI);
                 lda_zp(c, bus, 0x7E);
-                sta_abs_y(c, bus, 0x42F7);
+                sta_abs_y(c, bus, SHELL_X_LO);
                 lda_zp(c, bus, 0x7F);
-                sta_abs_y(c, bus, 0x42F8);
+                sta_abs_y(c, bus, SHELL_Y_HI);
                 lda_zp(c, bus, 0x80);
-                sta_abs_y(c, bus, 0x42F9);
+                sta_abs_y(c, bus, SHELL_Y_LO);
                 jmp_abs(c, bus, 0x5FC2);
                 break;
             }
@@ -6880,7 +6882,7 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
         if disable {
             ldy_zp(c, bus, 0x78);
             lda_imm(c, bus, 0x00);
-            sta_abs_y(c, bus, 0x42F5);
+            sta_abs_y(c, bus, SHELL_ACTIVE);
         }
 
         tya(c, bus, 0x18);
