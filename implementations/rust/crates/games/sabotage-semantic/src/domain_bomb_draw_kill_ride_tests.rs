@@ -37,6 +37,7 @@
 //! motion left it at; the shell-clash witness pinned the *other* mirror order for a shell-leg
 //! kill, and the draw-kill order is the one under test here).
 
+use crate::domain_export;
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::booted_machine_seeded;
 use crate::domain_paddle_band_tests::{
@@ -44,8 +45,9 @@ use crate::domain_paddle_band_tests::{
     p159_watched_bytes, ride_life_frame_fused, steer_zigzag_port, HandView, P156Write, TriggerView,
     LATE_ENTRY, STEER_KEY,
 };
-use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
-use crate::{SemanticMachine, KEYLOOP};
+use crate::domain_survival_bot_tests::{decide, BotHistory, BotView, Latch};
+use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input};
+use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
     add_score, read_paddle_count_in_window, Bcd16, DomainSnapshot, Fixed8x8, Game, GunInput,
     Screen, Shell, Sighting, BOMB_CONTACT_FLOOR, GUN_ANGLE_MIN, SHELL_DELTA_TABLE,
@@ -486,7 +488,7 @@ fn p210_a_real_frame_the_bomb_draw_pass_retires_its_own_record() {
         "the byte the leg merged at the contacted address is no longer the pinned one"
     );
     assert_eq!(
-        usize::from(candidate.row_after) as usize,
+        usize::from(candidate.row_after),
         usize::from(bomb.y) + usize::from(candidate.row_off) + 1,
         "the contacted row is no longer the row the leg stepped to"
     );
@@ -504,7 +506,7 @@ fn p210_a_real_frame_the_bomb_draw_pass_retires_its_own_record() {
     let page = Screen::from_page(&page_of(&m)).expect("the board's own page is 8,192 bytes");
     let game = Game::new(m.domain_snapshot(), page);
     assert!(
-        diff_fields(&game.snapshot(), &m.domain_snapshot()).is_empty(),
+        diff_fields(game.snapshot(), &m.domain_snapshot()).is_empty(),
         "the world rebuilt around the poked record disagrees with the board before the frame runs"
     );
 
@@ -651,4 +653,221 @@ fn p210_a_real_frame_the_bomb_draw_pass_retires_its_own_record() {
         );
     }
     assert_eq!(frame, P210_FRAME + 2);
+}
+
+// —— 【P213a】 the natural-supply census on the densest firing life the board has ——
+
+/// Shape test for one frame of the world's **own** state (no pokes, no
+/// construction): does this boundary's next domain tick retire a live bomb
+/// record the way only the draw pass retires one?
+///
+/// The discriminator is a remainder — of the retirement writers the rides own,
+/// this shape is what is left after the others are excluded:
+///
+/// * a clash tail (`$6010`) retires the clashing **shell** in the same frame
+///   (【P156a】's `$5FBF` self-retirement), so any live shell going dead excludes
+///   the shape;
+/// * the gun-reach / detonation tails arm the gun timer (【P157a】's `$6A79` →
+///   `$41F9` → `$41FC` chain), so a moved `exploding_gun_counter` excludes it —
+///   and the low floor that gates those tails is checked directly too;
+/// * the kill pays exactly `+$19` and parks the bomb effect at `6`, so a frame
+///   that also clips a para or a flier is not this shape either.
+///
+/// What survives is the fifth store: `$6B06`, inside the draw leg, killed by the
+/// pass that was drawing the record. `Some(slot)` is a claim about the DOMAIN's
+/// answer on the world's own bytes — the probe then reads the machine's shell
+/// table to show which of the eight scan views handed it.
+fn p213a_draw_kill_shape(before: &DomainSnapshot, after: &DomainSnapshot) -> Option<usize> {
+    if after.score != add_score(before.score, Bcd16::new(0x19, 0)) {
+        return None;
+    }
+    if after.sound_pair[0] != 6 {
+        return None;
+    }
+    if after.exploding_gun_counter != before.exploding_gun_counter {
+        return None;
+    }
+    if before
+        .shells
+        .iter()
+        .zip(after.shells.iter())
+        .any(|(b, a)| b.active != 0 && a.active == 0)
+    {
+        return None;
+    }
+    let retired: Vec<usize> = (0..before.bombs.len())
+        .filter(|&s| before.bombs[s].status != 0 && after.bombs[s].status == 0)
+        .collect();
+    if retired.len() != 1 {
+        return None;
+    }
+    (before.bombs[retired[0]].y < BOMB_CONTACT_FLOOR).then_some(retired[0])
+}
+
+/// 【P213a】 the firing roster, read to the end: **the densest firing life the board
+/// has hands the draw pass nothing.**
+///
+/// 【P210a】 could only prove the `$6B06` leg by *constructing* the boundary (nine poked
+/// shell bytes) and said so; the half it left open was whether the world ever produces
+/// that shape by itself. 【P159a】 had read one roster — the P210a-shaped life, four
+/// retirements, no draw kill — but that life sprayed little. This witness rides the
+/// densest firing shape the board has, the same `decide` law 【P207a】 rode 95 payments
+/// and 90,704 bus effects on, and reads *every* retirement of it:
+///
+/// * before each frame it runs the world's own next frame on a throwaway session
+///   (the session's key strobe is replayed in, because a strobe on this boundary buys
+///   a fire request inside the frame body) and asks [`p213a_draw_kill_shape`] — the
+///   remainder after the clash tail, the gun-reach / detonation tails and any shared
+///   score story are excluded. A hit is a frame where only `$6B06` can have written;
+///   the roster holds none, so the print branch below never fires on the pinned ride
+///   (`P213A_TRACE=1` keeps it readable for the next stimulus);
+/// * the life ends at frame 5,128 with exactly two bomb retirements, and both went
+///   through the clash tail — a live shell died with the bomb, 【P156a】's `$5FBF`
+///   signature. The world never even reached the gun-reach tail this life;
+/// * the page is compared against the board every frame, so the roster is a statement
+///   about the board's deaths, not just the domain's.
+///
+/// With this the census covers three rides (P159a's four retirements, 【P210a】's
+/// 41 gained-column boundaries with zero lit contacts, and this 5,128-frame spray):
+/// a natural `$6B06` has never been observed. That is a statement about the stimuli
+/// ridden, not a proof of unreachability — but it makes 【P210a】's constructed frame
+/// the law's only witness *by measurement*, not by convenience, and it is what the
+/// ledger's "别再横向扫" was asking to be settled.
+#[test]
+fn p213a_the_densest_firing_life_hands_the_draw_pass_nothing() {
+    let mut m = boot_quiet_game(0x8ACE);
+    let snapshot = domain_export::snapshot(&m.bus);
+    let page = Screen::from_page(&page_of(&m)).expect("the board's page is a page");
+    let mut game = Game::new(snapshot, page);
+    let mut latch = Latch::new(0x59);
+    let mut history = BotHistory::default();
+    let mut frame = 0u32;
+    let mut kills = 0usize;
+    let mut clash_kills = 0usize;
+    let mut other_kills = 0usize;
+    let mut candidates: Vec<u32> = Vec::new();
+    loop {
+        let view = BotView::from_snapshot(game.snapshot());
+        let key = decide(&view, &mut history, latch.frame);
+        if let Some(key) = key {
+            m.key_down(key);
+            latch.issue(key);
+            game.press_key(key);
+        }
+        let buttons = [m.bus.button[0], m.bus.button[1]];
+        let before = game.snapshot().clone();
+        let strobed = game.keyboard().is_strobed();
+        let code = game.keyboard().code();
+        let probe_page = Screen::from_page(&page_of(&m)).expect("the board's page is a page");
+        let mut probe = Game::new(before.clone(), probe_page);
+        if strobed {
+            probe.press_key(code);
+        }
+        probe.tick(0, buttons);
+        let looked = probe.snapshot().clone();
+        if let Some(slot) = p213a_draw_kill_shape(&before, &looked) {
+            candidates.push(frame);
+            let bomb = before.bombs[slot];
+            let _ = &bomb;
+            if std::env::var("P213A_TRACE").is_ok() {
+                println!(
+                "[candidate f{frame}] slot {slot} bomb (y {}, x_hi {}, x_lo {}, status {:#04x}, \
+                 old_x_hi {}, old_y {}) score {}",
+                bomb.y,
+                bomb.x_hi,
+                bomb.x_lo,
+                bomb.status,
+                bomb.old_x_hi,
+                bomb.old_y,
+                before.score.value()
+            );
+                let mut table = [0u8; 40];
+                for (i, byte) in table.iter_mut().enumerate() {
+                    *byte = m.peek(0x42f5 + i as u16);
+                }
+                for s in 0..2 {
+                    if before.bombs[s].status == 0 || before.bombs[s].old_status == 0 {
+                        continue;
+                    }
+                    for merge in p210_merge_time_bytes(&m, &before, s) {
+                        if merge.lit_before == 0 || merge.sprite & 0x7f == 0 {
+                            continue;
+                        }
+                        let bit = (merge.sprite & 0x7f).trailing_zeros() as u8;
+                        let gained = u16::from(before.bombs[s].x_hi) + u16::from(merge.side);
+                        let scan_pixel = gained * 7 - 7 + u16::from(bit);
+                        let row_after = before.bombs[s].y + merge.row_off + 1;
+                        let matched: Vec<usize> = (0..8)
+                            .filter(|&k| {
+                                scan_pixel <= 255
+                                    && table[k * 5] != 0
+                                    && table[k * 5 + 1] == scan_pixel as u8
+                                    && table[k * 5 + 3] == row_after
+                            })
+                            .collect();
+                        println!(
+                        "  [supply f{frame} s{s}] y {} x_hi {} row_off {} side {} sprite {:#04x} \
+                         lit {:#04x} -> row {row_after} col {gained} pixel {scan_pixel} views {matched:?}",
+                        before.bombs[s].y,
+                        before.bombs[s].x_hi,
+                        merge.row_off,
+                        merge.side,
+                        merge.sprite,
+                        merge.lit_before,
+                    );
+                    }
+                }
+            }
+        }
+        let _ = game.tick(0, buttons);
+        latch.advance();
+        let pc = m.run_frame(400_000);
+        m.key_up();
+        if pc != MAIN {
+            assert_eq!(pc, KEYLOOP, "frame {frame}: left MAIN to {pc:#06X}");
+            break;
+        }
+        assert_eq!(
+            game.page().page().as_slice(),
+            page_of(&m).as_slice(),
+            "frame {frame}: the page drifted — the roster below would no longer be the board's"
+        );
+        let after = game.snapshot();
+        for s in 0..2 {
+            if before.bombs[s].status != 0 && after.bombs[s].status == 0 {
+                kills += 1;
+                let clash = before
+                    .shells
+                    .iter()
+                    .zip(after.shells.iter())
+                    .any(|(b, a)| b.active != 0 && a.active == 0);
+                if clash {
+                    clash_kills += 1;
+                } else {
+                    other_kills += 1;
+                }
+            }
+        }
+        frame += 1;
+        assert!(frame < 12_000, "the probe outrode a life plus a restart");
+    }
+    if std::env::var("P213A_TRACE").is_ok() {
+        println!(
+            "roster: {kills} bomb retirements in {frame} frames — clash {clash_kills}, other \
+             {other_kills}; draw-kill-shaped frames: {candidates:?}"
+        );
+    }
+    assert_eq!(frame, 5_128, "the firing life changed shape");
+    assert_eq!(
+        (kills, clash_kills, other_kills),
+        (2, 2, 0),
+        "the retirement roster changed: {kills} kills, {clash_kills} with a shell, \
+         {other_kills} without"
+    );
+    assert!(
+        candidates.is_empty(),
+        "the world handed the draw pass a kill-shaped frame: {candidates:?} — the census \
+         that made 【P210a】's construction necessary no longer holds; re-run P210_TRACE and \
+         re-derive the constructed witness against this ride instead"
+    );
 }

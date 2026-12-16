@@ -306,7 +306,7 @@ fn a_firing_life_places_the_side_effects_in_bus_order() {
         "the run threshold {STROBE_RUN_MAX_CYCLES} no longer separates {within} from {between}"
     );
     assert!(
-        INTERLEAVED_FRAMES > 0,
+        interleaved_frames > 0,
         "no frame on this ride interleaves kinds, and the stream would prove nothing"
     );
     println!(
