@@ -4,6 +4,14 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P188a（已推 `e433f86`）：**★终验收那两条长跑不再"记得人才跑"——五条种子 × 三条命的无机器回放（68,381 个边界逐个比整页 8,192 字节）与第二种策略骑法一起进普通闸门（`sabotage-semantic` 563−38 → 565−36，闸门 130 s → 156–159 s）**
+
+- 证了什么：**把"最终验收口径所在的那两条证人"从 `#[ignore]` 搬进普通闸门**。`domain_standalone_replay_tests::the_four_life_ride_replays_with_no_machine`（`0x8ACE/0x1234/0x0001/0x291B/0xA5A5` 五种子各三条命：机器在场骑完 → **此后一帧机器都不再步进**地重放 **68,381** 个帧边界，每边界比整页 8,192 字节＋喇叭轴，960 格文本由会话自己的打印声明**派生**）与 `a_second_policy_rides_the_contract_and_replays_with_no_machine`（第二种策略／喷子形状，2,870 边界）。⇒ "会话脱离板子自己活一条命"从此每次 `cargo test -p sabotage-semantic --lib` 都要过，不再依赖有人记得跑 `--ignored`。
+- ★代价实测并写进文件头（写下来就为了不让下一批反射式消音）：五种子那条单独跑 **159.8 s**、喷子 **6.4 s**；两条进闸后整个 `--lib` = **565 passed / 36 ignored**，实测两次 **156.3 s**／**159.1 s**（wall 171.7 s，整个 `cargo test` 峰值 696 MB）——骑法与其它证人共用线程池 ⇒ 墙钟只多约 **30 s**，不是相加。★顺带一条测量教训：`/usr/bin/time -v` 的 `Maximum resident set size` 读的是 **cargo 自己**（237 MB，假数），`-f %M` 才给到 696 MB。
+- 牙（变异，跑完已回滚）：`sabotage-domain::rules::FLIER_THRESHOLDS` 第一格 `0x40 → 0x41`（**一格**）⇒ 刚进闸的那条 0.04 s 就红（`domain_survival_bot_tests.rs:2284`）⇒ 新闸门对规则表一格漂移有牙；★"记录下来的真值会不会咬"另有两条常年在闸内的证人守着（`the_byte_level_truth_comparison_bites`／`the_recorded_truth_notices_a_wrong_restart_latch`）。
+- 没证：★这条闸买的是**方向**不是**终点**——Phase B 重放吃的输入流仍来自"确实步进过机器"的 Phase A，所以钉住的是"给定这串玩家决定，世界演化不再读 RAM"，**不是**"域自己会挑这串决定"（策略仍在骑法一侧记账）；oracle 也仍是记录下来的机器真值，不是独立规格；其余 **36** 条 `#[ignore]` 多数是一次性取证打印（P153a–P160a 探针），口径本批未动；**残差一分未减** ⇒ 完成度不变（仍 ≈70%），新增证人 **0**（563→565 只是 ignore 的归属变了）。
+- 闸门：`sabotage-semantic --lib` **565 passed / 36 ignored**（最终字节上复跑 159.1 s）／`sabotage-domain --lib` **440 passed**（同数）／`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净／`cargo fmt --check` 净。改动只有一个文件：两行 `#[ignore]` 属性＋文件头一段实测说明。
+
 ## P187a（已推 `8c50a1d`）：**★融合层那 72 处裸地址换成 `ram_map` 的名字——`semantic_routines` 674→602、named 198→210，12 个最常出现的状态字节在生产代码里各只写一次（`sabotage-domain` 440／`sabotage-semantic` 563−38 同数）**
 
 - 证了什么：**用户常令"地址必须有说出出处的名字"在最后一个没闸门的层落地一次**。`semantic_routines`（逐指令复现 ROM 例程总线访问的那一层）里 12 个高频状态字节具名，**72 处**内联地址消失——`SCORE_LO`/`SCORE_HI`（`$42EB/$42EC`）、`BUTTON_FIRE_COUNTER`（`$42D8`）、`BOMBER_MODE`（`$42DA`）、`BOMB_DROP_COUNTER`（`$42DB`）、`PADDLE_NUM`（`$42DE`）、`PADDLE_SEL_FLAG`（`$42DF`）、`DESIRED_GUN_ANGLE`（`$42E1`）、`SABOTAGE_SIDE`（`$5B28`）、`XC_TO_BYTE_TABLE`（`$4EDE`）、`FLIER_ROWS_TABLE`（`$6277`）、`HELI_COUNT`（`$6429`）。
