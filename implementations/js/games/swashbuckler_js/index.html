@@ -114,6 +114,7 @@
   const statusEl = document.getElementById('status');
   window.addEventListener('keydown', function (e) {
     initAudio();
+    noteInput();
     const ch = (e.key || '').toUpperCase();
     if (world.state === 'playing') {
       const code = Swash.KEYMAP[ch];
@@ -126,7 +127,7 @@
     }
     if (e.code && e.code.indexOf('Arrow') === 0) e.preventDefault();
   });
-  canvas.addEventListener('mousedown', function () { initAudio(); world.anyPress = true; canvas.focus(); });
+  canvas.addEventListener('mousedown', function () { initAudio(); noteInput(); world.anyPress = true; canvas.focus(); });
   canvas.focus(); if (window.focus) window.focus();
 
   // ---- gesture rings: zone decided by touch angle, same latch model as keyboard ----
@@ -151,6 +152,7 @@
     }
     el.addEventListener('pointerdown', function (e) {
       initAudio();
+      noteInput();
       if (e.preventDefault) e.preventDefault();
       activeId = e.pointerId !== undefined ? e.pointerId : 1;
       lastZone = null;
@@ -189,21 +191,39 @@
     return ringZone(ringREl, e, { R: 'L', D: 'M', L: 'J', U: 'I', center: 'K' });
   });
 
-  // ---- AUTO(bot) 模式：启用反射式 botKey 自动操控（测试全部操控映射） ----
+  // ---- AUTO(bot) 模式：反射式 botKey 自动操控（测试全部操控映射） ----
+  // P37 自动游戏功能：菜单态（boot/instr/title/over）空闲满 AUTO_MENU_IDLE_MS 后自动开启 bot 自动游玩；
+  // 任一真实按键/触摸即夺回控制（AUTO 关闭）；只有显式点按钮切到 OFF 才解除“空闲自动启动”武装。
   const autoBtn = document.getElementById('btnAuto');
+  const AUTO_MENU_IDLE_MS = Swash.AUTO_MENU_IDLE_MS || 5000;   // 引擎同源常量（默认 5 秒）
   let auto = false;
+  let autoArm = true;                                    // 空闲自动启动武装（加载即武装）
+  let lastInputAt = performance.now();                   // 用户最后一次真实输入时刻
   function setAuto(v) {
     auto = v;
     if (autoBtn) autoBtn.textContent = 'AUTO ' + (auto ? 'ON' : 'OFF');
-    if (autoBtn) { autoBtn.style.color = auto ? '#ffff78' : '#78ff78'; autoBtn.style.borderColor = auto ? '#78ff78' : '#3a8a3a'; }
+    if (autoBtn && autoBtn.style) {
+      autoBtn.style.color = auto ? '#ffff78' : '#78ff78';
+      autoBtn.style.borderColor = auto ? '#78ff78' : '#3a8a3a';
+      autoBtn.title = auto
+        ? 'bot 自动游玩中：任意真实按键/触摸即夺回控制'
+        : 'AUTO bot；菜单页停 ' + Math.round(AUTO_MENU_IDLE_MS / 1000) + 's 无操作自动启动（点 OFF 解除）';
+    }
   }
   if (autoBtn && autoBtn.addEventListener) {
-    autoBtn.addEventListener('click', function () { initAudio(); setAuto(!auto); });
+    autoBtn.addEventListener('click', function () {      // 显式开关：OFF = 解除空闲自动武装，ON = 重新武装
+      initAudio();
+      const v = !auto; setAuto(v); autoArm = v;
+    });
   }
-  function autoAct() {
-    if (world.state === 'boot') { world.input.key = 'N'; return; }
-    if (world.state === 'instr' || world.state === 'title' || world.state === 'over') { world.anyPress = true; return; }
-    if (world.state === 'playing') { const k = Swash.botKey(world); if (k) Swash.press(world, k); }
+  function noteInput() {                                 // 任何真实用户输入：刷新空闲基准；bot 运行中即夺回控制
+    lastInputAt = performance.now();
+    if (auto) setAuto(false);
+  }
+  function autoAct() { Swash.botAct(world); }            // 决策+落盘全在引擎（botAct），UI 只负责调度
+  const hintEl = document.getElementById('hint');
+  if (hintEl && typeof hintEl.insertAdjacentHTML === 'function') {
+    hintEl.insertAdjacentHTML('beforeend', ' · 菜单页停 ' + Math.round(AUTO_MENU_IDLE_MS / 1000) + 's 无操作自动 AUTO（按键即夺回）');
   }
   function render() {
     Swash.render(world, buf.data);
@@ -225,7 +245,14 @@
     requestAnimationFrame(loop);
     acc += now - last; last = now;
     if (acc > 250) acc = 250;      // 防卡顿螺旋
-    while (acc >= STEP) { if (auto) autoAct(); Swash.tick(world); acc -= STEP; }
+    while (acc >= STEP) {
+      if (!auto && autoArm && Swash.isMenuState(world) && now - lastInputAt >= AUTO_MENU_IDLE_MS) {
+        setAuto(true);                                   // P37：菜单态空闲满阈值 → 自动开启 bot 自动游玩
+      }
+      if (auto) autoAct();
+      Swash.tick(world);
+      acc -= STEP;
+    }
     render();
   }
   render();

@@ -1145,6 +1145,24 @@ function botKey(w) {
 
 function press(w, ch) { const k = KEYMAP[ch]; if (k) w.keyQueue.push(k); return w; }
 
+// ---------- 17b. bot 菜单自动启动口径（P37：菜单态空闲若干秒由浏览器自动开启 bot）----------
+// 常量：菜单态空闲多久（毫秒）自动启动 bot。放引擎里供 index.html 消费同一值，避免双处漂移；
+// 也方便 Node 回归直接断言“若干秒”的数值口径（默认 5000ms = 5 秒，原机 1 tick ≈ 73.3ms）。
+const AUTO_MENU_IDLE_MS = 5000;
+// 等待用户输入的“菜单态”全集（对照 tick() 里非对局的分支；playing 不在此列 ⇒ 对局中绝不抢控制）。
+const MENU_STATES = new Set(['boot', 'instr', 'title', 'over']);
+function isMenuState(w) { return MENU_STATES.has(w.state); }
+// 单次 bot 决策并把“动作”落到 world：boot → 发 'N'（跳过说明直进 title）；
+// instr/title → anyPress（“TYPE A KEY WHEN YOU ARE READY”/“PRESS ANY KEY”）；
+// over → anyPress（→ restart 新一局）；playing → botKey 反射决策 → press（与 _bot.js 完全同一路径）。
+// 只做决策+落盘，不 tick 不 render；返回调试用摘要子串。引擎纯增量，不改任何既有确定性。
+function botAct(w) {
+  if (w.state === 'boot') { w.input.key = 'N'; return 'boot:N'; }
+  if (w.state === 'instr' || w.state === 'title' || w.state === 'over') { w.anyPress = true; return w.state + ':anyPress'; }
+  if (w.state === 'playing') { const k = botKey(w); if (k) press(w, k); return 'playing:' + (k || ''); }
+  return 'state:' + w.state;
+}
+
 // ---------- 18. 存储（headless 安全） ----------
 function readBest() {
   try { if (typeof localStorage !== 'undefined') return Number(localStorage.getItem('swashbuckler.best') || 0); } catch (e) { /* noop */ }
@@ -1210,6 +1228,7 @@ if (typeof require !== 'undefined' && require.main === module && process.argv.in
   bufferAscii(buf);
 }
 const API = { makeWorld, tick, render, renderHires, hiresOff, botKey, press, step, score, restart, scriptRun, botRun, hash16, bufferAscii,
-  W, H, SPR: SPR0, POSE, APOSE, KEYMAP, MILESTONES, readBest, writeBest, CYC_PER_TICK };
+  W, H, SPR: SPR0, POSE, APOSE, KEYMAP, MILESTONES, readBest, writeBest, CYC_PER_TICK,
+  AUTO_MENU_IDLE_MS, MENU_STATES, isMenuState, botAct };
 if (typeof module !== 'undefined') module.exports = API;
 if (typeof window !== 'undefined') window.Swash = API;

@@ -1226,3 +1226,15 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **回归门**：纯文档零引擎改动（hash a779d9c3 不变）；本会话已实跑 smoke/flowsim/fx/tone/bot 全绿 + p34/p35 对拍 PASS，此处不再重跑引擎。
 - **写域/提交**：仅 `implementations/js/games/swashbuckler_js/docs/ANALYSIS.md` + 本 HANDOFF 段；提交前缀 `Swashbuckler`，走 sab_commit.sh 单路径，及时 push。
 - **完成审计小结（更新）**：§3（P34/P35 已勘正）＋§4 路由 (c)（本节）＋README 前页（P36）三处旧口径全部叠层勘正完毕；库内明确交付物（可玩原型 / golden 0/8192 / 溯源 / boot 评估 / 文档陈述）均已与权威证据一致、全部可复现，无剩余必需工作（引擎冻结 a779d9c3，仅用户要新功能才动）。
+
+## 28. P37 自动游戏功能：菜单态空闲满若干秒自动启动 bot（2026-12-16 本会话）✅
+- **接入**：目标线程已 complete（P34–P36b 收口、完成审计过），用户新功能指令「请设计自动游戏功能。进入游戏菜单，若停顿若干秒无用户操作，启动 bot 自动进行游戏」→ 按既定策略「用户要新功能才动引擎（此前冻结 a779d9c3）」开新块。本 P = **引擎纯增量 API + 浏览器空闲检测层 + 双场景浏览器集成门**。
+- **改动（引擎 `js/game.js`，纯增量零确定性改动）**：
+  ① 常量 `AUTO_MENU_IDLE_MS = 5000`（“若干秒”的数值口径钉在引擎，index.html 消费同源值防双处漂移；可直接改此值调阈值）；② `MENU_STATES = {boot,instr,title,over}` + `isMenuState(w)`（只剩这四个等待输入页算菜单；对局 `playing` 绝不抢控制）；③ `botAct(w)` 单次 bot 决策并落盘：boot→发 `'N'` 跳说明、instr/title/over→`anyPress`、playing→`botKey`→`press`（与 `_bot.js` 完全同一路径）。全部新增，不改 makeWorld/tick/render/botKey/press ⇒ **`_smoke.js` hash 仍 `a779d9c3`**。导出 API 增补三项。
+- **改动（浏览器 `index.html`，UI 调度层）**：rAF 主循环在每个 tick 前判 `!auto && autoArm && isMenuState(world) && now-lastInputAt>=AUTO_MENU_IDLE_MS` → `setAuto(true)` 自动开启 bot；`autoAct()` 改为直接委派 `Swash.botAct(world)`（旧内联逻辑移入引擎）；新增 `noteInput()`——任一真实按键/mousedown/触摸 wheel 刷新 `lastInputAt` 且在 bot 运行中 `setAuto(false)` 夺回控制；AUTO 按钮显式切 OFF 才解武装 `autoArm`（ON 重新武装）；`#hint` 末尾动态补「菜单页停 Ns 无操作自动 AUTO（按键即夺回）」；setAuto 增加 `autoBtn.style` 防假 DOM 守卫。
+- **测试**：
+  - 新增 `_tests/_autoplay.js`（引擎层 8 项断言）：常量口径/菜单判定全集/boot→title→playing 推进/instr→title/over→restart/playing 合法键摘要/12000 帧全链路自动游玩长跑（零人工输入、零掉命、score==kills）——**PASS**。
+  - `workshop/tools/_browsim.js` 升级为双场景假 DOM 集成门（每场景重建假 DOM 重跑内联脚本）：场景 A=原有手工流（boot→title→playing+乱按 3000 帧得分+手势环）全过；场景 B=**空闲自动 AUTO E2E**——boot 起不按任何键、pump 超 5000ms 自动进实战（LIVES 3）、1500 帧 bot 真得分(SCORE=65 含奖励命)、`key('D')` 夺回后仍在对局——全过。
+- **回归门（本会话实跑全绿，引擎 hash `a779d9c3` 不变）**：`_smoke.js` PASS hash=a779d9c3｜`_flowsim.js` PASS｜`_fx.js` PASS｜`_tone.js` PASS（bursts=[5,2]）｜`_bot.js` PASS（27 跑零掉命）｜`_autoplay.js` PASS｜`p30_cmp_pages.js` PASS（D-move 1:1 0/8192，权威门）｜`p34_provenance.js /tmp/a2fetch` PASS｜p35 双引导（clean-rip do + 原始 nib）12 帧 0/8192 复现 golden PASS。
+- **遗留**：无新增；既有 open 维持（§15s f7818 退化不归案、文档性可选注记已收）。语义不变（引擎零确定性改动），golden 对拍/盘系溯源/boot 评估口径不受影响。
+- **写域/提交**：`implementations/js/games/swashbuckler_js/js/game.js` + `index.html` + `_tests/_autoplay.js` + `workshop/tools/_browsim.js` + `README.md` + HANDOFF-Swashbuckler.md（本段）。`apple2-golden` 只读、磁盘镜像不入库、其它游戏/共享根 README 不触碰。提交前缀 `Swashbuckler`，走 `sab_commit.sh` 单路径（push 前 fetch，若被拒重跑），及时 push。
