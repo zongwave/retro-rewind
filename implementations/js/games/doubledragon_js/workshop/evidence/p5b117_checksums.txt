@@ -1,0 +1,7 @@
+# P5b117 件清单（sha256 ＋ 字节数）2026-12-16（不钉自身）
+7ebe5e0f4a7cf9e826aa6bd66b98b0815ad4a36b3a96f99488d7bbc6935b4fa6  5838  tools/p117_tag_domain.js
+275f12d1d0dafe69a60ef005255c8ffffaf3b8f61bc09b005a6da6c7a0aab391  4282  tools/p117b_record_bytes.js
+270e05dc3cdf0386b541ba0ff3a5f5158cbc3a2bc268aff1865539aed40fc575  2922  tools/p117c_static_control.js
+1789484bd6e62a9d7ad2b6dcaa0b23bb273648c31c744141815107d72132f2b6  9085  evidence/p5b117_tag_domain_ledger.md
+9ba575ed25e69e02b17e970074f2c77bd810882f1fa60deb5d66eb9e75283fec  12201  evidence/p5b117_tag_runs.json
+512d7de58c068afba00a2794055557c30011ac724435169d755b8b3c9a2dfde3  8022  evidence/p117_record_windows.json

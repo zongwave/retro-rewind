@@ -1,0 +1,511 @@
+{
+ "meta": {
+  "batch": "P5b117",
+  "bossinj_non_golden": true,
+  "eventsNotInRepo": "p117 事件流 8.1 MB／18.4 MB／67.3 MB 与 p117b 全量快照不入库；入库＝本 runs＋evidence/p117_record_windows.json（12 字节窗口，8 KB）",
+  "filter": "本批三件都不按 --from 过滤事件 ⇒ 与按帧过滤的 P5b115／P5b116 对账时要减掉 boot 期 ph$1fd7b 1 笔",
+  "ledger": "evidence/p5b117_tag_domain_ledger.md",
+  "note": "通道＝bus.write 观察 zp $1E／$03A9:$03AA／$03AB:$03AC；站点＝写后 PC 回看复算 ea；ip 才是指令起始 PC；值一律 hex",
+  "pokes": "pokes 走 m[a]=v 不经 bus.write ⇒ 注入写不在通道内（bossinj 带尤其）",
+  "romRead": "静态腿走 ROM 文件序 $8000 窗＝rb(a)=R[0x10000+(a-0x8000)]（P5c54 口径），不经运行期窗口；运行期 mem 的 code ranges 因 enableCompiled(erase:true) 被擦成 $ff，不能当表值用",
+  "schema": "dd2-p5b117-tag-runs/v1",
+  "tape_sha": {
+   "evidence/p5b113_tape_bossinj_s3.json": "0b5c55917699c99d3bca00a16d5e49cd87285cfe97e0ba81465059611d495bf7",
+   "tapes/tape_advL4.json": "42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831",
+   "tapes/tape_play1.json": "6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e"
+  },
+  "tools": [
+   "tools/p117_tag_domain.js",
+   "tools/p117b_record_bytes.js",
+   "tools/p117c_static_control.js"
+  ]
+ },
+ "runs": [
+  {
+   "label": "play1",
+   "p117": {
+    "baseByStatePairs": 1,
+    "cmd": "node tools/p117_tag_domain.js --tape tape_play1 --frames 6000 --out /tmp/p117/e_play1.jsonl",
+    "firstYPerEpisode": {
+     "2": 4432
+    },
+    "frames": 6000,
+    "hits1d": {
+     "BASE_HI": 0,
+     "BASE_LO": 0,
+     "REC_HI": 0,
+     "REC_LO": 0,
+     "TAG": 0
+    },
+    "naRows": 0,
+    "resolveEpisodes": 4432,
+    "rows": 48737,
+    "srcSha": "6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e",
+    "strideDeltaY": {
+     "6": 13286
+    },
+    "tagDomainAllSites": "0 1 3 4 7 8 9 c",
+    "tagSite_ph$1078d": {
+     "domain": [
+      "00",
+      "01",
+      "03"
+     ],
+     "hist": {
+      "00": 13287,
+      "01": 4,
+      "03": 4427
+     },
+     "n": 17718
+    },
+    "tagSites": [
+     "ph$1078d [object_script_engine] n=17718",
+     "ph$1ea42 [cmd_emit_records_b] n=5367",
+     "ph$1e90d [cmd_sprite_delta] n=3243",
+     "ph$0b4b6 [record8_load_recenter] n=1776",
+     "ph$1e995 [cmd_load_row_metric] n=1648",
+     "ph$1e8ea [cmd_nested_stream] n=1168",
+     "ph$1e9f5 [cmd_emit_records_a] n=85"
+    ]
+   },
+   "p117b": {
+    "blockAddrs": 3,
+    "blockBit7": 1,
+    "blockModeHist": {
+     "m00": 3
+    },
+    "cmd": "node tools/p117b_record_bytes.js --tape tape_play1 --frames 6000 --out /tmp/p117b/b_play1.json",
+    "field1d": 0,
+    "frames": 6000,
+    "rec0tagDomain": [
+     "00",
+     "01",
+     "ff"
+    ],
+    "romBlockP4Hist": {
+     "00": 4
+    },
+    "romBlockRecordsSampled": 4,
+    "romBlockTagHist": {
+     "00": 3,
+     "01": 1
+    },
+    "searchAddrs": 2,
+    "srcSha": "6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e",
+    "windows": "evidence/p117_record_windows.json"
+   },
+   "staticControl": {
+    "bad": [],
+    "cmd": "node tools/p117c_static_control.js --events /tmp/p117/e_play1.jsonl",
+    "formula": "base == read16( read16($8B21+2*$0422) + 5*$0359,x )",
+    "ok": 1,
+    "pairs": {
+     "mode$0_st$0": {
+      "P": "$8b3f",
+      "base": "$8b5d",
+      "n": 4432,
+      "ok": true,
+      "pred": "$8b5d",
+      "st": "0"
+     }
+    },
+    "pmode": "m00=$8b3f m01=$8ca8 m02=$8e3e m03=$8e8d m04=$8f2c m05=$90b2 m06=$9702 m07=$9b64 m08=$9c96 m09=$9cda m0a=$9c96 m0b=$9f1c m0c=$9fe7 m0d=$a102 m0e=$a102 m0f=$8b5d",
+    "rows": 1
+   },
+   "tape": "tapes/tape_play1.json"
+  },
+  {
+   "label": "advl4",
+   "p117": {
+    "baseByStatePairs": 17,
+    "cmd": "node tools/p117_tag_domain.js --tape tape_advL4 --frames 11200 --out /tmp/p117/e_advl4.jsonl",
+    "firstYPerEpisode": {
+     "2": 12278
+    },
+    "frames": 11200,
+    "hits1d": {
+     "BASE_HI": 0,
+     "BASE_LO": 0,
+     "REC_HI": 0,
+     "REC_LO": 0,
+     "TAG": 0
+    },
+    "naRows": 12,
+    "resolveEpisodes": 12278,
+    "rows": 108803,
+    "srcSha": "42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831",
+    "strideDeltaY": {
+     "6": 24525
+    },
+    "tagDomainAllSites": "0 1 2 3 4 6 7 8 9 c a6",
+    "tagSite_ph$1078d": {
+     "domain": [
+      "00",
+      "01",
+      "02",
+      "03"
+     ],
+     "hist": {
+      "00": 27726,
+      "01": 252,
+      "02": 47,
+      "03": 8778
+     },
+     "n": 36803
+    },
+    "tagSites": [
+     "ph$1078d [object_script_engine] n=36803",
+     "ph$1ea42 [cmd_emit_records_b] n=7510",
+     "ph$0b4b6 [record8_load_recenter] n=5245",
+     "ph$1e90d [cmd_sprite_delta] n=3718",
+     "ph$1e995 [cmd_load_row_metric] n=3701",
+     "ph$1e8ea [cmd_nested_stream] n=1699",
+     "ph$1e9f5 [cmd_emit_records_a] n=973",
+     "(na) [null] n=12"
+    ]
+   },
+   "p117b": {
+    "blockAddrs": 27,
+    "blockBit7": 1,
+    "blockModeHist": {
+     "m00": 6,
+     "m01": 2,
+     "m02": 1,
+     "m03": 2,
+     "m04": 5,
+     "m05": 3,
+     "m06": 1,
+     "m07": 1,
+     "m08": 1,
+     "m09": 1,
+     "m0b": 4
+    },
+    "cmd": "node tools/p117b_record_bytes.js --tape tape_advL4 --frames 11200 --out /tmp/p117b/b_advl4.json",
+    "field1d": 0,
+    "frames": 11200,
+    "rec0tagDomain": [
+     "00",
+     "01",
+     "02",
+     "ff"
+    ],
+    "romBlockP4Hist": {
+     "00": 34,
+     "01": 5,
+     "02": 1,
+     "03": 4,
+     "04": 3,
+     "05": 1,
+     "08": 1,
+     "09": 3
+    },
+    "romBlockRecordsSampled": 52,
+    "romBlockTagHist": {
+     "00": 47,
+     "01": 3,
+     "02": 2
+    },
+    "searchAddrs": 20,
+    "srcSha": "42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831",
+    "windows": "evidence/p117_record_windows.json"
+   },
+   "staticControl": {
+    "bad": [],
+    "cmd": "node tools/p117c_static_control.js --events /tmp/p117/e_advl4.jsonl",
+    "formula": "base == read16( read16($8B21+2*$0422) + 5*$0359,x )",
+    "ok": 17,
+    "pairs": {
+     "mode$0_st$0": {
+      "P": "$8b3f",
+      "base": "$8b5d",
+      "n": 8179,
+      "ok": true,
+      "pred": "$8b5d",
+      "st": "0"
+     },
+     "mode$1_st$0": {
+      "P": "$8ca8",
+      "base": "$8cee",
+      "n": 264,
+      "ok": true,
+      "pred": "$8cee",
+      "st": "0"
+     },
+     "mode$1_st$1": {
+      "P": "$8ca8",
+      "base": "$8cf2",
+      "n": 536,
+      "ok": true,
+      "pred": "$8cf2",
+      "st": "1"
+     },
+     "mode$2_st$0": {
+      "P": "$8e3e",
+      "base": "$8e48",
+      "n": 6,
+      "ok": true,
+      "pred": "$8e48",
+      "st": "0"
+     },
+     "mode$3_st$0": {
+      "P": "$8e8d",
+      "base": "$8e9c",
+      "n": 18,
+      "ok": true,
+      "pred": "$8e9c",
+      "st": "0"
+     },
+     "mode$4_st$0": {
+      "P": "$8f2c",
+      "base": "$8f6e",
+      "n": 95,
+      "ok": true,
+      "pred": "$8f6e",
+      "st": "0"
+     },
+     "mode$4_st$4": {
+      "P": "$8f2c",
+      "base": "$8f72",
+      "n": 21,
+      "ok": true,
+      "pred": "$8f72",
+      "st": "4"
+     },
+     "mode$4_st$5": {
+      "P": "$8f2c",
+      "base": "$8f76",
+      "n": 26,
+      "ok": true,
+      "pred": "$8f76",
+      "st": "5"
+     },
+     "mode$4_st$9": {
+      "P": "$8f2c",
+      "base": "$8f92",
+      "n": 18,
+      "ok": true,
+      "pred": "$8f92",
+      "st": "9"
+     },
+     "mode$5_st$0": {
+      "P": "$90b2",
+      "base": "$9152",
+      "n": 750,
+      "ok": true,
+      "pred": "$9152",
+      "st": "0"
+     },
+     "mode$6_st$0": {
+      "P": "$9702",
+      "base": "$97a7",
+      "n": 6,
+      "ok": true,
+      "pred": "$97a7",
+      "st": "0"
+     },
+     "mode$7_st$0": {
+      "P": "$9b64",
+      "base": "$9b91",
+      "n": 38,
+      "ok": true,
+      "pred": "$9b91",
+      "st": "0"
+     },
+     "mode$8_st$0": {
+      "P": "$9c96",
+      "base": "$9ca0",
+      "n": 596,
+      "ok": true,
+      "pred": "$9ca0",
+      "st": "0"
+     },
+     "mode$9_st$0": {
+      "P": "$9cda",
+      "base": "$9d2f",
+      "n": 302,
+      "ok": true,
+      "pred": "$9d2f",
+      "st": "0"
+     },
+     "mode$a_st$0": {
+      "P": "$9c96",
+      "base": "$9ca0",
+      "n": 935,
+      "ok": true,
+      "pred": "$9ca0",
+      "st": "0"
+     },
+     "mode$b_st$0": {
+      "P": "$9f1c",
+      "base": "$9f30",
+      "n": 425,
+      "ok": true,
+      "pred": "$9f30",
+      "st": "0"
+     },
+     "mode$b_st$2": {
+      "P": "$9f1c",
+      "base": "$9f48",
+      "n": 63,
+      "ok": true,
+      "pred": "$9f48",
+      "st": "2"
+     }
+    },
+    "pmode": "m00=$8b3f m01=$8ca8 m02=$8e3e m03=$8e8d m04=$8f2c m05=$90b2 m06=$9702 m07=$9b64 m08=$9c96 m09=$9cda m0a=$9c96 m0b=$9f1c m0c=$9fe7 m0d=$a102 m0e=$a102 m0f=$8b5d",
+    "rows": 17
+   },
+   "tape": "tapes/tape_advL4.json"
+  },
+  {
+   "label": "bossinj",
+   "p117": {
+    "baseByStatePairs": 7,
+    "cmd": "node tools/p117_tag_domain.js --tape evidence/p5b113_tape_bossinj_s3.json --frames 25850 --out /tmp/p117/e_bossinj.jsonl",
+    "firstYPerEpisode": {
+     "2": 45146
+    },
+    "frames": 25850,
+    "hits1d": {
+     "BASE_HI": 0,
+     "BASE_LO": 0,
+     "REC_HI": 0,
+     "REC_LO": 0,
+     "TAG": 0
+    },
+    "naRows": 12,
+    "resolveEpisodes": 45146,
+    "rows": 395280,
+    "srcSha": "0b5c55917699c99d3bca00a16d5e49cd87285cfe97e0ba81465059611d495bf7",
+    "strideDeltaY": {
+     "6": 57537
+    },
+    "tagDomainAllSites": "0 1 2 3 4 6 7 8 9 c",
+    "tagSite_ph$1078d": {
+     "domain": [
+      "00",
+      "01",
+      "03"
+     ],
+     "hist": {
+      "00": 96142,
+      "01": 185,
+      "03": 6356
+     },
+     "n": 102683
+    },
+    "tagSites": [
+     "ph$1078d [object_script_engine] n=102683",
+     "ph$1ea42 [cmd_emit_records_b] n=47059",
+     "ph$1e90d [cmd_sprite_delta] n=23229",
+     "ph$0b4b6 [record8_load_recenter] n=17736",
+     "ph$1e995 [cmd_load_row_metric] n=11922",
+     "ph$1e8ea [cmd_nested_stream] n=11062",
+     "ph$1e9f5 [cmd_emit_records_a] n=814",
+     "ph$1d2af [spawn_record_clip_d2a7] n=117"
+    ]
+   },
+   "p117b": {
+    "blockAddrs": 12,
+    "blockBit7": 1,
+    "blockModeHist": {
+     "m00": 4,
+     "m01": 2,
+     "m02": 1,
+     "m03": 2,
+     "m04": 1,
+     "m05": 2
+    },
+    "cmd": "node tools/p117b_record_bytes.js --tape evidence/p5b113_tape_bossinj_s3.json --frames 25850 --out /tmp/p117b/b_bossinj.json",
+    "field1d": 0,
+    "frames": 25850,
+    "rec0tagDomain": [
+     "00",
+     "01",
+     "ff"
+    ],
+    "romBlockP4Hist": {
+     "00": 15,
+     "01": 5,
+     "03": 1,
+     "04": 1
+    },
+    "romBlockRecordsSampled": 22,
+    "romBlockTagHist": {
+     "00": 20,
+     "01": 2
+    },
+    "searchAddrs": 9,
+    "srcSha": "0b5c55917699c99d3bca00a16d5e49cd87285cfe97e0ba81465059611d495bf7",
+    "windows": "evidence/p117_record_windows.json"
+   },
+   "staticControl": {
+    "bad": [],
+    "cmd": "node tools/p117c_static_control.js --events /tmp/p117/e_bossinj.jsonl",
+    "formula": "base == read16( read16($8B21+2*$0422) + 5*$0359,x )",
+    "ok": 7,
+    "pairs": {
+     "mode$0_st$0": {
+      "P": "$8b3f",
+      "base": "$8b5d",
+      "n": 7393,
+      "ok": true,
+      "pred": "$8b5d",
+      "st": "0"
+     },
+     "mode$1_st$0": {
+      "P": "$8ca8",
+      "base": "$8cee",
+      "n": 6,
+      "ok": true,
+      "pred": "$8cee",
+      "st": "0"
+     },
+     "mode$1_st$1": {
+      "P": "$8ca8",
+      "base": "$8cf2",
+      "n": 12,
+      "ok": true,
+      "pred": "$8cf2",
+      "st": "1"
+     },
+     "mode$2_st$0": {
+      "P": "$8e3e",
+      "base": "$8e48",
+      "n": 6,
+      "ok": true,
+      "pred": "$8e48",
+      "st": "0"
+     },
+     "mode$3_st$0": {
+      "P": "$8e8d",
+      "base": "$8e9c",
+      "n": 18,
+      "ok": true,
+      "pred": "$8e9c",
+      "st": "0"
+     },
+     "mode$4_st$0": {
+      "P": "$8f2c",
+      "base": "$8f6e",
+      "n": 6,
+      "ok": true,
+      "pred": "$8f6e",
+      "st": "0"
+     },
+     "mode$5_st$0": {
+      "P": "$90b2",
+      "base": "$9152",
+      "n": 37705,
+      "ok": true,
+      "pred": "$9152",
+      "st": "0"
+     }
+    },
+    "pmode": "m00=$8b3f m01=$8ca8 m02=$8e3e m03=$8e8d m04=$8f2c m05=$90b2 m06=$9702 m07=$9b64 m08=$9c96 m09=$9cda m0a=$9c96 m0b=$9f1c m0c=$9fe7 m0d=$a102 m0e=$a102 m0f=$8b5d",
+    "rows": 7
+   },
+   "tape": "evidence/p5b113_tape_bossinj_s3.json"
+  }
+ ]
+}
