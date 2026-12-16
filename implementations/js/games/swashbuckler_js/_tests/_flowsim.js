@@ -245,4 +245,85 @@ function distL(w, d) { w.z.$08D1 = (w.z.$ED - d) & 0xFF; }   // $08D8 = $ED - $0
   distR(w2, 9); freeze(w2); w2.keyQueue.push(Swash.KEYMAP.L); Swash.tick(w2);
   assert.strictEqual(Swash.score(w2), 1, '衰减窗口内正常出招仍即时必杀（手感不变）');
 }
-console.log('FLOWSIM PASS  boot/title/A-D-S/L 门禁/击杀/射程/对拼深浅/出生分档/被刺/送命/里程碑/低位生物/空转帧/HUD/P15 姿态衰减 全绿');
+// 17) P40 长枪兵(≥20胜皮肤) + 蝎子(≥30胜左低位)：入场/交替/击杀计数/HGR 皮肤
+{
+  // 17a 入场：$19D5→$1A36 左低位，高分换蝎子、低分仍犬；
+  //     spawn 先设 A 帧，同一 tick 的 $14C2 立即翻到 B 帧并推进一格（both 实测）。
+  const hi = live(); freeze(hi);
+  hi.z.$09C5 = 5; hi.z.$09C0 = 0x1E;                 // score 30 → 蝎子分支
+  press(hi, '');
+  assert.strictEqual(hi.z.$09CF, 0x80, '蝎子入左低位场');
+  assert.strictEqual(hi.z.$09D3, A.SCORP_B, 'spawn 设 SCORP_A 后同 tick $14C2 翻到 B');
+  assert.strictEqual(hi.z.$08D3, 1, '蝎子位置推进一格');
+  const lo = live(); freeze(lo);
+  lo.z.$09C5 = 5; lo.z.$09C0 = 0x05;                 // score 5 < 30 → 犬分支
+  press(lo, '');
+  assert.strictEqual(lo.z.$09D3, A.LLOW_B, '低分 spawn 仍翻到犬 B 帧');
+  assert.strictEqual(lo.z.$08D3, 1, '犬位置推进一格');
+}
+// 17b $14C2 孤立交替：$00E9=0 清右人形、$4E=0xFF 防脚本副作用、$08D3 离 $ED 8 格避开 $154A。
+//   A→B 自增推进；B→A 早退（位置不动）。蝎子/犬两条路径同构。
+{
+  const w = live(); freeze(w);
+  w.z.$00E9 = 0; w.z.$09CF = 0x80; w.z.$09C0 = 0x1E; w.z.$4E = 0xFF;
+  w.z.$08D3 = w.z.$ED - 8; w.z.$08DA = 8; w.z.$09D3 = A.SCORP_A;
+  press(w, '');
+  assert.strictEqual(w.z.$09D3, A.SCORP_B, '蝎子 A 帧 → B 帧');
+  assert.strictEqual(w.z.$08D3, w.z.$ED - 7, '蝎子推进一格');
+  press(w, '');
+  assert.strictEqual(w.z.$09D3, A.SCORP_A, '蝎子 B 帧 → A 帧');
+  assert.strictEqual(w.z.$08D3, w.z.$ED - 7, 'B→A 早退，推进不变');
+  const d = live(); freeze(d);
+  d.z.$00E9 = 0; d.z.$09CF = 0x80; d.z.$09C0 = 0x05; d.z.$4E = 0xFF;
+  d.z.$08D3 = d.z.$ED - 8; d.z.$08DA = 8; d.z.$09D3 = A.LLOW_A;
+  press(d, '');
+  assert.strictEqual(d.z.$09D3, A.LLOW_B, '犬 A 帧 → B 帧');
+  assert.strictEqual(d.z.$08D3, d.z.$ED - 7, '犬推进一格');
+  press(d, '');
+  assert.strictEqual(d.z.$09D3, A.LLOW_A, '犬 B 帧 → A 帧');
+  assert.strictEqual(d.z.$08D3, d.z.$ED - 7, '犬 B→A 早退，推进不变');
+}
+// 17c $1680 击杀计数：按 $09D3 分蝎/犬（§1680 不加分），击杀后撤场
+{
+  const s = live(); freeze(s);
+  face(s, false); s.z.$09CF = 0x80; s.z.$09C0 = 0x1E;
+  s.z.$09D3 = A.SCORP_A; s.z.$08D3 = s.z.$ED - 3; s.z.$08DA = 3;
+  press(s, 'M');
+  assert.strictEqual(s.lowKills.scorp, 1, '蝎子计 scorp');
+  assert.strictEqual(s.lowKills.dog, 0, '蝎子不计 dog');
+  assert.strictEqual(Swash.score(s), 0x1E, '左低位击杀不加分');
+  assert.strictEqual(s.z.$09CF, 0, '击杀后撤场');
+  const d = live(); freeze(d);
+  face(d, false); d.z.$09CF = 0x80; d.z.$09C0 = 0x05;
+  d.z.$09D3 = A.LLOW_A; d.z.$08D3 = d.z.$ED - 3; d.z.$08DA = 3;
+  press(d, 'M');
+  assert.strictEqual(d.lowKills.dog, 1, '犬计 dog');
+  assert.strictEqual(d.lowKills.scorp, 0, '犬不计 scorp');
+  assert.strictEqual(Swash.score(d), 0x05, '犬击杀也不加分');
+}
+// 17d 渲染层长枪兵皮肤（纯渲染替换，sim 仍 $08DE=$11）：score≥20 守卫姿态画 pose 22。
+//   HGR page1 仅右人形 bbox 内 159 差异字节，bbox 外 0（实测 pose22 rows 80..123 × byte cols 32..39）。
+{
+  const hi = (() => {
+    const w = live(); freeze(w);
+    w.z.$08DE = 0x11; w.z.$08D0 = 0x20; w.z.$00E9 = 0x80; w.z.$09C0 = 0x14;  // score 20 ≥ SPEAR_AT
+    return Swash.renderHires(w);
+  })();
+  const lo = (() => {
+    const w = live(); freeze(w);
+    w.z.$08DE = 0x11; w.z.$08D0 = 0x20; w.z.$00E9 = 0x80; w.z.$09C0 = 0;     // score 0 < SPEAR_AT
+    return Swash.renderHires(w);
+  })();
+  let diff = 0, out = 0;
+  for (let y = 0; y < 192; y++) for (let c = 0; c < 40; c++) {
+    const off = (y & 7) * 0x400 + ((y >> 3) & 7) * 0x80 + (y >> 6) * 0x28 + c;
+    if (hi[off] !== lo[off]) {
+      diff++;
+      if (y < 80 || y > 123 || c < 32 || c > 39) out++;
+    }
+  }
+  assert.strictEqual(diff, 159, '长枪皮肤替换的 HGR 差异字节数');
+  assert.strictEqual(out, 0, '差异全部落在 pose22 包围盒（rows80..123 × cols32..39）内');
+}
+
+console.log('FLOWSIM PASS  boot/title/A-D-S/L 门禁/击杀/射程/对拼深浅/出生分档/被刺/送命/里程碑/低位生物/空转帧/HUD/P15 姿态衰减/P40 长枪兵+蝎子 全绿');

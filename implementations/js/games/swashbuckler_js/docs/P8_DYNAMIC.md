@@ -537,6 +537,27 @@ node js/game.js --headless 1500 <seed>：五 seed {1, 7, 42, 99, 2024} 全部同
 - **门**：`_tests/_fx.js` 新增第 9/10 组：偶数分右派新敌残影清空 + 活体 DEAD 姿态渲染顶替；
   双开两侧残影清空 + 左右活体顶替。`_smoke.js` 基线 b9780fa8 不变，flowsim/tone/bot/browsim 全绿。
 
+### 7.25 P40 长枪兵皮肤 + 蝎子入场（2026-12-16） ✅ 
+- **需求来源**：P38 精灵清点（§7.18 复核段）确认全库无第二敌人精灵表；pose 22（$8A14, 56×48）
+  是右人形唯一带长水平/斜杆武器的变体（P38b 勘正：它是右人形被击杀动画 DEAD1 帧，每次击杀都显示，
+  不是死格）；蝎子在镜像中不存在（手册/截图/玩家记忆中是 "vicious scorpions"）。用户要求「后面的
+  敌人也入场」：≥20 胜的长枪兵、≥30 胜的蝎子。
+- **长枪兵 = 纯渲染层皮肤**（`js/game.js`）：`SPEAR_AT=0x14`（胜 20，手册 "When you win 20 duels
+  new and even more terrible pirates appear"）；score≥20 且右人形活体守卫姿态（`$08DE=$11`）时，
+  `render()`/`renderHires()` 局部用 pose 22 顶替外观。sim 层 `$08DE` 恒 `$11`，攻击（$13/$14）与
+  死亡两帧（$16→$17）照旧——换皮不换行为，零确定性改动。
+- **蝎子 = JS 手绘扩展精灵**（`gen/sprites.gen.js` pose 36/37，`src:"hand"`，42×24、wb=6、row0=100，
+  与犬 pose 33/34 同接地基准）：`APOSE.SCORP_A=0x24 / SCORP_B=0x25`（注意 >0x22，不能走 `&0x1F` 低姿态
+  拆表，P28 同款口径）；镜像 `$6000-$9AA8` 无蝎子精灵 ⇒ clean-room 手绘（依据手册/截图/记忆）。
+  **不要重跑 `extract_sprites.js --gen`**，会清掉 `src:"hand"` 手添项。
+- **入场（`r1A36`）**：`SCORP_AT=0x1E`（胜 30）后左低位生物 `$09D3` 由犬(`$21`)换蝎子(`$24`)；
+  `r14C2` 交替逻辑按 score 分叉：蝎子 A→B 自增推进、B→A 早退（与犬 LLOW_A/B 同构）。
+- **击杀计数（`r1680`）**：左低位击杀按 `$09D3>=0x24` 记 `lowKills.scorp` 否则 `lowKills.dog`
+  （P38 回归守卫），§1680 本体不加分不变。
+- **门**：`_tests/_flowsim.js` 新增第 17 组（入场/交替/击杀计数/renderHires 皮肤 4 段，17d 断言
+  HGR 页 bbox 内恰 159 差异字节、框外 0）。flowsim/smoke/autoplay/bot/fx/tone/browsim/p30 全绿，
+  `_smoke.js` 基线 `hash=f074635e`（已含 P40 后的新哈希）。
+
 ## 8. 精灵格式与提取（P10 定稿，2026-12-10）
 
 ### 8.1 格式与 pose 表

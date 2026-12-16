@@ -49,3 +49,13 @@
 - [x] 命中/倒地呈现（2026-12-14 P19）：修复网页版「刺中没刺中看不出来、敌人倒地时机莫名」——命中当 tick 保留玩家刺姿 2 tick + 剑尖火花 3 tick（白→琥珀→暗绿），人形击杀额外画 8 tick 倒地残影（DEAD1 白/绿 → DEAD2 暗绿）；删除与 pose 位图重复的旧剑尖提示线。纯 render 层，不改 z/时序/计分/hitLog/确定性，见 [`docs/P8_DYNAMIC.md`](docs/P8_DYNAMIC.md) §7.23；新增 `_tests/_fx.js` 专项回归。P19b 追加：偶数分/双开时新敌人会立即占位，同侧尸体残影必须撤掉；若新活体暂时继承 DEAD 姿态，渲染层用起手姿态顶替，避免「尸体站起来」的错觉（仍是纯 render 层）。
 - [x] 反射式 bot 自动操控（2026-12-11）：修复 `botKey` 自杀 bug——贴右墙等低位生物在 x=$21 出生（贴脸距离 5 当帧被刺），且刺距内人形被忽略会让对手贴到 d<4 起手必死；改为「低位生物先防后杀 + 刺距人形近 J 远 L + 逼近不贴墙」。峰值追踪复查曾发现每整局仍花 +1 奖励命一次（f≈5804，4→3）：$08DE 在步进段当帧翻 R_WIND($11) 并贴近，THRUST_R($0A) 撞 r1281 d<6=必死——已补钉为右人形 d<=6 用 J'($0C)（r1333 格挡顶开、d<=5 仍由 $1167 送走非起手人形）、d>=7 才用 L'($0A) 击杀，长跑真正零掉命（含奖励命 lives=4）。`index.html` 新增 AUTO 按钮一键启用 bot 自动游玩（全程测试操控映射）；`_tests/_bot.js` 升级为硬断言：9 seed×12000 帧零掉命（含 4→3）、score==kills=256；smoke 基线当时口径 `hash=b9780fa8` 未因 bot 改动漂移；注：该行系 2026-12-11 记录，现行引擎基线为 `hash=a779d9c3`（见上「JS 重制引擎与原型」项）
 - [x] 自动游戏功能——菜单空闲自动启动 bot（2026-12-16 P37）：菜单态（`boot`/`instr`/`title`/`over` 四个等待输入页）空闲满 `AUTO_MENU_IDLE_MS`（引擎同源常量，默认 **5000ms=5 秒**）后，`index.html` rAF 主循环自动开启 bot 自动游玩：boot 发 `N` 跳说明 → title/over/instr 任意键 → 对局走 `botKey` 反射决策（与 `_bot.js` 完全同一路径、零掉命）。任一真实按键/触摸即**夺回控制**（AUTO 关闭、空闲基准刷新），只有显式点 AUTO 按钮切到 OFF 才解除“空闲自动启动”武装。引擎新增 `botAct`/`isMenuState`/`AUTO_MENU_IDLE_MS`（纯增量，零确定性改动，基线 `hash=a779d9c3` 不变）；新增 `_tests/_autoplay.js`（菜单推进链路+长跑 8 项断言）；`workshop/tools/_browsim.js` 升级为双场景浏览器路径集成自检——场景 A 手工流（boot→title→playing+乱按+手势环）、场景 B 空闲自动 AUTO E2E（停 5s 自行开局并得分、按键夺回）。
+- [x] P40 长枪兵 + 蝎子入场（2026-12-16）：P38/P38b 精灵清点确认全库无第二敌人精灵表后，回应「多敌人」需求——
+  ① 长枪兵＝**纯渲染皮肤**：`SPEAR_AT=0x14`（胜 20，手册 "when you win 20 duels new pirates appear"）后右人形
+  守卫姿态局部画 pose 22（`$8A14` 带长杆武器变体，`render()`/`renderHires()` 双路径，sim 仍 `$08DE=$11`，换皮不换行为）；
+  ② 蝎子＝**JS 手绘 clean-room 扩展**（`gen/sprites.gen.js` pose 36/37 `src:"hand"`，42×24 row0=100 与犬同接地基准，
+  镜像 `$6000-$9AA8` 无蝎子精灵，依据手册/截图/记忆）：`SCORP_AT=0x1E`（胜 30）后左低位 `$09D3` 换 `SCORP_A/B($24/$25)`，
+  `r14C2` 交替（A→B 推进、B→A 早退）、`r1680` 击杀按 `$09D3>=0x24` 记 `lowKills.scorp` 否则 `dog`、§1680 不加分不变。
+  渲染改动影响渲染哈希 ⇒ `_smoke.js` 基线更新为 `hash=f074635e`（score=46 kills=46 rounds=4，46 杀跨 20/30 双阈）；新增
+  `_tests/_flowsim.js` 第 17 组（入场/交替/击杀/HGR 皮肤 159 差异字节）。全门 PASS（flowsim/smoke/autoplay/bot/fx/tone/browsim/p30）。
+  详见 `docs/P8_DYNAMIC.md` §7.18（P38/P38b 复核）+ §7.25。
+

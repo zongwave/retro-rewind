@@ -1275,3 +1275,32 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
      纯质量补丁，不改任何原机例程的侧写/状态语义，只影响长跑后的生物多样性。
 - **回归门（本会话实跑全绿）**：`_smoke.js` PASS **hash=f074635e**（低分段不变、46 杀跨 20 阈值后轨迹含确定性补发，较 P37 基线 a779d9c3 变化属预期）｜`_flowsim.js` PASS｜`_fx.js` PASS｜`_tone.js` PASS（bursts=[5,2]）｜`_bot.js` PASS（27 跑零掉命，含 +1 奖励命）｜`_autoplay.js` PASS｜`_browsim.js` PASS（场景 B SCORE 47）｜`p30_cmp_pages.js` PASS（D-move 11 帧 score=0，0/8192 权威门，低分路径逐字节不变）。
 - **写域/提交**：`implementations/js/games/swashbuckler_js/js/game.js`（WIP 3 处）＋`docs/P8_DYNAMIC.md`＋HANDOFF-Swashbuckler.md（本段）＋`workshop/evidence/p38_sprite_census_1216/README.md`（勘正）。镜像不入库。提交前缀 `Swashbuckler`，走 `sab_commit.sh` 单路径，push 被拒重跑。
+
+## 31. P40 长枪兵皮肤（胜20）＋ 蝎子（胜30 左低位）入场（2026-12-16 本会话）✅
+- **接入**：续 §30（P38b，已 push）。用户坚持（援引**游戏手册**——"When you win 20 duels new and even more
+  terrible pirates appear"＋陪图、以及多张网上截图/自玩记忆）存在多于两款人形与蝎子；P38/P38b 已给镜像级答案：
+  全库 36 精灵无第二敌人表、pose 22＝右人形按例显示的击杀 DEAD1 帧（长杆形，用户记成长枪兵）、蝎子镜像不存在。
+  本 P 把记忆中的两个敌人做成**真入场**：
+  1. **长枪兵＝纯渲染层皮肤**（`js/game.js`）：`SPEAR_AT=0x14`（胜 20 场，贴手册新敌门槛）后，右人形活体守卫姿态
+     （`$08DE=$11`）由 `render()`/`renderHires()` 局部顶替为 pose 22（$8A14 长杆变体）。sim 层仍 `$11`，攻击 $13/$14、
+     死亡 $16→$17 照旧 ⇒ 换皮不换行为、零确定性/计分影响，只当渲染层注释记豁免。
+  2. **蝎子＝JS 手绘 clean-room 扩展**（`gen/sprites.gen.js` pose 36/37，`src:"hand"`，42×24、wb=6、row0=100、与犬
+     pose33/34 同接地基准）：镜像 `$6000-$9AA8` 无蝎子精灵（P38 已证），依据手册（vicious scorpions）/截图/记忆手绘；
+     `APOSE.SCORP_A=0x24 / SCORP_B=0x25`（>0x22 不能走 `&0x1F` 拆表，P28 同款口径）。
+     `SCORP_AT=0x1E`（胜 30）后 `r1A36` 入场把左低位 `$09D3` 换成 SCORP_A；`r14C2` 交替按 score 分叉（蝎 A→B 自增推进、
+     B→A 早退，与犬 LLOW_A/B 同构）；`r1680` 击杀按 `$09D3>=0x24` 记 `lowKills.scorp` 否则 `dog`，§1680 不加分不变。
+- **实测探针（写入 flowsim 断言前逐条打点核实）**：r19D5→r1A36 spawn（`$09C5=5`）score=30 → `$09D3=37(SCORP_B)`、
+  `$08D3=1`（spawn 设 A 帧后同 tick $14C2 立即翻 B 并推进）；score=5 → `$09D3=34(LLOW_B)`。r14C2 孤立交替
+  （`$00E9=0` 清右人形、`$4E=0xFF` 防脚本副作用、`$08D3` 离 `$ED`≥6 格避 $154A）：SCORP_A→B 自增、B→A 早退不动；
+  LLOW 同构。r1680 击杀（face left、`$09CF=$80`、`$08D3=$ED-3`、按 M）：scorp/dog 计数正确、score 不变、`$09CF=0`。
+  renderHires 长枪皮肤（`$08DE=$11`、`$08D0=$20`、`$00E9=$80`、score 0 vs 20）：diff=159、bbox 外 0、
+  实测 bbox rows 80..123 × byte cols 32..39（=pose22 与 pose17 的实际差集，不是全精灵框 77..124）。
+- **回归门（本会话实跑全绿）**：`_flowsim.js` PASS（**新增第 17 组**：入场/交替/击杀计数/HGR 皮肤 4 段）｜`_smoke.js`
+  PASS score=46 kills=46 rounds=4 **hash=f074635e**（与 §30 同值；P40 渲染改动在低分/死亡轨迹不变下未再漂移）｜
+  `_autoplay.js` PASS｜`_bot.js` PASS（27 跑零掉命）｜`_fx.js` PASS｜`_tone.js` PASS｜`_browsim.js` PASS（B 场景 SCORE 47）｜
+  `p30_cmp_pages.js` PASS（D-move 11 帧 0/8192，低分路径逐字节不变）。
+- **⚠️ 维护注意**：**不要重跑 `workshop/tools/extract_sprites.js --gen`**——它会按 $1700 表重生成 `gen/sprites.gen.js`，
+  清掉 pose 36/37 的 `src:"hand"` 手添项。
+- **写域/提交**：`implementations/js/games/swashbuckler_js/_tests/_flowsim.js`（新增测试 17）＋`gen/sprites.gen.js`＋
+  `js/game.js`＋`README.md`（P40 完成项＋baseline 注记）＋`docs/P8_DYNAMIC.md`（§7.25 新增）＋HANDOFF-Swashbuckler.md（本段）。
+  镜像不入库。提交前缀 `Swashbuckler`，走 `sab_commit.sh` 单路径（push 前 fetch，被拒重跑），及时 push。

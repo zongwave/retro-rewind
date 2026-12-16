@@ -66,6 +66,8 @@ const POSE = {
 const APOSE = {
   R_WIND: 0x11, R_THRUST: 0x13, R_POINT: 0x14, R_DEAD1: 0x16, R_DEAD2: 0x17,
   L_DEAD1: 0x1D, L_DEAD2: 0x1E, RLOW_A: 0x1F, RLOW_B: 0x20, LLOW_A: 0x21, LLOW_B: 0x22,
+  // P40 JS 手绘扩展（非 $1700 表）：蝎子两帧，score>=30 后左低位生物换成它
+  SCORP_A: 0x24, SCORP_B: 0x25,
 };
 // $1E00 姿态表（右人形）/ $1E08（左人形）——脚本字节 &7 索引，8 字节状态机事实
 const POSE_TABLE_R = [0x11, 0x12, 0x13, 0x14, 0x15, 0x11, 0x12, 0x11];
@@ -86,6 +88,8 @@ const MILESTONES = [[0x15, 0x0B], [0x21, 0x1F], [0x2B, 0x1B], [0x36, 0x0B],
 const POSE_HOLD = 8;
 const ATK_POSES = new Set([0x04, 0x0A, 0x03, 0x0C, 0x05, 0x0B]);  // THRUST_L/R BACK_L/R LOW_L/R
 const EXTRA_LIFE_AT = 0x17;             // $1156: 分数 == $17 加一条命
+const SPEAR_AT = 0x14;              // P40 长枪兵皮肤门槛：胜 20 场（手册 new pirates appear）
+const SCORP_AT = 0x1E;              // P40 蝎子入场门槛：胜 30 场（左低位生物换蝎子）
 const KEYMAP = { A: 0xC1, D: 0xC4, S: 0xD3, I: 0xC9, J: 0xCA, K: 0xCB, L: 0xCC, M: 0xCD };
 
 // P12 真表（从 fin_end 内存镜像逐字节提取；结构性质，§7.19）：
@@ -192,7 +196,7 @@ function makeWorld(seed) {            // P12：真表后世界与 seed 无关（
     bootChar: 0,
     poseHold: 0,                       // P15：攻击姿态已连续保持的无键帧数
     hitLog: [],                        // 验证用事件流水（确定性）
-    lowKills: { snake: 0, dog: 0 },   // P38 回归守卫：蛇/犬低位生物累计击杀（不参与玩法语义）
+    lowKills: { snake: 0, dog: 0, scorp: 0 },   // P38/P40 回归守卫：蛇/犬/蝎低位生物累计击杀（不参与玩法语义）
     fx: makeFx(),                      // P19 视觉层：命中火花/刺姿保持/倒地残影（不改模拟状态）
     drawFrames: 0,                     // $0A8F 出帧次数（原机一迭代可出多帧）
     hires: { par: 0, p1: null },       // P30 双缓冲页模型（renderHires 的 PAGE1 缓冲 + 画页奇偶，见 renderHires）
@@ -436,8 +440,14 @@ function r14A5(w) {                                    // 右低位生物（狗/
 function r14C2(w) {                                    // 左低位生物，从左逼近
   const z = w.z;
   if (!(z.$09CF & 0x80)) return;
-  if (z.$09D3 !== APOSE.LLOW_A) { z.$09D3 = APOSE.LLOW_A; return; }
-  z.$09D3 = APOSE.LLOW_B;
+  // P40：胜 30 场后左低位生物按蝎子两帧交替（替代犬的 LLOW_A/B）
+  if (score(w) >= SCORP_AT) {
+    if (z.$09D3 !== APOSE.SCORP_A) { z.$09D3 = APOSE.SCORP_A; return; }
+    z.$09D3 = APOSE.SCORP_B;
+  } else {
+    if (z.$09D3 !== APOSE.LLOW_A) { z.$09D3 = APOSE.LLOW_A; return; }
+    z.$09D3 = APOSE.LLOW_B;
+  }
   z.$08D3++;                                            // $14DB
 }// ---------- 9. 玩家攻击判定 $10E2（按面向分派）+ 四条命中规则 ----------
 function r10E2(w) {
@@ -465,7 +475,9 @@ function r1680(w) {                                // M(姿态 $05) 杀左低位
   if (!(z.$09CF & 0x80)) return;
   if (z.$E8 !== POSE.LOW_L || z.$08DA > 5) return;
   spawnLowHitFx(w, 'L', z.$08D3);                  // P19：左低位生物只给命中火花
-  w.lowKills.dog++;                                // P38 回归守卫（犬=左低位，$1680 不加分）
+  // P40：左低位若是蝎子（pose>=0x24）计 scorp，否则计犬（P38 回归守卫，$1680 不加分）
+  if (z.$09D3 >= APOSE.SCORP_A) w.lowKills.scorp++;
+  else w.lowKills.dog++;
   r11C7(w);
   z.$09CF = 0; z.$08D3 = 0;
 }
@@ -748,7 +760,9 @@ function r1A22(w) {                                // 右低位生物出场（$1
   r0303(w, 0x6E, 0x6E);
 }
 function r1A36(w) {                                // 左低位生物出场（$1A36）
-  w.z.$09CF = 0x80; w.z.$08D3 = 0x00; w.z.$09D3 = APOSE.LLOW_A;
+  w.z.$09CF = 0x80; w.z.$08D3 = 0x00;
+  // P40：胜 30 场后左低位生物换成蝎子（JS 手绘扩展，非 $1700 表项），否则恒为犬
+  w.z.$09D3 = (score(w) >= SCORP_AT) ? APOSE.SCORP_A : APOSE.LLOW_A;
   r0303(w, 0xB4, 0xB4);
 }// ---------- 12. 生命周期 $0ADF / $1800 / $180D ----------
 function r0ADF(w) {                                 // $0ADF 新游戏初始化（命 3、分数 0）
@@ -1029,6 +1043,10 @@ function render(world, buf) {
   let rPose = z.$08DE, lPose = z.$09D1;
   if (!(z.$00E9 & 0x40) && (rPose === APOSE.R_DEAD1 || rPose === APOSE.R_DEAD2)) rPose = APOSE.R_WIND;
   if (!(z.$09CD & 0x40) && (lPose === APOSE.L_DEAD1 || lPose === APOSE.L_DEAD2)) lPose = 0x18;
+  // P40 长枪兵皮肤：胜 20 场后，右人形活着且守卫姿态时画 pose 0x16（$8A14 手持长杆图，
+  // sim 仍保持 $08DE=0x11，纯渲染替换其外观；攻击姿态 0x13/0x14 与死亡 0x16→0x17 照旧）。
+  const spearSkin = (score(world) >= SPEAR_AT) && !(z.$00E9 & 0x40) && rPose === APOSE.R_WIND;
+  if (spearSkin) rPose = APOSE.R_DEAD1;
   if ((z.$00E9 & 0x80) && !(fx.deathR && (z.$00E9 & 0x40)))
     drawPose(buf, sheet, rPose, z.$08D0, (z.$00E9 & 0x40) ? GREEN_DIM : GREEN_ON);  // 右人形
   if ((z.$09CD & 0x80) && !(fx.deathL && (z.$09CD & 0x40)))
@@ -1110,7 +1128,12 @@ function renderHires(w) {
     }
   };
   blit(z.$E8, z.$ED);                                      // 玩家
-  if (z.$00E9 & 0x80) blit(z.$08DE, z.$08D0);              // 右人形
+  if (z.$00E9 & 0x80) {
+    // P40 长枪兵皮肤：胜 20 场后守卫姿态局部换 pose 0x16（sim 仍 0x11）
+    let rBlit = z.$08DE;
+    if ((z.$00E9 & 0x40) === 0 && rBlit === APOSE.R_WIND && score(w) >= SPEAR_AT) rBlit = APOSE.R_DEAD1;
+    blit(rBlit, z.$08D0);              // 右人形
+  }
   if (z.$09CD & 0x80) blit(z.$09D1, z.$08D1);              // 左人形
   if (z.$09CE & 0x80) blit(z.$09D2, z.$08D2);              // 右低位生物
   if (z.$09CF & 0x80) blit(z.$09D3, z.$08D3);              // 左低位生物
