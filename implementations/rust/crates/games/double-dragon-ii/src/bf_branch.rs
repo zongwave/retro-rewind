@@ -922,3 +922,539 @@ fn hex_label(label: &str, where_: &str) -> u16 {
     u16::from_str_radix(label.trim_start_matches('$'), 16)
         .unwrap_or_else(|_| panic!("{where_}: window bound {label} is not a hex label"))
 }
+
+// ---------------------------------------------------------------------------
+// The wide window: what the seven-cell window cuts off.
+//
+// Reader for the forensic line's `$C1` identity file, `dd2-c1identity/v1` (their
+// P5b106, remote `285c648`): the same two streams re-cut over `$00BF..$00CF`
+// instead of `$00BF..$00C5`. This crate only reads the part that is *outside* the
+// window it already pins — the ten `ext` rows for `$00C6..$00CF` — plus the sum
+// row's `g4` block, which restates the narrow-window numbers so the two files can
+// be reconciled against each other.
+//
+// Why it exists. Every claim in [`BfChannel`] and [`BfReadChannel`] is keyed on
+// seven cells, and `meta.wRange` is checked rather than assumed. That is only
+// honest if "seven" is understood as **where the producer pointed the window**,
+// not as where the family ends. Their wide cut says the read side reaches `$00C6`
+// (one station indexes `$00bf,Y` with `Y==7`) and the clear ring writes across all
+// seventeen cells, so:
+// - "written but never read" in [`BfReadSummary`] is a **within-window** reading,
+//   and the cells it names stay unread when the window widens (they are inside the
+//   wide window's own counts);
+// - the union of seven cell domains must never be quoted as "the values the index
+//   region holds".
+//
+// What must not be quoted from this: nothing about what `$00C7..` *means* — their
+// own ruling is storage identity plus two indexing views, and an index view is not
+// a domain. `$00C6`'s read count being zero on one band is an observation over
+// three recordings. And `pokes` bypass all of these channels, so a non-zero
+// `winPokes` stops the reader here exactly as it does in [`BfReadChannel::load`].
+// ---------------------------------------------------------------------------
+
+/// Wide-window schema this crate accepts, checked against `meta.schema`.
+pub const C1_IDENTITY_SCHEMA: &str = "dd2-c1identity/v1";
+/// Cells the wide window covers (`meta.wRange` = `$00bf`..`$00cf`).
+pub const WIDE_CELL_COUNT: usize = 17;
+/// Slot of `$00C6`: the first cell that only the wide window sees, i.e. one past
+/// [`CELL_COUNT`]. Pinned so "the window stops one cell short of the read side"
+/// stays a checked statement rather than prose.
+pub const FIRST_WIDE_ONLY_SLOT: u8 = 7;
+
+/// play1 (band 0) wide-window file.
+#[must_use]
+pub fn default_c1_identity_play1_path() -> PathBuf {
+    channel_path("DD2_C1IDENTITY_PLAY1", "p106_c1_identity_tape_play1.jsonl")
+}
+
+/// advL4 wide-window file.
+#[must_use]
+pub fn default_c1_identity_advl4_path() -> PathBuf {
+    channel_path("DD2_C1IDENTITY_ADVL4", "p106_c1_identity_tape_advL4.jsonl")
+}
+
+/// fuzz_long wide-window file.
+#[must_use]
+pub fn default_c1_identity_fuzz_long_path() -> PathBuf {
+    channel_path(
+        "DD2_C1IDENTITY_FUZZ_LONG",
+        "p106_c1_identity_tape_fuzz_long.jsonl",
+    )
+}
+
+/// One cell **outside** the seven-cell window, as the wide cut counted it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct C1ExtCell {
+    /// `cell - CELL_BASE`, so the same slot numbering as the narrow channels.
+    pub slot: u8,
+    /// Byte address, recomputed from the label and required to match `slot`.
+    pub cell: u16,
+    /// Reads landing on this cell, every role.
+    pub reads: u64,
+    /// Writes landing on this cell.
+    pub writes: u64,
+    /// Reads split by the producer's three role names.
+    pub role_reads: BTreeMap<String, u64>,
+}
+
+impl C1ExtCell {
+    /// Reads whose value reached a register or the ALU — the only role that is a
+    /// consumer, same caliber as [`READ_ROLE_DATA`] in the narrow channel.
+    #[must_use]
+    pub fn data_reads(&self) -> u64 {
+        self.role_reads.get(READ_ROLE_DATA).copied().unwrap_or(0)
+    }
+}
+
+/// One `$bf`-indexed station that reads **past** the seven-cell window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct C1BeyondStation {
+    /// Instruction start, physical-address label.
+    pub station: String,
+    /// Disassembly text, so the leg never has to decode anything.
+    pub text: String,
+    /// Which cell outside the window it read.
+    pub slot: u8,
+    /// Reads of that cell from that station.
+    pub reads: u64,
+}
+
+/// The two operand-base labels their producer uses for the `$BF` index region.
+/// Whitelisted, because "the index region reads as far as `$00C6`" is a claim about
+/// *that* family — a third label would be a new family, not extra coverage.
+pub const C1_INDEX_FAMILIES: [&str; 2] = ["zp:$bf", "abs:$00bf"];
+
+/// The widest single write row seen in the wide window: the station, its text and
+/// how many distinct cells it touched. This is what bounds any "these seven cells
+/// are laid out as a block" phrasing — the row that clears them clears seventeen.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct C1WidestWrite {
+    /// Instruction start of the row.
+    pub station: String,
+    /// Disassembly text.
+    pub text: String,
+    /// Distinct cells that one execution row of this station covered.
+    pub cells: usize,
+}
+
+/// One band's wide-window file: the extension cells plus the counters that tie it
+/// back to the narrow channels this crate already pins.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct C1IdentityWindow {
+    /// `dd2-c1identity/v1`.
+    pub schema: String,
+    /// Band name, e.g. `tape_play1`.
+    pub tape: String,
+    /// Schema of the wide stream these rows were cut from.
+    pub src_schema: String,
+    /// sha256 of that wide stream. Note this is a **third** stream: neither the
+    /// narrow read stream nor the narrow write stream, so nothing here joins a
+    /// frame or an ordinal to either of them.
+    pub src_sha: String,
+    /// The window, verbatim. Checked to be exactly `$00bf`..`$00cf`.
+    pub window: (String, String),
+    /// The `ext` rows, in file order: slots [`FIRST_WIDE_ONLY_SLOT`]..16.
+    pub ext: Vec<C1ExtCell>,
+    /// `sum.rReads`: reads over the whole wide window.
+    pub wide_reads: u64,
+    /// `sum.wWrites`: writes over the whole wide window.
+    pub wide_writes: u64,
+    /// `sum.extR`: reads on the extension cells alone.
+    pub ext_reads: u64,
+    /// `sum.extW`: writes on the extension cells alone.
+    pub ext_writes: u64,
+    /// `sum.g4.rOld`: reads inside the seven-cell window, as the wide cut counted
+    /// them — the reconciliation key for [`narrow_window_gaps`].
+    pub narrow_reads: u64,
+    /// `sum.g4.p104Stations`: roster rows the wide cut saw in the narrow read file.
+    pub narrow_station_rows: u64,
+    /// `sum.g4.p101Writes`: write rows the wide cut saw in the narrow write file.
+    pub narrow_write_rows: u64,
+    /// `c1xs`: the `$c1,X` / `$c2,X` stations' X register histogram. The whole
+    /// point of their batch is that it only ever holds `0`/`1`; a key of `2` here
+    /// stops the reader, because that is the reading breaking.
+    pub family_index_reg: BTreeMap<u8, u64>,
+    /// `g5.miss`: wide-window reads that missed the wide write value line. Must be 0.
+    pub value_line_miss: u64,
+    /// `g5.winPokes`: writes that bypassed the bus inside the wide window. Must be 0.
+    pub window_pokes: u64,
+    /// What all seventeen cells held when the recording ended.
+    pub final_cells: Vec<u8>,
+    /// `fam` rows in the file, checked against `sum.famSites`.
+    pub family_rows: usize,
+    /// `wit` rows in the file, checked against `sum.witPairs`.
+    pub witness_rows: usize,
+    /// Reads per cell over the whole wide window, aggregated from the `fam` rows
+    /// (index = slot). The first [`CELL_COUNT`] entries are the ones
+    /// [`narrow_window_gaps`] reconciles against the read channel cell by cell.
+    pub reads_per_cell: Vec<u64>,
+    /// `$bf`-indexed stations that read a cell outside the seven-cell window. One
+    /// station in two of the three bands, nothing in the third.
+    pub index_family_beyond: Vec<C1BeyondStation>,
+    /// The single write row that spans the most cells.
+    pub widest_write: C1WidestWrite,
+}
+
+impl C1IdentityWindow {
+    /// Load and strictly validate. Row kinds the producer does not emit stop the
+    /// reader, and so does any drift between a stated counter and the rows.
+    #[must_use]
+    pub fn load(path: &std::path::Path) -> Self {
+        let where_ = path.display().to_string();
+        let text = std::fs::read_to_string(path)
+            .unwrap_or_else(|error| panic!("cannot read {where_}: {error}"));
+        let mut lines = text.lines().filter(|line| !line.trim().is_empty());
+        let head: serde_json::Value = serde_json::from_str(lines.next().unwrap_or("no rows"))
+            .unwrap_or_else(|error| panic!("{where_}: bad meta line: {error}"));
+        if head["t"] != "meta" {
+            panic!("{where_}: first line is not meta");
+        }
+        let range = head["wRange"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{where_}: meta has no wRange array"));
+        if range.len() != 2 {
+            panic!("{where_}: wRange is not a low/high pair");
+        }
+        let window = (
+            text_at(range[0].as_str(), "wRange[0]", &where_),
+            text_at(range[1].as_str(), "wRange[1]", &where_),
+        );
+        let schema = text_of(&head, "schema", &where_);
+        if schema != C1_IDENTITY_SCHEMA {
+            panic!("{where_}: schema {schema} is not {C1_IDENTITY_SCHEMA}");
+        }
+        let low = hex_label(&window.0, &where_);
+        let high = hex_label(&window.1, &where_);
+        if low != CELL_BASE || usize::from(high - low) + 1 != WIDE_CELL_COUNT {
+            panic!(
+                "{where_}: window {}..{} is not the {WIDE_CELL_COUNT}-cell wide cut at {CELL_BASE:#06x}",
+                window.0, window.1
+            );
+        }
+        let mut ext: Vec<C1ExtCell> = Vec::new();
+        let mut reads_per_cell = vec![0_u64; WIDE_CELL_COUNT];
+        let mut index_family_beyond: Vec<C1BeyondStation> = Vec::new();
+        let mut widest_write = C1WidestWrite {
+            station: String::new(),
+            text: String::new(),
+            cells: 0,
+        };
+        let mut family_rows = 0_usize;
+        let mut witness_rows = 0_usize;
+        let mut summary: Option<serde_json::Value> = None;
+        for line in lines {
+            let row: serde_json::Value = serde_json::from_str(line)
+                .unwrap_or_else(|error| panic!("{where_}: bad row: {error}"));
+            match row["t"].as_str() {
+                Some("sum") if summary.is_none() => summary = Some(row),
+                Some("sum") => panic!("{where_}: more than one sum row"),
+                Some("ext") if summary.is_none() => ext.push(ext_cell_row(&row, &where_)),
+                Some("ext") => panic!("{where_}: an ext row follows the sum row"),
+                Some("fam") if summary.is_none() => {
+                    family_rows += 1;
+                    let family = text_of(&row, "fam", &where_);
+                    let direction = text_of(&row, "dir", &where_);
+                    let station = text_of(&row, "ip", &where_);
+                    let text = text_of(&row, "txt", &where_);
+                    let cells = cell_counts(&row, "cells", &where_);
+                    let stated: u64 = cells.values().sum();
+                    let n = num(&row, "n", &where_);
+                    if stated != n {
+                        panic!(
+                            "{where_}: {station} covers {stated} events across its cells, its own count says {n}"
+                        );
+                    }
+                    if direction == "r" {
+                        for (slot, reads) in &cells {
+                            reads_per_cell[usize::from(*slot)] += reads;
+                        }
+                        if C1_INDEX_FAMILIES.contains(&family.as_str()) {
+                            for (slot, reads) in &cells {
+                                if *slot >= FIRST_WIDE_ONLY_SLOT {
+                                    index_family_beyond.push(C1BeyondStation {
+                                        station: station.clone(),
+                                        text: text.clone(),
+                                        slot: *slot,
+                                        reads: *reads,
+                                    });
+                                }
+                            }
+                        }
+                    } else if direction == "w" {
+                        if cells.len() > widest_write.cells {
+                            widest_write = C1WidestWrite {
+                                station: station.clone(),
+                                text: text.clone(),
+                                cells: cells.len(),
+                            };
+                        }
+                    } else {
+                        panic!("{where_}: {station} has direction {direction}, neither r nor w");
+                    }
+                }
+                Some("wit") if summary.is_none() => witness_rows += 1,
+                Some("stat4") => {}
+                _ => {
+                    let kind = row["t"].as_str().unwrap_or("<missing>");
+                    panic!("{where_}: row kind {kind} is not known to this reader");
+                }
+            }
+        }
+        let summary = summary.unwrap_or_else(|| panic!("{where_}: no sum row"));
+        let expected_ext = WIDE_CELL_COUNT - CELL_COUNT;
+        if ext.len() != expected_ext {
+            panic!(
+                "{where_}: {} ext rows, the complement of the {CELL_COUNT}-cell window is {expected_ext}",
+                ext.len()
+            );
+        }
+        for (step, cell) in ext.iter().enumerate() {
+            let wanted = FIRST_WIDE_ONLY_SLOT + u8::try_from(step).unwrap_or(u8::MAX);
+            if cell.slot != wanted {
+                panic!(
+                    "{where_}: ext rows are not the ascending complement of the window: slot {wanted} expected, got {}",
+                    cell.slot
+                );
+            }
+        }
+        let ext_reads: u64 = ext.iter().map(|cell| cell.reads).sum();
+        let ext_writes: u64 = ext.iter().map(|cell| cell.writes).sum();
+        let family_index_reg = byte_counts(&summary, "c1xs", &where_);
+        for slot in family_index_reg.keys() {
+            if *slot > 1 {
+                panic!(
+                    "{where_}: a `$c1,X`/`$c2,X` station ran with X={slot}; the two-cell domain reading is stale"
+                );
+            }
+        }
+        let window_pokes = num(&summary["g5"], "winPokes", &where_);
+        if window_pokes != 0 {
+            panic!(
+                "{where_}: {window_pokes} writes bypassed the bus inside the wide window; these channels describe baseline recordings only"
+            );
+        }
+        let value_line_miss = num(&summary["g5"], "miss", &where_);
+        if value_line_miss != 0 {
+            panic!("{where_}: {value_line_miss} wide-window reads missed the write value line");
+        }
+        let family_sites = num(&summary, "famSites", &where_);
+        if family_sites != family_rows as u64 {
+            panic!(
+                "{where_}: sum claims {family_sites} family sites, file carries {family_rows} fam rows"
+            );
+        }
+        let witness_pairs = num(&summary, "witPairs", &where_);
+        if witness_pairs != witness_rows as u64 {
+            panic!(
+                "{where_}: sum claims {witness_pairs} witness pairs, file carries {witness_rows} wit rows"
+            );
+        }
+        let final_cells = byte_vector(&summary["finalCells"], "finalCells", &where_);
+        if final_cells.len() != WIDE_CELL_COUNT {
+            panic!(
+                "{where_}: finalCells covers {} cells, the wide window is {WIDE_CELL_COUNT}",
+                final_cells.len()
+            );
+        }
+        let channel = Self {
+            schema,
+            tape: text_of(&summary, "tape", &where_),
+            src_schema: text_of(&head, "srcSchema", &where_),
+            src_sha: text_of(&head, "srcSha", &where_),
+            window,
+            ext,
+            wide_reads: num(&summary, "rReads", &where_),
+            wide_writes: num(&summary, "wWrites", &where_),
+            ext_reads: num(&summary, "extR", &where_),
+            ext_writes: num(&summary, "extW", &where_),
+            narrow_reads: num(&summary["g4"], "rOld", &where_),
+            narrow_station_rows: num(&summary["g4"], "p104Stations", &where_),
+            narrow_write_rows: num(&summary["g4"], "p101Writes", &where_),
+            family_index_reg,
+            value_line_miss,
+            window_pokes,
+            final_cells,
+            family_rows,
+            witness_rows,
+            reads_per_cell,
+            index_family_beyond,
+            widest_write,
+        };
+        if channel.ext_reads != ext_reads {
+            panic!(
+                "{where_}: sum says {} extension reads, ext rows carry {ext_reads}",
+                channel.ext_reads
+            );
+        }
+        if channel.ext_writes != ext_writes {
+            panic!(
+                "{where_}: sum says {} extension writes, ext rows carry {ext_writes}",
+                channel.ext_writes
+            );
+        }
+        channel
+    }
+
+    /// One extension cell by slot, `None` for a cell inside the seven-cell window.
+    #[must_use]
+    pub fn cell(&self, slot: u8) -> Option<&C1ExtCell> {
+        self.ext.iter().find(|cell| cell.slot == slot)
+    }
+}
+
+/// Reconcile the wide cut against the two narrow channels this crate pins, and
+/// return every disagreement as a sentence (empty means they agree).
+///
+/// ★ This is a "both sides agree" witness, so it ships with a synthetic positive
+/// control in `tests/bf_branch_audit.rs`: every pinned band agrees with its own
+/// narrow channels, which means agreement alone proves nothing about this function.
+/// Pairing a wide file with another band's narrow channels has to make it speak.
+#[must_use]
+pub fn narrow_window_gaps(
+    wide: &C1IdentityWindow,
+    read: &BfReadChannel,
+    write: &BfChannel,
+) -> Vec<String> {
+    let mut gaps = Vec::new();
+    if wide.tape != read.meta.tape || wide.tape != write.meta.tape {
+        gaps.push(format!(
+            "wide cut is {} while the narrow channels are {} / {}",
+            wide.tape, read.meta.tape, write.meta.tape
+        ));
+    }
+    if wide.narrow_reads != read.summary.window_reads {
+        gaps.push(format!(
+            "wide cut counts {} reads inside the window, the read channel carries {}",
+            wide.narrow_reads, read.summary.window_reads
+        ));
+    }
+    for slot in 0..CELL_COUNT {
+        if wide.reads_per_cell[slot] != read.summary.per_cell_reads[slot] {
+            gaps.push(format!(
+                "cell slot {slot} was read {} times in the wide cut and {} times in the read channel",
+                wide.reads_per_cell[slot], read.summary.per_cell_reads[slot]
+            ));
+        }
+    }
+    if wide.narrow_station_rows != read.rows.len() as u64 {
+        gaps.push(format!(
+            "wide cut saw {} roster rows in the read file, that file has {}",
+            wide.narrow_station_rows,
+            read.rows.len()
+        ));
+    }
+    if wide.narrow_write_rows != write.writes.len() as u64 {
+        gaps.push(format!(
+            "wide cut saw {} write rows in the write file, that file has {}",
+            wide.narrow_write_rows,
+            write.writes.len()
+        ));
+    }
+    if wide.wide_reads != wide.narrow_reads + wide.ext_reads {
+        gaps.push(format!(
+            "wide reads {} is not narrow {} plus extension {}",
+            wide.wide_reads, wide.narrow_reads, wide.ext_reads
+        ));
+    }
+    if wide.wide_writes != wide.narrow_write_rows + wide.ext_writes {
+        gaps.push(format!(
+            "wide writes {} is not narrow {} plus extension {}",
+            wide.wide_writes, wide.narrow_write_rows, wide.ext_writes
+        ));
+    }
+    for slot in 0..CELL_COUNT {
+        if wide.final_cells[slot] != read.summary.final_cells[slot] {
+            gaps.push(format!(
+                "cell slot {slot} ends at {} in the wide cut and {} in the read channel",
+                wide.final_cells[slot], read.summary.final_cells[slot]
+            ));
+        }
+    }
+    gaps
+}
+
+/// One `ext` row: a cell outside the seven-cell window.
+fn ext_cell_row(row: &serde_json::Value, where_: &str) -> C1ExtCell {
+    let label = text_of(row, "cell", where_);
+    let cell = hex_label(&label, where_);
+    let slot = byte(row, "slot", where_);
+    if cell < CELL_BASE || usize::from(cell - CELL_BASE) != usize::from(slot) {
+        panic!("{where_}: cell {label} does not sit at slot {slot} of {CELL_BASE:#06x}");
+    }
+    let mut role_reads = BTreeMap::new();
+    for role in READ_ROLES {
+        role_reads.insert(role.to_string(), num(row, role_key(role), where_));
+    }
+    let reads = num(row, "r", where_);
+    let split: u64 = role_reads.values().sum();
+    if split != reads {
+        panic!("{where_}: cell {label} reads {reads} but its {READ_ROLES:?} split sums to {split}");
+    }
+    C1ExtCell {
+        slot,
+        cell,
+        reads,
+        writes: num(row, "w", where_),
+        role_reads,
+    }
+}
+
+/// The `ext` row's field name for a role. `data`/`dummy`/`ptr` are spelled the same
+/// in both producers; the mapping exists so a rename has to pass through here.
+fn role_key(role: &str) -> &'static str {
+    match role {
+        READ_ROLE_DATA => "data",
+        READ_ROLE_DUMMY => "dummy",
+        _ => "ptr",
+    }
+}
+
+/// A `{ "0": 6902, "1": 7020 }` style histogram keyed on a byte.
+fn byte_counts(raw: &serde_json::Value, key: &str, where_: &str) -> BTreeMap<u8, u64> {
+    let table = raw
+        .get(key)
+        .and_then(serde_json::Value::as_object)
+        .unwrap_or_else(|| panic!("{where_}: no {key} object"));
+    let mut out = BTreeMap::new();
+    for (label, count) in table {
+        let slot: u8 = label
+            .parse()
+            .unwrap_or_else(|_| panic!("{where_}: {key} has a non-numeric key {label:?}"));
+        let value = count
+            .as_u64()
+            .unwrap_or_else(|| panic!("{where_}: {key}[{label}] is not a count"));
+        out.insert(slot, value);
+    }
+    out
+}
+
+/// One `fam` row's `cells`: `[[slot, count], ...]` pairs, slot as a byte.
+fn cell_counts(raw: &serde_json::Value, key: &str, where_: &str) -> BTreeMap<u8, u64> {
+    let pairs = raw
+        .get(key)
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("{where_}: no {key} array"));
+    let mut out = BTreeMap::new();
+    for pair in pairs {
+        let pair = pair
+            .as_array()
+            .unwrap_or_else(|| panic!("{where_}: {key} entry is not a [slot, count] pair"));
+        if pair.len() != 2 {
+            panic!("{where_}: {key} entry is not a [slot, count] pair");
+        }
+        let slot = u8::try_from(
+            pair[0]
+                .as_u64()
+                .unwrap_or_else(|| panic!("{where_}: {key} slot is not an integer")),
+        )
+        .unwrap_or_else(|_| panic!("{where_}: {key} slot is not a byte"));
+        if usize::from(slot) >= WIDE_CELL_COUNT {
+            panic!("{where_}: {key} names slot {slot}, outside the {WIDE_CELL_COUNT}-cell window");
+        }
+        let count = pair[1]
+            .as_u64()
+            .unwrap_or_else(|| panic!("{where_}: {key}[{slot}] is not a count"));
+        out.insert(slot, count);
+    }
+    out
+}

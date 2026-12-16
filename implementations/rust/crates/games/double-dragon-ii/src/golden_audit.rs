@@ -306,6 +306,21 @@ pub const CHANNELS: &[Channel] = &[
         reader: "tests/bf_branch_audit.rs",
     },
     Channel {
+        helper: "bf_branch::default_c1_identity_play1_path",
+        file: "p106_c1_identity_tape_play1.jsonl",
+        reader: "tests/bf_branch_audit.rs",
+    },
+    Channel {
+        helper: "bf_branch::default_c1_identity_advl4_path",
+        file: "p106_c1_identity_tape_advL4.jsonl",
+        reader: "tests/bf_branch_audit.rs",
+    },
+    Channel {
+        helper: "bf_branch::default_c1_identity_fuzz_long_path",
+        file: "p106_c1_identity_tape_fuzz_long.jsonl",
+        reader: "tests/bf_branch_audit.rs",
+    },
+    Channel {
         helper: "kernel_grid::default_kernel_grid_path",
         file: "dd2_kernel_grid_v1.jsonl",
         reader: "tests/machine_grid.rs",
@@ -549,6 +564,11 @@ pub fn resolve(helper: &str) -> Option<PathBuf> {
         "bf_branch::default_bf_read_play1_path" => bf_branch::default_bf_read_play1_path(),
         "bf_branch::default_bf_read_advl4_path" => bf_branch::default_bf_read_advl4_path(),
         "bf_branch::default_bf_read_fuzz_long_path" => bf_branch::default_bf_read_fuzz_long_path(),
+        "bf_branch::default_c1_identity_play1_path" => bf_branch::default_c1_identity_play1_path(),
+        "bf_branch::default_c1_identity_advl4_path" => bf_branch::default_c1_identity_advl4_path(),
+        "bf_branch::default_c1_identity_fuzz_long_path" => {
+            bf_branch::default_c1_identity_fuzz_long_path()
+        }
         _ => return None,
     })
 }
@@ -618,6 +638,9 @@ pub const EXTRA_AUDITED_FILES: &[&str] = &[
     "implementations/js/games/doubledragon_js/workshop/evidence/p104_bf_read_channel_tape_play1.jsonl",
     "implementations/js/games/doubledragon_js/workshop/evidence/p104_bf_read_channel_tape_advL4.jsonl",
     "implementations/js/games/doubledragon_js/workshop/evidence/p104_bf_read_channel_tape_fuzz_long.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p106_c1_identity_tape_play1.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p106_c1_identity_tape_advL4.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p106_c1_identity_tape_fuzz_long.jsonl",
 ];
 
 /// Whether a repository-relative path is allow-listed outside the audited

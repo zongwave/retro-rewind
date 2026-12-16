@@ -1003,3 +1003,588 @@ fn a_station_without_a_host_routine_stops_the_reader() {
     std::fs::write(&path, format!("{meta}\n{first}\n{sum}\n")).expect("write fixture");
     let _ = BfReadChannel::load(&path);
 }
+
+// ============ the wide window: what the seven-cell window cuts off ============
+//
+// The legs above are keyed on seven cells because that is where their producers
+// pointed the window. The rows below read their P5b106 wide cut (remote
+// `285c648`, `$00BF..$00CF`) and keep that distinction honest: "seven" is a window,
+// not the size of the family.
+//
+// Restated limits, because wide-window numbers invite exactly the wrong reading:
+// * nothing here says what `$00C7..` *means*. Their ruling is storage identity
+//   plus two indexing views; an indexing view is not a domain, and no name follows
+//   from it (`R-MOVE-2`/`R-MOVE-3` stay unnamed, `Game::tick()` untouched);
+// * `$00C6` reading zero on advL4 is an observation over three recordings, not a
+//   statement that no band ever reads it;
+// * this file is cut from a **third** stream (`dd2-c1wide-stream/v1`), so no frame
+//   or ordinal in it may be joined to either narrow channel;
+// * `winPokes` is checked at load, so all of it is baseline recordings only.
+
+use double_dragon_ii::bf_branch::{
+    default_c1_identity_advl4_path, default_c1_identity_fuzz_long_path,
+    default_c1_identity_play1_path, narrow_window_gaps, C1IdentityWindow, C1_IDENTITY_SCHEMA,
+    CELL_BASE, FIRST_WIDE_ONLY_SLOT, WIDE_CELL_COUNT,
+};
+
+/// Identity pins for the three wide-window files: band, sha256, bytes.
+const WIDE_FILE_ID: [(&str, &str, u64); 3] = [
+    (
+        BAND_PLAY1,
+        "2187696e3a231084669ab2ba75ac67a96e0f9fff027ef3873fcb7bbfbe0c10f5",
+        42_834,
+    ),
+    (
+        BAND_ADVL4,
+        "3b4b1265f694d2e2c521f103fd236e83fd45e59e5fdbf7bacab11d334455c4ee",
+        55_836,
+    ),
+    (
+        BAND_FUZZ_LONG,
+        "2dcfffc567c9b1516cadc0ea9359bfd0aebfac3741cc73473fd87bda103d0dd1",
+        50_198,
+    ),
+];
+
+/// The ten extension cells in order (`$00C6..$00CF`): reads, then writes. advL4 is
+/// the band where `$00C6` reads nothing, which is why this is pinned per band.
+type ExtTally = [(&'static str, &'static [u64], &'static [u64]); 3];
+const EXT_TALLY: ExtTally = [
+    (
+        BAND_PLAY1,
+        &[170, 14_212, 0, 11_243, 10_527, 0, 0, 0, 170, 0],
+        &[1, 1_698, 2, 1_952, 1_740, 2, 2, 2, 1, 2],
+    ),
+    (
+        BAND_ADVL4,
+        &[0, 13_526, 0, 7_671, 7_292, 0, 0, 120, 0, 3],
+        &[1, 1_902, 2, 1_641, 1_428, 2, 2, 3, 1, 7],
+    ),
+    (
+        BAND_FUZZ_LONG,
+        &[214, 9_706, 0, 6_342, 5_783, 0, 0, 376, 214, 3],
+        &[1, 1_186, 2, 1_164, 973, 2, 2, 3, 1, 6],
+    ),
+];
+
+/// `$00C6` — the cell right past the narrow window: reads and writes per band. Every
+/// read of it is a `data` read, so a consumer really did see this cell.
+type C6Tally = [(&'static str, u64, u64); 3];
+const C6_TALLY: C6Tally = [
+    (BAND_PLAY1, 170, 1),
+    (BAND_ADVL4, 0, 1),
+    (BAND_FUZZ_LONG, 214, 1),
+];
+
+/// The X-register histogram of the `$c1,X` / `$c2,X` stations. Two keys only, in
+/// every band: the family that lands on `$C1`/`$C2` never indexes further.
+type FamilyX = [(&'static str, u64, u64); 3];
+const FAMILY_X: FamilyX = [
+    (BAND_PLAY1, 6_902, 7_020),
+    (BAND_ADVL4, 4_672, 5_396),
+    (BAND_FUZZ_LONG, 3_304, 3_092),
+];
+
+/// What the wide cut restates about the narrow window (its own `g4`) plus its own
+/// wide totals: reads inside the window, roster rows it saw, write rows it saw,
+/// wide reads, wide writes. These are the numbers [`narrow_window_gaps`] reconciles
+/// against the files this crate pins — not against a remembered number.
+type Reconcile = [(&'static str, u64, u64, u64, u64, u64); 3];
+const RECONCILE: Reconcile = [
+    (BAND_PLAY1, 52_694, 69, 12, 89_016, 5_414),
+    (BAND_ADVL4, 37_189, 82, 16, 65_801, 5_005),
+    (BAND_FUZZ_LONG, 29_753, 74, 14, 52_391, 3_354),
+];
+
+fn wide_band(name: &str) -> &'static C1IdentityWindow {
+    static CACHE: OnceLock<Vec<(String, C1IdentityWindow)>> = OnceLock::new();
+    let all = CACHE.get_or_init(|| {
+        vec![
+            (
+                BAND_PLAY1.to_string(),
+                C1IdentityWindow::load(&default_c1_identity_play1_path()),
+            ),
+            (
+                BAND_ADVL4.to_string(),
+                C1IdentityWindow::load(&default_c1_identity_advl4_path()),
+            ),
+            (
+                BAND_FUZZ_LONG.to_string(),
+                C1IdentityWindow::load(&default_c1_identity_fuzz_long_path()),
+            ),
+        ]
+    });
+    all.iter()
+        .find(|(band, _)| band == name)
+        .map(|(_, wide)| wide)
+        .unwrap_or_else(|| panic!("no wide band {name}"))
+}
+
+/// The play1 wide file's meta line, its first `ext` row and its `sum` row.
+fn wide_head_lines() -> (String, String, String) {
+    static HEAD: OnceLock<(String, String, String)> = OnceLock::new();
+    HEAD.get_or_init(|| {
+        let path = default_c1_identity_play1_path();
+        let text = std::fs::read_to_string(&path).expect("wide cut");
+        let lines: Vec<String> = text
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(str::to_string)
+            .collect();
+        let first_ext = lines
+            .iter()
+            .find(|line| line.contains("\"t\":\"ext\""))
+            .cloned()
+            .expect("an ext row");
+        (lines[0].clone(), first_ext, lines[lines.len() - 1].clone())
+    })
+    .clone()
+}
+
+/// A whole wide file, for legs that mutate a counter in the sum row.
+fn wide_text() -> String {
+    static TEXT: OnceLock<String> = OnceLock::new();
+    TEXT.get_or_init(|| {
+        let path = default_c1_identity_play1_path();
+        std::fs::read_to_string(&path).expect("wide cut")
+    })
+    .clone()
+}
+
+/// Patches one row of the real play1 wide file, keeping every other row intact so
+/// the counter cross-checks pass and the leg under test is the one that panics.
+fn load_patched_wide(tag: &str, find: &str, replace: &str) -> C1IdentityWindow {
+    let scratch = Scratch::new(tag);
+    let path = scratch.path("wide.jsonl");
+    let text = wide_text();
+    assert!(
+        text.contains(find),
+        "fixture anchor {find:?} is not in the pinned file"
+    );
+    std::fs::write(&path, text.replacen(find, replace, 1)).expect("write fixture");
+    C1IdentityWindow::load(&path)
+}
+
+#[test]
+fn each_wide_window_file_is_the_one_the_manifest_pins() {
+    for (name, sha, bytes_wanted) in WIDE_FILE_ID {
+        let path = match name {
+            BAND_PLAY1 => default_c1_identity_play1_path(),
+            BAND_ADVL4 => default_c1_identity_advl4_path(),
+            _ => default_c1_identity_fuzz_long_path(),
+        };
+        let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        assert_eq!(bytes.len() as u64, bytes_wanted, "{name}: bytes");
+        assert_eq!(
+            double_dragon_ii::golden_audit::sha256_hex(&bytes),
+            sha,
+            "{name}: wide cut identity moved"
+        );
+        assert_eq!(wide_band(name).schema, C1_IDENTITY_SCHEMA, "{name}: schema");
+    }
+}
+
+/// The extension rows are exactly the complement of the seven-cell window: ten
+/// cells, ascending, each label matching its slot. If a producer ever ships a wide
+/// cut that overlaps the narrow window, a caller must not be able to sum the two.
+#[test]
+fn the_wide_window_starts_where_the_seven_cells_end() {
+    for (name, _, _) in &EXT_TALLY {
+        let wide = wide_band(name);
+        assert_eq!(
+            wide.ext.len() + CELL_COUNT,
+            WIDE_CELL_COUNT,
+            "{name}: extension plus window"
+        );
+        for (step, cell) in wide.ext.iter().enumerate() {
+            let wanted = FIRST_WIDE_ONLY_SLOT + u8::try_from(step).unwrap_or(u8::MAX);
+            assert_eq!(cell.slot, wanted, "{name}: ext slot order");
+            assert_eq!(
+                usize::from(cell.cell),
+                usize::from(CELL_BASE) + usize::from(wanted),
+                "{name}: cell label for slot {wanted}"
+            );
+        }
+        assert_eq!(
+            wide.final_cells.len(),
+            WIDE_CELL_COUNT,
+            "{name}: final cells"
+        );
+        assert!(
+            wide.cell(FIRST_WIDE_ONLY_SLOT - 1).is_none(),
+            "{name}: a cell inside the window must not appear as an extension row"
+        );
+    }
+}
+
+#[test]
+fn the_extension_cells_are_counted_cell_by_cell() {
+    for (name, reads, writes) in &EXT_TALLY {
+        let wide = wide_band(name);
+        for (step, (read, write)) in reads.iter().zip(writes.iter()).enumerate() {
+            let slot = FIRST_WIDE_ONLY_SLOT + u8::try_from(step).unwrap_or(u8::MAX);
+            let cell = wide
+                .cell(slot)
+                .unwrap_or_else(|| panic!("{name}: no extension cell at slot {slot}"));
+            assert_eq!(cell.reads, *read, "{name}: slot {slot} reads");
+            assert_eq!(cell.writes, *write, "{name}: slot {slot} writes");
+        }
+        let stated_reads: u64 = reads.iter().sum();
+        let stated_writes: u64 = writes.iter().sum();
+        assert_eq!(wide.ext_reads, stated_reads, "{name}: extR");
+        assert_eq!(wide.ext_writes, stated_writes, "{name}: extW");
+    }
+}
+
+/// ★ The reason this batch exists. `$00C6` is read — and read by a consumer, not
+/// just touched by an addressing mode — on two of the three bands, while the
+/// seven-cell window that every claim above is keyed on stops one cell short of it.
+/// So "written but never read" from [`BfReadSummary`] is a **within-window**
+/// reading and cannot be quoted as "this byte is dead".
+#[test]
+fn the_read_side_reaches_the_cell_past_the_window() {
+    for (name, reads, writes) in &C6_TALLY {
+        let wide = wide_band(name);
+        let cell = wide
+            .cell(FIRST_WIDE_ONLY_SLOT)
+            .unwrap_or_else(|| panic!("{name}: $00C6 missing from the wide cut"));
+        assert_eq!(cell.reads, *reads, "{name}: $00C6 reads");
+        assert_eq!(
+            cell.data_reads(),
+            *reads,
+            "{name}: $00C6 reads are consumer reads"
+        );
+        assert_eq!(cell.writes, *writes, "{name}: $00C6 writes");
+        assert!(
+            wide.narrow_reads > 0,
+            "{name}: the seven cells inside the window are read as well"
+        );
+    }
+}
+
+/// Two cells, one read count, per band: their note says the same station indexes
+/// several tables with the same register value, so the `$00C6` landing and the
+/// `$00CE` landing move together. The counts are equal in all three bands — the
+/// mechanism is theirs, the equality is recomputed here.
+#[test]
+fn the_cell_past_the_window_moves_with_one_cell_further_out() {
+    for (name, _, _) in &C6_TALLY {
+        let wide = wide_band(name);
+        let c6 = wide.cell(FIRST_WIDE_ONLY_SLOT).expect("$00C6").reads;
+        let ce = wide.cell(15).expect("$00CE").reads;
+        assert_eq!(c6, ce, "{name}: $00C6 and $00CE read counts");
+    }
+}
+
+/// Their family reading, recomputed: the `$c1,X` / `$c2,X` stations only ever run
+/// with X in {0,1}. A third key would mean that family left `$C1`/`$C2`, and the
+/// reader refuses that file rather than widening silently (see the refusal leg).
+#[test]
+fn the_index_family_never_leaves_two_cells() {
+    for (name, x0, x1) in &FAMILY_X {
+        let wide = wide_band(name);
+        let keys: Vec<u8> = wide.family_index_reg.keys().copied().collect();
+        assert_eq!(keys, vec![0, 1], "{name}: X-register keys");
+        assert_eq!(wide.family_index_reg[&0], *x0, "{name}: X=0 executions");
+        assert_eq!(wide.family_index_reg[&1], *x1, "{name}: X=1 executions");
+    }
+}
+
+/// Reconciliation, recomputed against the files rather than against a remembered
+/// number: the wide cut's own statement about the narrow window has to match the
+/// narrow channels' own counts, and its wide totals have to be narrow plus
+/// extension. Empty gaps in every band — and see the positive control below for
+/// why that agreement alone is not the witness.
+#[test]
+fn the_wide_window_agrees_with_the_two_narrow_channels() {
+    for (name, narrow_reads, stations, write_rows, wide_reads, wide_writes) in &RECONCILE {
+        let wide = wide_band(name);
+        assert_eq!(wide.narrow_reads, *narrow_reads, "{name}: rOld");
+        assert_eq!(wide.narrow_station_rows, *stations, "{name}: p104Stations");
+        assert_eq!(wide.narrow_write_rows, *write_rows, "{name}: p101Writes");
+        assert_eq!(wide.wide_reads, *wide_reads, "{name}: rReads");
+        assert_eq!(wide.wide_writes, *wide_writes, "{name}: wWrites");
+        let gaps = narrow_window_gaps(wide, read_band(name), band(name));
+        assert!(
+            gaps.is_empty(),
+            "{name}: reconciliation disagreements {gaps:?}"
+        );
+    }
+}
+
+/// Positive control for the leg above. All three bands reconcile with their own
+/// narrow channels, so "they agree" cannot be witnessed by agreement: cross the
+/// bands and the function has to say so, naming the fields.
+///
+/// The needle list names **one sentence per leg**, not one sentence per theme:
+/// `was read` is the per-cell read leg and `ends at` is the final-value leg, so a
+/// caller that dropped either of those loops reddens this test even though the
+/// crossed pair still speaks about the tape and the row counts.
+#[test]
+fn pairing_a_wide_cut_with_another_bands_narrow_channels_is_reported() {
+    let gaps = narrow_window_gaps(
+        wide_band(BAND_ADVL4),
+        read_band(BAND_PLAY1),
+        band(BAND_PLAY1),
+    );
+    assert!(
+        gaps.len() >= 4,
+        "a crossed pair must speak about tape, reads, roster rows, write rows and the totals: {gaps:?}"
+    );
+    for needle in [
+        "wide cut is",
+        "counts",
+        "roster rows",
+        "write rows",
+        "was read",
+        "ends at",
+    ] {
+        assert!(
+            gaps.iter().any(|gap| gap.contains(needle)),
+            "{needle:?} did not speak: {gaps:?}"
+        );
+    }
+}
+
+// --- wide-window refusal legs -------------------------------------------------
+
+/// A wide cut that is not `$00BF..$00CF` would make the ten extension rows mean
+/// something else, so the window is checked and not inferred from the row count.
+#[test]
+#[should_panic(expected = "is not the 17-cell wide cut")]
+fn a_wide_cut_over_another_window_stops_the_reader() {
+    let (meta, ext, sum) = wide_head_lines();
+    let meta = meta.replace("\"$00cf\"", "\"$00ce\"");
+    let scratch = Scratch::new("wide-window");
+    let path = scratch.path("narrow.jsonl");
+    std::fs::write(&path, format!("{meta}\n{ext}\n{sum}\n")).expect("write fixture");
+    let _ = C1IdentityWindow::load(&path);
+}
+
+/// The ten extension rows have to be the contiguous complement of the window. A
+/// skipped cell would silently shrink whatever a caller sums over "outside".
+#[test]
+#[should_panic(expected = "not the ascending complement of the window")]
+fn an_extension_row_skipping_a_cell_stops_the_reader() {
+    let text = wide_text().replacen(
+        "\"cell\":\"$00c9\",\"slot\":10",
+        "\"cell\":\"$00ca\",\"slot\":11",
+        1,
+    );
+    let scratch = Scratch::new("wide-slot");
+    let path = scratch.path("gap.jsonl");
+    std::fs::write(&path, text).expect("write fixture");
+    let _ = C1IdentityWindow::load(&path);
+}
+
+/// Slot and address label have to agree, or "slot 7" stops meaning `$00C6`.
+#[test]
+#[should_panic(expected = "does not sit at slot")]
+fn an_extension_label_disagreeing_with_its_slot_stops_the_reader() {
+    let _ = load_patched_wide(
+        "wide-label",
+        "\"cell\":\"$00c6\",\"slot\":7",
+        "\"cell\":\"$00c7\",\"slot\":7",
+    );
+}
+
+/// The role split on an extension cell has to close against its read count: an
+/// unlabelled read would be a consumer nobody classified.
+#[test]
+#[should_panic(expected = "but its")]
+fn an_extension_role_split_that_does_not_close_stops_the_reader() {
+    let _ = load_patched_wide(
+        "wide-split",
+        "\"cell\":\"$00c7\",\"slot\":8,\"r\":14212",
+        "\"cell\":\"$00c7\",\"slot\":8,\"r\":14211",
+    );
+}
+
+/// The wide cut checked its own reads against the wide write value line. A miss
+/// means the two streams it cut are not one run, and every reconciliation leg below
+/// would then be comparing a roster against a stream it does not describe.
+#[test]
+#[should_panic(expected = "missed the write value line")]
+fn wide_window_value_line_misses_stop_the_reader() {
+    let _ = load_patched_wide("wide-miss", "\"miss\":0", "\"miss\":4");
+}
+
+/// The sum row's extension totals have to match the rows: they are what every
+/// "wide minus narrow" subtraction below relies on.
+#[test]
+#[should_panic(expected = "extension reads, ext rows carry")]
+fn wide_extension_read_totals_drifting_from_the_rows_stop_the_reader() {
+    let _ = load_patched_wide("wide-extr", "\"extR\":36322", "\"extR\":36321");
+}
+
+#[test]
+#[should_panic(expected = "extension writes, ext rows carry")]
+fn wide_extension_write_totals_drifting_from_the_rows_stop_the_reader() {
+    let _ = load_patched_wide("wide-extw", "\"extW\":5402", "\"extW\":5401");
+}
+
+/// The witness pairs back the "values cross families" claim they make; a file whose
+/// sum row over-counts them has lost rows on the way out.
+#[test]
+#[should_panic(expected = "witness pairs, file carries")]
+fn a_wide_cut_losing_witness_rows_stops_the_reader() {
+    let _ = load_patched_wide("wide-wit", "\"witPairs\":66", "\"witPairs\":65");
+}
+
+/// Every roster row has to say whether it read or wrote. A third direction would be
+/// counted into neither column while still landing in the per-cell totals.
+#[test]
+#[should_panic(expected = "neither r nor w")]
+fn a_roster_row_without_a_direction_stops_the_reader() {
+    let _ = load_patched_wide(
+        "wide-dir",
+        "\"txt\":\"sta $0,X\",\"dir\":\"w\"",
+        "\"txt\":\"sta $0,X\",\"dir\":\"q\"",
+    );
+}
+
+/// A roster row's cell list has to account for its own count, otherwise the per-cell
+/// aggregation the reconciliation uses is built on a partial row.
+#[test]
+#[should_panic(expected = "across its cells")]
+fn a_roster_row_whose_cells_do_not_account_for_its_count_stops_the_reader() {
+    let _ = load_patched_wide(
+        "wide-ring",
+        "\"txt\":\"sta $0,X\",\"dir\":\"w\",\"role\":null,\"n\":17",
+        "\"txt\":\"sta $0,X\",\"dir\":\"w\",\"role\":null,\"n\":16",
+    );
+}
+
+/// An extension cell that simply vanished would shrink every "outside the window"
+/// denominator, so the ten rows are counted, not assumed.
+#[test]
+#[should_panic(expected = "the complement of the 7-cell window is 10")]
+fn a_wide_cut_missing_an_extension_cell_stops_the_reader() {
+    let text = wide_text();
+    let dropped = text.replacen(
+        "{\"t\":\"ext\",\"cell\":\"$00cf\",\"slot\":16,\"r\":0,\"w\":2,\"data\":0,\"dummy\":0,\"ptr\":0}\n",
+        "",
+        1,
+    );
+    assert_ne!(dropped, text, "fixture anchor for the $00CF row");
+    let scratch = Scratch::new("wide-drop");
+    let path = scratch.path("short.jsonl");
+    std::fs::write(&path, dropped).expect("write fixture");
+    let _ = C1IdentityWindow::load(&path);
+}
+
+/// Baseline only: a write that bypassed the bus moves a cell that no channel saw.
+#[test]
+#[should_panic(expected = "bypassed the bus inside the wide window")]
+fn wide_window_pokes_stop_the_reader() {
+    let _ = load_patched_wide("wide-pokes", "\"winPokes\":0", "\"winPokes\":3");
+}
+
+/// The family roster has to add up: a stated site count above the rows carried
+/// means rows were dropped somewhere between producer and file.
+#[test]
+#[should_panic(expected = "family sites, file carries")]
+fn a_wide_cut_losing_family_rows_stops_the_reader() {
+    let _ = load_patched_wide("wide-fam", "\"famSites\":125", "\"famSites\":124");
+}
+
+/// The whole point of their batch is that the `$c1,X` family stays inside `$C1`/`$C2`.
+/// A file where a station ran with X=2 contradicts the reading this crate cites, so
+/// it stops here rather than becoming a footnote.
+#[test]
+#[should_panic(expected = "the two-cell domain reading is stale")]
+fn a_family_index_outside_two_cells_stops_the_reader() {
+    let _ = load_patched_wide("wide-x", "\"c1xs\":{\"0\":6902", "\"c1xs\":{\"2\":6902");
+}
+
+/// An unknown row kind means the producer started emitting something this reader
+/// has not read, which is exactly when silent skipping becomes dangerous.
+#[test]
+#[should_panic(expected = "row kind fam9 is not known to this reader")]
+fn an_unknown_row_kind_stops_the_reader() {
+    let text = wide_text().replacen("\"t\":\"fam\"", "\"t\":\"fam9\"", 1);
+    let scratch = Scratch::new("wide-kind");
+    let path = scratch.path("unknown.jsonl");
+    std::fs::write(&path, text).expect("write fixture");
+    let _ = C1IdentityWindow::load(&path);
+}
+
+/// The two cuts also agree **cell by cell** inside the window: the wide cut's own
+/// station roster counts the same reads per cell as the p104 roster does. Pinned
+/// against [`PER_CELL_READS`] — the same numbers the read-leg claims are keyed on —
+/// so the window boundary is the only difference between the two files.
+#[test]
+fn the_window_is_counted_cell_by_cell_the_same_way_in_both_cuts() {
+    for (name, per_cell) in &PER_CELL_READS {
+        let wide = wide_band(name);
+        for (slot, reads) in per_cell.iter().enumerate() {
+            assert_eq!(
+                wide.reads_per_cell[slot], *reads,
+                "{name}: cell slot {slot} read counts disagree between the two cuts"
+            );
+        }
+    }
+}
+
+/// ★ Who reaches past `$00C5`. Exactly one `$bf`-indexed station does, and it is a
+/// consumer read of `$00C6`: `ph$0b3cd lda $00bf,Y` with `Y==7`. advL4 has none, so
+/// the crossing is pinned station by station and band by band, not asserted as a
+/// property of the family in general.
+#[test]
+fn exactly_one_index_station_reads_past_the_window() {
+    for name in [BAND_PLAY1, BAND_ADVL4, BAND_FUZZ_LONG] {
+        let wide = wide_band(name);
+        let stations: Vec<(&str, &str, u8)> = wide
+            .index_family_beyond
+            .iter()
+            .map(|row| (row.station.as_str(), row.text.as_str(), row.slot))
+            .collect();
+        let reads: Vec<u64> = wide
+            .index_family_beyond
+            .iter()
+            .map(|row| row.reads)
+            .collect();
+        if name == BAND_ADVL4 {
+            assert!(
+                stations.is_empty(),
+                "{name}: expected no crossing station, got {stations:?}"
+            );
+            assert!(
+                reads.is_empty(),
+                "{name}: expected no crossing reads, got {reads:?}"
+            );
+            continue;
+        }
+        assert_eq!(
+            stations,
+            vec![("ph$0b3cd", "lda $00bf,Y", FIRST_WIDE_ONLY_SLOT)],
+            "{name}: the station reading past the window moved"
+        );
+        assert_eq!(reads.len(), 1, "{name}: one crossing read group");
+        let expected = if name == BAND_PLAY1 { 170 } else { 214 };
+        assert_eq!(reads[0], expected, "{name}: reads of $00C6 by ph$0b3cd");
+    }
+}
+
+/// The other half of their 勘正, recomputed: the widest *write* row in the wide
+/// window is a single station covering all seventeen cells. So any phrasing about
+/// "these seven cells being laid out or cleared as a block" is inside a seventeen-cell
+/// row, and the seven-cell grouping is only ever a window.
+#[test]
+fn the_widest_write_row_covers_the_whole_wide_window() {
+    for (name, _, _) in &WIDE_FILE_ID {
+        let wide = wide_band(name);
+        assert_eq!(
+            wide.widest_write.station, "ph$1d7fb",
+            "{name}: widest write row's station"
+        );
+        assert_eq!(
+            wide.widest_write.text, "sta $0,X",
+            "{name}: widest write row's instruction"
+        );
+        assert_eq!(
+            wide.widest_write.cells, WIDE_CELL_COUNT,
+            "{name}: the clear row spans the whole wide window, not the seven-cell one"
+        );
+    }
+}
