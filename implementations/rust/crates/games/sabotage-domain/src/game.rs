@@ -847,6 +847,22 @@ impl Game {
         }
     }
 
+    /// 【P207】This frame's side effects in **one** order across all three kinds,
+    /// straight off the session's page recorder ([`Screen::side_effects`]) — the
+    /// interleaving of [`Game::sound_arrivals`], [`Game::score_arrivals`] and
+    /// [`Game::rng_arrivals`] that no single window can state. Cleared by every tick,
+    /// so one arm of the kind's own switch plus one [`Game::tick`] describes one frame.
+    #[must_use]
+    pub fn side_effects(&self) -> &[crate::screen::SideEffect] {
+        self.page.side_effects()
+    }
+
+    /// 【P207】Effects past [`crate::screen::SIDE_EFFECT_STREAM_CAPACITY`] this frame.
+    #[must_use]
+    pub fn side_effects_overflow(&self) -> u32 {
+        self.page.side_effects_overflow()
+    }
+
     /// This frame's `$5BB8` score stores, straight off the session's page recorder
     /// (【P192a】[`Screen::score_arrivals`], an owned `Copy` window — call
     /// [`ScoreArrivals::arrivals`] on it for the ordered stream).

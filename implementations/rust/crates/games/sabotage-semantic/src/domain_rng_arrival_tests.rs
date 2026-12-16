@@ -109,6 +109,70 @@ const SHRAPNEL_RNG_HI_SITE: u16 = 0x532C;
 /// **draw**, so [`CensusBus::logical_draws`] keeps the write that lands the new value.
 const INC_RNG_HI_SITE: u16 = 0x61AE;
 
+/// `$5C12`: `do_draw_score`, the scoreboard's digit pass. `IncreaseScore` runs it twice
+/// per call — erase at `$5BC4`, redraw at `$5BDC` — which is what lets
+/// [`CensusBus::note_pc`] date a payment between the two.
+pub(crate) const DRAW_SCORE_ROUTINE: u16 = 0x5C12;
+
+/// How many digit passes one `IncreaseScore` call makes. Pinned by
+/// [`CensusBus::note_pc`]'s pairing: the payment lands after the [`SCORE_DIGIT_PASSES`]th.
+pub(crate) const SCORE_DIGIT_PASSES: u8 = 2;
+
+/// `$C030`: the speaker soft switch. Every read of it toggles one output bit, so the
+/// bus's [`Apple2Bus::spkr`] counter is the machine's own tally of the frame's sound
+/// work — and the address is where a **cross-kind** bus census has to look to see the
+/// speaker half of the frame at all (【P207】).
+pub(crate) const SPKR_SOFT_SWITCH: u16 = 0xC030;
+
+/// Which kind of side effect a [`BusEffect`] caught. The machine's mirror of
+/// [`sabotage_domain::EffectKind`], kept separate on purpose: this one is a bus
+/// observation with a pc and a cycle attached, that one is the session's claim.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BusEffectKind {
+    /// One read of `$C030`.
+    Speaker,
+    /// One store of `$5BB8`.
+    Score,
+    /// One store of the RNG pair.
+    Rng,
+}
+
+/// 【P207】One side-effecting bus access, in the order the bus made it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct BusEffect {
+    pub(crate) kind: BusEffectKind,
+    /// The instruction that made the access.
+    pub(crate) pc: u16,
+    /// The bus's access counter when it happened — the machine's own clock, which is
+    /// what separates two speaker bursts that no other kind of event falls between.
+    pub(crate) cycle: u64,
+    /// The byte a store put on the bus (zero for a `$C030` read, which has none).
+    pub(crate) val: u8,
+    /// HIRES stores this frame had already taken.
+    pub(crate) page_before: u64,
+}
+
+/// 【P207】One folded frame event: what [`CensusBus::grouped_effects`] turns a run of
+/// raw accesses into. `strobes` is the `$C030` read count for a speaker burst and zero
+/// for the two store kinds, whose payload a reader takes from the session's own window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct MachineEffect {
+    pub(crate) kind: BusEffectKind,
+    pub(crate) page_before: u64,
+    pub(crate) strobes: u8,
+}
+
+/// The largest gap between two `$C030` reads that still counts as **one** burst.
+///
+/// Measured, not guessed. On `a_firing_life_places_the_side_effects_in_bus_order`'s ride
+/// the gap population between consecutive strobes breaks cleanly in two: inside a burst
+/// the widest measured gap is [`STROBE_GAP_WITHIN_RUN_MAX`] (the rotor's busy-wait; a
+/// `make_sounds` call's own loop is far tighter), and the narrowest gap separating two
+/// bursts is [`STROBE_GAP_BETWEEN_RUNS_MIN`] - a frame's worth of work. The threshold sits
+/// between the two with a margin on both sides, and both extremes are pinned by the
+/// witness, so a burst the session failed to place cannot hide here.
+pub(crate) const STROBE_RUN_MAX_CYCLES: u64 = 4_096;
+
 /// One store into the RNG pair.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Draw {
@@ -140,6 +204,14 @@ pub(crate) struct CensusBus {
     page_stream: Vec<u16>,
     /// 【P196a】The frame's page stores grouped by the pc that made them.
     page_sites: BTreeMap<u16, u64>,
+    /// 【P207】Whether the CPU is inside one `IncreaseScore` call right now, and how many
+    /// `$5C12` digit passes that call has entered. See [`CensusBus::note_pc`].
+    score_open: bool,
+    score_digit_passes: u8,
+    /// 【P207】Every side-effecting access this frame made — `$C030` reads, `$5BB8`
+    /// stores, RNG-pair stores — in bus order. The machine's half of
+    /// [`sabotage_domain::Screen::side_effects`].
+    effects: Vec<BusEffect>,
 }
 
 impl CensusBus {
@@ -151,15 +223,26 @@ impl CensusBus {
             page_stores: 0,
             page_stream: Vec::new(),
             page_sites: BTreeMap::new(),
+            effects: Vec::new(),
+            score_open: false,
+            score_digit_passes: 0,
         }
     }
 
     /// Open a frame window: forget this frame's stores and rewind its counter.
-    fn begin_frame(&mut self) {
+    pub(crate) fn begin_frame(&mut self) {
         self.draws.clear();
         self.page_stores = 0;
         self.page_stream.clear();
         self.page_sites.clear();
+        self.effects.clear();
+        assert!(
+            !self.score_open,
+            "a frame ended inside `IncreaseScore` with {} digit pass(es)",
+            self.score_digit_passes
+        );
+        self.score_open = false;
+        self.score_digit_passes = 0;
     }
 
     /// 【P196a】This frame's page stores in the order the bus saw them, as page
@@ -167,6 +250,58 @@ impl CensusBus {
     /// [`sabotage_domain::Screen::frame_store_stream`].
     pub(crate) fn page_stream(&self) -> &[u16] {
         &self.page_stream
+    }
+
+    /// 【P207】This frame's raw side-effecting accesses in bus order, before any fold —
+    /// the population the strobe-gap threshold is measured on.
+    pub(crate) fn effects(&self) -> &[BusEffect] {
+        &self.effects
+    }
+
+    /// 【P207】Note the instruction the CPU is about to run, and date a score **payment**
+    /// where the money actually lands.
+    ///
+    /// ★Neither end of `IncreaseScore` answers this on its own, and the ride proved it:
+    /// a store census of `$42EB:$42EC` finds *other* writers (an attract-frame path runs
+    /// `$5BF7`/`$5C00` and then `$5C08`/`$5C0B` on every other frame, writing `$9999`
+    /// and then `$0000`), and the routine's own **entry** at `$5BB8` sits *before* the
+    /// `+$19` XOR into the RNG low byte that the routine itself performs — stamping there
+    /// would put the payment ahead of a draw the machine has not taken yet. So the
+    /// payment is dated at the second `$5C12` entry inside one call: `IncreaseScore` is
+    /// erase-pass (`$5BC4`), decimal add, redraw-pass (`$5BDC`), and between the add and
+    /// that JSR no page byte is written — which is precisely where
+    /// [`crate::updates::increase_score_with_screen`] puts its
+    /// [`sabotage_domain::ScoreArrival`]. The pairing is asserted, not assumed: a call
+    /// that opens without closing, or a third digit pass, stops the ride.
+    pub(crate) fn note_pc(&mut self, pc: u16) {
+        if pc == sabotage_domain::INCREASE_SCORE_ADDR {
+            assert!(
+                !self.score_open,
+                "entered `$5BB8` while still inside the previous `IncreaseScore`"
+            );
+            self.score_open = true;
+            self.score_digit_passes = 0;
+            return;
+        }
+        if pc == DRAW_SCORE_ROUTINE && self.score_open {
+            self.score_digit_passes += 1;
+            if self.score_digit_passes == SCORE_DIGIT_PASSES {
+                self.effects.push(BusEffect {
+                    kind: BusEffectKind::Score,
+                    pc,
+                    cycle: self.inner.accesses,
+                    val: 0,
+                    page_before: self.page_stores,
+                });
+                self.score_open = false;
+            }
+        }
+    }
+
+    /// 【P207】How many HIRES stores this frame had taken by now — the gross currency
+    /// [`sabotage_domain::Screen::frame_store_count`] is compared against.
+    pub(crate) fn page_stores(&self) -> u64 {
+        self.page_stores
     }
 
     /// 【P196a】This frame's page stores grouped by the pc that made them.
@@ -193,6 +328,91 @@ impl CensusBus {
                 }
             }
             out.push(draw);
+        }
+        out
+    }
+
+    /// 【P207】This frame's side effects folded into the **one ordered sequence the
+    /// session claims** — the machine's half of
+    /// [`sabotage_domain::Screen::side_effects`]. Two folds turn raw bus accesses into
+    /// the frame's events:
+    ///
+    /// * **RNG**: two bus stores are not two draws. The `$531F-$532C` slot step stores
+    ///   the low byte and then the high byte of **one** step, and the arrival carries the
+    ///   pair's first store position (the fold [`CensusBus::shrapnel_words`] already does);
+    ///   at `INC $42E5` the read-modify-write writes the old byte back before the
+    ///   incremented one, which is the duplicate [`CensusBus::logical_draws`] folds. Every
+    ///   other site is one store per draw - the burst's thirty-six stores are thirty-six
+    ///   arrivals, not eighteen.
+    /// * **Speaker**: nine consecutive `$C030` reads are one `make_sounds` call, not nine
+    ///   events, so a run collapses to its first access and carries its length as the
+    ///   burst's strobe count. ★The run is cut by two facts about the bus, neither of
+    ///   which the domain is asked about: a new burst begins when the **reading
+    ///   instruction changes** (`$6CBE` is `make_sounds`' loop, `$6360` the rotor's
+    ///   busy-wait, and the machine steps from one to the other with only a hundred-odd
+    ///   accesses between them, so a clock alone cannot separate them), or when the gap
+    ///   since the previous strobe passes [`STROBE_RUN_MAX_CYCLES`] (the two `make_sounds`
+    ///   calls share one instruction, and only the frame's work between them tells them
+    ///   apart). Both populations are measured and pinned by
+    ///   `a_firing_life_places_the_side_effects_in_bus_order`, so the threshold is a
+    ///   measured gap rather than an assumption.
+    pub(crate) fn grouped_effects(&self) -> Vec<MachineEffect> {
+        let mut out: Vec<MachineEffect> = Vec::with_capacity(self.effects.len());
+        let mut prev: Option<BusEffect> = None;
+        for effect in self.effects.iter().copied() {
+            match effect.kind {
+                BusEffectKind::Speaker => {
+                    let same_run = prev.is_some_and(|p| {
+                        p.kind == BusEffectKind::Speaker
+                            && p.pc == effect.pc
+                            && effect.cycle.wrapping_sub(p.cycle) <= STROBE_RUN_MAX_CYCLES
+                    });
+                    if same_run {
+                        if let Some(last) = out.last_mut() {
+                            last.strobes = last.strobes.saturating_add(1);
+                        }
+                    } else {
+                        out.push(MachineEffect {
+                            kind: BusEffectKind::Speaker,
+                            page_before: effect.page_before,
+                            strobes: 1,
+                        });
+                    }
+                }
+                // [`CensusBus::note_pc`] already emits one entry per payment.
+                BusEffectKind::Score => out.push(MachineEffect {
+                    kind: BusEffectKind::Score,
+                    page_before: effect.page_before,
+                    strobes: 0,
+                }),
+                BusEffectKind::Rng => {
+                    // The `$531F-$532C` slot step is the one site whose **two** stores
+                    // (low byte, then high) are a single draw, and whose arrival carries
+                    // the pair's *first* store position — the same fold
+                    // [`CensusBus::shrapnel_words`] does for the per-slot witness.
+                    let pair_second = prev.is_some_and(|p| {
+                        p.pc == SHRAPNEL_RNG_LO_SITE && effect.pc == SHRAPNEL_RNG_HI_SITE
+                    });
+                    if pair_second {
+                        // Keep the row opened by the pair's low store; push nothing.
+                    } else {
+                        let write_back = prev.is_some_and(|p| {
+                            p.kind == BusEffectKind::Rng
+                                && p.pc == INC_RNG_HI_SITE
+                                && p.val.wrapping_add(1) == effect.val
+                        });
+                        if write_back {
+                            out.pop();
+                        }
+                        out.push(MachineEffect {
+                            kind: BusEffectKind::Rng,
+                            page_before: effect.page_before,
+                            strobes: 0,
+                        });
+                    }
+                }
+            }
+            prev = Some(effect);
         }
         out
     }
@@ -247,6 +467,18 @@ impl CensusBus {
 impl Bus for CensusBus {
     #[inline]
     fn read(&mut self, addr: u16) -> u8 {
+        if addr == SPKR_SOFT_SWITCH {
+            // The count is taken before the read so it lands in the same currency as
+            // the writes below: a burst's stores_before is what preceded it, not what
+            // includes it.
+            self.effects.push(BusEffect {
+                kind: BusEffectKind::Speaker,
+                pc: self.pc,
+                cycle: self.inner.accesses,
+                val: 0,
+                page_before: self.page_stores,
+            });
+        }
         self.inner.read(addr)
     }
 
@@ -261,6 +493,13 @@ impl Bus for CensusBus {
             self.draws.push(Draw {
                 pc: self.pc,
                 addr,
+                val,
+                page_before: self.page_stores,
+            });
+            self.effects.push(BusEffect {
+                kind: BusEffectKind::Rng,
+                pc: self.pc,
+                cycle: self.inner.accesses,
                 val,
                 page_before: self.page_stores,
             });
@@ -295,6 +534,22 @@ pub(crate) struct Ridden {
 }
 
 impl Ridden {
+    /// 【P207】The recorder behind this machine, for a witness living in another file that
+    /// wants the frame's folded cross-kind sequence.
+    pub(crate) fn census(&self) -> &CensusBus {
+        &self.bus
+    }
+
+    /// 【P207】The recorder, mutably — for the frame window a witness opens itself.
+    pub(crate) fn census_mut(&mut self) -> &mut CensusBus {
+        &mut self.bus
+    }
+
+    /// 【P207】The device half of the bus — keys and buttons stay the machine's own.
+    pub(crate) fn machine(&mut self) -> &mut Apple2Bus {
+        &mut self.bus.inner
+    }
+
     pub(crate) fn attach(mut m: SemanticMachine) -> Self {
         m.defuse_routines(true);
         let SemanticMachine {
@@ -312,6 +567,7 @@ impl Ridden {
 
     pub(crate) fn step(&mut self) {
         self.bus.pc = self.cpu.pc;
+        self.bus.note_pc(self.cpu.pc);
         if !crate::generated::dispatch(&mut self.cpu, &mut self.bus) {
             self.cpu.step(&mut self.bus);
         }

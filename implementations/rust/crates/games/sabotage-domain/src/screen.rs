@@ -310,6 +310,11 @@ pub struct Screen {
     /// same exclusion from page equality, same per-frame clear by
     /// [`Screen::begin_frame`].
     rng_arrivals: RngArrivals,
+    /// 【P207】This frame's side effects in **one** order — the three windows above
+    /// merged ([`Screen::side_effects`]). Eighth window of the 【P170a】 family; inert
+    /// until the window it merges is armed, cleared every frame by
+    /// [`Screen::begin_frame`], excluded from page equality like every observer here.
+    side_effects: SideEffectStream,
     /// 【P195a】HIRES stores inside the open net window; reset by [`Screen::anchor_net`]
     /// with the rest of that window, read through [`Screen::frame_store_count`].
     frame_stores: u64,
@@ -1752,6 +1757,13 @@ pub struct SoundArrival {
     /// [`crate::sound::SoundTick::spkr_reads`] (nine) for a player call, and
     /// [`crate::sound::rotor_strobes`] for the rotor.
     pub strobes: u8,
+    /// 【P207】[`Screen::frame_store_count`] at the instant of the burst — the gross
+    /// store currency the board's own bus counts in, the field [`RngArrival::stores_before`]
+    /// already carries. [`SoundArrival::position`] is the **net** half, which a bus census
+    /// cannot answer for itself; this is the half it measures, which is what lets one
+    /// stream place all three kinds on the axis the machine reads
+    /// ([`Screen::side_effects`]).
+    pub stores_before: u64,
 }
 
 impl SoundArrival {
@@ -1761,6 +1773,7 @@ impl SoundArrival {
         site: SoundSite::CallA,
         position: 0,
         strobes: 0,
+        stores_before: 0,
     };
 }
 
@@ -1844,6 +1857,9 @@ pub struct ScoreArrival {
     /// witness that wants meaningful positions arms the page-change recorder too
     /// ([`Screen::arm_page_change_log`], which is also the switch for this window).
     pub position: u32,
+    /// 【P207】[`Screen::frame_store_count`] at the instant of the store — the gross
+    /// currency, as in [`SoundArrival::stores_before`] and [`RngArrival::stores_before`].
+    pub stores_before: u64,
 }
 
 /// `$5BB8`: the single store `IncreaseScore` writes through. The machine's three
@@ -1875,6 +1891,7 @@ impl ScoreArrivals {
             delta: 0,
             score: crate::score::Bcd16::ZERO,
             position: 0,
+            stores_before: 0,
         }; SCORE_ARRIVAL_CAPACITY],
         len: 0,
         overflow: 0,
@@ -2088,6 +2105,132 @@ impl RngArrivals {
     }
 }
 
+/// 【P207】Which of the frame's side-effect axes a [`SideEffect`] was taken from.
+///
+/// The three kinds are the frame model's three non-drawing consequences, each of which
+/// already has a window of its own ([`Screen::sound_arrivals`],
+/// [`Screen::score_arrivals`], [`Screen::rng_arrivals`]). This enum is what lets a
+/// **single** stream carry all three, which is the thing no window can say: each window
+/// is ordered only against itself, so on 【P207】's evidence a reader still cannot tell
+/// whether the rotor burst ran before or after the kill's score store.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EffectKind {
+    /// A `make_sounds`/rotor burst that spent at least one `$C030` read.
+    Speaker,
+    /// A `$5BB8` `IncreaseScore` store.
+    Score,
+    /// One store of the `$42E4:$42E5` random-number word.
+    Rng,
+}
+
+/// 【P207】One side effect inside one frame, placed on the frame's write stream.
+///
+/// The record is deliberately thin — a kind, an ordinal, a payload byte and the two
+/// in-frame positions — because everything a reader wants beyond that lives in the
+/// window this entry points back into: [`SideEffect::index`] is this entry's ordinal
+/// **in its own kind's window**, so effect `e` of kind `Score` is
+/// [`Screen::score_arrivals`]`().arrivals()[e.index as usize]` and the two halves
+/// cannot disagree about position or store count. Nothing here is a second copy of a
+/// fact, which is 【P162b】's rule against two projections that age apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SideEffect {
+    /// Which axis this effect came from.
+    pub kind: EffectKind,
+    /// This entry's ordinal in its own kind's window, counted from zero. A silent
+    /// [`SoundSite`] burst ([`SoundArrival::strobes`]` == 0`) has a window entry but no
+    /// effect here — it spent no `$C030` read, so the board's bus holds no trace of it
+    /// — and on such a frame the speaker ordinals in this stream carry a hole rather
+    /// than lying about being adjacent.
+    pub index: u8,
+    /// Kind-specific payload, so a reader need not open the window to check the kind's
+    /// own gate: [`EffectKind::Speaker`] → [`SoundArrival::strobes`] (always `> 0`),
+    /// [`EffectKind::Score`] → [`ScoreArrival::delta`], [`EffectKind::Rng`] →
+    /// [`RngArrival::detail`].
+    pub detail: u8,
+    /// [`Screen::page_changes`]`().len()` at the instant of the effect (the net half).
+    pub position: u32,
+    /// [`Screen::frame_store_count`]`()` at the instant of the effect (the gross half) —
+    /// the currency the board's bus counts in, and therefore the half a bus census
+    /// compares this stream against.
+    pub stores_before: u64,
+}
+
+impl SideEffect {
+    /// Filler for the unused slots of a [`SideEffectStream`] window.
+    const EMPTY: Self = Self {
+        kind: EffectKind::Speaker,
+        index: 0,
+        detail: 0,
+        position: 0,
+        stores_before: 0,
+    };
+}
+
+/// The three windows' capacities summed is `8 + 4 + 128 = 140`, so a frame cannot fill
+/// this stream without filling one of them first: the ceiling is arithmetic, not a knob.
+///
+/// 【P207】 measured what a frame actually spends. The same ride that
+/// [`RNG_ARRIVAL_CAPACITY`] cites — `sabotage-semantic`'s
+/// `a_firing_life_places_the_side_effects_in_bus_order`, 5,128 frames of one firing life
+/// under the volley law — measures its busiest frame at **80** effects across all three
+/// kinds and pins that number, so a frame reaching 144 has grown a side-effect axis this
+/// ledger has not read, which is what [`SideEffectStream::overflow`] is for.
+pub const SIDE_EFFECT_STREAM_CAPACITY: usize = 144;
+
+/// 【P207】One frame's side effects in **one** order: the three
+/// [`EffectKind`] windows merged into the sequence the frame model ran them in.
+///
+/// This is the eighth window of the 【P170a】 family and the first that is not a subject
+/// of its own — it is the interleaving of three subjects that already had windows. Until
+/// now the frame's non-drawing consequences were three parallel claims ("these bursts ran
+/// in this order, these payments in that order, these draws in a third"), and a reader
+/// that wanted to know whether the rotor burst landed before the kill that paid for it
+/// had no fact to read. The machine answers that question with its own bus, which is
+/// ordered by cycle and does not keep three ledgers.
+///
+/// Like the windows it merges it has no switch of its own: an entry appears exactly when
+/// its own window records it (`arm_page_change_log` for score and RNG,
+/// [`Screen::arm_sound_arrivals`] for the speaker), so a projection of this stream onto
+/// one kind cannot disagree with that kind's window about what happened, only about what
+/// else happened between.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SideEffectStream {
+    items: [SideEffect; SIDE_EFFECT_STREAM_CAPACITY],
+    len: usize,
+    overflow: u32,
+}
+
+impl SideEffectStream {
+    /// An empty window; `const` so [`Screen::new`] can stay a `const fn`.
+    pub const EMPTY: Self = Self {
+        items: [SideEffect::EMPTY; SIDE_EFFECT_STREAM_CAPACITY],
+        len: 0,
+        overflow: 0,
+    };
+
+    /// This frame's effects, oldest first, across all three kinds.
+    #[must_use]
+    pub fn effects(&self) -> &[SideEffect] {
+        &self.items[..self.len]
+    }
+
+    /// Effects past [`SIDE_EFFECT_STREAM_CAPACITY`]: zero is the only reading a witness
+    /// should accept, exactly as in [`RngArrivals::overflow`].
+    #[must_use]
+    pub fn overflow(&self) -> u32 {
+        self.overflow
+    }
+
+    fn push(&mut self, effect: SideEffect) {
+        if self.len < SIDE_EFFECT_STREAM_CAPACITY {
+            self.items[self.len] = effect;
+            self.len += 1;
+        } else {
+            self.overflow += 1;
+        }
+    }
+}
+
 /// 【P197a】One RNG store a routine made **inside itself**, with the word as that store
 /// left it: an [`RngArrival`] minus the frame's position, which the routine has no way to
 /// know and no business guessing.
@@ -2246,6 +2389,7 @@ impl Screen {
             sound_arrivals_armed: false,
             score_arrivals: ScoreArrivals::EMPTY,
             rng_arrivals: RngArrivals::EMPTY,
+            side_effects: SideEffectStream::EMPTY,
             frame_stores: 0,
             frame_store_stream: Vec::new(),
             frame_stores_by_writer: [0; PageWriter::ALL.len()],
@@ -2281,6 +2425,7 @@ impl Screen {
             sound_arrivals_armed: false,
             score_arrivals: ScoreArrivals::EMPTY,
             rng_arrivals: RngArrivals::EMPTY,
+            side_effects: SideEffectStream::EMPTY,
             frame_stores: 0,
             frame_store_stream: Vec::new(),
             frame_stores_by_writer: [0; PageWriter::ALL.len()],
@@ -2412,7 +2557,7 @@ impl Screen {
     ///
     /// This is the quantity the *board* can answer on its own — the machine leaves no
     /// write stream, only the two page images on either side of the frame — so it is
-    /// the half of [`crate::game::FrameEffects`] a ride can close against the board
+    /// the half of [`crate::game::SideEffectStream`] a ride can close against the board
     /// every frame (【P193a】, `sabotage-semantic`'s `domain_survival_bot_tests`).
     /// The write **count** stays domain-only; the set of net-changed bytes being a
     /// superset of the board's byte-by-byte difference set is the observable that
@@ -2516,6 +2661,7 @@ impl Screen {
         self.sound_arrivals = SoundArrivals::EMPTY;
         self.score_arrivals = ScoreArrivals::EMPTY;
         self.rng_arrivals = RngArrivals::EMPTY;
+        self.side_effects = SideEffectStream::EMPTY;
     }
 
     /// 【P167a】Start recording **this frame's** page changes
@@ -2673,11 +2819,21 @@ impl Screen {
         if !self.sound_arrivals_armed {
             return;
         }
+        let index = self.sound_arrivals.arrivals().len();
         self.sound_arrivals.push(SoundArrival {
             site,
             position: self.page_changes.len() as u32,
             strobes,
+            stores_before: self.frame_stores,
         });
+        // 【P207】A burst that spent no `$C030` read left no trace on the board's bus,
+        // so it gets no entry in the cross-kind stream: the stream is the interleaving
+        // of what the frame **did**, and a muted call did nothing the machine could
+        // count. The window keeps the entry — it is the frame's claim about all three of
+        // its call sites, audible or not.
+        if strobes > 0 {
+            self.push_effect(EffectKind::Speaker, index, strobes);
+        }
     }
 
     /// 【P192a】This frame's `$5BB8` score stores ([`ScoreArrivals`]) — empty until
@@ -2706,12 +2862,17 @@ impl Screen {
         if !self.page_changes_armed {
             return;
         }
+        let index = self.score_arrivals.arrivals().len();
         self.score_arrivals.push(ScoreArrival {
             addr: INCREASE_SCORE_ADDR,
             delta,
             score,
             position: self.page_changes.len() as u32,
+            stores_before: self.frame_stores,
         });
+        // 【P207】Every score store the window records is a store the bus saw, so unlike
+        // a silent burst this one always enters the cross-kind stream.
+        self.push_effect(EffectKind::Score, index, delta);
     }
 
     /// 【P195a】Place one RNG step on the frame's side-effect axis, from the law
@@ -2721,6 +2882,7 @@ impl Screen {
         if !self.page_changes_armed {
             return;
         }
+        let index = self.rng_arrivals.arrivals().len();
         self.rng_arrivals.push(RngArrival {
             writer,
             detail,
@@ -2728,6 +2890,10 @@ impl Screen {
             position: self.page_changes.len() as u32,
             stores_before: self.frame_stores,
         });
+        // 【P207】and on the cross-kind stream, in the same breath and with the same
+        // ordinal: an [`RngArrival`] and its [`SideEffect`] are one fact recorded twice
+        // only in the sense that a row and its index are one fact.
+        self.push_effect(EffectKind::Rng, index, detail);
     }
 
     /// 【P197a】Place the RNG stores a routine made inside itself on the frame's axis,
@@ -2751,6 +2917,44 @@ impl Screen {
         for step in steps.steps() {
             self.note_rng_draw(step.writer, step.detail, step.rng_after);
         }
+    }
+
+    /// 【P207】This frame's side effects in the order the frame ran them, across all
+    /// three kinds ([`SideEffectStream`]) — empty until the kind's own window is armed
+    /// ([`Screen::arm_page_change_log`] for [`EffectKind::Score`] and
+    /// [`EffectKind::Rng`], [`Screen::arm_sound_arrivals`] for [`EffectKind::Speaker`]),
+    /// cleared every frame by [`Screen::begin_frame`].
+    ///
+    /// This is the frame model's answer to the question each window cannot answer alone:
+    /// not "in what order did the bursts run" but "in what order did anything that is not
+    /// a page write happen". The board's bus is the only other thing that ever held that
+    /// answer, which is why [`SideEffect::stores_before`] is in the currency the bus
+    /// counts in.
+    #[must_use]
+    pub fn side_effects(&self) -> &[SideEffect] {
+        &self.side_effects.items[..self.side_effects.len]
+    }
+
+    /// 【P207】Effects past [`SIDE_EFFECT_STREAM_CAPACITY`] this frame. Zero is the only
+    /// reading a witness should accept; a frame that overflows has outgrown the
+    /// arithmetic ceiling spelled out on [`SIDE_EFFECT_STREAM_CAPACITY`].
+    #[must_use]
+    pub fn side_effects_overflow(&self) -> u32 {
+        self.side_effects.overflow
+    }
+
+    /// The stream's one write path. Called from each kind's own `note_*` method, which
+    /// is why it takes the ordinal rather than counting one: the ordinal has to be the
+    /// one the kind's window gave this entry, or an effect could point back into the
+    /// window at the wrong row.
+    fn push_effect(&mut self, kind: EffectKind, index: usize, detail: u8) {
+        self.side_effects.push(SideEffect {
+            kind,
+            index: u8::try_from(index).expect("an effect ordinal fits a byte"),
+            detail,
+            position: self.page_changes.len() as u32,
+            stores_before: self.frame_stores,
+        });
     }
 
     /// The recorder's one write, from the caller that knows which pass this is.
@@ -5887,16 +6091,19 @@ mod tests {
                     site: SoundSite::CallA,
                     position: 0,
                     strobes: 9,
+                    stores_before: 0,
                 },
                 SoundArrival {
                     site: SoundSite::Rotor,
                     position: 2,
                     strobes: 0x1f,
+                    stores_before: 0,
                 },
                 SoundArrival {
                     site: SoundSite::CallB,
                     position: 2,
                     strobes: 0,
+                    stores_before: 0,
                 },
             ],
             "three bursts, three owners, each at its own place in the frame's paint"
@@ -5911,6 +6118,7 @@ mod tests {
                 site: SoundSite::CallA,
                 position: 0,
                 strobes: 0,
+                stores_before: 0,
             }],
             "a position is a place **in the frame**"
         );
@@ -5928,12 +6136,14 @@ mod tests {
                 SoundArrival {
                     site: SoundSite::CallA,
                     position: 0,
-                    strobes: 9
+                    strobes: 9,
+                    stores_before: 0,
                 },
                 SoundArrival {
                     site: SoundSite::Rotor,
                     position: 0,
-                    strobes: 0x1f
+                    strobes: 0x1f,
+                    stores_before: 0,
                 },
             ],
             "which is why a witness arms both or reads nothing"
@@ -5967,5 +6177,209 @@ mod tests {
         let mut plain = Screen::new();
         plain.note_sound_arrival(SoundSite::Rotor, 0x1f);
         assert_eq!(plain, Screen::new(), "bursts are not page state");
+    }
+
+    /// 【P207】One frame's three side-effect windows come out as **one** ordered stream.
+    ///
+    /// ★What the three windows cannot say between them is the whole subject of this
+    /// witness. Each of [`Screen::sound_arrivals`], [`Screen::score_arrivals`] and
+    /// [`Screen::rng_arrivals`] is ordered only against itself, so a reader holding all
+    /// three still cannot answer "did the rotor burst land before or after the store that
+    /// paid for the kill" — and the machine's bus, which is the only thing that ever
+    /// ordered them, is not present at runtime. This test pins the merged order the
+    /// domain claims, on the domain's own side of the ledger; the semantic witness
+    /// (`a_firing_life_places_the_side_effects_in_bus_order`) pays for it against the bus.
+    ///
+    /// Two details are the point rather than the decoration:
+    /// * ★a burst that spent no `$C030` read is **in the window and not in the stream**,
+    ///   and the speaker ordinal carries the hole: a muted call is a claim about the call
+    ///   site, not an event the bus could have counted;
+    /// * [`SideEffect::index`] is the row this effect occupies **in its own window**, so a
+    ///   projection can be checked row-for-row and cannot quietly become a second copy of
+    ///   the fact (【P162b】).
+    #[test]
+    fn the_side_effect_stream_merges_the_three_windows_into_one_order() {
+        let mut watched = Screen::new();
+        watched.arm_sound_arrivals();
+        watched.arm_page_change_log();
+        watched.begin_frame();
+        watched.anchor_net();
+        let line = line_address_raw(60);
+
+        // `$4138`: call A's burst, ahead of any paint of this frame.
+        watched.note_sound_arrival(SoundSite::CallA, 9);
+        watched.xor_draw(line, &[0x3c, 0x3c]);
+        // The kill tail pays its `$6B25` delta, then the detonation's burst steps the
+        // random word low and high.
+        watched.note_score_arrival(0x19, crate::score::Bcd16::from_value(25));
+        watched.note_rng_draw(RngWriter::ShrapnelSlot, 0, 0x1234);
+        watched.note_rng_draw(RngWriter::ShrapnelSlot, 0, 0x1235);
+        // `$4280`: call B with its gates shut — a window row, no bus trace.
+        watched.note_sound_arrival(SoundSite::CallB, 0);
+        watched.xor_draw(line + 8, &[0x3c, 0x3c]);
+        // `$6360`: the rotor's busy-wait, behind all of it.
+        watched.note_sound_arrival(SoundSite::Rotor, 0x1f);
+
+        let stream = watched.side_effects();
+        let kinds: Vec<EffectKind> = stream.iter().map(|e| e.kind).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                EffectKind::Speaker,
+                EffectKind::Score,
+                EffectKind::Rng,
+                EffectKind::Rng,
+                EffectKind::Speaker,
+            ],
+            "one stream, in the order the frame ran them: call A, the paint, the pay, two \
+             draws, the rotor"
+        );
+        assert_eq!(
+            stream
+                .iter()
+                .map(|e| (e.kind, e.index, e.detail))
+                .collect::<Vec<_>>(),
+            vec![
+                (EffectKind::Speaker, 0, 9),
+                (EffectKind::Score, 0, 0x19),
+                (EffectKind::Rng, 0, 0),
+                (EffectKind::Rng, 1, 0),
+                // ★Ordinal 2, not 1: the silent call B holds row 1 of the sound window
+                // and appears nowhere here.
+                (EffectKind::Speaker, 2, 0x1f),
+            ],
+            "each effect names its own window row and carries that row's payload"
+        );
+        let positions: Vec<(u32, u64)> = stream
+            .iter()
+            .map(|e| (e.position, e.stores_before))
+            .collect();
+        assert_eq!(
+            positions,
+            vec![(0, 0), (2, 2), (2, 2), (2, 2), (4, 4),],
+            "the net and gross in-frame counters are read at the instant of each effect, \
+             so five effects land on three distinct places"
+        );
+        assert_eq!(watched.side_effects_overflow(), 0);
+
+        // A frame boundary closes the stream with the windows it merges.
+        watched.begin_frame();
+        assert!(
+            watched.side_effects().is_empty(),
+            "the stream is a place **in the frame**"
+        );
+
+        // Unarmed, an effect is silence, not evidence — the same gate its own window uses,
+        // which is what makes the projection below unbreakable.
+        let mut quiet = Screen::new();
+        quiet.begin_frame();
+        quiet.note_sound_arrival(SoundSite::CallA, 9);
+        quiet.note_score_arrival(2, crate::score::Bcd16::from_value(2));
+        quiet.note_rng_draw(RngWriter::ShrapnelSlot, 0, 7);
+        assert!(quiet.side_effects().is_empty());
+        assert_eq!(quiet.side_effects_overflow(), 0);
+    }
+
+    /// 【P207】Each kind's slice of the stream **is** that kind's window: same rows, same
+    /// order, same positions, and the row an effect names holds exactly the effect's own
+    /// payload. This is the assert that keeps the stream from being a fourth ledger that
+    /// ages apart from the three it merges.
+    #[test]
+    fn each_projection_of_the_stream_equals_the_window_it_points_into() {
+        let mut watched = Screen::new();
+        watched.arm_sound_arrivals();
+        watched.arm_page_change_log();
+        watched.begin_frame();
+        watched.anchor_net();
+        let line = line_address_raw(60);
+        // An interleaving with more than one entry per kind, so "the order within a kind"
+        // is a real claim rather than an accident of a one-entry frame.
+        watched.note_rng_draw(RngWriter::ShrapnelSlot, 0, 0x0101);
+        watched.note_sound_arrival(SoundSite::CallA, 9);
+        watched.xor_draw(line, &[0x3c, 0x3c]);
+        watched.note_score_arrival(0x19, crate::score::Bcd16::from_value(25));
+        watched.note_rng_draw(RngWriter::IncreaseScoreXor, 0x19, 0x0202);
+        watched.note_score_arrival(2, crate::score::Bcd16::from_value(27));
+        watched.note_rng_draw(RngWriter::ShrapnelSlot, 0, 0x0303);
+
+        for effect in watched.side_effects() {
+            match effect.kind {
+                EffectKind::Speaker => {
+                    let row = watched.sound_arrivals().arrivals()[usize::from(effect.index)];
+                    assert_eq!(row.strobes, effect.detail);
+                    assert_eq!(row.position, effect.position);
+                    assert_eq!(row.stores_before, effect.stores_before);
+                }
+                EffectKind::Score => {
+                    let row = watched.score_arrivals().arrivals()[usize::from(effect.index)];
+                    assert_eq!(row.delta, effect.detail);
+                    assert_eq!(row.position, effect.position);
+                    assert_eq!(row.stores_before, effect.stores_before);
+                }
+                EffectKind::Rng => {
+                    let row = watched.rng_arrivals().arrivals()[usize::from(effect.index)];
+                    assert_eq!(row.detail, effect.detail);
+                    assert_eq!(row.position, effect.position);
+                    assert_eq!(row.stores_before, effect.stores_before);
+                }
+            }
+        }
+
+        // The ordinals within each kind run in stream order, and the per-kind counts match
+        // the windows exactly except where a silent burst sits (none here, so none skipped).
+        let mut seen = [0usize; 3];
+        for effect in watched.side_effects() {
+            let slot = match effect.kind {
+                EffectKind::Speaker => 0,
+                EffectKind::Score => 1,
+                EffectKind::Rng => 2,
+            };
+            assert_eq!(
+                usize::from(effect.index),
+                seen[slot],
+                "kind {:?} skipped a window row that no silent burst explains",
+                effect.kind
+            );
+            seen[slot] += 1;
+        }
+        assert_eq!(
+            seen,
+            [
+                watched.sound_arrivals().arrivals().len(),
+                watched.score_arrivals().arrivals().len(),
+                watched.rng_arrivals().arrivals().len(),
+            ],
+            "every window row is placed on the stream"
+        );
+    }
+
+    /// 【P207】Past the capacity the stream counts instead of dropping, and the ceiling it
+    /// counts against is the arithmetic one: three windows full is the most a frame can
+    /// put here, so an overflow means a frame that grew a side effect no window models.
+    #[test]
+    fn the_side_effect_stream_counts_past_its_capacity() {
+        let mut watched = Screen::new();
+        watched.arm_page_change_log();
+        watched.begin_frame();
+        let extra = SIDE_EFFECT_STREAM_CAPACITY + 3;
+        for i in 0..extra {
+            watched.note_rng_draw(RngWriter::ShrapnelSlot, 0, u16::try_from(i).unwrap());
+        }
+        assert_eq!(
+            watched.side_effects().len(),
+            SIDE_EFFECT_STREAM_CAPACITY,
+            "the window keeps the frame's first effects in order"
+        );
+        assert_eq!(
+            watched.side_effects_overflow(),
+            3,
+            "and counts the ones it had no room for rather than dropping them silently"
+        );
+        assert_eq!(
+            watched.rng_arrivals().overflow(),
+            u32::try_from(extra - RNG_ARRIVAL_CAPACITY).unwrap(),
+            "the kind's own window overflowed first, which is what makes the ceiling here \
+             arithmetic rather than a second knob"
+        );
     }
 }
