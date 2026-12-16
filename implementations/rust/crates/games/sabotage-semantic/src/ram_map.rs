@@ -426,6 +426,37 @@ pub(crate) const SHELL_DY_HI: u16 =
 pub(crate) const SHELL_DY_LO: u16 =
     SHELL_TABLE_BASE + sabotage_domain::ShellField::DyLo.offset() as u16;
 
+/// Head of the **score scratch span** `$5BE0..$5BE5` — the only data between the
+/// score routines' own code: [`crate::data::CODE_RANGES`] is half-open and spells
+/// `(0x5BB8, 0x5BE0)` and `(0x5BE6, 0x5C9C)`, so `$5BE0..=$5BE5` is exactly the
+/// gap the runtime never erases. Five live cells plus one gap byte:
+/// a shift pair the digit drawer drains ([`SCORE_SHIFT_LO`]/[`SCORE_SHIFT_HI`]),
+/// its leading-zero latch ([`SCORE_SIGNIFICANT`]), the byte nobody writes
+/// (`$5BE3`), and the delta pair both callers park `A`/`X` in
+/// ([`SCORE_DELTA_LO`]/[`SCORE_DELTA_HI`]).
+pub(crate) const SCORE_SHIFT_LO: u16 = 0x5be0;
+/// `$5BE1`: high half of the pair the drawer at `$5C12` shifts — it copies
+/// `SCORE_HI` here (`$5C1B`) alongside [`SCORE_SHIFT_LO`], then drains five bits
+/// per drawn digit through the carry chain `ROL $5BE0 / ROL $5BE1 / ROL A`
+/// (`$5C27..$5C42`) so the top bits index the glyph table. The domain's
+/// scoreboard model walks the same pair (`screen.rs`, "the `$5BE1:$5BE0` pair").
+pub(crate) const SCORE_SHIFT_HI: u16 = SCORE_SHIFT_LO + 1;
+/// `$5BE2`: the drawer's **significant-digit latch** — cleared once before the
+/// four-digit loop (`$5C22`), set the first time a digit is non-zero
+/// (`$5C52`), and consulted to skip a still-leading zero (`$5C4D`). The units
+/// digit bypasses the skip (`CPY #$14` at `$5C49`), so a score of zero still
+/// draws one `0`. The domain models it as `significant` (`screen.rs`).
+pub(crate) const SCORE_SIGNIFICANT: u16 = SCORE_SHIFT_HI + 1;
+/// `$5BE4`: **low half of the score delta** — both score callers park their
+/// argument here (`STA $5BE4` at `$5BB8`/`$5BE6`) and the arithmetic reads it
+/// back as the operand of `ADC` (`$5BCC`) or `SBC` (`$5BF4`) in decimal mode.
+/// The gap byte `$5BE3` between this pair and the shift pair has **zero**
+/// references in the whole listing.
+pub(crate) const SCORE_DELTA_LO: u16 = SCORE_SIGNIFICANT + 2;
+/// `$5BE5`: high half of [`SCORE_DELTA_LO`]'s pair (`STX $5BE5` at
+/// `$5BBB`/`$5BE9`, operand at `$5BD5`/`$5BFD`).
+pub(crate) const SCORE_DELTA_HI: u16 = SCORE_DELTA_LO + 1;
+
 /// `$6B51`: a bomb record's live `status` — the byte every retirement path in
 /// 【P156a】–【P159a】's list writes, and the one the draw pass' own shell check would
 /// write at `$6B06`.

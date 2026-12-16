@@ -22,7 +22,8 @@ use crate::ram_map::{
     HIGH_BYTE_MASK, HIRES_ROW_HIGH_TABLE, HIRES_ROW_LOW_TABLE, LOW_BYTE_MASK, PADDLE_NUM,
     PADDLE_SEL_FLAG, PARA_BASE, PARA_EXTRA_DROP, PARA_HORIZ_MVMT, PARA_OLD_STATUS, PARA_X,
     PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y, RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE, SABO_ANIM_MODE,
-    SCORE_HI, SCORE_LO, SHELL_ACTIVE, SHELL_DX_HI, SHELL_DX_LO, SHELL_DY_HI, SHELL_DY_LO,
+    SCORE_DELTA_HI, SCORE_DELTA_LO, SCORE_HI, SCORE_LO, SCORE_SHIFT_HI, SCORE_SHIFT_LO,
+    SCORE_SIGNIFICANT, SHELL_ACTIVE, SHELL_DX_HI, SHELL_DX_LO, SHELL_DY_HI, SHELL_DY_LO,
     SHELL_PRE_BYTE, SHELL_X_HI, SHELL_X_LO, SHELL_Y_HI, SHELL_Y_LO, SHRAPNEL_COLOR,
     SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS, SHRAPNEL_OLD_X_COLUMN, SHRAPNEL_OLD_X_PIXEL_X8,
     SHRAPNEL_OLD_Y, SHRAPNEL_SPAWN_COLOR, SHRAPNEL_SPAWN_COLOR_REROLLS, SHRAPNEL_SPAWN_COLOR_SET,
@@ -876,7 +877,7 @@ fn do_draw_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
     edge(c);
 
     let _ = fetch_const(c, bus, 0x8D);
-    abs_write(c, bus, 0x5BE0, c.a);
+    abs_write(c, bus, SCORE_SHIFT_LO, c.a);
     edge(c);
 
     let _ = fetch_const(c, bus, 0xAD);
@@ -886,7 +887,7 @@ fn do_draw_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
     edge(c);
 
     let _ = fetch_const(c, bus, 0x8D);
-    abs_write(c, bus, 0x5BE1, c.a);
+    abs_write(c, bus, SCORE_SHIFT_HI, c.a);
     edge(c);
 
     let _ = fetch_const(c, bus, 0xA0);
@@ -902,7 +903,7 @@ fn do_draw_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
     edge(c);
 
     let _ = fetch_const(c, bus, 0x8D);
-    abs_write(c, bus, 0x5BE2, c.a);
+    abs_write(c, bus, SCORE_SIGNIFICANT, c.a);
     edge(c);
 
     loop {
@@ -914,10 +915,10 @@ fn do_draw_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
 
         for k in 0..4 {
             let _ = fetch_const(c, bus, 0x2E);
-            rol_abs(c, bus, 0x5BE0);
+            rol_abs(c, bus, SCORE_SHIFT_LO);
             edge(c);
             let _ = fetch_const(c, bus, 0x2E);
-            rol_abs(c, bus, 0x5BE1);
+            rol_abs(c, bus, SCORE_SHIFT_HI);
             edge(c);
             let _ = fetch_const(c, bus, 0x2A);
             // The last unrolled ROL A ($5C42) is followed by the ASL at $5C43,
@@ -962,7 +963,7 @@ fn do_draw_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
             c.nz(v);
             edge(c);
             let _ = fetch_const(c, bus, 0x8D);
-            abs_write(c, bus, 0x5BE2, c.a);
+            abs_write(c, bus, SCORE_SIGNIFICANT, c.a);
             edge(c);
             do_draw = true;
         } else {
@@ -983,7 +984,7 @@ fn do_draw_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
                 do_draw = true;
             } else {
                 let _ = fetch_const(c, bus, 0xAD);
-                let v = abs_read(c, bus, 0x5BE2);
+                let v = abs_read(c, bus, SCORE_SIGNIFICANT);
                 c.a = v;
                 c.nz(v);
                 edge(c);
@@ -1003,7 +1004,7 @@ fn do_draw_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     c.nz(v);
                     edge(c);
                     let _ = fetch_const(c, bus, 0x8D);
-                    abs_write(c, bus, 0x5BE2, c.a);
+                    abs_write(c, bus, SCORE_SIGNIFICANT, c.a);
                     edge(c);
                     do_draw = true;
                 }
@@ -1060,11 +1061,11 @@ fn do_draw_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
 /// redraw. The `$42E4` eor/sta pair is the original's scratch write.
 fn increase_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
     let _ = fetch_const(c, bus, 0x8D);
-    abs_write(c, bus, 0x5BE4, c.a);
+    abs_write(c, bus, SCORE_DELTA_LO, c.a);
     edge(c);
 
     let _ = fetch_const(c, bus, 0x8E);
-    abs_write(c, bus, 0x5BE5, c.x);
+    abs_write(c, bus, SCORE_DELTA_HI, c.x);
     edge(c);
 
     let _ = fetch_const(c, bus, 0x4D);
@@ -1097,7 +1098,7 @@ fn increase_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
     edge(c);
 
     let _ = fetch_const(c, bus, 0x6D);
-    let v = abs_read(c, bus, 0x5BE4);
+    let v = abs_read(c, bus, SCORE_DELTA_LO);
     c.adc(v);
     edge(c);
 
@@ -1112,7 +1113,7 @@ fn increase_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
     edge(c);
 
     let _ = fetch_const(c, bus, 0x6D);
-    let v = abs_read(c, bus, 0x5BE5);
+    let v = abs_read(c, bus, SCORE_DELTA_HI);
     c.adc(v);
     edge(c);
 
@@ -1135,11 +1136,11 @@ fn increase_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
 /// subtraction borrowed, redraw before and after.
 fn reduce_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
     let _ = fetch_const(c, bus, 0x8D);
-    abs_write(c, bus, 0x5BE4, c.a);
+    abs_write(c, bus, SCORE_DELTA_LO, c.a);
     edge(c);
 
     let _ = fetch_const(c, bus, 0x8E);
-    abs_write(c, bus, 0x5BE5, c.x);
+    abs_write(c, bus, SCORE_DELTA_HI, c.x);
     edge(c);
 
     jsr_push(c, bus, 0x12, 0x5C);
@@ -1162,7 +1163,7 @@ fn reduce_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
     edge(c);
 
     let _ = fetch_const(c, bus, 0xED);
-    let v = abs_read(c, bus, 0x5BE4);
+    let v = abs_read(c, bus, SCORE_DELTA_LO);
     c.sbc(v);
     edge(c);
 
@@ -1177,7 +1178,7 @@ fn reduce_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
     edge(c);
 
     let _ = fetch_const(c, bus, 0xED);
-    let v = abs_read(c, bus, 0x5BE5);
+    let v = abs_read(c, bus, SCORE_DELTA_HI);
     c.sbc(v);
     edge(c);
 

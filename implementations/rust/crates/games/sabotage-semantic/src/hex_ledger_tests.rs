@@ -276,6 +276,12 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// `fire_shell` fills and `update_shells` walks — which removed **31** sites,
 /// and set 384). The stride-5 kill scan over this stride-9 table needed no new
 /// name: the domain already spells that mismatch (`BOMB_SCAN_STRIDE`, `ScanAlias`).
+/// ★【P219a】 named the score scratch span `$5BE0..$5BE5` — the shift pair the digit
+/// drawer drains, its significant-digit latch, the delta pair both score callers park
+/// `A`/`X` in, and the `$5BE3` byte the listing never mentions — derived as
+/// `SCORE_SHIFT_LO + 1/2/4/5`, which removed **16** sites and set 368). `$5BE6` stays
+/// literal with the family: it is `reduce_score`'s entry, the dispatch key — an
+/// address of code, like `$52EE`/`$58F8`, not data whose role a name could state.
 /// Lowering a number is the intended edit; raising one needs a sentence about why an
 /// address could not be named in [`crate::ram_map`].
 const BUDGET: [(&str, usize); 6] = [
@@ -284,7 +290,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 384),
+    ("semantic_routines", 368),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to

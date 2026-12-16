@@ -413,3 +413,94 @@ fn lit_screen(screen: &Screen) -> Vec<usize> {
         .map(|(index, _)| index)
         .collect()
 }
+
+/// 【P219a】witness for the score scratch span `$5BE0..$5BE5` the fused layer just
+/// adopted. Three lenses, none of them covered by the sweeps above:
+/// 1. **Law** — each constant equals the literal the listing spells, the pairs are
+///    adjacent, and `$5BE3` is a real gap (zero references in the listing, three
+///    bytes past the shift pair's head — asserted here as the distance law).
+/// 2. **Band** — the span sits in the code-free gap [`crate::data::CODE_RANGES`]
+///    leaves between `increase_score` and the drawer's tail (half-open ranges, so
+///    `hi == SCORE_SHIFT_LO` and `lo == SCORE_DELTA_HI + 1` are *allowed* touching).
+/// 3. **Machine content** — the delta pair really parks the callers' `A`/`X`
+///    (increase parks `$19/$01` and adds it in decimal), the drawer really drains
+///    the shift pair to zero, and the latch really latches: a score of `0x0000`
+///    leaves `$5BE2 == 0`, a score of `0x0020` leaves `$5BE2 == 1`.
+#[test]
+fn the_score_scratch_span_is_the_five_cells_and_one_gap_the_routines_share() {
+    // Lens 1: literals and adjacency.
+    assert_eq!(crate::ram_map::SCORE_SHIFT_LO, 0x5be0, "shift pair head");
+    assert_eq!(
+        crate::ram_map::SCORE_SHIFT_HI,
+        0x5be1,
+        "shift pair is adjacent"
+    );
+    assert_eq!(
+        crate::ram_map::SCORE_SIGNIFICANT,
+        0x5be2,
+        "latch after the pair"
+    );
+    assert_eq!(
+        crate::ram_map::SCORE_DELTA_LO,
+        0x5be4,
+        "delta pair past the gap"
+    );
+    assert_eq!(
+        crate::ram_map::SCORE_DELTA_HI,
+        0x5be5,
+        "delta pair is adjacent"
+    );
+    assert_eq!(
+        crate::ram_map::SCORE_DELTA_LO,
+        crate::ram_map::SCORE_SHIFT_LO + 4,
+        "$5BE3 between the pairs is the byte the listing never mentions"
+    );
+    // Lens 2: no code range claims any byte of $5BE0..=$5BE5.
+    for &(lo, hi) in crate::data::CODE_RANGES {
+        assert!(
+            u32::from(hi) <= u32::from(crate::ram_map::SCORE_SHIFT_LO)
+                || u32::from(lo) > u32::from(crate::ram_map::SCORE_DELTA_HI),
+            "code range ${lo:04X}..${hi:04X} overlaps the score scratch span"
+        );
+    }
+    // Lens 3a: the delta pair parks A/X — run `increase_score` ($5BB8) with the
+    // machine's own entry and read the scratch back.
+    let mut m = SemanticMachine::new();
+    let score = Bcd16::new(0x00, 0x00);
+    let delta = Bcd16::new(0x19, 0x01);
+    arm(&mut m, 0x5bb8, score, delta);
+    run(&mut m);
+    assert_eq!(m.peek(crate::ram_map::SCORE_DELTA_LO), 0x19, "A parked");
+    assert_eq!(m.peek(crate::ram_map::SCORE_DELTA_HI), 0x01, "X parked");
+    assert_eq!(machine_score(&m), Bcd16::new(0x19, 0x01), "decimal add");
+    // Lens 3b: the drawer drains the shift pair and the latch separates
+    // "all zeros" from "first significant digit".
+    let mut m = SemanticMachine::new();
+    draw_first(&mut m, Bcd16::new(0x00, 0x00));
+    assert_eq!(
+        m.peek(crate::ram_map::SCORE_SHIFT_LO),
+        0x00,
+        "pair drained (lo)"
+    );
+    assert_eq!(
+        m.peek(crate::ram_map::SCORE_SHIFT_HI),
+        0x00,
+        "pair drained (hi)"
+    );
+    assert_eq!(
+        m.peek(crate::ram_map::SCORE_SIGNIFICANT),
+        0x00,
+        "zero score never latches"
+    );
+    draw_first(&mut m, Bcd16::new(0x20, 0x00));
+    assert_eq!(
+        m.peek(crate::ram_map::SCORE_SHIFT_LO),
+        0x00,
+        "pair drained again"
+    );
+    assert_eq!(
+        m.peek(crate::ram_map::SCORE_SIGNIFICANT),
+        0x01,
+        "a '2' is significant"
+    );
+}
