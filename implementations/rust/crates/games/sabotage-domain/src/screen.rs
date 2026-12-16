@@ -270,6 +270,10 @@ pub struct Screen {
     /// 【P170a】Where in the frame each of those readings fell. Same opt-in, same
     /// exclusion, and cleared by [`Screen::begin_frame`] along with the page window.
     shell_reads: ShellReadPositions,
+    /// 【P171a】Where in the frame each `$5460` gate call was answered. Its own window,
+    /// so a witness can never read the shell's positions as the gate's; same opt-in
+    /// ([`Screen::arm_gate_probe`]), same exclusion, cleared by [`Screen::begin_frame`].
+    gate_reads: GateReadPositions,
     /// 【P116a】Observability again: **who last wrote each page byte**, stamped by
     /// the two primitives that can change a byte ([`Screen::xor_draw`] for every
     /// `eor`/`sta` sprite leg, [`Screen::store_byte`] for the init passes' plain
@@ -450,6 +454,44 @@ pub fn gate_probe_fold(prev: u32, row: u8, col: u8, opened: bool, page_digest: u
         (page_digest >> 16) as u8,
         (page_digest >> 8) as u8,
         page_digest as u8,
+    ];
+    let mut hash = prev;
+    let mut index = 0;
+    while index < fields.len() {
+        hash ^= u32::from(fields[index]);
+        hash = hash.wrapping_mul(FNV_PRIME);
+        index += 1;
+    }
+    hash
+}
+
+/// One `$5460` gate call's **place in the frame** folded into a running value.
+///
+/// [`gate_probe_fold`] says the two sides asked the same questions of the same page in
+/// the same order; it cannot say **when in the frame** each question was asked, because
+/// every store here is an `eor` and `eor` commutes — a side that repainted the frame in
+/// a different order ends on the identical page (the lesson 【P167a】/【P168a】 learned
+/// for writes and 【P170a】 for the shell's readings, now on this gate). This fold mixes
+/// in how many page-byte changes this side had already taken when the gate answered, so
+/// equal position folds mean **each gate answered between the same two writes**.
+///
+/// `writes_before_read` is [`Screen::page_changes`]`().len()` for a [`Screen`], and the
+/// running count of the board's own in-frame page diff for the machine.
+///
+/// The tag byte is `'A'` — the next one after [`shell_probe_position_fold`]'s `'@'` — so
+/// a gate position stream can never look equal to the shell position stream, nor to the
+/// [`gate_probe_fold`] reading stream it pairs with. Like those, a pointer, not a
+/// checksum.
+#[must_use]
+pub fn gate_probe_position_fold(prev: u32, row: u8, col: u8, writes_before_read: u32) -> u32 {
+    let fields = [
+        b'A',
+        row,
+        col,
+        (writes_before_read >> 24) as u8,
+        (writes_before_read >> 16) as u8,
+        (writes_before_read >> 8) as u8,
+        writes_before_read as u8,
     ];
     let mut hash = prev;
     let mut index = 0;
@@ -793,6 +835,15 @@ pub struct GateProbe {
     pub opened: u32,
     /// The order-sensitive fold over every call, per [`gate_probe_fold`].
     pub fold: u32,
+    /// 【P171a】The order-sensitive fold over every call's **position in this frame's
+    /// write stream**, per [`gate_probe_position_fold`].
+    ///
+    /// The count it folds is the frame's own page-change count, so this says nothing
+    /// unless the page-change log is armed too ([`Screen::arm_page_change_log`]) —
+    /// unarmed that count stays zero and this fold is a constant. It is folded from
+    /// inside [`Screen::shrapnel_gate`], which is the only place the gate's answer and
+    /// the page's state between writes are both in hand.
+    pub position_fold: u32,
 }
 
 impl GateProbe {
@@ -803,6 +854,7 @@ impl GateProbe {
         calls: 0,
         opened: 0,
         fold: 0,
+        position_fold: 0,
     };
 }
 
@@ -1400,11 +1452,13 @@ impl SpriteContacts {
     }
 }
 
-/// How many `$5F70` readings one frame's [`ShellReadPositions`] holds. A frame's shell
-/// segment asks once per step of every live record, which the rides measured at well
-/// under a hundred readings; the rest is headroom, and anything past it counts into
-/// [`ShellReadPositions::overflow`] instead of being dropped silently.
-pub const SHELL_READ_LOG_CAPACITY: usize = 192;
+/// How many readings one frame's [`ReadPositions`] window holds — the same window type
+/// carries the shell's `$5F70` stream and the `$5460` gate's stream. The shell segment
+/// asks once per step of every live record, which the rides measured at well under a
+/// hundred readings; the gate is asked at most once per slot scan, so its headroom is
+/// much larger. Either way anything past the capacity counts into
+/// [`ReadPositions::overflow`] instead of being dropped silently.
+pub const READ_LOG_CAPACITY: usize = 192;
 
 /// Where in one frame's write stream each `$5F70` reading fell — the reading-level
 /// companion to [`Screen::page_changes`], and the reason a fold is not enough.
@@ -1415,19 +1469,25 @@ pub const SHELL_READ_LOG_CAPACITY: usize = 192;
 /// can name the first one whose place in the frame differs.
 ///
 /// Cleared by [`Screen::begin_frame`] like the page-change window, and written only
-/// while the probe is armed ([`Screen::arm_shell_probe`]), so an ordinary frame pays
-/// nothing for it.
+/// while the matching probe is armed ([`Screen::arm_shell_probe`] for the shell's
+/// [`Screen::shell_read_positions`], [`Screen::arm_gate_probe`] for the gate's
+/// [`Screen::gate_read_positions`]), so an ordinary frame pays nothing for it.
+///
+/// 【P171a】the gate reuses this window rather than getting a twin: both streams are
+/// "how many page changes had this side taken when the reading was taken", and a second
+/// near-identical type would only double the chance of reading one and resetting the
+/// other. The two streams are kept in two separate windows, so they never mix.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ShellReadPositions {
-    positions: [u32; SHELL_READ_LOG_CAPACITY],
+pub struct ReadPositions {
+    positions: [u32; READ_LOG_CAPACITY],
     len: usize,
     overflow: u32,
 }
 
-impl ShellReadPositions {
+impl ReadPositions {
     /// An empty window; a `const` so [`Screen::new`] can stay a `const fn`.
     pub const EMPTY: Self = Self {
-        positions: [0; SHELL_READ_LOG_CAPACITY],
+        positions: [0; READ_LOG_CAPACITY],
         len: 0,
         overflow: 0,
     };
@@ -1439,7 +1499,7 @@ impl ShellReadPositions {
         &self.positions[..self.len]
     }
 
-    /// Readings past [`SHELL_READ_LOG_CAPACITY`] this frame: the window stopped
+    /// Readings past [`READ_LOG_CAPACITY`] this frame: the window stopped
     /// recording, the stream did not stop.
     #[must_use]
     pub fn overflow(&self) -> u32 {
@@ -1447,7 +1507,7 @@ impl ShellReadPositions {
     }
 
     fn push(&mut self, position: u32) {
-        if self.len < SHELL_READ_LOG_CAPACITY {
+        if self.len < READ_LOG_CAPACITY {
             self.positions[self.len] = position;
             self.len += 1;
         } else {
@@ -1455,6 +1515,12 @@ impl ShellReadPositions {
         }
     }
 }
+
+/// Where in the frame each `$5F70` shell reading fell — [`ReadPositions`] under the
+/// name this stream has had since 【P170a】.
+pub type ShellReadPositions = ReadPositions;
+/// Where in the frame each `$5460` gate call fell (【P171a】).
+pub type GateReadPositions = ReadPositions;
 
 /// What one [`Screen`] was asked at the shell probe's `$5F70` gates, and what it
 /// answered.
@@ -1518,6 +1584,7 @@ impl Screen {
             para_gate_probe: ParaGateProbe::EMPTY,
             shell_probe: ShellProbe::EMPTY,
             shell_reads: ShellReadPositions::EMPTY,
+            gate_reads: GateReadPositions::EMPTY,
             last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
             painter: PageWriter::Untagged,
             page_changes: Vec::new(),
@@ -1540,6 +1607,7 @@ impl Screen {
             para_gate_probe: ParaGateProbe::EMPTY,
             shell_probe: ShellProbe::EMPTY,
             shell_reads: ShellReadPositions::EMPTY,
+            gate_reads: GateReadPositions::EMPTY,
             // An adopted page arrives with no history: the Screen did not paint
             // these bytes, so it must not claim it knows who did.
             last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
@@ -1563,6 +1631,7 @@ impl Screen {
         self.painter = PageWriter::Untagged;
         self.page_changes.clear();
         self.shell_reads = ShellReadPositions::EMPTY;
+        self.gate_reads = GateReadPositions::EMPTY;
     }
 
     /// 【P167a】Start recording **this frame's** page changes
@@ -1744,19 +1813,38 @@ impl Screen {
         self.gate_probe.armed = true;
     }
 
-    /// Zero the counters and the fold, staying armed — the per-ride reset, so a
+    /// Stop folding the gate stream. 【P170a】's cost lesson, applied here: a probe that
+    /// stays armed folds a page digest into **every** later frame, so a witness that
+    /// only needs one frame disarms it again when that frame has been ticked.
+    pub fn disarm_gate_probe(&mut self) {
+        self.gate_probe.armed = false;
+    }
+
+    /// Zero the counters and both folds, staying armed — the per-ride reset, so a
     /// witness can compare a ride's fold against a machine-side fold accumulated
     /// over the same span.
+    ///
+    /// ★Every field of [`GateProbe`] is zeroed here on purpose: 【P170a】 added
+    /// [`ShellProbe::position_fold`] and missed it in this same kind of reset, which
+    /// manufactured twenty frames of divergence that looked like a finding.
     pub fn reset_gate_probe(&mut self) {
         self.gate_probe.calls = 0;
         self.gate_probe.opened = 0;
         self.gate_probe.fold = 0;
+        self.gate_probe.position_fold = 0;
     }
 
     /// What has been folded so far. See [`GateProbe`].
     #[must_use]
     pub fn gate_probe(&self) -> GateProbe {
         self.gate_probe
+    }
+
+    /// This frame's `$5460` gate positions ([`ReadPositions`]) — empty until
+    /// [`Screen::arm_gate_probe`], and cleared every frame by [`Screen::begin_frame`].
+    #[must_use]
+    pub fn gate_read_positions(&self) -> GateReadPositions {
+        self.gate_reads
     }
 
     /// The recorder's one write, from inside [`Screen::shrapnel_gate`] — the
@@ -1770,6 +1858,13 @@ impl Screen {
         self.gate_probe.opened += u32::from(opened);
         self.gate_probe.fold =
             gate_probe_fold(self.gate_probe.fold, row, col, opened, self.page_digest());
+        // The gate is read-only, so the page it is answering from is the page it will
+        // answer from: this frame's change count is already final for this call, and
+        // the number below is the call's place in the frame's write stream.
+        let changes_taken = self.page_changes.len() as u32;
+        self.gate_probe.position_fold =
+            gate_probe_position_fold(self.gate_probe.position_fold, row, col, changes_taken);
+        self.gate_reads.push(changes_taken);
     }
 
     /// Start folding this page's `$4C8E` para-gate stream. Changes no byte and no
@@ -4172,6 +4267,177 @@ mod tests {
             again.gate_probe().fold,
             once,
             "the same call twice must move the fold, or a ride could lose calls unseen"
+        );
+    }
+
+    /// 【P171a】The gate's **position** recorder, pinned without a machine: each call
+    /// carries how many page changes this frame had already taken.
+    ///
+    /// [`gate_probe_fold`] cannot make that claim. Every shrapnel store is an `eor`, XOR
+    /// commutes, and the gate reads up to ten bytes at once — so a side that repainted
+    /// the frame in another order ends on the identical page and every call folds the
+    /// same digest. Position is what a once-per-frame feed loses, and it is what the
+    /// `$5460` gate's own 【P80a】 witness could not see.
+    #[test]
+    fn the_gate_probe_records_how_many_page_changes_preceded_each_call() {
+        let mut bits = [0u8; 10];
+        bits[0] = 0x0f;
+        let (row, col) = (30u8, 3u8);
+        let addr = hires_line(row) + u16::from(col);
+
+        // Unarmed, a gate call is a read and nothing else — silence, not evidence.
+        let mut quiet = Screen::new();
+        assert!(!quiet.shrapnel_gate(row, col, &bits));
+        assert_eq!(quiet.gate_probe(), GateProbe::EMPTY);
+        assert!(quiet.gate_read_positions().positions().is_empty());
+
+        let mut watched = Screen::new();
+        watched.arm_gate_probe();
+        watched.arm_page_change_log();
+        // Nothing painted yet: the first call sits at position zero, and answers shut.
+        assert!(!watched.shrapnel_gate(row, col, &bits));
+        let first = watched.gate_probe();
+        assert_eq!(
+            first.position_fold,
+            gate_probe_position_fold(0, row, col, 0),
+            "a call before any page change counts none"
+        );
+
+        // Light a byte inside the gate's own window: the answer flips **and** the
+        // position moves, because the paint is a page change this frame already took.
+        watched.xor_draw(addr, &[0x0f]);
+        assert_eq!(
+            watched.page_changes().len(),
+            1,
+            "the paint is one page change"
+        );
+        assert!(watched.shrapnel_gate(row, col, &bits));
+        let second = watched.gate_probe();
+        assert_eq!(
+            second.position_fold,
+            gate_probe_position_fold(first.position_fold, row, col, 1),
+            "the second call must count the paint that came between them"
+        );
+        assert_ne!(
+            second.position_fold, first.position_fold,
+            "a paint between two calls cannot leave the position stream where it was"
+        );
+
+        // A paint the gate cannot even see still moves its position: the position is a
+        // place in the frame's write stream, not a property of this window.
+        watched.xor_draw(hires_line(60) + 20, &[0x0f]);
+        assert!(watched.shrapnel_gate(row, col, &bits), "still open");
+        let third = watched.gate_probe();
+        assert_eq!(
+            third.position_fold,
+            gate_probe_position_fold(second.position_fold, row, col, 2),
+            "a byte elsewhere in the frame still happened before this call"
+        );
+        // A frame boundary restarts the count — and the window with it.
+        watched.begin_frame();
+        assert!(
+            watched.page_changes().is_empty(),
+            "the page window opened fresh"
+        );
+        assert!(
+            watched.gate_read_positions().positions().is_empty(),
+            "and the position window with it"
+        );
+        assert!(watched.shrapnel_gate(row, col, &bits));
+        let next_frame = watched.gate_probe();
+        assert_eq!(
+            next_frame.position_fold,
+            gate_probe_position_fold(third.position_fold, row, col, 0),
+            "the next frame's first call counts from zero again, while the fold keeps              running: the fold is per ride, the position is per frame"
+        );
+
+        // The same positions read back as a window, in call order.
+        let mut windowed = Screen::new();
+        windowed.arm_gate_probe();
+        windowed.arm_page_change_log();
+        assert!(!windowed.shrapnel_gate(row, col, &bits));
+        windowed.xor_draw(addr, &[0x0f]);
+        assert!(windowed.shrapnel_gate(row, col, &bits));
+        windowed.xor_draw(hires_line(60) + 20, &[0x0f]);
+        assert!(windowed.shrapnel_gate(row, col, &bits));
+        let first_frame = windowed.gate_read_positions();
+        assert_eq!(
+            first_frame.positions(),
+            &[0, 1, 2],
+            "the window holds this frame's calls in order, each counted against the              frame's own writes"
+        );
+        assert_eq!(first_frame.overflow(), 0);
+        windowed.begin_frame();
+        assert!(windowed.shrapnel_gate(row, col, &bits));
+        assert_eq!(
+            windowed.gate_read_positions().positions(),
+            &[0],
+            "the boundary restarts the window: a position is a place **in the frame**"
+        );
+
+        // The two position streams never mix: arming the shell probe as well leaves the
+        // gate's window alone, which is why they are two windows of one type.
+        let pixel_row = 12u8;
+        let pixel_addr = Screen::pixel_addr(pixel_row, 77);
+        windowed.arm_shell_probe();
+        windowed.shell_probe_pixel(pixel_row, 77);
+        windowed.xor_draw(pixel_addr, &[x_pixel_mask(77)]);
+        windowed.shell_probe_pixel(pixel_row, 77);
+        assert_eq!(
+            windowed.gate_read_positions().positions(),
+            &[0],
+            "the shell's readings may not enter the gate's window"
+        );
+        assert_eq!(
+            windowed.shell_read_positions().positions(),
+            &[0, 1],
+            "the shell counts the same frame's writes into its own window: the gate call it              shares the frame with sits in a different window, counted from the same writes"
+        );
+
+        // Disarming stops the stream, which is what makes a per-frame witness cheap.
+        let mut armed_then_stopped = windowed;
+        armed_then_stopped.arm_gate_probe();
+        armed_then_stopped.begin_frame();
+        armed_then_stopped.disarm_gate_probe();
+        assert!(armed_then_stopped.shrapnel_gate(row, col, &bits));
+        assert!(
+            !armed_then_stopped.gate_probe().armed,
+            "disarming says so out loud"
+        );
+        assert_eq!(
+            armed_then_stopped.gate_read_positions().positions(),
+            &[] as &[u32],
+            "a disarmed gate folds nothing and records nothing"
+        );
+    }
+
+    /// 【P171a】The coupling the position fold depends on, pinned so it cannot rot
+    /// silently: with the gate probe armed but the **page-change log** unarmed, every
+    /// call reports position zero. The fold is then a constant, and the doc on
+    /// [`GateProbe::position_fold`] says exactly that — this test is the difference
+    /// between a documented limit and a silent lie.
+    #[test]
+    fn a_gate_position_fold_without_the_page_change_log_says_nothing() {
+        let mut bits = [0u8; 10];
+        bits[0] = 0x0f;
+        let (row, col) = (30u8, 3u8);
+        let mut watched = Screen::new();
+        watched.arm_gate_probe();
+        assert!(!watched.shrapnel_gate(row, col, &bits));
+        watched.xor_draw(hires_line(row) + u16::from(col), &[0x0f]);
+        assert!(watched.shrapnel_gate(row, col, &bits));
+        let probe = watched.gate_probe();
+        assert_eq!(probe.calls, 2, "the gate was still called twice");
+        assert!(watched.page_changes().is_empty(), "and still unlogged");
+        assert_eq!(
+            probe.position_fold,
+            gate_probe_position_fold(gate_probe_position_fold(0, row, col, 0), row, col, 0),
+            "every position read zero, which is why a witness arms both or reads nothing"
+        );
+        assert_eq!(
+            watched.gate_read_positions().positions(),
+            &[0, 0],
+            "the window fills with zeroes for the same reason"
         );
     }
 }

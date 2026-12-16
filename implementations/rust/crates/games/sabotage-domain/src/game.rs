@@ -586,6 +586,34 @@ impl Game {
         self.page.shell_read_positions()
     }
 
+    /// Ask the page to fold the `$5460` shrapnel gate's calls ([`Screen::gate_probe`])
+    /// for the frames that follow. Folding writes no page byte and no state field, so
+    /// the session stays byte-identical with the machine either way; it costs one page
+    /// digest per gate call.
+    pub fn arm_gate_probe(&mut self) {
+        self.page.arm_gate_probe();
+    }
+
+    /// Stop folding the gate's calls; see [`Screen::disarm_gate_probe`]. 【P170a】's cost
+    /// lesson: a ride that traces a few frames disarms between them.
+    pub fn disarm_gate_probe(&mut self) {
+        self.page.disarm_gate_probe();
+    }
+
+    /// Zero the gate's stream while leaving it armed, so a witness can read one frame's
+    /// fold at a time. Not cleared by [`Screen::begin_frame`] — unlike
+    /// [`Game::gate_read_positions`], which is.
+    pub fn reset_gate_probe(&mut self) {
+        self.page.reset_gate_probe();
+    }
+
+    /// This frame's `$5460` gate positions, as the page saw them
+    /// ([`Screen::gate_read_positions`]).
+    #[must_use]
+    pub fn gate_read_positions(&self) -> crate::GateReadPositions {
+        self.page.gate_read_positions()
+    }
+
     /// Ask the page to record the bomb drawer's merge passes
     /// ([`Screen::bomb_draw_log`]) for the frames that follow. Recording writes
     /// no page byte and no state field, so a session stays byte-identical with

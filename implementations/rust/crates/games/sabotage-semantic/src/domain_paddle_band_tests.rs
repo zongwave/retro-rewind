@@ -9133,8 +9133,30 @@ struct P169FrameVerdict {
     /// position, the domain's)`, once both sides counted the same number of readings.
     first_read_gap: Option<(usize, u32, u32)>,
     /// 【P170a】Readings the domain's per-frame window had no room for
-    /// (`sabotage_domain::SHELL_READ_LOG_CAPACITY`): the stream continued past it.
+    /// (`sabotage_domain::READ_LOG_CAPACITY`): the stream continued past it.
     domain_read_overflow: u32,
+    /// 【P171a】How many times the board ran `jsr $534D` in this frame — every fragment
+    /// slot the `$52EE` scan reached, whether or not anyone read the answer.
+    gate_calls: usize,
+    /// Of those, the calls whose slot is live enough for the answer to be read (`$86`
+    /// ≥ 3 — the machine tests that floor right **after** the gate, and
+    /// `crate::updates` short-circuits on it **before** asking, so this is the subset
+    /// the domain can be asked about at all).
+    gate_live_calls: usize,
+    /// Of the live calls, how many were answered **after this frame's last page
+    /// change** — the ones a once-per-frame feed cannot get wrong.
+    gate_live_after_the_last_write: usize,
+    /// The board's fold over the live calls' places in this frame's write stream.
+    machine_gate_fold: u32,
+    /// Gate calls the domain's own `$5460` entry folded for this frame.
+    domain_gate_calls: u32,
+    /// The domain's fold of the same position stream, taken inside its own gate.
+    domain_gate_fold: u32,
+    /// 【P171a】The first live call whose **place** differs: `(which call, the board's
+    /// position, the domain's)`, once both sides counted the same number of calls.
+    first_gate_gap: Option<(usize, u32, u32)>,
+    /// 【P171a】Live calls the domain's per-frame window had no room for.
+    domain_gate_overflow: u32,
 }
 
 impl P169FrameVerdict {
@@ -9165,6 +9187,23 @@ impl P169FrameVerdict {
         self.probe_reads - self.reads_after_the_last_write
     }
 
+    /// 【P171a】True when both sides counted the same **live** gate calls and answered
+    /// every one of them between the same two page changes of the frame.
+    ///
+    /// Trivial for a frame whose shrapnel segment asked nothing, so the witnesses that
+    /// use it also require a call count.
+    fn gates_in_place(&self) -> bool {
+        self.gate_live_calls == self.domain_gate_calls as usize
+            && self.machine_gate_fold == self.domain_gate_fold
+            && self.first_gate_gap.is_none()
+    }
+
+    /// How many of this frame's live gate calls were answered while the page was still
+    /// being painted.
+    fn gates_inside_the_writes(&self) -> usize {
+        self.gate_live_calls - self.gate_live_after_the_last_write
+    }
+
     /// The probe's table row.
     fn describe(&self) -> String {
         let tail = match &self.first_divergence {
@@ -9189,6 +9228,15 @@ impl P169FrameVerdict {
             if self.reads_in_place() { "同" } else { "异" },
         ) + &self.first_read_gap.map_or(String::new(), |(i, b, d)| {
             format!("  首异@{i}: 板上 {b} / 域 {d}")
+        }) + &format!(
+            "  闸 {}/{}(跳 {})  画中有闸 {:>3}  闸位 {}",
+            self.domain_gate_calls,
+            self.gate_live_calls,
+            self.gate_calls - self.gate_live_calls,
+            self.gates_inside_the_writes(),
+            if self.gates_in_place() { "同" } else { "异" },
+        ) + &self.first_gate_gap.map_or(String::new(), |(i, b, d)| {
+            format!("  闸首异@{i}: 板上 {b} / 域 {d}")
         })
     }
 }
@@ -9224,6 +9272,40 @@ fn p169_machine_read_fold(reads: &[(u32, u16)]) -> u32 {
     let mut fold = 0u32;
     for &(writes_before_read, addr) in reads {
         fold = sabotage_domain::shell_probe_position_fold(fold, addr, writes_before_read);
+    }
+    fold
+}
+
+/// `$534A JSR $5460` inside `update_shrapnel` — the gate call whose answer the domain's
+/// [`sabotage_domain::Screen::shrapnel_gate`] reproduces. The gate only reads, so the
+/// moment this call is taken **is** the moment of every reading it makes: nothing between
+/// the `jsr` and the `rts` can store.
+///
+/// ★Not `$534D`, which is its **return address** (`$534D BCS $5362`) and the address the
+/// 【P80a】 harness names for the same boundary: by the time that instruction is reached,
+/// `TestShrapnelColl` has already had `X` for its own scanning, so sampling there asks the
+/// right question about the wrong row. This batch found that out the hard way — the first
+/// version captured at `$534D` and every frame reported a row of 10 against the domain's
+/// varying rows, while the columns and the positions matched exactly.
+const SHRAPNEL_GATE_CALL_PC: u16 = 0x534A;
+/// `$85`: the fragment slot the segment is holding when it reaches that call.
+const SHRAPNEL_SLOT_ZP: usize = 0x0085;
+/// `$5896`: the fourteen fragment status bytes, indexed by that slot.
+const SHRAPNEL_STATUS_TABLE: u16 = 0x5896;
+/// The status floor under which the answer is thrown away: `$5354 CMP #$03`. The machine
+/// tests it **after** the gate, `crate::updates` **before** asking it, so the two sides
+/// ask different numbers of questions and only this subset is comparable.
+const SHRAPNEL_LIVE_STATUS_FLOOR: u8 = 3;
+
+/// The board's fold of 【P171a】's gate-position stream: `(place in the frame, row,
+/// column, whether anyone reads the answer)`, in the order the calls ran. Dead slots are
+/// folded out because the domain never asks them — see [`SHRAPNEL_LIVE_STATUS_FLOOR`].
+fn p171_machine_gate_fold(calls: &[(u32, u8, u8, bool)]) -> u32 {
+    let mut fold = 0u32;
+    for &(writes_before_read, row, col, live) in calls {
+        if live {
+            fold = sabotage_domain::gate_probe_position_fold(fold, row, col, writes_before_read);
+        }
     }
     fold
 }
@@ -9287,6 +9369,9 @@ fn p169_ride_tracing_frames(
         // 【P170a】This frame's shell-probe readings as `(page changes taken before the
         // reading, page address read)`, in the order the board took them.
         let mut probe_reads: Vec<(u32, u16)> = Vec::new();
+        // 【P171a】This frame's `$5460` gate calls as `(page changes taken before the
+        // call, row, column, live)`, in the order the board made them.
+        let mut gate_calls: Vec<(u32, u8, u8, bool)> = Vec::new();
         let pc = if trace {
             previous.copy_from_slice(&m.ram()[page_window.clone()]);
             let mut steps = 0u64;
@@ -9313,6 +9398,21 @@ fn p169_ride_tracing_frames(
                         }
                     }
                     previous.copy_from_slice(now);
+                }
+                if step_pc == SHRAPNEL_GATE_CALL_PC {
+                    // `X` is the window's row and `Y` its column — the same two the
+                    // domain hands `shrapnel_gate` — and the `jsr` itself modified
+                    // neither, so they still describe the window being asked about.
+                    let ram = m.ram();
+                    let slot = ram[SHRAPNEL_SLOT_ZP];
+                    let status =
+                        ram[usize::from(SHRAPNEL_STATUS_TABLE.wrapping_add(u16::from(slot)))];
+                    gate_calls.push((
+                        machine.len() as u32,
+                        m.cpu.x,
+                        m.cpu.y,
+                        status >= SHRAPNEL_LIVE_STATUS_FLOOR,
+                    ));
                 }
                 if step_pc == SHELL_PROBE_AND_PC {
                     // The reading is over: `Y` and `$76:$77` still hold what the `AND`
@@ -9366,6 +9466,10 @@ fn p169_ride_tracing_frames(
                 // untraced frames free of a digest per reading.
                 game.arm_shell_probe();
                 game.reset_shell_probe();
+                // 【P171a】the gate's position stream rides the same traced frames: the
+                // page-change window is what both position streams count against.
+                game.arm_gate_probe();
+                game.reset_gate_probe();
             }
             game.tick(input);
         }
@@ -9391,6 +9495,23 @@ fn p169_ride_tracing_frames(
                 .filter(|&&(seen, _)| seen == writes)
                 .count();
             let board_positions: Vec<u32> = probe_reads.iter().map(|&(seen, _)| seen).collect();
+            let gate = game.page().gate_probe();
+            let gate_window = game.gate_read_positions();
+            let gate_live_positions: Vec<u32> = gate_calls
+                .iter()
+                .filter(|call| call.3)
+                .map(|call| call.0)
+                .collect();
+            let first_gate_gap = if gate_live_positions.len() == gate_window.positions().len() {
+                gate_live_positions
+                    .iter()
+                    .zip(gate_window.positions())
+                    .enumerate()
+                    .find(|(_, (&board, &here))| board != here)
+                    .map(|(index, (&board, &here))| (index, board, here))
+            } else {
+                None
+            };
             let first_read_gap = if board_positions.len() == reads.positions().len() {
                 board_positions
                     .iter()
@@ -9409,6 +9530,17 @@ fn p169_ride_tracing_frames(
                 domain_probe_calls: probe.calls,
                 first_read_gap,
                 domain_read_overflow: reads.overflow(),
+                gate_calls: gate_calls.len(),
+                gate_live_calls: gate_live_positions.len(),
+                gate_live_after_the_last_write: gate_calls
+                    .iter()
+                    .filter(|&&(seen, _, _, live)| live && seen == writes)
+                    .count(),
+                machine_gate_fold: p171_machine_gate_fold(&gate_calls),
+                domain_gate_calls: gate.calls,
+                domain_gate_fold: gate.position_fold,
+                first_gate_gap,
+                domain_gate_overflow: gate_window.overflow(),
                 frame,
                 machine: hit.machine,
                 domain: hit.domain,
@@ -9422,6 +9554,7 @@ fn p169_ride_tracing_frames(
             // re-reads the same page from the top of its own frame, so the sampled frames
             // never miss a reading.
             game.disarm_shell_probe();
+            game.disarm_gate_probe();
         }
         let census = board.shells.iter().filter(|s| s.active != 0).count();
         view = TriggerView {
@@ -9582,6 +9715,84 @@ fn sampled_frames_place_their_page_reads_between_the_same_page_writes() {
         assert!(
             verdict.reads_in_place(),
             "frame {}: a page reading was answered from a page the board had not painted              that far yet, or had painted further: {}",
+            verdict.frame,
+            verdict.describe()
+        );
+    }
+}
+
+/// 【P171a】The gate axis of the same sweep: each frame's `$5460` gate calls are answered
+/// **between the same page writes on both sides**.
+///
+/// 【P80a】settled *which page* this gate reads, by digesting the machine's RAM at the call
+/// and comparing that stream against the stream the domain folded inside
+/// [`sabotage_domain::Screen::shrapnel_gate`]. Equal folds there mean equal pages under
+/// equal questions in equal order — and, as 【P170a】 showed for the shell, they still
+/// cannot say **where in the frame** each question was asked, because every shrapnel store
+/// is an `eor`, `eor` commutes, and the gate reads ten bytes at once: a side that
+/// repainted the frame in another order ends on the identical page and every call digests
+/// the same value.
+///
+/// This closes that gap for this gate: for every sampled frame of one life, both sides
+/// counted the same live calls, and each call had the same number of page changes behind
+/// it. The two sides' *question counts* differ by design and that is part of what is
+/// pinned: the machine asks all fourteen slots because `$5354 CMP #$03` throws the answer
+/// away afterwards, while `crate::updates` short-circuits on that same floor before
+/// asking — so only the live subset is comparable, and it is compared in full.
+#[test]
+fn sampled_frames_place_their_gate_calls_between_the_same_page_writes() {
+    /// One frame in this many gets the unfused trace and the gate timeline.
+    const TRACE_EVERY: u32 = 250;
+    /// 【P154a】V4 / 【P164a】seed 0: the same life 【P169a】swept.
+    const DEATH_FRAME: u32 = 5_282;
+    /// The `$52EE` scan's slot count: every traced frame reached all of them, live or not.
+    const SHRAPNEL_SCAN_SLOTS: usize = 14;
+    /// Live gate calls across the sampled frames: 【P171a】 measured 67 over these 21
+    /// frames; a sample much smaller means the comparison stopped covering the gate.
+    const LIVE_GATE_FLOOR: usize = 60;
+    let (death, verdicts) = p169_ride_tracing_frames(
+        0,
+        TRACE_EVERY,
+        20_000,
+        p156_bombs_first_hand,
+        p156_dense_trigger,
+    );
+    assert_eq!(death, DEATH_FRAME, "the gate sweep must ride the same life");
+    let asked: usize = verdicts.iter().map(|v| v.gate_calls).sum();
+    let live: usize = verdicts.iter().map(|v| v.gate_live_calls).sum();
+    let inside: usize = verdicts.iter().map(|v| v.gates_inside_the_writes()).sum();
+    println!(
+        "闸位扫命：追踪 {} 帧｜闸 {} 次｜其中活 {} 次（答完就丢 {} 次）｜画中闸 {} 次",
+        verdicts.len(),
+        asked,
+        live,
+        asked - live,
+        inside
+    );
+    assert_eq!(
+        asked,
+        verdicts.len() * SHRAPNEL_SCAN_SLOTS,
+        "every traced frame ran the whole fourteen-slot scan — the gate is asked per slot,          not per live fragment, which is why the two sides' question counts differ"
+    );
+    assert!(
+        live >= LIVE_GATE_FLOOR,
+        "anti-vacuity floor: 【P171a】 counted {LIVE_GATE_FLOOR} live gate calls in this          sample, got {live}"
+    );
+    assert_eq!(
+        inside,
+        live,
+        "every live gate call was answered before the frame's last page change; a call          after the last write is one a once-per-frame feed could not get wrong"
+    );
+    for verdict in &verdicts {
+        assert_eq!(
+            verdict.domain_gate_overflow,
+            0,
+            "frame {}: the domain's per-frame gate window overflowed, so its stream is              truncated and the comparison below is partial",
+            verdict.frame
+        );
+        assert!(
+            verdict.gates_in_place(),
+            "frame {}: a gate was answered from a page the board had not painted that far              yet, or had painted further: {}",
             verdict.frame,
             verdict.describe()
         );
