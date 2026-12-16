@@ -29,10 +29,33 @@
 //! **exactly fourteen pairs per body frame**, always low byte then high byte, and with no
 //! dependence on whether any fragment is alive to be moved. A quiet life ridden to its own
 //! death takes 720 frames; the 719 that stop inside `MAIN` are the ones compared here, since
-//! the 720th leaves `MAIN` in the middle of its own tail. The remaining **225 stores in 72
-//! frames** belong to four sites whose page is not in the caller's hands (`$44D8`, `$4552`,
-//! `$5169`/`$5171`, `$61A9`/`$61AE`), so the domain places no arrival for them and this module
-//! counts them rather than pretending the window is complete.
+//! the 720th leaves `MAIN` in the middle of its own tail. The other **225 stores in 72
+//! frames** belong to four sites: the drop selection's rotate `$44D8` and gate `$4552`, the
+//! flier-creation step `$61A9`/`$61AE`, and the burst's `+$7B` step `$5169`/`$5171`.
+//!
+//! # Two currencies, separated by 【P197a】
+//!
+//! The census above counts **bus stores**; the window places **draws**, and the two differ at
+//! exactly one of the eight sites. `$61AE` is `INC $42E5`, and the machine models the NMOS
+//! read-modify-write faithfully - it writes the old byte back before the incremented one - so
+//! the census sees two stores where the routine drew once. Every other site is an `STA`. The
+//! 225 are therefore **215 draws plus 10 write-backs**, and in draw currency the four sites
+//! are 96 rotates, 23 gates, 50 create-low, 10 create-high and 36 burst draws.
+//! [`CensusBus::logical_draws`] performs that fold, and the placement witnesses below speak
+//! only that currency; the census test keeps the raw one, because that is what a bus census
+//! is. 【P197a】's first run confused the two and read three stores in a frame whose routine
+//! drew twice.
+//!
+//! Four of the eight sites had to be counted rather than placed in 【P195a】, because the page
+//! is not in the caller's hands. 【P197a】 moved three of them onto the axis inside the domain -
+//! the rotate as [`sabotage_domain::RngWriter::FlierDropRotate`], the gate as
+//! [`sabotage_domain::RngWriter::ParaDropGate`], the creation step as
+//! [`sabotage_domain::RngWriter::FlierCreateStep`] - each logged by the routine that makes the
+//! store and dated by the caller that holds the page; [`crate::domain_rng_arrival_tests`]
+//! matches them store for store, in order, including how they interleave with the shrapnel
+//! steps. What is left is the burst's `$5169`/`$5171` pair: `add_shrapnel` is a pure function
+//! called from six places, most of which hold no page, so its 36 draws in the life's last
+//! frame stay a named gap rather than a guessed position.
 //!
 //! # The currency: gross stores, not changed bytes
 //!
@@ -48,9 +71,9 @@
 //! below. [`sabotage_domain::RngArrival::position`] keeps the changed-byte currency and is
 //! only checked never to outrun the gross count it sits inside.
 //!
-//! What this does **not** prove: the **in-frame** order of the four unplaced sites - their
-//! value is still closed only at the boundary, and the window deliberately carries no record
-//! for them. Nor does anything here order the domain's stores against the machine's cycle by
+//! What this does **not** prove: the **in-frame** position of the burst pair, whose value is
+//! still closed only at the frame boundary and for which the window deliberately carries no
+//! record. Nor does anything here order the domain's stores against the machine's cycle by
 //! cycle: the currency is per-frame counts and per-draw order, not cycles.
 use crate::domain_export;
 use crate::domain_tick_frame_tests::boot_quiet_game;
@@ -74,9 +97,17 @@ const SHRAPNEL_RNG_LO_SITE: u16 = 0x5324;
 /// `$532C`: the high byte of the same step.
 const SHRAPNEL_RNG_HI_SITE: u16 = 0x532C;
 
+/// `$61AE`: `INC $42E5` - the one RNG site of the eight that is a read-modify-write
+/// rather than an `STA`. The machine models the NMOS bus faithfully: an `INC absolute`
+/// reads, **writes the old byte back**, then writes the incremented one, so a raw bus
+/// census sees *two* stores per execution (【P197a】's first run counted three stores at
+/// the placed sites in a frame whose routine drew twice). A domain arrival is one per
+/// **draw**, so [`CensusBus::logical_draws`] keeps the write that lands the new value.
+const INC_RNG_HI_SITE: u16 = 0x61AE;
+
 /// One store into the RNG pair.
 #[derive(Clone, Copy, Debug)]
-struct Draw {
+pub(crate) struct Draw {
     /// The instruction that stored.
     pc: u16,
     /// `$42E4` or `$42E5`.
@@ -137,6 +168,29 @@ impl CensusBus {
     /// 【P196a】This frame's page stores grouped by the pc that made them.
     pub(crate) fn page_sites(&self) -> &BTreeMap<u16, u64> {
         &self.page_sites
+    }
+
+    /// 【P197a】This frame's RNG stores folded to **one entry per draw**: at
+    /// [`INC_RNG_HI_SITE`] the machine's read-modify-write writes the old byte back
+    /// before the incremented one, which the raw census counts as two stores while
+    /// the routine drew once. The entry kept is the write that lands the new value;
+    /// every other site is an `STA` and passes through untouched.
+    pub(crate) fn logical_draws(&self) -> Vec<Draw> {
+        let mut out: Vec<Draw> = Vec::with_capacity(self.draws.len());
+        for draw in self.draws.iter().copied() {
+            if draw.pc == INC_RNG_HI_SITE {
+                if let Some(last) = out.last() {
+                    if last.pc == draw.pc
+                        && last.addr == draw.addr
+                        && last.val.wrapping_add(1) == draw.val
+                    {
+                        out.pop();
+                    }
+                }
+            }
+            out.push(draw);
+        }
+        out
     }
 
     /// The frame's stores at the shrapnel step, folded into the words the machine
@@ -510,12 +564,23 @@ fn every_shrapnel_step_lands_on_the_domains_write_axis() {
             r.rng_word(),
             "frame {frames}: the RNG word drifted"
         );
-        // Named gap: stores the window does not place.
+        // 【P197a】the four sites this ride used to count instead of placing, plus the
+        // named gap: the burst's own step, which the window still does not place.
+        let placed_here = r
+            .bus
+            .logical_draws()
+            .iter()
+            .filter(|d| PLACED_SITES.contains(&d.pc))
+            .count();
         let other = r
             .bus
-            .draws
+            .logical_draws()
             .iter()
-            .filter(|d| d.pc != SHRAPNEL_RNG_LO_SITE && d.pc != SHRAPNEL_RNG_HI_SITE)
+            .filter(|d| {
+                d.pc != SHRAPNEL_RNG_LO_SITE
+                    && d.pc != SHRAPNEL_RNG_HI_SITE
+                    && !PLACED_SITES.contains(&d.pc)
+            })
             .count();
         if other > 0 {
             unplaced_frames += 1;
@@ -523,10 +588,12 @@ fn every_shrapnel_step_lands_on_the_domains_write_axis() {
         }
         assert_eq!(
             arrivals.arrivals().len(),
+            domain.len() + placed_here,
+            "frame {frames}: the window carried {} arrivals beyond the {} shrapnel steps \
+             and {} drop/create stores it accounts for",
+            arrivals.arrivals().len(),
             domain.len(),
-            "frame {frames}: the window carried {} arrivals that are not shrapnel steps, \
-             which this ride has no law for",
-            arrivals.arrivals().len() - domain.len()
+            placed_here
         );
         frames += 1;
         assert!(frames < 4_000, "the quiet player never died");
@@ -540,8 +607,9 @@ fn every_shrapnel_step_lands_on_the_domains_write_axis() {
     );
     assert_eq!(
         (unplaced_frames, unplaced_stores),
-        (72, 225),
-        "the unplaced RNG sites moved: {} frames carrying {} stores, pinned 72/225",
+        (1, 36),
+        "the unplaced RNG sites moved: {} frames carrying {} draws, pinned 1/36 by 【P197a】 \
+         once the drop and create sites were placed",
         unplaced_frames,
         unplaced_stores
     );
@@ -551,3 +619,214 @@ fn every_shrapnel_step_lands_on_the_domains_write_axis() {
         unplaced_frames, unplaced_stores
     );
 }
+
+/// `$44D8`: the drop selection's rotation of the RNG **high** byte, logged by the domain
+/// as [`RngWriter::FlierDropRotate`] (【P197a】).
+const PARA_ROTATE_SITE: u16 = 0x44D8;
+/// `$4552`: the drop gate's `+$57`, logged as [`RngWriter::ParaDropGate`].
+const PARA_GATE_SITE: u16 = 0x4552;
+/// `$61A9`: the flier-creation step's low store.
+const CREATE_LO_SITE: u16 = 0x61A9;
+/// `$61AE`: the same step's high store, which the machine makes only on a carry.
+const CREATE_HI_SITE: u16 = 0x61AE;
+/// `$5169`/`$5171`: the burst's `+$7B` step - the one site 【P197a】 still leaves
+/// boundary-only, because `add_shrapnel` is a pure function whose callers hold no page.
+const BURST_RNG_LO_SITE: u16 = 0x5169;
+/// `$5171`: that step's high byte.
+const BURST_RNG_HI_SITE: u16 = 0x5171;
+
+/// Every site the domain now places an arrival for besides the shrapnel step.
+const PLACED_SITES: [u16; 4] = [
+    PARA_ROTATE_SITE,
+    PARA_GATE_SITE,
+    CREATE_LO_SITE,
+    CREATE_HI_SITE,
+];
+
+/// 【P197a】the four sites 【P195a】 counted instead of placing are placed: on a ridden
+/// life, every store at `$44D8`/`$4552`/`$61A9`/`$61AE` has a domain arrival of the right
+/// writer, carrying the byte the machine stored, at the frame position the machine had
+/// reached - **and the four interleave in the same order on both sides**, which no
+/// per-site count could show.
+#[test]
+fn the_drop_and_create_sites_land_on_the_axis() {
+    let mut r = Ridden::attach(boot_quiet_game(0x8ACE));
+    let snapshot = domain_export::snapshot(&r.bus.inner);
+    let page = Screen::from_page(&r.page()).expect("the board's page is a page");
+    let mut game = Game::new(snapshot, page);
+    game.arm_page_change_log();
+
+    let mut placed = [0u64; 4];
+    let mut busiest_frame = 0usize;
+    let mut unplaced_frames = 0u32;
+    let mut unplaced_stores = 0u64;
+    let mut frames = 0u32;
+    loop {
+        let buttons = [r.bus.inner.button[0], r.bus.inner.button[1]];
+        let _ = game.tick(0, buttons);
+        r.bus.begin_frame();
+        let pc = r.run_frame(400_000);
+        if pc != MAIN {
+            assert_eq!(pc, KEYLOOP, "frame {frames}: left MAIN to {pc:#06X}");
+            break;
+        }
+        let arrivals = game.rng_arrivals();
+        assert_eq!(
+            arrivals.overflow(),
+            0,
+            "frame {frames}: the frame outgrew the RNG window \
+             ({} placed, {} overflowed)",
+            arrivals.arrivals().len(),
+            arrivals.overflow()
+        );
+        busiest_frame = busiest_frame.max(arrivals.arrivals().len());
+        let draws = r.bus.logical_draws();
+        let board: Vec<_> = draws
+            .iter()
+            .filter(|draw| PLACED_SITES.contains(&draw.pc))
+            .collect();
+        let domain: Vec<_> = arrivals
+            .arrivals()
+            .iter()
+            .filter(|arrival| {
+                matches!(
+                    arrival.writer,
+                    RngWriter::FlierDropRotate
+                        | RngWriter::ParaDropGate
+                        | RngWriter::FlierCreateStep
+                )
+            })
+            .collect();
+        assert_eq!(
+            domain.len(),
+            board.len(),
+            "frame {frames}: the machine stored at the placed sites {} times while the \
+             session logged {} arrivals",
+            board.len(),
+            domain.len()
+        );
+        for (index, (arrival, draw)) in domain.iter().zip(board.iter()).enumerate() {
+            let (writer, addr, low_byte) = match draw.pc {
+                PARA_ROTATE_SITE => (RngWriter::FlierDropRotate, RNG_WORD_HI, false),
+                PARA_GATE_SITE => (RngWriter::ParaDropGate, RNG_WORD_LO, true),
+                CREATE_LO_SITE => (RngWriter::FlierCreateStep, RNG_WORD_LO, true),
+                CREATE_HI_SITE => (RngWriter::FlierCreateStep, RNG_WORD_HI, false),
+                other => unreachable!("{other:#06X} is not a placed site"),
+            };
+            assert_eq!(
+                arrival.writer, writer,
+                "frame {frames} store {index}: the machine wrote ${:#06X} while the \
+                 session logged {:?}",
+                draw.pc, arrival.writer
+            );
+            assert_eq!(
+                draw.addr, addr,
+                "frame {frames} store {index}: ${:#06X} wrote to ${:#06X}, not ${addr:#06X}",
+                draw.pc, draw.addr
+            );
+            let stored = if low_byte {
+                arrival.rng_after as u8
+            } else {
+                (arrival.rng_after >> 8) as u8
+            };
+            assert_eq!(
+                draw.val, stored,
+                "frame {frames} store {index}: the machine stored {:#04X} where the \
+                 session's word {:04X} says {stored:#04X}",
+                draw.val, arrival.rng_after
+            );
+            assert_eq!(
+                arrival.stores_before, draw.page_before,
+                "frame {frames} store {index} (${:#06X}): the machine had taken {} HIRES \
+                 stores before this draw while the session had taken {}",
+                draw.pc, draw.page_before, arrival.stores_before
+            );
+            if draw.pc == CREATE_LO_SITE {
+                assert_eq!(arrival.detail, 0, "frame {frames} store {index}");
+            } else if draw.pc == CREATE_HI_SITE {
+                assert_eq!(
+                    arrival.detail, 1,
+                    "frame {frames} store {index}: a high store logged as detail {}",
+                    arrival.detail
+                );
+            }
+            let which = PLACED_SITES
+                .iter()
+                .position(|site| *site == draw.pc)
+                .expect("a placed site");
+            placed[which] += 1;
+        }
+        // What is still deliberately unplaced: the burst's own step, and nothing else.
+        let other = draws
+            .iter()
+            .filter(|draw| draw.pc == BURST_RNG_LO_SITE || draw.pc == BURST_RNG_HI_SITE)
+            .count();
+        let unaccounted = draws
+            .iter()
+            .filter(|draw| {
+                !PLACED_SITES.contains(&draw.pc)
+                    && draw.pc != BURST_RNG_LO_SITE
+                    && draw.pc != BURST_RNG_HI_SITE
+                    && draw.pc != SHRAPNEL_RNG_LO_SITE
+                    && draw.pc != SHRAPNEL_RNG_HI_SITE
+            })
+            .count();
+        assert_eq!(
+            unaccounted, 0,
+            "frame {frames}: {unaccounted} RNG stores at sites no arrival and no gap covers"
+        );
+        if other > 0 {
+            unplaced_frames += 1;
+            unplaced_stores += other as u64;
+        }
+        frames += 1;
+        assert!(frames < 4_000, "the quiet player never died");
+    }
+    // The ride's own shape, pinned: who wrote, how often, and what is still a gap.
+    assert_eq!(frames, 719, "the ridden life changed length");
+    assert_eq!(
+        placed,
+        [
+            PARA_PLACED_STORES,
+            GATE_PLACED_STORES,
+            CREATE_LO_STORES,
+            CREATE_HI_STORES
+        ],
+        "the placed sites moved: rotate {} / gate {} / create-low {} / create-high {}",
+        placed[0],
+        placed[1],
+        placed[2],
+        placed[3]
+    );
+    assert_eq!(
+        (unplaced_frames, unplaced_stores),
+        (BURST_GAP_FRAMES, BURST_GAP_STORES),
+        "the burst gap moved: {} frames carrying {} stores, pinned {BURST_GAP_FRAMES}/\
+         {BURST_GAP_STORES}",
+        unplaced_frames,
+        unplaced_stores
+    );
+    println!(
+        "placed sites over {frames} frames: rotate {} / gate {} / create-low {} / \
+         create-high {}; busiest frame carried {} arrivals; burst gap still {unplaced_frames} \
+         frames / {unplaced_stores} stores",
+        placed[0], placed[1], placed[2], placed[3], busiest_frame
+    );
+}
+
+/// The four placed sites' store counts on this ride, measured on 【P197a】's run. The
+/// low/high split at the creation site is the machine's carry, not a sampling choice:
+/// fifty create attempts store their low byte, ten of them carry into the high.
+const PARA_PLACED_STORES: u64 = 96;
+/// `$4552` on the same ride.
+const GATE_PLACED_STORES: u64 = 23;
+/// `$61A9`: every create attempt stores its low byte.
+const CREATE_LO_STORES: u64 = 50;
+/// `$61AE`: only the carried ones store the high byte - ten of the fifty, in the
+/// machine's own ratio rather than a sampling choice.
+const CREATE_HI_STORES: u64 = 10;
+/// The `+$7B` burst step's remaining gap, in frames and stores: on this life it lands
+/// in the **one** frame where the player's death bursts the tank, and nowhere else.
+const BURST_GAP_FRAMES: u32 = 1;
+/// The burst step's stores in that frame (two per fragment the burst schedules).
+const BURST_GAP_STORES: u64 = 36;

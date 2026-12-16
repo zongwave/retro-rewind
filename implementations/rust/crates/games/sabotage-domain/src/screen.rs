@@ -1895,17 +1895,25 @@ impl ScoreArrivals {
 
 /// 【P195a】Which domain law stepped the `$42E4:$42E5` random-number word.
 ///
-/// A defused store census of a quiet life (1,200 frames, `sabotage-semantic`'s
-/// `domain_rng_arrival_tests`) counts **six** ROM sites that write that pair:
-/// `$5324`/`$532C` (the `$52EE` shrapnel frame — one step per slot, fourteen per
-/// frame whose body runs, 10,080 of the 10,265 stores), `$5169`/`$5171` and
-/// `$61A9`/`$61AE` (the `+$7B` / `+$43` steps the burst and creation paths take),
+/// A defused store census of a quiet life (`sabotage-semantic`'s
+/// `domain_rng_arrival_tests`) counts **eight** ROM sites that write that pair in
+/// 20,385 stores: `$5324`/`$532C` (the `$52EE` shrapnel frame - one step per slot,
+/// fourteen on every frame whose body runs, 20,160 of those stores), `$5169`/`$5171`
+/// and `$61A9`/`$61AE` (the `+$7B` / `+$43` steps the burst and creation paths take),
 /// `$44D8`/`$4552` (the `+$57`-shaped steps of the `$44xx`/`$45xx` group) and the
-/// XOR at `$5BC1` inside `IncreaseScore`. This window places the two whose moment
-/// the domain can put on the frame's write axis, because the page is in the
-/// caller's hands where they run. The other sites stay boundary-only: their
-/// **value** is closed by [`crate::state::DomainSnapshot::rng_state`], which every
-/// ride diffs at the frame boundary, but nothing here claims to place them.
+/// XOR at `$5BC1` inside `IncreaseScore`.
+///
+/// 【P195a】placed the two whose moment the domain could date because the page was in
+/// the caller's hands where they ran. 【P197a】added the `$44xx`/`$45xx` pair and the
+/// `$61A9`/`$61AE` pair: a routine that draws no page still runs **at a place in the
+/// frame**, so the frame model - which holds the page - dates its stores at the
+/// routine's return with [`Screen::note_rng_steps`]. The `+$7B` pair at
+/// `$5169`/`$5171` is the site that stays boundary-only for now: it sits inside
+/// [`crate::spawn::add_shrapnel`], a pure function whose callers mostly hold no page,
+/// so nothing at those calls can say where in the frame the step ran. Its **value** is
+/// closed by [`crate::state::DomainSnapshot::rng_state`], which every ride diffs at the
+/// frame boundary, and the ride witness counts its stores so they cannot vanish
+/// silently.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RngWriter {
     /// `$531F`-`$532C`: one slot's step inside the fourteen-slot shrapnel frame.
@@ -1916,6 +1924,22 @@ pub enum RngWriter {
     /// runs **ahead** of the scoreboard's two digit passes.
     /// [`RngArrival::detail`] is the delta.
     IncreaseScoreXor,
+    /// 【P197a】`$44D8`: one round of `TryDropPara`'s selection loop, which rotates the
+    /// RNG **high** byte once per candidate slot before the gate that may reach
+    /// [`RngWriter::ParaDropGate`]. [`RngArrival::detail`] is the loop's pass (0..4), so
+    /// the record names which of the four stores the machine made this is.
+    FlierDropRotate,
+    /// 【P197a】`$4552`: `drop_para`'s `ADC #$57`, which carries the **live scan carry**
+    /// out of the selection loop and XORs the result against the high byte to compare it
+    /// with the drop threshold. [`RngArrival::detail`] is the flier slot whose plan was
+    /// accepted, so a witness can see that this gate sits after that slot's rotate.
+    ParaDropGate,
+    /// 【P197a】`$61A9`/`$61AE`: `try_create_flier`'s `+$43` step. The low byte stores on
+    /// every call that clears the guard; the high byte stores **only** when that addition
+    /// carried (`BCC`/`INC $42E5`) - which is why the census counts fifty low stores
+    /// against twenty high ones, and not fifty against fifty. [`RngArrival::detail`] is
+    /// `0` for the low store and `1` for the carried high store.
+    FlierCreateStep,
 }
 
 /// 【P195a】One RNG step inside one frame: who took it, what the word became, and
@@ -1932,7 +1956,10 @@ pub struct RngArrival {
     /// Which law stepped the word.
     pub writer: RngWriter,
     /// Slot index for [`RngWriter::ShrapnelSlot`], the score delta for
-    /// [`RngWriter::IncreaseScoreXor`].
+    /// [`RngWriter::IncreaseScoreXor`], the selection pass for
+    /// [`RngWriter::FlierDropRotate`], the flier slot whose plan was accepted for
+    /// [`RngWriter::ParaDropGate`], and which store of one `+$43` step this is
+    /// (0 low / 1 high) for [`RngWriter::FlierCreateStep`].
     pub detail: u8,
     /// The 16-bit word **after** this step: what the machine stored at `$42E4`
     /// (low) and `$42E5` (high) in that order.
@@ -1958,11 +1985,18 @@ impl RngArrival {
     };
 }
 
-/// Fourteen slot steps on every frame whose body runs, plus the score XORS and
-/// whatever the tails' own bursts add: twenty-four is headroom without a growth
-/// path, so [`RngArrivals::overflow`] is an invariant, not a capacity to tune —
-/// a frame that outgrows it has a write axis the ledger has not read.
-pub const RNG_ARRIVAL_CAPACITY: usize = 24;
+/// 【P195a】sized it for fourteen slot steps plus the score XORS; 【P197a】added the
+/// drop selection's four rotations plus the four gates they can each reach, plus the
+/// two stores of one flier-creation step - a measured ceiling of 24 on a frame whose
+/// bodies all run, with the score XORS on top. Forty-eight is headroom without a
+/// growth path, so [`RngArrivals::overflow`] is an invariant, not a capacity to tune
+/// - a frame that outgrows it has a write axis the ledger has not read.
+///
+/// The measurement, from a quiet life ridden to its own death: its busiest frame
+/// carried **21** arrivals - fourteen shrapnel steps, four drop rotations, one gate
+/// they reached, and the two stores of one `+$43` creation step - which is the ceiling
+/// above with a single gate, and less than half of the window.
+pub const RNG_ARRIVAL_CAPACITY: usize = 48;
 
 /// A fixed window over one frame's [`RngArrival`]s, in the order the steps ran.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1996,6 +2030,84 @@ impl RngArrivals {
     fn push(&mut self, arrival: RngArrival) {
         if self.len < RNG_ARRIVAL_CAPACITY {
             self.items[self.len] = arrival;
+            self.len += 1;
+        } else {
+            self.overflow += 1;
+        }
+    }
+}
+
+/// 【P197a】One RNG store a routine made **inside itself**, with the word as that store
+/// left it: an [`RngArrival`] minus the frame's position, which the routine has no way to
+/// know and no business guessing.
+///
+/// This is the shape a pageless routine hands back.
+/// [`crate::updates::update_para_drop`] and [`crate::updates::update_flier_create`] draw
+/// nothing, yet the machine stores the word from inside them - so those stores have a
+/// place in the frame's write stream, and only the frame model, which holds the page, can
+/// supply it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RngStep {
+    /// Which law stepped the word.
+    pub writer: RngWriter,
+    /// Per-writer detail, with the same meaning as [`RngArrival::detail`].
+    pub detail: u8,
+    /// The 16-bit word **after** this store - what `$42E4` and `$42E5` hold once the
+    /// machine's `sta`/`inc` has run, whether this store moved the low byte, the high
+    /// byte, or (for a step a routine folds) both.
+    pub rng_after: u16,
+}
+
+impl RngStep {
+    /// Filler for the unused slots of an [`RngSteps`] log.
+    const EMPTY: Self = Self {
+        writer: RngWriter::ShrapnelSlot,
+        detail: 0,
+        rng_after: 0,
+    };
+}
+
+/// Four selection rotations plus the four gates they can each reach is the widest one
+/// routine gets in a single call, and a creation step is two at most: eight is headroom
+/// without a growth path, so [`RngSteps::overflow`] is an invariant like
+/// [`RngArrivals::overflow`] rather than a capacity to tune.
+pub const RNG_STEPS_CAPACITY: usize = 8;
+
+/// The [`RngStep`]s one routine took, in the order it took them, for its caller to place
+/// on the frame's axis with [`Screen::note_rng_steps`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RngSteps {
+    items: [RngStep; RNG_STEPS_CAPACITY],
+    len: usize,
+    overflow: u32,
+}
+
+impl RngSteps {
+    /// An empty log; `const` so a routine can open one without touching memory.
+    pub const EMPTY: Self = Self {
+        items: [RngStep::EMPTY; RNG_STEPS_CAPACITY],
+        len: 0,
+        overflow: 0,
+    };
+
+    /// This routine's steps, oldest first.
+    #[must_use]
+    pub fn steps(&self) -> &[RngStep] {
+        &self.items[..self.len]
+    }
+
+    /// Steps past [`RNG_STEPS_CAPACITY`]: zero is the only reading a witness should
+    /// accept.
+    #[must_use]
+    pub fn overflow(&self) -> u32 {
+        self.overflow
+    }
+
+    /// Record one store. `pub(crate)` on purpose: a routine outside this crate claiming a
+    /// step would put an RNG draw on the frame that no machine code makes.
+    pub(crate) fn push(&mut self, step: RngStep) {
+        if self.len < RNG_STEPS_CAPACITY {
+            self.items[self.len] = step;
             self.len += 1;
         } else {
             self.overflow += 1;
@@ -2554,6 +2666,29 @@ impl Screen {
             position: self.page_changes.len() as u32,
             stores_before: self.frame_stores,
         });
+    }
+
+    /// 【P197a】Place the RNG stores a routine made inside itself on the frame's axis,
+    /// in the order it made them. The caller is the frame model ([`crate::clock`])
+    /// standing at that routine's return: the routine draws no page, so no HIRES store
+    /// can sit between its own steps and the return, and dating them all at the frame's
+    /// current store count is the machine's own fact rather than a rounding. Same
+    /// currency as [`Screen::note_rng_draw`], which is what a step taken with the page
+    /// in hand uses.
+    pub(crate) fn note_rng_steps(&mut self, steps: RngSteps) {
+        // 【P197a】A dropped step would put an RNG draw on the frame that the machine
+        // makes and the frame axis does not carry, so the ceiling is checked whether or
+        // not the window is armed: it is a claim about the routine, not about the log.
+        assert_eq!(
+            steps.overflow(),
+            0,
+            "one routine drew {} times, past the {} stores its body can make",
+            steps.steps().len() + usize::try_from(steps.overflow()).unwrap_or(usize::MAX),
+            RNG_STEPS_CAPACITY
+        );
+        for step in steps.steps() {
+            self.note_rng_draw(step.writer, step.detail, step.rng_after);
+        }
     }
 
     /// The recorder's one write, from the caller that knows which pass this is.

@@ -102,7 +102,7 @@
 
 use crate::input::{check_button_step, turret_input_step, ButtonWorld, GunInput, TurretInputWorld};
 use crate::rules::{gun_turn_step, promote_high_score, FLIER_BMP_WINDOW, FLIER_SUB_IMAGE};
-use crate::screen::{FlierPose, Screen, SoundSite};
+use crate::screen::{FlierPose, RngSteps, Screen, SoundSite};
 use crate::sound::{advance_sound, rotor_strobes, SoundGate, SoundTick};
 use crate::state::{DomainSnapshot, BOMB_SLOTS, FLIER_SLOTS};
 use crate::updates::{
@@ -532,6 +532,16 @@ fn note_sound_burst(page_frame: &mut Option<&mut PageFrame<'_>>, site: SoundSite
     }
 }
 
+/// 【P197a】Hand one routine's own RNG stores to the frame's axis. Same posture as
+/// [`note_sound_burst`]: with the page outside the frame there is no axis to date a
+/// draw on, and leaving them unplaced is the honest answer rather than a position of
+/// zero - the boundary field [`DomainSnapshot::rng_state`] still carries their value.
+fn note_rng_stores(page_frame: &mut Option<&mut PageFrame<'_>>, steps: RngSteps) {
+    if let Some(pf) = page_frame.as_mut() {
+        pf.page.note_rng_steps(steps);
+    }
+}
+
 /// The [`SoundSite`] half of a `make_sounds` entry: the routine's own loop is
 /// `LDX #$09`/`DEX`/`BNE`, so the read count is nine or nothing, and the window stores it
 /// as a byte.
@@ -766,7 +776,7 @@ fn frame_body(
     snapshot.drop_event_counter = snapshot.drop_event_counter.wrapping_sub(1);
     if snapshot.drop_event_counter == 0 {
         snapshot.drop_event_counter = 0x15;
-        update_para_drop(
+        let rng_steps = update_para_drop(
             &snapshot.fliers,
             snapshot.sabotage_side,
             snapshot.delay_counter,
@@ -779,6 +789,9 @@ fn frame_body(
                 para_drop_threshold: snapshot.para_drop_threshold,
             },
         );
+        // 【P197a】The routine drew no page, but the machine stored the RNG word
+        // from inside it; only the frame knows when.
+        note_rng_stores(&mut page_frame, rng_steps);
         update_bomb_drop(
             &snapshot.fliers,
             snapshot.bomber_mode,
@@ -931,7 +944,7 @@ fn frame_body(
     snapshot.flier_create_counter = snapshot.flier_create_counter.wrapping_sub(1);
     if snapshot.flier_create_counter == 0 {
         snapshot.flier_create_counter = 0x0A;
-        update_flier_create(
+        let rng_steps = update_flier_create(
             &mut snapshot.fliers,
             &mut snapshot.rng_state,
             snapshot.sabotage_side,
@@ -940,6 +953,9 @@ fn frame_body(
             snapshot.wave_counter,
             snapshot.flier_create_threshold,
         );
+        // 【P197a】The routine drew no page, but the machine stored the RNG word
+        // from inside it; only the frame knows when.
+        note_rng_stores(&mut page_frame, rng_steps);
     }
 
     // `$416C-$41BA`: the turret input ports — the keyboard scan and the

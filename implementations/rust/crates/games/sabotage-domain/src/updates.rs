@@ -14,7 +14,7 @@ use crate::rules::{
     FLIER_SUB_IMAGE, FLIER_THRESHOLDS, PARA_THRESHOLDS,
 };
 use crate::score::{Bcd16, Fixed8x8};
-use crate::screen::{PageWriter, RngWriter, Screen, SpriteContact};
+use crate::screen::{PageWriter, RngStep, RngSteps, RngWriter, Screen, SpriteContact};
 use crate::spawn::{add_shrapnel, ShrapnelSpawn, COUNT_TAB};
 use crate::state::{
     store_high_byte, store_low_byte, SaboteurWalk, BOMB_SLOTS, FLIER_SLOTS, GROUND_COLUMNS,
@@ -3272,6 +3272,61 @@ mod flier_create_tests {
             }
         }
     }
+
+    /// 【P197a】The `+$43` step is one store or two: `$61A9` always lands, `$61AE` only
+    /// when the low byte's addition carried. That asymmetry is why a bus census counts
+    /// this site's low store twice as often as its high one, so the log has to inherit it.
+    #[test]
+    fn the_create_step_logs_two_stores_only_when_the_low_byte_carries() {
+        // `$D0 + $43 = $13` with the carry set: both stores land.
+        let (steps, rng) = run_create_logged([Flier::default(); FLIER_SLOTS], 0x00D0);
+        assert_eq!(rng, 0x0113, "the step itself is not in question here");
+        assert_eq!(steps.overflow(), 0);
+        let logged = steps.steps();
+        assert_eq!(logged.len(), 2, "a carried step is two machine stores");
+        assert_eq!(logged[0].detail, 0, "the low byte stores first");
+        assert_eq!(
+            logged[0].rng_after, 0x0013,
+            "the low store leaves the high byte"
+        );
+        assert_eq!(logged[1].detail, 1);
+        assert_eq!(
+            logged[1].rng_after, rng,
+            "the high store is the routine's last"
+        );
+
+        // `$0C + $43 = $4F` without a carry: only the low store lands.
+        let (steps, rng) = run_create_logged([Flier::default(); FLIER_SLOTS], 0x070C);
+        let logged = steps.steps();
+        assert_eq!(
+            logged.len(),
+            1,
+            "a step without a carry is one machine store"
+        );
+        assert_eq!(logged[0].detail, 0);
+        assert_eq!(logged[0].rng_after, rng);
+    }
+
+    /// Runs the gate to its first exit (threshold `$00`: the draw happens, the spawn does
+    /// not) and hands back the step log instead of the board.
+    fn run_create_logged(fliers: [Flier; FLIER_SLOTS], rng: u16) -> (RngSteps, u16) {
+        let mut fliers = fliers;
+        let mut rng = rng;
+        let steps = update_flier_create(&mut fliers, &mut rng, 0, 0, 0, 0, 0x00);
+        assert_eq!(fliers, [Flier::default(); FLIER_SLOTS]);
+        (steps, rng)
+    }
+
+    /// 【P197a】The guard runs before the draw: `$619A`'s `ORA $42D9`/`BEQ` returns
+    /// without touching the word, so a gated frame logs nothing at all.
+    #[test]
+    fn a_gated_create_logs_nothing() {
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        let mut rng = 0x2BADu16;
+        let steps = update_flier_create(&mut fliers, &mut rng, 0, 1, 0, 0, 0xFF);
+        assert_eq!(steps.steps().len(), 0, "the guard precedes the draw");
+        assert_eq!(rng, 0x2BAD, "and the word with it");
+    }
 }
 
 /// The four y-move tables of the saboteur walk (`$5B2E`/`$5B35`/`$5B43`/
@@ -4550,15 +4605,20 @@ struct FlierDropRecord {
 /// The machine's carry flag rides the whole selection: whatever the last
 /// candidate check leaves in it is what `drop_para` adds into the RNG low
 /// byte (`ADC #$57`). The scan below mirrors that carry explicitly.
+///
+/// 【P197a】Returns the RNG stores this routine made inside itself (`$44D8` per
+/// selection round, `$4552` per gate it reached) so the caller that holds the page
+/// can date them; the routine draws no page and must not be handed one.
+/// The caller passes them to [`crate::screen::Screen::note_rng_steps`].
 pub fn update_para_drop(
     fliers: &[Flier; FLIER_SLOTS],
     sabotage_side: u8,
     delay_counter: u8,
     bomber_mode: u8,
     world: &mut ParaDropWorld,
-) {
+) -> RngSteps {
     if sabotage_side | delay_counter | bomber_mode != 0 {
-        return;
+        return RngSteps::EMPTY;
     }
 
     let mut lane_counts = [0u8; GROUND_COLUMNS];
@@ -4623,11 +4683,16 @@ pub fn update_para_drop(
         };
     }
 
+    // 【P197a】The selection's own RNG stores, in machine order, for the frame
+    // model to date: this routine draws no page, so the page it would have drawn
+    // is not what places them - the caller holding the page is.
+    let mut steps = RngSteps::EMPTY;
+
     // `$44C2`: the RNG low byte modulo 4 picks the starting slot.
     let low_byte = *world.rng as u8;
     let mut slot = (low_byte & 0x1F) % 4;
     let mut carry = false;
-    for _ in 0..4 {
+    for pass in 0..4u8 {
         // `$44D1`: LDA/PHA/ROL/PLA/ROL — the PLA restores the original high
         // byte, so the first rotate's result is discarded and the pair
         // degenerates to a single rotate whose carry-in is the high byte's
@@ -4638,6 +4703,12 @@ pub fn update_para_drop(
         // The mask above is what makes this narrowing lossless: `rotated` is a byte.
         let rotated = rotated as u8;
         *world.rng = store_high_byte(*world.rng, rotated);
+        // 【P197a】`$44D8 STA $42E5` - the round's store, dated by the caller.
+        steps.push(RngStep {
+            writer: RngWriter::FlierDropRotate,
+            detail: pass,
+            rng_after: *world.rng,
+        });
 
         let record = records[slot as usize];
         let row = record.row;
@@ -4704,6 +4775,8 @@ pub fn update_para_drop(
                     carry,
                     fliers[slot as usize].old_y,
                     &mut lane_counts,
+                    slot,
+                    &mut steps,
                     world,
                 );
             }
@@ -4713,23 +4786,37 @@ pub fn update_para_drop(
         // next rotate's PLA, so it never feeds anything).
         slot = if slot == 3 { 0 } else { slot + 1 };
     }
+    steps
 }
 
 /// `$454D`: the drop allocation — step the RNG low byte with the live scan
 /// carry, gate on the XOR threshold, then place a para under its flier if a
 /// free slot and ground remain.
+#[allow(clippy::too_many_arguments)]
 fn drop_para(
     col: u8,
     row: u8,
     carry: bool,
     flier_old_y: u8,
     lane_counts: &mut [u8; GROUND_COLUMNS],
+    // 【P197a】Which flier slot's plan this is (the selection loop's `slot`), as
+    // [`RngArrival::detail`] for [`RngWriter::ParaDropGate`].
+    slot: u8,
+    // 【P197a】This gate's own RNG store lands here, for the caller to date.
+    steps: &mut RngSteps,
     world: &mut ParaDropWorld,
 ) {
     let low = (*world.rng as u8)
         .wrapping_add(0x57)
         .wrapping_add(carry as u8);
     *world.rng = store_low_byte(*world.rng, low);
+    // 【P197a】`$4552 STA $42E4`: the gate's own store, taken before the threshold
+    // compare - the machine spends the draw whether or not the drop lands.
+    steps.push(RngStep {
+        writer: RngWriter::ParaDropGate,
+        detail: slot,
+        rng_after: *world.rng,
+    });
     let high = ((*world.rng >> 8) & 0xFF) as u8;
     if low ^ high >= world.para_drop_threshold {
         return;
@@ -4905,18 +4992,39 @@ pub fn update_flier_create(
     bomber_mode: u8,
     wave_counter: u8,
     flier_create_threshold: u8,
-) {
+) -> RngSteps {
     if sabotage_side | delay_counter != 0 {
-        return;
+        return RngSteps::EMPTY;
     }
 
+    // 【P197a】The two stores of this one step (the low byte always, the high byte
+    // only on a carry), for the frame model to date.
+    let mut steps = RngSteps::EMPTY;
+
     // `$61A3`: the `$43` step — the carry rides into the high byte.
+    let before = *rng;
+    let (low_byte, carried) = (before as u8).overflowing_add(FLIER_CREATE_RNG_STEP as u8);
     *rng = rng.wrapping_add(FLIER_CREATE_RNG_STEP);
+    // 【P197a】`$61A9 STA $42E4` lands whatever the carry does next.
+    steps.push(RngStep {
+        writer: RngWriter::FlierCreateStep,
+        detail: 0,
+        rng_after: store_low_byte(before, low_byte),
+    });
+    if carried {
+        // 【P197a】`$61AE INC $42E5`: the machine's second store, and the reason a
+        // census counts this site half as often as the low one.
+        steps.push(RngStep {
+            writer: RngWriter::FlierCreateStep,
+            detail: 1,
+            rng_after: *rng,
+        });
+    }
     let rng_lo = (*rng & 0xFF) as u8;
     // `$61B1`: the spawn draw — at or above the threshold the gate backs
     // off, but the RNG step already happened.
     if rng_lo >= flier_create_threshold {
-        return;
+        return steps;
     }
 
     // `$61B6`: the first free record wins, in slot order.
@@ -4925,7 +5033,7 @@ pub fn update_flier_create(
         .enumerate()
         .find(|(_, flier)| flier.old_status | flier.status == 0)
     else {
-        return;
+        return steps;
     };
 
     // `$61CC`: the lane hash — eight rounds of rotating the wave counter
@@ -5009,7 +5117,7 @@ pub fn update_flier_create(
             flier.status = status;
             flier.y_velocity = 0;
             flier.x_pixel = 0;
-            return;
+            return steps;
         }
         // `$6260`: wrap the lane above the wave counter, spend one retry
         // and rescan; an exhausted budget gives up.
@@ -5019,7 +5127,7 @@ pub fn update_flier_create(
         }
         budget = budget.wrapping_sub(1);
         if budget == 0 {
-            return;
+            return steps;
         }
     }
 }
@@ -9400,6 +9508,136 @@ mod para_drop_tests {
                 wave_counter: 0,
                 para_drop_threshold: 0xff,
             },
+        );
+    }
+
+    /// 【P197a】The selection loop's own RNG stores: one rotation per round plus a gate
+    /// store after every rotation whose slot was accepted. Four fliers whose plans all
+    /// land inside row 0's window make that eight steps - exactly [`RNG_STEPS_CAPACITY`],
+    /// so this also witnesses that the log holds a full round without dropping one.
+    #[test]
+    fn the_selection_logs_four_rotations_and_the_gates_they_reach() {
+        let fliers = [
+            drop_flier(2, FLIER_ROWS[0], 0x10),
+            drop_flier(2, FLIER_ROWS[0], 0x10),
+            drop_flier(2, FLIER_ROWS[0], 0x10),
+            drop_flier(2, FLIER_ROWS[0], 0x10),
+        ];
+        let mut paras = [Para::default(); PARA_SLOTS];
+        let mut rng = 0x3C5Au16;
+        let ground = [0u8; GROUND_COLUMNS];
+        let log = update_para_drop(
+            &fliers,
+            0,
+            0,
+            0,
+            &mut ParaDropWorld {
+                paras: &mut paras,
+                rng: &mut rng,
+                ground: &ground,
+                wave_counter: 0,
+                para_drop_threshold: 0xFF,
+            },
+        );
+        assert_eq!(
+            log.overflow(),
+            0,
+            "a full selection round overflowed the step log"
+        );
+        let steps = log.steps();
+        assert_eq!(
+            steps.len(),
+            crate::screen::RNG_STEPS_CAPACITY,
+            "four accepted rounds should log a rotation and a gate each"
+        );
+        // The machine's order: the rotation of a round, then the gate that round reaches.
+        for (index, step) in steps.iter().enumerate() {
+            let want = if index % 2 == 0 {
+                RngWriter::FlierDropRotate
+            } else {
+                RngWriter::ParaDropGate
+            };
+            assert_eq!(step.writer, want, "step {index} is out of machine order");
+        }
+        // The rotations name their own round, in order.
+        let rounds: Vec<u8> = steps.iter().step_by(2).map(|step| step.detail).collect();
+        assert_eq!(
+            rounds,
+            vec![0, 1, 2, 3],
+            "the rotations lost their round numbers"
+        );
+        // Every step moves exactly the byte its own site stores, so no step can be a
+        // whole-word rewrite pretending to be a store.
+        let mut previous = 0x3C5Au16;
+        for step in steps {
+            let low_moved = (step.rng_after & 0xFF) != (previous & 0xFF);
+            let high_moved = (step.rng_after >> 8) != (previous >> 8);
+            match step.writer {
+                RngWriter::FlierDropRotate => assert!(
+                    high_moved && !low_moved,
+                    "rotation {:04X} -> {:04X} did not move only the high byte",
+                    previous,
+                    step.rng_after
+                ),
+                RngWriter::ParaDropGate => assert!(
+                    low_moved && !high_moved,
+                    "gate {:04X} -> {:04X} did not move only the low byte",
+                    previous,
+                    step.rng_after
+                ),
+                other => panic!("the selection logged a {other:?} step"),
+            }
+            previous = step.rng_after;
+        }
+        // The last store is the word the routine hands back.
+        assert_eq!(steps.last().expect("logged steps").rng_after, rng);
+    }
+
+    /// 【P197a】A gate the threshold rejects is still a gate: the machine stores the word
+    /// before it compares, so the log carries the step and the para does not appear.
+    #[test]
+    fn a_rejected_gate_is_still_logged() {
+        let fliers = [
+            drop_flier(2, FLIER_ROWS[0], 0x10),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let mut paras = [Para::default(); PARA_SLOTS];
+        let mut rng = 0x0101u16;
+        let ground = [0u8; GROUND_COLUMNS];
+        let log = update_para_drop(
+            &fliers,
+            0,
+            0,
+            0,
+            &mut ParaDropWorld {
+                paras: &mut paras,
+                rng: &mut rng,
+                ground: &ground,
+                wave_counter: 0,
+                // Every gate backs off: `low ^ high >= 0` is always true.
+                para_drop_threshold: 0x00,
+            },
+        );
+        let steps: Vec<_> = log
+            .steps()
+            .iter()
+            .filter(|step| step.writer == RngWriter::ParaDropGate)
+            .collect();
+        assert_eq!(
+            steps.len(),
+            1,
+            "the accepted round should still log its gate"
+        );
+        assert_eq!(
+            steps[0].rng_after, rng,
+            "the round ended on its gate store, so the log's last word is the routine's"
+        );
+        assert_eq!(
+            paras,
+            [Para::default(); PARA_SLOTS],
+            "a threshold of zero drops nothing"
         );
     }
 }
