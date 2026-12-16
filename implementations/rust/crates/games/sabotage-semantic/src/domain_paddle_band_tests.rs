@@ -9173,6 +9173,32 @@ struct P169FrameVerdict {
     first_para_gap: Option<(usize, u32, u32)>,
     /// 【P172a】Readings the domain's per-frame para window had no room for.
     domain_para_overflow: u32,
+    /// 【P173a】How many bomb merge passes the board reached in this frame — one arrival
+    /// at [`BOMB_MERGE_ENTRY_PC`] each, erase pass and draw pass alike.
+    bomb_arrivals: usize,
+    /// Of those, how many arrived **after this frame's last page change**. A pass is
+    /// normally followed straight away by its own eight merges, so an arrival here is one
+    /// whose merge left no byte of the page different — see
+    /// [`P169FrameVerdict::bombs_inside_the_writes`].
+    bomb_arrivals_after_the_last_write: usize,
+    /// 【P173a】Of this frame's arrivals, how many came with `$7F` **set** — the armed
+    /// draw passes. Kept as a count so a witness can say the flag column is not vacuous:
+    /// a sample of only erase passes, or only draws, proves the flag comparison with one
+    /// value out of two.
+    bomb_arrivals_armed: usize,
+    /// Arrivals the domain's own bomb drawer pushed into its per-frame window.
+    domain_bomb_arrivals: u32,
+    /// 【P173a】The first arrival whose **place** differs: `(which arrival, the board's
+    /// position, the domain's)`, once both sides counted the same number of arrivals.
+    first_bomb_gap: Option<(usize, u32, u32)>,
+    /// 【P173a】Arrivals the domain's per-frame window had no room for.
+    domain_bomb_overflow: u32,
+    /// 【P173a】Whether the two sides also agree on **which** pass each arrival is: the
+    /// board reads `$7F` at the merge body's entry, the domain keeps its own pass flag on
+    /// every [`sabotage_domain::BombDrawArrival`】. Only as strong as the arrival log —
+    /// see [`sabotage_domain::BOMB_DRAW_LOG_CAPACITY`], which a real bomb frame cannot
+    /// reach, so the witness below pins the log's overflow at zero rather than trusting it.
+    bomb_pass_flags_match: bool,
 }
 
 impl P169FrameVerdict {
@@ -9240,6 +9266,26 @@ impl P169FrameVerdict {
         self.para_reads - self.para_reads_after_the_last_write
     }
 
+    /// 【P173a】True when both sides ran the same number of bomb passes, arrived at each
+    /// one between the same two page changes of the frame, and agreed on which pass it was.
+    ///
+    /// Trivial for a frame whose bomb records are all dead, so the witness that uses it
+    /// also requires an arrival count. No live/dead subset is needed here, unlike
+    /// 【P171a】's gate: 【P78b】 already proved the two sides *issue* the same sequence of
+    /// passes, and this batch re-measures that count per frame while it places them.
+    fn bombs_in_place(&self) -> bool {
+        self.bomb_arrivals == self.domain_bomb_arrivals as usize
+            && self.first_bomb_gap.is_none()
+            && self.bomb_pass_flags_match
+    }
+
+    /// How many of this frame's bomb arrivals came while the page was still being painted
+    /// — including those painted by the **earlier passes of the same bomb segment**, which
+    /// is why a later record's arrival is not at the end of the frame.
+    fn bombs_inside_the_writes(&self) -> usize {
+        self.bomb_arrivals - self.bomb_arrivals_after_the_last_write
+    }
+
     /// The probe's table row.
     fn describe(&self) -> String {
         let tail = match &self.first_divergence {
@@ -9281,6 +9327,14 @@ impl P169FrameVerdict {
             if self.paras_in_place() { "同" } else { "异" },
         ) + &self.first_para_gap.map_or(String::new(), |(i, b, d)| {
             format!("  伞首异@{i}: 板上 {b} / 域 {d}")
+        }) + &format!(
+            "  弹 {}/{}  画中有弹 {:>3}  弹位 {}",
+            self.bomb_arrivals,
+            self.domain_bomb_arrivals,
+            self.bombs_inside_the_writes(),
+            if self.bombs_in_place() { "同" } else { "异" },
+        ) + &self.first_bomb_gap.map_or(String::new(), |(i, b, d)| {
+            format!("  弹首异@{i}: 板上 {b} / 域 {d}")
         })
     }
 }
@@ -9327,6 +9381,26 @@ const SCREEN_POINTER_ZP_HI: usize = 0x0077;
 /// machine reads the page there too, but `$4C4A` never compares the answer, and
 /// [`sabotage_domain::Screen::para_sprite_pass`] (the erase entry) folds nothing.
 const PARA_DRAW_LEG_READ_PCS: [u16; 4] = [0x4C98, 0x4CAE, 0x4CC4, 0x4CDA];
+
+/// `$6A87` — `draw_bomb`, the bomb drawer's merge body, which `update_bombs` calls twice per
+/// live record: `$69F4` with `$7F` clear to erase where the record was drawn last frame,
+/// `$6A0F` with `$7F` set to draw where it stands now. 【P173a】's arrival stream is sampled
+/// on that entry instruction.
+///
+/// ★The callee's entry, not the two `jsr $6A87` sites: 【P171a】's law says to stand on the
+/// instruction that does the thing, and the merge body is the thing the domain's drawer is
+/// called for. It also keeps the count the board's own — every arrival at the merge body,
+/// whoever issued it — which is the very quantity [`crate::domain_leg_arrival_tests`]
+/// already compares one-for-one against the domain's passes on its own defused ride.
+///
+/// The first instruction there is `$6A87 LDA #$04`, so the step this loop notices stored
+/// nothing into the page: the write vector's length at that moment is exactly what the
+/// domain pushes when it hands the pass to its own merge — after everything the frame did
+/// before this pass, before any of this pass's eight stores.
+const BOMB_MERGE_ENTRY_PC: u16 = crate::domain_leg_arrival_tests::MERGE_ENTRY;
+/// `$7F` — the pass indicator the caller keeps: clear on the erase pass, set on the draw
+/// pass (`$6A01 inc $7F`). Read at the entry, where nothing of this pass has run yet.
+const BOMB_PASS_ARM_ZP: usize = 0x007f;
 
 /// The board's fold of 【P170a】's read-position stream, in the order the readings were
 /// taken: each entry is `(page changes this frame had already taken, page address)`.
@@ -9390,6 +9464,27 @@ fn p169_ride_tracing_frames(
     hand: impl Fn(&HandView) -> Command,
     rule: impl Fn(TriggerView) -> bool,
 ) -> (u32, Vec<P169FrameVerdict>) {
+    p169_ride_tracing_frames_from(rng_seed, trace_every, 0, max_frames, hand, rule)
+}
+
+/// 【P173a】the same ride, with the sampling window pushed back to `trace_from`.
+///
+/// ★Why this exists: a stride that is right for one segment of the game is wrong for
+/// another. One frame in 250 is the right stride for the shell segment, which runs on
+/// nearly every frame of the life; it is the wrong stride for the bomb segment, because
+/// on seed 0 the first live bomb record appears on **f4,922** (【P154a】) and the life ends
+/// on f5,282 — 360 frames of a 5,282-frame ride, which a 1-in-250 stride crosses at most
+/// twice, and both of those frames can still land between two drops and show nothing. So
+/// the bomb witness samples densely **inside** the window where the drawer can be live at
+/// all, and says so in its own constants rather than reporting an empty sample.
+fn p169_ride_tracing_frames_from(
+    rng_seed: u16,
+    trace_every: u32,
+    trace_from: u32,
+    max_frames: u32,
+    hand: impl Fn(&HandView) -> Command,
+    rule: impl Fn(TriggerView) -> bool,
+) -> (u32, Vec<P169FrameVerdict>) {
     let count_of = |pos: f64| {
         let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
         read_paddle_count_in_window(window)
@@ -9434,7 +9529,10 @@ fn p169_ride_tracing_frames(
         };
 
         // Only a sampled frame pays for the unfused layer, and only for that frame's body.
-        let trace = frame > 0 && trace_every > 0 && frame.is_multiple_of(trace_every);
+        let trace = frame >= trace_from
+            && frame > 0
+            && trace_every > 0
+            && frame.is_multiple_of(trace_every);
         let fused_before = m.defuse_routines(trace);
         m.set_paddle(0, 0.0);
         m.set_paddle(1, command.port);
@@ -9448,6 +9546,9 @@ fn p169_ride_tracing_frames(
         // 【P172a】This frame's `$4C8E` para readings as `(page changes taken before the
         // reading, page address read)`, in the order the board took them.
         let mut para_reads: Vec<(u32, u16)> = Vec::new();
+        // 【P173a】This frame's bomb merge passes as `(page changes taken before the pass
+        // arrived, whether the caller armed it)`, in the order the board ran them.
+        let mut bomb_passes: Vec<(u32, bool)> = Vec::new();
         let pc = if trace {
             previous.copy_from_slice(&m.ram()[page_window.clone()]);
             let mut steps = 0u64;
@@ -9503,6 +9604,12 @@ fn p169_ride_tracing_frames(
                         machine.len() as u32,
                         pointer.wrapping_add(u16::from(m.cpu.y)),
                     ));
+                }
+                if step_pc == BOMB_MERGE_ENTRY_PC {
+                    // The merge body's entry: `LDA #$04`, no store — so the write stream
+                    // above has counted exactly what the frame did **before** this pass, and
+                    // `$7F` still says which of the record's two passes the caller armed.
+                    bomb_passes.push((machine.len() as u32, m.ram()[BOMB_PASS_ARM_ZP] != 0));
                 }
                 if step_pc == SHELL_PROBE_AND_PC {
                     // The reading is over: `Y` and `$76:$77` still hold what the `AND`
@@ -9564,6 +9671,12 @@ fn p169_ride_tracing_frames(
                 // its own pass's stores, so they need the same per-frame write window.
                 game.arm_para_gate_probe();
                 game.reset_para_gate_probe();
+                // 【P173a】and so does the bomb drawer's arrival stream. This observer needs
+                // no `reset`: its position window is cleared by `Screen::begin_frame` inside
+                // the tick like the page-change window is. What is *not* per-frame is the
+                // capped arrival log it shares with 【P78b】, so that is cleared by hand.
+                game.arm_bomb_draw_log();
+                game.clear_bomb_draw_log();
             }
             game.tick(input);
         }
@@ -9619,6 +9732,31 @@ fn p169_ride_tracing_frames(
             } else {
                 None
             };
+            let bomb_window = game.bomb_arrival_positions();
+            let bomb_positions: Vec<u32> = bomb_passes.iter().map(|&(seen, _)| seen).collect();
+            let first_bomb_gap = if bomb_positions.len() == bomb_window.positions().len() {
+                bomb_positions
+                    .iter()
+                    .zip(bomb_window.positions())
+                    .enumerate()
+                    .find(|(_, (&board, &here))| board != here)
+                    .map(|(index, (&board, &here))| (index, board, here))
+            } else {
+                None
+            };
+            // The pass flags ride the log rather than the window: the window keeps a place
+            // per arrival, the log keeps what kind of pass each was. A real bomb frame
+            // holds at most two records × two passes, which is exactly the log's capacity,
+            // so the flag comparison is total — and the witness asserts the overflow at 0
+            // instead of assuming it.
+            let bomb_log = game.bomb_draw_log();
+            let bomb_pass_flags_match = bomb_log.overflow() == 0
+                && bomb_log.arrivals().len() == bomb_passes.len()
+                && bomb_log
+                    .arrivals()
+                    .iter()
+                    .zip(&bomb_passes)
+                    .all(|(arrival, &(_, armed))| arrival.arm == armed);
             let first_read_gap = if board_positions.len() == reads.positions().len() {
                 board_positions
                     .iter()
@@ -9658,6 +9796,16 @@ fn p169_ride_tracing_frames(
                 domain_para_fold: para.position_fold,
                 first_para_gap,
                 domain_para_overflow: para_window.overflow(),
+                bomb_arrivals: bomb_passes.len(),
+                bomb_arrivals_armed: bomb_passes.iter().filter(|&&(_, armed)| armed).count(),
+                bomb_arrivals_after_the_last_write: bomb_passes
+                    .iter()
+                    .filter(|&&(seen, _)| seen == writes)
+                    .count(),
+                domain_bomb_arrivals: bomb_window.positions().len() as u32,
+                first_bomb_gap,
+                domain_bomb_overflow: bomb_window.overflow(),
+                bomb_pass_flags_match,
                 frame,
                 machine: hit.machine,
                 domain: hit.domain,
@@ -9673,6 +9821,7 @@ fn p169_ride_tracing_frames(
             game.disarm_shell_probe();
             game.disarm_gate_probe();
             game.disarm_para_gate_probe();
+            game.disarm_bomb_draw_log();
         }
         let census = board.shells.iter().filter(|s| s.active != 0).count();
         view = TriggerView {
@@ -10000,6 +10149,123 @@ fn sampled_frames_place_their_para_readings_between_the_same_page_writes() {
     }
 }
 
+/// 【P173a】**炸弹的每一次到达落在帧内哪一格，两侧同格**——把【P170a】/【P171a】/【P172a】
+/// 那条位置流接到最后一条读页轴上：`$6A87` 的融合遍。
+///
+/// 前三条轴问的是"这一**笔**读页读在第几格"。这条轴问的是"这一**遍**到达在第几格"，因为
+/// 炸弹遍与那三条不同：它读的就是它马上就要 XOR 的那八个字节，所以整遍的时刻就是它那八笔
+/// 读页共同的时刻，而它自己那八笔 store 从下一格起才算数。两侧要对齐的东西也因此更硬——
+/// 【P78b】已在它自己那条 138 帧的骑行上证过"到达序列与域的弹遍序列是同一条"（笔数、先后、
+/// `$7F`／行／列／八字节全同），可它的观察点不数页面改动，所以它说得出两侧是**同一批**，
+/// 说不出这一遍落在**页面写流**的哪一格。本批补的正是那一格。
+///
+/// ★这条轴还是四条里唯一"同一帧内两遍互相踩"的：一台机器一帧里跑 slot 0 的擦与画、再跑
+/// slot 1 的擦与画，slot 1 的擦读到的正是 slot 0 刚画完的那一页（【P157a】那句"`$69D6` 把
+/// 一个记录的两遍都跑在同一帧里"）。⇒ 只要有任何一遍被记到了错误的格子上，第二遍的位置
+/// 必然跟着错，这条证人不可能靠"整帧只比一次"糊过去。
+///
+/// 样本与★取样步长本身是一次发现：seed 0 那条 5,282 帧的命（【P154a】V4／【P164a】）上，
+/// 前三条轴用的"每 250 帧追一帧"在这条轴上**只数到 0 笔到达**——seed 0 的首枚活炸弹记录到
+/// f4,922 才出现（【P154a】），这条命的弹段只有最后 360 帧，1/250 的步长最多跨过它两次，
+/// 而那两帧还能正好落在两次落弹之间。⇒ 本批改用 [`p169_ride_tracing_frames_from`]：
+/// **f4,900 起每 10 帧追一帧**，得 39 帧／其中 **19 帧跑过弹遍**／**37 笔到达**（画遍 19／
+/// 擦遍 18）／★**37 笔全部落在本帧最后一笔页面改动之前**／**18 帧**里同帧两笔到达被页画隔开。
+/// 总体仍由 [`p169_probe_every_frame_sweep_of_one_life`] 打印（那条探针逐帧扫全命）。
+///
+/// ★两次变异自检（跑完即回滚，不入册）：取样 pc 换成画遍的返回地址 `$6A12` ⇒ 到达由 37 笔
+/// 掉到 19 笔，防空转下限立刻红；板上位置 +1（＝"先把自己那八笔记完再记时刻"）⇒ f4,930 立刻
+/// 报 `弹首异@0: 板上 11 / 域 10`。
+#[test]
+fn sampled_frames_place_their_bomb_arrivals_between_the_same_page_writes() {
+    /// One frame in this many gets the unfused trace and the arrival timeline — inside the
+    /// window below, which is where the drawer can be live at all.
+    const TRACE_EVERY: u32 = 10;
+    /// Where the sampling starts: 【P154a】 measured seed 0's **first live bomb record** on
+    /// f4,922, so this opens just before it. Frames below this line are not traced and not
+    /// counted — see [].
+    const BOMB_WINDOW_START: u32 = 4_900;
+    /// 【P154a】V4 / 【P164a】seed 0: the same life 【P169a】swept.
+    const DEATH_FRAME: u32 = 5_282;
+    /// Arrivals across the sampled frames. 【P173a】 measured **37** in 19 of the 39 traced
+    /// frames. Pinned as a floor so a witness that stopped reaching the bomb segment at
+    /// all — sampling moved, the fused layer stopped being defused, the ride changed shape
+    /// — cannot pass on empty frames.
+    const BOMB_ARRIVAL_FLOOR: usize = 30;
+    /// Frames where **two or more** of that frame's arrivals are separated by page writes,
+    /// i.e. the later one is placed against the earlier one's paint — the case this axis is
+    /// the only one of the four that has. 【P173a】 measured 18 such frames of 19 that ran a
+    /// pass at all (two live records give up to four arrivals in one frame).
+    const BOMB_TWO_OR_MORE_FRAMES: usize = 10;
+    let (death, verdicts) = p169_ride_tracing_frames_from(
+        0,
+        TRACE_EVERY,
+        BOMB_WINDOW_START,
+        20_000,
+        p156_bombs_first_hand,
+        p156_dense_trigger,
+    );
+    assert_eq!(death, DEATH_FRAME, "the bomb sweep must ride the same life");
+    let arrivals: usize = verdicts.iter().map(|v| v.bomb_arrivals).sum();
+    let inside: usize = verdicts.iter().map(|v| v.bombs_inside_the_writes()).sum();
+    let frames_with_a_pass = verdicts.iter().filter(|v| v.bomb_arrivals > 0).count();
+    let interleaved = verdicts
+        .iter()
+        .filter(|v| v.bombs_inside_the_writes() >= 2)
+        .count();
+    let armed: usize = verdicts.iter().map(|v| v.bomb_arrivals_armed).sum();
+    println!(
+        "弹位扫命：追踪 {} 帧｜其中 {} 帧跑过弹遍｜到达 {} 笔（画遍 {armed}／擦遍 {}）｜画中到达 {} 笔｜同帧两笔以上且都被页画夹着 {} 帧",
+        verdicts.len(),
+        frames_with_a_pass,
+        arrivals,
+        arrivals - armed,
+        inside,
+        interleaved
+    );
+    assert!(
+        arrivals >= BOMB_ARRIVAL_FLOOR,
+        "防空转下限：【P173a】在这批样本里数到 {BOMB_ARRIVAL_FLOOR} 笔到达，实得 {arrivals}"
+    );
+    assert!(
+        interleaved >= BOMB_TWO_OR_MORE_FRAMES,
+        "至少 {BOMB_TWO_OR_MORE_FRAMES} 帧里要有两笔到达被页面改动隔开，否则这条证人从没看过同帧两遍互相踩"
+    );
+    assert!(
+        armed > 0 && armed < arrivals,
+        "弹位这一列要两种遍都见过才算数：擦遍与画遍各位于一侧才比得出旗标，实得 {arrivals} 笔里          画遍 {armed} 笔"
+    );
+    assert_eq!(
+        inside, arrivals,
+        "这 {} 笔到达没有一笔落在本帧最后一笔页面改动之后——每遍到达之后紧跟着就是它自己那八笔          XOR（★例外只在某一整遍的掩码八个字节全为零、且本帧此后无人再写页时才会出现，那是探针要问的          问题，不是这条证人可以悄悄放过的）",
+        arrivals
+    );
+    for verdict in &verdicts {
+        assert_eq!(
+            verdict.domain_bomb_overflow, 0,
+            "frame {}: the domain's per-frame arrival window overflowed, so its stream is \
+             truncated and the comparison below is partial",
+            verdict.frame
+        );
+        assert_eq!(
+            verdict.bomb_arrivals,
+            verdict.domain_bomb_arrivals as usize,
+            "frame {}: the board reached the merge body {} times, the domain issued {} \
+             passes — 【P78b】's 1:1 sequence claim broken on this ride: {}",
+            verdict.frame,
+            verdict.bomb_arrivals,
+            verdict.domain_bomb_arrivals,
+            verdict.describe()
+        );
+        assert!(
+            verdict.bombs_in_place(),
+            "frame {}: a bomb pass arrived at a page the board had not painted that far yet, \
+             or had painted further (or the two sides disagree on which pass it was): {}",
+            verdict.frame,
+            verdict.describe()
+        );
+    }
+}
+
 /// 【P169a】probe: the same sweep with **no** sampling — every frame of the life compared.
 ///
 /// Cost is the point of the constant below, so it is printed rather than guessed at.
@@ -10017,6 +10283,12 @@ fn p169_probe_every_frame_sweep_of_one_life() {
     let para_reads: usize = verdicts.iter().map(|v| v.para_reads).sum();
     let para_in_place: usize = verdicts.iter().filter(|v| v.paras_in_place()).count();
     let para_frames = verdicts.iter().filter(|v| v.para_reads > 0).count();
+    // 【P173a】the same for the bomb drawer's arrivals: how many merge passes the life
+    // really runs, and how many frames place every one of them in the same spot.
+    let bomb_arrivals: usize = verdicts.iter().map(|v| v.bomb_arrivals).sum();
+    let bomb_in_place: usize = verdicts.iter().filter(|v| v.bombs_in_place()).count();
+    let bomb_frames = verdicts.iter().filter(|v| v.bomb_arrivals > 0).count();
+    let bomb_inside: usize = verdicts.iter().map(|v| v.bombs_inside_the_writes()).sum();
     let busiest = verdicts
         .iter()
         .max_by_key(|v| v.machine)
@@ -10029,6 +10301,10 @@ fn p169_probe_every_frame_sweep_of_one_life() {
     );
     println!(
         "伞读总体：{para_frames} 帧画过伞兵｜读 {para_reads} 笔｜伞位同的帧 {para_in_place}/{}",
+        verdicts.len()
+    );
+    println!(
+        "弹位总体：{bomb_frames} 帧跑过弹遍｜到达 {bomb_arrivals} 笔｜画中到达 {bomb_inside} 笔｜弹位同的帧 {bomb_in_place}/{}",
         verdicts.len()
     );
     println!("最忙的一帧：{busiest}");

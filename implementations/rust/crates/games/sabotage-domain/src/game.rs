@@ -649,6 +649,11 @@ impl Game {
         self.page.arm_bomb_draw_log();
     }
 
+    /// Stop recording the drawer's passes; see [`Screen::disarm_bomb_draw_log`]. 【P173a】
+    pub fn disarm_bomb_draw_log(&mut self) {
+        self.page.disarm_bomb_draw_log();
+    }
+
     /// Start a fresh recording window, so [`Game::bomb_draw_log`] reads one
     /// frame's passes rather than the ride's.
     pub fn clear_bomb_draw_log(&mut self) {
@@ -659,6 +664,13 @@ impl Game {
     #[must_use]
     pub fn bomb_draw_log(&self) -> BombDrawLog {
         self.page.bomb_draw_log()
+    }
+
+    /// This frame's bomb merge arrivals, as places in the page's own write stream
+    /// ([`Screen::bomb_arrival_positions`]). 【P173a】
+    #[must_use]
+    pub fn bomb_arrival_positions(&self) -> crate::BombArrivalPositions {
+        self.page.bomb_arrival_positions()
     }
 
     /// Take the world back. A witness that only reads between frames should use

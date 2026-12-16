@@ -279,6 +279,16 @@ pub struct Screen {
     /// own stores. Third window of the same kind, same opt-in
     /// ([`Screen::arm_para_gate_probe`]), same exclusion, same per-frame clear.
     para_reads: ParaReadPositions,
+    /// 【P173a】Where in the frame each bomb merge pass **arrived** — the fourth window of
+    /// the same kind, written by the same recorder as [`Screen::bomb_draw_log`] and under
+    /// the same [`Screen::arm_bomb_draw_log`] switch.
+    ///
+    /// It is a window of its own rather than another field of [`BombDrawArrival`] because
+    /// it is **complete** where that log is capped: the log holds
+    /// [`BOMB_DRAW_LOG_CAPACITY`] arrivals and drops the rest, while every arrival pushes
+    /// a position here, so a frame whose arrivals exceed the cap still says where all of
+    /// them landed.
+    bomb_arrivals: BombArrivalPositions,
     /// 【P116a】Observability again: **who last wrote each page byte**, stamped by
     /// the two primitives that can change a byte ([`Screen::xor_draw`] for every
     /// `eor`/`sta` sprite leg, [`Screen::store_byte`] for the init passes' plain
@@ -1509,12 +1519,14 @@ impl SpriteContacts {
 }
 
 /// How many readings one frame's [`ReadPositions`] window holds — the same window type
-/// carries the shell's `$5F70` stream, the `$5460` gate's stream, and the `$4C8E` para
-/// stream. The shell segment asks once per step of every live record, which the rides
-/// measured at well under a hundred readings; the gate is asked at most once per slot
-/// scan, so its headroom is much larger; a para pass contributes four readings per
-/// record whose draw leg reached the page. Either way anything past the capacity counts
-/// into [`ReadPositions::overflow`] instead of being dropped silently.
+/// carries the shell's `$5F70` stream, the `$5460` gate's stream, the `$4C8E` para
+/// stream, and the bomb drawer's arrivals. The shell segment asks once per step of every
+/// live record, which the rides measured at well under a hundred readings; the gate is
+/// asked at most once per slot scan, so its headroom is much larger; a para pass
+/// contributes four readings per record whose draw leg reached the page; a bomb frame
+/// contributes at most two arrivals per live record ([`BOMB_DRAW_LOG_CAPACITY`]'s own
+/// bound). Either way anything past the capacity counts into
+/// [`ReadPositions::overflow`] instead of being dropped silently.
 pub const READ_LOG_CAPACITY: usize = 192;
 
 /// Where in one frame's write stream each `$5F70` reading fell — the reading-level
@@ -1581,6 +1593,8 @@ pub type ShellReadPositions = ReadPositions;
 pub type GateReadPositions = ReadPositions;
 /// Where in the frame each `$4C8E` para reading fell (【P172a】).
 pub type ParaReadPositions = ReadPositions;
+/// Where in the frame each bomb merge pass arrived (【P173a】).
+pub type BombArrivalPositions = ReadPositions;
 
 /// What one [`Screen`] was asked at the shell probe's `$5F70` gates, and what it
 /// answered.
@@ -1646,6 +1660,7 @@ impl Screen {
             shell_reads: ShellReadPositions::EMPTY,
             gate_reads: GateReadPositions::EMPTY,
             para_reads: ParaReadPositions::EMPTY,
+            bomb_arrivals: BombArrivalPositions::EMPTY,
             last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
             painter: PageWriter::Untagged,
             page_changes: Vec::new(),
@@ -1670,6 +1685,7 @@ impl Screen {
             shell_reads: ShellReadPositions::EMPTY,
             gate_reads: GateReadPositions::EMPTY,
             para_reads: ParaReadPositions::EMPTY,
+            bomb_arrivals: BombArrivalPositions::EMPTY,
             // An adopted page arrives with no history: the Screen did not paint
             // these bytes, so it must not claim it knows who did.
             last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
@@ -1695,6 +1711,7 @@ impl Screen {
         self.shell_reads = ShellReadPositions::EMPTY;
         self.gate_reads = GateReadPositions::EMPTY;
         self.para_reads = ParaReadPositions::EMPTY;
+        self.bomb_arrivals = BombArrivalPositions::EMPTY;
     }
 
     /// 【P167a】Start recording **this frame's** page changes
@@ -1771,6 +1788,18 @@ impl Screen {
         self.draw_log.armed = true;
     }
 
+    /// Stop recording. The window keeps whatever it holds until
+    /// [`Screen::clear_bomb_draw_log`], and the frame's arrival positions keep their own
+    /// per-frame life through [`Screen::begin_frame`].
+    ///
+    /// 【P173a】added for the rides that trace a handful of frames of a life: an arrival
+    /// costs the recorder a whole-page digest, so a witness that reads one traced frame
+    /// switches the recorder off before the cheap frames resume — 【P170a】's cost law,
+    /// learned once on the shell probe.
+    pub fn disarm_bomb_draw_log(&mut self) {
+        self.draw_log.armed = false;
+    }
+
     /// Drop this window's arrivals (the recorder stays armed). Call it once per
     /// frame to make [`Screen::bomb_draw_log`] a per-frame statement.
     pub fn clear_bomb_draw_log(&mut self) {
@@ -1791,6 +1820,15 @@ impl Screen {
         self.draw_log
     }
 
+    /// Where in **this frame** each bomb merge pass arrived ([`ReadPositions`]) — empty
+    /// until [`Screen::arm_bomb_draw_log`], cleared every frame by
+    /// [`Screen::begin_frame`], and complete even when [`Screen::bomb_draw_log`] has run
+    /// out of room. 【P173a】
+    #[must_use]
+    pub fn bomb_arrival_positions(&self) -> BombArrivalPositions {
+        self.bomb_arrivals
+    }
+
     /// The recorder's one write, from the caller that knows which pass this is.
     /// [`crate::updates::bomb_sprite_passes`] is that caller: it owns the
     /// `old_status`/`status` gates that decide whether `$69F4`/`$6A0F` runs at
@@ -1800,6 +1838,11 @@ impl Screen {
         if !self.draw_log.armed {
             return;
         }
+        // 【P173a】Where this pass landed in the frame's write stream, pushed **before**
+        // the capacity check below: the arrival log is a capped window, this stream is
+        // the frame. The count is taken now — before the merge — because the pass's own
+        // stores are exactly what must not count as having happened first.
+        self.bomb_arrivals.push(self.page_changes.len() as u32);
         if self.draw_log.len == BOMB_DRAW_LOG_CAPACITY {
             self.draw_log.overflow += 1;
             return;
@@ -4707,6 +4750,118 @@ mod tests {
             watched.para_read_positions().positions(),
             &[0; PARA_PROBE_STORES],
             "the window fills with zeroes for the same reason"
+        );
+    }
+
+    /// 【P173a】The bomb drawer's **arrival** positions, pinned without a machine.
+    ///
+    /// A bomb merge pass reads the very bytes it is about to XOR, so where an arrival
+    /// sits in the frame's write stream is what fixes what it read — 【P170a】/【P171a】/
+    /// 【P172a】's law applied to a whole pass instead of one byte. Two facts are worth
+    /// pinning with no ride behind them: the position is taken **before** the pass's own
+    /// stores (a recorder that counted its own merge first would push every pass one
+    /// step late and still match a boundary feed), and this window is **complete** where
+    /// [`BombDrawLog`] is capped — the log keeps [`BOMB_DRAW_LOG_CAPACITY`] arrivals and
+    /// counts the rest as overflow, while every arrival still lands here.
+    #[test]
+    fn the_bomb_draw_log_records_where_in_the_frame_each_pass_arrived() {
+        let sprite = [0x3cu8; BOMB_SPRITE_BYTES];
+        let (row, col) = (60u8, 4u8);
+
+        // Unarmed, an arrival is silence, not evidence.
+        let mut quiet = Screen::new();
+        quiet.record_bomb_draw(false, row, col, &sprite);
+        assert!(quiet.bomb_arrival_positions().positions().is_empty());
+        assert!(quiet.bomb_draw_log().arrivals().is_empty());
+
+        let mut watched = Screen::new();
+        watched.arm_bomb_draw_log();
+        watched.arm_page_change_log();
+        watched.record_bomb_draw(false, row, col, &sprite);
+        assert_eq!(
+            watched.bomb_arrival_positions().positions(),
+            &[0],
+            "a pass that arrives before any paint of the frame counts none"
+        );
+        // The merge itself: eight page changes. A later arrival counts them — so the
+        // zero above was taken before this pass's own stores, not after them.
+        // `bomb_pass` answers "did any byte contact ink", which a dark page answers
+        // false; what this test needs is that the merge **happened**, and the page-change
+        // log says that directly.
+        assert!(
+            !watched.bomb_pass(row, col, &sprite),
+            "a dark page contacts nothing"
+        );
+        assert_eq!(
+            u32::try_from(watched.page_changes().len()).unwrap(),
+            u32::try_from(BOMB_SPRITE_BYTES).unwrap(),
+            "one pass paints one byte per sprite slot on a dark page"
+        );
+        watched.record_bomb_draw(true, row, col, &sprite);
+        assert_eq!(
+            watched.bomb_arrival_positions().positions(),
+            &[0, u32::try_from(BOMB_SPRITE_BYTES).unwrap()],
+            "the second pass arrives after the first one's stores"
+        );
+
+        // A frame boundary restarts the count, window included.
+        watched.begin_frame();
+        watched.record_bomb_draw(false, row, col, &sprite);
+        assert_eq!(
+            watched.bomb_arrival_positions().positions(),
+            &[0],
+            "a position is a place **in the frame**"
+        );
+
+        // Past the log's cap the window keeps going: the log drops and counts, the
+        // frame's timeline does not. ★Note the two windows become per-frame differently
+        // — [`Screen::begin_frame`] clears the position window by itself, the arrival log
+        // needs an explicit [`Screen::clear_bomb_draw_log`]. Both are restarted here so
+        // the numbers below say exactly what this loop pushed, nothing more.
+        watched.begin_frame();
+        watched.clear_bomb_draw_log();
+        let extra = BOMB_DRAW_LOG_CAPACITY + 2;
+        for _ in 0..extra {
+            watched.record_bomb_draw(false, row, col, &sprite);
+        }
+        let window = watched.bomb_arrival_positions();
+        let log = watched.bomb_draw_log();
+        assert_eq!(
+            window.positions().len(),
+            extra,
+            "every arrival pushed a place, capped log or not"
+        );
+        assert_eq!(log.arrivals().len(), BOMB_DRAW_LOG_CAPACITY);
+        assert_eq!(
+            log.overflow(),
+            2,
+            "and the log says out loud that it dropped two"
+        );
+
+        // The coupling every position stream shares: probe armed, page-change log
+        // unarmed ⇒ the frame reports no writes at all.
+        let mut blind = Screen::new();
+        blind.arm_bomb_draw_log();
+        blind.record_bomb_draw(false, row, col, &sprite);
+        blind.bomb_pass(row, col, &sprite);
+        blind.record_bomb_draw(true, row, col, &sprite);
+        assert!(blind.page_changes().is_empty(), "and still unlogged");
+        assert_eq!(
+            blind.bomb_arrival_positions().positions(),
+            &[0, 0],
+            "the window fills with zeroes for the same reason"
+        );
+
+        // And the recorder can be switched off, which is what lets a ride that traces
+        // one frame in 250 keep its cheap frames cheap: a disarmed recorder neither
+        // folds a digest nor pushes a place.
+        blind.disarm_bomb_draw_log();
+        blind.bomb_pass(row, col, &sprite);
+        blind.record_bomb_draw(false, row, col, &sprite);
+        assert_eq!(
+            blind.bomb_arrival_positions().positions().len(),
+            2,
+            "disarmed means no further arrival reaches the window"
         );
     }
 }
