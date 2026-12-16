@@ -1,0 +1,360 @@
+{
+ "note": "p122d/p122e 探针读数原样归档。嵌套口径见 p5b122_eq5_window_ledger.md §1d：多 boot 带上 *_dispatch 含叠层，*_retire 为真值。",
+ "p122d_l12_full": {
+  "tape": "tape_play_l12.json",
+  "from": 0,
+  "frames": 100000,
+  "totals": {
+   "boots": 3,
+   "head_calls": 224,
+   "fine_calls": 429,
+   "fine_executed": 429,
+   "head_executed": 224
+  }
+ },
+ "p122d_l12_full2": {
+  "tape": "tape_play_l12.json",
+  "from": 0,
+  "frames": 100000,
+  "clobber_frames_total": 0,
+  "totals": {
+   "boots": 3,
+   "head_calls": 428,
+   "fine_calls": 633,
+   "fine_executed": 633,
+   "head_executed": 428
+  }
+ },
+ "p122e_l12_full": {
+  "tape": "tapes/tape_play_l12.json",
+  "from": 100000,
+  "frames": 0,
+  "boots": 3,
+  "calls": 633,
+  "cnt": {
+   "1|head_dispatch": 266,
+   "1|head_retire": 266,
+   "1|fine_dispatch": 266,
+   "1|fine_retire": 266,
+   "2|head_dispatch": 119,
+   "2|head_retire": 119,
+   "2|fine_dispatch": 238,
+   "2|fine_retire": 119,
+   "3|head_dispatch": 43,
+   "3|head_retire": 43,
+   "3|fine_dispatch": 129,
+   "3|fine_retire": 43
+  },
+  "events": []
+ },
+ "p122e_depth": {
+  "tape": "tapes/tape_play_l12.json",
+  "from": 100000,
+  "frames": 0,
+  "boots": 3,
+  "calls": 633,
+  "cnt": {
+   "1|head_dispatch": 266,
+   "1|head_retire": 266,
+   "1|fine_dispatch": 266,
+   "1|fine_retire": 266,
+   "2|head_dispatch": 119,
+   "2|head_retire": 119,
+   "2|fine_dispatch": 238,
+   "2|fine_retire": 119,
+   "3|head_dispatch": 43,
+   "3|head_retire": 43,
+   "3|fine_dispatch": 129,
+   "3|fine_retire": 43
+  },
+  "events": [
+   {
+    "inspect": 1,
+    "head_pre": "function shell(c){\n      if(busy[0]) return;\n      busy[0]=1;\n      tr",
+    "head_dep": 0,
+    "fine_dep": "see_next"
+   },
+   {
+    "inspect_fine": 1,
+    "fine_pre": "function L8332(c){\n  c.fetchConst(0xBD);\n  { const elo=c.fetchConst(0x",
+    "fine_dep": 0
+   },
+   {
+    "inspect": 2,
+    "head_pre": "function shell(c){\n      if(busy[0]) return;\n      busy[0]=1;\n      tr",
+    "head_dep": 0,
+    "fine_dep": "see_next"
+   },
+   {
+    "inspect_fine": 2,
+    "fine_pre": "(c)=>{ CALLS++;B(\"fine_dispatch\"); const pre=c.cmpEdges; const ringAtC",
+    "fine_dep": 1
+   },
+   {
+    "inspect": 3,
+    "head_pre": "function shell(c){\n      if(busy[0]) return;\n      busy[0]=1;\n      tr",
+    "head_dep": 0,
+    "fine_dep": "see_next"
+   },
+   {
+    "inspect_fine": 3,
+    "fine_pre": "(c)=>{ CALLS++;B(\"fine_dispatch\"); const pre=c.cmpEdges; const ringAtC",
+    "fine_dep": 1
+   }
+  ]
+ },
+ "p122e_pair_f51501": {
+  "tape": "tapes/tape_play_l12.json",
+  "from": 51400,
+  "frames": 200,
+  "boots": 2,
+  "calls": 270,
+  "cnt": {
+   "1|head_dispatch": 266,
+   "1|head_retire": 266,
+   "1|fine_dispatch": 266,
+   "1|fine_retire": 266,
+   "2|head_dispatch": 2,
+   "2|head_retire": 2,
+   "2|fine_dispatch": 4,
+   "2|fine_retire": 2
+  },
+  "events": [
+   {
+    "boot": 2,
+    "f": 51501,
+    "x": "00",
+    "edges": 1,
+    "ring_at_call": [
+     "10307>8307->830a",
+     "1030a>830a->830d",
+     "1030d>830d->830f",
+     "1030f>830f->8312",
+     "10312>8312->8507",
+     "10507>8507->850a",
+     "1050a>850a->850c",
+     "1050c>850c->8556",
+     "10556>8556->8557",
+     "10557>8557->8315",
+     "10315>8315->8318",
+     "10318>8318->831b",
+     "1031b>831b->831d",
+     "1031d>831d->8332"
+    ],
+    "ring_post": [
+     "10301>8301->8303",
+     "10303>8303->8305",
+     "10305>8305->8307",
+     "10307>8307->830a",
+     "1030a>830a->830d",
+     "1030d>830d->830f",
+     "1030f>830f->8312",
+     "10312>8312->8507",
+     "10507>8507->850a",
+     "1050a>850a->850c",
+     "1050c>850c->8556",
+     "10556>8556->8557",
+     "10557>8557->8315",
+     "10315>8315->8318",
+     "10318>8318->831b",
+     "1031b>831b->831d",
+     "1031d>831d->8332",
+     "10332>8332->8335"
+    ]
+   },
+   {
+    "boot": 2,
+    "f": 51501,
+    "x": "00",
+    "edges": 1,
+    "ring_at_call": [
+     "10307>8307->830a",
+     "1030a>830a->830d",
+     "1030d>830d->830f",
+     "1030f>830f->8312",
+     "10312>8312->8507",
+     "10507>8507->850a",
+     "1050a>850a->850c",
+     "1050c>850c->8556",
+     "10556>8556->8557",
+     "10557>8557->8315",
+     "10315>8315->8318",
+     "10318>8318->831b",
+     "1031b>831b->831d",
+     "1031d>831d->8332"
+    ],
+    "ring_post": [
+     "10301>8301->8303",
+     "10303>8303->8305",
+     "10305>8305->8307",
+     "10307>8307->830a",
+     "1030a>830a->830d",
+     "1030d>830d->830f",
+     "1030f>830f->8312",
+     "10312>8312->8507",
+     "10507>8507->850a",
+     "1050a>850a->850c",
+     "1050c>850c->8556",
+     "10556>8556->8557",
+     "10557>8557->8315",
+     "10315>8315->8318",
+     "10318>8318->831b",
+     "1031b>831b->831d",
+     "1031d>831d->8332",
+     "10332>8332->8335"
+    ]
+   },
+   {
+    "boot": 2,
+    "f": 51543,
+    "x": "03",
+    "edges": 1,
+    "ring_at_call": [
+     "10307>8307->830a",
+     "1030a>830a->830d",
+     "1030d>830d->830f",
+     "1030f>830f->8312",
+     "10312>8312->8507",
+     "10507>8507->850a",
+     "1050a>850a->850c",
+     "1050c>850c->8556",
+     "10556>8556->8557",
+     "10557>8557->8315",
+     "10315>8315->8318",
+     "10318>8318->831b",
+     "1031b>831b->831d",
+     "1031d>831d->8332"
+    ],
+    "ring_post": [
+     "10301>8301->8303",
+     "10303>8303->8305",
+     "10305>8305->8307",
+     "10307>8307->830a",
+     "1030a>830a->830d",
+     "1030d>830d->830f",
+     "1030f>830f->8312",
+     "10312>8312->8507",
+     "10507>8507->850a",
+     "1050a>850a->850c",
+     "1050c>850c->8556",
+     "10556>8556->8557",
+     "10557>8557->8315",
+     "10315>8315->8318",
+     "10318>8318->831b",
+     "1031b>831b->831d",
+     "1031d>831d->8332",
+     "10332>8332->8335"
+    ]
+   },
+   {
+    "boot": 2,
+    "f": 51543,
+    "x": "03",
+    "edges": 1,
+    "ring_at_call": [
+     "10307>8307->830a",
+     "1030a>830a->830d",
+     "1030d>830d->830f",
+     "1030f>830f->8312",
+     "10312>8312->8507",
+     "10507>8507->850a",
+     "1050a>850a->850c",
+     "1050c>850c->8556",
+     "10556>8556->8557",
+     "10557>8557->8315",
+     "10315>8315->8318",
+     "10318>8318->831b",
+     "1031b>831b->831d",
+     "1031d>831d->8332"
+    ],
+    "ring_post": [
+     "10301>8301->8303",
+     "10303>8303->8305",
+     "10305>8305->8307",
+     "10307>8307->830a",
+     "1030a>830a->830d",
+     "1030d>830d->830f",
+     "1030f>830f->8312",
+     "10312>8312->8507",
+     "10507>8507->850a",
+     "1050a>850a->850c",
+     "1050c>850c->8556",
+     "10556>8556->8557",
+     "10557>8557->8315",
+     "10315>8315->8318",
+     "10318>8318->831b",
+     "1031b>831b->831d",
+     "1031d>831d->8332",
+     "10332>8332->8335"
+    ]
+   }
+  ]
+ },
+ "p122e_cut48584": {
+  "tape": "tapes/tape_play_l12.json",
+  "from": 48584,
+  "frames": 0,
+  "boots": 1,
+  "calls": 266,
+  "cnt": {
+   "1|head_dispatch": 266,
+   "1|head_retire": 266,
+   "1|fine_dispatch": 266,
+   "1|fine_retire": 266
+  },
+  "events": [
+   {
+    "inspect": 1,
+    "head_pre": "function shell(c){\n      if(busy[0]) return;\n      busy[0]=1;\n      tr",
+    "head_dep": 0,
+    "fine_dep": "see_next"
+   },
+   {
+    "inspect_fine": 1,
+    "fine_pre": "function L8332(c){\n  c.fetchConst(0xBD);\n  { const elo=c.fetchConst(0x",
+    "fine_dep": 0
+   }
+  ]
+ },
+ "p122e_cut82110": {
+  "tape": "tapes/tape_play_l12.json",
+  "from": 82110,
+  "frames": 0,
+  "boots": 2,
+  "calls": 504,
+  "cnt": {
+   "1|head_dispatch": 266,
+   "1|head_retire": 266,
+   "1|fine_dispatch": 266,
+   "1|fine_retire": 266,
+   "2|head_dispatch": 119,
+   "2|head_retire": 119,
+   "2|fine_dispatch": 238,
+   "2|fine_retire": 119
+  },
+  "events": [
+   {
+    "inspect": 1,
+    "head_pre": "function shell(c){\n      if(busy[0]) return;\n      busy[0]=1;\n      tr",
+    "head_dep": 0,
+    "fine_dep": "see_next"
+   },
+   {
+    "inspect_fine": 1,
+    "fine_pre": "function L8332(c){\n  c.fetchConst(0xBD);\n  { const elo=c.fetchConst(0x",
+    "fine_dep": 0
+   },
+   {
+    "inspect": 2,
+    "head_pre": "function shell(c){\n      if(busy[0]) return;\n      busy[0]=1;\n      tr",
+    "head_dep": 0,
+    "fine_dep": "see_next"
+   },
+   {
+    "inspect_fine": 2,
+    "fine_pre": "(c)=>{ CALLS++;B(\"fine_dispatch\"); const pre=c.cmpEdges; const ringAtC",
+    "fine_dep": 1
+   }
+  ]
+ }
+}

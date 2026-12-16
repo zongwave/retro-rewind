@@ -1,0 +1,4691 @@
+{
+ "schema": "dd2-p5b122-runs/v1",
+ "batch": "P5b122（取证·零规则）",
+ "question": "宽窗自然带内是否出现过细判现场 &$7F==5；每一次把 &$7F 变成 5 的写入到下一次同槽细判隔多久；细判取数还有哪些入边（长带 C2 断的归属）",
+ "tool": "tools/p122_eq5_window.js",
+ "window_convention": "frames＝从 from 起连续 N 帧；带尾＝tape.frames 长度；bossinj 用 --mode=idle",
+ "ledger": "evidence/p5b122_eq5_window_ledger.md",
+ "bands_total_frames": {
+  "play1": 60000,
+  "advL4": 60000,
+  "bossinj": 60000,
+  "2p": 11000,
+  "fuzz_long": 20000,
+  "play_l12": 100000
+ },
+ "published": {
+  "p5b120": {
+   "play1": {
+    "from": 0,
+    "frames": 6000,
+    "L5": 12,
+    "L7": 12,
+    "L8": 0,
+    "L9": 0
+   },
+   "advL4": {
+    "from": 2500,
+    "frames": 11200,
+    "L5": 16,
+    "L7": 16,
+    "L8": 0,
+    "L9": 0
+   },
+   "bossinj": {
+    "from": 23849,
+    "frames": 2000,
+    "L5": 66,
+    "L7": 66,
+    "L8": 0,
+    "L9": 0
+   },
+   "2p": {
+    "from": 0,
+    "frames": 6000,
+    "L5": 53,
+    "L7": 53,
+    "L8": 0,
+    "L9": 0
+   },
+   "fuzz_long": {
+    "from": 0,
+    "frames": 6000,
+    "L5": 17,
+    "L7": 17,
+    "L8": 0,
+    "L9": 0
+   },
+   "play_l12": {
+    "from": 0,
+    "frames": 6000,
+    "L5": 11,
+    "L7": 11,
+    "L8": 0,
+    "L9": 0
+   }
+  },
+  "p5b121": {
+   "play1": {
+    "from": 0,
+    "frames": 6000,
+    "R8332": 12,
+    "band_writes_total": 12
+   },
+   "advL4": {
+    "from": 2500,
+    "frames": 11200,
+    "R8332": 16,
+    "band_writes_total": 153
+   },
+   "bossinj": {
+    "from": 23849,
+    "frames": 2000,
+    "R8332": 66,
+    "band_writes_total": 1926
+   },
+   "2p": {
+    "from": 0,
+    "frames": 6000,
+    "R8332": 53,
+    "band_writes_total": 13
+   },
+   "fuzz_long": {
+    "from": 0,
+    "frames": 6000,
+    "R8332": 17,
+    "band_writes_total": 13
+   },
+   "play_l12": {
+    "from": 0,
+    "frames": 6000,
+    "R8332": 11,
+    "band_writes_total": 18
+   }
+  }
+ },
+ "rows": [
+  {
+   "tag": "n_2p",
+   "band": "2p",
+   "from": 0,
+   "frames": 6000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "4f5aaf2580131a5b",
+   "L5": 53,
+   "N0": 53,
+   "L7": 53,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 53,
+   "read_and7f": {
+    "00": 53
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 13,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [],
+   "identities_vacuous": [
+    "W7_reads_inside_eq5_intervals",
+    "W8_pokes_touch_watch"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 53,
+    "C3_jsr_l7taken_body_ret": 53,
+    "C4_jsr_eq_pred": 53,
+    "C5_val_eq_controlflow": 53,
+    "W1_unresolved_writes": 13,
+    "W2_frame_change_unexplained": 11,
+    "W3_online_attribution_stale": 53,
+    "W4_offline_interval_value": 53,
+    "W5_online_offline_same_event": 53,
+    "W6_reads_before_first_event": 53,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 0,
+    "C6_two_hooks_agree": 53,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 1,
+     "00": 2
+    },
+    "s1": {
+     "80": 1,
+     "00": 2
+    },
+    "s2": {
+     "80": 1,
+     "00": 1
+    },
+    "s3": {
+     "80": 1,
+     "00": 1
+    },
+    "s4": {
+     "00": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 2974,
+     "00": 3022,
+     "ff": 4
+    },
+    "s1": {
+     "80": 2974,
+     "00": 3022,
+     "ff": 4
+    },
+    "s2": {
+     "80": 2974,
+     "00": 3022,
+     "ff": 4
+    },
+    "s3": {
+     "80": 2974,
+     "00": 3022,
+     "ff": 4
+    },
+    "s4": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s5": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s6": {
+     "00": 5996,
+     "ff": 4
+    }
+   },
+   "frame_changes": 11,
+   "orphans": 0,
+   "irq_seq": 8862,
+   "irq_inside_body": 0,
+   "classify": {
+    "both": 53,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 53,
+    "fine_edge_exec": 53,
+    "divert_edge": 0,
+    "head_hook": 53,
+    "fine_hook": 53,
+    "seq_edge": 53,
+    "seq_hook": 53,
+    "irq_seq": 8862,
+    "irq_nested": 7,
+    "irq_inside_body": 0,
+    "irq_inside_body_edge": 0,
+    "hand_exit_rti": 8671,
+    "hand_exit_nobyte": 184,
+    "fine_no_head": 0
+   },
+   "pred_via": {
+    "direct": 53
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     53,
+     53
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     53
+    ],
+    "C12_irq_inside_body": [
+     0,
+     0
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 53
+   },
+   "L5_pred": {
+    "ph$10315": 53
+   },
+   "orphans_sample": []
+  },
+  {
+   "tag": "n_advL4",
+   "band": "advL4",
+   "from": 2500,
+   "frames": 11200,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "42c633e4d96260e2",
+   "L5": 16,
+   "N0": 16,
+   "L7": 16,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 16,
+   "read_and7f": {
+    "00": 11,
+    "06": 4,
+    "08": 1
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 153,
+   "na": 0,
+   "occ5_natural": 1,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [
+    {
+     "cell": "s0",
+     "kind": "channel",
+     "f": 10072,
+     "pre": "00",
+     "post": "05",
+     "site": "ph$101a3",
+     "txt": "sta $0361,X",
+     "rout": "slot_script_tick_80c7",
+     "reads_inside": 0,
+     "interval_frames": 6,
+     "frames_to_next_read": 2531,
+     "overwritten_before_next_read": true
+    }
+   ],
+   "gap_frames_to_next_read": {
+    "n": 1,
+    "min": 2531,
+    "max": 2531,
+    "overwritten_before_next_read": 1
+   },
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [],
+   "identities_vacuous": [],
+   "identity_population": {
+    "C1_l6_eq_l5three": 16,
+    "C3_jsr_l7taken_body_ret": 16,
+    "C4_jsr_eq_pred": 16,
+    "C5_val_eq_controlflow": 16,
+    "W1_unresolved_writes": 153,
+    "W2_frame_change_unexplained": 40,
+    "W3_online_attribution_stale": 16,
+    "W4_offline_interval_value": 16,
+    "W5_online_offline_same_event": 16,
+    "W6_reads_before_first_event": 16,
+    "W7_reads_inside_eq5_intervals": 1,
+    "W8_pokes_touch_watch": 12,
+    "C6_two_hooks_agree": 16,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 11,
+     "82": 1,
+     "86": 2,
+     "87": 1,
+     "00": 17,
+     "03": 1,
+     "05": 1,
+     "08": 2,
+     "07": 1
+    },
+    "s1": {
+     "00": 14
+    },
+    "s2": {
+     "80": 12,
+     "00": 2,
+     "08": 2
+    },
+    "s3": {
+     "80": 8,
+     "00": 2,
+     "08": 1
+    },
+    "s4": {
+     "00": 72,
+     "08": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 7190,
+     "82": 91,
+     "86": 858,
+     "87": 82,
+     "00": 4539,
+     "03": 247,
+     "05": 6,
+     "07": 71,
+     "08": 612,
+     "ff": 4
+    },
+    "s1": {
+     "00": 13696,
+     "ff": 4
+    },
+    "s2": {
+     "80": 8044,
+     "00": 4706,
+     "08": 946,
+     "ff": 4
+    },
+    "s3": {
+     "80": 8673,
+     "00": 4706,
+     "08": 317,
+     "ff": 4
+    },
+    "s4": {
+     "00": 10961,
+     "08": 2735,
+     "ff": 4
+    },
+    "s5": {
+     "00": 13696,
+     "ff": 4
+    },
+    "s6": {
+     "00": 13696,
+     "ff": 4
+    }
+   },
+   "frame_changes": 40,
+   "orphans": 0,
+   "irq_seq": 21006,
+   "irq_inside_body": 0,
+   "classify": {
+    "both": 16,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 16,
+    "fine_edge_exec": 16,
+    "divert_edge": 0,
+    "head_hook": 16,
+    "fine_hook": 16,
+    "seq_edge": 16,
+    "seq_hook": 16,
+    "irq_seq": 21006,
+    "irq_nested": 29,
+    "irq_inside_body": 0,
+    "irq_inside_body_edge": 0,
+    "hand_exit_rti": 20336,
+    "hand_exit_nobyte": 640,
+    "fine_no_head": 0
+   },
+   "pred_via": {
+    "direct": 16
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     16,
+     16
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     16
+    ],
+    "C12_irq_inside_body": [
+     0,
+     0
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 16
+   },
+   "L5_pred": {
+    "ph$10315": 16
+   },
+   "orphans_sample": []
+  },
+  {
+   "tag": "n_bossinj",
+   "band": "bossinj",
+   "from": 23849,
+   "frames": 2000,
+   "mode": "idle",
+   "boots": 1,
+   "tape_sha": "0b5c55917699c99d",
+   "L5": 66,
+   "N0": 66,
+   "L7": 66,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 66,
+   "read_and7f": {
+    "00": 66
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 1926,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [],
+   "identities_vacuous": [
+    "W2_frame_change_unexplained",
+    "W7_reads_inside_eq5_intervals"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 66,
+    "C3_jsr_l7taken_body_ret": 66,
+    "C4_jsr_eq_pred": 66,
+    "C5_val_eq_controlflow": 66,
+    "W1_unresolved_writes": 1926,
+    "W2_frame_change_unexplained": 0,
+    "W3_online_attribution_stale": 66,
+    "W4_offline_interval_value": 66,
+    "W5_online_offline_same_event": 66,
+    "W6_reads_before_first_event": 66,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 6,
+    "C6_two_hooks_agree": 66,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 9,
+     "82": 1,
+     "00": 8
+    },
+    "s1": {
+     "00": 7
+    },
+    "s2": {
+     "80": 6,
+     "00": 2
+    },
+    "s3": {
+     "80": 10,
+     "00": 2
+    },
+    "s4": {
+     "80": 1831,
+     "00": 1
+    },
+    "s5": {
+     "80": 47,
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 21357,
+     "82": 634,
+     "00": 3854,
+     "ff": 4
+    },
+    "s1": {
+     "00": 25845,
+     "ff": 4
+    },
+    "s2": {
+     "80": 21403,
+     "00": 4442,
+     "ff": 4
+    },
+    "s3": {
+     "80": 21403,
+     "00": 4442,
+     "ff": 4
+    },
+    "s4": {
+     "80": 5682,
+     "00": 20163,
+     "ff": 4
+    },
+    "s5": {
+     "80": 2122,
+     "00": 23723,
+     "ff": 4
+    },
+    "s6": {
+     "00": 25845,
+     "ff": 4
+    }
+   },
+   "frame_changes": 0,
+   "orphans": 0,
+   "irq_seq": 46657,
+   "irq_inside_body": 0,
+   "classify": {
+    "both": 66,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 66,
+    "fine_edge_exec": 66,
+    "divert_edge": 0,
+    "head_hook": 66,
+    "fine_hook": 66,
+    "seq_edge": 66,
+    "seq_hook": 66,
+    "irq_seq": 46657,
+    "irq_nested": 22,
+    "irq_inside_body": 0,
+    "irq_inside_body_edge": 0,
+    "hand_exit_rti": 45163,
+    "hand_exit_nobyte": 1472,
+    "fine_no_head": 0
+   },
+   "pred_via": {
+    "direct": 66
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     66,
+     66
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     66
+    ],
+    "C12_irq_inside_body": [
+     0,
+     0
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 9,
+    "ph$10324": 57
+   },
+   "L5_pred": {
+    "ph$10315": 66
+   },
+   "orphans_sample": []
+  },
+  {
+   "tag": "n_fuzz_long",
+   "band": "fuzz_long",
+   "from": 0,
+   "frames": 6000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "c8135e41fff8ec13",
+   "L5": 17,
+   "N0": 17,
+   "L7": 17,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 17,
+   "read_and7f": {
+    "00": 17
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 13,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [],
+   "identities_vacuous": [
+    "W7_reads_inside_eq5_intervals",
+    "W8_pokes_touch_watch"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 17,
+    "C3_jsr_l7taken_body_ret": 17,
+    "C4_jsr_eq_pred": 17,
+    "C5_val_eq_controlflow": 17,
+    "W1_unresolved_writes": 13,
+    "W2_frame_change_unexplained": 10,
+    "W3_online_attribution_stale": 17,
+    "W4_offline_interval_value": 17,
+    "W5_online_offline_same_event": 17,
+    "W6_reads_before_first_event": 17,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 0,
+    "C6_two_hooks_agree": 17,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 1,
+     "00": 2
+    },
+    "s1": {
+     "00": 2
+    },
+    "s2": {
+     "80": 1,
+     "00": 1
+    },
+    "s3": {
+     "80": 2,
+     "00": 1
+    },
+    "s4": {
+     "00": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 5631,
+     "00": 365,
+     "ff": 4
+    },
+    "s1": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s2": {
+     "80": 5630,
+     "00": 366,
+     "ff": 4
+    },
+    "s3": {
+     "80": 5630,
+     "00": 366,
+     "ff": 4
+    },
+    "s4": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s5": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s6": {
+     "00": 5996,
+     "ff": 4
+    }
+   },
+   "frame_changes": 10,
+   "orphans": 0,
+   "irq_seq": 11517,
+   "irq_inside_body": 1,
+   "classify": {
+    "both": 17,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 17,
+    "fine_edge_exec": 18,
+    "divert_edge": 0,
+    "head_hook": 17,
+    "fine_hook": 17,
+    "seq_edge": 17,
+    "seq_hook": 17,
+    "irq_seq": 11517,
+    "irq_nested": 7,
+    "irq_inside_body": 1,
+    "irq_inside_body_edge": 1,
+    "hand_exit_rti": 11363,
+    "hand_exit_nobyte": 146,
+    "fine_no_head": 1
+   },
+   "pred_via": {
+    "direct": 16,
+    "rti:irq_or_brk": 1
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     17,
+     17
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     17
+    ],
+    "C12_irq_inside_body": [
+     1,
+     1
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 17
+   },
+   "L5_pred": {
+    "ph$10315": 17
+   },
+   "orphans_sample": []
+  },
+  {
+   "tag": "n_play1",
+   "band": "play1",
+   "from": 0,
+   "frames": 6000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "6919a6187a2595dd",
+   "L5": 12,
+   "N0": 12,
+   "L7": 12,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 12,
+   "read_and7f": {
+    "00": 12
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 12,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [],
+   "identities_vacuous": [
+    "W7_reads_inside_eq5_intervals",
+    "W8_pokes_touch_watch"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 12,
+    "C3_jsr_l7taken_body_ret": 12,
+    "C4_jsr_eq_pred": 12,
+    "C5_val_eq_controlflow": 12,
+    "W1_unresolved_writes": 12,
+    "W2_frame_change_unexplained": 10,
+    "W3_online_attribution_stale": 12,
+    "W4_offline_interval_value": 12,
+    "W5_online_offline_same_event": 12,
+    "W6_reads_before_first_event": 12,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 0,
+    "C6_two_hooks_agree": 12,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 1,
+     "00": 2
+    },
+    "s1": {
+     "00": 2
+    },
+    "s2": {
+     "80": 1,
+     "00": 1
+    },
+    "s3": {
+     "80": 1,
+     "00": 1
+    },
+    "s4": {
+     "00": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 2775,
+     "00": 3221,
+     "ff": 4
+    },
+    "s1": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s2": {
+     "80": 2774,
+     "00": 3222,
+     "ff": 4
+    },
+    "s3": {
+     "80": 2774,
+     "00": 3222,
+     "ff": 4
+    },
+    "s4": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s5": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s6": {
+     "00": 5996,
+     "ff": 4
+    }
+   },
+   "frame_changes": 10,
+   "orphans": 0,
+   "irq_seq": 8663,
+   "irq_inside_body": 0,
+   "classify": {
+    "both": 12,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 12,
+    "fine_edge_exec": 12,
+    "divert_edge": 0,
+    "head_hook": 12,
+    "fine_hook": 12,
+    "seq_edge": 12,
+    "seq_hook": 12,
+    "irq_seq": 8663,
+    "irq_nested": 6,
+    "irq_inside_body": 0,
+    "irq_inside_body_edge": 0,
+    "hand_exit_rti": 8464,
+    "hand_exit_nobyte": 192,
+    "fine_no_head": 0
+   },
+   "pred_via": {
+    "direct": 12
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     12,
+     12
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     12
+    ],
+    "C12_irq_inside_body": [
+     0,
+     0
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 12
+   },
+   "L5_pred": {
+    "ph$10315": 12
+   },
+   "orphans_sample": []
+  },
+  {
+   "tag": "n_play_l12",
+   "band": "play_l12",
+   "from": 0,
+   "frames": 6000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "691ef77ce56645fe",
+   "L5": 11,
+   "N0": 11,
+   "L7": 11,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 11,
+   "read_and7f": {
+    "00": 11
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 18,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [],
+   "identities_vacuous": [
+    "W7_reads_inside_eq5_intervals"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 11,
+    "C3_jsr_l7taken_body_ret": 11,
+    "C4_jsr_eq_pred": 11,
+    "C5_val_eq_controlflow": 11,
+    "W1_unresolved_writes": 18,
+    "W2_frame_change_unexplained": 10,
+    "W3_online_attribution_stale": 11,
+    "W4_offline_interval_value": 11,
+    "W5_online_offline_same_event": 11,
+    "W6_reads_before_first_event": 11,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 11,
+    "C6_two_hooks_agree": 11,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 1,
+     "00": 2
+    },
+    "s1": {
+     "00": 2
+    },
+    "s2": {
+     "80": 3,
+     "00": 1
+    },
+    "s3": {
+     "80": 5,
+     "00": 1
+    },
+    "s4": {
+     "00": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 3470,
+     "00": 2526,
+     "ff": 4
+    },
+    "s1": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s2": {
+     "80": 3469,
+     "00": 2527,
+     "ff": 4
+    },
+    "s3": {
+     "80": 3469,
+     "00": 2527,
+     "ff": 4
+    },
+    "s4": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s5": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s6": {
+     "00": 5996,
+     "ff": 4
+    }
+   },
+   "frame_changes": 10,
+   "orphans": 0,
+   "irq_seq": 9167,
+   "irq_inside_body": 0,
+   "classify": {
+    "both": 11,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 11,
+    "fine_edge_exec": 11,
+    "divert_edge": 0,
+    "head_hook": 11,
+    "fine_hook": 11,
+    "seq_edge": 11,
+    "seq_hook": 11,
+    "irq_seq": 9167,
+    "irq_nested": 8,
+    "irq_inside_body": 0,
+    "irq_inside_body_edge": 0,
+    "hand_exit_rti": 8874,
+    "hand_exit_nobyte": 285,
+    "fine_no_head": 0
+   },
+   "pred_via": {
+    "direct": 11
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     11,
+     11
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     11
+    ],
+    "C12_irq_inside_body": [
+     0,
+     0
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 11
+   },
+   "L5_pred": {
+    "ph$10315": 11
+   },
+   "orphans_sample": []
+  },
+  {
+   "tag": "w_2p",
+   "band": "2p",
+   "from": 0,
+   "frames": 11000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "4f5aaf2580131a5b",
+   "L5": 160,
+   "N0": 160,
+   "L7": 160,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 160,
+   "read_and7f": {
+    "00": 160
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 15,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [],
+   "identities_vacuous": [
+    "W7_reads_inside_eq5_intervals",
+    "W8_pokes_touch_watch"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 160,
+    "C3_jsr_l7taken_body_ret": 160,
+    "C4_jsr_eq_pred": 160,
+    "C5_val_eq_controlflow": 160,
+    "W1_unresolved_writes": 15,
+    "W2_frame_change_unexplained": 11,
+    "W3_online_attribution_stale": 160,
+    "W4_offline_interval_value": 160,
+    "W5_online_offline_same_event": 160,
+    "W6_reads_before_first_event": 160,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 0,
+    "C6_two_hooks_agree": 160,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 2,
+     "00": 2
+    },
+    "s1": {
+     "80": 2,
+     "00": 2
+    },
+    "s2": {
+     "80": 1,
+     "00": 1
+    },
+    "s3": {
+     "80": 1,
+     "00": 1
+    },
+    "s4": {
+     "00": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 7974,
+     "00": 3022,
+     "ff": 4
+    },
+    "s1": {
+     "80": 7974,
+     "00": 3022,
+     "ff": 4
+    },
+    "s2": {
+     "80": 7974,
+     "00": 3022,
+     "ff": 4
+    },
+    "s3": {
+     "80": 7974,
+     "00": 3022,
+     "ff": 4
+    },
+    "s4": {
+     "00": 10996,
+     "ff": 4
+    },
+    "s5": {
+     "00": 10996,
+     "ff": 4
+    },
+    "s6": {
+     "00": 10996,
+     "ff": 4
+    }
+   },
+   "frame_changes": 11,
+   "orphans": 0,
+   "irq_seq": 18863,
+   "irq_inside_body": 0,
+   "classify": {
+    "both": 160,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 160,
+    "fine_edge_exec": 160,
+    "divert_edge": 0,
+    "head_hook": 160,
+    "fine_hook": 160,
+    "seq_edge": 160,
+    "seq_hook": 160,
+    "irq_seq": 18863,
+    "irq_nested": 10,
+    "irq_inside_body": 0,
+    "irq_inside_body_edge": 0,
+    "hand_exit_rti": 18407,
+    "hand_exit_nobyte": 445,
+    "fine_no_head": 0
+   },
+   "pred_via": {
+    "direct": 160
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     160,
+     160
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     160
+    ],
+    "C12_irq_inside_body": [
+     0,
+     0
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 160
+   },
+   "L5_pred": {
+    "ph$10315": 160
+   },
+   "orphans_sample": []
+  },
+  {
+   "tag": "w_advL4",
+   "band": "advL4",
+   "from": 2500,
+   "frames": 57500,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "42c633e4d96260e2",
+   "L5": 64,
+   "N0": 64,
+   "L7": 64,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 64,
+   "read_and7f": {
+    "00": 59,
+    "06": 4,
+    "08": 1
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 185,
+   "na": 0,
+   "occ5_natural": 1,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [
+    {
+     "cell": "s0",
+     "kind": "channel",
+     "f": 10072,
+     "pre": "00",
+     "post": "05",
+     "site": "ph$101a3",
+     "txt": "sta $0361,X",
+     "rout": "slot_script_tick_80c7",
+     "reads_inside": 0,
+     "interval_frames": 6,
+     "frames_to_next_read": 2531,
+     "overwritten_before_next_read": true
+    }
+   ],
+   "gap_frames_to_next_read": {
+    "n": 1,
+    "min": 2531,
+    "max": 2531,
+    "overwritten_before_next_read": 1
+   },
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [],
+   "identities_vacuous": [],
+   "identity_population": {
+    "C1_l6_eq_l5three": 64,
+    "C3_jsr_l7taken_body_ret": 64,
+    "C4_jsr_eq_pred": 64,
+    "C5_val_eq_controlflow": 64,
+    "W1_unresolved_writes": 185,
+    "W2_frame_change_unexplained": 42,
+    "W3_online_attribution_stale": 64,
+    "W4_offline_interval_value": 64,
+    "W5_online_offline_same_event": 64,
+    "W6_reads_before_first_event": 64,
+    "W7_reads_inside_eq5_intervals": 1,
+    "W8_pokes_touch_watch": 12,
+    "C6_two_hooks_agree": 64,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 15,
+     "82": 1,
+     "86": 2,
+     "87": 1,
+     "00": 18,
+     "03": 1,
+     "05": 1,
+     "08": 2,
+     "07": 1
+    },
+    "s1": {
+     "00": 15
+    },
+    "s2": {
+     "80": 28,
+     "00": 2,
+     "08": 2
+    },
+    "s3": {
+     "80": 18,
+     "00": 2,
+     "08": 1
+    },
+    "s4": {
+     "00": 72,
+     "08": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 51489,
+     "82": 91,
+     "86": 2843,
+     "87": 82,
+     "00": 4555,
+     "03": 247,
+     "05": 6,
+     "07": 71,
+     "08": 612,
+     "ff": 4
+    },
+    "s1": {
+     "00": 59996,
+     "ff": 4
+    },
+    "s2": {
+     "80": 54344,
+     "00": 4706,
+     "08": 946,
+     "ff": 4
+    },
+    "s3": {
+     "80": 54973,
+     "00": 4706,
+     "08": 317,
+     "ff": 4
+    },
+    "s4": {
+     "00": 10961,
+     "08": 49035,
+     "ff": 4
+    },
+    "s5": {
+     "00": 59996,
+     "ff": 4
+    },
+    "s6": {
+     "00": 59996,
+     "ff": 4
+    }
+   },
+   "frame_changes": 42,
+   "orphans": 0,
+   "irq_seq": 112303,
+   "irq_inside_body": 1,
+   "classify": {
+    "both": 64,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 64,
+    "fine_edge_exec": 65,
+    "divert_edge": 0,
+    "head_hook": 64,
+    "fine_hook": 64,
+    "seq_edge": 64,
+    "seq_hook": 64,
+    "irq_seq": 112303,
+    "irq_nested": 36,
+    "irq_inside_body": 1,
+    "irq_inside_body_edge": 1,
+    "hand_exit_rti": 110335,
+    "hand_exit_nobyte": 1932,
+    "fine_no_head": 1
+   },
+   "pred_via": {
+    "direct": 63,
+    "rti:irq_or_brk": 1
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     64,
+     64
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     64
+    ],
+    "C12_irq_inside_body": [
+     1,
+     1
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 64
+   },
+   "L5_pred": {
+    "ph$10315": 64
+   },
+   "orphans_sample": []
+  },
+  {
+   "tag": "w_bossinj",
+   "band": "bossinj",
+   "from": 23849,
+   "frames": 36151,
+   "mode": "idle",
+   "boots": 2,
+   "tape_sha": "0b5c55917699c99d",
+   "L5": 66,
+   "N0": 66,
+   "L7": 66,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 66,
+   "read_and7f": {
+    "00": 66
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 1933,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398",
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [],
+   "identities_vacuous": [
+    "W7_reads_inside_eq5_intervals"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 66,
+    "C3_jsr_l7taken_body_ret": 66,
+    "C4_jsr_eq_pred": 66,
+    "C5_val_eq_controlflow": 66,
+    "W1_unresolved_writes": 1933,
+    "W2_frame_change_unexplained": 7,
+    "W3_online_attribution_stale": 66,
+    "W4_offline_interval_value": 66,
+    "W5_online_offline_same_event": 66,
+    "W6_reads_before_first_event": 66,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 6,
+    "C6_two_hooks_agree": 66,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 9,
+     "82": 1,
+     "00": 9
+    },
+    "s1": {
+     "00": 8
+    },
+    "s2": {
+     "80": 6,
+     "00": 3
+    },
+    "s3": {
+     "80": 10,
+     "00": 3
+    },
+    "s4": {
+     "80": 1831,
+     "00": 2
+    },
+    "s5": {
+     "80": 47,
+     "00": 2
+    },
+    "s6": {
+     "00": 2
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 29722,
+     "82": 634,
+     "00": 29636,
+     "ff": 8
+    },
+    "s1": {
+     "00": 59992,
+     "ff": 8
+    },
+    "s2": {
+     "80": 29768,
+     "00": 30224,
+     "ff": 8
+    },
+    "s3": {
+     "80": 29768,
+     "00": 30224,
+     "ff": 8
+    },
+    "s4": {
+     "80": 14047,
+     "00": 45945,
+     "ff": 8
+    },
+    "s5": {
+     "80": 10487,
+     "00": 49505,
+     "ff": 8
+    },
+    "s6": {
+     "00": 59992,
+     "ff": 8
+    }
+   },
+   "frame_changes": 7,
+   "orphans": 0,
+   "irq_seq": 80802,
+   "irq_inside_body": 0,
+   "classify": {
+    "both": 66,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 66,
+    "fine_edge_exec": 66,
+    "divert_edge": 0,
+    "head_hook": 66,
+    "fine_hook": 66,
+    "seq_edge": 0,
+    "seq_hook": 0,
+    "irq_seq": 80802,
+    "irq_nested": 23,
+    "irq_inside_body": 0,
+    "irq_inside_body_edge": 0,
+    "hand_exit_rti": 79292,
+    "hand_exit_nobyte": 1486,
+    "fine_no_head": 0
+   },
+   "pred_via": {
+    "direct": 66
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     66,
+     66
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     66
+    ],
+    "C12_irq_inside_body": [
+     0,
+     0
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 9,
+    "ph$10324": 57
+   },
+   "L5_pred": {
+    "ph$10315": 66
+   },
+   "orphans_sample": []
+  },
+  {
+   "tag": "w_fuzz_long",
+   "band": "fuzz_long",
+   "from": 0,
+   "frames": 20000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "c8135e41fff8ec13",
+   "L5": 69,
+   "N0": 69,
+   "L7": 69,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 69,
+   "read_and7f": {
+    "00": 69
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 17,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [],
+   "identities_vacuous": [
+    "W7_reads_inside_eq5_intervals",
+    "W8_pokes_touch_watch"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 69,
+    "C3_jsr_l7taken_body_ret": 69,
+    "C4_jsr_eq_pred": 69,
+    "C5_val_eq_controlflow": 69,
+    "W1_unresolved_writes": 17,
+    "W2_frame_change_unexplained": 10,
+    "W3_online_attribution_stale": 69,
+    "W4_offline_interval_value": 69,
+    "W5_online_offline_same_event": 69,
+    "W6_reads_before_first_event": 69,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 0,
+    "C6_two_hooks_agree": 69,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 1,
+     "00": 2
+    },
+    "s1": {
+     "00": 2
+    },
+    "s2": {
+     "80": 2,
+     "00": 1
+    },
+    "s3": {
+     "80": 5,
+     "00": 1
+    },
+    "s4": {
+     "00": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 19631,
+     "00": 365,
+     "ff": 4
+    },
+    "s1": {
+     "00": 19996,
+     "ff": 4
+    },
+    "s2": {
+     "80": 19630,
+     "00": 366,
+     "ff": 4
+    },
+    "s3": {
+     "80": 19630,
+     "00": 366,
+     "ff": 4
+    },
+    "s4": {
+     "00": 19996,
+     "ff": 4
+    },
+    "s5": {
+     "00": 19996,
+     "ff": 4
+    },
+    "s6": {
+     "00": 19996,
+     "ff": 4
+    }
+   },
+   "frame_changes": 10,
+   "orphans": 0,
+   "irq_seq": 39517,
+   "irq_inside_body": 1,
+   "classify": {
+    "both": 69,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 69,
+    "fine_edge_exec": 70,
+    "divert_edge": 0,
+    "head_hook": 69,
+    "fine_hook": 69,
+    "seq_edge": 69,
+    "seq_hook": 69,
+    "irq_seq": 39517,
+    "irq_nested": 8,
+    "irq_inside_body": 1,
+    "irq_inside_body_edge": 1,
+    "hand_exit_rti": 39174,
+    "hand_exit_nobyte": 334,
+    "fine_no_head": 1
+   },
+   "pred_via": {
+    "direct": 68,
+    "rti:irq_or_brk": 1
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     69,
+     69
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     69
+    ],
+    "C12_irq_inside_body": [
+     1,
+     1
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 69
+   },
+   "L5_pred": {
+    "ph$10315": 69
+   },
+   "orphans_sample": []
+  },
+  {
+   "tag": "w_play1",
+   "band": "play1",
+   "from": 0,
+   "frames": 60000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "6919a6187a2595dd",
+   "L5": 249,
+   "N0": 249,
+   "L7": 249,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 249,
+   "read_and7f": {
+    "00": 249
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 20,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [],
+   "identities_vacuous": [
+    "W7_reads_inside_eq5_intervals",
+    "W8_pokes_touch_watch"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 249,
+    "C3_jsr_l7taken_body_ret": 249,
+    "C4_jsr_eq_pred": 249,
+    "C5_val_eq_controlflow": 249,
+    "W1_unresolved_writes": 20,
+    "W2_frame_change_unexplained": 12,
+    "W3_online_attribution_stale": 249,
+    "W4_offline_interval_value": 249,
+    "W5_online_offline_same_event": 249,
+    "W6_reads_before_first_event": 249,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 0,
+    "C6_two_hooks_agree": 249,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 5,
+     "00": 3
+    },
+    "s1": {
+     "00": 3
+    },
+    "s2": {
+     "80": 2,
+     "00": 1
+    },
+    "s3": {
+     "80": 2,
+     "00": 1
+    },
+    "s4": {
+     "00": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 56759,
+     "00": 3237,
+     "ff": 4
+    },
+    "s1": {
+     "00": 59996,
+     "ff": 4
+    },
+    "s2": {
+     "80": 56774,
+     "00": 3222,
+     "ff": 4
+    },
+    "s3": {
+     "80": 56774,
+     "00": 3222,
+     "ff": 4
+    },
+    "s4": {
+     "00": 59996,
+     "ff": 4
+    },
+    "s5": {
+     "00": 59996,
+     "ff": 4
+    },
+    "s6": {
+     "00": 59996,
+     "ff": 4
+    }
+   },
+   "frame_changes": 12,
+   "orphans": 0,
+   "irq_seq": 116248,
+   "irq_inside_body": 0,
+   "classify": {
+    "both": 249,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 249,
+    "fine_edge_exec": 249,
+    "divert_edge": 0,
+    "head_hook": 249,
+    "fine_hook": 249,
+    "seq_edge": 249,
+    "seq_hook": 249,
+    "irq_seq": 116248,
+    "irq_nested": 20,
+    "irq_inside_body": 0,
+    "irq_inside_body_edge": 0,
+    "hand_exit_rti": 113495,
+    "hand_exit_nobyte": 2733,
+    "fine_no_head": 0
+   },
+   "pred_via": {
+    "direct": 249
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     249,
+     249
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     249
+    ],
+    "C12_irq_inside_body": [
+     0,
+     0
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 249
+   },
+   "L5_pred": {
+    "ph$10315": 249
+   },
+   "orphans_sample": []
+  },
+  {
+   "tag": "w_play_l12",
+   "band": "play_l12",
+   "from": 0,
+   "frames": 100000,
+   "mode": "passthrough",
+   "boots": 3,
+   "tape_sha": "691ef77ce56645fe",
+   "L5": 428,
+   "N0": 428,
+   "L7": 428,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 428,
+   "read_and7f": {
+    "00": 428
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 2041,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398",
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398",
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [],
+   "identities_vacuous": [
+    "W7_reads_inside_eq5_intervals"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 428,
+    "C3_jsr_l7taken_body_ret": 428,
+    "C4_jsr_eq_pred": 428,
+    "C5_val_eq_controlflow": 428,
+    "W1_unresolved_writes": 2041,
+    "W2_frame_change_unexplained": 66,
+    "W3_online_attribution_stale": 428,
+    "W4_offline_interval_value": 428,
+    "W5_online_offline_same_event": 428,
+    "W6_reads_before_first_event": 428,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 11,
+    "C6_two_hooks_agree": 428,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 17,
+     "82": 1,
+     "00": 21,
+     "03": 1,
+     "08": 2,
+     "07": 4
+    },
+    "s1": {
+     "00": 18
+    },
+    "s2": {
+     "80": 44,
+     "00": 4,
+     "08": 2
+    },
+    "s3": {
+     "80": 42,
+     "00": 4,
+     "08": 1
+    },
+    "s4": {
+     "80": 488,
+     "00": 3
+    },
+    "s5": {
+     "80": 860,
+     "00": 3
+    },
+    "s6": {
+     "80": 523,
+     "00": 3
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 87371,
+     "82": 634,
+     "00": 8998,
+     "03": 217,
+     "07": 2750,
+     "08": 18,
+     "ff": 12
+    },
+    "s1": {
+     "00": 99988,
+     "ff": 12
+    },
+    "s2": {
+     "80": 90440,
+     "00": 9496,
+     "08": 52,
+     "ff": 12
+    },
+    "s3": {
+     "80": 90475,
+     "00": 9496,
+     "08": 17,
+     "ff": 12
+    },
+    "s4": {
+     "80": 38661,
+     "00": 61327,
+     "ff": 12
+    },
+    "s5": {
+     "80": 38937,
+     "00": 61051,
+     "ff": 12
+    },
+    "s6": {
+     "80": 37885,
+     "00": 62103,
+     "ff": 12
+    }
+   },
+   "frame_changes": 66,
+   "orphans": 0,
+   "irq_seq": 187110,
+   "irq_inside_body": 0,
+   "classify": {
+    "both": 428,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 428,
+    "fine_edge_exec": 428,
+    "divert_edge": 0,
+    "head_hook": 428,
+    "fine_hook": 428,
+    "seq_edge": 43,
+    "seq_hook": 43,
+    "irq_seq": 187110,
+    "irq_nested": 70,
+    "irq_inside_body": 0,
+    "irq_inside_body_edge": 0,
+    "hand_exit_rti": 180341,
+    "hand_exit_nobyte": 6699,
+    "fine_no_head": 0
+   },
+   "pred_via": {
+    "direct": 428
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     428,
+     428
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     428
+    ],
+    "C12_irq_inside_body": [
+     0,
+     0
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 428
+   },
+   "L5_pred": {
+    "ph$10315": 428
+   },
+   "orphans_sample": []
+  }
+ ],
+ "mutations": {
+  "blindchannel": {
+   "tag": "mut_blindchannel",
+   "band": "mut_blindchannel",
+   "from": 0,
+   "frames": 6000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "6919a6187a2595dd",
+   "L5": 12,
+   "N0": 12,
+   "L7": 12,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 12,
+   "read_and7f": {
+    "00": 12
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 12,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [
+    "W2_frame_change_unexplained",
+    "W3_online_attribution_stale",
+    "W4_offline_interval_value"
+   ],
+   "identities_vacuous": [
+    "W7_reads_inside_eq5_intervals",
+    "W8_pokes_touch_watch"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 12,
+    "C3_jsr_l7taken_body_ret": 12,
+    "C4_jsr_eq_pred": 12,
+    "C5_val_eq_controlflow": 12,
+    "W1_unresolved_writes": 12,
+    "W2_frame_change_unexplained": 10,
+    "W3_online_attribution_stale": 12,
+    "W4_offline_interval_value": 12,
+    "W5_online_offline_same_event": 12,
+    "W6_reads_before_first_event": 12,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 0,
+    "C6_two_hooks_agree": 12,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 1,
+     "00": 2
+    },
+    "s1": {
+     "00": 2
+    },
+    "s2": {
+     "80": 1,
+     "00": 1
+    },
+    "s3": {
+     "80": 1,
+     "00": 1
+    },
+    "s4": {
+     "00": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 2775,
+     "00": 3221,
+     "ff": 4
+    },
+    "s1": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s2": {
+     "80": 2774,
+     "00": 3222,
+     "ff": 4
+    },
+    "s3": {
+     "80": 2774,
+     "00": 3222,
+     "ff": 4
+    },
+    "s4": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s5": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s6": {
+     "00": 5996,
+     "ff": 4
+    }
+   },
+   "frame_changes": 10,
+   "orphans": 0,
+   "irq_seq": 8663,
+   "irq_inside_body": 0,
+   "classify": {
+    "both": 12,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 12,
+    "fine_edge_exec": 12,
+    "divert_edge": 0,
+    "head_hook": 12,
+    "fine_hook": 12,
+    "seq_edge": 12,
+    "seq_hook": 12,
+    "irq_seq": 8663,
+    "irq_nested": 6,
+    "irq_inside_body": 0,
+    "irq_inside_body_edge": 0,
+    "hand_exit_rti": 8464,
+    "hand_exit_nobyte": 192,
+    "fine_no_head": 0
+   },
+   "pred_via": {
+    "direct": 12
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     12,
+     12
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     12
+    ],
+    "C12_irq_inside_body": [
+     0,
+     0
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 12
+   },
+   "L5_pred": {
+    "ph$10315": 12
+   },
+   "orphans_sample": []
+  },
+  "blindhead": {
+   "tag": "mut_blindhead",
+   "band": "mut_blindhead",
+   "from": 0,
+   "frames": 6000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "6919a6187a2595dd",
+   "L5": 12,
+   "N0": 12,
+   "L7": 12,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 12,
+   "read_and7f": {
+    "00": 12
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 12,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [
+    "C14_hook_shortfall_eq_bypass"
+   ],
+   "identities_vacuous": [
+    "W7_reads_inside_eq5_intervals",
+    "W8_pokes_touch_watch"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 12,
+    "C3_jsr_l7taken_body_ret": 12,
+    "C4_jsr_eq_pred": 12,
+    "C5_val_eq_controlflow": 12,
+    "W1_unresolved_writes": 12,
+    "W2_frame_change_unexplained": 10,
+    "W3_online_attribution_stale": 12,
+    "W4_offline_interval_value": 12,
+    "W5_online_offline_same_event": 12,
+    "W6_reads_before_first_event": 12,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 0,
+    "C6_two_hooks_agree": 12,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 1,
+     "00": 2
+    },
+    "s1": {
+     "00": 2
+    },
+    "s2": {
+     "80": 1,
+     "00": 1
+    },
+    "s3": {
+     "80": 1,
+     "00": 1
+    },
+    "s4": {
+     "00": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 2775,
+     "00": 3221,
+     "ff": 4
+    },
+    "s1": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s2": {
+     "80": 2774,
+     "00": 3222,
+     "ff": 4
+    },
+    "s3": {
+     "80": 2774,
+     "00": 3222,
+     "ff": 4
+    },
+    "s4": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s5": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s6": {
+     "00": 5996,
+     "ff": 4
+    }
+   },
+   "frame_changes": 10,
+   "orphans": 0,
+   "irq_seq": 8663,
+   "irq_inside_body": 0,
+   "classify": {
+    "both": 0,
+    "bypass": 12,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 12,
+    "fine_edge_exec": 12,
+    "divert_edge": 0,
+    "head_hook": 12,
+    "fine_hook": 12,
+    "seq_edge": 12,
+    "seq_hook": 0,
+    "irq_seq": 8663,
+    "irq_nested": 6,
+    "irq_inside_body": 0,
+    "irq_inside_body_edge": 0,
+    "hand_exit_rti": 8464,
+    "hand_exit_nobyte": 192,
+    "fine_no_head": 0
+   },
+   "pred_via": {
+    "direct": 12
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     12,
+     12
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     12
+    ],
+    "C12_irq_inside_body": [
+     0,
+     0
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 12
+   },
+   "L5_pred": {
+    "ph$10315": 12
+   },
+   "orphans_sample": []
+  },
+  "blindheadedge": {
+   "tag": "mut_blindheadedge",
+   "band": "mut_blindheadedge",
+   "from": 0,
+   "frames": 6000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "6919a6187a2595dd",
+   "L5": 12,
+   "N0": 12,
+   "L7": 12,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 12,
+   "read_and7f": {
+    "00": 12
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 12,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [
+    "C11_fine_preceded_by_body_head",
+    "C14_hook_shortfall_eq_bypass",
+    "C19_fine_edge_eq_hook"
+   ],
+   "identities_vacuous": [
+    "W7_reads_inside_eq5_intervals",
+    "W8_pokes_touch_watch"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 12,
+    "C3_jsr_l7taken_body_ret": 12,
+    "C4_jsr_eq_pred": 12,
+    "C5_val_eq_controlflow": 12,
+    "W1_unresolved_writes": 12,
+    "W2_frame_change_unexplained": 10,
+    "W3_online_attribution_stale": 12,
+    "W4_offline_interval_value": 12,
+    "W5_online_offline_same_event": 12,
+    "W6_reads_before_first_event": 12,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 0,
+    "C6_two_hooks_agree": 12,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 1,
+     "00": 2
+    },
+    "s1": {
+     "00": 2
+    },
+    "s2": {
+     "80": 1,
+     "00": 1
+    },
+    "s3": {
+     "80": 1,
+     "00": 1
+    },
+    "s4": {
+     "00": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 2775,
+     "00": 3221,
+     "ff": 4
+    },
+    "s1": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s2": {
+     "80": 2774,
+     "00": 3222,
+     "ff": 4
+    },
+    "s3": {
+     "80": 2774,
+     "00": 3222,
+     "ff": 4
+    },
+    "s4": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s5": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s6": {
+     "00": 5996,
+     "ff": 4
+    }
+   },
+   "frame_changes": 10,
+   "orphans": 12,
+   "irq_seq": 8663,
+   "irq_inside_body": 0,
+   "classify": {
+    "both": 0,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 12
+   },
+   "edge": {
+    "head_edge": 0,
+    "fine_edge_exec": 12,
+    "divert_edge": 0,
+    "head_hook": 12,
+    "fine_hook": 12,
+    "seq_edge": 0,
+    "seq_hook": 0,
+    "irq_seq": 8663,
+    "irq_nested": 6,
+    "irq_inside_body": 0,
+    "irq_inside_body_edge": 0,
+    "hand_exit_rti": 8464,
+    "hand_exit_nobyte": 192,
+    "fine_no_head": 12
+   },
+   "pred_via": {
+    "direct": 12
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     12,
+     12
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     12
+    ],
+    "C12_irq_inside_body": [
+     0,
+     0
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 12
+   },
+   "L5_pred": {
+    "ph$10315": 12
+   },
+   "orphans_sample": [
+    {
+     "f": 3353,
+     "x": "00",
+     "v": "80",
+     "and7f": "00",
+     "pred": "ph$1031d",
+     "pred_via": null,
+     "cls": "true_orph",
+     "ehead": 0,
+     "hhead": 0,
+     "handdepth": 0,
+     "ret": "$80c5",
+     "mode": "00",
+     "st": "00",
+     "c3c": "80",
+     "d1": "00"
+    },
+    {
+     "f": 3758,
+     "x": "00",
+     "v": "80",
+     "and7f": "00",
+     "pred": "ph$1031d",
+     "pred_via": null,
+     "cls": "true_orph",
+     "ehead": 0,
+     "hhead": 0,
+     "handdepth": 0,
+     "ret": "$80c5",
+     "mode": "00",
+     "st": "00",
+     "c3c": "80",
+     "d1": "00"
+    },
+    {
+     "f": 3970,
+     "x": "02",
+     "v": "80",
+     "and7f": "00",
+     "pred": "ph$1031d",
+     "pred_via": null,
+     "cls": "true_orph",
+     "ehead": 0,
+     "hhead": 0,
+     "handdepth": 0,
+     "ret": "$80c5",
+     "mode": "00",
+     "st": "00",
+     "c3c": "81",
+     "d1": "00"
+    },
+    {
+     "f": 3990,
+     "x": "00",
+     "v": "80",
+     "and7f": "00",
+     "pred": "ph$1031d",
+     "pred_via": null,
+     "cls": "true_orph",
+     "ehead": 0,
+     "hhead": 0,
+     "handdepth": 0,
+     "ret": "$80c5",
+     "mode": "00",
+     "st": "00",
+     "c3c": "80",
+     "d1": "00"
+    },
+    {
+     "f": 4478,
+     "x": "02",
+     "v": "80",
+     "and7f": "00",
+     "pred": "ph$1031d",
+     "pred_via": null,
+     "cls": "true_orph",
+     "ehead": 0,
+     "hhead": 0,
+     "handdepth": 0,
+     "ret": "$80c5",
+     "mode": "00",
+     "st": "00",
+     "c3c": "81",
+     "d1": "00"
+    },
+    {
+     "f": 4498,
+     "x": "00",
+     "v": "80",
+     "and7f": "00",
+     "pred": "ph$1031d",
+     "pred_via": null,
+     "cls": "true_orph",
+     "ehead": 0,
+     "hhead": 0,
+     "handdepth": 0,
+     "ret": "$80c5",
+     "mode": "00",
+     "st": "00",
+     "c3c": "80",
+     "d1": "00"
+    }
+   ]
+  },
+  "blindrti": {
+   "tag": "mut_blindrti",
+   "band": "mut_blindrti",
+   "from": 0,
+   "frames": 20000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "c8135e41fff8ec13",
+   "L5": 69,
+   "N0": 69,
+   "L7": 69,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 69,
+   "read_and7f": {
+    "00": 69
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 17,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [
+    "C10_fine_inedge_legit"
+   ],
+   "identities_vacuous": [
+    "W7_reads_inside_eq5_intervals",
+    "W8_pokes_touch_watch"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 69,
+    "C3_jsr_l7taken_body_ret": 69,
+    "C4_jsr_eq_pred": 69,
+    "C5_val_eq_controlflow": 69,
+    "W1_unresolved_writes": 17,
+    "W2_frame_change_unexplained": 10,
+    "W3_online_attribution_stale": 69,
+    "W4_offline_interval_value": 69,
+    "W5_online_offline_same_event": 69,
+    "W6_reads_before_first_event": 69,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 0,
+    "C6_two_hooks_agree": 69,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 1,
+     "00": 2
+    },
+    "s1": {
+     "00": 2
+    },
+    "s2": {
+     "80": 2,
+     "00": 1
+    },
+    "s3": {
+     "80": 5,
+     "00": 1
+    },
+    "s4": {
+     "00": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 19631,
+     "00": 365,
+     "ff": 4
+    },
+    "s1": {
+     "00": 19996,
+     "ff": 4
+    },
+    "s2": {
+     "80": 19630,
+     "00": 366,
+     "ff": 4
+    },
+    "s3": {
+     "80": 19630,
+     "00": 366,
+     "ff": 4
+    },
+    "s4": {
+     "00": 19996,
+     "ff": 4
+    },
+    "s5": {
+     "00": 19996,
+     "ff": 4
+    },
+    "s6": {
+     "00": 19996,
+     "ff": 4
+    }
+   },
+   "frame_changes": 10,
+   "orphans": 0,
+   "irq_seq": 39517,
+   "irq_inside_body": 1,
+   "classify": {
+    "both": 69,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 69,
+    "fine_edge_exec": 70,
+    "divert_edge": 0,
+    "head_hook": 69,
+    "fine_hook": 69,
+    "seq_edge": 69,
+    "seq_hook": 69,
+    "irq_seq": 39517,
+    "irq_nested": 8,
+    "irq_inside_body": 1,
+    "irq_inside_body_edge": 1,
+    "hand_exit_rti": 39174,
+    "hand_exit_nobyte": 334,
+    "fine_no_head": 1
+   },
+   "pred_via": {
+    "direct": 68,
+    "rti:irq_or_brk": 1
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     69,
+     69
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     69
+    ],
+    "C12_irq_inside_body": [
+     1,
+     1
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 68,
+    "ph$1ec26": 1
+   },
+   "L5_pred": {
+    "ph$10315": 69
+   },
+   "orphans_sample": []
+  },
+  "fakepred": {
+   "tag": "mut_fakepred",
+   "band": "mut_fakepred",
+   "from": 0,
+   "frames": 6000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "6919a6187a2595dd",
+   "L5": 12,
+   "N0": 12,
+   "L7": 12,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 12,
+   "read_and7f": {
+    "00": 12
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 12,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [
+    "C10_fine_inedge_legit"
+   ],
+   "identities_vacuous": [
+    "W7_reads_inside_eq5_intervals",
+    "W8_pokes_touch_watch"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 12,
+    "C3_jsr_l7taken_body_ret": 12,
+    "C4_jsr_eq_pred": 12,
+    "C5_val_eq_controlflow": 12,
+    "W1_unresolved_writes": 12,
+    "W2_frame_change_unexplained": 10,
+    "W3_online_attribution_stale": 12,
+    "W4_offline_interval_value": 12,
+    "W5_online_offline_same_event": 12,
+    "W6_reads_before_first_event": 12,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 0,
+    "C6_two_hooks_agree": 12,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 1,
+     "00": 2
+    },
+    "s1": {
+     "00": 2
+    },
+    "s2": {
+     "80": 1,
+     "00": 1
+    },
+    "s3": {
+     "80": 1,
+     "00": 1
+    },
+    "s4": {
+     "00": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 2775,
+     "00": 3221,
+     "ff": 4
+    },
+    "s1": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s2": {
+     "80": 2774,
+     "00": 3222,
+     "ff": 4
+    },
+    "s3": {
+     "80": 2774,
+     "00": 3222,
+     "ff": 4
+    },
+    "s4": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s5": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s6": {
+     "00": 5996,
+     "ff": 4
+    }
+   },
+   "frame_changes": 10,
+   "orphans": 0,
+   "irq_seq": 8663,
+   "irq_inside_body": 0,
+   "classify": {
+    "both": 12,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 12,
+    "fine_edge_exec": 12,
+    "divert_edge": 0,
+    "head_hook": 12,
+    "fine_hook": 12,
+    "seq_edge": 12,
+    "seq_hook": 12,
+    "irq_seq": 8663,
+    "irq_nested": 6,
+    "irq_inside_body": 0,
+    "irq_inside_body_edge": 0,
+    "hand_exit_rti": 8464,
+    "hand_exit_nobyte": 192,
+    "fine_no_head": 0
+   },
+   "pred_via": {
+    "direct": 12
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     12,
+     12
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     12
+    ],
+    "C12_irq_inside_body": [
+     0,
+     0
+    ]
+   },
+   "rd_pred": {
+    "ph$00000": 12
+   },
+   "L5_pred": {
+    "ph$10315": 12
+   },
+   "orphans_sample": []
+  },
+  "lagocc": {
+   "tag": "mut_lagocc",
+   "band": "mut_lagocc",
+   "from": 0,
+   "frames": 6000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "6919a6187a2595dd",
+   "L5": 12,
+   "N0": 12,
+   "L7": 12,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 12,
+   "read_and7f": {
+    "00": 12
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 12,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [
+    "W4_offline_interval_value",
+    "W5_online_offline_same_event"
+   ],
+   "identities_vacuous": [
+    "W7_reads_inside_eq5_intervals",
+    "W8_pokes_touch_watch"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 12,
+    "C3_jsr_l7taken_body_ret": 12,
+    "C4_jsr_eq_pred": 12,
+    "C5_val_eq_controlflow": 12,
+    "W1_unresolved_writes": 12,
+    "W2_frame_change_unexplained": 10,
+    "W3_online_attribution_stale": 12,
+    "W4_offline_interval_value": 12,
+    "W5_online_offline_same_event": 12,
+    "W6_reads_before_first_event": 12,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 0,
+    "C6_two_hooks_agree": 12,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 1,
+     "00": 2
+    },
+    "s1": {
+     "00": 2
+    },
+    "s2": {
+     "80": 1,
+     "00": 1
+    },
+    "s3": {
+     "80": 1,
+     "00": 1
+    },
+    "s4": {
+     "00": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 2775,
+     "00": 3221,
+     "ff": 4
+    },
+    "s1": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s2": {
+     "80": 2774,
+     "00": 3222,
+     "ff": 4
+    },
+    "s3": {
+     "80": 2774,
+     "00": 3222,
+     "ff": 4
+    },
+    "s4": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s5": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s6": {
+     "00": 5996,
+     "ff": 4
+    }
+   },
+   "frame_changes": 10,
+   "orphans": 0,
+   "irq_seq": 8663,
+   "irq_inside_body": 0,
+   "classify": {
+    "both": 12,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 12,
+    "fine_edge_exec": 12,
+    "divert_edge": 0,
+    "head_hook": 12,
+    "fine_hook": 12,
+    "seq_edge": 12,
+    "seq_hook": 12,
+    "irq_seq": 8663,
+    "irq_nested": 6,
+    "irq_inside_body": 0,
+    "irq_inside_body_edge": 0,
+    "hand_exit_rti": 8464,
+    "hand_exit_nobyte": 192,
+    "fine_no_head": 0
+   },
+   "pred_via": {
+    "direct": 12
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     12,
+     12
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     12
+    ],
+    "C12_irq_inside_body": [
+     0,
+     0
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 12
+   },
+   "L5_pred": {
+    "ph$10315": 12
+   },
+   "orphans_sample": []
+  },
+  "stalelast": {
+   "tag": "mut_stalelast",
+   "band": "mut_stalelast",
+   "from": 0,
+   "frames": 6000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "6919a6187a2595dd",
+   "L5": 12,
+   "N0": 12,
+   "L7": 12,
+   "L8": 0,
+   "L9": 0,
+   "A0": 0,
+   "read_total": 12,
+   "read_and7f": {
+    "00": 12
+   },
+   "eq5_reads": 0,
+   "reads_out_of_range": 0,
+   "writes": 12,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 0,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "L8_8395_jsr_89b3@ph$10395",
+    "L9_89b3_body_entry@ph$109b3",
+    "A0_8398_after_jsr@ph$10398"
+   ],
+   "identities_fail": [
+    "W3_online_attribution_stale",
+    "W5_online_offline_same_event"
+   ],
+   "identities_vacuous": [
+    "W7_reads_inside_eq5_intervals",
+    "W8_pokes_touch_watch"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 12,
+    "C3_jsr_l7taken_body_ret": 12,
+    "C4_jsr_eq_pred": 12,
+    "C5_val_eq_controlflow": 12,
+    "W1_unresolved_writes": 12,
+    "W2_frame_change_unexplained": 10,
+    "W3_online_attribution_stale": 12,
+    "W4_offline_interval_value": 12,
+    "W5_online_offline_same_event": 12,
+    "W6_reads_before_first_event": 12,
+    "W7_reads_inside_eq5_intervals": 0,
+    "W8_pokes_touch_watch": 0,
+    "C6_two_hooks_agree": 12,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 0,
+   "forced_restores": 0,
+   "cell_post_domain": {
+    "s0": {
+     "80": 1,
+     "00": 2
+    },
+    "s1": {
+     "00": 2
+    },
+    "s2": {
+     "80": 1,
+     "00": 1
+    },
+    "s3": {
+     "80": 1,
+     "00": 1
+    },
+    "s4": {
+     "00": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 2775,
+     "00": 3221,
+     "ff": 4
+    },
+    "s1": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s2": {
+     "80": 2774,
+     "00": 3222,
+     "ff": 4
+    },
+    "s3": {
+     "80": 2774,
+     "00": 3222,
+     "ff": 4
+    },
+    "s4": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s5": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s6": {
+     "00": 5996,
+     "ff": 4
+    }
+   },
+   "frame_changes": 10,
+   "orphans": 0,
+   "irq_seq": 8663,
+   "irq_inside_body": 0,
+   "classify": {
+    "both": 12,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 12,
+    "fine_edge_exec": 12,
+    "divert_edge": 0,
+    "head_hook": 12,
+    "fine_hook": 12,
+    "seq_edge": 12,
+    "seq_hook": 12,
+    "irq_seq": 8663,
+    "irq_nested": 6,
+    "irq_inside_body": 0,
+    "irq_inside_body_edge": 0,
+    "hand_exit_rti": 8464,
+    "hand_exit_nobyte": 192,
+    "fine_no_head": 0
+   },
+   "pred_via": {
+    "direct": 12
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     12,
+     12
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     12
+    ],
+    "C12_irq_inside_body": [
+     0,
+     0
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 12
+   },
+   "L5_pred": {
+    "ph$10315": 12
+   },
+   "orphans_sample": []
+  }
+ },
+ "probes": {
+  "pc_bossinj_force05": {
+   "tag": "pc_bossinj_force05",
+   "band": "pc_bossinj_force05",
+   "from": 23849,
+   "frames": 2000,
+   "mode": "idle",
+   "boots": 1,
+   "tape_sha": "0b5c55917699c99d",
+   "L5": 5169,
+   "N0": 5169,
+   "L7": 5169,
+   "L8": 5169,
+   "L9": 5169,
+   "A0": 5169,
+   "read_total": 5169,
+   "read_and7f": {
+    "05": 5169
+   },
+   "eq5_reads": 300,
+   "reads_out_of_range": 0,
+   "writes": 5351,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 60,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "M0_8339_not_taken@ph$1033b"
+   ],
+   "identities_fail": [],
+   "identities_vacuous": [
+    "W2_frame_change_unexplained"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 5169,
+    "C3_jsr_l7taken_body_ret": 5169,
+    "C4_jsr_eq_pred": 5169,
+    "C5_val_eq_controlflow": 5169,
+    "W1_unresolved_writes": 5351,
+    "W2_frame_change_unexplained": 0,
+    "W3_online_attribution_stale": 5169,
+    "W4_offline_interval_value": 5169,
+    "W5_online_offline_same_event": 5169,
+    "W6_reads_before_first_event": 5169,
+    "W7_reads_inside_eq5_intervals": 5169,
+    "W8_pokes_touch_watch": 6,
+    "C6_two_hooks_agree": 5169,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 5169,
+   "forced_restores": 5169,
+   "cell_post_domain": {
+    "s0": {
+     "22": 5,
+     "34": 2,
+     "80": 23,
+     "82": 1,
+     "00": 9,
+     "8c": 49,
+     "5f": 1,
+     "03": 10
+    },
+    "s1": {
+     "00": 8
+    },
+    "s2": {
+     "22": 26,
+     "34": 7,
+     "60": 1,
+     "80": 47,
+     "00": 3,
+     "8c": 2511,
+     "5f": 1,
+     "a0": 1
+    },
+    "s3": {
+     "22": 3,
+     "34": 3,
+     "60": 11,
+     "80": 24,
+     "00": 2,
+     "8c": 2599,
+     "5f": 1
+    },
+    "s4": {
+     "00": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "80": 16350,
+     "82": 634,
+     "00": 3870,
+     "03": 667,
+     "5f": 55,
+     "8c": 4269,
+     "ff": 4
+    },
+    "s1": {
+     "00": 25845,
+     "ff": 4
+    },
+    "s2": {
+     "22": 6,
+     "80": 5549,
+     "00": 5469,
+     "5f": 6,
+     "8c": 14814,
+     "a0": 1,
+     "ff": 4
+    },
+    "s3": {
+     "22": 145,
+     "34": 2,
+     "60": 32,
+     "80": 5327,
+     "00": 4442,
+     "5f": 26,
+     "8c": 15871,
+     "ff": 4
+    },
+    "s4": {
+     "00": 25845,
+     "ff": 4
+    },
+    "s5": {
+     "00": 25845,
+     "ff": 4
+    },
+    "s6": {
+     "00": 25845,
+     "ff": 4
+    }
+   },
+   "frame_changes": 0,
+   "orphans": 0,
+   "irq_seq": 41745,
+   "irq_inside_body": 1,
+   "classify": {
+    "both": 5169,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 5169,
+    "fine_edge_exec": 5169,
+    "divert_edge": 0,
+    "head_hook": 5169,
+    "fine_hook": 5169,
+    "seq_edge": 5169,
+    "seq_hook": 5169,
+    "irq_seq": 41745,
+    "irq_nested": 24,
+    "irq_inside_body": 1,
+    "irq_inside_body_edge": 1,
+    "hand_exit_rti": 40482,
+    "hand_exit_nobyte": 1239,
+    "fine_no_head": 0
+   },
+   "pred_via": {
+    "direct": 5169
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     5169,
+     5169
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     5169
+    ],
+    "C12_irq_inside_body": [
+     1,
+     1
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 5159,
+    "ph$10324": 2,
+    "ph$1032a": 8
+   },
+   "L5_pred": {
+    "ph$10315": 5169
+   },
+   "orphans_sample": []
+  },
+  "pc_play1_force05": {
+   "tag": "pc_play1_force05",
+   "band": "pc_play1_force05",
+   "from": 0,
+   "frames": 6000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "6919a6187a2595dd",
+   "L5": 722,
+   "N0": 722,
+   "L7": 722,
+   "L8": 722,
+   "L9": 722,
+   "A0": 722,
+   "read_total": 722,
+   "read_and7f": {
+    "05": 722
+   },
+   "eq5_reads": 300,
+   "reads_out_of_range": 0,
+   "writes": 809,
+   "na": 0,
+   "occ5_natural": 0,
+   "occ5_planted": 60,
+   "occ5_with_reads": 0,
+   "occ5_list": [],
+   "gap_frames_to_next_read": null,
+   "hooks_no_hit": [],
+   "hooks_zero_hit": [
+    "L6_8330_bcc_839f@ph$10330",
+    "M0_8339_not_taken@ph$1033b"
+   ],
+   "identities_fail": [],
+   "identities_vacuous": [
+    "W8_pokes_touch_watch"
+   ],
+   "identity_population": {
+    "C1_l6_eq_l5three": 722,
+    "C3_jsr_l7taken_body_ret": 722,
+    "C4_jsr_eq_pred": 722,
+    "C5_val_eq_controlflow": 722,
+    "W1_unresolved_writes": 809,
+    "W2_frame_change_unexplained": 52,
+    "W3_online_attribution_stale": 722,
+    "W4_offline_interval_value": 722,
+    "W5_online_offline_same_event": 722,
+    "W6_reads_before_first_event": 722,
+    "W7_reads_inside_eq5_intervals": 722,
+    "W8_pokes_touch_watch": 0,
+    "C6_two_hooks_agree": 722,
+    "W9_primary_hooks_nonzero": null
+   },
+   "forced_writes": 722,
+   "forced_restores": 722,
+   "cell_post_domain": {
+    "s0": {
+     "22": 1,
+     "80": 10,
+     "00": 2,
+     "8c": 16,
+     "a0": 2
+    },
+    "s1": {
+     "00": 2
+    },
+    "s2": {
+     "22": 1,
+     "34": 2,
+     "80": 32,
+     "00": 1,
+     "8c": 459
+    },
+    "s3": {
+     "80": 30,
+     "00": 1,
+     "8c": 247
+    },
+    "s4": {
+     "00": 1
+    },
+    "s5": {
+     "00": 1
+    },
+    "s6": {
+     "00": 1
+    }
+   },
+   "frameend_val_domain": {
+    "s0": {
+     "22": 1,
+     "80": 2658,
+     "00": 3221,
+     "8c": 116,
+     "ff": 4
+    },
+    "s1": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s2": {
+     "34": 14,
+     "80": 850,
+     "00": 3222,
+     "8c": 1910,
+     "ff": 4
+    },
+    "s3": {
+     "80": 702,
+     "00": 3222,
+     "8c": 2072,
+     "ff": 4
+    },
+    "s4": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s5": {
+     "00": 5996,
+     "ff": 4
+    },
+    "s6": {
+     "00": 5996,
+     "ff": 4
+    }
+   },
+   "frame_changes": 52,
+   "orphans": 0,
+   "irq_seq": 8662,
+   "irq_inside_body": 1,
+   "classify": {
+    "both": 722,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "edge": {
+    "head_edge": 722,
+    "fine_edge_exec": 723,
+    "divert_edge": 0,
+    "head_hook": 722,
+    "fine_hook": 722,
+    "seq_edge": 722,
+    "seq_hook": 722,
+    "irq_seq": 8662,
+    "irq_nested": 5,
+    "irq_inside_body": 1,
+    "irq_inside_body_edge": 1,
+    "hand_exit_rti": 8512,
+    "hand_exit_nobyte": 145,
+    "fine_no_head": 1
+   },
+   "pred_via": {
+    "direct": 721,
+    "rti:irq_or_brk": 1
+   },
+   "identity_demoted": {
+    "C2_l7_eq_l5_minus_divert": [
+     722,
+     722
+    ],
+    "C7_fine_prev_hook_outside_prevok": [
+     0,
+     722
+    ],
+    "C12_irq_inside_body": [
+     1,
+     1
+    ]
+   },
+   "rd_pred": {
+    "ph$1031d": 722
+   },
+   "L5_pred": {
+    "ph$10315": 722
+   },
+   "orphans_sample": []
+  }
+ },
+ "checks": [
+  {
+   "id": "X1_play1",
+   "witness": "本批窄窗 L5／L7 == P5b120 已发表同带同窗",
+   "got": [
+    12,
+    12
+   ],
+   "pub": [
+    12,
+    12
+   ],
+   "same": true
+  },
+  {
+   "id": "X2_play1",
+   "witness": "本批窄窗细判读数 == P5b121 totals.R_8332_fine",
+   "got": 12,
+   "pub": 12,
+   "same": true
+  },
+  {
+   "id": "X3_play1",
+   "witness": "本批窄窗观察格写笔数 == P5b121 band_writes_total",
+   "got": 12,
+   "pub": 12,
+   "same": true
+  },
+  {
+   "id": "X4_play1",
+   "witness": "宽窗 ⊇ 窄窗（L5／读数／写笔数逐项不减）",
+   "got": [
+    249,
+    12,
+    249,
+    12,
+    20,
+    12
+   ],
+   "same": true
+  },
+  {
+   "id": "X1_advL4",
+   "witness": "本批窄窗 L5／L7 == P5b120 已发表同带同窗",
+   "got": [
+    16,
+    16
+   ],
+   "pub": [
+    16,
+    16
+   ],
+   "same": true
+  },
+  {
+   "id": "X2_advL4",
+   "witness": "本批窄窗细判读数 == P5b121 totals.R_8332_fine",
+   "got": 16,
+   "pub": 16,
+   "same": true
+  },
+  {
+   "id": "X3_advL4",
+   "witness": "本批窄窗观察格写笔数 == P5b121 band_writes_total",
+   "got": 153,
+   "pub": 153,
+   "same": true
+  },
+  {
+   "id": "X4_advL4",
+   "witness": "宽窗 ⊇ 窄窗（L5／读数／写笔数逐项不减）",
+   "got": [
+    64,
+    16,
+    64,
+    16,
+    185,
+    153
+   ],
+   "same": true
+  },
+  {
+   "id": "X1_bossinj",
+   "witness": "本批窄窗 L5／L7 == P5b120 已发表同带同窗",
+   "got": [
+    66,
+    66
+   ],
+   "pub": [
+    66,
+    66
+   ],
+   "same": true
+  },
+  {
+   "id": "X2_bossinj",
+   "witness": "本批窄窗细判读数 == P5b121 totals.R_8332_fine",
+   "got": 66,
+   "pub": 66,
+   "same": true
+  },
+  {
+   "id": "X3_bossinj",
+   "witness": "本批窄窗观察格写笔数 == P5b121 band_writes_total",
+   "got": 1926,
+   "pub": 1926,
+   "same": true
+  },
+  {
+   "id": "X4_bossinj",
+   "witness": "宽窗 ⊇ 窄窗（L5／读数／写笔数逐项不减）",
+   "got": [
+    66,
+    66,
+    66,
+    66,
+    1933,
+    1926
+   ],
+   "same": true
+  },
+  {
+   "id": "X1_2p",
+   "witness": "本批窄窗 L5／L7 == P5b120 已发表同带同窗",
+   "got": [
+    53,
+    53
+   ],
+   "pub": [
+    53,
+    53
+   ],
+   "same": true
+  },
+  {
+   "id": "X2_2p",
+   "witness": "本批窄窗细判读数 == P5b121 totals.R_8332_fine",
+   "got": 53,
+   "pub": 53,
+   "same": true
+  },
+  {
+   "id": "X3_2p",
+   "witness": "本批窄窗观察格写笔数 == P5b121 band_writes_total",
+   "got": 13,
+   "pub": 13,
+   "same": true
+  },
+  {
+   "id": "X4_2p",
+   "witness": "宽窗 ⊇ 窄窗（L5／读数／写笔数逐项不减）",
+   "got": [
+    160,
+    53,
+    160,
+    53,
+    15,
+    13
+   ],
+   "same": true
+  },
+  {
+   "id": "X1_fuzz_long",
+   "witness": "本批窄窗 L5／L7 == P5b120 已发表同带同窗",
+   "got": [
+    17,
+    17
+   ],
+   "pub": [
+    17,
+    17
+   ],
+   "same": true
+  },
+  {
+   "id": "X2_fuzz_long",
+   "witness": "本批窄窗细判读数 == P5b121 totals.R_8332_fine",
+   "got": 17,
+   "pub": 17,
+   "same": true
+  },
+  {
+   "id": "X3_fuzz_long",
+   "witness": "本批窄窗观察格写笔数 == P5b121 band_writes_total",
+   "got": 13,
+   "pub": 13,
+   "same": true
+  },
+  {
+   "id": "X4_fuzz_long",
+   "witness": "宽窗 ⊇ 窄窗（L5／读数／写笔数逐项不减）",
+   "got": [
+    69,
+    17,
+    69,
+    17,
+    17,
+    13
+   ],
+   "same": true
+  },
+  {
+   "id": "X1_play_l12",
+   "witness": "本批窄窗 L5／L7 == P5b120 已发表同带同窗",
+   "got": [
+    11,
+    11
+   ],
+   "pub": [
+    11,
+    11
+   ],
+   "same": true
+  },
+  {
+   "id": "X2_play_l12",
+   "witness": "本批窄窗细判读数 == P5b121 totals.R_8332_fine",
+   "got": 11,
+   "pub": 11,
+   "same": true
+  },
+  {
+   "id": "X3_play_l12",
+   "witness": "本批窄窗观察格写笔数 == P5b121 band_writes_total",
+   "got": 18,
+   "pub": 18,
+   "same": true
+  },
+  {
+   "id": "X4_play_l12",
+   "witness": "宽窗 ⊇ 窄窗（L5／读数／写笔数逐项不减）",
+   "got": [
+    428,
+    11,
+    428,
+    11,
+    2041,
+    18
+   ],
+   "same": true
+  },
+  {
+   "id": "X5_mut_blindchannel",
+   "witness": "突变必须跑红预期恒等式（否则该恒等式是空转）",
+   "fail": [
+    "W2_frame_change_unexplained",
+    "W3_online_attribution_stale",
+    "W4_offline_interval_value"
+   ],
+   "expected_red": [
+    "W2_frame_change_unexplained"
+   ],
+   "same": true
+  },
+  {
+   "id": "X5_mut_stalelast",
+   "witness": "突变必须跑红预期恒等式（否则该恒等式是空转）",
+   "fail": [
+    "W3_online_attribution_stale",
+    "W5_online_offline_same_event"
+   ],
+   "expected_red": [
+    "W3_online_attribution_stale",
+    "W5_online_offline_same_event"
+   ],
+   "same": true
+  },
+  {
+   "id": "X5_mut_lagocc",
+   "witness": "突变必须跑红预期恒等式（否则该恒等式是空转）",
+   "fail": [
+    "W4_offline_interval_value",
+    "W5_online_offline_same_event"
+   ],
+   "expected_red": [
+    "W4_offline_interval_value"
+   ],
+   "same": true
+  },
+  {
+   "id": "X5_mut_blindhead",
+   "witness": "突变必须跑红预期恒等式（否则该恒等式是空转）",
+   "fail": [
+    "C14_hook_shortfall_eq_bypass"
+   ],
+   "expected_red": [
+    "C14_hook_shortfall_eq_bypass"
+   ],
+   "same": true
+  },
+  {
+   "id": "X5_mut_fakepred",
+   "witness": "突变必须跑红预期恒等式（否则该恒等式是空转）",
+   "fail": [
+    "C10_fine_inedge_legit"
+   ],
+   "expected_red": [
+    "C10_fine_inedge_legit"
+   ],
+   "same": true
+  },
+  {
+   "id": "X5_mut_blindheadedge",
+   "witness": "突变必须跑红预期恒等式（否则该恒等式是空转）",
+   "fail": [
+    "C11_fine_preceded_by_body_head",
+    "C14_hook_shortfall_eq_bypass",
+    "C19_fine_edge_eq_hook"
+   ],
+   "expected_red": [
+    "C11_fine_preceded_by_body_head",
+    "C14_hook_shortfall_eq_bypass",
+    "C19_fine_edge_eq_hook"
+   ],
+   "same": true
+  },
+  {
+   "id": "X5_mut_blindrti",
+   "witness": "突变必须跑红预期恒等式（否则该恒等式是空转）",
+   "fail": [
+    "C10_fine_inedge_legit"
+   ],
+   "expected_red": [
+    "C10_fine_inedge_legit"
+   ],
+   "same": true
+  },
+  {
+   "id": "X5_base_n_2p",
+   "witness": "基线带 identities_fail 必须为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "X7_n_2p",
+   "witness": "细判取数入边值域 ⊆ 静态四站（三条分支＋顺序落穿）",
+   "got": [
+    "ph$1031d"
+   ],
+   "expected": [
+    "ph$1031d",
+    "ph$10324",
+    "ph$1032a",
+    "ph$10330"
+   ],
+   "pop": 53,
+   "same": true
+  },
+  {
+   "id": "X8_n_2p",
+   "witness": "自洽（v4）：N0−L5 的差额必须全额被 bypass 吃掉（旁路≠孤儿；true_orph 另列）",
+   "got": {
+    "N0": 53,
+    "L5": 53,
+    "gap": 0,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X5_base_n_advL4",
+   "witness": "基线带 identities_fail 必须为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "X7_n_advL4",
+   "witness": "细判取数入边值域 ⊆ 静态四站（三条分支＋顺序落穿）",
+   "got": [
+    "ph$1031d"
+   ],
+   "expected": [
+    "ph$1031d",
+    "ph$10324",
+    "ph$1032a",
+    "ph$10330"
+   ],
+   "pop": 16,
+   "same": true
+  },
+  {
+   "id": "X8_n_advL4",
+   "witness": "自洽（v4）：N0−L5 的差额必须全额被 bypass 吃掉（旁路≠孤儿；true_orph 另列）",
+   "got": {
+    "N0": 16,
+    "L5": 16,
+    "gap": 0,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X5_base_n_bossinj",
+   "witness": "基线带 identities_fail 必须为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "X7_n_bossinj",
+   "witness": "细判取数入边值域 ⊆ 静态四站（三条分支＋顺序落穿）",
+   "got": [
+    "ph$1031d",
+    "ph$10324"
+   ],
+   "expected": [
+    "ph$1031d",
+    "ph$10324",
+    "ph$1032a",
+    "ph$10330"
+   ],
+   "pop": 66,
+   "same": true
+  },
+  {
+   "id": "X8_n_bossinj",
+   "witness": "自洽（v4）：N0−L5 的差额必须全额被 bypass 吃掉（旁路≠孤儿；true_orph 另列）",
+   "got": {
+    "N0": 66,
+    "L5": 66,
+    "gap": 0,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X5_base_n_fuzz_long",
+   "witness": "基线带 identities_fail 必须为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "X7_n_fuzz_long",
+   "witness": "细判取数入边值域 ⊆ 静态四站（三条分支＋顺序落穿）",
+   "got": [
+    "ph$1031d"
+   ],
+   "expected": [
+    "ph$1031d",
+    "ph$10324",
+    "ph$1032a",
+    "ph$10330"
+   ],
+   "pop": 17,
+   "same": true
+  },
+  {
+   "id": "X8_n_fuzz_long",
+   "witness": "自洽（v4）：N0−L5 的差额必须全额被 bypass 吃掉（旁路≠孤儿；true_orph 另列）",
+   "got": {
+    "N0": 17,
+    "L5": 17,
+    "gap": 0,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X5_base_n_play1",
+   "witness": "基线带 identities_fail 必须为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "X7_n_play1",
+   "witness": "细判取数入边值域 ⊆ 静态四站（三条分支＋顺序落穿）",
+   "got": [
+    "ph$1031d"
+   ],
+   "expected": [
+    "ph$1031d",
+    "ph$10324",
+    "ph$1032a",
+    "ph$10330"
+   ],
+   "pop": 12,
+   "same": true
+  },
+  {
+   "id": "X8_n_play1",
+   "witness": "自洽（v4）：N0−L5 的差额必须全额被 bypass 吃掉（旁路≠孤儿；true_orph 另列）",
+   "got": {
+    "N0": 12,
+    "L5": 12,
+    "gap": 0,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X5_base_n_play_l12",
+   "witness": "基线带 identities_fail 必须为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "X7_n_play_l12",
+   "witness": "细判取数入边值域 ⊆ 静态四站（三条分支＋顺序落穿）",
+   "got": [
+    "ph$1031d"
+   ],
+   "expected": [
+    "ph$1031d",
+    "ph$10324",
+    "ph$1032a",
+    "ph$10330"
+   ],
+   "pop": 11,
+   "same": true
+  },
+  {
+   "id": "X8_n_play_l12",
+   "witness": "自洽（v4）：N0−L5 的差额必须全额被 bypass 吃掉（旁路≠孤儿；true_orph 另列）",
+   "got": {
+    "N0": 11,
+    "L5": 11,
+    "gap": 0,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X5_base_w_2p",
+   "witness": "基线带 identities_fail 必须为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "X7_w_2p",
+   "witness": "细判取数入边值域 ⊆ 静态四站（三条分支＋顺序落穿）",
+   "got": [
+    "ph$1031d"
+   ],
+   "expected": [
+    "ph$1031d",
+    "ph$10324",
+    "ph$1032a",
+    "ph$10330"
+   ],
+   "pop": 160,
+   "same": true
+  },
+  {
+   "id": "X8_w_2p",
+   "witness": "自洽（v4）：N0−L5 的差额必须全额被 bypass 吃掉（旁路≠孤儿；true_orph 另列）",
+   "got": {
+    "N0": 160,
+    "L5": 160,
+    "gap": 0,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X5_base_w_advL4",
+   "witness": "基线带 identities_fail 必须为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "X7_w_advL4",
+   "witness": "细判取数入边值域 ⊆ 静态四站（三条分支＋顺序落穿）",
+   "got": [
+    "ph$1031d"
+   ],
+   "expected": [
+    "ph$1031d",
+    "ph$10324",
+    "ph$1032a",
+    "ph$10330"
+   ],
+   "pop": 64,
+   "same": true
+  },
+  {
+   "id": "X8_w_advL4",
+   "witness": "自洽（v4）：N0−L5 的差额必须全额被 bypass 吃掉（旁路≠孤儿；true_orph 另列）",
+   "got": {
+    "N0": 64,
+    "L5": 64,
+    "gap": 0,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X5_base_w_bossinj",
+   "witness": "基线带 identities_fail 必须为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "X7_w_bossinj",
+   "witness": "细判取数入边值域 ⊆ 静态四站（三条分支＋顺序落穿）",
+   "got": [
+    "ph$1031d",
+    "ph$10324"
+   ],
+   "expected": [
+    "ph$1031d",
+    "ph$10324",
+    "ph$1032a",
+    "ph$10330"
+   ],
+   "pop": 66,
+   "same": true
+  },
+  {
+   "id": "X8_w_bossinj",
+   "witness": "自洽（v4）：N0−L5 的差额必须全额被 bypass 吃掉（旁路≠孤儿；true_orph 另列）",
+   "got": {
+    "N0": 66,
+    "L5": 66,
+    "gap": 0,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X5_base_w_fuzz_long",
+   "witness": "基线带 identities_fail 必须为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "X7_w_fuzz_long",
+   "witness": "细判取数入边值域 ⊆ 静态四站（三条分支＋顺序落穿）",
+   "got": [
+    "ph$1031d"
+   ],
+   "expected": [
+    "ph$1031d",
+    "ph$10324",
+    "ph$1032a",
+    "ph$10330"
+   ],
+   "pop": 69,
+   "same": true
+  },
+  {
+   "id": "X8_w_fuzz_long",
+   "witness": "自洽（v4）：N0−L5 的差额必须全额被 bypass 吃掉（旁路≠孤儿；true_orph 另列）",
+   "got": {
+    "N0": 69,
+    "L5": 69,
+    "gap": 0,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X5_base_w_play1",
+   "witness": "基线带 identities_fail 必须为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "X7_w_play1",
+   "witness": "细判取数入边值域 ⊆ 静态四站（三条分支＋顺序落穿）",
+   "got": [
+    "ph$1031d"
+   ],
+   "expected": [
+    "ph$1031d",
+    "ph$10324",
+    "ph$1032a",
+    "ph$10330"
+   ],
+   "pop": 249,
+   "same": true
+  },
+  {
+   "id": "X8_w_play1",
+   "witness": "自洽（v4）：N0−L5 的差额必须全额被 bypass 吃掉（旁路≠孤儿；true_orph 另列）",
+   "got": {
+    "N0": 249,
+    "L5": 249,
+    "gap": 0,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X5_base_w_play_l12",
+   "witness": "基线带 identities_fail 必须为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "X7_w_play_l12",
+   "witness": "细判取数入边值域 ⊆ 静态四站（三条分支＋顺序落穿）",
+   "got": [
+    "ph$1031d"
+   ],
+   "expected": [
+    "ph$1031d",
+    "ph$10324",
+    "ph$1032a",
+    "ph$10330"
+   ],
+   "pop": 428,
+   "same": true
+  },
+  {
+   "id": "X8_w_play_l12",
+   "witness": "自洽（v4）：N0−L5 的差额必须全额被 bypass 吃掉（旁路≠孤儿；true_orph 另列）",
+   "got": {
+    "N0": 428,
+    "L5": 428,
+    "gap": 0,
+    "bypass": 0,
+    "hookonly": 0,
+    "true_orph": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X9_mut_blindrti",
+   "witness": "基线带合计 rti 复原笔数 > 0 ⇒ mut_blindrti 必须把 C10 跑红（rti 复原腿在承重）",
+   "got": {
+    "rti_reads_baseline": 3,
+    "blindrti_fail": [
+     "C10_fine_inedge_legit"
+    ]
+   },
+   "same": true
+  },
+  {
+   "id": "X6_pc_bossinj_force05",
+   "witness": "正对照：C5（值侧==控制流侧）非零＋L8/L9 非零＋区间内有读数",
+   "got": {
+    "C5": [
+     5169,
+     5169,
+     5169
+    ],
+    "L8": 5169,
+    "L9": 5169,
+    "occ5_planted": 60,
+    "occ5_with_reads_planted": 60
+   },
+   "same": true
+  },
+  {
+   "id": "X6_pc_play1_force05",
+   "witness": "正对照：C5（值侧==控制流侧）非零＋L8/L9 非零＋区间内有读数",
+   "got": {
+    "C5": [
+     722,
+     722,
+     722
+    ],
+    "L8": 722,
+    "L9": 722,
+    "occ5_planted": 60,
+    "occ5_with_reads_planted": 60
+   },
+   "same": true
+  }
+ ],
+ "checks_fail": []
+}
