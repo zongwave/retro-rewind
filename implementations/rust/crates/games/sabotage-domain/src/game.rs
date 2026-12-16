@@ -340,53 +340,35 @@ impl Game {
         game
     }
 
-    /// ★【P177a】The opening a **hand** can be given: the same first frame as
-    /// [`Game::opening_after_keyloop`], built by pressing the steer **code** rather than
-    /// by naming the strobed `$C000` byte the key loop answers with.
+    /// ★【P177a】/【P180a】The opening a **hand** can be given: the same first frame as
+    /// [`Game::opening_after_keyloop`], built by pressing the steer **code** and holding two knobs,
+    /// so the opening names **no** `$C000` byte at all — the press, the two calibration counts, and
+    /// the frame's paddle half are the whole input.
     ///
-    /// The point is not the sugar — it is that the opening now runs through the same door
-    /// as every later life: the press goes into the session's own [`KeyLatch`] and
-    /// [`Game::restart_from_press`] reads it back at `$4044`'s moment, so a front end is
-    /// built out of one kind of event only (a press between frames, plus the paddle
-    /// counts the calibration reads). The board-free ride in `lifecycle_tests` is the
-    /// witness that attract-play-die-restart needs nothing else: its six lives all open on
-    /// presses, the first one included.
+    /// The point is not the sugar — it is that the opening runs through the same door as every
+    /// later life: the press goes into the session's own [`KeyLatch`] and
+    /// [`Game::restart_from_press_by_hand`] reads it back at `$4044`'s moment, so a front end is
+    /// built out of one kind of event only (a press between frames, plus what the hand holds on the
+    /// two knobs). The board-free ride in `lifecycle_tests` is the witness that
+    /// attract-play-die-restart needs nothing else: its six lives all open on presses, the first one
+    /// included.
     ///
-    /// `steer_key` is a seven-bit code — `$D9`/`$CE`'s other half, `0x59` or `0x4E`.
-    /// Handing a strobed byte is the caller's business in the hardware's direction, not in
-    /// the hand's ([`KeyLatch::press`] masks it for exactly that reason).
-    ///
-    /// # Panics
-    ///
-    /// Exactly as [`Game::opening`] does, when `steer_key` is not a code the loop accepts:
-    /// the waiting shape is [`Game::attract`] plus [`Game::press_key`] and
-    /// [`Game::restart_from_press`].
-    pub fn opening_from_press(
-        high_score: Bcd16,
-        steer_key: u8,
-        paddle_counts: [u8; 2],
-        frame: GunInput,
-    ) -> Self {
-        let mut game = Self::attract(high_score);
-        game.press_key(steer_key);
-        assert_eq!(
-            game.restart_from_press(paddle_counts, frame),
-            RestartOutcome::Restarted,
-            "opening_from_press() needs a code the key loop accepts; with one it declines
-             the machine keeps spinning at $4044, so the caller wants Game::attract plus
-             Game::press_key and Game::restart_from_press"
-        );
-        game
-    }
-
-    /// ★【P180a】[`Game::opening_from_press`] with the first frame's body reading the latch too,
-    /// so the opening names **no** `$C000` byte at all: the press, the two calibration counts,
-    /// and the frame's paddle half are the whole input. See
-    /// [`Game::restart_from_press_by_hand`] for what the body derives and why.
+    /// `steer_code` is a seven-bit code — `$D9`/`$CE`'s other half, `0x59` or `0x4E`. Handing a
+    /// strobed byte is the hardware's direction, not the hand's ([`KeyLatch::press`] masks it for
+    /// exactly that reason). ★【P186a】 deleted the byte-shaped sibling this door grew from
+    /// (`opening_from_press`, which no caller outside the crate had left), so the doors that still
+    /// let a caller name a `$C000` reading are exactly the machine-shaped ones —
+    /// [`Game::opening`]/[`Game::opening_after_keyloop`]/[`Game::restart_after_death`] — whose docs
+    /// say they are reproducing a run rather than being played.
     ///
     /// # Panics
     ///
-    /// Exactly as [`Game::opening_from_press`] does, when `steer_code` is not a code the loop
+    /// Exactly as [`Game::opening_after_keyloop`] does, when `steer_code` is not a code the loop
+    /// accepts: the waiting shape is [`Game::attract`] plus [`Game::press_key`] and
+    /// [`Game::restart_from_press_by_hand`].
+    /// # Panics
+    ///
+    /// Exactly as [`Game::opening_after_keyloop`] does, when `steer_code` is not a code the loop
     /// accepts.
     pub fn opening_from_press_by_hand(
         high_score: Bcd16,
@@ -663,69 +645,48 @@ impl Game {
         self.finish_restart(late, input)
     }
 
-    /// ★【P176a】The restart a **hand** can be given: the same restart frame as
-    /// [`Game::restart_after_death`], with the `$C000` byte read out of this session's
-    /// own [`KeyLatch`] instead of named by the caller.
+    /// ★【P176a】/【P180a】The restart a **hand** gives from beginning to end: the paddle half
+    /// arrives as a count and two button states, and **both** `$C000` halves — the byte the key loop
+    /// sees and the byte the frame's body reads — come out of this session's own [`KeyLatch`]
+    /// instead of from a byte the caller names.
     ///
-    /// This closes the last door in the public API where restarting a game meant
-    /// **naming a soft-switch reading**. [`Game::tick`] already answers the
-    /// frame body from the latch; after this call a session is opened again by saying
-    /// only which key and when — the two things a hand actually knows. What it replaces
-    /// is the byte [`Game::restart_after_death`] asks for, so
-    /// `lifecycle_tests::the_press_and_the_byte_open_the_same_life` compares the two
-    /// doors field for field and byte for byte on the page.
+    /// ★【P186a】 closed the last gap on this seam: its sibling `restart_from_press` took the frame
+    /// body's byte from the caller, so even a *press* door could be handed a `$C000` reading. Nothing
+    /// outside this crate called it, so it is deleted rather than deprecated, and the byte now has
+    /// exactly one home — [`Game::restart_after_death`], the machine-shaped door whose doc says it
+    /// is reproducing a run.
     ///
-    /// ★**When** the latch is read is the whole content of this call. The key loop's
-    /// `LDA $C000` at `$4044` runs **before** `$404B` clears the strobe, so a press that
-    /// arrived while the session was parked is seen by the very pass it opens. Reading
-    /// the latch after the pass instead would report the spent byte (`0x59`, not `0xD9`)
-    /// and answer [`RestartOutcome::StillWaiting`] to a press the board accepts. The pass
-    /// then spends the press exactly once, whether or not the code was one it accepts:
-    /// `$4049/$404B` run before the `$CE`/`$D9` compares, so a declined key is spent too
-    /// (see `note_key_loop_reading`).
+    /// ★**When** the latch is read is part of this call, not an implementation detail. The key loop's
+    /// `LDA $C000` at `$4044` runs **before** `$404B` clears the strobe, so a press that arrived
+    /// while the session was parked is seen by the very pass it opens. Reading the latch after the
+    /// pass instead would report the spent byte (`0x59`, not `0xD9`) and answer
+    /// [`RestartOutcome::StillWaiting`] to a press the board accepts. The pass then spends the press
+    /// exactly once, whether or not the code was one it accepts: `$4049/$404B` run before the
+    /// `$CE`/`$D9` compares, so a declined key is spent too (see `note_key_loop_reading`).
     ///
-    /// `paddle_counts` stays a caller's reading, for the same measured reason
-    /// [`Game::tick`] gives: a count belongs to a `read_paddle` *call*, and
-    /// this pass makes two of them against two ports.
-    pub fn restart_from_press(
-        &mut self,
-        paddle_counts: [u8; 2],
-        input: GunInput,
-    ) -> RestartOutcome {
-        let keyboard = self.keyboard.reading();
-        self.restart_after_death(
-            RestartInput {
-                keyboard,
-                paddle_counts,
-            },
-            input,
-        )
-    }
-
-    /// The restart a **hand** gives from beginning to end: the paddle half arrives as a count
-    /// and two button states, and the restart frame's **body** takes its keyboard half from this
-    /// session's own latch instead of from a byte the caller names — ★【P180a】.
+    /// Why the body needs its own derivation: the accepted key's strobe is spent by the wait loop
+    /// (`$404B`) and again inside the body (`$4173`), so for the rest of that frame the board's
+    /// `$C000` answers with the **bare code**, and the latch is the thing that knows that. Naming the
+    /// byte is what [`Game::restart_after_death`] still allows — the difference is not cosmetic: a
+    /// strobed byte reaching the body asks for a shot (`_ => fire_requested`), while the bare code
+    /// the latch hands back asks for nothing, which is why
+    /// `lifecycle_tests::the_restart_bodies_on_the_latch_not_on_the_callers_byte` keeps the pair.
     ///
-    /// Why the body needs its own derivation: the accepted key's strobe is spent by the wait
-    /// loop (`$404B`) and again inside the body (`$4173`), so for the rest of that frame the
-    /// board's `$C000` answers with the **bare code**, and the latch is the thing that knows
-    /// that. Naming the byte by hand is what [`Game::restart_from_press`] still allows — the
-    /// difference is not cosmetic: a strobed byte reaching the body asks for a shot
-    /// (`_ => fire_requested`), while the bare code the latch hands back asks for nothing, which
-    /// is why [`Game::restart_from_press`] keeps its own witness pair
-    /// (`lifecycle_tests::the_restart_bodies_on_the_latch_not_on_the_callers_byte`).
-    ///
-    /// The paddle half stays a reading for the measured reason recorded on
-    /// [`Game::tick`]: a count belongs to a `read_paddle` call, not to a frame.
+    /// The paddle half stays a reading for the measured reason recorded on [`Game::tick`]: a count
+    /// belongs to a `read_paddle` call, not to a frame.
     pub fn restart_from_press_by_hand(
         &mut self,
         paddle_counts: [u8; 2],
         paddle_count: u8,
         paddle_buttons: [bool; 2],
     ) -> RestartOutcome {
+        let loop_keyboard = self.keyboard.reading();
         let body_keyboard = self.keyboard.code();
-        self.restart_from_press(
-            paddle_counts,
+        self.restart_after_death(
+            RestartInput {
+                keyboard: loop_keyboard,
+                paddle_counts,
+            },
             GunInput {
                 keyboard: body_keyboard,
                 paddle_count,

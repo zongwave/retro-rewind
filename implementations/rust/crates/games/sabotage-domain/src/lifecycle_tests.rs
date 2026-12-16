@@ -64,13 +64,13 @@ use crate::text::TextPage;
 const STEER_KEY: u8 = 0xd9;
 /// ★【P177a】The steer key's seven-bit **code** — what a hand offers, as opposed to the
 /// strobed [`STEER_KEY`] a board's `$C000` answers with. The two spell the same key from
-/// the two sides of the bus, and [`Game::restart_from_press`] is where one becomes the
+/// the two sides of the bus, and [`Game::restart_from_press_by_hand`] is where one becomes the
 /// other.
 const STEER_CODE: u8 = STEER_KEY & KEY_CODE_BITS;
 /// ★【P177a】What the scripted hand does with the key that opened a life, on the frame
 /// **after** the restart frame.
 ///
-/// [`Game::restart_from_press`] spends the press it accepted (【P175a】: `$404B` clears the
+/// [`Game::restart_from_press_by_hand`] spends the press it accepted (【P175a】: `$404B` clears the
 /// strobe before it compares the code), so whatever the next frame reads is a **new**
 /// event, and there are two legal answers:
 ///
@@ -127,7 +127,7 @@ fn cold_open() -> Game {
     // ★【P177a】a **press**, not a byte: the first life opens through the same door as the
     // five that follow it in [`ride`], so nothing in this module's board-free path names a
     // `$C000` reading any more.
-    Game::opening_from_press(SAVED_HIGH, STEER_CODE, [0, 0], GunInput::default())
+    Game::opening_from_press_by_hand(SAVED_HIGH, STEER_CODE, [0, 0], 0, [false, false])
 }
 
 /// A paddle count that is **not** parked: [`read_paddle_value`] maps it to a reading
@@ -238,7 +238,7 @@ fn the_opening_frame_needs_no_cpu_registers() {
 /// ★【P176a】The last door that asked for a **reading** now also opens on a **press**.
 ///
 /// [`Game::restart_after_death`] takes the `$C000` byte the key loop saw;
-/// [`Game::restart_from_press`] takes nothing of the kind and reads that byte out of the
+/// [`Game::restart_from_press_by_hand`] takes nothing of the kind and reads that byte out of the
 /// session's own [`KeyLatch`]. Four readings say the two doors are one door:
 ///
 /// 1. **the press answers with the byte**: `press_key(0x59)` makes the latch answer
@@ -276,7 +276,7 @@ fn the_press_and_the_byte_open_the_same_life() {
     );
 
     assert_eq!(
-        pressed.restart_from_press([0, 0], GunInput::default()),
+        pressed.restart_from_press_by_hand([0, 0], 0, [false, false]),
         RestartOutcome::Restarted,
         "the press was refused by a pass the byte opens"
     );
@@ -324,7 +324,7 @@ fn the_press_and_the_byte_open_the_same_life() {
     let mut declined = Game::attract(SAVED_HIGH);
     declined.press_key(0x20);
     assert_eq!(
-        declined.restart_from_press([0, 0], GunInput::default()),
+        declined.restart_from_press_by_hand([0, 0], 0, [false, false]),
         RestartOutcome::StillWaiting,
         "space is not a steer key"
     );
@@ -343,7 +343,7 @@ fn the_press_and_the_byte_open_the_same_life() {
     // And spent is not stuck: the next pass takes a fresh press.
     let mut idle = Game::attract(SAVED_HIGH);
     assert_eq!(
-        idle.restart_from_press([0, 0], GunInput::default()),
+        idle.restart_from_press_by_hand([0, 0], 0, [false, false]),
         RestartOutcome::StillWaiting,
         "a pass with no press is the loop spinning on nothing"
     );
@@ -354,7 +354,7 @@ fn the_press_and_the_byte_open_the_same_life() {
     );
     idle.press_key(STEER_CODE);
     assert_eq!(
-        idle.restart_from_press([0, 0], GunInput::default()),
+        idle.restart_from_press_by_hand([0, 0], 0, [false, false]),
         RestartOutcome::Restarted
     );
     assert_eq!(
@@ -582,7 +582,7 @@ fn fold(mut hash: u64, bytes: &[u8]) -> u64 {
 /// nothing, then a press of the steer key restarts the world in place.
 ///
 /// P177a: the keyboard reaches the session as **presses** only — [`Game::press_key`] when the
-/// script says a key, [`Game::tick`] to run the frame, [`Game::restart_from_press`]
+/// script says a key, [`Game::tick`] to run the frame, [`Game::restart_from_press_by_hand`]
 /// at every key loop — where before it was a byte this function maintained by hand. The
 /// stimulus is unchanged and the unchanged pins are the evidence; see [`Repress`] for the one
 /// frame class where the old byte meant more than the code alone (the frame after a restart).
@@ -652,7 +652,7 @@ fn ride(game: &mut Game, frames: u32, frame0: u32, repress: Repress) -> Ride {
                     // The accepted key's strobe was spent by the pass that died with the
                     // frame body's `$4173`, so a pass with nobody pressing answers from the
                     // bare code the latch keeps: [`RestartOutcome::StillWaiting`].
-                    game.restart_from_press([0, 0], GunInput::default()),
+                    game.restart_from_press_by_hand([0, 0], 0, [false, false]),
                     RestartOutcome::StillWaiting,
                     "frame {frame}: the key loop ran a frame body it does not have"
                 );
@@ -704,7 +704,7 @@ fn ride(game: &mut Game, frames: u32, frame0: u32, repress: Repress) -> Ride {
             // frame, i.e. a fire the loop had already paid for).
             game.press_key(STEER_CODE);
             assert_eq!(
-                game.restart_from_press([0, 0], GunInput::default()),
+                game.restart_from_press_by_hand([0, 0], 0, [false, false]),
                 RestartOutcome::Restarted,
                 "frame {frame}: the steer key was refused after a death"
             );
@@ -1163,10 +1163,13 @@ fn the_printout_is_authored_once_and_replaced_once_per_death() {
 ///
 /// The machine spends the accepted key's strobe twice before the restart frame's body reads
 /// `$C000` (`$404B` in the wait loop, `$4173` inside the body), so the board answers the rest of
-/// that frame with the **bare code** — a byte that asks for nothing. [`Game::restart_from_press`]
-/// lets a caller hand in a byte anyway; [`Game::restart_from_press_by_hand`] does not, it takes
-/// the byte from the latch. The difference is observable, because a strobed byte that reaches the
-/// body falls into its `_ => fire_requested` branch and asks for a shot.
+/// that frame with the **bare code** — a byte that asks for nothing. ★【P186a】 moved where a byte can
+/// be named at all: the press door ([`Game::restart_from_press_by_hand`]) has no byte parameter any
+/// more, so the only way to hand the body a byte is [`Game::restart_after_death`], the machine-shaped
+/// door. The difference is observable, because a strobed byte that reaches the body falls into its
+/// `_ => fire_requested` branch and asks for a shot — and since 【P186a】 the three doors below differ
+/// in **one** degree of freedom (the body's byte), because all three take the loop's byte from the
+/// same latch.
 #[test]
 fn the_restart_bodies_on_the_latch_not_on_the_callers_byte() {
     let shells = |game: &Game| {
@@ -1190,26 +1193,37 @@ fn the_restart_bodies_on_the_latch_not_on_the_callers_byte() {
     // `$404B` spends the strobe: the accepted key with bit 7 still armed.
     let mut strobed = Game::attract(SAVED_HIGH);
     strobed.press_key(STEER_CODE);
+    let strobed_loop = strobed.keyboard_reading();
     assert_eq!(
-        strobed.restart_from_press(
-            [0, 0],
+        strobed.restart_after_death(
+            RestartInput {
+                keyboard: strobed_loop,
+                paddle_counts: [0, 0],
+            },
             GunInput {
                 keyboard: STEER_KEY,
                 ..GunInput::default()
             },
         ),
         RestartOutcome::Restarted,
-        "the byte door has to accept the same key, or the two sides are not comparable"
+        "the machine-shaped door has to accept the same key, or the two sides are not comparable"
     );
 
     // Door B2 — the byte door fed a quiet zero, which is the shape every ride's opening used
     // before its opening could move to the hand.
     let mut quiet = Game::attract(SAVED_HIGH);
     quiet.press_key(STEER_CODE);
+    let quiet_loop = quiet.keyboard_reading();
     assert_eq!(
-        quiet.restart_from_press([0, 0], GunInput::default()),
+        quiet.restart_after_death(
+            RestartInput {
+                keyboard: quiet_loop,
+                paddle_counts: [0, 0],
+            },
+            GunInput::default(),
+        ),
         RestartOutcome::Restarted,
-        "a quiet byte door still opens the life"
+        "a quiet byte at the machine-shaped door still opens the life"
     );
 
     // Half 1 — the hand and the quiet byte door open **one and the same** life. This is the

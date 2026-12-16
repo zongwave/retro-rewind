@@ -450,7 +450,10 @@ use sabotage_domain::{
 const STEER_KEY: u8 = 0xd9;
 /// ★【P178a】The steer key's seven-bit **code** — what a hand offers. [`STEER_KEY`] is what a
 /// board's `$C000` **answers** with while that press is unread, and
-/// [`Game::restart_from_press`]/[`Game::opening_from_press`] are where one becomes the other.
+/// ★【P186a】
+/// [`Game::restart_from_press_by_hand`]/[`Game::opening_from_press_by_hand`] are where one becomes
+/// the other: a code goes in, and the byte the loop and the body each read comes back out of the
+/// session's own latch — the byte-shaped siblings of those two doors are gone.
 const STEER_CODE: u8 = STEER_KEY & sabotage_domain::KEY_CODE_BITS;
 /// The late-entry header, where the latch is read off the CPU.
 const LATE_ENTRY: u16 = 0x40DD;
