@@ -189,6 +189,25 @@ pub const KEYLOOP: u16 = 0x4044;
 /// Warm start: prints the title and compares/updates the high score.
 pub const WARM_INIT: u16 = 0x400e;
 
+/// ★【P214a】The board's own answer to the domain's `restart_pending` latch.
+///
+/// `$4044` is where the program sits when the gun-timer tail (`$41E8`) expires:
+/// `warm_init` (`$400E`) runs *inside* the frame that dies, and the loop at
+/// `$4044-$405B` then spins on `$C000` until a strobed key arrives. There is no RAM
+/// byte for "a run just ended" — the ★**program counter is the byte**, so the latch
+/// that used to be domain-only is now a two-sided reading and no longer needs a
+/// standing exemption in the field diff.
+///
+/// ★The scope is measured, not assumed: [`SemanticMachine::boot_to_title`] parks in
+/// the **same** loop before any game has ever started, so `$4044` by itself says "a
+/// key is awaited", not "a run ended". `domain_key_loop_wait_tests` pins that
+/// ambiguity on the machine; deriving this from `pc` is therefore sound at a frame
+/// boundary of a session that has been in `MAIN`, which is where every field-diff
+/// harness reads it.
+pub fn machine_restart_pending(pc: u16) -> bool {
+    pc == KEYLOOP
+}
+
 /// 4-digit BCD high score (lo, hi).
 pub const HIGH_LO: u16 = 0x42e6;
 pub const HIGH_HI: u16 = 0x42e7;
@@ -475,10 +494,17 @@ impl SemanticMachine {
 
     /// Read-only projection into the machine-independent domain model.
     ///
-    /// This does not alter execution, bus state, or timing. The address map is
-    /// documented in `implementations/js/games/sabotage_js/docs/LAYOUT.md`.
+    /// This does not alter execution, bus state, or timing. ★【P214a】Exactly one
+    /// field is not a RAM read: `restart_pending` comes from
+    /// [`machine_restart_pending`], i.e. from the program counter at the moment of
+    /// the call — the frame-boundary observation the domain's latch models. Every
+    /// other field still comes out of `domain_export::snapshot`, which reads RAM
+    /// only. The address map is documented in
+    /// `implementations/js/games/sabotage_js/docs/LAYOUT.md`.
     pub fn domain_snapshot(&self) -> sabotage_domain::DomainSnapshot {
-        domain_export::snapshot(&self.bus)
+        let mut snapshot = domain_export::snapshot(&self.bus);
+        snapshot.restart_pending = machine_restart_pending(self.cpu.pc);
+        snapshot
     }
 
     /// Convenience wrapper around [`Self::domain_snapshot`].

@@ -565,8 +565,7 @@ fn ride(seed: u32, wave: bool) -> (Census, Vec<GateCall>) {
         }
         let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
         assert!(
-            diffs.is_empty()
-                || diffs == vec!["restart_pending: domain=true machine=false".to_string()],
+            diffs.is_empty(),
             "seed {seed} wave={wave} frame {frame}: the state family opened: {diffs:?}"
         );
     }

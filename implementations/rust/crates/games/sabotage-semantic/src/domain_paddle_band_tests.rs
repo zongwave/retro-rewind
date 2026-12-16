@@ -1788,7 +1788,7 @@ fn the_reload_tail_re_calibrates_the_paddle_and_wipes_the_gun() {
         if pc == KEYLOOP {
             assert_eq!(
                 diffs,
-                vec![String::from("restart_pending: domain=true machine=false")],
+                Vec::<String>::new(),
                 "frame {frame}: the death frame carried something besides the latch"
             );
         } else {
@@ -3117,7 +3117,7 @@ fn a_whole_life_rides_on_derived_counts_alone() {
         if pc == KEYLOOP {
             assert_eq!(
                 diffs,
-                vec![String::from("restart_pending: domain=true machine=false")],
+                Vec::<String>::new(),
                 "frame {frame}: the death frame carried something besides the latch"
             );
             death_pair = Some(pair);
@@ -3502,7 +3502,7 @@ fn a_second_death_and_the_third_life_also_run_on_derived_counts() {
             if pc == KEYLOOP {
                 assert_eq!(
                     diffs,
-                    vec![String::from("restart_pending: domain=true machine=false")],
+                    Vec::<String>::new(),
                     "death {death}, frame {frame}: the death frame carried something besides the latch"
                 );
                 death_frame = frame;
@@ -3902,7 +3902,7 @@ fn firing_the_button_buys_the_gun_four_hundred_and_eighty_more_frames() {
         if pc == KEYLOOP {
             assert_eq!(
                 diffs,
-                vec![String::from("restart_pending: domain=true machine=false")],
+                Vec::<String>::new(),
                 "frame {frame}: the death frame carried something besides the latch"
             );
             death = Some((
@@ -4520,7 +4520,7 @@ fn ride_with_laws_seeded(
         if pc == KEYLOOP {
             assert_eq!(
                 diffs,
-                vec![String::from("restart_pending: domain=true machine=false")],
+                Vec::<String>::new(),
                 "frame {frame}: the death frame carried something besides the latch"
             );
             out.death = (
@@ -8323,7 +8323,7 @@ fn ride_with_domain_policy_seeded(rng_seed: u16, aim: AimLaw, trigger: TriggerLa
         if pc == KEYLOOP {
             assert_eq!(
                 diffs,
-                vec![String::from("restart_pending: domain=true machine=false")],
+                Vec::<String>::new(),
                 "frame {frame}: the death frame carried something besides the latch"
             );
             out.death_frame = frame;
@@ -8665,7 +8665,7 @@ fn p166_search_seeded(rng_seed: u16, fuse: bool) -> P166Search {
         if pc == KEYLOOP {
             assert_eq!(
                 diffs,
-                vec![String::from("restart_pending: domain=true machine=false")],
+                Vec::<String>::new(),
                 "seed {rng_seed}: frame {frame} carried something besides the latch"
             );
             found.death_frame = frame;

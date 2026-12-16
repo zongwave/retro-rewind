@@ -359,7 +359,7 @@ fn the_bomb_drawer_arrives_exactly_where_the_domain_runs_its_bomb_passes() {
             );
             assert_eq!(
                 diffs,
-                vec!["restart_pending: domain=true machine=false".to_string()],
+                Vec::<String>::new(),
                 "frame {frame}: the leaving frame opened more than the restart latch"
             );
             break;

@@ -237,7 +237,7 @@ fn the_bomb_wave_page_sweep_holds_until_the_machine_leaves_the_loop() {
                 );
                 assert_eq!(
                     diffs,
-                    vec!["restart_pending: domain=true machine=false".to_string()],
+                    Vec::<String>::new(),
                     "seed {seed} frame {frame}: the boundary frame opened a field outside the restart latch"
                 );
                 boundary = Some(frame);
@@ -993,7 +993,7 @@ fn a_second_game_closes_its_page_like_the_first() {
             } else {
                 assert_eq!(
                     diffs,
-                    vec!["restart_pending: domain=true machine=false".to_string()],
+                    Vec::<String>::new(),
                     "seed {seed}: the game-over frame said something other than the one                      documented one-step reading: {diffs:?}"
                 );
             }

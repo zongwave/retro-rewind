@@ -182,11 +182,17 @@ fn diff_restart(name: &str, key: u8) {
     m.set_paddle(0, 0.0);
     m.set_paddle(1, 0.0);
 
-    // The domain side replays the transition from the machine's own export
-    // (the tick would have raised restart_pending on the gun timer's
-    // restart).
+    // The domain side replays the transition from the machine's own export.
+    // ★【P214a】it no longer has to be told the wait is happening: this rig parks at
+    // `$4044`, and `restart_pending` now comes back out of `domain_snapshot` set,
+    // because the board's program counter is the byte that says so. This rig parks
+    // there from a cold boot rather than from a death, which is exactly the
+    // measurement 【P214a】 makes — `restart_step` is the door out of either wait.
     let mut snapshot = m.domain_snapshot();
-    snapshot.restart_pending = true;
+    assert!(
+        snapshot.restart_pending,
+        "{name}: a board parked at the key loop must answer its own wait flag"
+    );
     let outcome = restart_step(
         &mut snapshot,
         RestartInput {
@@ -263,11 +269,10 @@ fn diff_restart(name: &str, key: u8) {
         );
     }
 
-    // restart_pending is domain-only — the export hardcodes it false — so
-    // the full-snapshot diff normalizes it away; the flag's consumption
-    // rides the outcome branches above.
-    let mut expected = snapshot;
-    expected.restart_pending = false;
+    // ★【P214a】no normalization: the wait flag is compared like every other field,
+    // because the board answers it too now (a still-wait pass leaves the board at
+    // `$4044` and the latch raised; a restart leaves both behind together).
+    let expected = snapshot;
     assert_eq!(
         m.domain_snapshot(),
         expected,

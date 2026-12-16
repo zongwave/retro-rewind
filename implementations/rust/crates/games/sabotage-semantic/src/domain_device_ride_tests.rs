@@ -227,7 +227,7 @@ fn a_device_driven_ride_holds_the_page_to_the_end_of_the_life() {
                 // printout** still have to agree on the exiting frame.
                 assert_eq!(
                     diffs,
-                    vec![String::from("restart_pending: domain=true machine=false")],
+                    Vec::<String>::new(),
                     "seed {seed} frame {frame}: the exiting frame should differ only by the restart flag the domain already raised"
                 );
                 text.boundary(
@@ -557,7 +557,7 @@ fn a_hand_that_presses_into_the_domain_keeps_the_boards_latch() {
             } else {
                 assert_eq!(
                     diffs,
-                    vec![String::from("restart_pending: domain=true machine=false")],
+                    Vec::<String>::new(),
                     "seed {seed} frame {frame}: the exiting frame should differ only by the restart flag"
                 );
                 text.boundary(

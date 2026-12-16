@@ -882,7 +882,7 @@ fn the_frame_diff_runs_across_the_restart_boundary() {
             // sides.
             assert_eq!(
                 diff_fields(&snap, &machine),
-                vec!["restart_pending: domain=true machine=false"],
+                Vec::<String>::new(),
                 "frame {frame}: the boundary frame diverged beyond the sticky flag"
             );
             assert!(
@@ -928,7 +928,7 @@ fn the_frame_diff_runs_across_the_restart_boundary() {
     assert_eq!(outcome, RestartOutcome::StillWaiting);
     assert_eq!(
         diff_fields(&snap, &m.domain_snapshot()),
-        vec!["restart_pending: domain=true machine=false"],
+        Vec::<String>::new(),
         "the keyless pass changed the board"
     );
 
@@ -1698,7 +1698,7 @@ fn the_registered_divergence_framework_holds_across_the_eight_seed_sweep() {
                 );
                 assert_eq!(
                     diff_fields(&snap, &machine),
-                    vec!["restart_pending: domain=true machine=false"],
+                    Vec::<String>::new(),
                     "seed {} frame {frame}: the boundary frame diverged \
                      beyond the sticky flag",
                     case.seed
@@ -2413,7 +2413,7 @@ fn the_saboteur_chain_holds_across_the_eight_seed_sweep() {
         let machine = m.domain_snapshot();
         assert_eq!(
             diff_fields(&snap, &machine),
-            vec!["restart_pending: domain=true machine=false"],
+            Vec::<String>::new(),
             "seed {seed}: the boundary frame diverged beyond the sticky flag"
         );
         assert!(
@@ -2582,7 +2582,7 @@ fn the_saboteur_dig_walk_holds_across_the_eight_seed_sweep() {
         let machine = m.domain_snapshot();
         assert_eq!(
             diff_fields(&snap, &machine),
-            vec!["restart_pending: domain=true machine=false"],
+            Vec::<String>::new(),
             "seed {seed}: the boundary frame diverged beyond the sticky flag"
         );
         assert!(
@@ -2666,7 +2666,7 @@ fn the_saboteur_chain_completes_across_the_restart_boundary() {
         let machine = m.domain_snapshot();
         assert_eq!(
             diff_fields(&snap, &machine),
-            vec!["restart_pending: domain=true machine=false"],
+            Vec::<String>::new(),
             "seed {seed}: the boundary frame diverged beyond the sticky flag"
         );
         // The keyless pass: the machine spins in the key loop without
@@ -2690,7 +2690,7 @@ fn the_saboteur_chain_completes_across_the_restart_boundary() {
         );
         assert_eq!(
             diff_fields(&snap, &m.domain_snapshot()),
-            vec!["restart_pending: domain=true machine=false"],
+            Vec::<String>::new(),
             "seed {seed}: the keyless pass changed the board"
         );
         // The restart: the machine consumes the key and runs init_game +
@@ -2941,7 +2941,7 @@ fn the_saboteur_right_scan_walk_holds_across_the_eight_seed_sweep() {
         let machine = m.domain_snapshot();
         assert_eq!(
             diff_fields(&snap, &machine),
-            vec!["restart_pending: domain=true machine=false"],
+            Vec::<String>::new(),
             "seed {seed}: the boundary frame diverged beyond the sticky flag"
         );
         assert!(

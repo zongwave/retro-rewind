@@ -294,7 +294,7 @@ fn sixty_frames_of_two_moving_trimpots_and_one_button() {
         if pc == KEYLOOP {
             assert_eq!(
                 diffs,
-                vec![String::from("restart_pending: domain=true machine=false")],
+                Vec::<String>::new(),
                 "frame {frame}: the death frame carried something besides the latch"
             );
         } else {
@@ -514,7 +514,7 @@ fn a_whole_life_rides_on_positions_alone() {
         if boundary == KEYLOOP {
             assert_eq!(
                 diffs,
-                vec![String::from("restart_pending: domain=true machine=false")],
+                Vec::<String>::new(),
                 "frame {frame}: the death frame carried something besides the latch"
             );
             column.push(predicted);

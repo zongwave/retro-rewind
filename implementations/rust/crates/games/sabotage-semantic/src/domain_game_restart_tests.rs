@@ -148,7 +148,7 @@ fn restart_ride(seed: u32) -> (u32, usize, u32) {
             assert_eq!(pc, KEYLOOP, "seed {seed}: left the loop at {pc:#06x}");
             assert_eq!(
                 diffs,
-                vec!["restart_pending: domain=true machine=false".to_string()],
+                Vec::<String>::new(),
                 "seed {seed} frame {frame}: the leaving frame opened more than the restart latch"
             );
             boundary = Some(frame);
@@ -287,7 +287,7 @@ fn ride_life(m: &mut SemanticMachine, game: &mut Game, pin: u32, limit: u32, tag
             assert_eq!(pc, KEYLOOP, "{tag}: left the loop at {pc:#06x}");
             assert_eq!(
                 diffs,
-                vec!["restart_pending: domain=true machine=false".to_string()],
+                Vec::<String>::new(),
                 "{tag} frame {frame}: the leaving frame opened more than the restart latch"
             );
             // The axis that goes live on this very frame: the machine ran `$400E`
@@ -584,7 +584,7 @@ fn ride_injected(m: &mut SemanticMachine, mut game: Game, tag: &str) -> (Game, u
             );
             assert_eq!(
                 diffs,
-                vec!["restart_pending: domain=true machine=false".to_string()],
+                Vec::<String>::new(),
                 "{tag} frame {frame}: the leaving frame opened more than the restart latch"
             );
             text.boundary(&game, m, &format!("{tag} frame {frame} (the death frame)"));
@@ -886,7 +886,7 @@ fn ride_injected_pinned(
             );
             assert_eq!(
                 diffs,
-                vec!["restart_pending: domain=true machine=false".to_string()],
+                Vec::<String>::new(),
                 "{tag} frame {frame}: the leaving frame opened more than the restart latch"
             );
             text.boundary(game, m, &format!("{tag} frame {frame} (the death frame)"));
@@ -1080,7 +1080,7 @@ fn ride_signature(pins: &[u32; 5], cursor: u8) -> CursorRide {
         if pc != MAIN {
             assert_eq!(
                 diffs,
-                vec!["restart_pending: domain=true machine=false".to_string()],
+                Vec::<String>::new(),
                 "cursor {cursor:#04x} frame {frame}: the leaving frame opened more than the restart latch"
             );
             return ride;

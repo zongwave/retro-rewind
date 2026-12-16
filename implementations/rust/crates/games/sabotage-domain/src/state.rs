@@ -119,12 +119,23 @@ pub struct Printout {
 pub struct DomainSnapshot {
     pub score: Bcd16,
     pub high_score: Bcd16,
-    /// The gun-timer tail expired this frame: the machine left `MAIN` for
-    /// `warm_init` (`$400E`), a frame the tick cannot express, so the tick
-    /// raises this flag instead — after copying the score into the high
-    /// score, warm init's first deterministic action. Domain-only: the
-    /// flag has no RAM byte. It is sticky until the caller performs the
-    /// restart transition (the reload tail `$405F-$40B1` the steer key runs).
+    /// ★【P214a】This is **not** a domain-only latch any more: the board answers it
+    /// too, and its byte is the ★**program counter** — `sabotage_semantic`'s
+    /// [`machine_restart_pending`] reads it as `pc == $4044`. What the flag means is
+    /// therefore the board's own state, **the key loop at `$4044` is spinning on a
+    /// key**, and the name (`restart_pending`) predates the measurement that the same
+    /// loop also serves the boot wait: [`Game::attract`] raises it for that reason,
+    /// because the booted machine parks at the very same address (witnessed by
+    /// `domain_opening_tests::p214a_one_loop_two_waits_answers_on_both_sides`). What
+    /// separates the two waits is not this flag but the [`DomainSnapshot::printout`]
+    /// claim (which pair the 40-column page shows) and whether a run has been played.
+    ///
+    /// Raised two ways: the gun-timer tail expiring mid-frame (the machine leaves
+    /// `MAIN` for `warm_init` (`$400E`), a frame the tick cannot express, so the tick
+    /// raises the flag instead — after copying the score into the high score, warm
+    /// init's first deterministic action), and [`Game::attract`]. Sticky until the
+    /// caller performs the restart transition (the reload tail `$405F-$40B1` the
+    /// steer key runs), which is the same transition out of either wait.
     /// 【P84a】measured: the `$400E` boundary this flag straddles clears no
     /// score, no slot and no page byte — its whole in-domain effect is
     /// [`crate::Game::warm_init`]'s reprint; the board reset is the restart's.

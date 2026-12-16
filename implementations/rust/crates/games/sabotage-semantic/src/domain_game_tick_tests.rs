@@ -62,7 +62,7 @@ fn game_ride(seed: u32, wave: bool) -> (usize, u32, u32) {
         if pc != MAIN {
             assert_eq!(
                 diffs,
-                vec!["restart_pending: domain=true machine=false".to_string()],
+                Vec::<String>::new(),
                 "seed {seed} wave={wave} frame {frame}: the leaving frame opened more than the restart latch"
             );
             break;

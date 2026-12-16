@@ -477,7 +477,7 @@ fn ride(seed: u16, cap: u32, notes: &mut Vec<String>, owners: &mut Vec<String>) 
         }
         let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
         assert!(
-            diffs.is_empty() || diffs == vec!["restart_pending: domain=true machine=false"],
+            diffs.is_empty(),
             "seed {seed:#06x} frame {frame}: the state family opened: {diffs:?}"
         );
     }

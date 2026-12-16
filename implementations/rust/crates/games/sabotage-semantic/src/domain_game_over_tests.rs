@@ -286,7 +286,7 @@ fn a_rebooted_ride_prints_its_own_score_and_carries_both_pages_into_the_second_l
             assert_eq!(pc, KEYLOOP, "left the main loop at {pc:#06x}");
             assert_eq!(
                 diffs,
-                vec!["restart_pending: domain=true machine=false".to_string()],
+                Vec::<String>::new(),
                 "frame {death_frame}: the death frame opened more than the restart latch"
             );
             break;

@@ -197,8 +197,15 @@ impl Game {
     /// `domain_title_screen_tests` checks all 960 displayed cells against the
     /// machine.
     pub fn attract(high_score: Bcd16) -> Self {
+        // ★【P214a】The boot boundary raises the wait flag, because the board does:
+        // `SemanticMachine::boot_to_title` parks at `$4044`, the same loop a death
+        // parks at, and the door out of both is `restart_step`. `Session::boot_to_title`
+        // has always answered `Boundary::Parked` here — this flag is that answer
+        // written into the snapshot, so the machine's own reading (`pc == $4044`) and
+        // the domain's agree on the boot boundary instead of needing an exemption.
         let snapshot = DomainSnapshot {
             high_score,
+            restart_pending: true,
             printout: Some(Printout {
                 score: Bcd16::ZERO,
                 high_score,
