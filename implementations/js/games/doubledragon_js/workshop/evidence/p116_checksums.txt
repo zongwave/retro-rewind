@@ -1,0 +1,8 @@
+# P5b116 件清单（sha256 ＋ 字节数）2026-12-16（不钉自身）
+# 同时勘正 P5b115：evidence/p5b115_st7_ledger.md 追加勘正段、evidence/p5b115_checksums.txt 重算
+278c28aab32922a64a0747ce915a40984e3269c5f7d3ab857a746522003163b6  7464  tools/p116_operand_source.js
+85efc690a8704f12558f993b321ddc7398a18f6ebfd3e24cc9bd3d0d3bf5dda0  8184  evidence/p116_operand_source_ledger.md
+d54e18b3a3400af42310b4884bf90e3c72604119e65fb3e191009ddfe11bab29  29601  evidence/p116_operand_runs.json
+1c5ec397d09ed04ee7c3d0fdded5a25bc73dcadf5a713176403b989313229bb4  6912  evidence/p116_operand_sites.txt
+e118e8b283a2798faaccb577ca53da1a6a8749ef07bff619bbb21a226c68bb27  10066  evidence/p5b115_st7_ledger.md
+088e718ce7aa0d234cbc328ce87ce1c995b8d4f44570f0939e018b33948c85b2  612  evidence/p5b115_checksums.txt

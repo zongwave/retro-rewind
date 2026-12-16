@@ -126,3 +126,10 @@ node tools/p115_st7_writes.js --tape evidence/p5b113_tape_bossinj_s3.json --fram
   `$A370` 把 A 送进 `$29:$2A:$2B:$2C` 再 `jsr $9f98` 与 `jsr $9de5`。
   也就是说 ROM 里确实有一条把 `$1D` 当**参数**交给 `$9DE5` 一族的路径，但本批没有证明它会落到 `$0359/$035A`。
   该入口 `ph$08f51` 全库**没有** `jsr $8f51` 静态调用点（首两条指令即读 `$43,X` 判负），形态上是间接表分派的 handler。
+
+## 勘正（P5b116 追加，2026-12-16）
+
+§1 末句"值域字段一律**十进制**，`$1D`＝29"**错**：`tools/p115_st7_writes.js` 的 `perSlotDomain`
+与站点 `vals` 都按 `Number(k).toString(16)` 打印，是 **hex**。⇒ §3 表里的 advL4
+slot0 `0,4,5,9` 应读作 `{0x00,0x04,0x05,0x09}`，slot2 `{0,1,2}`、slot3 `{0,1}` 同理。
+结论不受影响：`hits1d` 的判据本就是 `post===0x1d`（字节比较），与打印进制无关。
