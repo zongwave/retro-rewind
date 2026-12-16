@@ -4,6 +4,15 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P180a（已推 `09cbc77`）：**★重启帧的帧体也读会话自己的闩——新增手形门 `restart_from_press_by_hand`／`opening_from_press_by_hand`，于是两条最宽的机器对账里 `keyboard:` 出现 0 次**
+
+- 证了什么：域侧两条新手形入口（`Game::restart_from_press_by_hand(paddle_counts, paddle_count, paddle_buttons)`／`Game::opening_from_press_by_hand(...)`）：重启帧的**帧体**键盘半由会话自己的闩给出（`KeyLatch::code()`＝裸码）。依据＝机器把那枚键的选通花掉两次（等待环 `$404B`／帧体内 `$4173`），所以那一帧余下的时刻板子的 `$C000` 只答裸码。
+- 新证人 `lifecycle_tests::the_restart_bodies_on_the_latch_not_on_the_callers_byte`（零机器，三条开局并排）：★半 1＝手形门与"字节门递 `0`"的**整帧指纹等**（⇒ 骑法把开局搬到手形门时一个引用数字都不用重引）；★半 2＝手形门那一帧 **0 发弹**，而"字节门递仍带选通的 `$D9`"多发出 ≥1 发 ⇒ **位 7 是请求不是装饰**，字节门仍有牙（不是留着装样子的空门）。
+- 骑法侧：【P179a】的驱动 `opening_from_press_seeded` 与【P178a】那条 734 边界整命的开局／两次 parked／重启全换手工门 ⇒ 两条最宽对账（734／5,283 边界）里 `keyboard:` **0 次**，闩比对点位（1,465／10,565）一位没动，36 条手柄证人绿、引用数字原样。
+- 牙：`body_keyboard` 由 `code()` 改成 `reading()`（把选通也递给帧体）⇒ 新证人立刻红在"手形门与安静字节门的弹数不一致（1 vs 0）"＝【P176a】"这一按只买这一遍"的反面；已回滚。
+- 没证：**字节门没拆**——`Game::tick` 的 `keyboard` 入口、`restart_from_press`／`opening_from_press`／`RestartInput::keyboard` 都在，测试里仍有 20 处 `keyboard:` 递字节（含本批故意递选通做对照那一处）⇒ 甲剩这半句；帧体那一格喂裸码与喂 `0` **观测上不可分辨**（位 7 之下无消费者），本批不声称证到相等；手柄仍是读数；**残差未减 ⇒ 完成度不变（≈70%）**。
+- 闸门：`sabotage-domain` **436 passed**（＋1＝本批新证人）／`sabotage-semantic --lib` **560 passed / 38 ignored**（129.1 s）／`check --all-targets` 两条目标干净／`fmt --check` 净／clippy 两 crate 内仍只剩既有一条。
+
 ## P179a（已推 `193f1ce`）：**★最宽的那条机器对账（5,283 边界＝死帧 f5,282＋那一格）也改由「按」驱动——两侧 `$C000` 逐字节对 **10,565** 次，而 36 条手柄证人引用的每个数字一位没动**
 
 - 证了什么：共享驱动 `ride_with_laws_seeded`（【P147a】起所有旗舰骑法走的那条缝：seed-0 弹先打的命 5,283 边界，另有【P155a】seed 轴与【P156a】等变体）的键盘半不再吃读数——开局新助手 `opening_from_press_seeded`（`press_key(STEER_CODE)`＋`Game::restart_from_press`），逐帧 `Game::tick_from_hand(count, [pressed, pressed])`。

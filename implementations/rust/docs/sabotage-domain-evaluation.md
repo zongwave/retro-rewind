@@ -2669,3 +2669,13 @@ clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那�
 - ★量出来的分歧＝本批的内容：把重启帧体的 count 取自"死人站着的 port"（实测 `num_before = 0`）⇒ 就在**重启那一格**与机器分岔（`desired_gun_angle` 52 vs 4／`current_gun_angle` 8 vs 4／`paddle_prev` `[52,52]` vs `[52,42]`／`paddle_num` 1 vs 0／`paddle_sel_flag` 1 vs 0）；换成 tail 的 port 后逐字段与整页全等。牙：常数改成 `0` ⇒ 语义证人红在开局帧、域侧两条同时红（其中一条被夹具守卫"attract 会话不许停在尾巴终点 port"拦下 ⇒ 守卫在位）。
 **本批不证明**：尾巴写入顺序本身仍是【P134a】推导＋【P137a】／【P142a】量得，未从反汇编重推；位置→count 的标尺仍是这台模拟器的 `PADDLE_SCALE`；新命只骑到第 10 帧（第二条命自己的死亡、以及两次命之间挪过旋钮的重启不在窗口内）；按钮半仍只证到"按下去会落到页面上"；`GunInput::keyboard` 字段本体／`device_readings` 形状 assert／harness 自带的那半个闩模型照旧挂着。**残差一分未减** ⇒ 完成度不变（仍 ≈70%）。
 闸门：`sabotage-domain` **440 passed**、`sabotage-semantic --lib` **563 passed / 38 ignored**（129.7 s）、`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`cargo fmt` 已跑、clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那一条；★入库基底换过人（origin/main 已被 swashbuckler 线推到 `a83f25c`），先核 `git diff --name-only 783f3dc..origin/main -- implementations/rust` 为空 ⇒ 闸门数与那份树逐字对应，再在其上快照提交并逐文件比 blob 全 SAME。
+
+**——P186a 落地（`36e3c51`：「按」这扇门从此交不出 `$C000` 读数——删掉 `restart_from_press`／`opening_from_press` 两个字节形门）**：**"被玩家按开一命"这条路径上第一次没有任何地方能写出一帧的 `$C000` 读数**
+
+- ★删掉两扇名字叫"按"、签名里却留给 caller 写 byte 的门：`Game::restart_from_press(paddle_counts, GunInput)`／`Game::opening_from_press(...)`。两 crate 之外调用者 0，域内 6＋1 处调用点全搬进手形门，两处刻意点名 byte 的证人搬到机器形门 `restart_after_death` ⇒ 还能点名 byte 的门只剩 `Game::opening`／`opening_after_keyloop`／`restart_after_death` 三扇，全部是"复现一次机器跑"的形状，不再是"前端玩一帧"的形状。
+- ★手形门自己交两份 byte：`latch.reading()`（`$4044` 时刻、选通还在）给 key loop，`latch.code()`（`$404B`＋`$4173` 之后）给帧体，且**必须在任何写入之前取**——【P176a】那条取样顺序律从提交正文搬进门上的 doc，成为 API 的一部分。
+- ★证人形状修好一处：`the_restart_bodies_on_the_latch_not_on_the_callers_byte` 原先三个会话在 key loop 与帧体**两格**上都不同（结论被稀释）；现在三格共用同一枚闩、只差**体**那一格 ⇒ 这条证人从此比的正是它声称比的那件事。
+- 牙：手形门 `body_keyboard` 改回 `reading()` ⇒ 该证人立刻红「…how many shells the restart frame has: 1 vs 0」；已回滚。
+- 转录证据：`cold_open` 体那一格由写死的 `0` 换成裸码 `0x59`，【P87a】–【P112a】每一个桩一位没动，两侧证人 **440／563−38 与上一批同数**。
+**本批不证明**：`GunInput::keyboard`／`RestartInput::keyboard` 字段本体仍在（`turret_input_step` 与三扇机器形门按机器形状读它）；三扇机器形门仍接受 caller 递读数（取证用，本批不拆）；`device_readings` 形状 assert、harness 自带那半个闩模型照旧；★**本批没有新行为被证到**（删的是无人走的路），新增证人 0 ⇒ **残差一分未减**，完成度不变（仍 ≈70%）。
+闸门：`sabotage-domain` **440 passed**、`sabotage-semantic --lib` **563 passed / 38 ignored**（130.6 s）、`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`cargo fmt` 已跑、clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs:350`；入库基底 `831106c`（DD2 取证线那一笔）与 `c99ea50` 之间 `implementations/rust` **零差异** ⇒ 闸门数与那份树逐字对应；推完 173 个 sabotage 路径逐文件比 blob 全 SAME。
