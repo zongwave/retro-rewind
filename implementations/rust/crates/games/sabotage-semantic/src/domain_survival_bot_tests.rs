@@ -60,14 +60,16 @@
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::{
     booted_machine, booted_machine_seeded, domain_opening, domain_opening_seeded,
+    domain_opening_seeded_at_positions,
 };
 use crate::domain_tick_frame_tests::diff_fields;
 use crate::domain_title_screen_tests::{off_screen_of, OffScreenAxis, TextAxis};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    next_cadence_only_key, next_volley_key, restart_late_entry, text_line_addr, Bcd16,
-    DomainSnapshot, Game, GunInput, LateEntryInput, RestartOutcome, VolleyMemory, VolleySight,
-    OFF_SCREEN_BYTES, TEXT_COLS,
+    next_cadence_only_key, next_volley_key, paddle_count_for_position, read_paddle_value,
+    restart_late_entry, text_line_addr, Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput,
+    RestartOutcome, VolleyMemory, VolleySight, OFF_SCREEN_BYTES, RELOAD_TAIL_BODY_PADDLE,
+    RESTART_LATE_ENTRY_X, TEXT_COLS,
 };
 
 /// The gun's screen position: the walker boundary sits at ground columns 16/21
@@ -1783,6 +1785,43 @@ pub(crate) fn start_a_bot_ride(seed: u16) -> (SemanticMachine, Game, Latch, BotH
     (m, game, Latch::new(0x59), BotHistory::default(), state)
 }
 
+/// ★【P201a】[`start_a_bot_ride`] with both trimpots **parked apart**.
+///
+/// Two doors change, and both are the point:
+///
+/// * the board's **opening frame** is stepped with the knobs where the front end holds them, so
+///   the domain's opening has to come through the same position door
+///   ([`domain_opening_seeded_at_positions`]) instead of the byte door that hands in two resting
+///   calibration reads;
+/// * [`RideState::knobs`] carries the pair into [`bot_ride_frame`] and [`cross_the_boundary`],
+///   where every count is then derived from a **port** instead of being the byte a resting port
+///   answers — and the frame's port is asserted per frame against the board's own `$42DE`.
+///
+/// Same seed, same policy, same per-frame contract. The only difference is which number each port
+/// answers, which is what turns "which port does this frame read" from a label into an answer the
+/// board can refuse.
+pub(crate) fn start_a_bot_ride_parked(
+    seed: u16,
+    park: [f64; 2],
+) -> (SemanticMachine, Game, Latch, BotHistory, RideState) {
+    let mut m = booted_machine_seeded(RIDE_HIGH_SCORE, seed);
+    m.set_paddle(0, park[0]);
+    m.set_paddle(1, park[1]);
+    let attract = m.domain_snapshot();
+    m.key_down(0xd9);
+    assert_eq!(
+        m.run_frame(400_000),
+        MAIN,
+        "seed {seed:#06x}: the steer key should open a game"
+    );
+    m.key_up();
+    let game = domain_opening_seeded_at_positions(attract.high_score, seed, park);
+    let mut state = RideState::new(&m);
+    state.nets_counted = true;
+    state.knobs = Knobs::Parked(park);
+    (m, game, Latch::new(0x59), BotHistory::default(), state)
+}
+
 /// Ride bot frames until the board leaves MAIN, every frame under the full
 /// checks of [`bot_ride_frame`]. Returns `(death_frame, next_frame)`. `floor`
 /// is the youngest death that may carry a claim; `cap` is a hang guard, not a
@@ -1931,20 +1970,40 @@ pub(crate) fn cross_the_boundary(
     // frame happens to press something. Before this line the model still held the
     // bot's last volley key while the board held the released `'Y'`.
     latch.settle_after_harness_key(b'Y');
+    // ★【P201a】`key_latch_byte` rather than `device_readings`. What this boundary claims is a
+    // `$C000` claim — the message below says so — and 【P178a】 moved the keyboard half out of
+    // `device_readings` exactly so that a keyboard witness never has to name a frame's paddle
+    // count. At a restart frame that is not pedantry but a necessity: the reload tail reads
+    // **both** ports here, so a ride whose knobs sit apart has no single "the frame's count" to
+    // put in that comparison. The count truth for this boundary is carried by the `$40DD` pair
+    // below and by the page and fields after it.
     assert_eq!(
-        m.device_readings(),
-        latch.input(),
+        m.key_latch_byte(),
+        latch.input().keyboard,
         "seed {seed:#06x}: after the restart key the device handed over {:02X} while the \
          latch model predicted {:02X} — the model is resting on a key the board no longer \
          holds, so the first frame the policy leaves idle would feed the domain a byte the \
          board never read",
-        m.device_readings().keyboard,
+        m.key_latch_byte(),
         latch.input().keyboard,
     );
+    // ★【P201a】the pair the board sits at `$40DD` with, stated as the **law** rather than as two
+    // digits: `X` is the `INX`'s own preimage, and `A` is the reading of the port the reload tail
+    // **ends on** at wherever that port's knob happens to sit. At rest the formula reduces to the
+    // `(0xFF, 0x34)` every band in this ledger has always pinned — a resting port answers `0`,
+    // and the normalizer turns `0` into `$34` — so this is the same claim with the resting case
+    // as one of its rows. Away from rest the two ports answer different counts, which is what
+    // turns "the tail ends on port 1" (【P134a】 derived it, 【P137a】 measured it) from an
+    // unfalsifiable sentence into a byte the board refuses to write otherwise.
+    let pots = state.knobs.positions();
+    let tail_count = paddle_count_for_position(pots[usize::from(RELOAD_TAIL_BODY_PADDLE)]);
     assert_eq!(
         (late.x, late.a),
-        (0xFF, 0x34),
-        "seed {seed:#06x}: the `$40DD` latch moved at this boundary"
+        (RESTART_LATE_ENTRY_X, read_paddle_value(tail_count)),
+        "seed {seed:#06x}: the `$40DD` latch moved at this boundary — the reload tail's own port \
+         ({RELOAD_TAIL_BODY_PADDLE}) answers count {tail_count} at the parked position, which \
+         normalizes to {:#04X}",
+        read_paddle_value(tail_count),
     );
     // ★【P134a】The domain restarts itself here: the pair it enters `$40DD` with is
     // **derived from the session's own state**, and the board's registers — read above,
@@ -1955,7 +2014,13 @@ pub(crate) fn cross_the_boundary(
     // ★【P182a】the hand door: the session reads its **own** latch for the key loop (which
     // now holds the `'Y'` pressed above, strobed — the byte the byte door used to hand in by
     // hand) and its bare code for the restart frame's body.
-    let outcome = game.restart_from_press_by_hand([0, 0], 0, [false, false]);
+    // ★【P201a】the position door instead of the byte door: for a resting ride `pots` is
+    // `[0.0, 0.0]`, and [`Game::restart_from_press_at_positions`] reduces exactly to the
+    // `([0, 0], 0, [false, false])` every band used to hand in by hand (both calibration reads
+    // and the body's count are a resting port's `0`), so every pinned shape reproduces. Away
+    // from rest it is the door that knows 【P185a】's two laws — the pair is **both** knobs, in
+    // the tail's order, and the body's count comes from the port the tail ends on.
+    let outcome = game.restart_from_press_at_positions(pots, false);
     assert_eq!(
         outcome,
         RestartOutcome::Restarted,
@@ -2214,6 +2279,42 @@ fn the_text_page_tail_is_residue_that_never_moves() {
     );
 }
 
+/// ★【P201a】Where a ride's two trimpots sit, and therefore which door the frame's paddle
+/// count comes through.
+///
+/// Every ride in this ledger — and therefore every stream the machine-free replay reads — held
+/// both pots at rest. That is not a style choice: [`SemanticMachine::device_readings`] may name
+/// **one** count per frame only because a resting port answers `0` on whichever port the frame
+/// reads (a moved port's count belongs to a `read_paddle` **call**, and the restart tail makes two
+/// of them against two ports — 【P137a】). The price of that premise is invisible but total: with
+/// both counts equal to `0`, nothing downstream can tell a correct port choice from a wrong one,
+/// so [`crate::domain_standalone_replay_tests`] could claim "the session answered its own `$42DE`"
+/// while the recorded truth was unable to refuse any answer. `domain_host_position_tests`
+/// measures the port choice on the **board**; this enum is what lets the same question be asked
+/// of a recorded stream.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub(crate) enum Knobs {
+    /// Both pots at rest — what every ride in the repo did before 【P201a】, and what
+    /// [`SemanticMachine::device_readings`] reads out of the device.
+    #[default]
+    AtRest,
+    /// Both pots parked apart, so the two ports answer **different** counts and the frame's port
+    /// is a load-bearing answer rather than a label.
+    Parked([f64; 2]),
+}
+
+impl Knobs {
+    /// The two positions this ride's front end holds. At rest that is `[0.0, 0.0]`, which is why
+    /// [`Game::restart_from_press_at_positions`] reduces to the byte-shaped door the resting rides
+    /// always used (`[0, 0]` calibration pair, body count `0`).
+    pub(crate) fn positions(self) -> [f64; 2] {
+        match self {
+            Self::AtRest => [0.0, 0.0],
+            Self::Parked(position) => position,
+        }
+    }
+}
+
 /// The per-frame furniture a bot ride carries across frames: the text axis, the
 /// previous boundary's page, the four-frame context window that [`page_break_report`]
 /// reads when a page breaks, and the touched-byte counter.
@@ -2253,6 +2354,11 @@ pub(crate) struct RideState {
     /// without a mark — and [`bot_ride_frame`] refuses it per byte, so this number only
     /// tells a reader how much writing went into the page the board never noticed.
     pub(crate) net_marked_bytes: u64,
+    /// ★【P201a】Where this ride's trimpots sit. [`bot_ride_frame`] and [`cross_the_boundary`]
+    /// ask the **state**, so a ride can carry parked knobs through the identical per-frame
+    /// contract; every existing ride leaves it on [`Knobs::AtRest`], which is why all pinned
+    /// shapes reproduce byte for byte.
+    pub(crate) knobs: Knobs,
 }
 
 impl RideState {
@@ -2270,6 +2376,7 @@ impl RideState {
             net_boundaries: 0,
             net_changed_bytes: 0,
             net_marked_bytes: 0,
+            knobs: Knobs::default(),
         }
     }
 }
@@ -2300,18 +2407,64 @@ pub(crate) fn bot_ride_frame(
         latch.issue(key);
         game.press_key(key);
     }
-    let reading = m.device_readings();
+    let reading = match state.knobs {
+        // Every ride this ledger had before 【P201a】: both pots at rest, so the device itself
+        // can name this frame's count.
+        Knobs::AtRest => m.device_readings(),
+        // ★【P201a】Apart from rest that function may not be asked at all — its `debug_assert`
+        // is exactly this case. The count still comes **out of the board**: the port is the one
+        // the board's own `$42DE` names for this frame's `read_paddle` call, and 【P137a】
+        // measured that this emulator leaves one count per port position in the busy-wait
+        // (`domain_host_position_tests` pins [`paddle_count_for_position`] against the bus's own
+        // scale). The harness names which port the board is about to read; it does not get to
+        // name the answer.
+        Knobs::Parked(position) => GunInput {
+            keyboard: m.key_latch_byte(),
+            paddle_count: paddle_count_for_position(
+                position[usize::from(m.domain_snapshot().paddle_num)],
+            ),
+            paddle_buttons: [m.bus.button[0], m.bus.button[1]],
+        },
+    };
+    match state.knobs {
+        Knobs::AtRest => assert_eq!(
+            reading,
+            latch.input(),
+            "frame {frame}: the device ports did not hand over the byte the latch predicts"
+        ),
+        // The latch models `$C000`, not the paddle window — that split is 【P178a】's, and away
+        // from rest it becomes load-bearing: `Latch::input` has no count to offer, so the
+        // keyboard/button halves are compared here and the count is settled against the session
+        // below instead.
+        Knobs::Parked(_) => assert_eq!(
+            (reading.keyboard, reading.paddle_buttons),
+            (latch.input().keyboard, latch.input().paddle_buttons),
+            "frame {frame}: the device ports did not hand over the byte the latch predicts"
+        ),
+    }
+    // ★【P201a】One more question, asked **before** the frame runs: which port is this frame
+    // going to read? Each side answers for itself, and at rest the answer is free (`0` either
+    // way) — which is exactly why nobody asked it until the knobs came apart.
+    let board_num = m.domain_snapshot().paddle_num;
+    let session_num = game.snapshot().paddle_num;
     assert_eq!(
-        reading,
-        latch.input(),
-        "frame {frame}: the device ports did not hand over the byte the latch predicts"
+        session_num, board_num,
+        "frame {frame}: the session is about to read port {session_num} while the board's \
+         `$42DE` names port {board_num} — whoever is wrong here is wrong about this frame's count",
     );
-    // ★【P182a】the flagship ride no longer feeds the domain a byte at all: the harness
-    // presses on **both** sides and each answers for itself. The line above keeps the
-    // harness's own model honest against the board; the line below is the new axis —
-    // the **session's** latch against the **board's**, per frame (【P178a】/【P179a】 only
-    // compared at boundaries), and `input` now carries what the domain actually answered.
-    let ran = game.tick(reading.paddle_count, reading.paddle_buttons);
+    let ran = match state.knobs {
+        Knobs::AtRest => game.tick(reading.paddle_count, reading.paddle_buttons),
+        // Away from rest the session is **asked**: `tick_positions` reads the session's own
+        // `$42DE` for the port and turns that port's position into the count, so no count,
+        // window or port index crosses from the harness into the session.
+        Knobs::Parked(position) => game.tick_positions(position, false),
+    };
+    assert_eq!(
+        ran.paddle_count, reading.paddle_count,
+        "frame {frame}: the session derived count {} for the port its own `$42DE` named \
+         ({session_num}), where the board's port {board_num} answered {}",
+        ran.paddle_count, reading.paddle_count,
+    );
     assert_eq!(
         ran.keyboard, reading.keyboard,
         "frame {frame}: the session's own latch answered {:#04x} where the board's $C000 held \

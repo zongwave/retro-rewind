@@ -69,10 +69,10 @@
 //! because it plays well.
 
 use crate::domain_ground_band_tests::page_of;
-use crate::domain_opening_tests::domain_opening_seeded;
+use crate::domain_opening_tests::domain_opening_seeded_at_positions;
 use crate::domain_survival_bot_tests::{
-    bot_life_to_death, bot_ride_frame, cross_the_boundary, sound_of, start_a_bot_ride, BotPolicy,
-    FrameTruth, RideTap,
+    bot_life_to_death, bot_ride_frame, cross_the_boundary, sound_of, start_a_bot_ride,
+    start_a_bot_ride_parked, BotPolicy, FrameTruth, RideTap,
 };
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use sabotage_domain::rules::{FLIER_THRESHOLDS, PARA_THRESHOLDS};
@@ -457,7 +457,7 @@ fn four_lives_then_replay(
             .map(|d| format!(" with life four ending at {d}"))
             .unwrap_or_default(),
     );
-    let (replay_spkr_boundaries, replay_spkr_reads, claim_replacements) = replay_the_stream(
+    let (replay_spkr_boundaries, replay_spkr_reads, claim_replacements, _) = replay_the_stream(
         seed,
         &attract,
         opening_page.as_slice(),
@@ -468,6 +468,7 @@ fn four_lives_then_replay(
             crossings: 3,
             net_sum,
         },
+        POTS_AT_REST,
         None,
     );
     // 【P120a】The text axis of this ride was a **prediction**, not a watch, at every
@@ -814,7 +815,7 @@ fn the_replay_stream_carries_no_machine_text_truth() {
     );
     // And the stream still replays, with the text axis derived.
     let report = format!("short spray ride on {SEED:#06x}: death at {death}");
-    let (sounding, reads, claims) = replay_the_stream(
+    let (sounding, reads, claims, _) = replay_the_stream(
         SEED,
         &attract,
         opening_page.as_slice(),
@@ -825,6 +826,7 @@ fn the_replay_stream_carries_no_machine_text_truth() {
             crossings: 1,
             net_sum: PIN_SHORT_NET_SUM,
         },
+        POTS_AT_REST,
         None,
     );
     assert!(
@@ -991,6 +993,7 @@ fn the_recorded_truth_notices_a_wrong_restart_latch() {
                     // expected to close every boundary, so the net pin is read here too.
                     net_sum: PIN_SHORT_NET_SUM,
                 },
+                POTS_AT_REST,
                 handed,
             );
         })
@@ -1162,6 +1165,7 @@ fn decide_and_tick(
     policy: BotPolicy,
     issued: u32,
     recorded: GunInput,
+    pots: [f64; 2],
     tag: &str,
 ) -> (GunInput, u8) {
     let key = match policy {
@@ -1200,8 +1204,13 @@ fn decide_and_tick(
     // reads **this session's** `$42DE` for which port the frame reads and derives the count from
     // the knob position, so no count, window or port index crosses from the recording into the
     // session. The recorded device answer is what that derivation owes an account to.
+    // ★【P201a】what that account is worth depends on the premise: with both pots at rest every
+    // port answers `0`, so the equality below pins the **label** only, and the assert in
+    // [`replay_the_stream`] says so out loud. With the pots apart the two answers differ, and the
+    // same line becomes the per-frame witness that the session's own `$42DE` law is the ridden
+    // session's law — which is what the parked stream below exists to buy.
     let num_before = replay.snapshot().paddle_num;
-    let ran = replay.tick_positions(POTS_AT_REST, false);
+    let ran = replay.tick_positions(pots, false);
     assert_eq!(
         ran.paddle_count, recorded.paddle_count,
         "{tag}: the session derived count {} for the port its own `$42DE` named ({num_before}), \
@@ -1217,6 +1226,17 @@ fn decide_and_tick(
     (ran, num_before)
 }
 
+/// Replay a recorded stream with **no machine stepped**, against the ride's recorded truth.
+///
+/// ★【P201a】`pots` is the same pair of trimpot positions the ride held, and it enters Phase B at
+/// three doors: the opening (whose reload tail calibrates `$42DB` from them), every ordinary
+/// frame's count, and the restart frame's calibration pair plus its body count. At rest the three
+/// doors answer the same byte whichever port they name; apart, they do not, which is what makes
+/// the returned census of **derived counts** worth reading.
+// The stream's whole contract travels together — the artifact, the truth it is checked against,
+// the knobs it was recorded under, and the seam this file's own witness pokes — so the argument
+// list is the shape of the claim, not a design accident.
+#[allow(clippy::too_many_arguments)]
 fn replay_the_stream(
     seed: u16,
     attract: &DomainSnapshot,
@@ -1224,14 +1244,15 @@ fn replay_the_stream(
     recorder: &Recorder,
     ridden: &DomainSnapshot,
     claims: &StreamClaims<'_>,
+    pots: [f64; 2],
     handed: Option<LateEntryInput>,
-) -> (usize, u64, u32) {
+) -> (usize, u64, u32, std::collections::BTreeMap<u8, u32>) {
     // ---- Phase B: no machine, only inputs and hashes. The session is built
     // the way the ridden one was built — from the plain attract high score and
     // the boot seed, through the domain's own opening constructor — so it
     // carries the authored text page too, and the recorded text truth has a
     // domain side to meet.
-    let mut replay = domain_opening_seeded(attract.high_score, seed);
+    let mut replay = domain_opening_seeded_at_positions(attract.high_score, seed, pots);
     assert_eq!(
         replay.page().page(),
         opening_page,
@@ -1259,6 +1280,10 @@ fn replay_the_stream(
     let mut issued: u32 = 0;
     let mut decisions = 0u32;
     let mut port_named_one = 0usize;
+    // ★【P201a】The **count** axis of the replayed session: how many frames derived each count.
+    // A stream recorded with both pots at rest has exactly one row here (`0`), which is the
+    // vacuity the parked witness below removes.
+    let mut derived_counts: std::collections::BTreeMap<u8, u32> = std::collections::BTreeMap::new();
     // 【P193a】the net-page axis of the replayed session: per-frame equality against
     // the recorded board number happens in the truth block below; these totals are
     // the shape census pinned by `claims.net_sum`.
@@ -1287,9 +1312,11 @@ fn replay_the_stream(
                     recorder.policy,
                     issued,
                     input,
+                    pots,
                     &format!("replay frame {index}"),
                 );
                 port_named_one += usize::from(port_before == PADDLE_PORT_ONE);
+                *derived_counts.entry(answered.paddle_count).or_default() += 1;
                 assert_eq!(
                     answered.keyboard, input.keyboard,
                     "replay frame {index}: the session's own latch answered {:#04x} where the ride \
@@ -1342,7 +1369,7 @@ fn replay_the_stream(
                     // ★【P191a】the same knobs, and no count written by hand: the calibration
                     // pair and the body's count both come out of [`POTS_AT_REST`], with the body
                     // reading the port the **reload tail** ends on (【P185a】's two laws).
-                    None => replay.restart_from_press_at_positions(POTS_AT_REST, false),
+                    None => replay.restart_from_press_at_positions(pots, false),
                     Some(latch) => replay.restart_frame(restart, latch, quiet_input()),
                 };
                 assert_eq!(
@@ -1522,11 +1549,36 @@ fn replay_the_stream(
         "seed {seed:#06x}: the session's own `$42DE` named port 1 on {port_named_one} of {issued} \
          policy frames — one side answering almost everything means no port question was asked here",
     );
+    // ★【P201a】the count leg, stated as a checked fact instead of a footnote: on a resting
+    // stream every policy frame derives the byte a resting port answers, so the per-frame count
+    // equality inside [`decide_and_tick`] cannot distinguish one port from the other — the one
+    // row of this census says so. With the pots apart the same leg is a live axis, and then it
+    // has to have **two** rows: the existing port census above already forces both ports to
+    // carry a real share of the stream, so a single distinct count here would mean the session
+    // answered one port's question with the other port's number.
+    let distinct_counts: Vec<u8> = derived_counts.keys().copied().collect();
+    if pots == [0.0, 0.0] {
+        assert_eq!(
+            distinct_counts,
+            vec![0],
+            "a stream replayed with both pots at rest derived counts {derived_counts:?} — the \
+             resting premise this stream was recorded under is no longer what it says, so the \
+             vacuity note in this function has to be rewritten",
+        );
+    } else {
+        assert!(
+            distinct_counts.len() > 1,
+            "a stream replayed with the pots at {pots:?} derived only {derived_counts:?} — with \
+             two ports answering different counts, one row means the port question was never \
+             asked on this stream",
+        );
+    }
     let report = claims.report;
     println!(
         "{report}: replayed {} frame boundaries with no machine, {replays} restarts, \
          {decisions} keys decided by the session's own law over {issued} policy frames \
-         (its own `$42DE` named port 1 on {port_named_one} of them, port 0 on the rest), \
+         (its own `$42DE` named port 1 on {port_named_one} of them, port 0 on the rest, \
+         deriving {derived_counts:?} at the pots {pots:?}), \
          {byte_compared} of them byte-compared on all {} page bytes plus the speaker axis \
          ({replay_spkr_boundaries} of them sounding, {replay_spkr_reads} reads predicted by \
          the session alone) plus the net-page axis ({replay_net_boundaries} of them moving \
@@ -1568,6 +1620,7 @@ fn replay_the_stream(
         replay_spkr_boundaries,
         replay_spkr_reads,
         claim_replacements,
+        derived_counts,
     )
 }
 
@@ -1692,7 +1745,7 @@ fn a_second_policy_rides_the_contract_and_replays_with_no_machine() {
         "seed {seed:#06x} riding {:?}: rode deaths at {death1}/{death2}/{death3}",
         state.policy,
     );
-    let (boundaries, reads, claim_replacements) = replay_the_stream(
+    let (boundaries, reads, claim_replacements, _) = replay_the_stream(
         seed,
         &attract,
         opening_page.as_slice(),
@@ -1703,6 +1756,7 @@ fn a_second_policy_rides_the_contract_and_replays_with_no_machine() {
             crossings: 3,
             net_sum: SPRAY_NET_SUM,
         },
+        POTS_AT_REST,
         None,
     );
     assert_eq!(
@@ -1747,5 +1801,158 @@ fn a_second_policy_rides_the_contract_and_replays_with_no_machine() {
          speaker {boundaries}/{reads} · text predictions {} (all of it pinned in SPRAY_SHAPE)",
         recorder.frames.len(),
         state.text.predicted,
+    );
+}
+
+/// ★【P201a】A machine-free stream recorded with the knobs **apart**, where the port question has
+/// an answer the board can refuse.
+///
+/// Every stream this file had was recorded with both trimpots at rest, and [`decide_and_tick`]
+/// said so in a comment: the session derived a count for the port its own `$42DE` named, the
+/// recorded board answer came back, and **both numbers were `0` on every frame**. So the claim
+/// "the session answered its own port" was carried by a leg that could not have felt a wrong
+/// answer — the port was observable in the [`crate::domain_host_position_tests`] rides, which step
+/// the board, and nowhere in the replay. This witness moves the same ride's knobs apart and lets
+/// the recorded truth notice.
+///
+/// What changes when the pots sit at [`PARK`] instead of resting, all through doors the domain
+/// already had:
+///
+/// * **every ordinary frame** answers `12` or `75` depending on which port the session names, so
+///   the per-frame count equality in [`decide_and_tick`] is a live axis for the first time — the
+///   census it returns is asserted to hold **both** rows, and the existing port census above
+///   already forces both ports to carry a real share of the frames;
+/// * the **opening's** reload tail calibrates `$42DB` from two different readings, so the byte the
+///   first bomber is picked with now depends on 【P134a】's derived port ordering rather than on a
+///   byte every port answers identically;
+/// * the **restart frame** carries the tail's calibration pair as two different numbers and ends
+///   on port 1 — the second of 【P185a】's "one port question, two questions".
+///
+/// The `0` row is not hidden: [`replay_the_stream`] asserts on a resting stream that the census is
+/// exactly `{{0: everything}}`, so the vacuity of the resting streams stays a checked fact instead
+/// of a paragraph.
+#[test]
+fn a_parked_knob_stream_replays_and_both_ports_have_been_answered() {
+    const SEED: u16 = 0x8ACE;
+    /// Where the front end holds the two trimpots for the whole ride, apart from each other and
+    /// from rest — the same pair `domain_host_position_tests` parks its knobs at.
+    const PARK: [f64; 2] = [0.05, 0.30];
+    // The only two counts the pots at [`PARK`] can answer, per port. Written as the positions'
+    // own derivation rather than copied, so the ride and this witness cannot drift apart.
+    let port_zero_count = sabotage_domain::paddle_count_for_position(PARK[0]);
+    let port_one_count = sabotage_domain::paddle_count_for_position(PARK[1]);
+    /// Measured on the tree that added this witness: with the knobs apart the ride is no longer
+    /// the resting ride, so the death is pinned the same way the resting streams pin theirs.
+    const PIN_PARKED_DEATH: u32 = 2426;
+    /// Frames of life two to ride past the crossing — long enough that the replay carries the
+    /// restarted session's own frames, short enough to stay a cheap witness.
+    const LIFE2_FRAMES: u32 = 200;
+    /// The parked stream's net-page census, pinned so a quieter replay is caught.
+    const PIN_PARKED_NET_SUM: u64 = 165_114;
+
+    assert_ne!(
+        port_zero_count, port_one_count,
+        "the two parked positions answer the same count ({port_zero_count}), so this witness \
+         would be back to asking a question with one answer"
+    );
+
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride_parked(SEED, PARK);
+    let attract: DomainSnapshot = m.domain_snapshot();
+    let opening_page = page_of(&m);
+    let mut recorder = Recorder::default();
+
+    let (death, frame) = bot_life_to_death(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut history,
+        &mut state,
+        0,
+        SEED,
+        1_000,
+        12_000,
+        &mut recorder,
+    );
+    assert_eq!(
+        death, PIN_PARKED_DEATH,
+        "the parked ride's first death moved to frame {death}"
+    );
+    let frame = cross_the_boundary(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut state,
+        frame,
+        SEED,
+        &mut recorder,
+    );
+    let mut lived = 0u32;
+    for offset in 0..LIFE2_FRAMES {
+        if bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame + offset,
+            &mut recorder,
+        )
+        .is_some()
+        {
+            break;
+        }
+        lived += 1;
+    }
+    assert_eq!(
+        lived, LIFE2_FRAMES,
+        "the parked ride died {LIFE2_FRAMES} frames into life two, so the stream below is not \
+         the one whose pins were measured"
+    );
+
+    let report = format!(
+        "parked-knob stream on {SEED:#06x}: death at {death}, then {lived} frames of life two \
+         with the pots at {PARK:?}"
+    );
+    let (sounding, reads, _replacements, counts) = replay_the_stream(
+        SEED,
+        &attract,
+        opening_page.as_slice(),
+        &recorder,
+        game.snapshot(),
+        &StreamClaims {
+            report: &report,
+            crossings: 1,
+            net_sum: PIN_PARKED_NET_SUM,
+        },
+        PARK,
+        None,
+    );
+
+    // ★The census is the point of the batch: the machine-free session answered **both** ports'
+    // numbers, and the per-frame equality inside `replay_the_stream` is what ties each of them to
+    // the frame that asked.
+    let total: u32 = counts.values().sum();
+    assert_eq!(
+        counts.keys().copied().collect::<Vec<u8>>(),
+        vec![port_zero_count, port_one_count],
+        "the parked session derived {counts:?} over {total} policy frames — with the pots at \
+         {PARK:?} the only counts available are port 0's {port_zero_count} and port 1's \
+         {port_one_count}",
+    );
+    assert!(
+        counts[&port_zero_count] * 4 > total && counts[&port_one_count] * 4 > total,
+        "the parked session leaned on one knob: {counts:?} over {total} frames means the port \
+         question was asked but barely answered",
+    );
+    assert!(
+        sounding > 0 && reads > 0,
+        "the parked replay made no sound at all ({sounding} sounding boundaries, {reads} reads), \
+         so its truth axes are too still to have carried the claim",
+    );
+    println!(
+        "parked knobs: {} policy frames derived {counts:?} (port 0 answered {port_zero_count}, \
+         port 1 answered {port_one_count}); {sounding} sounding boundaries, {reads} reads, all of \
+         it against the ridden stream's own recorded answers",
+        counts.values().sum::<u32>(),
     );
 }

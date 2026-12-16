@@ -2866,3 +2866,14 @@ call A–转子–call B 在写轴上同序、页面每笔改动都有署名画�
 - 牙两颗（跑完已回滚）：删 ChutePop 分支的 `note_rng_steps` ⇒ 红（14 vs 22）；把 burst 日期推迟到该槽画腿之后（终态一字不变、只错序）⇒ 红（机器 140 vs 会话 150，差 10＝画腿合并字节数）。
 - **本批不证明**：★仍是例程级不是骑法级——开火骑法 5,128 帧没有一枚碎片削过伞；★`$54BA` 的有伞/无伞两支只有有伞一支过了真机器帧；★**残差一分未减**（零规则改动；无 `Game::tick()` 长程逐帧差分），整体完成度不变（仍 ≈70%）。
 - **闸门口径**：`sabotage-domain --lib` **469 同数**；`sabotage-semantic --lib` **573 passed / 37 ignored**（202.4 s，旧证人零转红）；`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 净；`cargo fmt` 净。
+
+**——P201a 落地（本批自指不写 SHA，用 `git log --oneline --grep='P201a'` 找：旋钮别开的无机器回放流——端口选择在重放侧第一次可被拒）——**
+
+- ★**这条腿此前是瞎的**（【P191a】自己写在"没证"栏）：每条流都在两根旋钮都摆静止时录制，`tick_positions` 确实读了会话自己的 `$42DE`，但两 port 都答 `0`，所以"逐帧等于板子留下的计数"无法拒绝任何答案。端口选择只在 `domain_host_position_tests`（步进机器的骑法）里可观察，在重放里不可观察。
+- ★**规则**：旋钮位置从编译期前提变成骑法状态——`Knobs`（`AtRest`／`Parked([f64;2])`）挂在 `RideState` 上，`bot_ride_frame` 与 `cross_the_boundary` 问 state；`AtRest` 那支逐字是旧路径，45 处调用点与所有钉数一位没动。帧体第一次在**跑之前**问"这一帧读哪个 port"，两侧各答各的（会话的 `$42DE` 对板子的 `$42DE`）；板子那一侧的计数仍来自机器：port 由板子点名，计数由【P137a】量过的"一个位置一枚计数"导出。
+- ★**`$40DD` 那对寄存器从两枚钉死的数字改成一条律**：`X = RESTART_LATE_ENTRY_X`，`A = read_paddle_value(paddle_count_for_position(pots[RELOAD_TAIL_BODY_PADDLE]))`——静止时代数化简成历来钉的 `(0xFF, 0x34)`，别开时"reload tail 停在 port 1"（【P134a】推导／【P137a】实测）第一次是板子会拒绝的字节；重启门一并换成位置门 `restart_from_press_at_positions`（静止时化简成手递的 `([0, 0], 0, [false, false])`）。
+- ★**证人** `a_parked_knob_stream_replays_and_both_ports_have_been_answered`：seed `0x8ACE`、park `[0.05, 0.30]`（port 0 答 12／port 1 答 75）→ 首死 2426 → 跨一次重启 → 新命 200 帧 ⇒ **2,628** 个边界无机器重放（整页 8,192 字节、声音、`$C030` 读次 80,403、净页 165,114、文本 2,521,920 格由会话自己的打印声明派生），会话派生计数普查 **`{12: 1314, 75: 1313}`**，每一枚逐帧等于骑法记下的板子答案。
+- ★**把静止口径的失明写成断言**：`replay_the_stream` 返回派生计数普查并钉住——静止流必须恰好 `{0: 全部}`（前提变了就叫人重写注释），别开的流必须有 **≥2 行**（两 port 份额由既有端口普查强制）。
+- 牙两颗（跑完已回滚）：①只在 Phase B 对调两根旋钮 ⇒ parked 流红在 `replay frame 0`（派生 75／板子留 12），**同一变异下五条静止流全绿**（含五种子旗舰 201.8 s）；②`RELOAD_TAIL_BODY_PADDLE` 1→0 ⇒ parked 开局 6 s 红（`$42DB` 仍装 port 1 的 `$2A`，翻转过的名义律说该是 `$34`），静止流上翻不动。
+- **本批不证明**：★一条种子、一条命＋200 帧——五种子旗舰仍整条在静止前提下，本批不重录它；★park 的摆位是夹具拧的，不是前端拧出来的；`device_readings` 一帧一个计数的形状 assert 照旧挂着（旧账⑧），重启帧的两次校准读仍走 `RestartInput::paddle_counts`；★对账真值仍是步进过机器的 Phase A 记录，不是独立规格；★**残差一分未减**（零规则改动，域内生产代码一字未动；无 `Game::tick()` 长程逐帧差分），整体完成度不变（仍 ≈70%）。
+- **闸门口径**：`sabotage-domain --lib` **469 同数**（5.12 s）；`sabotage-semantic --lib` **574 passed / 37 ignored**（205.3 s，573→574，旧证人零转红）；`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标净；`cargo fmt --check` 净；clippy 两 crate 内只剩既有 `domain_standalone_replay_tests.rs:426`。

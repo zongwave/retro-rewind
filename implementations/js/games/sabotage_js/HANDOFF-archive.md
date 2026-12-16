@@ -13,6 +13,14 @@
 - 没证什么：★`$5169`/`$5171`（burst 的 `+$7B` 步）仍在纯函数 `add_shrapnel` 里，六个调用点多数手里没页 ⇒ 这条命里它仍是**最后一帧的 36 笔 draw**，被显式命名成 gap（1 帧／36 笔）而不是被装作不存在（P198a）；★三个新写点之间以及与弹壳步之间的**周期**序仍未证（这里的通货是每帧计数与 draw 内序）；★一颗词 `$8ACE`、一条命；48 的窗口只有 21 这一条实测读数压着。★**残差一分未减**：零规则改动（新增的是记录与接缝，不是世界规则）、无 `Game::tick()` 长程逐帧差分，**整体完成度不因此提高**（仍 ≈70%）。
 - 闸门：`sabotage-domain --lib` **466 passed / 5.3 s**；`sabotage-semantic --lib` **570 passed / 37 ignored / 203.1 s**（另跑一次 204.7 s）；`cargo check --all-targets` 两条目标干净；`cargo fmt --check` 净；clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs:426`（★本批改动全在别的文件里，行号未动）；hex 棘轮仍是 **17 生产文件／33 位点／0 裸写**；入库基底为 `fb2fb7e`（DD2 线那一笔），推完 175 个 sabotage 路径逐文件比 blob 全 SAME。
 
+## P198a（已推 `3619b0e`）：**★burst 的 `$5169`/`$5171` 放上帧轴——纯函数把逐笔链交给持页者，静局 gap 1 帧/36 笔 → 0/0（`sabotage-domain` 466→468／`sabotage-semantic` 570 同数，200 s）**
+
+- 证了什么：**不持页的 RNG 写者也能进帧轴，只要把链交给持页者**。`add_shrapnel` 每次调用把逐笔存储链（`RngWriter::ShrapnelBurst`，detail＝调用内序号 0..35）经 `ShrapnelSpawnResult::steps` 带回；`gun_timer_step` 的 explode 边（explode 的三个动作 redraw_gun→基座→burst 在机器里就这个次序，`$6C0B`/`$6C0E`/`$6C1B`）在返回处把链交给页。骑法 719 帧：`$5169` **18**／`$5171` **18**，逐笔 writer＋存入字节＋帧内 HIRES 位次＋与已放置四站和弹壳步的交织顺序两侧全等；`the_drop_and_create_sites_land_on_the_axis` 的名册从四站变六站，`PLACED_SITES`＝`[44D8, 4552, 61A9, 61AE, 5169, 5171]`。
+- ★**机器的两笔存储＝一次抽取的两个时刻**：`$5169` 先落时 RAM 的高字节仍是**旧**高——牙①把这条钉成夹具断言（低笔 `rng_after` 的高字节＝上一轮的高），手工 `+$CF7B` 链逐笔复算 12 笔全等；n 由 rng 决定（6/7/9 与 18 碎片最坏例），**整场被跳过的 burst 照样每次都抽**（满板 12 笔不减）。
+- ★**容量是量出来的**：死亡帧＝14 弹壳步＋36 burst＝**50** 笔实测 ⇒ `RNG_ARRIVAL_CAPACITY` 48→64、`RNG_STEPS_CAPACITY` 8→40；那条无条件 `overflow == 0` 断言（关于例程，不是关于日志）自此真承重——先抬容量再放链，顺序反了当场 panic。
+- 没证什么：★另外五个 `add_shrapnel` 调用点未放置（四处无页；`bomb_shot_tail` 有页但静局永不调到，`updates.rs` 逐处具名注释）——0/0 是**这条骑法**的读数，不是六站闭合；★burst 存储与非页存储的**周期**序仍未看；★一颗词 `$8ACE`、一条命；★**残差一分未减**（零规则改动，新增的是记录与接缝；无 `Game::tick()` 长程逐帧差分），整体完成度不变（仍 ≈70%）。
+- 闸门：`sabotage-domain --lib` **468**（466→468，4.9 s）／`sabotage-semantic --lib` **570 passed / 37 ignored**（200.1 s，本批未加证人、只改既有两条的断言）／`check --all-targets` 净／fmt 净／clippy 只剩既有 `domain_standalone_replay_tests.rs:426`／hex 棘轮 **17 文件／33 位点／0 裸写**；入库基底 `19aaea3`（P197b），推完 175 个 sabotage 路径逐文件比 blob 全 SAME。
+
 ## P196a（已推 `d50e467`）：**★帧内的页面写入第一次逐笔对上——域自己的存储流与板子总线上的存储流同长、同序、同字节；画手标签也从"域自说自话"变成 31 个 pc 的分组计数（`sabotage-domain` 458→462／`sabotage-semantic` 567→569，202 s→205 s）**
 
 - 证了什么：**"这一帧页面是按什么顺序写的"第一次两侧同数**。域侧新轴 `Screen::frame_store_stream()`（本帧每一笔页存储落在哪个页偏移上，按发生的先后）＋`Screen::frame_stores_by_writer(PageWriter)`（按画手分组的总账笔数）＋`PageWriter::ALL`/`slot()`；与 net 窗口同生（`anchor_net` 重置）、与 `page_changes` 共用 `arm_page_change_log` 开关、页面等价性照旧看不见它们。骑法证人 `domain_store_stream_tests`：静局（词 `$8ACE`）骑到自然死亡 **719 帧**，逐帧比两条流——**长度相同，且每一个存储序号上的页字节相同**，全命 **274,810** 笔（与【P195a】从另一侧钉住的同一个和）。★**为什么必须是第二条流**：`page_changes` 是**净额**记录（把原字节放回去的那些不记），【P194a】量到一条命 533,727 笔标记里 336,143 笔属于这一类，而 6502 的 `STA` 无论字节动不动都落地——净额账根本没有可与一笔机器存储对齐的坐标系；总账才是两侧共用的货币。

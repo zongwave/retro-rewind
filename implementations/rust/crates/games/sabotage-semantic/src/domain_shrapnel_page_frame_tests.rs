@@ -748,7 +748,7 @@ fn a_stripped_chute_burst_is_dated_inside_the_slot_pass_that_stripped_it() {
                 );
             }
             RngWriter::ShrapnelBurst => {
-                let low = arrival.detail as usize % 2 == 0;
+                let low = arrival.detail.is_multiple_of(2);
                 assert_eq!(
                     arrival.detail as usize, burst_run,
                     "burst store {index}: the chain ordinal reset inside one call"

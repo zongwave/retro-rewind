@@ -56,8 +56,8 @@ use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use crate::domain_title_screen_tests::TextAxis;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    restart_late_entry, Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput, RestartInput,
-    RestartOutcome,
+    paddle_count_for_position, read_paddle_value, restart_late_entry, Bcd16, DomainSnapshot, Game,
+    GunInput, LateEntryInput, RestartInput, RestartOutcome, RELOAD_TAIL_BODY_PADDLE,
 };
 
 /// The steer key the key loop accepts: `$D9` ("Y").
@@ -166,6 +166,47 @@ pub(crate) fn domain_opening_seeded(high_score: Bcd16, rng_seed: u16) -> Game {
         LATE_AT_OPENING.a,
         "the seeded opening's derived latch armed $42DB with something other than the byte \
          the board leaves there"
+    );
+    game
+}
+
+/// ★【P201a】The same seeded opening with **both trimpots parked apart**.
+///
+/// [`domain_opening_seeded`] calibrates the restart through
+/// [`Game::restart_from_press_by_hand`]`([0, 0], 0, _)`: the reload tail's two readings and the
+/// frame body's count are all the byte a **resting** port answers, so an opening built that way
+/// cannot tell port 0 from port 1 however it picked them. With the knobs parked apart the tail's
+/// two readings stop being interchangeable, so this door takes **positions** (the same door
+/// 【P185a】's whole-life position ride uses) and the ordering 【P137a】 measured on the board —
+/// port 0 first, port 1 second, the body reading the second — is what decides which number the
+/// latch arms `$42DB` with.
+///
+/// The expectation below is therefore **derived**, not copied: `LATE_AT_OPENING.a` is the resting
+/// `$34` and does not apply once a knob has moved, so the byte is stated as the reading of the
+/// port the tail ends on at the position that port sits at. A ride that ended the tail on the
+/// other knob would arm `$42DB` with the other port's reading and fail here, at the opening,
+/// rather than ~284 frames later when the byte spends itself on the first bomber.
+pub(crate) fn domain_opening_seeded_at_positions(
+    high_score: Bcd16,
+    rng_seed: u16,
+    position: [f64; 2],
+) -> Game {
+    let (mut snapshot, page) = Game::attract(high_score).into_parts();
+    snapshot.rng_state = rng_seed;
+    let mut game = Game::new(snapshot, page);
+    game.press_key(STEER_CODE);
+    assert_eq!(
+        game.restart_from_press_at_positions(position, false),
+        RestartOutcome::Restarted,
+        "a seeded opening with parked knobs still needs the steer key the loop accepts"
+    );
+    let tail_count = paddle_count_for_position(position[usize::from(RELOAD_TAIL_BODY_PADDLE)]);
+    assert_eq!(
+        game.snapshot().bomb_drop_counter,
+        read_paddle_value(tail_count),
+        "the parked opening armed $42DB with something other than the reading the reload tail's \
+         own port answers at its parked position (count {tail_count}) — either the tail's port \
+         ordering moved or the normalizer is not the board's arithmetic"
     );
     game
 }
