@@ -2703,3 +2703,12 @@ clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那�
 - 牙：`VOLLEY_COOLDOWN_FRAMES = 2 → 3` ⇒ 终验收长跑 16.4 s 红（`death 9032 < floor 10000`），回滚后绿 ⇒ 律承重、尺子不钝。
 **本批不证明**：★帧钟 `issued` 仍是参数（latch 已发帧数），扫相位按【P121a】留在 caller；★无机器回放的输入流仍来自步进过机器的记录，**"域自己决定输入流"未做**；oracle 仍是记录真值而非独立规格；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 4、新增行为 0（骑法钉数与三种形状标记全部原样）。
 闸门：`sabotage-domain --lib` **444 passed**（4.84 s）、`sabotage-semantic --lib` **565 passed / 36 ignored**（160.7 s）、`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`cargo fmt --check` 净、clippy 两 crate 内仍只剩既有一条；入库基底为自己的 P188b `707cf8c`，推完 173 个 sabotage 路径逐文件比 blob 全 SAME。
+
+**——P190a 落地（`b357847`：无机器回放的键盘半由域自己的律当场决定，不再重放记录字节）**：**"给定这串决定世界不再读 RAM"往前挪成"域自己发出这串决定，世界仍与板子逐字节相同"**
+
+- ★`replay_the_stream` 的键盘半换成 `decide_and_tick`：会话自己的 `VolleySight` →【P189a】的律 → 按／不按 → 记录下来的**手柄半** `tick`。每帧两条断言：决定层（按／不按一致）与闩字节层（答出的字节一致）。记录下来的应答字节留在流上当对账真值，断言只增不减。
+- ★旗舰五种子形状一位未动（死亡帧五组十二个数全同；**68,366** 个帧边界逐笔比整页 8,192 字节＋喇叭轴；**68,381** 个文本边界仍是自身声明派生），键由会话自己数出：**66,821 枚／68,351 个政策帧**。新增一条反"哑火"闸门断言 `decisions × 4 > issued`。
+- ★**抓出【P182a】机理的回放侧**：Phase B 走字节门却从不"按"，跨重启后两侧闩分手；新的逐帧闩对账把它逼成红（spray 流 frame 1776 域 `0x20`／骑法 `0x59`）。修法＝`press_key(b'Y')`＋手形门 `restart_from_press_by_hand`，并消掉这条路径上的裸字节 `0xd9`。
+- 牙：Phase B 的帧钟 `issued` → 记录索引 ⇒ 旗舰 25.8 s 红在 `replay frame 7760`（转向键相反）；已回滚。
+**本批不证明**：★手柄半仍是记录下来的设备读数；★流仍按同一种形状回放，不是域替它挑形状；★oracle 仍是步进过机器的 Phase A 的记录真值；律是被测出来的 shipped 形状而非域自选的策略；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 0。
+闸门：`sabotage-semantic --lib` **565 passed / 36 ignored**（最终字节 159.19 s）、`sabotage-domain --lib` **444 passed**（4.77 s）、`cargo check --all-targets` 两条目标干净、`cargo fmt --check` 净、clippy 两 crate 内仍只剩既有一条；入库基底为自己的 P189b `5d96eba`，推完 173 个 sabotage 路径逐文件比 blob 全 SAME。
