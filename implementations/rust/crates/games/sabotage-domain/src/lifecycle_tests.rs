@@ -48,9 +48,13 @@
 //! long-run verdict against the machine is still open.
 
 use crate::game::{Game, OpeningInput};
-use crate::input::{read_paddle_value, GunInput, KeyLatch, KEY_CODE_BITS};
+use crate::input::{
+    paddle_count_for_position, paddle_counts_for_positions, read_paddle_value, GunInput, KeyLatch,
+    KEY_CODE_BITS,
+};
 use crate::restart::{
-    restart_late_entry, LateEntryInput, RestartInput, RestartOutcome, RESTART_LATE_ENTRY_X,
+    restart_late_entry, LateEntryInput, RestartInput, RestartOutcome, RELOAD_TAIL_BODY_PADDLE,
+    RESTART_LATE_ENTRY_X,
 };
 use crate::score::Bcd16;
 use crate::state::DomainSnapshot;
@@ -1243,5 +1247,155 @@ fn the_restart_bodies_on_the_latch_not_on_the_callers_byte() {
         frame_fingerprint(&strobed),
         frame_fingerprint(&hand),
         "the two doors now open the same life, so this witness has stopped telling them apart"
+    );
+}
+
+/// ★【P185a】The restart frame with **knobs** in it: which knob the body reads is load-bearing, and
+/// the answer is the reload tail's, not the dead session's.
+///
+/// [`Game::restart_from_press_at_positions`] takes two positions and no port index, which means the
+/// crate has to answer 【P134a】/【P137a】's question itself: the tail writes `$42DE` twice
+/// (`← 0`, read; `← 1`, read) before the body runs, so the body reads port
+/// [`RELOAD_TAIL_BODY_PADDLE`]. A caller *could* ask the more obvious question — "which port was
+/// this session reading when it died" — and that is a different question, so this witness asks both
+/// and shows the two answers open different lives. It is the domain-side half of
+/// `sabotage-semantic`'s `a_whole_life_rides_on_positions_alone`, which dies a life that had read
+/// port 0 on all but two of its frames and therefore cannot confuse the two on a board.
+///
+/// The control half matters as much as the difference: with **one** knob position on both ports the
+/// two doors open the same life again, so what this proves is "the port choice changes the life",
+/// not "the two doors are unrelated code paths".
+#[test]
+fn the_restart_door_at_positions_reads_the_tails_knob_not_the_dead_sessions() {
+    // Two knobs a hand actually holds, parked apart. The counts are the by-hand ones —
+    // `floor(0.05 × 2756) / 11 == 12`, `floor(0.30 × 2756) / 11 == 75` — which is the pair
+    // 【P142a】 read off the board at the same two parked positions.
+    const KNOBS: [f64; 2] = [0.05, 0.30];
+    const KNOB_COUNTS: [u8; 2] = [12, 75];
+    assert_eq!(
+        paddle_counts_for_positions(KNOBS),
+        KNOB_COUNTS,
+        "the knobs no longer calibrate to the pair 【P142a】 measured, so nothing below compares \
+         the readings it claims to"
+    );
+
+    // The fixture has to be one where the two questions differ, or the witness asks nothing.
+    let num_before = Game::attract(SAVED_HIGH).snapshot().paddle_num;
+    assert_ne!(
+        num_before, RELOAD_TAIL_BODY_PADDLE,
+        "an attract session is expected to stand on the port the tail does NOT end on; if that \
+         moved, the two doors below are the same door and this witness is a tautology"
+    );
+
+    // Door A: the position door answers the tail's question.
+    let mut tail_door = Game::attract(SAVED_HIGH);
+    tail_door.press_key(STEER_CODE);
+    assert_eq!(
+        tail_door.restart_from_press_at_positions(KNOBS, false),
+        RestartOutcome::Restarted,
+        "the position door stopped opening a life at all"
+    );
+    // The tail's own byte is **not** readable afterwards — the body it just armed flips the index
+    // again on a small move (【P139a】's alternation), so the session opens on the other port. That
+    // is exactly why this door has to know 【P134a】's order instead of looking it up: by the time
+    // anyone can ask, the answer has been written once more.
+    assert_eq!(
+        tail_door.snapshot().paddle_num,
+        1 - RELOAD_TAIL_BODY_PADDLE,
+        "the restart body's small-move flip stopped firing, so the byte after a restart is no \
+         longer the alternation's answer to the tail's byte"
+    );
+
+    // Door B: the same positions, but the body's count taken from the port the session was on
+    // **before** the pass — the mistake this door exists to prevent.
+    let mut stale_door = Game::attract(SAVED_HIGH);
+    stale_door.press_key(STEER_CODE);
+    assert_eq!(
+        stale_door.restart_from_press_by_hand(
+            paddle_counts_for_positions(KNOBS),
+            paddle_count_for_position(KNOBS[usize::from(num_before)]),
+            [false, false],
+        ),
+        RestartOutcome::Restarted,
+        "the stale-port door stopped opening a life, so the comparison below asks nothing"
+    );
+    assert_ne!(
+        tail_door.snapshot(),
+        stale_door.snapshot(),
+        "the restart frame's body no longer cares which knob it reads — either the paddle half of \
+         the body stopped writing, or both doors quietly converged on one port"
+    );
+    assert_ne!(
+        tail_door.snapshot().paddle_prev,
+        stale_door.snapshot().paddle_prev,
+        "the field that carries the body's own paddle reading stopped separating the two ports, so \
+         the assert above is being satisfied by something else and this witness should say so"
+    );
+
+    // Control: one position on both ports puts the two doors back in the same place.
+    let mut tail_one_knob = Game::attract(SAVED_HIGH);
+    tail_one_knob.press_key(STEER_CODE);
+    tail_one_knob.restart_from_press_at_positions([0.30, 0.30], false);
+    let mut stale_one_knob = Game::attract(SAVED_HIGH);
+    stale_one_knob.press_key(STEER_CODE);
+    stale_one_knob.restart_from_press_by_hand(
+        paddle_counts_for_positions([0.30, 0.30]),
+        paddle_count_for_position([0.30, 0.30][usize::from(num_before)]),
+        [false, false],
+    );
+    assert_eq!(
+        tail_one_knob.snapshot(),
+        stale_one_knob.snapshot(),
+        "with both knobs at one position the two doors opened different lives: the difference above \
+         is not the port choice after all"
+    );
+}
+
+/// ★【P185a】What the position door actually buys: the restart's paddle chain runs from the **pair**
+/// of knobs in port order, and the frame after the restart is back under the ordinary law.
+///
+/// Nothing on this door names a count, a window, a port index, or a 6502 register, yet the session
+/// ends up holding exactly the bytes the board was measured holding at the same two knob positions
+/// (【P142a】's `(1, 75)` body read, 【P137a】's "the **second** reading is the one that survives"):
+/// `paddle_prev` answers both knobs, and it answers them in port order — `[$42DC, $42DD]` = `[knob 0,
+/// knob 1]`, never the other way round, which a door that took a single count could not express at
+/// all.
+///
+/// The last assert is the seam between the two laws: the restart frame reads the tail's port, and
+/// from the **next** frame the session reads the port its own `$42DE` names (【P139a】) — which for
+/// this knob pair is still the same port, so the alternation resumes rather than restarting.
+#[test]
+fn the_position_door_arms_the_restart_with_the_measured_pair() {
+    const KNOBS: [f64; 2] = [0.05, 0.30];
+    let mut game = Game::attract(SAVED_HIGH);
+    game.press_key(STEER_CODE);
+    assert_eq!(
+        game.restart_from_press_at_positions(KNOBS, false),
+        RestartOutcome::Restarted
+    );
+
+    assert_eq!(
+        game.snapshot().paddle_prev,
+        [read_paddle_value(12), read_paddle_value(75)],
+        "the tail reads knob 0 into `$42DC` and knob 1 into `$42DD`; a pair that came back \
+         transposed or single-valued means the door stopped feeding the calibration in port order"
+    );
+    // The body's own alternation then moves the session off the tail's port (【P139a】), and the
+    // board-side ride sees the same thing: its new life opens on **port 0**, not on the port the
+    // restart frame just read.
+    assert_eq!(
+        game.snapshot().paddle_num,
+        1 - RELOAD_TAIL_BODY_PADDLE,
+        "the session no longer opens its next frame on the port the ride measured"
+    );
+
+    // The ordinary door from here: the frame reads the knob its own `$42DE` names — knob 0 here.
+    // `75` is `floor(0.30 × 2756) / 11` and `212` is the same for `0.85`, both by hand so the assert
+    // does not merely re-call the door: the pair says *which* knob the frame answered from.
+    let ran = game.tick_positions([0.30, 0.85], false);
+    assert_eq!(
+        ran.paddle_count, 75,
+        "the frame after the restart stopped reading the knob its own `$42DE` names (212 would mean \
+         it stayed on the tail's port, which is the restart frame's law, not this one's)"
     );
 }

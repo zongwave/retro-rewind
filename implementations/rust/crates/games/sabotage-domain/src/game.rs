@@ -36,10 +36,11 @@
 
 use crate::clock::{tick_with_screen, update_game_with_screen, FrameSound, PageFrame};
 use crate::flier_art::{flier_bitmaps, flier_leg_arts};
-use crate::input::{paddle_count_for_position, GunInput, KeyLatch};
+use crate::input::{paddle_count_for_position, paddle_counts_for_positions, GunInput, KeyLatch};
 use crate::restart::restart_late_entry;
 use crate::restart::{
     late_entry_step, restart_step_with_page, LateEntryInput, RestartInput, RestartOutcome,
+    RELOAD_TAIL_BODY_PADDLE,
 };
 use crate::rules::promote_high_score;
 use crate::score::Bcd16;
@@ -406,6 +407,41 @@ impl Game {
         game
     }
 
+    /// ★【P185a】[`Game::opening_from_press_by_hand`] with the whole paddle half arriving as the
+    /// two **knob positions** a host holds: no count anywhere, and no port named by the caller.
+    ///
+    /// This is [`Game::tick_positions`]'s shape for the one frame that has no frame head — and the
+    /// one place where the two doors ask **different** questions about which knob the frame reads.
+    /// A normal frame reads the port its session is standing on ([`Game::tick_positions`], `$42DE`
+    /// read before the body); this frame reads the port the **reload tail** ends on
+    /// ([`RELOAD_TAIL_BODY_PADDLE`]), because the tail writes `$42DE` twice more before the body
+    /// runs (【P134a】 derived the order, 【P137a】 measured it, 【P142a】 read the pair that reaches
+    /// the body). So the body's count comes from `position[RELOAD_TAIL_BODY_PADDLE]` while the two
+    /// calibration readings come from **both** positions in port order, exactly as the tail's two
+    /// `read_paddle` calls visit them.
+    ///
+    /// `fire` presses both button indices, for the 【P149a】 reason recorded on
+    /// [`Game::tick_positions`].
+    ///
+    /// # Panics
+    ///
+    /// Exactly as [`Game::opening_from_press_by_hand`] does, when `steer_code` is not a code the
+    /// loop accepts.
+    pub fn opening_from_press_at_positions(
+        high_score: Bcd16,
+        steer_code: u8,
+        position: [f64; 2],
+        fire: bool,
+    ) -> Self {
+        Self::opening_from_press_by_hand(
+            high_score,
+            steer_code,
+            paddle_counts_for_positions(position),
+            paddle_count_for_position(position[usize::from(RELOAD_TAIL_BODY_PADDLE)]),
+            [fire, fire],
+        )
+    }
+
     /// One machine frame: the domain resolves the flier windows and leg art
     /// from its own tables and art (records in, bytes out - see
     /// [`crate::flier_art`]), assembles the [`PageFrame`], and runs
@@ -695,6 +731,40 @@ impl Game {
                 paddle_count,
                 paddle_buttons,
             },
+        )
+    }
+
+    /// ★【P185a】The restart frame a **hand on two knobs** can be given: the calibration pair comes
+    /// from both positions and the frame body's count comes from the knob the reload tail ends on,
+    /// so nothing on this door is a count, a window, or a port index the caller looked up on a board.
+    ///
+    /// Which knob the body reads is the content of this call, and it is **not** the rule
+    /// [`Game::tick_positions`] uses for an ordinary frame:
+    ///
+    /// * an ordinary frame reads the port its own `$42DE` names before the body runs — the session
+    ///   is mid-life and that byte is the game's own alternation (【P137a】/【P139a】);
+    /// * the restart frame reads the port the **reload tail** leaves behind
+    ///   ([`RELOAD_TAIL_BODY_PADDLE`]), because the tail's own two calibration writes to `$42DE`
+    ///   land last (【P134a】 derived it, 【P137a】 measured it, 【P142a】 recorded the body's pair as
+    ///   `(port 1, count 75)` with the knobs parked apart).
+    ///
+    /// ★【P185a】 asked the first version of this door the ordinary question — `position[num]` with
+    /// `num` read off the session that had just died — and the board answered differently on the
+    /// restart boundary itself (see `sabotage-semantic`'s `a_whole_life_rides_on_positions_alone`,
+    /// which dies a life that had read port 0 on all but two of its frames, so the two questions
+    /// cannot be confused there). A dead session's `paddle_num` is a fact about the life that ended;
+    /// the reload tail is what the restart frame reads its paddle from.
+    ///
+    /// `fire` presses both button indices, for the 【P149a】 reason on [`Game::tick_positions`].
+    pub fn restart_from_press_at_positions(
+        &mut self,
+        position: [f64; 2],
+        fire: bool,
+    ) -> RestartOutcome {
+        self.restart_from_press_by_hand(
+            paddle_counts_for_positions(position),
+            paddle_count_for_position(position[usize::from(RELOAD_TAIL_BODY_PADDLE)]),
+            [fire, fire],
         )
     }
 

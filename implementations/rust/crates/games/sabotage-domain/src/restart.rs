@@ -259,6 +259,42 @@ fn restart_inner(
 /// rather than assumes.
 pub const RESTART_LATE_ENTRY_X: u8 = 0xff;
 
+/// ★【P185a】Which paddle port the **reload tail** leaves behind — and therefore which port the
+/// restart frame's body reads.
+///
+/// This is **not** the port the dead session was left on. 【P134a】 derived the tail's order from
+/// the disassembly (write `paddle_num ← 0`, read into `$42DC`, write `paddle_num ← 1`, read into
+/// `$42DD` — the byte ends at 1 and `A` keeps the **second** reading), 【P137a】 measured that order
+/// with the two ports moved apart on a live board, and 【P142a】 then read the pair that reaches the
+/// restart frame's body and recorded it as `(port 1, count 75)` for two knobs parked apart. The tail
+/// overwrites `$42DE` before the body runs, so the only port a caller can name for that one frame
+/// without a CPU in the room is this one.
+///
+/// A different law from [`crate::player_policy::STEERING_PADDLE`], which happens to hold the same
+/// byte. That one is **wiring**: where the hand sits while a life is being played, stated by the
+/// front end before [`crate::Game::policy_input`] can turn an ask into a frame. This one is the
+/// reload tail's own bookkeeping: which of its two calibration reads is the last. No witness equates
+/// them and none should — a harness that moved the hand to the other port would change that one
+/// number and leave this one alone.
+///
+/// ★【P185a】 measured the two apart rather than merely asserting them. A ride whose life had read
+/// port 0 on 1,049 of its 1,051 frames dies with `paddle_num == 0`; feeding the restart frame's body
+/// the count for **that** port leaves five fields out of step with the board on the restart boundary
+/// itself (`desired_gun_angle` 52 vs 4, `current_gun_angle` 8 vs 4, `paddle_prev` `[52, 52]` vs
+/// `[52, 42]`, `paddle_num` 1 vs 0, `paddle_sel_flag` 1 vs 0), while the same ride driven from this
+/// port matches field for field and page byte for byte. Both directions are witnesses: the
+/// board-side one is `domain_host_position_tests::a_whole_life_rides_on_positions_alone` in
+/// `sabotage-semantic`, and
+/// `lifecycle_tests::the_restart_door_at_positions_reads_the_tails_knob_not_the_dead_sessions` says
+/// the same thing with no board in the room.
+///
+/// One consequence worth stating, because it is why this byte has to be **named** rather than looked
+/// up: it is not readable afterwards. The body this write arms flips `$42DE` again on a small move
+/// (【P139a】's alternation), so a restarted session opens its *next* frame on the other port — which
+/// is exactly what that ride's new life records by opening on port 0. By the time a caller could ask
+/// the session, the answer has been written once more.
+pub const RELOAD_TAIL_BODY_PADDLE: u8 = 1;
+
 /// ★【P134a】Derive the late-entry latch from the session's **own** state, so that restarting
 /// a game is no longer an operation that requires a 6502 to be standing next to it.
 ///
