@@ -413,6 +413,15 @@ impl Ridden {
         self.bus.inner.ram[PAGE_LO..PAGE_HI].to_vec()
     }
 
+    /// 【P200a】Read one byte of the board under the census. `Ridden` borrows the
+    /// machine out of `SemanticMachine`, so the harness readers (`read_paras`,
+    /// `peek`) cannot reach a census machine; end-state claims about *this* run —
+    /// the byte `$550C` stored, the score pair the strip left alone — read through
+    /// here instead of through a second untaped run.
+    pub(crate) fn peek_ram(&self, addr: u16) -> u8 {
+        self.bus.inner.ram[usize::from(addr)]
+    }
+
     /// The RNG word straight out of `$42E5:$42E4`.
     pub(crate) fn rng_word(&self) -> u16 {
         let lo = u16::from(self.bus.inner.ram[RNG_WORD_LO as usize]);

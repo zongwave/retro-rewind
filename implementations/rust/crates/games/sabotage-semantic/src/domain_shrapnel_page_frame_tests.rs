@@ -31,19 +31,24 @@
 //! and the para/flier boards come from `domain_shrapnel_chain_tests`, the
 //! fragment fixture and the record poke from `domain_shrapnel_draw_tests`.
 
+use crate::domain_rng_arrival_tests::{
+    Ridden, BURST_RNG_HI_SITE, BURST_RNG_LO_SITE, SCORE_XOR_SITE,
+};
 use crate::domain_shrapnel_chain_tests::{
     frag, para, read_fliers, read_paras, read_rng, read_slots, run_routine, slots_with,
     write_fliers, write_paras, GUN_TIMER, HIRES_ROW_HI, HIRES_ROW_LO, PREV_SLOT, RNG_HI, RNG_LO,
     SCORE_HI, SCORE_LO, SCREEN_BASE,
 };
-use crate::domain_shrapnel_draw_tests::{dark_page, fixture, page_bytes, poke_record, RECORD_SPAN};
+use crate::domain_shrapnel_draw_tests::{
+    dark_page, fixture, page_bytes, poke_record, FRAME_ENTRY, RECORD_SPAN, RETURN_STUB,
+};
 use crate::SemanticMachine;
 use sabotage_domain::rules::{shrapnel_bitmap, FLIER_BMP_WINDOW, SHRAPNEL_COLOR_MASKS};
 use sabotage_domain::screen::hires_line;
 use sabotage_domain::{
-    update_shrapnel_with_page_and_tails, update_shrapnel_with_tails, Bcd16, Flier, Para, Screen,
-    Shrapnel, ShrapnelCollisionWorld, ShrapnelPageWorld, ShrapnelTailReport, ShrapnelTails,
-    FLIER_SLOTS, PARA_SLOTS, SHRAPNEL_SLOTS,
+    update_shrapnel_with_page_and_tails, update_shrapnel_with_tails, Bcd16, Flier, Para,
+    RngArrivals, RngWriter, Screen, Shrapnel, ShrapnelCollisionWorld, ShrapnelPageWorld,
+    ShrapnelTailReport, ShrapnelTails, FLIER_SLOTS, PARA_SLOTS, SHRAPNEL_SLOTS,
 };
 
 /// The `$5552` windows for a sky with no flier. Every scenario here seeds an
@@ -516,4 +521,312 @@ fn a_leg_at_column_255_wraps_into_its_own_line() {
             assert_frame_matches(&m, &out, &format!("live leg row {row} column {column}"));
         }
     }
+}
+
+/// The two `sta` the fourteen-slot loop `$531D` opens each slot with — the machine's
+/// own per-slot RNG step, the stations the chute-strip witness dates its burst
+/// against. Named here because 【P200a】's claims are about these and the burst pair,
+/// nothing else; `SHRAPNEL_RNG_STEP` in the domain is the law they compute.
+const SLOT_STEP_LO_SITE: u16 = 0x5324;
+const SLOT_STEP_HI_SITE: u16 = 0x532C;
+
+/// The same shape as [`domain_frame`], with 【P199e】's one door opened before the
+/// frame: arm, close the net window, anchor, begin. The four calls are one door on
+/// purpose — armed-but-unanchored counts zero stores and every arrival comes back
+/// dated `$0000`, the exact reading that would lie about the frame's order. Returns
+/// the arrivals, the gross page store stream and its total alongside the outcome.
+#[allow(clippy::too_many_arguments)]
+fn armed_domain_frame(
+    before: &[u8],
+    slots: &[Shrapnel; SHRAPNEL_SLOTS],
+    paras: &[Para; PARA_SLOTS],
+    fliers: &[Flier; FLIER_SLOTS],
+    rng: u16,
+    gun_timer: u8,
+    cursor: u8,
+) -> (FrameOutcome, RngArrivals, Vec<u16>, u64) {
+    let mut page = Screen::from_page(before).expect("a whole page");
+    page.arm_page_change_log();
+    page.close_net_window();
+    page.anchor_net();
+    page.begin_frame();
+    let mut slots = *slots;
+    let mut paras = *paras;
+    let mut fliers = *fliers;
+    let mut rng = rng;
+    let mut score = Bcd16::ZERO;
+    let mut cursor = cursor;
+    let mut world = ShrapnelPageWorld {
+        paras: &mut paras,
+        fliers: &mut fliers,
+    };
+    let mut tails = ShrapnelTails {
+        score: &mut score,
+        shrapnel_cursor: &mut cursor,
+        report: ShrapnelTailReport::default(),
+    };
+    update_shrapnel_with_page_and_tails(
+        &mut slots, &mut rng, gun_timer, &mut world, &mut tails, &mut page,
+    );
+    let arrivals = page.rng_arrivals();
+    let stream = page.frame_store_stream().to_vec();
+    let stores = page.frame_store_count();
+    (
+        FrameOutcome {
+            score: *tails.score,
+            cursor: *tails.shrapnel_cursor,
+            report: tails.report,
+            page,
+            slots,
+            paras,
+            fliers,
+            rng,
+        },
+        arrivals,
+        stream,
+        stores,
+    )
+}
+
+/// 【P200a】The last station 【P199c】's tooth sweep left without a board witness:
+/// the chute-strip burst at `$5527`. The body-shot and flier siblings were bought by
+/// rides and dated by 【P199e】, but no fragment ever popped a chute on the firing
+/// ride — removing this placement left the sweep green — so the claim is bought here
+/// at routine level, with the fixture [`a_lit_page_frame_runs_the_tails_and_paints_the_score`]
+/// already proved: same fragment, same gate byte, and the para moved five rows up so
+/// the `$54E7` walk clashes at Y 0 and `$5506 CPY #$04` falls through to the chute
+/// arm — `$550C` writes $FF, `$5511` jumps over the score, `$553B` pays the burst.
+///
+/// The end state is not the claim (P77g's harness owns page and boards); the claim
+/// is **where in the frame's own store stream** each burst store landed:
+///
+/// 1. the whole window spends the RNG word at four stations only — the fourteen slot
+///    steps and the burst pair — and **not one store at `$5BC1`**: the strip is free,
+///    the machine's half of the no-score claim on the write axis, not just in RAM;
+/// 2. the burst block sits inside slot 0's own pass: after its step stores, before
+///    slot 1's step store, sharing slot 0's `page_before` (nothing between the step
+///    and the burst touches the page — the `$5460` gate reads, `$5402` reloads the
+///    window, `add_shrapnel` writes records, not pixels);
+/// 3. store for store, session against bus: writer, byte, position — and the gross
+///    page store stream equal end to end, which additionally dates where every later
+///    slot's legs merge the freshly allocated fragments.
+#[test]
+fn a_stripped_chute_burst_is_dated_inside_the_slot_pass_that_stripped_it() {
+    let mut m = SemanticMachine::new();
+    let slots = slots_with(0, frag(3, 0x0a, 0x40));
+    let mut paras = [Para::default(); PARA_SLOTS];
+    paras[0] = para(1, 0x0a, 0x40);
+    let fliers = [Flier::default(); FLIER_SLOTS];
+    seed(&mut m, &slots, &paras, &fliers, 0, 0);
+    let bases = row_bases(&m);
+    m.poke(bases[0x41] + 0x0a, 0x7f);
+    let before = page_bytes(&m);
+
+    // The session's side first: same inputs, write axis armed before the frame.
+    let (out, arrivals, stream, stores) =
+        armed_domain_frame(&before, &slots, &paras, &fliers, 0, 0, 0);
+    assert_eq!(
+        out.paras[0].status, 0xff,
+        "chute arm: `$550C` writes $FF — free fall, the record survives"
+    );
+    assert_eq!(
+        out.paras[0].old_status, 1,
+        "the strip never touches the mirror"
+    );
+    assert_eq!(
+        out.score,
+        Bcd16::ZERO,
+        "$5511 jumps over $5BB8: a strip pays no score"
+    );
+    assert_eq!(out.report.hit_tails, 1, "exactly one tail ran");
+    assert!(
+        out.report.frags > 0,
+        "the burst placed fragments: {:?}",
+        out.report
+    );
+
+    // The machine's side: the same fixture under the census, one routine.
+    let mut r = Ridden::attach(m);
+    let steps = r.census_routine(FRAME_ENTRY, RETURN_STUB, RETURN_STUB - 1, 400_000);
+    assert!(
+        steps > 1_000,
+        "the routine came back in {steps} steps - too few to have gated, clashed and burst"
+    );
+    assert_eq!(
+        r.peek_ram(0x436d),
+        0xff,
+        "the machine wrote $FF to para_status"
+    );
+    assert_eq!(r.peek_ram(0x436e), 1, "and left para_old_status alone");
+    assert_eq!(
+        r.peek_ram(SCORE_LO),
+        0,
+        "the strip paid no score in RAM either"
+    );
+    assert_eq!(
+        r.page(),
+        out.page.page(),
+        "whole page, census machine against session"
+    );
+    assert_eq!(r.rng_word(), out.rng, "the RNG word left in the board");
+
+    // Claim 1 — the window's four stations, and no fifth.
+    let draws = r.logical_draws();
+    for draw in &draws {
+        assert!(
+            matches!(
+                draw.pc,
+                SLOT_STEP_LO_SITE
+                    | SLOT_STEP_HI_SITE
+                    | BURST_RNG_LO_SITE
+                    | BURST_RNG_HI_SITE
+            ),
+            "the frame spent the word at {:#06X}: this frame's stations are the fourteen              slot steps and the strip's burst, nothing else",
+            draw.pc
+        );
+    }
+    assert_eq!(
+        draws.iter().filter(|d| d.pc == SCORE_XOR_SITE).count(),
+        0,
+        "the strip's burst ran without one IncreaseScore XOR"
+    );
+    let burst: Vec<_> = draws
+        .iter()
+        .filter(|d| d.pc == BURST_RNG_LO_SITE || d.pc == BURST_RNG_HI_SITE)
+        .cloned()
+        .collect();
+    assert!(
+        burst.len() >= 2 && burst.len() % 2 == 0,
+        "a burst is one pair per fragment"
+    );
+    assert_eq!(
+        burst.len() as u16,
+        2 * out.report.frags,
+        "the machine stored the burst {} times while the session placed {} fragments",
+        burst.len(),
+        out.report.frags
+    );
+
+    // Claims 2 and 3 — the zip. One session arrival per burst store, one per **pair**
+    // of step stores (the machine's two `sta` are one stepped word).
+    assert_eq!(
+        arrivals.overflow(),
+        0,
+        "the frame outgrew the arrival window"
+    );
+    let stamps: Vec<_> = arrivals.arrivals().iter().collect();
+    assert_eq!(
+        stamps.len(),
+        14 + burst.len(),
+        "fourteen slot steps plus {} burst stores is the whole window",
+        burst.len()
+    );
+    let mut mi = 0usize;
+    let mut slot_seen = 0u8;
+    let mut burst_run = 0usize;
+    for (index, arrival) in stamps.iter().enumerate() {
+        match arrival.writer {
+            RngWriter::ShrapnelSlot => {
+                assert_eq!(
+                    arrival.detail, slot_seen,
+                    "step {}: the session named slot {} where the loop was at {}",
+                    index, arrival.detail, slot_seen
+                );
+                slot_seen += 1;
+                burst_run = 0;
+                let (lo, hi) = (&draws[mi], &draws[mi + 1]);
+                mi += 2;
+                assert_eq!(lo.pc, SLOT_STEP_LO_SITE, "step {index}: lo store");
+                assert_eq!(hi.pc, SLOT_STEP_HI_SITE, "step {index}: hi store");
+                assert_eq!(lo.val, arrival.rng_after as u8, "step {index}: low byte");
+                assert_eq!(hi.val, (arrival.rng_after >> 8) as u8, "step {index}: high byte");
+                assert_eq!(lo.page_before, hi.page_before, "step {index}: the pair split");
+                assert_eq!(
+                    lo.page_before, arrival.stores_before,
+                    "step {index}: the session dated it after {} page stores where the                      machine had taken {}",
+                    arrival.stores_before, lo.page_before
+                );
+            }
+            RngWriter::ShrapnelBurst => {
+                let low = arrival.detail as usize % 2 == 0;
+                assert_eq!(
+                    arrival.detail as usize, burst_run,
+                    "burst store {index}: the chain ordinal reset inside one call"
+                );
+                burst_run += 1;
+                let draw = &draws[mi];
+                mi += 1;
+                assert_eq!(
+                    draw.pc,
+                    if low { BURST_RNG_LO_SITE } else { BURST_RNG_HI_SITE },
+                    "burst store {index}: the machine wrote {:#06X} where the session                      placed a {} byte",
+                    draw.pc,
+                    if low { "low" } else { "high" }
+                );
+                assert_eq!(
+                    draw.val,
+                    if low { arrival.rng_after as u8 } else { (arrival.rng_after >> 8) as u8 },
+                    "burst store {index}: byte"
+                );
+                assert_eq!(
+                    draw.page_before, arrival.stores_before,
+                    "burst store {index}: the session dated it after {} page stores where                      the machine had taken {}",
+                    arrival.stores_before, draw.page_before
+                );
+            }
+            other => panic!(
+                "burst store {index}: writer {other:?} has no business inside a chute strip                  — the arm jumps over $5BB8"
+            ),
+        }
+    }
+    assert_eq!(mi, draws.len(), "the zip left machine stores unread");
+
+    // Claim 2, stated as shape: one step, the whole burst block, thirteen steps — and
+    // the block sharing slot 0's page position, because the strip's pass has merged
+    // nothing onto the page between its step and its word stores.
+    assert_eq!(stamps[0].writer, RngWriter::ShrapnelSlot);
+    for arrival in &stamps[1..1 + burst.len()] {
+        assert_eq!(
+            arrival.writer,
+            RngWriter::ShrapnelBurst,
+            "the burst block split"
+        );
+        assert_eq!(
+            arrival.stores_before, stamps[0].stores_before,
+            "a burst store moved behind page work the strip's own pass never did"
+        );
+    }
+    for arrival in &stamps[1 + burst.len()..] {
+        assert_eq!(
+            arrival.writer,
+            RngWriter::ShrapnelSlot,
+            "the frame ran a second tail"
+        );
+    }
+    assert!(
+        stamps[1 + burst.len()].stores_before > stamps[0].stores_before,
+        "slot 1 stepped on a page the strip's own draw leg never merged onto"
+    );
+    assert_eq!(
+        burst[0].page_before, draws[0].page_before,
+        "machine side: the burst block          did not share the hitting slot's step position"
+    );
+    assert_eq!(
+        draws[2 + burst.len()].page_before,
+        stamps[1 + burst.len()].stores_before,
+        "machine and session disagree on where slot 1 landed"
+    );
+
+    // The gross page stream end to end — the erasures, every slot's draw leg, the
+    // score-free strip, and the later slots merging the allocated fragments.
+    assert_eq!(
+        r.page_stream(),
+        stream.as_slice(),
+        "the frame's gross page store stream no longer matches store for store"
+    );
+    assert_eq!(
+        r.page_stores(),
+        stores,
+        "and not on the far side of the chain either"
+    );
 }

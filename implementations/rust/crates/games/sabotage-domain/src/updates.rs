@@ -4450,10 +4450,14 @@ fn shrapnel_frame(
                             );
                             // 【P199c】`$5527-$553B`: the burst is the chute-pop's
                             // only RNG spend, and it precedes the next slot's legs.
-                            // Named honestly: no fragment pops a chute on the firing
-                            // ride, so this line has no ridden witness yet (the tooth
-                            // sweep finds it green when removed) - unlike its body-shot
-                            // and flier siblings below, both of which the ride buys.
+                            // 【P200a】dated this placement on the board: the strip
+                            // frame's whole store stream, burst block sharing the
+                            // hitting slot's step position - store-removal and a
+                            // after-the-draw-leg deferral each redden that witness.
+                            // Still no RIDDEN witness: no fragment pops a chute on
+                            // the firing ride, so unlike its body-shot and flier
+                            // siblings below, this line's date comes from a routine,
+                            // not from a ridden frame.
                             feed.note_rng_steps(steps);
                         }
                     }

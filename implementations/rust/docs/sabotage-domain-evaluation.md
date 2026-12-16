@@ -2858,3 +2858,11 @@ call A–转子–call B 在写轴上同序、页面每笔改动都有署名画�
 - 牙两颗（跑完已回滚）：删 `bomb_shot_tail` 的 `note_rng_steps` ⇒ 红（机器 29 笔 vs 会话 1 笔）＝【P199c】登记的 B 站无证人洞合上；把尾巴挪出字节循环（终态一字不变，只错序）⇒ 红（8 vs 1）。两颗都咬不住页字节——这条帧的页字节本来就全等，可见性来自【P196a】那条 gross store stream 轴。
 - **本批不证明**：★证人仍是**例程级不是骑法级**——开火骑法 5,128 帧没打下过一枚炸弹，`$6B06` 在一条命 5,283 帧（四条被搜的命合计 32,040 个边界）里跑 0 次，长跑不出现这种帧；★E1 `$5527` 破片削降落伞仍无证人；★**残差一分未减** ⇒ 仍 **≈70%**；新增证人 1、新增行为 1。
 - **闸门口径**：`sabotage-domain --lib` **469 同数**、`sabotage-semantic --lib` **572 passed / 37 ignored**（196.28 s；旧证人零转红，含五种子无机器长跑与两条 store-stream 对账）。
+
+**——P200a 落地（本批自指不写 SHA，用 `git log --oneline --grep='P200a'` 找：破片削降落伞 `$5527` 的例程级放置证人，【P199c】牙扫最后一个无板子证人的落账点合上）——**
+
+- ★**规则**（域里【P199c】已实现，本批买的是放置证人）：`$5491 TestShrpHitPara` 碰撞支 `$5504` 按 `CPY #$04` 分两支——命中落在 para_img 前四行（伞盖）走**削伞支**：`para_status`←$FF、记录存活、`JMP $5527` **跳过 `$5BB8` 不涨分**；机身行则清记录＋加 2 分再落 `$5527`。`$5527` 用 para 的 old_y/x 装 5 参数调 `$510E add_shrapnel`（type 1），再 `$554D` 给撞击破片重载 `$76` 窗。★与炸弹 `$6A90` 相反，**破片碰撞判定不在画页遍里**——`$5460` 是不写页的探针、`$5491`/`$5552` 读 `$76` 窗与目标图像，所以撞击槽自己的步存储与 burst 存储之间页上一笔不动。
+- ★**证人** `a_stripped_chute_burst_is_dated_inside_the_slot_pass_that_stripped_it`（`domain_shrapnel_page_frame_tests.rs`）：P77g 机身行配方夹具把 para 上移五行（dy=0→撞进伞支），机器侧 `Ridden::census_routine` 跑 `$52EE`。三条主张：整窗 RNG 存储只落在步对 `$5324/$532C`（14 槽）＋burst 对 `$5169/$5171`（4 枚×2），`$5BC1` **0 笔**（削伞免费写进写轴）；burst 块与 slot 0 的步共享帧内 HIRES 位次、整块在 slot 1 步之前；会话到达窗口与总线逐笔同格＋gross page store stream 逐笔全等。
+- 牙两颗（跑完已回滚）：删 ChutePop 分支的 `note_rng_steps` ⇒ 红（14 vs 22）；把 burst 日期推迟到该槽画腿之后（终态一字不变、只错序）⇒ 红（机器 140 vs 会话 150，差 10＝画腿合并字节数）。
+- **本批不证明**：★仍是例程级不是骑法级——开火骑法 5,128 帧没有一枚碎片削过伞；★`$54BA` 的有伞/无伞两支只有有伞一支过了真机器帧；★**残差一分未减**（零规则改动；无 `Game::tick()` 长程逐帧差分），整体完成度不变（仍 ≈70%）。
+- **闸门口径**：`sabotage-domain --lib` **469 同数**；`sabotage-semantic --lib` **573 passed / 37 ignored**（202.4 s，旧证人零转红）；`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 净；`cargo fmt` 净。
