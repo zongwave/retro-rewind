@@ -9116,6 +9116,25 @@ struct P169FrameVerdict {
     missing: usize,
     extra: usize,
     first_divergence: Option<(usize, String, String)>,
+    /// 【P170a】How many readings the board's shell probe took in this frame — one per
+    /// `and ($76),Y` its step loop ran.
+    probe_reads: usize,
+    /// Of those, how many were taken **after this frame's last page change**: those are
+    /// the readings a once-per-frame feed cannot get wrong, and the complement is the
+    /// part of the stream that only an in-frame feed can answer.
+    reads_after_the_last_write: usize,
+    /// The board's fold over every reading's place in this frame's write stream.
+    machine_read_fold: u32,
+    /// The domain's fold of the same stream, taken inside its own probe.
+    domain_read_fold: u32,
+    /// Readings the domain's own shell routine folded for this frame.
+    domain_probe_calls: u32,
+    /// 【P170a】The first reading whose **place** differs: `(which reading, the board's
+    /// position, the domain's)`, once both sides counted the same number of readings.
+    first_read_gap: Option<(usize, u32, u32)>,
+    /// 【P170a】Readings the domain's per-frame window had no room for
+    /// (`sabotage_domain::SHELL_READ_LOG_CAPACITY`): the stream continued past it.
+    domain_read_overflow: u32,
 }
 
 impl P169FrameVerdict {
@@ -9128,13 +9147,31 @@ impl P169FrameVerdict {
             && self.first_divergence.is_none()
     }
 
+    /// 【P170a】True when both sides counted the same readings **and** placed every one
+    /// of them between the same two page changes of the frame.
+    ///
+    /// A frame whose probe never ran passes trivially — which is why the witnesses that
+    /// use it also require a reading count, and one of them requires a reading taken
+    /// *inside* the frame's writes rather than after all of them.
+    fn reads_in_place(&self) -> bool {
+        self.probe_reads == self.domain_probe_calls as usize
+            && self.machine_read_fold == self.domain_read_fold
+            && self.first_read_gap.is_none()
+    }
+
+    /// How many of this frame's readings were taken while the page was still being
+    /// painted — the ones a boundary feed has no claim on.
+    fn reads_inside_the_writes(&self) -> usize {
+        self.probe_reads - self.reads_after_the_last_write
+    }
+
     /// The probe's table row.
     fn describe(&self) -> String {
         let tail = match &self.first_divergence {
             None => String::new(),
             Some((i, m, d)) => format!("  分岔@{i}: 机器 {m} / 域 {d}"),
         };
-        format!(
+        let row = format!(
             "f{:>5}  机器 {:>5}  域 {:>5}  同序前缀 {:>5}  域缺 {:>3}  域多 {:>3}{}",
             self.frame,
             self.machine,
@@ -9143,7 +9180,16 @@ impl P169FrameVerdict {
             self.missing,
             self.extra,
             tail
-        )
+        );
+        format!(
+            "{row}  读 {:>4}/{:<4}  画中有读 {:>4}  读位 {}",
+            self.probe_reads,
+            self.domain_probe_calls,
+            self.reads_inside_the_writes(),
+            if self.reads_in_place() { "同" } else { "异" },
+        ) + &self.first_read_gap.map_or(String::new(), |(i, b, d)| {
+            format!("  首异@{i}: 板上 {b} / 域 {d}")
+        })
     }
 }
 
@@ -9163,6 +9209,25 @@ impl P169FrameVerdict {
 /// its whole-page byte assert. The death frame is **not** traced — the ride stops there and the
 /// domain never ticks it (that frame's diff is legitimately non-empty: `restart_pending`), so the
 /// sweep covers frames below the death frame only.
+/// `and ($76),Y` at the shell probe's gate — the instruction whose answer the domain's
+/// [`sabotage_domain::Screen::shell_probe_pixel`] reproduces, and therefore the moment
+/// this frame's page readings are taken.
+const SHELL_PROBE_AND_PC: u16 = 0x5F70;
+/// `$76:$77`, the zero-page pointer that instruction resolves through.
+const SHELL_PROBE_POINTER_LO: usize = 0x0076;
+/// The high half of the same pointer.
+const SHELL_PROBE_POINTER_HI: usize = 0x0077;
+
+/// The board's fold of 【P170a】's read-position stream, in the order the readings were
+/// taken: each entry is `(page changes this frame had already taken, page address)`.
+fn p169_machine_read_fold(reads: &[(u32, u16)]) -> u32 {
+    let mut fold = 0u32;
+    for &(writes_before_read, addr) in reads {
+        fold = sabotage_domain::shell_probe_position_fold(fold, addr, writes_before_read);
+    }
+    fold
+}
+
 fn p169_ride_tracing_frames(
     rng_seed: u16,
     trace_every: u32,
@@ -9219,6 +9284,9 @@ fn p169_ride_tracing_frames(
         m.set_paddle(0, 0.0);
         m.set_paddle(1, command.port);
         let mut machine: Vec<P167MachineWrite> = Vec::new();
+        // 【P170a】This frame's shell-probe readings as `(page changes taken before the
+        // reading, page address read)`, in the order the board took them.
+        let mut probe_reads: Vec<(u32, u16)> = Vec::new();
         let pc = if trace {
             previous.copy_from_slice(&m.ram()[page_window.clone()]);
             let mut steps = 0u64;
@@ -9245,6 +9313,19 @@ fn p169_ride_tracing_frames(
                         }
                     }
                     previous.copy_from_slice(now);
+                }
+                if step_pc == SHELL_PROBE_AND_PC {
+                    // The reading is over: `Y` and `$76:$77` still hold what the `AND`
+                    // resolved, and the diff above has already counted every page change
+                    // this step made — so the vector's length *is* the reading's place in
+                    // the frame.
+                    let ram = m.ram();
+                    let pointer = u16::from(ram[SHELL_PROBE_POINTER_LO])
+                        | (u16::from(ram[SHELL_PROBE_POINTER_HI]) << 8);
+                    probe_reads.push((
+                        machine.len() as u32,
+                        pointer.wrapping_add(u16::from(m.cpu.y)),
+                    ));
                 }
                 assert!(
                     steps < 400_000,
@@ -9279,6 +9360,12 @@ fn p169_ride_tracing_frames(
         if frame > 0 {
             if trace {
                 game.arm_page_change_log();
+                // Both observers are per-frame: the page-change window is cleared by
+                // `Screen::begin_frame` inside the tick, and the probe stream is not, so
+                // it is reset here instead. Arming only for a traced frame keeps the
+                // untraced frames free of a digest per reading.
+                game.arm_shell_probe();
+                game.reset_shell_probe();
             }
             game.tick(input);
         }
@@ -9296,7 +9383,32 @@ fn p169_ride_tracing_frames(
         if trace {
             let domain = game.page().page_changes().to_vec();
             let hit = p167_align(&machine, &domain);
+            let probe = game.page().shell_probe();
+            let reads = game.shell_read_positions();
+            let writes = machine.len() as u32;
+            let after = probe_reads
+                .iter()
+                .filter(|&&(seen, _)| seen == writes)
+                .count();
+            let board_positions: Vec<u32> = probe_reads.iter().map(|&(seen, _)| seen).collect();
+            let first_read_gap = if board_positions.len() == reads.positions().len() {
+                board_positions
+                    .iter()
+                    .zip(reads.positions())
+                    .enumerate()
+                    .find(|(_, (&board, &here))| board != here)
+                    .map(|(index, (&board, &here))| (index, board, here))
+            } else {
+                None
+            };
             verdicts.push(P169FrameVerdict {
+                probe_reads: probe_reads.len(),
+                reads_after_the_last_write: after,
+                machine_read_fold: p169_machine_read_fold(&probe_reads),
+                domain_read_fold: probe.position_fold,
+                domain_probe_calls: probe.calls,
+                first_read_gap,
+                domain_read_overflow: reads.overflow(),
                 frame,
                 machine: hit.machine,
                 domain: hit.domain,
@@ -9305,6 +9417,11 @@ fn p169_ride_tracing_frames(
                 extra: hit.extra,
                 first_divergence: hit.first_divergence,
             });
+            // 【P170a】Back to the cheap ride: the fold costs the domain a page digest per
+            // reading, and only the frame being compared is worth one. Arming again below
+            // re-reads the same page from the top of its own frame, so the sampled frames
+            // never miss a reading.
+            game.disarm_shell_probe();
         }
         let census = board.shells.iter().filter(|s| s.active != 0).count();
         view = TriggerView {
@@ -9400,6 +9517,71 @@ fn sampled_frames_across_a_whole_life_replay_their_page_writes_in_order() {
         assert!(
             verdict.fully_ordered(),
             "frame {} is not an ordered replay of the board's page timeline: {}",
+            verdict.frame,
+            verdict.describe()
+        );
+    }
+}
+
+/// 【P170a】The same sweep, asked the question the **write** stream cannot answer: each
+/// frame's page readings fall **between the same page writes on both sides**.
+///
+/// 【P169a】proved the two sides paint a frame's page in one identical order. That still
+/// leaves the frame's *reads* loose: [`sabotage_domain::shell_probe_fold`] keys on the page
+/// a reading was answered from, and because every paint here is an XOR, a frame can be
+/// repainted in another order and land byte-identical — so two sides can answer the same
+/// readings from equal pages while the readings sit at different points of the frame.
+/// 【P167a】caught exactly that for writes (the flier) and 【P168a】 again (the gun base).
+///
+/// This witness closes it for the shell probe's `$5F70` gates: for every sampled frame of
+/// one life, each side counted the same readings, and each reading had the same number of
+/// page changes behind it. The two anti-vacuity floors say the sample is real: hundreds of
+/// readings, and **every one of them taken while the frame was still painting** — a
+/// reading after the frame's last write is one a once-per-frame feed could not get wrong,
+/// and this ride has none of those.
+#[test]
+fn sampled_frames_place_their_page_reads_between_the_same_page_writes() {
+    /// One frame in this many gets the unfused trace and the read timeline.
+    const TRACE_EVERY: u32 = 250;
+    /// 【P154a】V4 / 【P164a】seed 0: the same life 【P169a】swept.
+    const DEATH_FRAME: u32 = 5_282;
+    /// Readings across the sampled frames: 【P170a】 measured 813; a sample an order of
+    /// magnitude smaller means the comparison stopped covering the probe.
+    const READ_FLOOR: usize = 700;
+    let (death, verdicts) = p169_ride_tracing_frames(
+        0,
+        TRACE_EVERY,
+        20_000,
+        p156_bombs_first_hand,
+        p156_dense_trigger,
+    );
+    assert_eq!(death, DEATH_FRAME, "the read sweep must ride the same life");
+    let reads: usize = verdicts.iter().map(|v| v.probe_reads).sum();
+    let inside: usize = verdicts.iter().map(|v| v.reads_inside_the_writes()).sum();
+    println!(
+        "读位扫命：追踪 {} 帧｜读 {} 笔｜画中读 {} 笔",
+        verdicts.len(),
+        reads,
+        inside
+    );
+    assert!(
+        reads >= READ_FLOOR,
+        "anti-vacuity floor: 【P170a】 counted {READ_FLOOR} readings in this sample, got {reads}"
+    );
+    assert_eq!(
+        inside,
+        reads,
+        "every reading of these frames was taken before the frame's last page change; an          interior reading is the only kind the claim is about"
+    );
+    for verdict in &verdicts {
+        assert_eq!(
+            verdict.domain_read_overflow, 0,
+            "frame {}: the domain's per-frame read window overflowed, so its stream is              truncated and the comparison below is partial",
+            verdict.frame
+        );
+        assert!(
+            verdict.reads_in_place(),
+            "frame {}: a page reading was answered from a page the board had not painted              that far yet, or had painted further: {}",
             verdict.frame,
             verdict.describe()
         );

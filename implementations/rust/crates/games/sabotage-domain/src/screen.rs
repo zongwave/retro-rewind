@@ -267,6 +267,9 @@ pub struct Screen {
     /// Observability again: the shell probe's `$5F70` stream. Inert until
     /// [`Screen::arm_shell_probe`], and likewise excluded from page equality.
     shell_probe: ShellProbe,
+    /// 【P170a】Where in the frame each of those readings fell. Same opt-in, same
+    /// exclusion, and cleared by [`Screen::begin_frame`] along with the page window.
+    shell_reads: ShellReadPositions,
     /// 【P116a】Observability again: **who last wrote each page byte**, stamped by
     /// the two primitives that can change a byte ([`Screen::xor_draw`] for every
     /// `eor`/`sta` sprite leg, [`Screen::store_byte`] for the init passes' plain
@@ -520,6 +523,46 @@ pub fn shell_probe_fold(prev: u32, addr: u16, opened: bool, page_digest: u32) ->
         (page_digest >> 16) as u8,
         (page_digest >> 8) as u8,
         page_digest as u8,
+    ];
+    let mut hash = prev;
+    let mut index = 0;
+    while index < fields.len() {
+        hash ^= u32::from(fields[index]);
+        hash = hash.wrapping_mul(FNV_PRIME);
+        index += 1;
+    }
+    hash
+}
+
+/// One `$5F70` reading's **place in its frame's write stream**, folded in.
+///
+/// [`shell_probe_fold`] says a reading was taken of a page whose digest matched; a
+/// digest cannot say *where in the frame* it was taken, because XOR draws commute —
+/// two sides can paint the same frame in different orders and land on the same page,
+/// and a reading from either page can carry the same digest. 【P167a】 caught that for
+/// writes (the flier's alternating erase/draw) and 【P168a】 again for the gun base;
+/// this fold is the same law applied to **reads**.
+///
+/// `writes_before_read` is how many page-byte changes this side had already taken in
+/// the current frame when the reading was taken — for a [`Screen`] that is
+/// [`Screen::page_changes`]`().len()` at the moment of the probe, and for the board it
+/// is the running count of its in-frame page diff. Equal position folds therefore mean
+/// the two sides took **each reading between the same two writes**, which is the
+/// in-frame read-moment claim; equal boundary pages, or even equal reading streams,
+/// cannot make it.
+///
+/// The tag byte is `'@'` so a position stream can never look equal to the reading
+/// stream it pairs with. Like the others this is a pointer, not a checksum.
+#[must_use]
+pub fn shell_probe_position_fold(prev: u32, addr: u16, writes_before_read: u32) -> u32 {
+    let fields = [
+        b'@',
+        (addr >> 8) as u8,
+        addr as u8,
+        (writes_before_read >> 24) as u8,
+        (writes_before_read >> 16) as u8,
+        (writes_before_read >> 8) as u8,
+        writes_before_read as u8,
     ];
     let mut hash = prev;
     let mut index = 0;
@@ -1357,6 +1400,62 @@ impl SpriteContacts {
     }
 }
 
+/// How many `$5F70` readings one frame's [`ShellReadPositions`] holds. A frame's shell
+/// segment asks once per step of every live record, which the rides measured at well
+/// under a hundred readings; the rest is headroom, and anything past it counts into
+/// [`ShellReadPositions::overflow`] instead of being dropped silently.
+pub const SHELL_READ_LOG_CAPACITY: usize = 192;
+
+/// Where in one frame's write stream each `$5F70` reading fell — the reading-level
+/// companion to [`Screen::page_changes`], and the reason a fold is not enough.
+///
+/// [`shell_probe_position_fold`] says the two sides' position streams agree; when they
+/// do not, a fold cannot say **which reading** parted, and the fix is a guess. This
+/// window keeps the position of each reading of the frame being ticked, so a witness
+/// can name the first one whose place in the frame differs.
+///
+/// Cleared by [`Screen::begin_frame`] like the page-change window, and written only
+/// while the probe is armed ([`Screen::arm_shell_probe`]), so an ordinary frame pays
+/// nothing for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShellReadPositions {
+    positions: [u32; SHELL_READ_LOG_CAPACITY],
+    len: usize,
+    overflow: u32,
+}
+
+impl ShellReadPositions {
+    /// An empty window; a `const` so [`Screen::new`] can stay a `const fn`.
+    pub const EMPTY: Self = Self {
+        positions: [0; SHELL_READ_LOG_CAPACITY],
+        len: 0,
+        overflow: 0,
+    };
+
+    /// This frame's readings, oldest first, as the number of page changes that had
+    /// already been recorded when each was taken.
+    #[must_use]
+    pub fn positions(&self) -> &[u32] {
+        &self.positions[..self.len]
+    }
+
+    /// Readings past [`SHELL_READ_LOG_CAPACITY`] this frame: the window stopped
+    /// recording, the stream did not stop.
+    #[must_use]
+    pub fn overflow(&self) -> u32 {
+        self.overflow
+    }
+
+    fn push(&mut self, position: u32) {
+        if self.len < SHELL_READ_LOG_CAPACITY {
+            self.positions[self.len] = position;
+            self.len += 1;
+        } else {
+            self.overflow += 1;
+        }
+    }
+}
+
 /// What one [`Screen`] was asked at the shell probe's `$5F70` gates, and what it
 /// answered.
 ///
@@ -1387,6 +1486,13 @@ pub struct ShellProbe {
     pub off_page: u32,
     /// The order-sensitive fold over every reading, per [`shell_probe_fold`].
     pub fold: u32,
+    /// The fold over every reading's **position in this frame's write stream**, per
+    /// [`shell_probe_position_fold`].
+    ///
+    /// The count it folds is only the frame's own while the page-change log is armed
+    /// ([`Screen::arm_page_change_log`]); unarmed it stays zero and this fold says
+    /// nothing, so it costs nothing on the ordinary path either.
+    pub position_fold: u32,
 }
 
 impl ShellProbe {
@@ -1397,6 +1503,7 @@ impl ShellProbe {
         opened: 0,
         off_page: 0,
         fold: 0,
+        position_fold: 0,
     };
 }
 
@@ -1410,6 +1517,7 @@ impl Screen {
             gate_probe: GateProbe::EMPTY,
             para_gate_probe: ParaGateProbe::EMPTY,
             shell_probe: ShellProbe::EMPTY,
+            shell_reads: ShellReadPositions::EMPTY,
             last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
             painter: PageWriter::Untagged,
             page_changes: Vec::new(),
@@ -1431,6 +1539,7 @@ impl Screen {
             gate_probe: GateProbe::EMPTY,
             para_gate_probe: ParaGateProbe::EMPTY,
             shell_probe: ShellProbe::EMPTY,
+            shell_reads: ShellReadPositions::EMPTY,
             // An adopted page arrives with no history: the Screen did not paint
             // these bytes, so it must not claim it knows who did.
             last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
@@ -1453,6 +1562,7 @@ impl Screen {
     pub fn begin_frame(&mut self) {
         self.painter = PageWriter::Untagged;
         self.page_changes.clear();
+        self.shell_reads = ShellReadPositions::EMPTY;
     }
 
     /// 【P167a】Start recording **this frame's** page changes
@@ -1705,18 +1815,34 @@ impl Screen {
         self.shell_probe.armed = true;
     }
 
+    /// Stop folding readings. The fold costs a page digest per reading, so a sweep that
+    /// samples one frame in several disarms between the ones it compares rather than
+    /// paying for every frame in between; the stream it already recorded stays put
+    /// until [`Screen::reset_shell_probe`] or the next frame clears it.
+    pub fn disarm_shell_probe(&mut self) {
+        self.shell_probe.armed = false;
+    }
+
     /// Zero the counters and the fold, staying armed — the per-ride reset.
     pub fn reset_shell_probe(&mut self) {
         self.shell_probe.calls = 0;
         self.shell_probe.opened = 0;
         self.shell_probe.off_page = 0;
         self.shell_probe.fold = 0;
+        self.shell_probe.position_fold = 0;
     }
 
     /// What has been folded so far. See [`ShellProbe`].
     #[must_use]
     pub fn shell_probe(&self) -> ShellProbe {
         self.shell_probe
+    }
+
+    /// This frame's reading positions ([`ShellReadPositions`]) — empty until
+    /// [`Screen::arm_shell_probe`], and cleared every frame by [`Screen::begin_frame`].
+    #[must_use]
+    pub fn shell_read_positions(&self) -> ShellReadPositions {
+        self.shell_reads
     }
 
     /// `$5F70 and ($76),Y`, answered **and recorded**: the same question
@@ -1736,6 +1862,12 @@ impl Screen {
             }
             self.shell_probe.fold =
                 shell_probe_fold(self.shell_probe.fold, addr, opened, self.page_digest());
+            self.shell_probe.position_fold = shell_probe_position_fold(
+                self.shell_probe.position_fold,
+                addr,
+                self.page_changes.len() as u32,
+            );
+            self.shell_reads.push(self.page_changes.len() as u32);
         }
         opened
     }
@@ -3580,6 +3712,84 @@ mod tests {
             reset.armed && reset.calls == 0 && reset.opened == 0 && reset.fold == 0,
             "the per-ride reset zeroes the stream and stays armed"
         );
+    }
+
+    /// 【P170a】The probe's **position** recorder, pinned without a machine: a reading
+    /// carries how many page changes this frame had already taken, so two readings of
+    /// the same byte on the same page are still separated by a paint between them.
+    ///
+    /// The reading fold alone cannot make that claim: XOR draws commute, so a page can
+    /// be repainted in another order and land byte-identical, and a digest taken on
+    /// either copy agrees. Position is what a once-per-frame feed loses.
+    #[test]
+    fn the_shell_probe_records_how_many_page_changes_preceded_each_reading() {
+        let mut watched = Screen::new();
+        let (row, x) = (12u8, 77u16);
+        let addr = Screen::pixel_addr(row, x);
+        let mask = x_pixel_mask(x);
+        watched.arm_shell_probe();
+        watched.arm_page_change_log();
+        // Nothing has been painted yet: the first reading sits at position zero.
+        assert!(!watched.shell_probe_pixel(row, x));
+        let first = watched.shell_probe();
+        assert_eq!(
+            first.position_fold,
+            shell_probe_position_fold(0, addr, 0),
+            "a reading before any page change counts none"
+        );
+        watched.xor_draw(addr, &[mask]);
+        assert_eq!(
+            watched.page_changes().len(),
+            1,
+            "the paint is one page change"
+        );
+        assert!(watched.shell_probe_pixel(row, x));
+        let second = watched.shell_probe();
+        assert_eq!(
+            second.position_fold,
+            shell_probe_position_fold(first.position_fold, addr, 1),
+            "the second reading must count the paint that came between them"
+        );
+        assert_ne!(
+            second.position_fold, first.position_fold,
+            "a paint between two readings cannot leave the position stream where it was"
+        );
+        // A frame boundary restarts the count: the position is **in the frame**, not a
+        // running total over a ride.
+        watched.begin_frame();
+        assert!(watched.page_changes().is_empty(), "the window opened fresh");
+        assert!(watched.shell_probe_pixel(row, x));
+        let after_boundary = watched.shell_probe();
+        assert_eq!(
+            after_boundary.position_fold,
+            shell_probe_position_fold(second.position_fold, addr, 0),
+            "the next frame's first reading counts from zero again"
+        );
+        // The same positions, read back as a window rather than as a fold.
+        let mut windowed = Screen::new();
+        windowed.arm_shell_probe();
+        windowed.arm_page_change_log();
+        assert!(!windowed.shell_probe_pixel(row, x));
+        windowed.xor_draw(addr, &[mask]);
+        assert!(windowed.shell_probe_pixel(row, x));
+        let first_frame = windowed.shell_read_positions();
+        assert_eq!(
+            first_frame.positions(),
+            &[0, 1],
+            "the window holds this frame's readings in order, each counted against the              frame's own writes"
+        );
+        assert_eq!(first_frame.overflow(), 0);
+        windowed.begin_frame();
+        assert!(windowed.shell_probe_pixel(row, x));
+        assert_eq!(
+            windowed.shell_read_positions().positions(),
+            &[0],
+            "the boundary restarts the window: a position is a place **in the frame**"
+        );
+        // And unarmed it stays silent, like every other recorder here.
+        let mut plain = Screen::new();
+        assert!(!plain.shell_probe_pixel(row, x));
+        assert_eq!(plain.shell_probe(), ShellProbe::EMPTY);
     }
 
     /// The recorder's claim, pinned without a machine: **each reading is folded

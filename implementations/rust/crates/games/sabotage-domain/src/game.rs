@@ -566,6 +566,26 @@ impl Game {
         self.page.arm_shell_probe();
     }
 
+    /// Stop folding the shell probe's readings; see [`Screen::disarm_shell_probe`].
+    pub fn disarm_shell_probe(&mut self) {
+        self.page.disarm_shell_probe();
+    }
+
+    /// Zero the shell probe's stream while leaving it armed, so a witness can read one
+    /// frame's fold at a time. Unlike [`Screen::page_changes`], the probe stream is not
+    /// cleared by [`Screen::begin_frame`] — a ride that asks once per ride wants the
+    /// running total, a ride that asks per frame resets here.
+    pub fn reset_shell_probe(&mut self) {
+        self.page.reset_shell_probe();
+    }
+
+    /// This frame's `$5F70` reading positions, as the page saw them
+    /// ([`Screen::shell_read_positions`]).
+    #[must_use]
+    pub fn shell_read_positions(&self) -> crate::ShellReadPositions {
+        self.page.shell_read_positions()
+    }
+
     /// Ask the page to record the bomb drawer's merge passes
     /// ([`Screen::bomb_draw_log`]) for the frames that follow. Recording writes
     /// no page byte and no state field, so a session stays byte-identical with
