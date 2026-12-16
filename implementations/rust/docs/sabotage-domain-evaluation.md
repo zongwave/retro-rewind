@@ -2529,3 +2529,32 @@ clippy 两 crate 内仍只剩既有一条。
 手柄（paddle）仍是读数；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）。
 闸门：`sabotage-domain` **436 passed**（＋1＝本批新证人）、`sabotage-semantic --lib` **560 passed / 38 ignored**（129.1 s）、
 `cargo check --all-targets` 两条目标干净、`fmt --check` 净、clippy 两 crate 内仍只剩既有一条。
+
+
+**——P181a 落地（`49bbda6`：帧门只剩一只手——`Game::tick(paddle_count, paddle_buttons)` 成唯一入口，板级字节门与手形门并成一扇）**：**本批证明了什么**
+
+- 域侧**只剩一扇**进帧体的门：`Game::tick(paddle_count, paddle_buttons)`。键盘半一律 `self.keyboard.reading()`（会话自己的
+  `KeyLatch`），要影响它只能 `Game::press_key`；旧字节门 `Game::tick(GunInput)` 降为私有 `tick_on`，【P175a】的手形门
+  `Game::tick_from_hand` 同名合并消失。★从此**没有任何调用点能命名一帧的 `$C000` 读数**——这是「消除直接字节、改语义
+  抽象」这条验收标准在输入侧的落点。
+- **拆门未改行为**：`sabotage-domain` **436 passed**，与【P180b】基线逐项同数（含【P180a】那条零机器证人）。
+  `player_policy::tick_with_policy` 也换成「策略先算出想要的手柄半，再走同一扇门」，返回的仍是该帧实际跑过的记录。
+- **语义侧 70 处 harness 调用换形**（21 个测试文件）：无键盘半的 28 处直接给 `tick(0, [false, false])`；带读数的 35 处走
+  新助手 `domain_tick_frame_tests::tick_on_record`——★**位 7 之上**的读数翻成「在自己会话的闩上按一次键」，**位 7 之下**
+  不按（那是 `$404B`／`$4173` 花掉选通之后板子答的裸码，帧体不消费）。⇒ `sabotage-semantic --lib`
+  **560 passed / 38 ignored**，与基线逐项同数：页面／声音／闩三类对账在「按过的键」这一激励下看到的是同一个世界。
+- ★**两个方向的变异自检都红**（跑完即回滚，不入册）：① 助手**永不 press** ⇒ `flight_probe_tests` 3 红
+  （『the fire strobe must wake a shell』／弹道不存在／击杀帧对不上）；② 助手**裸码也 press** ⇒ `domain_device_ride_tests` 2 红
+  （含 `one_key_press_strobes_exactly_one_frame`）＋`flight_probe_tests` 1 红。⇒ 「位 7 决定是否 press」两侧都有证人钉住，
+  不是把同一扇门换个写法而不受检。
+- 顺手两处：`Game::tick` 的返回值不再 `#[must_use]`（41 处 harness 只要帧跑起来，记录是给证人看的摘录）；
+  `domain_survival_bot_tests` 三处手写 `0xA0` 换成新助手 `board_answer(SHELL_KEY)`（「这枚键被按着时板子在 `$C000` 上答的字节」）。
+
+**本批不证明**：**字段本体还在**——`GunInput::keyboard` 仍被 `turret_input_step`、`RestartInput::keyboard`、
+`restart_from_press(frame:)` 读，`SemanticMachine::device_readings` 那根「一帧两个计数」的形状 assert 也未拆；★harness 仍自带
+一个板子闩模型（何时 press 由它决定）——本批只证两个闩在现有证人覆盖的帧上同答，**不证** harness 的按键时机本身正确；
+「位 7 之下无消费者」仍是【P180a】的局部结论（重启帧体）＋本批「裸码也 press 会红」的反证，**没有逐帧穷举**；
+手柄（paddle）半仍是读数（计数属 `read_paddle` 调用粒度，【P137a】）；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）。
+闸门：`sabotage-domain` **436 passed**、`sabotage-semantic --lib` **560 passed / 38 ignored**（129.9 s）、
+`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`fmt --check` 净、
+clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那一条。
