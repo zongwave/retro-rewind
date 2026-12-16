@@ -30,7 +30,8 @@
 //!
 //! `semantic_routines` — the fused routine layer, which reproduces each ROM routine's bus
 //! accesses instruction for instruction — carried **986** bare sites before 【P165a】, read
-//! **674** after it, and reads **602** after 【P187a】 named twelve more state bytes
+//! **674** after it, and reads **602** after 【P187a】 named twelve more state bytes, and **569** after
+//! 【P205a】 gave the six live fields of the flier record names
 //! (score word, fire counter, bomber mode/drop counter, paddle select pair, desired gun
 //! angle, sabotage side, the two coordinate tables, the helicopter counter): the 28 addresses its routines write inline most often are spelled once
 //! in [`crate::ram_map`], which removed **312** sites. `lib.rs` went from **9** to **zero**
@@ -237,7 +238,10 @@ fn production_files() -> Vec<std::path::PathBuf> {
 const EXCLUDED: [&str; 1] = ["generated"];
 
 /// The per-file ceiling on bare sites, pinned at the number the last batch left behind
-/// (【P165a】 set it at 986→674; 【P187a】 named twelve more state bytes and set 602).
+/// (【P165a】 set it at 986→674; 【P187a】 named twelve more state bytes and set 602;
+/// 【P205a】 named the six remaining flier-record fields — every `$4348/$434A..$434E`
+/// access in the fused layer now reads a name that says which byte of the record it is —
+/// and set 569).
 /// Lowering a number is the intended edit; raising one needs a sentence about why an
 /// address could not be named in [`crate::ram_map`].
 const BUDGET: [(&str, usize); 6] = [
@@ -246,7 +250,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 602),
+    ("semantic_routines", 569),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to

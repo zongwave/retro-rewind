@@ -4,6 +4,14 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P200a（已推 `13768ef`）：**★【P199c】牙扫最后一个无板子证人的落账点合上——E1 破片削降落伞 `$5527` 买到例程级放置证人：整帧只花 slot 步对＋burst 对四个站点、`$5BC1` 一笔没有（削伞免费），burst 块与撞击槽的步同帧内位次；牙两颗全咬红（`sabotage-domain` 469 同数／`sabotage-semantic` 572→573，202.4 s）**
+
+- 证了什么：**规则早就在域里（【P199c】），本批买的是放置证人**。`$5491 TestShrpHitPara` 的碰撞支 `$5504`：`$5506 CPY #$04` 问命中的是不是 para_img 前四行（伞盖区）——是则**削伞支**：`$550C` 给 `para_status` 写 $FF（伞被削掉、人变自由落体、记录活着），`$5511 LDA #$01` 直接 `JMP $5527`，**跳过 `$5BB8` 不涨分**；对照机身支 `$5514`：清记录＋`JSR $5BB8` 加 2 分再落 `$5527`。`$5527` 装 5 个参数（para 的 old_y/x 与偏置 1）→ `$553B JSR $510E` 装 type-1 爆片 → `$554D` 给撞击破片重载 `$76` 窗。★与炸弹 `$6A90` 不同，**破片的碰撞判定不在画页遍里**：`$5460` 是不写页的探针、`$5491`/`$5552` 读 `$76` 窗与目标图像——所以这一站的 burst 与它那一槽的步对之间，页上一笔都不动，这正是下面共享 `page_before` 的机理。
+- ★**证人** `a_stripped_chute_burst_is_dated_inside_the_slot_pass_that_stripped_it`（`domain_shrapnel_page_frame_tests.rs`）：拿 P77g 已证的机身行配方夹具——同一枚破片、同一枚门字节——把 para 上移五行（old_y $3b→$40，dy=0），`$54E7` 那支走到 Y=0 就撞进伞支。机器侧 `Ridden::census_routine`（顺手给 `Ridden` 加了 `peek_ram`，终态问这一台机器而不是第二次 untaped 跑）。三条主张：① **整窗四站**——`$52EE` 帧的 RNG 存储全落在步对 `$5324/$532C`（14 槽）＋burst 对 `$5169/$5171`（4 枚×2 笔），`$5BC1` **0 笔**＝"削伞免费"写进写轴的机器半边；② **burst 块在撞击槽自己那一遍之内**——与 slot 0 的两笔步存储共享同一个帧内 HIRES 位次，且整块在 slot 1 的步之前；③ 会话到达窗口与总线存储逐笔比（writer／存入字节／位次）＋**gross page store stream 逐笔全等**（顺带把后来各槽把新破片画上页的时刻一起钉住）。
+- 牙两颗（跑完已回滚）：①删 ChutePop 分支的 `feed.note_rng_steps(steps)` ⇒ 红（14 vs 22＝8 笔 burst 失踪）；②把这笔日期推迟到该槽画腿之后（**终态一字不变、只错序**）⇒ 红（机器 140 vs 会话 150，差 10＝slot 0 画腿合并的字节数）——证人不是只数数，对"画腿前／画腿后"敏感。
+- 没证什么：★仍是**例程级不是骑法级**——开火骑法 5,128 帧没有一枚碎片削过降落伞，长跑里仍不出现这种帧；★`$54BA` 的有伞/无伞两支（`$0A`/`$FC` 两组阈值）由 `rules.rs` 域单测钉着，本批真帧只走有伞一支；★**残差一分未减**（零规则改动，新增只有证人与一个访问器；无 `Game::tick()` 长程逐帧差分），整体完成度不变（仍 ≈70%）。
+- 闸门：`sabotage-domain --lib` **469 同数**（4.85 s）／`sabotage-semantic --lib` **572→573 passed / 37 ignored**（202.4 s，旧证人零转红）／`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 净／`cargo fmt` 净／clippy 两 crate 内只剩既有 `domain_standalone_replay_tests.rs:426`。
+
 ## P199e（已推 `ca0379b`）：**★绘制那一遍改成按字节跑——击杀的整条尾巴（爆片 RNG／声音对／记分那 42 笔页面写）落回它在 `$6A90` 字节循环内的位置，并补上例程级放置证人；【P199c】如实登记的 B 站（`bomb_shot_tail`）无板子证人就此合上（`sabotage-domain` 469 同数／`sabotage-semantic` 571→572，196.3 s）**
 
 - 证了什么：**`$6A90` 是按字节跑的，而域此前不是**。机器里 `$6AA5 sta ($7D),Y` 落一笔页存储，`$6AA7 cmp`／`$6AAA beq` 只问**这一笔**，`$6AAC jsr $6AC9` 就地扫描——于是一次击杀的整条尾巴（`$6B1D` 的爆片 RNG、声音对、`jmp $5BB8` 之后记分那 **42** 笔页面写）全部落在同一个字节循环之内、`$6AAF iny` 之前。域此前用 `Screen::bomb_pass_contacts` 先把八字节精灵整个合完再回头扫描，于是把 burst 放在 **8** 笔页面写之后；把同一条 `$69D6` 帧在关掉融合层的机器上跑一遍，store census 说击杀之前只取过 **1** 笔。

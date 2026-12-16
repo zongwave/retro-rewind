@@ -14,8 +14,9 @@ use crate::cpu_ext::{edge, fetch_const, read_const};
 use crate::generated;
 use crate::ram_map::{
     BOMBER_MODE, BOMB_DROP_COUNTER, BOMB_STATUS, BUTTON_FIRE_COUNTER, CURRENT_GUN_ANGLE,
-    DELAY_COUNTER, DESIRED_GUN_ANGLE, FLIER_BASE, FLIER_OLD_X_COLUMN, FLIER_OLD_Y,
-    FLIER_ROWS_TABLE, FLIER_STATUS, GROUND_BASE, GUN_DESTROY_TIMER, HELI_COUNT, HIGH_BYTE_MASK,
+    DELAY_COUNTER, DESIRED_GUN_ANGLE, FLIER_BASE, FLIER_OLD_X_COLUMN, FLIER_OLD_X_PIXEL,
+    FLIER_OLD_Y, FLIER_ROWS_TABLE, FLIER_STATUS, FLIER_X_COLUMN, FLIER_X_PIXEL, FLIER_X_VELOCITY,
+    FLIER_Y, FLIER_Y_VELOCITY, GROUND_BASE, GUN_DESTROY_TIMER, HELI_COUNT, HIGH_BYTE_MASK,
     HIRES_ROW_HIGH_TABLE, HIRES_ROW_LOW_TABLE, LOW_BYTE_MASK, PADDLE_NUM, PADDLE_SEL_FLAG,
     PARA_BASE, PARA_EXTRA_DROP, PARA_OLD_STATUS, PARA_X, RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE,
     SCORE_HI, SCORE_LO, SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN, SHRAPNEL_X_VELOCITY,
@@ -2494,7 +2495,7 @@ fn try_drop_bomb<B: Bus>(c: &mut Cpu, bus: &mut B) {
             let mut to_next = false;
             loop {
                 if lane == 0 {
-                    lda_abs_y(c, bus, 0x434D);
+                    lda_abs_y(c, bus, FLIER_X_VELOCITY);
                     let fly_left = c.n;
                     let _ = branch_rel(c, bus, 0x30, 0x0F, fly_left, 0xB9);
                     if fly_left {
@@ -2623,9 +2624,9 @@ fn try_drop_bomb<B: Bus>(c: &mut Cpu, bus: &mut B) {
 
             // $69B6: commit the bomb record from the flier slot.
             ldx_zp(c, bus, 0x76);
-            lda_abs_y(c, bus, 0x434D);
+            lda_abs_y(c, bus, FLIER_X_VELOCITY);
             sta_abs_x(c, bus, BOMB_STATUS);
-            lda_abs_y(c, bus, 0x4348);
+            lda_abs_y(c, bus, FLIER_OLD_X_PIXEL);
             sta_abs_x(c, bus, 0x6B53);
             lda_abs_y(c, bus, FLIER_OLD_Y);
             clc(c, bus, 0x69);
@@ -2746,7 +2747,7 @@ fn try_create_flier<B: Bus>(c: &mut Cpu, bus: &mut B) {
                 ldy_zp(c, bus, 0x77);
                 lda_abs_y(c, bus, FLIER_ROWS_TABLE);
                 sec(c, bus, 0xFD);
-                sbc_abs_x(c, bus, 0x434A);
+                sbc_abs_x(c, bus, FLIER_Y);
                 cmp_imm(c, bus, 0x0B);
                 let mut same_row = !c.c;
                 let _ = branch_rel(c, bus, 0x90, 0x04, same_row, 0xC9);
@@ -2785,22 +2786,22 @@ fn try_create_flier<B: Bus>(c: &mut Cpu, bus: &mut B) {
             ldx_zp(c, bus, 0x78);
             ldy_zp(c, bus, 0x77);
             lda_abs_y(c, bus, FLIER_ROWS_TABLE);
-            sta_abs_x(c, bus, 0x434A);
+            sta_abs_x(c, bus, FLIER_Y);
             ldy_zp(c, bus, 0x76);
             let right = c.z;
             let _ = branch_rel(c, bus, 0xF0, 0x0F, right, 0xA9);
             if !right {
                 lda_imm(c, bus, 0x26);
-                sta_abs_x(c, bus, 0x434B);
+                sta_abs_x(c, bus, FLIER_X_COLUMN);
                 lda_imm(c, bus, 0xFD);
-                sta_abs_x(c, bus, 0x434D);
+                sta_abs_x(c, bus, FLIER_X_VELOCITY);
                 lda_imm(c, bus, 0x04);
                 jmp_abs(c, bus, 0x624C);
             } else {
                 lda_imm(c, bus, 0xFE);
-                sta_abs_x(c, bus, 0x434B);
+                sta_abs_x(c, bus, FLIER_X_COLUMN);
                 lda_imm(c, bus, 0x03);
-                sta_abs_x(c, bus, 0x434D);
+                sta_abs_x(c, bus, FLIER_X_VELOCITY);
                 lda_imm(c, bus, 0x02);
             }
             ldy_abs(c, bus, BOMBER_MODE);
@@ -2812,8 +2813,8 @@ fn try_create_flier<B: Bus>(c: &mut Cpu, bus: &mut B) {
             }
             sta_abs_x(c, bus, FLIER_STATUS);
             lda_imm(c, bus, 0x00);
-            sta_abs_x(c, bus, 0x434E);
-            sta_abs_x(c, bus, 0x434C);
+            sta_abs_x(c, bus, FLIER_Y_VELOCITY);
+            sta_abs_x(c, bus, FLIER_X_PIXEL);
             do_rts(c, bus, 0x60, 0xE6);
             return;
         }
@@ -3269,7 +3270,7 @@ fn update_fliers<B: Bus>(c: &mut Cpu, bus: &mut B) {
         lda_abs_y(c, bus, 0x6420);
         sta_zp(c, bus, 0x7C);
 
-        ldy_abs_x(c, bus, 0x4348);
+        ldy_abs_x(c, bus, FLIER_OLD_X_PIXEL);
         lda_abs_y(c, bus, 0x6418);
         clc(c, bus, 0x65);
         adc_zp(c, bus, 0x76);
@@ -3280,9 +3281,9 @@ fn update_fliers<B: Bus>(c: &mut Cpu, bus: &mut B) {
             inc_zp(c, bus, 0x77);
         }
 
-        ldy_abs_x(c, bus, 0x434C);
+        ldy_abs_x(c, bus, FLIER_X_PIXEL);
         tya(c, bus, 0x9D);
-        sta_abs_x(c, bus, 0x4348);
+        sta_abs_x(c, bus, FLIER_OLD_X_PIXEL);
         lda_abs_y(c, bus, 0x6418);
         clc(c, bus, 0x65);
         adc_zp(c, bus, 0x7B);
@@ -3295,12 +3296,12 @@ fn update_fliers<B: Bus>(c: &mut Cpu, bus: &mut B) {
 
         lda_abs_x(c, bus, FLIER_OLD_Y);
         sta_zp(c, bus, 0x7E);
-        lda_abs_x(c, bus, 0x434A);
+        lda_abs_x(c, bus, FLIER_Y);
         sta_abs_x(c, bus, FLIER_OLD_Y);
         sta_zp(c, bus, 0x7F);
         lda_abs_x(c, bus, FLIER_OLD_X_COLUMN);
         sta_zp(c, bus, 0x80);
-        lda_abs_x(c, bus, 0x434B);
+        lda_abs_x(c, bus, FLIER_X_COLUMN);
         sta_abs_x(c, bus, FLIER_OLD_X_COLUMN);
         sta_zp(c, bus, 0x81);
 
@@ -3310,32 +3311,32 @@ fn update_fliers<B: Bus>(c: &mut Cpu, bus: &mut B) {
 
         ldx_zp(c, bus, 0x7D);
         clc(c, bus, 0xBD);
-        lda_abs_x(c, bus, 0x434D);
+        lda_abs_x(c, bus, FLIER_X_VELOCITY);
         let leftward = c.n;
         let _ = branch_rel(c, bus, 0x30, 0x0F, leftward, 0x7D);
         if !leftward {
-            adc_abs_x(c, bus, 0x434C);
+            adc_abs_x(c, bus, FLIER_X_PIXEL);
             cmp_imm(c, bus, 0x07);
             let no_wrap = !c.c;
             let _ = branch_rel(c, bus, 0x90, 0x13, no_wrap, 0xFE);
             if !no_wrap {
-                inc_abs_x(c, bus, 0x434B);
+                inc_abs_x(c, bus, FLIER_X_COLUMN);
                 sbc_imm(c, bus, 0x07);
                 jmp_abs(c, bus, 0x6326);
             }
         } else {
-            adc_abs_x(c, bus, 0x434C);
+            adc_abs_x(c, bus, FLIER_X_PIXEL);
             let no_wrap = !c.n;
             let _ = branch_rel(c, bus, 0x10, 0x06, no_wrap, 0xDE);
             if !no_wrap {
-                dec_abs_x(c, bus, 0x434B);
+                dec_abs_x(c, bus, FLIER_X_COLUMN);
                 clc(c, bus, 0x69);
                 adc_imm(c, bus, 0x07);
             }
         }
 
-        sta_abs_x(c, bus, 0x434C);
-        lda_abs_x(c, bus, 0x434B);
+        sta_abs_x(c, bus, FLIER_X_PIXEL);
+        lda_abs_x(c, bus, FLIER_X_COLUMN);
         cmp_imm(c, bus, 0x2B);
         let below_right = !c.c;
         let _ = branch_rel(c, bus, 0x90, 0x09, below_right, 0xC9);
@@ -3349,10 +3350,10 @@ fn update_fliers<B: Bus>(c: &mut Cpu, bus: &mut B) {
             }
         }
 
-        lda_abs_x(c, bus, 0x434A);
+        lda_abs_x(c, bus, FLIER_Y);
         clc(c, bus, 0x7D);
-        adc_abs_x(c, bus, 0x434E);
-        sta_abs_x(c, bus, 0x434A);
+        adc_abs_x(c, bus, FLIER_Y_VELOCITY);
+        sta_abs_x(c, bus, FLIER_Y);
         txa(c, bus, 0x18);
         clc(c, bus, 0x69);
         adc_imm(c, bus, 0x0A);
@@ -5112,7 +5113,7 @@ fn test_shrp_hit_flier<B: Bus>(c: &mut Cpu, bus: &mut B) {
         sta_zp(c, bus, 0x89);
         lda_abs_y(c, bus, 0x6420);
         sta_zp(c, bus, 0x8A);
-        ldy_abs_x(c, bus, 0x4348);
+        ldy_abs_x(c, bus, FLIER_OLD_X_PIXEL);
         lda_abs_y(c, bus, 0x6418);
         clc(c, bus, 0x65);
         adc_zp(c, bus, 0x89);
@@ -5185,11 +5186,11 @@ fn test_shrp_hit_flier<B: Bus>(c: &mut Cpu, bus: &mut B) {
         pha(c, bus, 0xBD);
         lda_abs_x(c, bus, FLIER_OLD_X_COLUMN);
         pha(c, bus, 0xBD);
-        lda_abs_x(c, bus, 0x4348);
+        lda_abs_x(c, bus, FLIER_OLD_X_PIXEL);
         pha(c, bus, 0xBD);
         lda_abs_x(c, bus, FLIER_OLD_Y);
         pha(c, bus, 0xBD);
-        lda_abs_x(c, bus, 0x434D);
+        lda_abs_x(c, bus, FLIER_X_VELOCITY);
         pha(c, bus, 0xA9);
         lda_imm(c, bus, 0x00);
         pha(c, bus, 0x20);
@@ -7122,7 +7123,7 @@ fn test_flier_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
         sty_zp(c, bus, 0x74);
         adc_zp(c, bus, 0x74);
         sta_abs(c, bus, 0x6927);
-        ldy_abs_x(c, bus, 0x4348);
+        ldy_abs_x(c, bus, FLIER_OLD_X_PIXEL);
         lda_abs_y(c, bus, 0x6418);
         ldy_abs_x(c, bus, FLIER_BASE);
         clc(c, bus, 0x79);
@@ -7156,13 +7157,13 @@ fn test_flier_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
     pha(c, bus, 0xBD);
     lda_abs_x(c, bus, FLIER_OLD_X_COLUMN);
     pha(c, bus, 0xBD);
-    lda_abs_x(c, bus, 0x4348);
+    lda_abs_x(c, bus, FLIER_OLD_X_PIXEL);
     pha(c, bus, 0xBD);
     lda_abs_x(c, bus, FLIER_OLD_Y);
     pha(c, bus, 0xBD);
-    lda_abs_x(c, bus, 0x434D);
+    lda_abs_x(c, bus, FLIER_X_VELOCITY);
     pha(c, bus, 0xBD);
-    lda_abs_x(c, bus, 0x434E);
+    lda_abs_x(c, bus, FLIER_Y_VELOCITY);
     pha(c, bus, 0x20);
     if !jsr_to(c, bus, 0x0E, 0x51, 0x6912) {
         return;

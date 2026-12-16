@@ -73,6 +73,26 @@ pub(crate) const FLIER_OLD_X_COLUMN: u16 = FLIER_BASE + 2;
 /// `$4349`: a flier record's live `status`, four bytes past the mirror pair the erase
 /// pass reads.
 pub(crate) const FLIER_STATUS: u16 = FLIER_BASE + 4;
+/// `$4348`: a flier record's `old_x_pixel` — the pixel phase its last draw painted. Both draw
+/// and erase read it as the shape index, and a dropped bomb takes it as its own x pixel at
+/// `$69B6`. Same offset [`crate::domain_export::flier`] projects as `old_x_pixel`.
+pub(crate) const FLIER_OLD_X_PIXEL: u16 = FLIER_BASE + 3;
+/// `$434A`: a flier record's live `y` — the row this frame's draw paints, and the row the
+/// update pass keeps as [`FLIER_OLD_Y`] for next frame's erase.
+pub(crate) const FLIER_Y: u16 = FLIER_BASE + 5;
+/// `$434B`: a flier record's live `x_column` — the 7-pixel column it lives in; the update pass
+/// retires the record once this byte leaves the `[$2B, $FD]` band.
+pub(crate) const FLIER_X_COLUMN: u16 = FLIER_BASE + 6;
+/// `$434C`: a flier record's live `x_pixel` — the offset inside [`FLIER_X_COLUMN`], wrapped
+/// mod 7 by the update pass and mirrored into [`FLIER_OLD_X_PIXEL`] each frame.
+pub(crate) const FLIER_X_PIXEL: u16 = FLIER_BASE + 7;
+/// `$434D`: a flier record's signed `x_velocity` — its sign is what the update pass and the
+/// drop-lane choice read as "leftward", and it is the byte a new bomb takes as its status at
+/// `$69B6`.
+pub(crate) const FLIER_X_VELOCITY: u16 = FLIER_BASE + 8;
+/// `$434E`: a flier record's `y_velocity`, which the update pass adds into [`FLIER_Y`] at the
+/// tail of the record's turn.
+pub(crate) const FLIER_Y_VELOCITY: u16 = FLIER_BASE + 9;
 
 /// `$436D`: the first paratrooper record's `status`. Records are
 /// [`crate::domain_export::PARA_STRIDE`] bytes apart.
