@@ -1006,3 +1006,17 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **遗留（维持 §16r/16s）**：低位生物贴脸钳位 golden 帧 e2e 执行——配方已就绪且本次预飞全绿，仍须**用户明确启动指令后另开会话**执行；未建模 ZP 字段维持 §15u 记录。
 - **写域**：仅 ./HANDOFF-Swashbuckler.md（本段）；引擎/证据/README 零改动。
 - **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
+
+## 16v. 新会话独立复核：D-move 310 + P27/P28 + README 双翼全绿，写域 142 件==origin/main，无待办（2026-12-16 本会话）✅
+- **接入（新起不 resume）**：接 §16u 后新起。任务书=D-move 帧 310/8192 失配判定独立复核（§15o）+ 用户明令"readme 首页 swashbuckler 拼图右帧换成 左右两侧都有敌人进攻"（已落地，本会话复核确认）。纯只读复核：**零引擎/零测试/零证据改动**，只追加本 HANDOFF 段。
+- **自证**：pwd=/home/ft/wzong/workspace/retro-rewind；`git log --oneline -5 -- implementations/js/games/swashbuckler_js/` 本地 HEAD=680a1c1（P24 既存落后，禁 pull/rebase/reset/stash/merge），P25-P29 已在远端历史（origin/main 最新 swash 提交=aa61963 §16u）；写域限 swashbuckler_js 子树 + HANDOFF-Swashbuckler.md（README 拼图属用户明令本任务）；提交唯一路径=sab_commit.sh。
+- **写域核对（FULL-SYNC）**：swashbuckler_js 子树 + README.md + docs/games/swashbuckler.png + HANDOFF-Swashbuckler.md 共 **142 件磁盘 blob==origin/main（0 失配、0 缺失）**（python 逐件 git hash-object 对拍 total=142 ok=142）；docs/games/swashbuckler.png 磁盘 sha256=`8cc6a215c2345ba42cf9aef8807a97c97aeec909690f115272db16ee4129d50b`（568×192，git blob=620ca086f…，右帧=双翼 f2262 帧）；home_shot.js 注释 FRAME=2262（用户指令）/ const FRAME=2263 在位。
+- **§15o 分叉复核（p25_recount.js 本会话复跑 exit 0）**：RAW diff=**310**（310 实像素/0 空洞）→ 按非线性 HGR 映射 `(y&7)*0x400+((y>>3)&7)*0x80+(y>>6)*0x28+col` 重清实体列后**背景差异=0/8192**（旧 bg_chk.js 线性掩列实际未清任何字节，310=原始全量差）→ 310 全在 y64-127 实体带 c17-23(玩家 134)+c32-37(右敌 176)、方向 idle 侧有值/D 侧 0x00 计 310 反向 0、c9-15 左人形差异=0 ⇒ **310=进实战首帧 f0 空带 vs f1 已画精灵的帧位伪影（抓帧帧号伪影，跨 run 采集差解释成立），非渲染 bug、非左人形**（与 §16u/§16s 及 §15q 起全链判定逐字一致）。
+- **P27（p27_compare.js 本会话复跑 exit 0）**：D-move renderHires **0/8192**（df1==f1、df3==f3、df4..df10==f5..f11、稳定帧 df11..13==f11 全 OK）+ idle **28/28**（$09C8/$09C9 残值 0xD2/0x01 对齐，恒异字段无）；golden sha 全命中（f0=70a14c2e/f1=e6f65360/f3=b42f7ba1/f5=f11=a85f6d67）。
+- **P28（p28_cmp_right3.js 本会话复跑 exit 0）**：[FIXED] **0/8192** firstIdx=-1；[OLD-BUG &0x1F] 104/8192 firstIdx=839（修复必需性复证）；[unclamped] 89/8192。
+- **README 双翼（用户任务复核：右帧=左右两侧敌人进攻）**：`scan_wing.js` 复跑 **704 候选 exit 0**——f=2262 score=0 首选（ed20 rr28 ll12 **dR8=dL8 sym=0 全对称**、rp0x11 lp0x19 pp0x08、双活无低位、无特效/无死亡定格，备选 f=2265/2807/3043…）；`ascii2262.js` 文本预览确认右帧实为**玩家居中+左敌 0x19 逼近+右敌 0x11 起手同带夹击**（非旧"仅单翼防守"画面）⇒ **readme 首页拼图右帧=双翼夹击已在 origin/main 就位（png 8cc6a215，磁盘==origin/main），无需再改**。
+- **回归门（当前磁盘==origin/main 引擎，本会话实跑全绿）**：`_smoke.js` PASS **hash=a779d9c3**（==历史基线）｜`_flowsim.js` PASS（15 组）｜`_fx.js` PASS（命中火花/刺姿/残影/换回合）｜`_tone.js` PASS（bursts=[5,2]）｜`_bot.js` PASS（bot 27 跑 0 掉命/score==kills）。
+- **/tmp**：本会话无自建留存 scratch；未触碰他人运行物（/tmp/swash/、/tmp/sabwt.*、/tmp/golden_*、apple2-golden 共享进程等）。
+- **遗留（维持 §16s/16u）**：低位生物贴脸钳位 golden 帧 e2e 执行——捕获设施+就绪配方已在 p29_facehug_1216/README.md（含 §16r 笔误结算 + §16u 预飞），**需用户明确启动指令后另开会话**再做；未建模 ZP 字段维持 §15u 记录。
+- **写域**：仅 ./HANDOFF-Swashbuckler.md（本段）；引擎/证据/README 零改动。
+- **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
