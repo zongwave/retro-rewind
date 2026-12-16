@@ -2558,3 +2558,32 @@ clippy 两 crate 内仍只剩既有一条。
 闸门：`sabotage-domain` **436 passed**、`sabotage-semantic --lib` **560 passed / 38 ignored**（129.9 s）、
 `cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`fmt --check` 净、
 clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那一条。
+
+
+**——P182a 落地（`f94c7b9`：骑法两侧各自答题——策略按键时两边都按，域自己的闩与板子的 `$C000` 逐帧对）**：**本批证明了什么**
+
+- ★**旗舰骑法不再喂域任何一个字节**：`bot_ride_frame` 里策略决定一枚键 ⇒ `m.key_down(key)`（板子）＋
+  `latch.issue(key)`（harness 自己的预测与帧钟）＋`game.press_key(key)`（**域**）；随后
+  `game.tick(reading.paddle_count, reading.paddle_buttons)` 的键盘半只由**域自己的闩**答。同一条处理用在
+  三条板子骑法与两条无机器骑法（共 5 处驱动）。
+- ★**新增一条更细的比对轴**：`ran.keyboard == m.key_latch_byte()`——**域的闩 vs 板子的 `$C000`，逐帧**
+  （【P178a】/【P179a】只在边界比）。既有的 `device_readings == latch.input()` 保留，钉住**模型 vs 板子**；
+  从此三方各答各的，手写模型退出激励通路。
+- ★★**这条轴当场抓出一条真分歧**（改动中途实测红）：帧 1149／帧 1778 域答 `0x20`、板子持 `0x59`。
+  机理＝重启那一下 harness 只按了板子并告诉**自己的模型**（【P121a】`settle_after_harness_key`），
+  **从没告诉域** ⇒ 跨过重启两块闩存的已不是同一个状态；帧体几十批没发现，是因为位 7 之下的字节什么都不要
+  （【P180a】/【P181a】口径）——**状态早就分手、行为一直没分手**，手形门一接上才逼成行为差异。
+- ★修法＝同一枚 `'Y'` 也在域上按（`game.press_key(b'Y')`）＋重启搬到手形门 `restart_from_press_by_hand`。
+  变异自检：只去掉那一按 ⇒ `the_survival_bot_rides_through_a_restart` 红在
+  『the domain did not restart with the board：`StillWaiting` vs `Restarted`』⇒ 域的闩确为唯一来源。
+- ★开局构造器 `domain_opening`／`domain_opening_seeded` 也搬到手形门 ⇒ 会话的闩从第一帧起歇在裸 `0x59`，
+  与板子/模型一致。★**全套 598 条证人一位没动**（560 passed／38 ignored）⇒「帧体不吃位 7 之下的字节」
+  从【P180a】的局部结论升级为**跨全套的观察**（覆盖每一条页面／声音／文本／离屏对账）。
+
+**本批不证明**：字节门仍留在**别的调用者**手里——`restart_after_death`／`opening_after_keyloop`／`tick_on_record`
+合计 54 处（`domain_paddle_band_tests` 占 29），测试里 38 处 `keyboard:` 直接写十六进制 ⇒ `GunInput::keyboard`
+字段本体仍删不掉；新轴只覆盖三条板子骑法的**帧边界**，帧内哪一刻花的选通仍未证；无机器骑法里那个模型仍在
+（现为脚本＋帧钟），其「何时按」无证人；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）。
+闸门：`sabotage-domain` **436 passed**、`sabotage-semantic --lib` **560 passed / 38 ignored**（129.5 s）、
+`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`fmt --check` 净、
+clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那一条。
