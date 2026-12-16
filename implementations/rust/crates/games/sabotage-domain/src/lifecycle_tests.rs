@@ -37,7 +37,7 @@
 //! long-run verdict against the machine is still open.
 
 use crate::game::{Game, OpeningInput};
-use crate::input::{read_paddle_value, GunInput};
+use crate::input::{read_paddle_value, GunInput, KeyLatch, KEY_CODE_BITS};
 use crate::restart::{
     restart_late_entry, LateEntryInput, RestartInput, RestartOutcome, RESTART_LATE_ENTRY_X,
 };
@@ -191,6 +191,139 @@ fn the_opening_frame_needs_no_cpu_registers() {
         "the tail reads paddle 0 then paddle 1 and leaves the SECOND reading in A, so an \
          uneven count pair must arm the drop budget with paddle 1’s reading; anything \
          else here means the latch was read from the resting byte or from the first reading"
+    );
+}
+
+/// ★【P176a】The last door that asked for a **reading** now also opens on a **press**.
+///
+/// [`Game::restart_after_death`] takes the `$C000` byte the key loop saw;
+/// [`Game::restart_from_press`] takes nothing of the kind and reads that byte out of the
+/// session's own [`KeyLatch`]. Four readings say the two doors are one door:
+///
+/// 1. **the press answers with the byte**: `press_key(0x59)` makes the latch answer
+///    `0xD9`, which is exactly what the rides in this module have always typed by hand
+///    ([`STEER_KEY`]) — so the press replaces the constant instead of joining it.
+/// 2. **one and the same life opens**: snapshot field for field, and all 8,192 page
+///    bytes — the fresh page is authored by the restart pass (P77h lineage), so a
+///    byte read at the wrong moment shows up here as a page difference, not as prose.
+/// 3. **the press is spent exactly once**: what the latch keeps afterwards is the
+///    seven-bit code with the strobe down, which is the same shape a board's `$C000`
+///    answers with after the loop's `STX $C010`. The byte-opened session has no code to
+///    keep, and that is the one difference between the two sessions — the latch is
+///    session state, deliberately **not** in [`DomainSnapshot`] (【P175a】).
+/// 4. **a declined press is spent too**: `$4049/$404B` run before the `$CE`/`$D9`
+///    compares, so a strobed key the loop does not accept leaves `StillWaiting`, an
+///    untouched page, and a latch whose strobe is gone — and a later press still opens
+///    the next pass, which is what keeps "spent" from meaning "stuck".
+#[test]
+fn the_press_and_the_byte_open_the_same_life() {
+    /// The seven-bit code the steer key keeps after its strobe has been spent.
+    const STEER_CODE: u8 = STEER_KEY & KEY_CODE_BITS;
+
+    // Door A: a hand. Nothing on this side names a $C000 byte.
+    let mut pressed = Game::attract(SAVED_HIGH);
+    pressed.press_key(STEER_CODE);
+    assert_eq!(
+        pressed.keyboard_reading(),
+        STEER_KEY,
+        "a hand's press has to answer with the byte the rides type by hand, or this
+         witness compares two different keys"
+    );
+    // Door B: the byte, exactly as every board-free ride here has always handed it.
+    let mut handed = Game::attract(SAVED_HIGH);
+    assert_eq!(
+        handed.keyboard_reading(),
+        0,
+        "a session nobody has pressed answers at rest"
+    );
+
+    assert_eq!(
+        pressed.restart_from_press([0, 0], GunInput::default()),
+        RestartOutcome::Restarted,
+        "the press was refused by a pass the byte opens"
+    );
+    assert_eq!(
+        handed.restart_after_death(
+            RestartInput {
+                keyboard: STEER_KEY,
+                paddle_counts: [0, 0],
+            },
+            GunInput::default(),
+        ),
+        RestartOutcome::Restarted,
+        "the byte door is no longer opening either, so this witness asks nothing"
+    );
+    assert_eq!(
+        pressed.snapshot(),
+        handed.snapshot(),
+        "the press opened a different life than the byte did"
+    );
+    assert_eq!(
+        pressed.page().page(),
+        handed.page().page(),
+        "the press drew a different opening page than the byte did"
+    );
+
+    // The press bought exactly this one pass, and left its code behind.
+    let mut spent = KeyLatch::at_rest();
+    spent.press(STEER_CODE);
+    spent.clear_strobe();
+    assert_eq!(
+        pressed.keyboard(),
+        spent,
+        "the pass that accepted the key also spent it ($404B, and again at the restart
+         frame's $4173) — what survives is the code, not the strobe"
+    );
+    assert_eq!(pressed.keyboard_reading(), STEER_CODE);
+    assert_eq!(
+        handed.keyboard_reading(),
+        0,
+        "the byte door clears a latch that was never armed; it must not invent a code"
+    );
+
+    // A strobed key the loop declines: nothing opens, nothing draws, and the press is
+    // still gone — which is the machine's order, not a convenience.
+    let mut declined = Game::attract(SAVED_HIGH);
+    declined.press_key(0x20);
+    assert_eq!(
+        declined.restart_from_press([0, 0], GunInput::default()),
+        RestartOutcome::StillWaiting,
+        "space is not a steer key"
+    );
+    assert_eq!(
+        declined.page().page(),
+        Game::attract(SAVED_HIGH).page().page(),
+        "a pass that accepted no key drew something; the key loop spins without writing"
+    );
+    assert_eq!(
+        declined.keyboard_reading(),
+        0x20,
+        "$404B clears the strobe before the code is compared, so a declined key is spent
+         rather than left over for the next pass"
+    );
+
+    // And spent is not stuck: the next pass takes a fresh press.
+    let mut idle = Game::attract(SAVED_HIGH);
+    assert_eq!(
+        idle.restart_from_press([0, 0], GunInput::default()),
+        RestartOutcome::StillWaiting,
+        "a pass with no press is the loop spinning on nothing"
+    );
+    assert_eq!(
+        idle.keyboard(),
+        KeyLatch::at_rest(),
+        "a pass with no strobe clears nothing"
+    );
+    idle.press_key(STEER_CODE);
+    assert_eq!(
+        idle.restart_from_press([0, 0], GunInput::default()),
+        RestartOutcome::Restarted
+    );
+    assert_eq!(
+        idle.snapshot(),
+        handed.snapshot(),
+        "the press that arrived after an empty spin opened a different life than the
+         byte did; the empty pass must leave the session free to be opened"
     );
 }
 

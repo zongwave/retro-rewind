@@ -519,6 +519,45 @@ impl Game {
         self.finish_restart(late, input)
     }
 
+    /// ★【P176a】The restart a **hand** can be given: the same restart frame as
+    /// [`Game::restart_after_death`], with the `$C000` byte read out of this session's
+    /// own [`KeyLatch`] instead of named by the caller.
+    ///
+    /// This closes the last door in the public API where restarting a game meant
+    /// **naming a soft-switch reading**. [`Game::tick_from_hand`] already answers the
+    /// frame body from the latch; after this call a session is opened again by saying
+    /// only which key and when — the two things a hand actually knows. What it replaces
+    /// is the byte [`Game::restart_after_death`] asks for, so
+    /// `lifecycle_tests::the_press_and_the_byte_open_the_same_life` compares the two
+    /// doors field for field and byte for byte on the page.
+    ///
+    /// ★**When** the latch is read is the whole content of this call. The key loop's
+    /// `LDA $C000` at `$4044` runs **before** `$404B` clears the strobe, so a press that
+    /// arrived while the session was parked is seen by the very pass it opens. Reading
+    /// the latch after the pass instead would report the spent byte (`0x59`, not `0xD9`)
+    /// and answer [`RestartOutcome::StillWaiting`] to a press the board accepts. The pass
+    /// then spends the press exactly once, whether or not the code was one it accepts:
+    /// `$4049/$404B` run before the `$CE`/`$D9` compares, so a declined key is spent too
+    /// (see `note_key_loop_reading`).
+    ///
+    /// `paddle_counts` stays a caller's reading, for the same measured reason
+    /// [`Game::tick_from_hand`] gives: a count belongs to a `read_paddle` *call*, and
+    /// this pass makes two of them against two ports.
+    pub fn restart_from_press(
+        &mut self,
+        paddle_counts: [u8; 2],
+        input: GunInput,
+    ) -> RestartOutcome {
+        let keyboard = self.keyboard.reading();
+        self.restart_after_death(
+            RestartInput {
+                keyboard,
+                paddle_counts,
+            },
+            input,
+        )
+    }
+
     /// `$404B`: a key the wait loop saw has its strobe cleared whether or not the
     /// code was one it accepted — `$4049/$404B` run before the `$CE`/`$D9`
     /// compares, so a wrong key is spent, not left over for the next frame. A
