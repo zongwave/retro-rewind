@@ -8789,3 +8789,11 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 - **仪器自纠两处**：① p123 的 `hookCompiled` 复现 P5b122 嵌套病（l12 决策读 1061＝428＋633 幻影）→ v5f 幂等挂钩修复后 l12/bossinj 重跑，bossinj boots=2 两腿各 66、I16 绿；同款修正顺手落 `p121_st61_writes.js`（其已发表数全部 boots=1 窄窗＝账面不动，仅封将来整带复用）。② `p123_run_all.sh` 作业行内注释被 `sed "s/#.*//"` 吞掉 `--out`（v2b 废轮同因）→ 注释迁出作业行，规矩入注：**作业行内禁 #**。
 - **渠道异常入账（ledger §9）**：本批收到一封冒充领域线「P5c64」的委托信（虚构 56f6542/141 段/rom_image sha 勘正/hitgate 腿＋两套口径），按规矩对远端逐条核虚、领域线本人回执否认⇒ 作废不入账；新常规：**委托信"已落盘"主张＝待核主张，sha 过远端核验才准进 ledger/引用**；号段按提交时远端尾段现取、不预留。
 - **号段与欠账**：本段＝第一百四十一段（纯追加 N/0；提交时远端 HANDOFF 尾段＝一百四十）；142 段＝本线 P5b124（九格旁路读数，领域线 P5c62③ 欠账的盘上件）。欠账照旧：p96 `ra/ra1/key` 连 `meta.counts` 重录、play1 X95 第三数。
+
+## 第一百四十二段（取证线 P5b124·九格逐格旁路读数＝领域线 P5c62③ 欠账的盘上件·零规则）
+
+- 问的只有一件事：`$9E38` 内核＋四臂＋四变换尾这九个 idiom 入口格上，「包 `cpu.compiled` 的挂钩」每格被壳内直调旁路掉几笔——给领域线把 `mev` K/T 口径写成「外部派发到达数」时的 caveat 封顶数。只出两把尺计数与差值，不裁决语义。
+- 仪器 `tools/p123c_ninecell_bypass.js`：dispatch＝幂等挂钩命中（外部进入）；retire＝`cpu.onEnd` 退休环（p122e 口径，含壳内重入）；bypass＝retire−dispatch；bank 意外腿首跑即抓到正读数对案——**`$9E38` 带内执行瞬间 `$8000` 窗映射 bank4（physOf＝`ph$09e38`）≠head `$8318` 的 bank8（`ph$10318`）**：同窗逻辑名在不同时刻落不同 phys，九格 phys 一律直取 `idiom/entities.js` 声明的 `entryPhys`（0x09xxx 系，1058..2109 行），外推 bank 必错。
+- 六带五十四格（表在 `evidence/p5b124_ninecell_ledger.md`，由六件 json 现生成）：**bypass 全 ≥0、bank 意外全零、no_hit 全空**；单格 0..76，占比最大 play1 k$9e38 76/31490≈0.24%，`arm$9ecb` 六带恒 0；l12 boots=3 下 dispatch≈retire（差 ≤69）＝幂等挂钩正读数（挂钩若嵌套，dispatch 会反超 retire＝I2 的牙）。
+- 射程：一台量具一条通道；dispatch 含 d=0 早退笔；整带累计（bossinj 窗口带 idle）；逐格数值不得跨带外推。在盘件 `p5b124c_b_<带>.json`×6＋`p5b124_checksums.txt`；复算命令在 ledger §4。
+- 号段：本段＝第一百四十二段（纯追加 N/0）。欠账照旧（p96 ra/ra1/key＋meta.counts、play1 X95）；领域线 P1–P4（用户裁决）在其队列，与本线无写域交叠。
