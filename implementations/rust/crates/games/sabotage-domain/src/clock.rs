@@ -102,7 +102,7 @@
 
 use crate::input::{check_button_step, turret_input_step, ButtonWorld, GunInput, TurretInputWorld};
 use crate::rules::{gun_turn_step, promote_high_score, FLIER_BMP_WINDOW, FLIER_SUB_IMAGE};
-use crate::screen::{FlierPose, Screen};
+use crate::screen::{FlierPose, Screen, SoundSite};
 use crate::sound::{advance_sound, rotor_strobes, SoundGate, SoundTick};
 use crate::state::{DomainSnapshot, BOMB_SLOTS, FLIER_SLOTS};
 use crate::updates::{
@@ -518,6 +518,26 @@ pub fn update_game_with_screen(
 /// byte in a page the domain authored can be traced to the leg that wrote it
 /// (P116a). What `None` still costs a caller is exactly that: no probe, no contacts,
 /// no drawing — never a different rule.
+/// 【P174a】Place one of the frame's three speaker bursts on the page-write axis
+/// ([`Screen::note_sound_arrival`]).
+///
+/// ★No page means no burst recorded, and that is the honest answer rather than a zero:
+/// the position is a count of this frame's page changes, so a motion-only tick has no axis
+/// to stand on. The motion-only tick's divergence is registered where it already is (the
+/// absent [`PageFrame`]); inventing a position for a frame with no page would be the first
+/// number on this axis that was not measured.
+fn note_sound_burst(page_frame: &mut Option<&mut PageFrame<'_>>, site: SoundSite, strobes: u8) {
+    if let Some(pf) = page_frame.as_mut() {
+        pf.page.note_sound_arrival(site, strobes);
+    }
+}
+
+/// The [`SoundSite`] half of a `make_sounds` entry: the routine's own loop is
+/// `LDX #$09`/`DEX`/`BNE`, so the read count is nine or nothing, and the window stores it
+/// as a byte.
+fn call_strobes(call: SoundTick) -> u8 {
+    u8::try_from(call.spkr_reads()).expect("one make_sounds entry spends zero or nine reads")
+}
 fn frame_body(
     snapshot: &mut DomainSnapshot,
     mut page_frame: Option<&mut PageFrame<'_>>,
@@ -620,6 +640,9 @@ fn frame_body(
         idle_arm: snapshot.active_bomber_count,
     };
     let call_a = advance_sound(&mut snapshot.sound_pair, gate_a);
+    // 【P174a】the burst this entry will spend, placed on the frame's write axis before the
+    // shell segment runs — which is the machine's own order: `$4138` precedes `$413B`.
+    note_sound_burst(&mut page_frame, SoundSite::CallA, call_strobes(call_a));
     // `$413B`: the shell frame. Without a page the tick keeps its motion-only
     // slice — no probe, no pixel passes — which is the divergence `tick`
     // registers on its own entry. With one it runs the routine's whole `$5EAC`
@@ -800,6 +823,10 @@ fn frame_body(
     // The rotor delay below the flier loop reads the byte this just wrote,
     // so the frame's rotor strobes come from the scaled word (P114a).
     let rotor = rotor_strobes(snapshot.helicopter_count);
+    // 【P174a】the rotor busy-wait's burst, counted by the word the flier pass just wrote
+    // and placed where the flier pass left the page — the machine runs `$6360` at the tail
+    // of `$628A`'s loop, after all four slots have drawn.
+    note_sound_burst(&mut page_frame, SoundSite::Rotor, rotor);
     // `$427D`: check_button #2 — inside `do_updates`, right after
     // `update_fliers` (the machine's `make_sounds`/`update_shrapnel`
     // follow). A fire request runs the `$4258` JSR.
@@ -824,6 +851,9 @@ fn frame_body(
         idle_arm: snapshot.active_bomber_count,
     };
     let call_b = advance_sound(&mut snapshot.sound_pair, gate_b);
+    // 【P174a】and call B's, behind the flier pass — `$4280` sits after the `$628A`/`$6360`
+    // pair inside `do_updates`, so on this axis it cannot land before [`SoundSite::Rotor`].
+    note_sound_burst(&mut page_frame, SoundSite::CallB, call_strobes(call_b));
     // `$52EE` runs last in the machine's frame (inside `do_updates`, after
     // the `$412F` group), so it sees the fragments `update_paras` spawned
     // this frame — and the RNG they left behind — exactly like the machine.

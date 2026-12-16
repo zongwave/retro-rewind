@@ -673,6 +673,27 @@ impl Game {
         self.page.bomb_arrival_positions()
     }
 
+    /// Start recording **this frame's** speaker bursts ([`Game::sound_arrivals`]).
+    ///
+    /// ★Arm it together with [`Game::arm_page_change_log`]: a burst's position counts this
+    /// frame's page changes, so without that window every burst sits at zero. 【P174a】
+    pub fn arm_sound_arrivals(&mut self) {
+        self.page.arm_sound_arrivals();
+    }
+
+    /// Stop recording the bursts; see [`Screen::disarm_sound_arrivals`].
+    pub fn disarm_sound_arrivals(&mut self) {
+        self.page.disarm_sound_arrivals();
+    }
+
+    /// This frame's speaker bursts and where each landed in the frame's page-write stream
+    /// ([`crate::screen::SoundArrivals`]) — cleared by [`Screen::begin_frame`] inside every
+    /// tick, so one arm plus one [`Game::tick`] describes one frame. 【P174a】
+    #[must_use]
+    pub fn sound_arrivals(&self) -> crate::screen::SoundArrivals {
+        self.page.sound_arrivals()
+    }
+
     /// Take the world back. A witness that only reads between frames should use
     /// [`Game::snapshot`]/[`Game::page`] instead; this ends the session.
     #[must_use]

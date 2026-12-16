@@ -289,6 +289,15 @@ pub struct Screen {
     /// a position here, so a frame whose arrivals exceed the cap still says where all of
     /// them landed.
     bomb_arrivals: BombArrivalPositions,
+    /// 【P174a】This frame's speaker bursts, placed on the same in-frame axis as the four
+    /// read-side streams. Fifth window of the family, inert until
+    /// [`Screen::arm_sound_arrivals`], same exclusion from page equality, same per-frame
+    /// clear by [`Screen::begin_frame`].
+    sound_arrivals: SoundArrivals,
+    /// Whether [`Screen::note_sound_arrival`] records — its own switch, because the sound
+    /// call sites run on every frame and an ordinary tick should not pay for a window a
+    /// front end never reads.
+    sound_arrivals_armed: bool,
     /// 【P116a】Observability again: **who last wrote each page byte**, stamped by
     /// the two primitives that can change a byte ([`Screen::xor_draw`] for every
     /// `eor`/`sta` sprite leg, [`Screen::store_byte`] for the init passes' plain
@@ -1596,6 +1605,114 @@ pub type ParaReadPositions = ReadPositions;
 /// Where in the frame each bomb merge pass arrived (【P173a】).
 pub type BombArrivalPositions = ReadPositions;
 
+/// Which of the frame's speaker bursts a [`SoundArrival`] stands for.
+///
+/// Two routines in the whole game touch `$C030`: `make_sounds` (`$6C5C`), which the frame
+/// body enters **twice** — call A at `$4138`, ahead of the shell and bomb segments, and
+/// call B at `$4280`, inside `do_updates` — and the rotor busy-wait at the tail of the
+/// `$628A` flier pass (`$6360 BIT $C030`). 【P122a】's `domain_spkr_leg_tests` read that
+/// three-fold split and that order off the board's cycle stamps alone; this enum is the
+/// same fact written down once, so a per-frame window can say *which* burst it placed
+/// rather than leaving the reader to infer it from the position.
+///
+/// The two `make_sounds` entries are separate variants, not one variant counted twice,
+/// because they are not the same call: call A runs on the **previous** frame's
+/// `$6CD7`/`$42D5` gates and call B on this frame's (see `crate::clock`'s two gate
+/// comments), which is precisely the distinction a frame-total speaker count cannot see.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SoundSite {
+    /// `$4138 JSR $6C5C` — before this frame's shell segment, on last frame's gates.
+    CallA,
+    /// `$6360` inside `update_fliers` — one burst per frame, whose length is the rotor
+    /// delay byte ([`crate::sound::rotor_strobes`]).
+    Rotor,
+    /// `$4280 JSR $6C5C` — inside `do_updates`, after the flier pass, on this frame's gates.
+    CallB,
+}
+
+/// One speaker burst of one frame: who spent it, how many `$C030` reads it spent, and
+/// **how many page changes the frame had already taken when it arrived**.
+///
+/// The third field is the whole point of 【P174a】. The sound is a *pure observer* of the
+/// page — neither `make_sounds` nor the rotor loop stores a byte of it — so a burst's
+/// position is a statement about where the frame's real work had got to, and it is the
+/// first observer on this axis whose own byte count is not the thing being counted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SoundArrival {
+    /// Which of the frame's three bursts this is ([`SoundSite`]).
+    pub site: SoundSite,
+    /// [`Screen::page_changes`]`().len()` at the instant of the burst — the same place in
+    /// the frame the four read-side streams count, so the three bursts and the four
+    /// streams sit on **one** axis.
+    pub position: u32,
+    /// How many `$C030` reads the burst spent: `0` or
+    /// [`crate::sound::SoundTick::spkr_reads`] (nine) for a player call, and
+    /// [`crate::sound::rotor_strobes`] for the rotor.
+    pub strobes: u8,
+}
+
+impl SoundArrival {
+    /// Filler for the unused slots of a [`SoundArrivals`] window; only the first
+    /// [`SoundArrivals::arrivals`] entries are ever read.
+    const EMPTY: Self = Self {
+        site: SoundSite::CallA,
+        position: 0,
+        strobes: 0,
+    };
+}
+
+/// Three bursts per frame body is what the machine issues, and the key loop's own
+/// `make_sounds` at `$4280`-adjacent sites adds at most one more before a restart frame
+/// runs: eight is room with no real growth path behind it, so
+/// [`SoundArrivals::overflow`] is an invariant rather than a capacity to tune.
+pub const SOUND_ARRIVAL_CAPACITY: usize = 8;
+
+/// A fixed window over one frame's [`SoundArrival`]s, in the order the bursts ran.
+///
+/// The fifth window of the 【P170a】 family and the first whose subject **writes no page
+/// byte at all**: the four read-side streams place a page *reading*, this one places a
+/// side effect. That is the point — the frame's non-graphical consequences (sound today,
+/// score and RNG tomorrow) are the next thing that has to sit on the same axis, or the
+/// axis is only a picture of the drawing half of the frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SoundArrivals {
+    items: [SoundArrival; SOUND_ARRIVAL_CAPACITY],
+    len: usize,
+    overflow: u32,
+}
+
+impl SoundArrivals {
+    /// An empty window; `const` so [`Screen::new`] can stay a `const fn`.
+    pub const EMPTY: Self = Self {
+        items: [SoundArrival::EMPTY; SOUND_ARRIVAL_CAPACITY],
+        len: 0,
+        overflow: 0,
+    };
+
+    /// This frame's bursts, oldest first.
+    #[must_use]
+    pub fn arrivals(&self) -> &[SoundArrival] {
+        &self.items[..self.len]
+    }
+
+    /// Bursts past [`SOUND_ARRIVAL_CAPACITY`]: the frame kept sounding after the window
+    /// filled, so the stream below is truncated. Zero is the only reading a witness
+    /// should accept, exactly as in [`ReadPositions::overflow`].
+    #[must_use]
+    pub fn overflow(&self) -> u32 {
+        self.overflow
+    }
+
+    fn push(&mut self, arrival: SoundArrival) {
+        if self.len < SOUND_ARRIVAL_CAPACITY {
+            self.items[self.len] = arrival;
+            self.len += 1;
+        } else {
+            self.overflow += 1;
+        }
+    }
+}
+
 /// What one [`Screen`] was asked at the shell probe's `$5F70` gates, and what it
 /// answered.
 ///
@@ -1661,6 +1778,8 @@ impl Screen {
             gate_reads: GateReadPositions::EMPTY,
             para_reads: ParaReadPositions::EMPTY,
             bomb_arrivals: BombArrivalPositions::EMPTY,
+            sound_arrivals: SoundArrivals::EMPTY,
+            sound_arrivals_armed: false,
             last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
             painter: PageWriter::Untagged,
             page_changes: Vec::new(),
@@ -1686,6 +1805,8 @@ impl Screen {
             gate_reads: GateReadPositions::EMPTY,
             para_reads: ParaReadPositions::EMPTY,
             bomb_arrivals: BombArrivalPositions::EMPTY,
+            sound_arrivals: SoundArrivals::EMPTY,
+            sound_arrivals_armed: false,
             // An adopted page arrives with no history: the Screen did not paint
             // these bytes, so it must not claim it knows who did.
             last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
@@ -1712,6 +1833,7 @@ impl Screen {
         self.gate_reads = GateReadPositions::EMPTY;
         self.para_reads = ParaReadPositions::EMPTY;
         self.bomb_arrivals = BombArrivalPositions::EMPTY;
+        self.sound_arrivals = SoundArrivals::EMPTY;
     }
 
     /// 【P167a】Start recording **this frame's** page changes
@@ -1827,6 +1949,45 @@ impl Screen {
     #[must_use]
     pub fn bomb_arrival_positions(&self) -> BombArrivalPositions {
         self.bomb_arrivals
+    }
+
+    /// 【P174a】Start recording **this frame's** speaker bursts
+    /// ([`Screen::sound_arrivals`]).
+    ///
+    /// ★This window counts against [`Screen::page_changes`], so a witness that wants
+    /// meaningful positions has to arm **both**: unarmed page changes leave every position
+    /// at zero, which is the one reading that would make the three bursts look like they
+    /// all arrive at the top of the frame. `sabotage-semantic`'s rides arm both together.
+    pub fn arm_sound_arrivals(&mut self) {
+        self.sound_arrivals_armed = true;
+    }
+
+    /// Stop recording, keeping what this window already holds — the counterpart the other
+    /// observers have, so a ride can go back to the cheap path after a sampled frame.
+    pub fn disarm_sound_arrivals(&mut self) {
+        self.sound_arrivals_armed = false;
+    }
+
+    /// This frame's speaker bursts ([`SoundArrivals`]) — empty until
+    /// [`Screen::arm_sound_arrivals`], cleared every frame by [`Screen::begin_frame`].
+    #[must_use]
+    pub fn sound_arrivals(&self) -> SoundArrivals {
+        self.sound_arrivals
+    }
+
+    /// The recorder's one write, from the frame's own sound call sites in
+    /// [`crate::clock`] — the only place that knows which of the three bursts is running
+    /// and how many reads it spent. Not `pub`: a caller outside the frame model would be
+    /// placing a burst it has no business dating.
+    pub(crate) fn note_sound_arrival(&mut self, site: SoundSite, strobes: u8) {
+        if !self.sound_arrivals_armed {
+            return;
+        }
+        self.sound_arrivals.push(SoundArrival {
+            site,
+            position: self.page_changes.len() as u32,
+            strobes,
+        });
     }
 
     /// The recorder's one write, from the caller that knows which pass this is.
@@ -4863,5 +5024,129 @@ mod tests {
             2,
             "disarmed means no further arrival reaches the window"
         );
+    }
+
+    /// 【P174a】The frame's three speaker bursts, placed on the page-write axis without a
+    /// machine riding behind them.
+    ///
+    /// Sound is the first observer on this axis that **writes no page byte**, so two things
+    /// are worth pinning here rather than only on the board: the position is taken at the
+    /// instant of the burst (a recorder that stamped at the *end* of the frame could not
+    /// separate call A from call B at all — the three bursts would carry one number), and
+    /// ★the window counts against [`Screen::page_changes`], so arming it alone leaves every
+    /// burst at position zero. That coupling is documented on
+    /// [`Screen::arm_sound_arrivals`]; this is what keeps it from rotting into a silent lie.
+    #[test]
+    fn the_sound_arrivals_place_each_burst_on_the_frames_write_axis() {
+        // Unarmed, a burst is silence, not evidence.
+        let mut quiet = Screen::new();
+        quiet.note_sound_arrival(SoundSite::CallA, 9);
+        assert!(quiet.sound_arrivals().arrivals().is_empty());
+        assert_eq!(quiet.sound_arrivals().overflow(), 0);
+
+        let mut watched = Screen::new();
+        watched.arm_sound_arrivals();
+        watched.arm_page_change_log();
+        // call A lands ahead of any paint of this frame.
+        watched.note_sound_arrival(SoundSite::CallA, 9);
+        // The flier pass paints two bytes, and the rotor burst arrives behind them: this is
+        // the machine's order — `$6360` sits at the tail of the `$628A` loop.
+        let line = line_address_raw(60);
+        assert!(
+            !watched.xor_draw(line + 4, &[0x3c, 0x3c]),
+            "a dark page contacts nothing under the mask — and still takes the paint, which is \\
+             the only fact this axis counts"
+        );
+        assert_eq!(watched.page_changes().len(), 2, "two bytes, two changes");
+        watched.note_sound_arrival(SoundSite::Rotor, 0x1f);
+        // call B follows with its gates closed: zero reads, and still a stamped burst.
+        watched.note_sound_arrival(SoundSite::CallB, 0);
+        assert_eq!(
+            watched.sound_arrivals().arrivals(),
+            &[
+                SoundArrival {
+                    site: SoundSite::CallA,
+                    position: 0,
+                    strobes: 9,
+                },
+                SoundArrival {
+                    site: SoundSite::Rotor,
+                    position: 2,
+                    strobes: 0x1f,
+                },
+                SoundArrival {
+                    site: SoundSite::CallB,
+                    position: 2,
+                    strobes: 0,
+                },
+            ],
+            "three bursts, three owners, each at its own place in the frame's paint"
+        );
+
+        // A frame boundary restarts the axis, window included.
+        watched.begin_frame();
+        watched.note_sound_arrival(SoundSite::CallA, 0);
+        assert_eq!(
+            watched.sound_arrivals().arrivals(),
+            &[SoundArrival {
+                site: SoundSite::CallA,
+                position: 0,
+                strobes: 0,
+            }],
+            "a position is a place **in the frame**"
+        );
+
+        // ★The coupling: window armed without the page-change log ⇒ every burst reads zero.
+        let mut blind = Screen::new();
+        blind.arm_sound_arrivals();
+        blind.note_sound_arrival(SoundSite::CallA, 9);
+        blind.xor_draw(line + 8, &[0x3c, 0x3c]);
+        blind.note_sound_arrival(SoundSite::Rotor, 0x1f);
+        assert!(blind.page_changes().is_empty(), "and still unlogged");
+        assert_eq!(
+            blind.sound_arrivals().arrivals(),
+            &[
+                SoundArrival {
+                    site: SoundSite::CallA,
+                    position: 0,
+                    strobes: 9
+                },
+                SoundArrival {
+                    site: SoundSite::Rotor,
+                    position: 0,
+                    strobes: 0x1f
+                },
+            ],
+            "which is why a witness arms both or reads nothing"
+        );
+
+        // Past the capacity the window counts rather than drops silently.
+        blind.begin_frame();
+        let extra = SOUND_ARRIVAL_CAPACITY + 2;
+        for _ in 0..extra {
+            blind.note_sound_arrival(SoundSite::CallB, 9);
+        }
+        let window = blind.sound_arrivals();
+        assert_eq!(window.arrivals().len(), SOUND_ARRIVAL_CAPACITY);
+        assert_eq!(
+            window.overflow(),
+            2,
+            "the frame kept sounding past the window"
+        );
+
+        // Disarmed, no further burst reaches the window — the lever that keeps the one
+        // frame in 250 that a ride traces from costing the ride that does not trace it.
+        blind.disarm_sound_arrivals();
+        blind.note_sound_arrival(SoundSite::CallA, 9);
+        assert_eq!(
+            blind.sound_arrivals().arrivals().len(),
+            SOUND_ARRIVAL_CAPACITY
+        );
+
+        // And an observer that paints nothing is no part of page equality: two pages with
+        // the same bytes are the same page however they sounded.
+        let mut plain = Screen::new();
+        plain.note_sound_arrival(SoundSite::Rotor, 0x1f);
+        assert_eq!(plain, Screen::new(), "bursts are not page state");
     }
 }

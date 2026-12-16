@@ -9199,6 +9199,44 @@ struct P169FrameVerdict {
     /// see [`sabotage_domain::BOMB_DRAW_LOG_CAPACITY`], which a real bomb frame cannot
     /// reach, so the witness below pins the log's overflow at zero rather than trusting it.
     bomb_pass_flags_match: bool,
+    /// 【P174a】How many speaker bursts the board spent in this frame — runs of
+    /// `$C030` reads folded out of [`SPEAKER_CLICK_PC`]/[`ROTOR_CLICK_PC`] samples by
+    /// [`p174_machine_runs`]. A silent frame has none, which is why the witness that uses
+    /// this also requires a burst count.
+    sound_runs: usize,
+    /// Of those, how many arrived **after this frame's last page change** — normally none,
+    /// since both strobing instructions sit above a routine that paints (call A precedes
+    /// the shell segment, the rotor sits at the flier pass's tail, call B precedes the
+    /// shrapnel scan), so a burst at the tail of the frame says the model ran a sound
+    /// segment the board ran somewhere else.
+    sound_runs_after_the_last_write: usize,
+    /// Total `$C030` reads the board spent this frame.
+    sound_strobes: usize,
+    /// Bursts the domain's own frame stamped into its window — all three of them,
+    /// including the silent ones the board never reads the speaker for.
+    domain_sound_arrivals: usize,
+    /// Reads the domain's three bursts account for, summed.
+    domain_sound_strobes: u32,
+    /// 【P174a】The first burst whose **place** differs: `(which burst, the board's
+    /// position, the domain's)`, once both sides counted the same number of sounding
+    /// bursts.
+    first_sound_gap: Option<(usize, u32, u32)>,
+    /// 【P174a】Whether the two sides agree on the bursts' **shape**: same count, same
+    /// owner (`$6360` rotor versus a `make_sounds` entry, which the domain names and the
+    /// board shows by pc), and the same number of reads in each.
+    sound_shape_match: bool,
+    /// 【P174a】Bursts the domain's per-frame window had no room for
+    /// (`sabotage_domain::SOUND_ARRIVAL_CAPACITY`).
+    domain_sound_overflow: u32,
+    /// 【P174a】When this frame both sounded and asked the `$5460` gate: the pair
+    /// `(the last burst's position, the first live gate call's position)`.
+    ///
+    /// The cross-axis half of the claim. The two numbers come from **different** observers
+    /// on the same axis, so the ordering between them — every `make_sounds` entry and the
+    /// rotor delay sit above the shrapnel scan in `do_updates` (`$4138`, `$6360`, `$4280`
+    /// against `$52EE`) — is a fact about the frame's order that neither side's own stream
+    /// can state. `None` when either side asked nothing.
+    sounds_gate_pair: Option<(u32, u32)>,
 }
 
 impl P169FrameVerdict {
@@ -9286,6 +9324,26 @@ impl P169FrameVerdict {
         self.bomb_arrivals - self.bomb_arrivals_after_the_last_write
     }
 
+    /// 【P174a】True when both sides counted the same bursts, owned by the same routines,
+    /// spending the same number of speaker reads, and placed each one between the same two
+    /// page changes of the frame.
+    ///
+    /// Trivial for a silent frame — which the frame body can be on all three legs at once
+    /// (`$6CD7` clear, `$42D5` clear, `$6429` zero) — so the witness that uses it also
+    /// requires a burst count and a count of bursts taken **inside** the frame's writes.
+    fn sounds_in_place(&self) -> bool {
+        self.sound_shape_match
+            && self.first_sound_gap.is_none()
+            && self.sound_strobes == self.domain_sound_strobes as usize
+    }
+
+    /// How many of this frame's bursts landed while the page was still being painted —
+    /// the whole claim of 【P174a】, since a burst after the last write is a fact a
+    /// once-per-frame feed could never get wrong and therefore proves nothing.
+    fn sounds_inside_the_writes(&self) -> usize {
+        self.sound_runs - self.sound_runs_after_the_last_write
+    }
+
     /// The probe's table row.
     fn describe(&self) -> String {
         let tail = match &self.first_divergence {
@@ -9335,6 +9393,15 @@ impl P169FrameVerdict {
             if self.bombs_in_place() { "同" } else { "异" },
         ) + &self.first_bomb_gap.map_or(String::new(), |(i, b, d)| {
             format!("  弹首异@{i}: 板上 {b} / 域 {d}")
+        }) + &format!(
+            "  声 {}/{}段  读 {:>3}  画中有声 {:>2}  声位 {}",
+            self.domain_sound_strobes,
+            self.sound_runs,
+            self.sound_strobes,
+            self.sounds_inside_the_writes(),
+            if self.sounds_in_place() { "同" } else { "异" },
+        ) + &self.first_sound_gap.map_or(String::new(), |(i, b, d)| {
+            format!("  声首异@{i}: 板上 {b} / 域 {d}")
         })
     }
 }
@@ -9402,6 +9469,25 @@ const BOMB_MERGE_ENTRY_PC: u16 = crate::domain_leg_arrival_tests::MERGE_ENTRY;
 /// pass (`$6A01 inc $7F`). Read at the entry, where nothing of this pass has run yet.
 const BOMB_PASS_ARM_ZP: usize = 0x007f;
 
+/// `$6CBE LDA $C030` — the one instruction inside `make_sounds`' `$6CBA` step loop that
+/// touches the speaker: `LDA $79 / BEQ $6CC1 / LDA $C030`, so a silent voice byte reads
+/// **nothing** and a live one reads nine (`$6CB8 LDX #$09` with `DEX`/`BNE` tested after
+/// the decrement). Both of the frame's `make_sounds` entries (`$4138` and `$4280`) run
+/// this same instruction, which is why the two calls are told apart by the order their
+/// runs appear in, not by the pc.
+///
+/// The read itself stores no page byte — `LDA` on a soft switch — so every strobe of a
+/// burst carries the **same** position on the write axis, and a burst is one run.
+const SPEAKER_CLICK_PC: u16 = 0x6CBE;
+/// `$6360 BIT $C030` — the rotor delay's busy-wait at the tail of the `$628A` flier pass:
+/// `LDA #$23 / SEC / SBC $6429 / TAY` then `BIT $C030; NOP; DEY; BNE`, so it strobes
+/// `$23 - $6429` times in a row and reaches the instruction **not at all** when the word
+/// is zero (`$6357 BEQ $6367`). This is the only strobing instruction in the game outside
+/// `make_sounds`, and the only one whose burst lands *between* page writes rather than in
+/// a routine that touches no byte of the page — which is what makes it the interesting
+/// case for 【P174a】's axis.
+const ROTOR_CLICK_PC: u16 = 0x6360;
+
 /// The board's fold of 【P170a】's read-position stream, in the order the readings were
 /// taken: each entry is `(page changes this frame had already taken, page address)`.
 fn p169_machine_read_fold(reads: &[(u32, u16)]) -> u32 {
@@ -9455,6 +9541,49 @@ fn p172_machine_para_fold(reads: &[(u32, u16)]) -> u32 {
         fold = sabotage_domain::para_probe_position_fold(fold, addr, writes_before_read);
     }
     fold
+}
+
+/// 【P174a】One speaker burst the traced frame spent: who spent it and where it landed on
+/// the frame's page-write axis.
+///
+/// ★Why a run rather than one entry per read: both strobing instructions sit inside a
+/// busy-wait (`$6CBA`'s nine steps, `$6360`'s `$23 - $6429` steps) and neither stores a
+/// byte of the page, so all the reads of one burst carry the same position. Keeping the
+/// nine reads as nine entries would compare a **loop count** the domain does not model as a
+/// list; keeping the burst as one entry compares the two things that are modelled — which
+/// routine, and where in the frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct P174MachineRun {
+    /// `true` = the `$6360` rotor delay, `false` = a `make_sounds` entry at `$6CBE`.
+    rotor: bool,
+    /// Page changes this frame had already taken when the burst arrived.
+    position: u32,
+    /// How many `$C030` reads the burst spent.
+    strobes: u32,
+}
+
+/// Group 【P174a】's `(position, pc)` strobe samples into bursts: consecutive samples that
+/// share both their position and their instruction.
+///
+/// Consecutive is the right word, not "same": two bursts of the same instruction at the
+/// same position would mean the frame entered the routine twice with no page paint in
+/// between, which the `do_updates`/`$4138` separation rules out — and if it ever happened
+/// the grouping below would merge them and the run **count** comparison would report it,
+/// rather than quietly agreeing.
+fn p174_machine_runs(samples: &[(u32, u16)]) -> Vec<P174MachineRun> {
+    let mut runs: Vec<P174MachineRun> = Vec::new();
+    for &(position, pc) in samples {
+        let rotor = pc == ROTOR_CLICK_PC;
+        match runs.last_mut() {
+            Some(last) if last.rotor == rotor && last.position == position => last.strobes += 1,
+            _ => runs.push(P174MachineRun {
+                rotor,
+                position,
+                strobes: 1,
+            }),
+        }
+    }
+    runs
 }
 
 fn p169_ride_tracing_frames(
@@ -9549,6 +9678,10 @@ fn p169_ride_tracing_frames_from(
         // 【P173a】This frame's bomb merge passes as `(page changes taken before the pass
         // arrived, whether the caller armed it)`, in the order the board ran them.
         let mut bomb_passes: Vec<(u32, bool)> = Vec::new();
+        // 【P174a】This frame's `$C030` reads as `(page changes taken before the read, the
+        // pc that read it)`, in the order the board took them — folded into bursts by
+        // [`p174_machine_runs`].
+        let mut strobe_reads: Vec<(u32, u16)> = Vec::new();
         let pc = if trace {
             previous.copy_from_slice(&m.ram()[page_window.clone()]);
             let mut steps = 0u64;
@@ -9610,6 +9743,13 @@ fn p169_ride_tracing_frames_from(
                     // above has counted exactly what the frame did **before** this pass, and
                     // `$7F` still says which of the record's two passes the caller armed.
                     bomb_passes.push((machine.len() as u32, m.ram()[BOMB_PASS_ARM_ZP] != 0));
+                }
+                if SPEAKER_CLICK_PC == step_pc || ROTOR_CLICK_PC == step_pc {
+                    // The read is over and touched no page byte — a soft switch is not RAM —
+                    // so the write stream above still holds exactly the paint that came
+                    // before this burst, which is the position the domain stamps at its own
+                    // sound call sites.
+                    strobe_reads.push((machine.len() as u32, step_pc));
                 }
                 if step_pc == SHELL_PROBE_AND_PC {
                     // The reading is over: `Y` and `$76:$77` still hold what the `AND`
@@ -9677,6 +9817,11 @@ fn p169_ride_tracing_frames_from(
                 // capped arrival log it shares with 【P78b】, so that is cleared by hand.
                 game.arm_bomb_draw_log();
                 game.clear_bomb_draw_log();
+                // 【P174a】and the speaker joins the same axis: the window is cleared by
+                // `Screen::begin_frame` inside the tick like the other four, so this needs
+                // no reset of its own. ★Both windows again — a burst's position counts this
+                // frame's page changes, which is what `arm_page_change_log` above feeds.
+                game.arm_sound_arrivals();
             }
             game.tick(input);
         }
@@ -9750,6 +9895,49 @@ fn p169_ride_tracing_frames_from(
             // so the flag comparison is total — and the witness asserts the overflow at 0
             // instead of assuming it.
             let bomb_log = game.bomb_draw_log();
+            // 【P174a】The speaker's place on the same axis. The domain stamps all three of
+            // the frame's bursts — call A, the rotor delay, call B — including the ones its
+            // own gates leave silent, while the board only produces a burst when it actually
+            // reads `$C030`. So the shape comparison runs over the **sounding** subset, and
+            // the totals compare all three: `sound_strobes == domain_sound_strobes` is the
+            // statement that the silent ones really are silent on both sides.
+            let sound_window = game.sound_arrivals();
+            let board_runs = p174_machine_runs(&strobe_reads);
+            let domain_runs: Vec<sabotage_domain::SoundArrival> = sound_window
+                .arrivals()
+                .iter()
+                .copied()
+                .filter(|arrival| arrival.strobes > 0)
+                .collect();
+            let sound_shape_match = board_runs.len() == domain_runs.len()
+                && board_runs.iter().zip(&domain_runs).all(|(board, domain)| {
+                    board.rotor == (domain.site == sabotage_domain::SoundSite::Rotor)
+                        && board.strobes == u32::from(domain.strobes)
+                });
+            let sounds_gate_pair = if board_runs.is_empty() || gate_live_positions.is_empty() {
+                None
+            } else {
+                let last_run = board_runs
+                    .iter()
+                    .map(|run| run.position)
+                    .max()
+                    .unwrap_or_default();
+                let first_gate = *gate_live_positions
+                    .iter()
+                    .min()
+                    .unwrap_or_else(|| unreachable!("a non-empty live-gate list has a minimum"));
+                Some((last_run, first_gate))
+            };
+            let first_sound_gap = if board_runs.len() == domain_runs.len() {
+                board_runs
+                    .iter()
+                    .zip(&domain_runs)
+                    .enumerate()
+                    .find(|(_, (board, domain))| board.position != domain.position)
+                    .map(|(index, (board, domain))| (index, board.position, domain.position))
+            } else {
+                None
+            };
             let bomb_pass_flags_match = bomb_log.overflow() == 0
                 && bomb_log.arrivals().len() == bomb_passes.len()
                 && bomb_log
@@ -9806,6 +9994,22 @@ fn p169_ride_tracing_frames_from(
                 first_bomb_gap,
                 domain_bomb_overflow: bomb_window.overflow(),
                 bomb_pass_flags_match,
+                sound_runs: board_runs.len(),
+                sound_runs_after_the_last_write: board_runs
+                    .iter()
+                    .filter(|run| run.position == writes)
+                    .count(),
+                sound_strobes: strobe_reads.len(),
+                domain_sound_arrivals: sound_window.arrivals().len(),
+                domain_sound_strobes: sound_window
+                    .arrivals()
+                    .iter()
+                    .map(|arrival| u32::from(arrival.strobes))
+                    .sum(),
+                first_sound_gap,
+                sound_shape_match,
+                domain_sound_overflow: sound_window.overflow(),
+                sounds_gate_pair,
                 frame,
                 machine: hit.machine,
                 domain: hit.domain,
@@ -9822,6 +10026,8 @@ fn p169_ride_tracing_frames_from(
             game.disarm_gate_probe();
             game.disarm_para_gate_probe();
             game.disarm_bomb_draw_log();
+            game.disarm_bomb_draw_log();
+            game.disarm_sound_arrivals();
         }
         let census = board.shells.iter().filter(|s| s.active != 0).count();
         view = TriggerView {
@@ -10310,5 +10516,198 @@ fn p169_probe_every_frame_sweep_of_one_life() {
     println!("最忙的一帧：{busiest}");
     for v in bad.iter().take(12) {
         println!("  不全序：{}", v.describe());
+    }
+}
+
+/// 【P174a】**扬声器的一串响落在帧内哪一格，两侧同格**——把那条位置流从"读页的观察
+/// 者"扩到**不写页面一个字节**的副作用上。
+///
+/// 前四条轴（【P170a】弹壳读、【P171a】破片闸、【P172a】伞兵读、【P173a】炸弹遍到达）
+/// 观察的都是"页面读"。这条轴观察的是**发声**：全游戏只有两条指令碰 `$C030` —
+/// `make_sounds` 里 `$6CBA` 步循环的 `$6CBE LDA $C030`（帧体走两遍：`$4138` 的 call A、
+/// `do_updates` 里 `$4280` 的 call B），和 `$628A` 飞艇遍末尾的转子忙等 `$6360 BIT $C030`。
+/// 它们一个页面字节都不写，所以"这一串响在第几格"完全由**帧里别人画到哪**决定 ⇒
+/// 它是帧内顺序最干净的证人：域里把发声放错一段，位置立刻错，没有任何"两边都读同一页"
+/// 的余地可藏。【P122a】已在它自己那条骑行上以**周期步长**认过这三条支（谁读的、几笔、
+/// 11 周期 stride），但它的观察点不数页面改动，所以说不出"响在画的哪一段之间"。
+///
+/// 实测（seed 0 那条 5,282 帧的命／【P154a】V4／【P164a】，每 250 帧追一帧）：
+/// 追踪 21 帧／**20 帧有声**／**51 串**／**695 笔** `$C030` 读／**11 帧三段齐全**
+/// （call A＋转子＋call B 同帧）／**11 帧**同时有发声与活的破片闸调用，其中
+/// **0 帧**有响落在首次闸调用之后（`$4138`/`$6360`/`$4280` 全在 `$52EE` 之前）。
+///
+/// ★**51 串里 42 串落在本帧最后一笔页面改动之前**——那一串响的位置由"帧里已经画了多少"
+/// 决定，逐帧喂一次页面的模型对这部分**永远**答错。剩下 **9 串落在帧尾（位置＝本帧最后一格）
+/// 是机器行为而不是模型缺陷**：那几帧在 `$4280` 之后不再画任何页面字节（弹壳已落、无破片、
+/// `$4154` 的 gun timer 不触发 `redraw_gun`），所以"响在最后"两侧同格 ⇒ 域不把它记成差异，
+/// 只记成同一个位置上的一笔。⇒ 本批把"画中有声"当**下限**证（42 那一半才是硬的那一半），
+/// 把"每串同格"当**全量**证。域侧每帧恰到三笔到达（含门闸关着、一笔都不响的那几笔），
+/// 与板上"只数到响的那些串"互补：`sound_strobes == domain_sound_strobes`
+/// 就是"哑的那几笔两侧都哑"。
+///
+/// ★三次变异自检（跑完即回滚，不入册）：① 板上位置整体 +1（＝"先把本步算进格数再记
+/// 时刻"）⇒ f250 立刻报 `声首异@0: 板上 1 / 域 0`；② 把 `$6360` 从采样 pc 里去掉
+/// ⇒ 串数由 51 掉到 39，防空转下限立刻红；③ ★把**域的**转子到达改到 call B 之后再记
+/// （＝把帧内一条支挪位，两侧仍各有三笔、总读数为同一数）⇒ f250 立刻红——这条最要紧，
+/// 它说明这条轴真的在检"域把发声放在帧里哪一段"，而不是只在数总数。
+#[test]
+fn the_speaker_bursts_land_between_the_same_page_writes() {
+    /// One frame in this many gets the unfused trace and the speaker timeline. Sound is
+    /// not a rare segment the way 【P173a】's bombs were: 20 of the 21 frames this stride
+    /// reaches carry a burst, so no window has to be aimed at it.
+    const TRACE_EVERY: u32 = 250;
+    /// 【P154a】V4 / 【P164a】seed 0: the same life 【P169a】swept.
+    const DEATH_FRAME: u32 = 5_282;
+    /// Bursts across the sampled frames — 【P174a】's measurement. Zero would mean the
+    /// sampling had stopped reaching the sound segments at all.
+    const BURST_FLOOR: usize = 51;
+    /// `$C030` reads behind those bursts: nine per sounding `make_sounds` entry plus the
+    /// rotor's `$23 - $6429`, which is what makes this axis a **count** and not a flag.
+    const STROBE_FLOOR: usize = 695;
+    /// Frames whose three legs all sounded — the sample has to contain at least one frame
+    /// where call A, the rotor and call B are separated on this axis, or the ordering
+    /// claim below would ride on a single burst.
+    const THREE_LEGS_FRAME_FLOOR: usize = 11;
+    /// ★Of the 51 bursts, how many 【P174a】 measured **inside** the frame's paint — placed
+    /// before its frame's last page change. The other nine sit at the frame's last position
+    /// because those frames store no page byte after `$4280` at all, which the domain
+    /// reproduces as the same position rather than as a difference: this is a floor, and the
+    /// whole claim is the per-frame position equality below.
+    const STROBE_INSIDE_FLOOR: usize = 40;
+    /// The frame body's three bursts, stamped every frame whether they sound or not.
+    const DOMAIN_BURSTS_PER_FRAME: usize = 3;
+    let (death, verdicts) = p169_ride_tracing_frames(
+        0,
+        TRACE_EVERY,
+        20_000,
+        p156_bombs_first_hand,
+        p156_dense_trigger,
+    );
+    assert_eq!(
+        death, DEATH_FRAME,
+        "the speaker sweep must ride the same life"
+    );
+    let bursts: usize = verdicts.iter().map(|v| v.sound_runs).sum();
+    let strobes: usize = verdicts.iter().map(|v| v.sound_strobes).sum();
+    let frames_with_sound = verdicts.iter().filter(|v| v.sound_runs > 0).count();
+    let three_legs = verdicts.iter().filter(|v| v.sound_runs == 3).count();
+    let inside: usize = verdicts.iter().map(|v| v.sounds_inside_the_writes()).sum();
+    let pairs: Vec<(u32, u32)> = verdicts.iter().filter_map(|v| v.sounds_gate_pair).collect();
+    println!(
+        "声位扫命：追踪 {} 帧｜其中 {frames_with_sound} 帧有声｜串 {bursts}｜读 {strobes}｜三段帧 {three_legs}｜画中有声 {inside}｜声与闸同帧 {} 对",
+        verdicts.len(),
+        pairs.len()
+    );
+    assert!(
+        bursts >= BURST_FLOOR,
+        "anti-vacuity floor: 【P174a】 counted {BURST_FLOOR} bursts in this sample, got {bursts}"
+    );
+    assert!(
+        strobes >= STROBE_FLOOR,
+        "anti-vacuity floor: 【P174a】 counted {STROBE_FLOOR} `$C030` reads behind them, got {strobes}"
+    );
+    assert!(
+        three_legs >= THREE_LEGS_FRAME_FLOOR,
+        "at least {THREE_LEGS_FRAME_FLOOR} sampled frames have to sound on all three legs, or \
+         this witness never saw call A, the rotor and call B separated on one axis (got {three_legs})"
+    );
+    // ★The hard half: a burst placed **while the page is still being painted** is a fact a
+    // once-per-frame feed cannot represent — the distinction 【P170a】 drew for the shell's
+    // readings, now on a side effect that writes no byte of the page itself. The complement
+    // is not a failure: a burst at the frame's last position is a frame that stores nothing
+    // after `$4280`, and both sides print that same position.
+    assert!(
+        inside >= STROBE_INSIDE_FLOOR,
+        "anti-vacuity floor: 【P174a】 measured 42 of 51 bursts placed inside the frame's \
+         paint, got {inside} of {bursts} — a drop here means the sampling stopped reaching a \
+         sounding segment that the page is still being painted around"
+    );
+    for verdict in &verdicts {
+        assert_eq!(
+            verdict.domain_sound_arrivals, DOMAIN_BURSTS_PER_FRAME,
+            "frame {}: the domain's frame stamps three bursts (call A, the rotor delay, call \
+             B) whether they sound or not; anything else means a call site stopped noting",
+            verdict.frame
+        );
+        assert_eq!(
+            verdict.domain_sound_overflow, 0,
+            "frame {}: the per-frame burst window overflowed, so its stream is truncated and \
+             the comparison below is partial",
+            verdict.frame
+        );
+        assert!(
+            verdict.sounds_in_place(),
+            "frame {}: a burst was placed by a model that had painted a different amount of \
+             page than the board had: {}",
+            verdict.frame,
+            verdict.describe()
+        );
+        // The cross-axis half: the speaker sits **above** the shrapnel scan in the frame,
+        // so no burst of this frame may land after its first live gate call. Two different
+        // observers, one axis, so this is an ordering claim neither stream makes alone.
+        if let Some((sound, gate)) = verdict.sounds_gate_pair {
+            assert!(
+                sound <= gate,
+                "frame {}: a speaker burst was placed at {sound}, past this frame's first live \
+                 `$5460` gate call at {gate} — the board runs `$4138`/`$6360`/`$4280` before \
+                 `$52EE`, so a model that puts the sound past the scan has moved a segment",
+                verdict.frame
+            );
+        }
+    }
+    assert!(
+        !pairs.is_empty(),
+        "at least one sampled frame must carry both a burst and a live gate call, or the \
+         ordering claim above never ran"
+    );
+}
+
+/// 【P174a】probe: where in the frame does each speaker burst land, printed frame by frame.
+///
+/// A measurement pass, kept so the numbers behind 【P174a】's floors can be re-read without
+/// re-deriving the sampling. It prints every traced frame's board runs and the domain's
+/// three arrivals side by side.
+#[test]
+#[ignore = "P174a probe"]
+fn p174_probe_speaker_positions_of_one_life() {
+    /// One frame in this many gets the unfused trace.
+    const TRACE_EVERY: u32 = 250;
+    let (death, verdicts) = p169_ride_tracing_frames(
+        0,
+        TRACE_EVERY,
+        20_000,
+        p156_bombs_first_hand,
+        p156_dense_trigger,
+    );
+    let bursts: usize = verdicts.iter().map(|v| v.sound_runs).sum();
+    let strobes: usize = verdicts.iter().map(|v| v.sound_strobes).sum();
+    let frames_with_sound = verdicts.iter().filter(|v| v.sound_runs > 0).count();
+    println!(
+        "声位探命：命长 {death}｜追踪 {} 帧｜其中 {frames_with_sound} 帧有声｜段 {bursts}｜读 {strobes}",
+        verdicts.len()
+    );
+    for verdict in &verdicts {
+        if verdict.sound_runs > 0 || verdict.domain_sound_arrivals > 0 {
+            println!("  {}", verdict.describe());
+        }
+    }
+    let three = verdicts.iter().filter(|v| v.sound_runs == 3).count();
+    let pairs: Vec<(u32, u32)> = verdicts.iter().filter_map(|v| v.sounds_gate_pair).collect();
+    let late_pairs = pairs.iter().filter(|(sound, gate)| sound > gate).count();
+    println!(
+        "三段帧 {three}｜声/闸同帧 {} 对｜声晚于闸 {late_pairs} 对｜域每帧到达 {:?}",
+        pairs.len(),
+        verdicts
+            .iter()
+            .map(|v| v.domain_sound_arrivals)
+            .collect::<std::collections::BTreeSet<_>>()
+    );
+    let bad: Vec<&P169FrameVerdict> = verdicts
+        .iter()
+        .filter(|v| !v.sounds_in_place() || v.domain_sound_overflow > 0)
+        .collect();
+    println!("异位帧 {}", bad.len());
+    for v in bad.iter().take(12) {
+        println!("  声异位：{}", v.describe());
     }
 }
