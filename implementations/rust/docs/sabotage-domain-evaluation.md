@@ -2850,3 +2850,11 @@ call A–转子–call B 在写轴上同序、页面每笔改动都有署名画�
 - ★**牙按站点逐个跑（八站，帧号＝首现处）**：`detonate_bomb_slot` 红@5029／削伞兵 `$6089` 红@186／打炸弹 `$6B2F` 红@4975／打飞艇 `$690F` 红@1002／破片打身体 `$551F` 红@3373／破片打飞艇 `$5612` 红@2130。★**两站没咬动**：`bomb_shot_tail`（这条骑法从没把炸弹打下来过）与破片削降落伞 `$5527`（没有碎片削掉过降落伞）⇒ 这两处的落账只是例程自己的次序，**尚无板子证人**，已在源码注释点名，补证人挂账。
 - **本批不证明**：上述两站无证人；burst 存储与非页存储的周期序；一颗词、一条命；★**残差一分未减**（零规则改动）⇒ 仍 **≈70%**。
 - **闸门口径**：`sabotage-domain --lib` **469 同数**、`sabotage-semantic --lib` **571 passed / 37 ignored**（201.7 s；★`the_four_life_ride_replays_with_no_machine` 的净页形状与数一字未动＝落账不动一个页字节）、`check --all-targets` 净、fmt 净、clippy 两 crate 内仅既有 `domain_standalone_replay_tests.rs:426`。
+
+**——P199e 落地（`ca0379b`：绘制那一遍改成按字节跑，击杀的爆片链落回 `$6A90` 字节循环内）——**
+
+- ★**规则**：`$6A90` 的合并循环按字节跑——`$6AA5 sta ($7D),Y` 落一笔，`$6AA7 cmp`／`$6AAA beq` 只问这一笔，`$6AAC jsr $6AC9` 就地扫描，所以一次击杀的整条尾巴（`$6B1D` 爆片 RNG、声音对、`jmp $5BB8` 之后记分那 42 笔页面写）落在同一个字节循环之内、`$6AAF iny` 之前。域此前先合完整张八字节精灵再扫描：把 burst 放在 8 笔页面写之后，而关掉融合层跑同一条 `$69D6` 帧的机器 store census 说只有 1 笔。改动＝新原语 `Screen::bomb_pass_byte`（`bomb_pass_contacts` 变成它的包装；擦除那一遍不动，它在 `$6AD6` 就返回），`bomb_frame_with_screen_and_scan` 的绘制那一遍逐字节驱动。副带语义＝尾巴重画过的页面正是这张精灵后一个字节合并进去时看到的那一页。
+- ★**例程级放置证人** `a_killed_bombs_burst_is_dated_before_the_score_it_precedes`：同一 boot 案例跑两侧，逐笔比 `$5169`/`$5171`/`$5BC1` 的 writer／字节／落在第几笔页面写之后，再逐笔比整条页面 store stream（50 笔全等）；并钉住记分 XOR 是这条链的最后一笔且与 burst 共享同一个 `page_before`（＝它 ahead of 自己的 42 笔数字写，【P195a】那条读法第一次出现在真实击杀尾上）。★夹具教训：arm 与开窗是同一扇门——只 `arm_page_change_log` 而 `frame_started=false` 时 `note_byte_stored` 直接返回，每一笔 `stores_before` 全是 0，正是【P162b】那条"全部钉在位置 0"的假读数。
+- 牙两颗（跑完已回滚）：删 `bomb_shot_tail` 的 `note_rng_steps` ⇒ 红（机器 29 笔 vs 会话 1 笔）＝【P199c】登记的 B 站无证人洞合上；把尾巴挪出字节循环（终态一字不变，只错序）⇒ 红（8 vs 1）。两颗都咬不住页字节——这条帧的页字节本来就全等，可见性来自【P196a】那条 gross store stream 轴。
+- **本批不证明**：★证人仍是**例程级不是骑法级**——开火骑法 5,128 帧没打下过一枚炸弹，`$6B06` 在一条命 5,283 帧（四条被搜的命合计 32,040 个边界）里跑 0 次，长跑不出现这种帧；★E1 `$5527` 破片削降落伞仍无证人；★**残差一分未减** ⇒ 仍 **≈70%**；新增证人 1、新增行为 1。
+- **闸门口径**：`sabotage-domain --lib` **469 同数**、`sabotage-semantic --lib` **572 passed / 37 ignored**（196.28 s；旧证人零转红，含五种子无机器长跑与两条 store-stream 对账）。
