@@ -4,6 +4,16 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P190a（已推 `b357847`）：**★无机器回放的键盘半不再"重放"——每一帧由域自己的 volley 律当场决定（68,366 个帧边界／66,821 枚键由会话自己发出，死亡帧一位未动），并当场抓出回放侧那条跨重启的陈旧闩**
+
+- 证了什么：**换掉的是输入的来源**。`replay_the_stream` 的 `Some(tick)` 分支从前调 `tick_on_record`——记录字节的位 7 说"这一帧按"，于是玩家的决定是**抄来的**。现在调 `decide_and_tick`：读**会话自己的** `VolleySight` → 问【P189a】的 `next_volley_key`／`next_cadence_only_key` → 按它答的键（或两只手都抬开）→ 再拿记录下来的**手柄半** `tick`。每帧问两件不同的事：① 律的**决定**（按／不按）是否与骑法当帧一致——只从世界状态得出，不读记录；② 会话自己的闩随后**答出的字节**是否也是那一枚——选通花在同一刻。① 是自主主张，② 是下游页面仍该对得上的理由。记录下来的应答字节**留在流上**当对账真值（那是机器在场时板子 `$C000` 拿着的字节），所以断言没被拆掉，只是"输入从哪来"从读取换成决定再逐帧对回去。
+- ★**旗舰的形状一位没动**：五种子死亡帧 2426/7729/12144、3772/8823/14087、5446/7095/10950、5068/8360/11739、6706/12450/17456 全同；**68,366** 个帧边界仍逐笔比整页 8,192 字节＋喇叭轴（逐种子 11,701／13,669／10,538／11,284／16,792，合计 63,984 帧在响），**68,381** 个文本边界仍是会话自己打印声明派生的双边预测；键由会话自己数出来：**66,821 枚／68,351 个政策帧**（0x8ace 一条就是 12,242/12,539）。★闸门里那条"太安静就不许吹"的断言现在也管着决定层：`decisions × 4 > issued`，一条从此不按键的律会被当场拦下。
+- ★**当场抓出一条跨重启的陈旧闩（回放侧）**：spray 流红在 `replay frame 1776`——会话答 `0x20`、骑法留 `0x59`。机理：回放走到重启格时走的是**字节门** `RestartInput{keyboard: 0xd9}`，**却从不"按"**；而骑法（`cross_the_boundary`）是先 `game.press_key(b'Y')` 再走手形门。于是跨过重启后骑法的闩歇在 `'Y'`、回放的闩还歇在 bot 最后一枚 volley 键——帧体对位 7 之下的字节什么都不问，所以几十批没人看见，直到新的逐帧闩对账去问"政策**闲置**的那一帧答什么"。⇒ 这就是【P182a】那条"状态早就分手，行为一直没分手"的**另一半**（那批修骑法侧，本批修回放侧）。修法＝与骑法同形：在会话上按 `'Y'` 再走 `restart_from_press_by_hand`（顺带把 `keyboard: 0xd9` 这枚裸字节从这条路径上消掉；`handed` 那条 witness-only 缝照旧走机器形门——它天生要点名被自己污染的闩）。
+- ★流从此**自己声明**它是被哪种形状玩出来的（`Recorder::policy`／`Recorder::played_with`）：重新决定必须用同一条律，`Cadenced` 转向且倒数帧让手，`Spray` 两样都不做。★本文件对 `tick_on_record` 的依赖归零（它仍在别的语料里承重）。
+- 牙两条（跑完即回滚）：① 上面修法之前那条红（1776）本身就是新轴承重的证据；② 把 Phase B 的帧钟从 `issued`（政策帧数）换成记录索引 ⇒ 旗舰 **25.8 s** 红在 `replay frame 7760: the ride issued 0x44, the domain's law named 0x46`（扫相位错一格就转向相反）⇒ 帧钟与骑法的闩是**对齐**的，不是碰巧对上。
+- 没证：★**手柄半仍是记录下来的设备读数**（位置脚本，不是决定）；★每条流仍是被**同一种形状**回放的，不是域替它挑了一个形状；★对账真值仍来自步进过机器的 Phase A（记录真值，不是独立规格）；律是被 ledger 测出来的 shipped 形状，不是域因为"玩得好"自己挑的；`issued` 仍是 caller 的钟；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 0（换的是激励来源）。
+- 闸门：`sabotage-semantic --lib` **565 passed / 36 ignored**（最终字节 159.19 s，同数）／`sabotage-domain --lib` **444 passed**（4.77 s，同数）／`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净／`cargo fmt --check` 净／clippy 两 crate 内仍只剩既有那一条（行号随本批挪到 `domain_standalone_replay_tests.rs:388`）。★改动一个文件；入库基底为自己的 P189b `5d96eba`（无人插队），推完 173 个 sabotage 路径逐文件比 blob 全 SAME。
+
 ## P189a（已推 `a50359e`）：**★真正在玩游戏的那条政策搬进领域——volley 的 cadence／爆炸倒数让手／盲扫三角成为可调用律（`sabotage-domain` 440→444／`sabotage-semantic` 565−36 同数）**
 
 - 证了什么：**领域第一次有"玩法形状"，不只是两条瞄准律**。`player_policy` 从前只交得出 `aim_at_nearest_threat`／`lead_nearest_threat`／`shoot_bombs_first`，而**真正骑过所有长跑的那条律一直住在测试 crate 里**（`domain_survival_bot_tests::decide`）：冷却算术、爆炸倒数那一帧两只手都抬开、以及盲扫三角。本批把律与常数一起搬进 `sabotage-domain`：新增 `FIRE_KEY`/`ANGLE_RAISE_KEY`/`ANGLE_LOWER_KEY`/`VOLLEY_COOLDOWN_FRAMES`/`SWEEP_QUARTER_FRAMES`、`VolleySight`（只读 `$42E8` 那一位）、`VolleyMemory`、`DomainSnapshot::volley_sight`、`next_volley_key`（shipped 形状）与 `next_cadence_only_key`（tuning-ledger row 0 的喷子形状）。前端从此跑得动"**有测量记录的玩法**"，不必先编一个自己的玩家。
