@@ -313,6 +313,27 @@ pub struct Screen {
     /// 【P195a】HIRES stores inside the open net window; reset by [`Screen::anchor_net`]
     /// with the rest of that window, read through [`Screen::frame_store_count`].
     frame_stores: u64,
+    /// 【P196a】**This frame's page store stream**: the page offset of every store the
+    /// two store primitives made, in the order they made them. Inert until
+    /// [`Screen::arm_page_change_log`] (same switch, same reason as
+    /// [`Screen::page_changes`]), reset by [`Screen::anchor_net`] with the rest of the
+    /// net window, and excluded from page equality like every other observer here.
+    ///
+    /// Why a second stream beside [`Screen::page_changes`]: that one is a **net**
+    /// record — `record_page_change` drops a merge that lands on the value already
+    /// there — and 【P194a】 measured 336,143 of 533,727 marks in that class on one
+    /// ride, so it cannot be lined up against a 6502 store at all (an `STA` lands
+    /// whether or not the cell changes). This stream is the gross currency, which is
+    /// the currency the board's bus counts in; [`Screen::frame_store_count`] is its
+    /// length, kept as a `u64` because a restart frame's clear-and-repaint outruns a
+    /// `u32` count of stores nowhere near as fast as it outruns this vector's index.
+    frame_store_stream: Vec<u16>,
+    /// 【P196a】Gross stores per [`PageWriter`] inside the open net window, indexed by
+    /// [`PageWriter::slot`]. Same gate and same reset as
+    /// [`Screen::frame_store_stream`]. This is what lets a witness ask "how many
+    /// stores did the *bomb's erase pass* make this frame" in the same currency the
+    /// machine's store-at-pc census uses, instead of only asking which bytes netted.
+    frame_stores_by_writer: [u32; PageWriter::ALL.len()],
     /// 【P193a】Whether a frame window is open for [`Screen::net_page_changed`] —
     /// set by [`Screen::begin_frame`] (the frame body's own opening in
     /// [`crate::clock::frame_body`]), because only a snapshot taken *there* is the
@@ -430,6 +451,49 @@ pub enum PageWriter {
 }
 
 impl PageWriter {
+    /// Every drawer label, in the order [`PageWriter::slot`] indexes the per-frame
+    /// store census. A new variant has to be added here too, which is the point:
+    /// `sabotage-domain`'s own witness asserts the two lists have the same length and
+    /// the census cannot quietly forget a drawer it has never seen.
+    pub const ALL: [PageWriter; 14] = [
+        PageWriter::Untagged,
+        PageWriter::BombErase,
+        PageWriter::BombDraw,
+        PageWriter::Shrapnel,
+        PageWriter::Para,
+        PageWriter::Score,
+        PageWriter::GunSwing,
+        PageWriter::GunBase,
+        PageWriter::Flier,
+        PageWriter::WalkingPara,
+        PageWriter::MuzzleFlash,
+        PageWriter::ShellPixel,
+        PageWriter::GroundInit,
+        PageWriter::BoxInit,
+    ];
+
+    /// The census slot for this drawer. Spelled as a match rather than `self as usize`
+    /// so reordering the enum cannot silently reorder the census.
+    #[must_use]
+    pub const fn slot(self) -> usize {
+        match self {
+            PageWriter::Untagged => 0,
+            PageWriter::BombErase => 1,
+            PageWriter::BombDraw => 2,
+            PageWriter::Shrapnel => 3,
+            PageWriter::Para => 4,
+            PageWriter::Score => 5,
+            PageWriter::GunSwing => 6,
+            PageWriter::GunBase => 7,
+            PageWriter::Flier => 8,
+            PageWriter::WalkingPara => 9,
+            PageWriter::MuzzleFlash => 10,
+            PageWriter::ShellPixel => 11,
+            PageWriter::GroundInit => 12,
+            PageWriter::BoxInit => 13,
+        }
+    }
+
     /// The name a witness prints, as a `&'static str` so a pin can hold it without
     /// formatting.
     #[must_use]
@@ -2009,6 +2073,8 @@ impl Screen {
             score_arrivals: ScoreArrivals::EMPTY,
             rng_arrivals: RngArrivals::EMPTY,
             frame_stores: 0,
+            frame_store_stream: Vec::new(),
+            frame_stores_by_writer: [0; PageWriter::ALL.len()],
             frame_started: false,
             frame_marks: [0; HIRES_PAGE_SIZE / 64],
             frame_snapshot: [0; HIRES_PAGE_SIZE],
@@ -2042,6 +2108,8 @@ impl Screen {
             score_arrivals: ScoreArrivals::EMPTY,
             rng_arrivals: RngArrivals::EMPTY,
             frame_stores: 0,
+            frame_store_stream: Vec::new(),
+            frame_stores_by_writer: [0; PageWriter::ALL.len()],
             frame_started: false,
             frame_marks: [0; HIRES_PAGE_SIZE / 64],
             frame_snapshot: [0; HIRES_PAGE_SIZE],
@@ -2089,6 +2157,8 @@ impl Screen {
         self.frame_started = true;
         self.frame_marks = [0; HIRES_PAGE_SIZE / 64];
         self.frame_stores = 0;
+        self.frame_store_stream.clear();
+        self.frame_stores_by_writer = [0; PageWriter::ALL.len()];
         self.frame_snapshot = self.page;
     }
 
@@ -2114,6 +2184,11 @@ impl Screen {
         }
         self.frame_stores += 1;
         self.frame_marks[offset / 64] |= 1u64 << (offset % 64);
+        if self.page_changes_armed {
+            self.frame_store_stream
+                .push(u16::try_from(offset).expect("a page offset fits in a u16"));
+            self.frame_stores_by_writer[self.painter.slot()] += 1;
+        }
     }
 
     /// 【P195a】How many HIRES **stores** the open frame window has taken — every
@@ -2127,6 +2202,32 @@ impl Screen {
     #[must_use]
     pub fn frame_store_count(&self) -> u64 {
         self.frame_stores
+    }
+
+    /// 【P196a】This frame's **gross page store stream**: the page offset of every
+    /// store made inside the open net window, oldest first. Empty unless
+    /// [`Screen::arm_page_change_log`] was called; its length is always
+    /// [`Screen::frame_store_count`].
+    ///
+    /// This is the domain's half of the store-by-store comparison in
+    /// `sabotage-semantic`'s `domain_store_stream_tests`, where the machine's bus hands
+    /// over the same sequence read straight off `Bus::write`. Together they answer the
+    /// question 【P194a】 had to leave open — not "which bytes differ" (byte-level since
+    /// 【P194a】) and not "how many stores did the frame take" (per-frame totals since
+    /// 【P195a】) but "**in what order, at which bytes**".
+    #[must_use]
+    pub fn frame_store_stream(&self) -> &[u16] {
+        &self.frame_store_stream
+    }
+
+    /// 【P196a】How many **gross** stores the open frame window credits to `writer`.
+    /// The sum over [`PageWriter::ALL`] is [`Screen::frame_store_count`] — pinned as a
+    /// domain witness, because a drawer that stores without declaring itself lands on
+    /// [`PageWriter::Untagged`] and the sum would still close, so the sum alone cannot
+    /// be the only check.
+    #[must_use]
+    pub fn frame_stores_by_writer(&self, writer: PageWriter) -> u64 {
+        u64::from(self.frame_stores_by_writer[writer.slot()])
     }
 
     /// 【P193a】How many page bytes **net changed** inside the open frame window: a

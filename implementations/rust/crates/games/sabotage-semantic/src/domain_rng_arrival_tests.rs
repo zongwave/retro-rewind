@@ -89,11 +89,22 @@ struct Draw {
 
 /// The machine's bus behind an RNG store recorder. Nothing else is added: reads,
 /// cycles and every other store pass straight through.
-struct CensusBus {
-    inner: Apple2Bus,
+///
+/// 【P196a】the same recorder answers the **store-stream** question in
+/// [`crate::domain_store_stream_tests`], so it also keeps the frame's page offsets in
+/// store order ([`CensusBus::page_stream`]) and a per-pc count of them
+/// ([`CensusBus::page_sites`]). Sharing one recorder rather than writing a second is
+/// deliberate: 【P162b】's lesson was that two copies of the same projection age apart.
+pub(crate) struct CensusBus {
+    pub(crate) inner: Apple2Bus,
     pc: u16,
     draws: Vec<Draw>,
     page_stores: u64,
+    /// 【P196a】Every page store this frame made, as a page offset, in store order —
+    /// the machine's half of [`sabotage_domain::Screen::frame_store_stream`].
+    page_stream: Vec<u16>,
+    /// 【P196a】The frame's page stores grouped by the pc that made them.
+    page_sites: BTreeMap<u16, u64>,
 }
 
 impl CensusBus {
@@ -103,6 +114,8 @@ impl CensusBus {
             pc: 0,
             draws: Vec::new(),
             page_stores: 0,
+            page_stream: Vec::new(),
+            page_sites: BTreeMap::new(),
         }
     }
 
@@ -110,6 +123,20 @@ impl CensusBus {
     fn begin_frame(&mut self) {
         self.draws.clear();
         self.page_stores = 0;
+        self.page_stream.clear();
+        self.page_sites.clear();
+    }
+
+    /// 【P196a】This frame's page stores in the order the bus saw them, as page
+    /// offsets — compared byte for byte against
+    /// [`sabotage_domain::Screen::frame_store_stream`].
+    pub(crate) fn page_stream(&self) -> &[u16] {
+        &self.page_stream
+    }
+
+    /// 【P196a】This frame's page stores grouped by the pc that made them.
+    pub(crate) fn page_sites(&self) -> &BTreeMap<u16, u64> {
+        &self.page_sites
     }
 
     /// The frame's stores at the shrapnel step, folded into the words the machine
@@ -169,6 +196,8 @@ impl Bus for CensusBus {
     fn write(&mut self, addr: u16, val: u8) {
         if (PAGE_LO as u16..PAGE_HI as u16).contains(&addr) {
             self.page_stores += 1;
+            self.page_stream.push(addr - PAGE_LO as u16);
+            *self.page_sites.entry(self.pc).or_default() += 1;
         }
         if addr == RNG_WORD_LO || addr == RNG_WORD_HI {
             self.draws.push(Draw {
@@ -202,13 +231,13 @@ impl Bus for CensusBus {
 /// A riding machine whose bus records the RNG stores. Same dispatch as
 /// [`SemanticMachine::step`] with the fused layer dropped, so the pc handed to the
 /// recorder is a ROM address inside the routine rather than its caller's `jsr`.
-struct Ridden {
+pub(crate) struct Ridden {
     cpu: Cpu,
     bus: CensusBus,
 }
 
 impl Ridden {
-    fn attach(mut m: SemanticMachine) -> Self {
+    pub(crate) fn attach(mut m: SemanticMachine) -> Self {
         m.defuse_routines(true);
         let SemanticMachine {
             cpu,
@@ -223,14 +252,14 @@ impl Ridden {
         }
     }
 
-    fn step(&mut self) {
+    pub(crate) fn step(&mut self) {
         self.bus.pc = self.cpu.pc;
         if !crate::generated::dispatch(&mut self.cpu, &mut self.bus) {
             self.cpu.step(&mut self.bus);
         }
     }
 
-    fn run_frame(&mut self, max_steps: u64) -> u16 {
+    pub(crate) fn run_frame(&mut self, max_steps: u64) -> u16 {
         let mut n = 0u64;
         loop {
             if n >= max_steps {
@@ -245,13 +274,39 @@ impl Ridden {
         }
     }
 
+    /// 【P196a】Open the bus's next frame window (the recorder half of a frame; the
+    /// session's own door runs [`sabotage_domain::Screen::anchor_net`] for its side).
+    pub(crate) fn begin_frame(&mut self) {
+        self.bus.begin_frame();
+    }
+
+    /// 【P196a】This frame's page store stream, page offsets in store order.
+    pub(crate) fn page_stream(&self) -> &[u16] {
+        self.bus.page_stream()
+    }
+
+    /// 【P196a】This frame's page stores grouped by pc.
+    pub(crate) fn page_sites(&self) -> &BTreeMap<u16, u64> {
+        self.bus.page_sites()
+    }
+
+    /// 【P196a】The board's two button lines, read the way a session reads them.
+    pub(crate) fn buttons(&self) -> [bool; 2] {
+        [self.bus.inner.button[0], self.bus.inner.button[1]]
+    }
+
+    /// 【P196a】The board's own field snapshot, for a session adopting this life.
+    pub(crate) fn snapshot(&self) -> sabotage_domain::DomainSnapshot {
+        domain_export::snapshot(&self.bus.inner)
+    }
+
     /// The page as the board's RAM holds it, for handing a mid-life session over.
-    fn page(&self) -> Vec<u8> {
+    pub(crate) fn page(&self) -> Vec<u8> {
         self.bus.inner.ram[PAGE_LO..PAGE_HI].to_vec()
     }
 
     /// The RNG word straight out of `$42E5:$42E4`.
-    fn rng_word(&self) -> u16 {
+    pub(crate) fn rng_word(&self) -> u16 {
         let lo = u16::from(self.bus.inner.ram[RNG_WORD_LO as usize]);
         let hi = u16::from(self.bus.inner.ram[RNG_WORD_HI as usize]);
         lo | (hi << 8)

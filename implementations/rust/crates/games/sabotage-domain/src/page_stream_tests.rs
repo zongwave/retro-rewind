@@ -323,3 +323,146 @@ fn a_wipe_marks_every_byte_of_the_page_and_one_outside_a_window_marks_none() {
         "a wipe with no window open leaves no mark: the anchor laid after it starts clean"
     );
 }
+
+// 【P196a】the frame's **gross store stream** and its per-drawer decomposition. The two
+// witnesses above own the *net* record ("which bytes moved, in what order"); these own the
+// quantity a 6502 bus can answer to, because an `STA` lands whether or not the cell changes
+// — 【P194a】 measured **336,143 of 533,727** of this crate's own marks putting back the byte
+// that was already there, so the net stream cannot be lined up against a machine store at all.
+// The cross-check against the board's bus is `sabotage-semantic`'s `domain_store_stream_tests`;
+// what is pinned here are the recorder's own laws, cheaply and with no board.
+
+#[test]
+fn the_store_stream_is_gross_where_the_change_stream_is_net() {
+    let mut page = Screen::new();
+    page.arm_page_change_log();
+    run_frame_door(&mut page);
+    page.store_byte(page_addr(4), 0x81);
+    page.store_byte(page_addr(4), 0x81);
+    assert_eq!(
+        page.page_changes().len(),
+        1,
+        "the net record keeps its law: a reprint that puts the byte back is not a change"
+    );
+    assert_eq!(
+        page.frame_store_stream(),
+        &[4, 4],
+        "the gross stream counts both stores, because the machine made both"
+    );
+    assert_eq!(
+        usize::try_from(page.frame_store_count()).expect("a two-store frame fits any integer"),
+        page.frame_store_stream().len(),
+        "the counter is the stream's length, or the two sides of the cross-check count \
+         different things"
+    );
+    // A merge stores every byte it touches, in the order it touches them, whether or not
+    // the byte moves: two bytes here, and the stream is the only place both are visible.
+    page.xor_draw(page_addr(8), &[0x10, 0x20]);
+    page.xor_draw(page_addr(8), &[0x10, 0x20]);
+    assert_eq!(
+        page.frame_store_stream(),
+        &[4, 4, 8, 9, 8, 9],
+        "the stream is the drawers' order across both store primitives, not one entry per byte"
+    );
+    assert_eq!(
+        page.net_page_changed(),
+        1,
+        "and those six stores net to **one** byte: byte 4 lit and stayed lit, while the merge          pair cancelled itself — which is exactly why two currencies exist"
+    );
+    assert_eq!(
+        page.net_marked_bytes(),
+        3,
+        "the third currency, stored-at-least-once, sees three bytes: the mark census does not          care that the merge pair cancelled"
+    );
+}
+
+#[test]
+fn the_per_writer_census_names_the_declared_drawer_and_closes_over_the_frame() {
+    let mut page = Screen::new();
+    page.arm_page_change_log();
+    run_frame_door(&mut page);
+    // No declaration yet, and `begin_frame` cleared the label: an undeclared store is
+    // counted as unattributed rather than inherited from whoever painted last.
+    page.store_byte(page_addr(2), 0x08);
+    page.set_writer(PageWriter::BombErase);
+    page.store_byte(page_addr(3), 0x08);
+    page.set_writer(PageWriter::Shrapnel);
+    page.xor_draw(page_addr(8), &[0x10, 0x20]);
+    assert_eq!(page.frame_stores_by_writer(PageWriter::Untagged), 1);
+    assert_eq!(page.frame_stores_by_writer(PageWriter::BombErase), 1);
+    assert_eq!(page.frame_stores_by_writer(PageWriter::Shrapnel), 2);
+    assert_eq!(page.frame_stores_by_writer(PageWriter::BombDraw), 0);
+    let sum: u64 = PageWriter::ALL
+        .iter()
+        .map(|writer| page.frame_stores_by_writer(*writer))
+        .sum();
+    assert_eq!(
+        sum,
+        page.frame_store_count(),
+        "every store belongs to exactly one drawer slot, the undeclared ones included"
+    );
+    // The door closes the window the same way it closes the rest of the net record.
+    run_frame_door(&mut page);
+    assert_eq!(page.frame_stores_by_writer(PageWriter::Shrapnel), 0);
+    assert_eq!(page.frame_store_count(), 0);
+}
+
+#[test]
+fn the_store_stream_is_inert_until_the_recorder_is_armed() {
+    // The production cost a front end pays must stay one branch: the gross *count* is not
+    // gated (a store is a store, and 【P195a】's per-frame equality needs it on every ride),
+    // but the vector and the census are.
+    let mut page = Screen::new();
+    run_frame_door(&mut page);
+    page.store_byte(page_addr(4), 0x81);
+    assert_eq!(page.frame_store_count(), 1, "the counter is never gated");
+    assert!(
+        page.frame_store_stream().is_empty(),
+        "an unarmed Screen allocates nothing and records no stream"
+    );
+    assert_eq!(
+        page.frame_stores_by_writer(PageWriter::Untagged),
+        0,
+        "nor a per-drawer census"
+    );
+    page.arm_page_change_log();
+    run_frame_door(&mut page);
+    page.store_byte(page_addr(4), 0x81);
+    assert_eq!(
+        page.frame_store_stream(),
+        &[4],
+        "arming is one-way and takes effect"
+    );
+}
+
+#[test]
+fn every_drawer_has_its_own_census_slot_and_its_own_name() {
+    // The census indexes by slot, so a duplicated or missing slot would silently merge two
+    // drawers' stores into one number. The array length in [`PageWriter::ALL`] is spelled
+    // out, which is the compile-time half of this tooth; the run-time half is here.
+    assert_eq!(
+        PageWriter::ALL.len(),
+        PageWriter::ALL
+            .into_iter()
+            .map(PageWriter::slot)
+            .collect::<std::collections::HashSet<usize>>()
+            .len(),
+        "two drawers share a census slot"
+    );
+    assert_eq!(
+        PageWriter::ALL.len(),
+        PageWriter::ALL
+            .into_iter()
+            .map(PageWriter::name)
+            .collect::<std::collections::HashSet<&'static str>>()
+            .len(),
+        "two drawers print the same name, so a witness failure would not say which"
+    );
+    for writer in PageWriter::ALL {
+        assert!(
+            writer.slot() < PageWriter::ALL.len(),
+            "{} names a census slot outside the array",
+            writer.name()
+        );
+    }
+}
