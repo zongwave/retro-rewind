@@ -1205,3 +1205,16 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **回归门（本会话实跑全绿，零引擎改动）**：`_smoke.js` hash=**a779d9c3** 不变；`p34_provenance.js /tmp/a2fetch` exit 0 PASS；`p35_boot_capture.ts` do/nib/idle 三跑全 PASS；其余测试门（flowsim/fx/tone/bot）维持 §22–§24 口径（本 P 未触碰引擎）。
 - **写域/提交**：新增 `workshop/evidence/p35_boot_eval_1216/`（3 件）+ `docs/ANALYSIS.md`（§3 路由 (c) P35 勘正叠层块）+ 本 HANDOFF 段。**引擎/测试/其它证据/golden 零改动**；磁盘镜像不入库（`/tmp/a2fetch/` 保留 + README 含重拉命令）；apple2-golden 只读未改。提交前缀 `Swashbuckler`，走 `sab_commit.sh` 单路径（本次远端 tip 已前进到 c34b539/Sabotage，sab_commit 自动基于新 origin/main 建 worktree），及时 push。
 - **提交后研判**：boot 评估完成 ⇒ 路由 (c) golden oracle 已可独立复现。后续候选价值排序：①字节级对拍新工作流已由既有 p26_compare/p30_cmp_pages.js 承接（P30/P33 后全绿，无需新引擎）；②目标线程 `01a27c89-abe1-7a72-b662-e4eb4ad1a5f0`（active，无预算）P34+P35 已是实质收口——可考虑后续按 completion/blocked audit 规则评估定目标终态；③若用户提新功能需求才动引擎（当前冻结 a779d9c3）。
+
+## 26. P36 README 勘正：游戏子 README 前页叠层改为"语义重建 + 字节级 golden 对拍"双路线（2026-12-16 本会话）✅
+- **接入**：续 §25（P35 boot 评估）提交后。§25 研判②提到目标线程 P34+P35 已是实质收口；完成审计时发现**唯一剩余的可验证交付物缺口＝游戏子 README 前页陈述陈旧**：其仍断言 2026-12-03 口径"不做字节级复刻 / 无 boot / 无 golden oracle / AppleWin-MAME 挂载必失败"，而 P25–P35 已把字节级对拍、盘系溯源、原始盘引导复现全部落地 —— 读者看 README 会得到与库内证据相反的项目定位。本 P 按 §22/§23 的**叠层手法**勘正（保留旧结论作历史、上新勘正块），纯文档，**引擎/测试/证据零改动（hash a779d9c3 不变）**。
+- **改动（仅 `implementations/js/games/swashbuckler_js/README.md`）**：
+  ① 标题/定位段：`语义重建` → **`语义重建 + 字节级 golden 对拍`**（1982 Datamost 已在属主资料来源 P34/4am 记录确认，补标题年份与出版者）；定位句改为"证据驱动玩法重建为主轴 + 随 P30/P33/P34/P35 推进到字节级 golden 对拍收口，双路线共存、库内均可复现"。
+  ② 新增 `## 2026-12-16 勘正` 块（叠层在旧"为什么不是字节级复刻"之上）：列 P12/P22–P30 对拍 0/8192（p30_cmp_pages.js 权威门）、P34 溯源（6 变体+源盘、原始 .nib 可得、clean-rip 数据轨同）、P35 boot 评估（nib/clean-rip 双引导、12 帧 0/8192、golden oracle 独立复现）；并给权威证据索引（workshop/evidence/p25…p35）。
+  ③ 旧"为什么不是字节级复刻"节保留但重命名为"（2026-12-03 早期结论，部分被上方勘正推翻；保留历史）"，并加一句勘正指针。
+  ④ 方法论末句"若日后换网找到明文原盘…则升级为对拍管线"→ 划掉并标注 **2026-12-16 已达成**（P34/P35）。
+  ⑤ 状态表：smoke 基线 `b9780fa8`（P12 口径）→ `a779d9c3`（P26 起引擎冻结钉稳）；补一条 `[x] 字节级 golden 对拍收口（2026-12-15/16 P22–P35）`；bot 条目末尾旧基线注记为"当时口径（2026-12-11）"，指明现行基线 a779d9c3（避免读者误读旧哈希为当前值）。
+- **只读核对（未改）**：根 `README.md` 与 `docs/games/swashbuckler.png` 仍与 origin/main 同 blob（根 README 归属其它游戏共享、不在本支写域，未动）；`docs/ANALYSIS.md §3` 已在 P35 勘正，无需再动。
+- **回归门（本会话实跑全绿，零引擎改动）**：`_smoke.js` hash=**a779d9c3**；`_flowsim.js`/`_fx.js`/`_tone.js`(5×2)/`_bot.js`(27 runs 0 掉命) 全 PASS；README 纯文档无测试依赖。
+- **写域/提交**：仅 `implementations/js/games/swashbuckler_js/README.md` + 本 HANDOFF 段。**引擎/测试/证据/golden 零改动**；提交前缀 `Swashbuckler`，走 `sab_commit.sh` 单路径（push 前 fetch，若被拒重跑），及时 push。
+- **完成审计小结（本会话）**：目标线程 P34+P35（P36 文档勘正）后，库内全部明确交付物（可玩原型 / golden 对拍 0/8192 / 溯源 / boot 评估 / README 前页陈述）均已与权威证据一致、全部可复现。剩余仅"若用户要新功能才动引擎（冻结 a779d9c3）"或纯粹追加复核回合。
