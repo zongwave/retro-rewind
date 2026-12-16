@@ -2826,3 +2826,27 @@ call A–转子–call B 在写轴上同序、页面每笔改动都有署名画�
 - **本批不证明**：★另外五个 `add_shrapnel` 调用点（`updates.rs` 逐处具名注释）——静局买不到它们，本条骑法的 0/0 不等于六站闭合；要一条会打死坦克／打下一枚炸弹的骑法（与 `$5BB8` 真实击杀帧同一条限制，P199a 队首）；周期序仍未看。
 - **闸门口径**：`sabotage-domain --lib` **468 passed**（466→468，4.9 s）、`sabotage-semantic --lib` **570 passed / 37 ignored**（200.1 s）、`check --all-targets` 干净、fmt 净、clippy 只剩既有那条、hex 棘轮 17/33/0。
 - **完成度**：残差一分未减 ⇒ 仍 **≈70%**。
+
+**——P199a 落地（`fff0d74`：第一条会开枪的骑法，站点普查 8→12 站；未接线的 burst 记成具名 gap）——**
+
+- ★**击杀那一侧的帧体第一次被骑到**：借 `domain_survival_bot_tests` 的政策（`decide`／`BotView`／`BotHistory`／`Latch::new(0x59)`，词 `$8ACE`，adopted 中途开局），volley 律骑到 **5,128 帧**自死／**975 发**／终分 `$0014`；逐帧断言一条没省（RNG 词净等＋帧 HIRES 存储总数等＋弹壳步 14/帧逐笔值与位次等）。
+- ★站点普查 8→**12** 并逐站钉数：`$5BC1` 记分 XOR **95**（＝域 `IncreaseScoreXor` stamp 95，1:1）；`$5E3B`/`$5E4D`/`$5E58` 枪口三连混合各 **1,195**（三站等量＝每发跑齐三笔）。
+- **本批不证明**：`$5BC1` 与枪口三连只对了计数；未接线的 burst 调用点第一次有了板子数——**106 帧／2,184 笔** `$5169`/`$5171` draw 无到达，记成具名 gap 而非折进已放置总数（已放置只有 gun-explode 链 30 笔）；一颗词、一条命；残差未减 ⇒ 仍 **≈70%**。
+- **闸门口径**：`sabotage-domain --lib` **468 同数**、`sabotage-semantic --lib` **571 passed / 37 ignored**（200.75 s，570→571）。
+
+**——P199b 落地（`64e4da8`：枪口三连混合放上帧轴＋记分 XOR 逐笔对账）——**
+
+- ★新 `RngWriter::MuzzleMix`（混合 `$5E38`/`$5E4A`/`$5E55`，存储 `$5E3B`/`$5E4D`/`$5E58`，detail 0/1/2）：`fire_shell` 手里有页，逐笔当笔落账，**三笔全部在闪光字节之前**（闪光是这一遍的第一笔页存储 ⇒ `stores_before = 0` 承重）。
+- ★骑法逐帧逐笔：**95** 笔记分 XOR＋**3,585** 笔枪口混合，writer／存入字节／帧内 HIRES 位次三样全等——P199a 的四个新站点由"计数相等"升级成"逐笔放置"。域侧新证人 `a_paged_launch_stamps_the_three_muzzle_mixes`（三连次序＋逐笔 `rng_after` 链＋整帧窗口只有这三笔）。
+- ★**量具教训（牙自己被抓）**：把 mix2 挪到闪光之后 ⇒ 域证人红在 `mix 2 was placed after 1 page stores`；但**第一跑它是绿的**——净窗口没开门时 `stores_before` 断言是虚的，补上 `close_net_window()`／`anchor_net()`／`begin_frame()` 帧门才咬实（【P194a】"量具先于断言"同族）。
+- **本批不证明**：burst 五站仍未接线（106 帧／2,184 笔原样在账）；周期序仍未看；一颗词一条命；残差未减 ⇒ 仍 **≈70%**。
+- **闸门口径**：`sabotage-domain --lib` **469**（468→469）、`sabotage-semantic --lib` **571 passed / 37 ignored**（203.9 s，同数）。
+
+**——P199c 落地（`c5934d5`：剩下五个 burst 调用点全部接上帧轴，骑法 gap (106, 2,184) → (0, 0)）——**
+
+- ★**六种姿势各接一次，`$5169`/`$5171` 在六个调用点上都有日期**：`detonate_bomb_slot`／`bomb_detonation_step` 收 `Option<&mut Screen>`（`clock.rs` 无页那一支仍走具名 gap）；`bomb_shot_tail` 在声音与 `+$19` 记分**之前**落账＝`$6B20` 自己的次序；`spawn_para_shrapnel` 经 `update_paras_inner` 的 `Option` 页落账（与旁边的加分同一姿势，`$4B4B`/`$4B5A` 的机器序保住）；`ShellTails::burst` 与 `ShrapnelTails::burst` 改为**返回** `RngSteps`，由调用点经 `FrameFeed::note_rng_steps`／`ShrapnelFrameFeed::note_rng_steps` 在 `JSR $510E` 那一刻落账。
+- ★骑法证人从"计数相等"升级成逐笔配对：全命 **2,214** 笔（`$5169` **1,107** ＋ `$5171` **1,107**）writer＋存入字节＋帧内位次全等，而钉的这个数就是同一条证人站点普查自己数出来的两个数；gap **(0 帧, 0 笔)**，两个计数仍钉着（买不到某一站时它们先动，证人不会静默变绿）。
+- ★**容量是量出来的**：最忙一帧 50→**78** 笔（弹壳步＋自己的槽步＋kill 尾 burst 同帧；打下一枚炸弹那一帧要爆两次）⇒ `RNG_ARRIVAL_CAPACITY` 64→**128**，读数写进 `screen.rs` 的 doc 并钉成断言。
+- ★**牙按站点逐个跑（八站，帧号＝首现处）**：`detonate_bomb_slot` 红@5029／削伞兵 `$6089` 红@186／打炸弹 `$6B2F` 红@4975／打飞艇 `$690F` 红@1002／破片打身体 `$551F` 红@3373／破片打飞艇 `$5612` 红@2130。★**两站没咬动**：`bomb_shot_tail`（这条骑法从没把炸弹打下来过）与破片削降落伞 `$5527`（没有碎片削掉过降落伞）⇒ 这两处的落账只是例程自己的次序，**尚无板子证人**，已在源码注释点名，补证人挂账。
+- **本批不证明**：上述两站无证人；burst 存储与非页存储的周期序；一颗词、一条命；★**残差一分未减**（零规则改动）⇒ 仍 **≈70%**。
+- **闸门口径**：`sabotage-domain --lib` **469 同数**、`sabotage-semantic --lib` **571 passed / 37 ignored**（201.7 s；★`the_four_life_ride_replays_with_no_machine` 的净页形状与数一字未动＝落账不动一个页字节）、`check --all-targets` 净、fmt 净、clippy 两 crate 内仅既有 `domain_standalone_replay_tests.rs:426`。
