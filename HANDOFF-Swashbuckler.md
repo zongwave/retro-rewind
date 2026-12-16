@@ -1096,3 +1096,23 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **遗留（P29 门控项已闭环，从遗留清单移除）**：低位生物贴脸钳位 golden e2e ✅ **结案**。剩余：①未建模 ZP 字段（$EF 流式回显、$F9/$FB/$FC/$FD 开局常量，§15u 记录，无捕获设施阻塞）；②f7818 已退化（如需复刻需重跑 scan_wing，§15s）；③（可选）p29 README「c14-19×y112-123」与 comparator「[32..39]×[y4,y28]」坐标口径注明。
 - **写域**：= p29_facehug_1216/p29_cmp_facehug.js（新增）+ p29_facehug_1216/SHA256SUMS.txt（10→11）+ HANDOFF-Swashbuckler.md（本段）；引擎/测试/其它证据零改动。
 - **提交**：sab_commit.sh —— 清单（p29_cmp_facehug.js + SHA256SUMS.txt + 本段 HANDOFF）。
+
+## 18. P30 D-move 过渡帧"双缓冲页"根因修复——JS↔golden 1:1 全量 0/8192 收口（2026-12-16 本会话）✅
+- **接入**：接 §17（P29 结案）后新起，用户指令「请继续 Swashbuckler 任务」；本会话把 P26 遗留 D-move 过渡帧"洞"从**根因**修复（非继续 lag-1 对拍口径）。改动=**引擎**：`js/game.js` 的 `renderHires` 实现双缓冲页模型。
+- **自证**：pwd=/home/ft/wzong/workspace/retro-rewind；本地 HEAD=680a1c1（P24 既存落后，禁 pull/rebase/reset/stash/merge）；origin/main 最新 swash HANDOFF=7a1fcd1 §17（P29）；写域=swashbuckler_js 子树 + HANDOFF-Swashbuckler.md；提交唯一路径=sab_commit.sh。工作区 `js/game.js` 磁盘 blob **== origin/main（P26-P29 已入库）+ P30 增量**（diff 仅 P30 注释/`hires` 字段/renderHires 双缓冲分支/API 导出，P30 提交是干净单主题）。
+- **根因（三路证据咬合，本会话新取证）**：
+  1. `probe_blit.ts`（$0A8F 帧界注入 tape，$0A15 读 $08C4、$0A57 读 $EB/$F9、$0A30 列循环口）→ **偶帧→PAGE1(#$20)、奇帧→PAGE2(#$40)** 交替（2701 blit 全被页目标覆盖；f0→20/f1→40/f2→20…）。
+  2. `dump_1700.ts`（双页真实 RAM $2000/$4000 各 8192B 落盘 + $1700 指针表）→ f01 PAGE1=`e6f65360`(idle)/PAGE2=`70a14c2e`；**f02 PAGE1=`e6f65360`(idle 原样)/PAGE2=`788eebe7`(pose09 背面！)**；f03 PAGE1=`b42f7ba1`(mov 首显)/PAGE2=`788eebe7`；f04 PAGE1=`b42f7ba1`/PAGE2=`a85f6d67`；f05+ 双页=`a85f6d67`（dump 相对 blit 滞后 1 帧）。
+  3. $1700 指针表（ptr8/9/13 全帧 27739/28142/30270 恒稳、头字节同）→ **排除指针别名**（#08 与 #09 不同帧，非"(伪影)"）；过场=页交换时序。
+  ⇒ golden 只抓可见 PAGE1 ⇒ 画 PAGE2 的奇数帧对 PAGE1 不可见、PAGE1 保留上一可见内容（idle,idle/mov,mov/stable…）；旧单页渲染把 pose09 画进"可见页"=真机 PAGE2 背面 `788eebe7…`（离任一 golden 最小 **37** 字节）= P30 洞。
+- **修复（js/game.js）**：`renderHires` 就地维护 `w.hires={par,p1}`——par 偶→画 PAGE1 并存 h.p1 返回新内容；par 奇→画 PAGE2（不可见）返回上次 PAGE1（stale 重复）；**返回值恒=PAGE1**（golden 口径）。`makeWorld`/`restart` 初始化/重置 `hires`。快照语义（p28/p29 renderState 走新 world 单次调用 par=偶→画 PAGE1）与旧行为逐字节一致（p28/p29 回归 0/8192 证）；顺序语义（每 $0A8F 调一次）得逐帧交替法定 PAGE1 序列 ⇒ JS dfN↔golden fN 变 **1:1 全量**（P26 lag-1 口径收口）。
+- **P30 comparator（新建）**：`workshop/evidence/p30_dmove_transient_1216/p30_cmp_pages.js`（`node p30_cmp_pages.js` exit 0）：
+  - **[1 DUAL-PAGE]** 真机双页 sha256 pin（dump_1700 落盘 .bin，非 JSON FNV 字段）：PAGE1 f2==golden f2（idle，可见页未变）+ PAGE2 f2==`788eebe7a15b7a86925b3ffdced8c30925d7dce16a59e7722cf398246f736607`（背面）+ PAGE1 f3==golden f3（mov）→ 全 OK。
+  - **[2 FIXED-1:1]** 修复后 **df01..df11 ↔ f01..f11 逐帧 0/8192（全量，含 f2/f4 stale 重复帧）** + 全 sha6 命中——主证（P26 的"dfN↔fN 除错帧外"lag-1 口径收口为无例外全量）。
+  - **[3 OLD-BUG]** 旧单页模型（每帧重置 w.hires 直画）**df2 输出==真机 PAGE2 f2（`788eebe7…` 字节级）**，离任一 golden 最小 **37** 字节（复现 P30 洞）；legacy df4 已提前印 stable `a85f6d67`（lag-1 症状=旧模型一帧超前，正是 P26 需 lag-1 的原因）→ 全 OK。
+- **SHA256SUMS**：p30_dmove_transient_1216/ 5 件（capture_dm.ts + dump_1700.ts + probe_blit.ts + p30_cmp_pages.js + README.md），`sha256sum -c` exit 0 全 5 中。
+- **回归门（当前磁盘==origin/main 引擎 + P30，本会话实跑全绿）**：`_smoke.js` PASS **hash=a779d9c3**（==历史基线；play 路径不用 renderHires，证明双缓冲零副作用）｜`_flowsim.js` PASS｜`_fx.js` PASS｜`_tone.js` PASS（bursts=[5,2]）｜`_bot.js` PASS（27 跑 0 掉命）｜`zp_page_audit.js` PASS｜`p28_cmp_right3.js` PASS（FIXED 0/8192，snapshot 语义不受影响）｜`p29_cmp_facehug.js` PASS（FIXED 0/8192 + IDLE 配对 + 增量全等）。
+- **/tmp**：本会话取证物 `/tmp/p30_1700.p1/p2_fN.bin`、`/tmp/p30_blit.json`、`/tmp/p30_dm.json(+.bin)`、`/tmp/swash_d_tape.json`（tape=`["D","",…]` 20 帧）；sha256 已钉在 comparator/README（.bin 不入库）。未触碰他人运行物（/tmp/swash/、/tmp/sabwt.*、/tmp/golden_*）。
+- **遗留（从 P29 清单接手）**：①未建模 ZP 字段（$EF 等，§15u）；②f7818 已退化（§15s）；③p29 README 坐标口径注明（可选）。P30 无新增遗留。
+- **写域**：= js/game.js（P30 双缓冲）+ p30_dmove_transient_1216/ 5 件 + HANDOFF-Swashbuckler.md（本段）；测试/其它证据/`gen/sprites.gen.js`/apple2-golden 零改动。
+- **提交**：sab_commit.sh —— 清单（js/game.js + p30 目录 5 件 + 本段 HANDOFF）。

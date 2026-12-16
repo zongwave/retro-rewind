@@ -194,12 +194,14 @@ function makeWorld(seed) {            // P12：真表后世界与 seed 无关（
     hitLog: [],                        // 验证用事件流水（确定性）
     fx: makeFx(),                      // P19 视觉层：命中火花/刺姿保持/倒地残影（不改模拟状态）
     drawFrames: 0,                     // $0A8F 出帧次数（原机一迭代可出多帧）
+    hires: { par: 0, p1: null },       // P30 双缓冲页模型（renderHires 的 PAGE1 缓冲 + 画页奇偶，见 renderHires）
   };
 }
 function restart(w) {   // $16B0 → $1803：新开局（保留 best）
   if (score(w) > w.best) { w.best = score(w); writeBest(w.best); }
   w.z = makeZP(); w.cycles = 0; w.wait = 0; w.keyQueue.length = 0;
   w.speed = 0x09; w.poseHold = 0; w.hitLog = []; w.frame = 0; w.fx = makeFx(); w.drawFrames = 0;
+  w.hires = { par: 0, p1: null };      // P30：新一局清双缓冲（见 renderHires）
   w.state = 'playing';
 }
 function score(w) { return w.z.$09C1 * 256 + w.z.$09C0; }   // $09C1:$09C0
@@ -1046,8 +1048,27 @@ function render(world, buf) {
 function hiresOff(y, c) { return (y & 7) * 0x400 + ((y >> 3) & 7) * 0x80 + (y >> 6) * 0x28 + c; }
 // 与 render() 同口径（同一 $0A55 精灵数据、同一在场位判定），只是改成“每字节 7 bit 的 HGR 显存”。
 // 玩家恒画（pose=$E8 pos=$ED）；actor 按在场位逐一 OR 置位（原机显存置位/无清场路径）。
+// ---- P30 双缓冲页模型（2026-12-16 实证，根因：D-move 过渡帧洞）----
+// 真机在 $0A8F 每帧把 5 个 actor 的 blit 交替画进 PAGE1/PAGE2（probe_blit：偶帧→PAGE1、
+// 奇帧→PAGE2；dump_1700 双页 sha：PAGE2 曾短暂持有 788eebe7=pose9 内容而 PAGE1 恒为可见流；
+// $1700 指针表逐帧稳定 ⇒ 非指针别名）。golden 只抓 PAGE1 ⇒ 奇数帧（画 PAGE2）对 PAGE1 是
+// 不可见的，PAGE1 保留上一可见内容（两个连续边界重复同一内容：idle,idle,mov,mov,stable…）。
+// 旧单页模型把 pose9 画进“可见页”，产出背面内容 788eebe7 —— 离任一 golden 最小 37 字节。
+// 修复：renderHires 在调用方 world 上就地维护双缓冲（P30）：
+//   w.hires.par 偶 → 本帧画 PAGE1（返回刚画内容）并存入 h.p1；
+//   w.hires.par 奇 → 本帧画 PAGE2（不可见），返回上一次 PAGE1（stale 重复）。
+//   返回值恒为 PAGE1（golden 口径）。
+//   快照语义（新 world 单次调用，如 p28/p29 renderState）自然 par=偶=画 PAGE1，与旧行为逐字节一致；
+//   顺序语义（每 $0A8F 调一次的 p26/p27/P30 对拍）得到逐帧交替的法定 PAGE1 序列。
+// 由此 JS dfN ↔ golden fN 变为 1:1 全量对拍（含去重“伪影”帧 f2/f4，P26 的 lag-1 口径收口）。
 function renderHires(w) {
   const z = w.z;
+  const h = w.hires || (w.hires = { par: 0, p1: null });
+  if (h.par === 1) {                       // 奇数调用：本帧画 PAGE2（不可见页）→ 返回上次 PAGE1
+    h.par = 0;
+    if (h.p1) return h.p1;
+  }
+  h.par = 1;                               // 偶数调用（首帧）：本帧画 PAGE1 → 全新渲染入 h.p1
   const buf = Uint8Array.from(HIRES_BG);   // 真拷贝（Uint8Array.from 深拷贝，防共享底层）
   const sheet = spriteSheet();
   const blit = (pose, pos) => {
@@ -1072,6 +1093,7 @@ function renderHires(w) {
   if (z.$09CD & 0x80) blit(z.$09D1, z.$08D1);              // 左人形
   if (z.$09CE & 0x80) blit(z.$09D2, z.$08D2);              // 右低位生物
   if (z.$09CF & 0x80) blit(z.$09D3, z.$08D3);              // 左低位生物
+  h.p1 = buf;
   return buf;
 }
 
