@@ -1914,6 +1914,9 @@ impl ScoreArrivals {
 /// that either holds the page or honestly does not - dates it. At the calls whose
 /// caller holds no page the pair stays boundary-only, and those calls are named in
 /// [`crate::updates`]; a quiet life buys only the gun-explode call, which has a page.
+/// 【P199b】added the muzzle triple `$5E3B`/`$5E4D`/`$5E58`: the fire leg holds its own
+/// page (`FireWorld::screen`), so [`crate::updates::fire_shell_step`] stamps each mix's
+/// own word at the instant its `STA` lands, ahead of the flash store.
 /// Everywhere the **value** is closed by [`crate::state::DomainSnapshot::rng_state`],
 /// which every ride diffs at the frame boundary, and the ride witness counts the
 /// stores at all eight sites so they cannot vanish silently.
@@ -1951,6 +1954,14 @@ pub enum RngWriter {
     /// high byte, odd ordinals the `$5171` high stores. The same 0/1 family as
     /// [`RngWriter::FlierCreateStep`], just longer.
     ShrapnelBurst,
+    /// 【P199b】`$5E38`/`$5E4A`/`$5E55` (stores `$5E3B`/`$5E4D`/`$5E58`): one of the
+    /// three muzzle mixes `fire_shell` runs while resolving the muzzle line's screen
+    /// pointer - low `^=` muzzle x-hi, high `^=` screen hi, low `^=` screen lo. The
+    /// three run as one batch per launched shot and every store of the batch lands
+    /// **ahead of** the flash byte's write, so [`RngArrival::detail`] is the mix
+    /// ordinal (0..2) and a page-carrying launch stamps exactly three consecutive
+    /// arrivals - the 0/1/2 sibling of [`RngWriter::FlierCreateStep`]'s pair.
+    MuzzleMix,
 }
 
 /// 【P195a】One RNG step inside one frame: who took it, what the word became, and

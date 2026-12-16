@@ -640,6 +640,12 @@ const CREATE_HI_SITE: u16 = 0x61AE;
 const BURST_RNG_LO_SITE: u16 = 0x5169;
 /// `$5171`: that step's high byte.
 const BURST_RNG_HI_SITE: u16 = 0x5171;
+/// 【P199b】`$5BC1`: the score delta XOR-ed into the RNG low byte inside
+/// `IncreaseScore`. The domain's twin is [`RngWriter::IncreaseScoreXor`].
+const SCORE_XOR_SITE: u16 = 0x5BC1;
+/// 【P199b】`$5E3B`/`$5E4D`/`$5E58`: the three muzzle-mix stores of `fire_shell`
+/// (low, high, low). The domain's twin is [`RngWriter::MuzzleMix`].
+const MUZZLE_MIX_SITES: [u16; 3] = [0x5E3B, 0x5E4D, 0x5E58];
 
 /// Every site the domain now places an arrival for besides the shrapnel step: four from
 /// 【P197a】 and the burst's pair from 【P198a】. The order also indexes `placed` below.
@@ -904,6 +910,8 @@ fn a_firing_life_censuses_the_kill_side_sites() {
     let mut new_site_draws = 0u64;
     let mut score_arrivals = 0u64;
     let mut burst_stamps = 0u64;
+    let mut muzzle_matched = 0u64;
+    let mut score_matched = 0u64;
     loop {
         let view = BotView::from_snapshot(game.snapshot());
         let key = decide(&view, &mut history, latch.frame);
@@ -990,6 +998,78 @@ fn a_firing_life_censuses_the_kill_side_sites() {
         for draw in &draws {
             *sites.entry(draw.pc).or_default() += 1;
         }
+
+        // 【P199b】the muzzle triple, placed: every store at `$5E3B`/`$5E4D`/`$5E58`
+        // has a MuzzleMix arrival of the right detail, carrying the byte the machine
+        // stored (low, high, low) at the frame position the machine had reached.
+        let muzzle_draws: Vec<_> = draws
+            .iter()
+            .filter(|d| MUZZLE_MIX_SITES.contains(&d.pc))
+            .collect();
+        let muzzle_stamps: Vec<_> = arrivals
+            .arrivals()
+            .iter()
+            .filter(|a| a.writer == RngWriter::MuzzleMix)
+            .collect();
+        assert_eq!(
+            muzzle_stamps.len(),
+            muzzle_draws.len(),
+            "frame {frames}: the machine stored the muzzle mixes {} times while the \
+             session stamped {}",
+            muzzle_draws.len(),
+            muzzle_stamps.len()
+        );
+        for (arrival, draw) in muzzle_stamps.iter().zip(muzzle_draws.iter()) {
+            assert_eq!(
+                arrival.stores_before, draw.page_before,
+                "frame {frames}: a muzzle mix sits at {} page stores on the session's \
+                 side and {} on the machine's",
+                arrival.stores_before, draw.page_before
+            );
+            let stored = if arrival.detail == 1 {
+                (arrival.rng_after >> 8) as u8
+            } else {
+                arrival.rng_after as u8
+            };
+            assert_eq!(
+                stored, draw.val,
+                "frame {frames}: the session's mix {} left {stored:#04X} where the \
+                 machine stored {:#04X}",
+                arrival.detail, draw.val
+            );
+        }
+        muzzle_matched += muzzle_stamps.len() as u64;
+
+        // 【P199b】the score delta's XOR, placed byte for byte at `$5BC1`.
+        let score_draws: Vec<_> = draws.iter().filter(|d| d.pc == SCORE_XOR_SITE).collect();
+        let score_stamps: Vec<_> = arrivals
+            .arrivals()
+            .iter()
+            .filter(|a| a.writer == RngWriter::IncreaseScoreXor)
+            .collect();
+        assert_eq!(
+            score_stamps.len(),
+            score_draws.len(),
+            "frame {frames}: the machine stored {} score XORs while the session \
+             stamped {}",
+            score_draws.len(),
+            score_stamps.len()
+        );
+        for (arrival, draw) in score_stamps.iter().zip(score_draws.iter()) {
+            assert_eq!(
+                arrival.stores_before, draw.page_before,
+                "frame {frames}: the score XOR sits at {} page stores on the session's \
+                 side and {} on the machine's",
+                arrival.stores_before, draw.page_before
+            );
+            assert_eq!(
+                arrival.rng_after as u8, draw.val,
+                "frame {frames}: the session's score XOR left {:#04X} where the machine \
+                 stored {:#04X}",
+                arrival.rng_after as u8, draw.val
+            );
+        }
+        score_matched += score_stamps.len() as u64;
         let burst_draws = draws
             .iter()
             .filter(|d| d.pc == BURST_RNG_LO_SITE || d.pc == BURST_RNG_HI_SITE)
@@ -1078,6 +1158,17 @@ fn a_firing_life_censuses_the_kill_side_sites() {
     assert_eq!(
         score_arrivals, 95,
         "IncreaseScoreXor arrivals no longer match the $5BC1 stores 1:1"
+    );
+    // 【P199b】both kill-side writers are now placed store for store, not merely
+    // counted: every one of the 95 score XORs and 3,585 muzzle-mix stores matched
+    // byte AND frame position against the bus census.
+    assert_eq!(
+        score_matched, 95,
+        "not every score XOR was placed-and-matched"
+    );
+    assert_eq!(
+        muzzle_matched, 3_585,
+        "not every muzzle mix was placed-and-matched"
     );
     assert_eq!(new_site_frames, 1_246, "the fresh-site frames moved");
     assert_eq!(new_site_draws, 3_680, "the fresh-site draws moved");

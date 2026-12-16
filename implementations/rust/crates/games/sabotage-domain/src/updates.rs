@@ -2724,8 +2724,9 @@ pub struct FireWorld<'a> {
 ///   the way to the screen pointer — low `^=` muzzle x-hi, high `^=` screen hi,
 ///   low `^=` screen lo (the second low mix rides the first mix's result). The
 ///   pointer those reads build is the muzzle line, so a caller that owns a page
-///   also gets the draw at `$5E5B-$5E67` (see [`muzzle_flash_pass`]); the mixes
-///   are what a pageless caller can still observe.
+///   also gets the draw at `$5E5B-$5E67` (see [`muzzle_flash_pass`]) **and** the
+///   【P199b】 three [`RngWriter::MuzzleMix`] arrivals the mixes stamp ahead of it;
+///   the mixes are what a pageless caller can still observe.
 /// - `$5E69-$5E78`: the sound tail — `world.sound <- [1, 0]`, but only when
 ///   `$6CD5` is negative (the idle class) or already `1`; any other sounding
 ///   effect is left as it stands, because a shot must not interrupt an
@@ -2779,10 +2780,24 @@ pub fn fire_shell_step(world: &mut FireWorld<'_>) -> bool {
     shell.dx = Fixed8x8::new(SHELL_DELTA_TABLE[index + 3], SHELL_DELTA_TABLE[index + 2]);
     shell.dy = Fixed8x8::new(SHELL_DELTA_TABLE[index + 1], SHELL_DELTA_TABLE[index]);
     // `$5E38`/`$5E4A`/`$5E55`: the three RNG mixes — low byte `$42E4`,
-    // high byte `$42E5`, the state word in the snapshot's byte order.
+    // high byte `$42E5`, the state word in the snapshot's byte order. Each mix is
+    // followed immediately by its own `STA`, so 【P199b】 stamps each mix's word the
+    // moment it exists: a page-carrying launch reads back three consecutive
+    // [`RngWriter::MuzzleMix`] arrivals (detail 0/1/2) with zero page stores behind
+    // them — the flash is this leg's first write, so a mix placed after any store
+    // would claim a position the machine's `STA` never occupied.
     *world.rng ^= x_hi as u16;
+    if let Some(page) = world.screen.as_deref_mut() {
+        page.note_rng_draw(RngWriter::MuzzleMix, 0, *world.rng);
+    }
     *world.rng ^= (SHELL_MUZZLE_SCREEN_HI_TABLE[y_hi as usize] as u16) << 8;
+    if let Some(page) = world.screen.as_deref_mut() {
+        page.note_rng_draw(RngWriter::MuzzleMix, 1, *world.rng);
+    }
     *world.rng ^= SHELL_MUZZLE_SCREEN_LO_TABLE[y_hi as usize] as u16;
+    if let Some(page) = world.screen.as_deref_mut() {
+        page.note_rng_draw(RngWriter::MuzzleMix, 2, *world.rng);
+    }
     // `$5E5B-$5E67`: the muzzle flash. `$5E45`/`$5E50` above already resolved the
     // screen pointer to the muzzle's line, so a caller that owns the page gets the
     // one-pixel XOR the machine writes next; a pageless caller does not, and loses
@@ -6780,6 +6795,75 @@ mod fire_shell_tests {
             .filter(|(_, (a, b))| a != b)
             .map(|(offset, _)| offset)
             .collect()
+    }
+
+    /// 【P199b】: a paged launch stamps its three muzzle mixes on the frame axis -
+    /// three consecutive `MuzzleMix` arrivals, detail 0/1/2, each carrying the word
+    /// its own `STA` left behind (low, high, low), sitting behind **zero** page
+    /// stores because the flash byte is the leg's first page write. The pageless
+    /// fold stamps nothing: the stamp is only reachable where the page is.
+    #[test]
+    fn a_paged_launch_stamps_the_three_muzzle_mixes() {
+        let angle = 0x20u8;
+        let muzzle = usize::from(SHELL_MUZZLE_ANGLE_TABLE[usize::from(angle)]);
+        let x_hi = u16::from(SHELL_MUZZLE_X_TABLE[muzzle]);
+        let y_hi = SHELL_MUZZLE_Y_TABLE[muzzle];
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        let mut rng = 0xabcd;
+        let mut score = Bcd16::new(0x34, 0x12);
+        let mut page = digits_only(score);
+        page.arm_page_change_log();
+        // Open the frame window with the same close-anchor-begin door the real frame
+        // body uses, or the zero asserted below is a tautology: the store counter
+        // only ticks inside an anchored window. (The mutation run caught exactly
+        // this - a stamp moved past the flash kept this witness green while the
+        // ride went red.)
+        page.close_net_window();
+        page.anchor_net();
+        page.begin_frame();
+        assert!(fire_paged(
+            &mut shells,
+            angle,
+            &mut rng,
+            &mut score,
+            &mut page
+        ));
+        let window = page.rng_arrivals();
+        let mixes: Vec<_> = window
+            .arrivals()
+            .iter()
+            .filter(|a| a.writer == RngWriter::MuzzleMix)
+            .collect();
+        assert_eq!(mixes.len(), 3, "one launch runs exactly three mixes");
+        let mut word = 0xabcdu16;
+        for (detail, mixed) in mixes.iter().enumerate() {
+            word ^= match detail {
+                0 => x_hi,
+                1 => u16::from(SHELL_MUZZLE_SCREEN_HI_TABLE[y_hi as usize]) << 8,
+                _ => u16::from(SHELL_MUZZLE_SCREEN_LO_TABLE[y_hi as usize]),
+            };
+            assert_eq!(u8::try_from(detail).unwrap(), mixed.detail);
+            assert_eq!(word, mixed.rng_after, "mix {detail} stamped the wrong word");
+            assert_eq!(
+                mixed.stores_before, 0,
+                "mix {detail} was placed after {} page stores; the flash is this leg's \
+                 first write",
+                mixed.stores_before
+            );
+        }
+        assert_eq!(rng, word, "the chain ends at the routine's exit word");
+        // No other writer's stamp may slip between the three: the leg runs the
+        // mixes as one batch, so the whole frame window is these three records.
+        let stream: Vec<_> = window.arrivals().iter().map(|a| a.writer).collect();
+        assert_eq!(
+            stream,
+            vec![
+                RngWriter::MuzzleMix,
+                RngWriter::MuzzleMix,
+                RngWriter::MuzzleMix
+            ],
+            "another writer's stamp slipped between the muzzle mixes"
+        );
     }
 
     /// `$5E5B-$5E67`: the muzzle flash is **one** byte and **one** bit — `LDY
