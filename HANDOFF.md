@@ -8464,3 +8464,12 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 - 已同步领域线：上一封「15 站 11 目标待归属」名单**撤回**，以勘正后 callers 字段为准。
 - 六步验收 `evidence/p108_runs.sh` 重跑：末行 `PASS P5b108 六步全过`（流件未变——bug 在分类腿不在采集腿，A/B 两跑逐字节仍等）。
 - 零规则照旧：不命名 `R-MOVE-2`／`R-MOVE-3`，`Game::tick()` 不接；`implementations/rust/**` 与 `specs/gamediff` 零改动零 stage；sabotage 零改动。
+
+## 第一百一十九段（DD2 取证线 · P5b110 交付：两站「无 JSR 现场」的真栈逐字节层图案——**chimera 错位窗勘正**，谱系统一归 bank7 `main_frame_loop_ed88`）
+
+- 闭合 p108 §⑤ 欠账：`ph$121e5`（`main_slot_scan_a1d3`，p108 分类全 stkwin 825/1244/1576）与 `ph$1e923`（`cmd_sprite_delta`，全 below8k 1979/1475/3243）的第 0 层归属——两站都在调度链上，"无现场"是 p108 观测口径问题，不是谱系缺口。
+- **核心勘正**：p108 的 `r1=st[1]|st[2]<<8` 在这两站读的是**错位半格窗（chimera）**——门站 PHA 字节数把 16 位窗挪开真返回址层一字节；spV/r1V 与 p108 逐字相等恰是错位的镜像（正对照：电池 M1 窗内两字节对调必须红 G2）。p108 的 r2/r3 同为 chimera，唯两处跨层巧撞真返回址（`121e5 r2=$FC5D`、`1e923 r3=$ED8E`），解释了少数"看似合理"数字为何没暴露。
+- 真栈（ROM 字节现场推导，非硬编码）：`121e5` sp=$F6 七层＝Ysave{0x34,0x1F}／Xsave 恒$01／$FC5D／bank$06／$804A／$EDC5／0xFF 初栈，谱系 门$A1C8(`jmp $a1c8`@stub$10003)←垫片$FC52←sweep$8048←**ed88@$EDC3**；`1e923` sp=$F9 五层＝save 恒$02（环 `LDY#0`+两 `INY` 推导）／$E85E／bank$06／$ED8E／0xFF，谱系 $E86C←$E7A2←**ed88@$ED8C**。三带 vSp=vPat=0；morph 2/1；bank 三带恒 0x06（仅 `lda $bfff` 单径，不外推）。
+- 门咬合：a1d3 四门相等 788/540/835；**每站全 10 计数 Σ+tail＝gateTot 三带全中**（recount 比通道件子集更严）；fuzz 尾账四门各 123（末站命中 f2105 后带尾 495 帧链照跑不抵站）；advL4 f3984 `gate=209` 落 x=0 合法（新环多跳）；交错律四式全带成立。
+- 件：`tools/p109_noncall_stream.js`（流）＋`tools/p109_noncall_channel.js`（G1..G6，G3 本批补**硬断言**——首版只报不断没牙）＋`evidence/p109_noncall_channel_tape_*.{jsonl×3}`＋`p109_recount.py`（独立复算＋三带答案钉）＋`p109_battery.py`（**BASE1 CAUGHT12 REGISTER2 VACUOUS0 BAD0**，REG＝卸闸归因）＋`p109_runs.sh` 五步全过＋`p109_checksums.txt` 10 条＋台账 `p5b110_noncall_layer0_ledger.md`。流件三带 A/B 两跑逐字节同；play1 独立重跑 evSha `8fa1ec809b5746f8` 两跑一致。
+- 未证在册：门 $A1C8 的 `$3E,X` 语义、Ysave/Xsave 玩法含义、bank 来源 beyond `lda $bfff`、`ed88` 如何选支路（P5b11 调度线未闭合）⇒ 本批零派发门主张。零规则照旧：不命名 `R-MOVE-2`／`R-MOVE-3`，`Game::tick()` 不接；`implementations/rust/**` 与 `specs/gamediff` 零改动零 stage；sabotage/swashbuckler 零改动；p108 台账正文一字未改（历史读数保留，其两类语义以本批为准）。

@@ -1,0 +1,17 @@
+BASE     未突变输入必须过（play1 带）                                        期望        | 退出码 0
+M1       121e5 一笔 chimera 窗两字节对调（st[1]⇄st[2]，r1 变）                期望 G2     | G2
+M2       121e5 一笔栈窗整体 +1 错位（插顶字节）                                 期望 G3     | G3
+M3       1e923 一笔保存字节与 r1 低字节对调（st[1]⇄st[2]）                      期望 G3     | G3
+M4       121e5 一笔 ret1 低字节 +1（naive 返回址 off-by-one）               期望 G3     | G3
+M5       删最后一笔 1e923 事件（cN ⇄ p108 站行）                             期望 G1     | G1
+M6a      121e5 一笔 gate 计数 −1（Σ+tail＝gateTot 恒等）                   期望 G4     | G4
+M6b      121e5 一笔 x 翻转 0→1（gate=1 新环落 x=1，交错律）                    期望 G4     | G4
+M7       meta.budget+1（budget ⇄ p108）                             期望 G1     | G1
+M8       一笔事件 i 改重号（事件序号封闭）                                       期望 G5     | G5
+M9       工具副本 ROM md5 钉改零                                         期望 G6     | G6
+M10      工具副本 cmd 保存字节推导位改一（现场推导在承重）                              期望 G6     | G6
+M11      工具副本 ret1 期望改 +1（ROM 现算返回址在承重）                           期望 G3     | G3
+REG1     卸 G2 后 M1 突变必须过（r1V 牙专属 G2）                              期望 REG    | 退出码 0（卸闸后过＝牙归属此闸）
+REG2     卸 G4 交错律后 M6b 突变必须过（此牙专属 G4）                             期望 REG    | 退出码 0（卸闸后过＝牙归属此闸）
+
+合计: BASE1 CAUGHT12 REGISTER2 VACUOUS0 BAD0
