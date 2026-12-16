@@ -4,6 +4,16 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P182a（已推 `f94c7b9`）：**★骑法两侧各自答题——策略按键时两边都按，域自己的闩与板子的 `$C000` 逐帧对；这条新轴当场抓出一条跨重启的陈旧闩（帧 1149 域 `0x20`／板 `0x59`）**
+
+- 证了什么：**激励的来源换了**。【P181a】拆掉门之后，旗舰骑法 `bot_ride_frame` 仍把 harness 模型算出的读数喂给域；本批起策略决定一枚键 ⇒ `m.key_down(key)`（板子）＋`latch.issue(key)`（harness 模型）＋`game.press_key(key)`（**域**），然后 `game.tick(reading.paddle_count, reading.paddle_buttons)` 的键盘半**只**由域自己的闩答。同样的处理用在三条板子骑法与两条无机器骑法（共 5 处驱动）。
+- ★**新轴（逐帧，不是逐边界）**：`assert_eq!(ran.keyboard, m.key_latch_byte())`——域的闩 vs 板子的 `$C000`。既有的 `device_readings == latch.input()` 保留，它钉的是**模型 vs 板子**；从此三方各答各的，harness 那个手写模型不再是域的激励来源，只是预测与帧钟。
+- ★**这条轴当场抓到东西**：改动中途实测红在帧 1149／帧 1778——域答 `0x20`、板子持 `0x59`。机理：重启那一下 harness `m.key_down(b'Y')` 按了板子、并 `settle_after_harness_key(b'Y')` 告诉了**自己的模型**（【P121a】），**却从没告诉域**；跨过重启后两块闩存的已经不是同一个状态。帧体几十批没发现，是因为位 7 之下的字节什么都不要（【P180a】/【P181a】口径）——**状态早就分手，行为一直没分手**，直到手形门接上才逼成差异。
+- ★**修法＝同一枚键也在域上按**（`game.press_key(b'Y')`）＋重启搬到手形门 `restart_from_press_by_hand([0,0], 0, [false,false])`（取代手递 `RestartInput{ keyboard: 0xd9 }`）。变异自检：只去掉那一按 ⇒ `the_survival_bot_rides_through_a_restart` 红在『the domain did not restart with the board：`StillWaiting` vs `Restarted`』⇒ 域的闩现在是**唯一来源**，那一按承重。
+- ★**开局也搬到手形门**：`domain_opening`／`domain_opening_seeded` 改走 `opening_from_press_by_hand`／`press_key`＋`restart_from_press_by_hand`，于是会话的闩从第一帧起就歇在裸 `0x59`，与板子和模型一致；★**全套 598 条证人一位没动**（560 passed／38 ignored，含每一条页面／声音／文本／离屏对账）⇒「帧体不吃位 7 之下的字节」从【P180a】的局部结论升级为**跨全套的观察**。
+- 没证：字节门仍留在**别的调用者**手里——`restart_after_death`／`opening_after_keyloop`／`tick_on_record` 合计 54 处（`domain_paddle_band_tests` 占 29），测试里 38 处 `keyboard:` 直接写十六进制 ⇒ `GunInput::keyboard` 字段本体仍不能删；新轴只覆盖三条板子骑法的**帧边界**，帧内哪一刻花的选通仍未证；无机器骑法里那个模型仍在（现在是脚本＋帧钟），其"何时按"仍无证人；**残差一分未减** ⇒ 完成度不变（≈70%）。
+- 闸门：`sabotage-domain` **436 passed**；`sabotage-semantic --lib` **560 passed / 38 ignored**（129.5 s）；`cargo check --all-targets` 两条目标干净；`fmt --check` 净；clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 一条。
+
 ## P181a（已推 `49bbda6`）：**★帧门只剩一只手——`Game::tick(paddle_count, paddle_buttons)` 成唯一入口，板级字节门 `tick(GunInput)` 与手形门 `tick_from_hand` 一并消失：调用者再没有地方写出一帧的 `$C000` 读数，而两侧证人（436／560−38）一位没动**
 
 - 证了什么：账上"甲"剩下的那半句里的**门**。【P175a】立手形门、【P176a】把它接到重开、【P177a】–【P179a】把它推到最宽的两条骑法、【P180a】把重启与开局的**帧体**也搬过去——可那扇**字节门**一直还开在旁边：`Game::tick(GunInput)` 让人能直接递一个 `$C000` 读数。本批把它并掉：旧 `tick(input)` 改私有 `tick_on(input)`，公开的 `tick` 只剩 paddle 两个参数，键盘半一律 `self.keyboard.reading()`；`tick_from_hand` 同名合并（它本来就只差"键盘半从闩出"这一句）。

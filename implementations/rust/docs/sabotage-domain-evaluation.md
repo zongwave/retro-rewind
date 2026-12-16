@@ -2687,3 +2687,11 @@ clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那�
 - 闸门的牙两条：① `hex_ledger_tests` 在数掉下来时当场红「below budget: lower the number」⇒ 预算与源码不许脱钩（674→602，named 下限 198→**210**，删名字凑预算会被下限拦下）；② 变异 `SCORE_LO = 0x42ed` ⇒ `domain_fire_tests` 整片红（已回滚）⇒ 写错 digit 会被当天发现。
 **本批不证明**：**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 0、新增行为 0。★剩下 **602** 处是硬债，集中在例程体内联的**记录块字段**（`$4348`–`$434D`／`$4370`–`$4371`／`$5B26`–`$5B2B`／`$6B4B`–`$6B57`），要先证清基址＋步长＋这一格是谁才敢命名；`domain_export` 的 `usize` 常量与 `ram_map` 的 `u16` 常量仍是两份声明；harness 那半个闩模型与 `device_readings` 形状 assert 照旧。
 闸门：`sabotage-domain --lib` **440 passed**、`sabotage-semantic --lib` **563 passed / 38 ignored**（130.9 s）、`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`cargo fmt` 已跑、`hex_ledger` 五条证人绿（210 named／bare 除 `semantic_routines=602` 全 0）；入库基底为自己的 P186b `de13ee1`，推完 173 个 sabotage 路径逐文件比 blob 全 SAME。
+
+**——P188a 落地（`e433f86`：终验收的两条长跑进普通闸门——五条种子的无机器回放从此每次闸门都跑）**：**"脱离模拟器自主运行"从一条需要有人记得跑的证人，变成默认必须过的一格**
+
+- ★`the_four_life_ride_replays_with_no_machine`（五种子 × 三条命；机器在场骑完之后**不再步进任何一帧机器**，重放 **68,381** 个帧边界，每边界比整页 8,192 字节＋喇叭轴，文本 960 格由会话自己的打印声明派生）与 `a_second_policy_rides_the_contract_and_replays_with_no_machine`（第二种策略，2,870 边界）去掉 `#[ignore]` ⇒ `sabotage-semantic --lib` 由 **563/38** 变 **565/36**。
+- ★代价被量下来写在文件头：单跑 159.8 s／6.4 s；进闸后整闸门 **156.3 s** 与 **159.1 s** 两次实测（wall 171.7 s，峰值 696 MB），因为骑法与其它证人共享线程池，墙钟只多约 30 s。★测量口径自纠：`/usr/bin/time -v` 的 peak RSS 读的是 cargo 自己（237 MB 是假数），`-f %M` 才量到被测子进程（696 MB）。
+- 牙：`FLIER_THRESHOLDS[0] = 0x40 → 0x41` 一格 ⇒ 刚进闸的证人 0.04 s 就红；已回滚。
+**本批不证明**：★买的是**方向**不是终点——Phase B 的输入流仍来自步进过机器的 Phase A，所以钉住"给定这串决定，世界不再读 RAM"，不证明"域自己会挑这串决定"；oracle 仍是记录真值而非独立规格；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 0。
+闸门：`sabotage-semantic --lib` **565 passed / 36 ignored**（最终字节复跑 159.1 s）、`sabotage-domain --lib` **440 passed**、`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`cargo fmt --check` 净；入库基底为自己的 P187b `9bdf7b6`。
