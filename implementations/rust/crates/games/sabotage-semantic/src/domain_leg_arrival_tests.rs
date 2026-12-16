@@ -48,7 +48,7 @@
 //! proof that no other code path reaches `$6A87`.
 
 use crate::domain_ground_band_tests::page_of;
-use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
+use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, seed_bomber_wave};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
     line_address_raw, page_digest_of, BombDrawArrival, Game, Screen, BOMB_SPRITE_BYTES,
@@ -276,7 +276,7 @@ fn the_bomb_drawer_arrives_exactly_where_the_domain_runs_its_bomb_passes() {
             .all(|b| b.status == 0 && b.old_status == 0);
         let live_at_head = head.bombs.iter().filter(|b| b.status != 0).count();
         game.clear_bomb_draw_log();
-        game.tick(quiet_input());
+        game.tick(0, [false, false]);
         let mut arrivals = Vec::new();
         let pc = run_frame_counting(&mut m, &mut arrivals);
         let spawned_this_frame = game
@@ -482,7 +482,7 @@ fn parked_frames_arrive_at_the_bomb_drawer_never() {
     let (mut m, mut game) = defused_pair(0);
     for frame in 0..=SEED_ZERO_END {
         game.clear_bomb_draw_log();
-        game.tick(quiet_input());
+        game.tick(0, [false, false]);
         let mut arrivals = Vec::new();
         let pc = run_frame_counting(&mut m, &mut arrivals);
         assert_eq!(
@@ -542,10 +542,10 @@ fn the_ram_copy_of_the_bomb_routine_is_the_fused_one() {
     let mut seen = 0usize;
     let mut frames_seen = 0usize;
     for frame in 0..fused_frames {
-        fused_game.tick(quiet_input());
+        fused_game.tick(0, [false, false]);
         let fused_pc = fused.run_frame(FRAME_CAP);
         defused_game.clear_bomb_draw_log();
-        defused_game.tick(quiet_input());
+        defused_game.tick(0, [false, false]);
         let mut arrivals = Vec::new();
         let defused_pc = run_frame_counting(&mut defused, &mut arrivals);
         if !arrivals.is_empty() {

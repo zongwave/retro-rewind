@@ -87,6 +87,7 @@ use crate::domain_bomb_scan_tests::{
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_survival_bot_tests::{decide, start_a_bot_ride, BotView};
 use crate::domain_tick_frame_tests::diff_fields;
+use crate::domain_tick_frame_tests::tick_on_record;
 use crate::MAIN;
 use sabotage_domain::SHELL_SLOTS;
 use sabotage_domain::{
@@ -346,7 +347,7 @@ fn ride(seed: u16, cap: u32, notes: &mut Vec<String>, owners: &mut Vec<String>) 
         let opened_byte = game.page().byte_at(watch);
         let opened_owner = game.page().last_writer_at(watch);
         game.clear_bomb_draw_log();
-        game.tick(input);
+        tick_on_record(&mut game, input);
         latch.advance();
         let pc = m.run_frame(400_000);
         m.key_up();

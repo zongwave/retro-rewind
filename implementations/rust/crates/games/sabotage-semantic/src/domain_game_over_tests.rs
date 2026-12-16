@@ -274,7 +274,7 @@ fn a_rebooted_ride_prints_its_own_score_and_carries_both_pages_into_the_second_l
     let mut death_frame = 0u32;
     loop {
         death_frame += 1;
-        game.tick(quiet_input());
+        game.tick(0, [false, false]);
         let pc = m.run_frame(400_000);
         assert_eq!(
             game.page().page(),
@@ -394,7 +394,7 @@ fn a_rebooted_ride_prints_its_own_score_and_carries_both_pages_into_the_second_l
     let mut second_life_writes = 0usize;
     for frame in 1..=LIFE_TWO_FRAMES {
         let before = game.page().page().to_vec();
-        game.tick(quiet_input());
+        game.tick(0, [false, false]);
         second_life_writes += before
             .iter()
             .zip(game.page().page().iter())

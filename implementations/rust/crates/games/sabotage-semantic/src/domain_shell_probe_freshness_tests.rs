@@ -64,6 +64,7 @@
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_survival_bot_tests::{decide, start_a_bot_ride, BotView};
 use crate::domain_tick_frame_tests::diff_fields;
+use crate::domain_tick_frame_tests::tick_on_record;
 use crate::{KEYLOOP, MAIN};
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
@@ -518,7 +519,7 @@ fn ride(seed: u16) -> (ProbeCensus, Vec<ProbeReading>) {
         );
         let input = latch.input();
         let boundary_digest = begin_frame(&page_of(&m));
-        game.tick(input);
+        tick_on_record(&mut game, input);
         latch.advance();
         let pc = m.run_frame(400_000);
         m.key_up();

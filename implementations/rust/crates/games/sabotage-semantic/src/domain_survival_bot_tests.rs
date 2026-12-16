@@ -61,6 +61,7 @@ use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::{
     booted_machine, booted_machine_seeded, domain_opening, domain_opening_seeded,
 };
+use crate::domain_tick_frame_tests::tick_on_record;
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use crate::domain_title_screen_tests::{off_screen_of, OffScreenAxis, TextAxis};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
@@ -378,7 +379,7 @@ fn bot_ride(frames: u32, cap_alive: u32) -> BotRide {
         }
         let input = latch.input();
         latch.advance();
-        game.tick(input);
+        tick_on_record(&mut game, input);
         let after = BotView::from_snapshot(game.snapshot());
         // A strobe on a fire frame with the pool not full is one shot the bot
         // pulled; a para that vanished **while a shell of ours was in the air**
@@ -698,7 +699,7 @@ fn bot_ride_variant(frames: u32, variant: u8) -> u32 {
         }
         let input = latch.input();
         latch.advance();
-        game.tick(input);
+        tick_on_record(&mut game, input);
         if game.snapshot().restart_pending {
             return frame;
         }
@@ -935,7 +936,7 @@ fn the_board_ride_holds_through_the_whole_game() {
             reading, input,
             "frame {frame}: the device ports did not hand over the byte the latch predicts"
         );
-        game.tick(input);
+        tick_on_record(&mut game, input);
         latch.advance();
         let spkr_before = m.bus.spkr;
         let pc = m.run_frame(400_000);
@@ -1081,8 +1082,9 @@ fn the_board_ride_holds_through_the_whole_game() {
 /// tripping over).
 #[cfg(test)]
 mod flight_probe_tests {
-    use super::{GUN_X, GUN_Y, PARA_BYTE_PX, UP_ANGLE};
+    use super::{GUN_X, GUN_Y, PARA_BYTE_PX, SHELL_KEY, UP_ANGLE};
     use crate::domain_opening_tests::domain_opening;
+    use crate::domain_tick_frame_tests::{board_answer, tick_on_record};
     use sabotage_domain::{Bcd16, Game, GunInput, Screen};
 
     /// A **bare** lit pixel is not a target. Planting a lit byte directly in the
@@ -1100,11 +1102,11 @@ mod flight_probe_tests {
         snapshot.current_gun_angle = UP_ANGLE as u8;
         let mut game = Game::new(snapshot, page);
         let fire = GunInput {
-            keyboard: 0xA0,
+            keyboard: board_answer(SHELL_KEY),
             paddle_count: 0,
             paddle_buttons: [false, false],
         };
-        game.tick(fire);
+        tick_on_record(&mut game, fire);
         let shell = *game
             .snapshot()
             .shells
@@ -1126,7 +1128,7 @@ mod flight_probe_tests {
         let (snapshot, _old) = game.into_parts();
         let mut game = Game::new(snapshot, page);
         for frame in 0..6u32 {
-            game.tick(GunInput::default());
+            game.tick(0, [false, false]);
             let live = game
                 .snapshot()
                 .shells
@@ -1189,15 +1191,18 @@ mod flight_probe_tests {
         let mut game = Game::new(snapshot, page);
         for frame in 0..14u32 {
             let keyboard = if fire && frame % 3 == 0 {
-                0xA0
+                board_answer(SHELL_KEY)
             } else {
                 UP_ANGLE as u8
             };
-            game.tick(GunInput {
-                keyboard,
-                paddle_count: 0,
-                paddle_buttons: [false, false],
-            });
+            tick_on_record(
+                &mut game,
+                GunInput {
+                    keyboard,
+                    paddle_count: 0,
+                    paddle_buttons: [false, false],
+                },
+            );
             let snap = game.snapshot();
             if snap.paras[3].status == 0 {
                 return (Some(frame), snap.score.value(), snap.paras[3].y);
@@ -1285,18 +1290,21 @@ mod flight_probe_tests {
             snapshot.current_gun_angle = angle;
             let mut game = Game::new(snapshot, page);
             let fire = GunInput {
-                keyboard: 0xA0,
+                keyboard: board_answer(SHELL_KEY),
                 paddle_count: 0,
                 paddle_buttons: [false, false],
             };
-            game.tick(fire);
+            tick_on_record(&mut game, fire);
             let mut trail = Vec::new();
             for _ in 0..12 {
-                game.tick(GunInput {
-                    keyboard: angle,
-                    paddle_count: 0,
-                    paddle_buttons: [false, false],
-                });
+                tick_on_record(
+                    &mut game,
+                    GunInput {
+                        keyboard: angle,
+                        paddle_count: 0,
+                        paddle_buttons: [false, false],
+                    },
+                );
                 let shell = game
                     .snapshot()
                     .shells
@@ -1411,7 +1419,7 @@ fn board_ride_from_seed(seed: u16, cap: u32) -> (u32, u16, usize) {
             reading, input,
             "seed {seed:#06x} frame {frame}: the device ports did not hand over the byte the latch predicts"
         );
-        game.tick(input);
+        tick_on_record(&mut game, input);
         latch.advance();
         let pc = m.run_frame(400_000);
         m.key_up();
@@ -2170,7 +2178,7 @@ pub(crate) fn bot_ride_frame(
         "frame {frame}: the device ports did not hand over the byte the latch predicts"
     );
     let input = latch.input();
-    game.tick(input);
+    tick_on_record(game, input);
     latch.advance();
     let spkr_before = m.bus.spkr;
     let pc = m.run_frame(400_000);

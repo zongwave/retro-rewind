@@ -136,7 +136,7 @@ fn restart_ride(seed: u32) -> (u32, usize, u32) {
     // Life one: the ordinary frame shape, up to the key loop.
     let mut boundary = None;
     for frame in 0..LIFE_ONE_FRAMES {
-        game.tick(quiet_input());
+        game.tick(0, [false, false]);
         let pc = m.run_frame(400_000);
         assert_eq!(
             game.page().page(),
@@ -270,7 +270,7 @@ fn ride_life(m: &mut SemanticMachine, game: &mut Game, pin: u32, limit: u32, tag
     let mut text = TextAxis::new();
     for frame in 0..limit {
         let before = game.page().page().to_vec();
-        game.tick(quiet_input());
+        game.tick(0, [false, false]);
         writes += before
             .iter()
             .zip(game.page().page().iter())
@@ -312,7 +312,7 @@ fn ride_frames(m: &mut SemanticMachine, game: &mut Game, frames: u32, tag: &str)
     let mut text = TextAxis::new();
     for frame in 1..=frames {
         let before = game.page().page().to_vec();
-        game.tick(quiet_input());
+        game.tick(0, [false, false]);
         writes += before
             .iter()
             .zip(game.page().page().iter())
@@ -563,7 +563,7 @@ fn ride_injected(m: &mut SemanticMachine, mut game: Game, tag: &str) -> (Game, u
     let mut writes = 0usize;
     for frame in 0..LIFE_LIMIT {
         let before = game.page().page().to_vec();
-        game.tick(quiet_input());
+        game.tick(0, [false, false]);
         writes += before
             .iter()
             .zip(game.page().page().iter())
@@ -855,7 +855,7 @@ fn ride_injected_pinned(
     let mut writes = 0usize;
     for frame in 0..LIFE_LIMIT {
         let before = game.page().page().to_vec();
-        game.tick(quiet_input());
+        game.tick(0, [false, false]);
         writes += before
             .iter()
             .zip(game.page().page().iter())
@@ -1054,7 +1054,7 @@ fn ride_signature(pins: &[u32; 5], cursor: u8) -> CursorRide {
     };
     for frame in 0..LIFE_LIMIT {
         let before = game.page().page().to_vec();
-        game.tick(quiet_input());
+        game.tick(0, [false, false]);
         ride.writes += before
             .iter()
             .zip(game.page().page().iter())
@@ -1292,8 +1292,8 @@ fn a_restart_needs_no_cpu_registers() {
         }
         derived.park_bomber_phase(1);
         handed.park_bomber_phase(1);
-        derived.tick(quiet_input());
-        handed.tick(quiet_input());
+        derived.tick(0, [false, false]);
+        handed.tick(0, [false, false]);
         ticks += 1;
     }
     assert!(
@@ -1409,8 +1409,8 @@ fn a_restart_needs_no_cpu_registers() {
         if derived.snapshot().restart_pending || handed.snapshot().restart_pending {
             break;
         }
-        derived.tick(quiet_input());
-        handed.tick(quiet_input());
+        derived.tick(0, [false, false]);
+        handed.tick(0, [false, false]);
         frames += 1;
         let diffs = diff_fields(derived.snapshot(), handed.snapshot());
         assert!(

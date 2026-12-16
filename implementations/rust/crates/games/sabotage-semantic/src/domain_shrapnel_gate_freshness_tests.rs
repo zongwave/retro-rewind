@@ -40,7 +40,7 @@
 //! What this does **not** prove yet is listed on the tests below.
 
 use crate::domain_ground_band_tests::page_of;
-use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
+use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, seed_bomber_wave};
 use crate::MAIN;
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
@@ -490,7 +490,7 @@ fn ride(seed: u32, wave: bool) -> (Census, Vec<GateCall>) {
 
     for frame in 0..FRAME_CAP {
         let boundary_digest = begin_frame(&page_of(&m));
-        game.tick(quiet_input());
+        game.tick(0, [false, false]);
         let pc = m.run_frame(400_000);
         census.frames = frame + 1;
         assert_eq!(

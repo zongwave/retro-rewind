@@ -32,7 +32,7 @@
 //!   six-byte fingerprint on its own does **not** tell the para drawer and the
 //!   walking trooper apart. The second column does.
 
-use crate::domain_tick_frame_tests::{boot_quiet_game, quiet_input};
+use crate::domain_tick_frame_tests::boot_quiet_game;
 use crate::{SemanticMachine, MAIN};
 use sabotage_domain::{Game, Screen};
 use std::collections::BTreeMap;
@@ -178,7 +178,7 @@ fn domain_frame(game: &mut Game) {
     // since P77w the session owns the state it acts on. The board holds nothing:
     // no `peek` on this path. Supply equality against the board is pinned by
     // `the_records_only_supply_matches_the_board_frame_after_frame`.
-    game.tick(quiet_input());
+    game.tick(0, [false, false]);
 }
 
 /// Boot, seed and ride `frames` machine frames with the domain page alongside,

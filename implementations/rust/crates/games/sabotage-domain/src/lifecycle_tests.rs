@@ -34,12 +34,12 @@
 //! (a [`Game::press_key`] and a hand-typed `$C000` byte open one and the same life) and
 //! [`a_quiet_opening_key_moves_the_whole_run`] (what happens when the press that opened a
 //! life is *not* followed by a second offer). With [`ride`] now running on presses and
-//! [`Game::tick_from_hand`] alone — every death-frame pin of P87a-P112a unmoved, which is what
+//! [`Game::tick`] alone — every death-frame pin of P87a-P112a unmoved, which is what
 //! makes that a transcription and not a new stimulus — no board-free path in this module names
 //! a `$C000` reading any more — with one deliberate exception: ★【P180a】's
 //! [`the_restart_bodies_on_the_latch_not_on_the_callers_byte`] names two bytes on purpose, because
 //! what it proves is that the byte door still bites while the hand door does not.
-//! The paddle half stays a reading on purpose ([`Game::tick_from_hand`] says why).
+//! The paddle half stays a reading on purpose ([`Game::tick`] says why).
 //!
 //! What this module does **not** prove: that any of it matches the Apple II.
 //! That is what the `sabotage-semantic` rides are for, and they pin the same
@@ -578,7 +578,7 @@ fn fold(mut hash: u64, bytes: &[u8]) -> u64 {
 /// nothing, then a press of the steer key restarts the world in place.
 ///
 /// P177a: the keyboard reaches the session as **presses** only — [`Game::press_key`] when the
-/// script says a key, [`Game::tick_from_hand`] to run the frame, [`Game::restart_from_press`]
+/// script says a key, [`Game::tick`] to run the frame, [`Game::restart_from_press`]
 /// at every key loop — where before it was a byte this function maintained by hand. The
 /// stimulus is unchanged and the unchanged pins are the evidence; see [`Repress`] for the one
 /// frame class where the old byte meant more than the code alone (the frame after a restart).
@@ -720,8 +720,8 @@ fn ride(game: &mut Game, frames: u32, frame0: u32, repress: Repress) -> Ride {
         }
         owed = false;
         // The scripted player's paddle stays parked at count 0; only the keyboard half
-        // comes from the hand, which is the whole claim of this call ([`Game::tick_from_hand`]).
-        game.tick_from_hand(0, [false, false]);
+        // comes from the hand, which is the whole claim of this call ([`Game::tick`]).
+        game.tick(0, [false, false]);
         let after = game.page().page_digest();
         write_frames += u32::from(after != before_page);
         printout_event_frames

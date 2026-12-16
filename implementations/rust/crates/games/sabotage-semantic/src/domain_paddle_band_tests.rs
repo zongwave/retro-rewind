@@ -413,6 +413,7 @@
 
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::{booted_machine, booted_machine_seeded, RNG_STEP};
+use crate::domain_tick_frame_tests::tick_on_record;
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
@@ -1028,10 +1029,7 @@ fn the_gun_chases_a_paddle_that_moves_between_frames() {
                 )
             });
             if frame > 0 {
-                game.tick(sabotage_domain::GunInput {
-                    paddle_count: count,
-                    ..quiet_input()
-                });
+                game.tick(count, [false, false]);
             }
             let diffs = diff_fields(game.snapshot(), &board);
             assert!(
@@ -1297,7 +1295,7 @@ fn the_dead_band_is_exactly_one_pixel_wide() {
                 )
             });
             if frame > 0 {
-                game.tick(input);
+                tick_on_record(game, input);
             }
             let diffs = diff_fields(game.snapshot(), &board);
             assert!(
@@ -1558,7 +1556,7 @@ fn the_gun_lands_on_the_target_instead_of_stepping_past_it() {
                 )
             });
             if frame > 0 {
-                game.tick(input);
+                tick_on_record(game, input);
             }
             let diffs = diff_fields(game.snapshot(), &board);
             assert!(
@@ -1771,7 +1769,7 @@ fn the_reload_tail_re_calibrates_the_paddle_and_wipes_the_gun() {
             )
         });
         if frame > 0 {
-            game.tick(input);
+            tick_on_record(game, input);
         }
         let board = m.domain_snapshot();
         let diffs = diff_fields(game.snapshot(), &board);
@@ -1956,10 +1954,7 @@ fn the_reload_tail_re_calibrates_the_paddle_and_wipes_the_gun() {
             vec![band.calls[post]],
             "post-restart frame {post} is not the pinned single read_paddle call"
         );
-        game.tick(sabotage_domain::GunInput {
-            paddle_count: calls[0].1,
-            ..quiet_input()
-        });
+        game.tick(calls[0].1, [false, false]);
         let board = m.domain_snapshot();
         assert_eq!(
             (
@@ -2272,7 +2267,7 @@ fn the_gun_lands_on_the_remainder_going_down_and_on_both_clamps() {
                 )
             });
             if frame > 0 {
-                game.tick(input);
+                tick_on_record(game, input);
             }
             let diffs = diff_fields(game.snapshot(), &board);
             assert!(
@@ -2469,7 +2464,7 @@ fn the_paddle_count_the_frame_loop_needs_no_longer_comes_from_the_board() {
             )
         });
         if frame > 0 {
-            game.tick(input);
+            tick_on_record(game, input);
         }
         fed.push(count);
         let board = m.domain_snapshot();
@@ -2619,7 +2614,7 @@ fn ride_clamp_band(ports: &[f64]) -> ClampBandCols {
             )
         });
         if frame > 0 {
-            game.tick(input);
+            tick_on_record(game, input);
         }
         let board = m.domain_snapshot();
         let diffs = diff_fields(game.snapshot(), &board);
@@ -3094,7 +3089,7 @@ fn a_whole_life_rides_on_derived_counts_alone() {
         });
         if let Some(asked) = asked {
             // The frame body runs on the byte the latch just reported, not on a paraphrase of it.
-            let ran = game.tick_from_hand(pair.1, [false, false]);
+            let ran = game.tick(pair.1, [false, false]);
             assert_eq!(
                 ran.keyboard, asked,
                 "frame {frame}: the frame did not run on the latch the domain reported"
@@ -3306,7 +3301,7 @@ fn a_whole_life_rides_on_derived_counts_alone() {
         );
         latch_checks += 1;
         ride_life_frame_fused(&mut m, pos);
-        game.tick_from_hand(pair.1, [false, false]);
+        game.tick(pair.1, [false, false]);
         let board = m.domain_snapshot();
         assert_eq!(
             diff_fields(game.snapshot(), &board),
@@ -3486,7 +3481,7 @@ fn a_second_death_and_the_third_life_also_run_on_derived_counts() {
                 )
             });
             if frame > 0 {
-                game.tick(input);
+                tick_on_record(game, input);
             }
             let board = m.domain_snapshot();
             let diffs = diff_fields(game.snapshot(), &board);
@@ -3677,10 +3672,7 @@ fn a_second_death_and_the_third_life_also_run_on_derived_counts() {
         let pair = (num_before, count_of(port_for(num_before, pos)));
         ride_life_frame_fused(&mut m, pos);
         let game = game.as_mut().expect("game");
-        game.tick(sabotage_domain::GunInput {
-            paddle_count: pair.1,
-            ..quiet_input()
-        });
+        game.tick(pair.1, [false, false]);
         let board = m.domain_snapshot();
         assert_eq!(
             diff_fields(game.snapshot(), &board),
@@ -3901,7 +3893,7 @@ fn firing_the_button_buys_the_gun_four_hundred_and_eighty_more_frames() {
             )
         });
         if frame > 0 {
-            game.tick(input);
+            tick_on_record(game, input);
         }
         let board = m.domain_snapshot();
         let diffs = diff_fields(game.snapshot(), &board);
@@ -4514,7 +4506,7 @@ fn ride_with_laws_seeded(
         });
         if let Some(offered) = offered {
             // The frame body runs on the byte this session's own latch reported a moment ago.
-            let ran = game.tick_from_hand(count, [pressed, pressed]);
+            let ran = game.tick(count, [pressed, pressed]);
             assert_eq!(
                 ran.keyboard, offered,
                 "frame {frame}: the frame did not run on the latch the domain reported"
@@ -6333,7 +6325,7 @@ fn p156_ride_to_boundary(
             )
         });
         if frame > 0 {
-            game.tick(input);
+            tick_on_record(game, input);
         }
         let board = m.domain_snapshot();
         let diffs = diff_fields(game.snapshot(), &board);
@@ -6593,7 +6585,7 @@ fn p156_trace_frame_watched(
          what was logged is not one whole frame"
     );
 
-    game.tick(input);
+    tick_on_record(&mut game, input);
     let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
     assert!(
         diffs.is_empty(),
@@ -8305,7 +8297,7 @@ fn ride_with_domain_policy_seeded(rng_seed: u16, aim: AimLaw, trigger: TriggerLa
         m.button_down(1, input.paddle_buttons[1]);
         let pc = ride_life_frame_fused(&mut m, port_for_count(input.paddle_count));
         if frame > 0 {
-            game.tick(input);
+            tick_on_record(&mut game, input);
         }
         let board = m.domain_snapshot();
         let diffs = diff_fields(game.snapshot(), &board);
@@ -8662,7 +8654,7 @@ fn p166_search_seeded(rng_seed: u16, fuse: bool) -> P166Search {
             )
         });
         if frame > 0 {
-            game.tick(input);
+            tick_on_record(game, input);
         }
         let board = m.domain_snapshot();
         let diffs = diff_fields(game.snapshot(), &board);
@@ -9063,7 +9055,7 @@ fn p167_frame_streams(
 
     // ── the domain's stream, same boundary, one ordinary tick ─────────────────
     game.arm_page_change_log();
-    game.tick(input);
+    tick_on_record(&mut game, input);
     let domain = game.page().page_changes().to_vec();
 
     // The boundary law still holds after both streams, or the two sides were not tracing the same
@@ -9966,7 +9958,7 @@ fn p169_ride_tracing_frames_from(
                 // frame's page changes, which is what `arm_page_change_log` above feeds.
                 game.arm_sound_arrivals();
             }
-            game.tick(input);
+            tick_on_record(game, input);
         }
         let board = m.domain_snapshot();
         let diffs = diff_fields(game.snapshot(), &board);

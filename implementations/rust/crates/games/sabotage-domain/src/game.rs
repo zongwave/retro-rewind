@@ -93,7 +93,7 @@ pub struct Game {
     /// this workspace has answered "the hand pressed on frame N" by *replaying the
     /// byte* the emulator's bus had latched by then, so the emulator was the thing
     /// that remembered the press. [`Game::press_key` remembers it here instead, and
-    /// [`Game::tick_from_hand`] resolves it into the frame's reading with
+    /// [`Game::tick`] resolves it into the frame's reading with
     /// [`Game::tick`]'s clear, so a session can now say which frames its own hand
     /// pressed on with no board anywhere near it.
     ///
@@ -428,7 +428,7 @@ impl Game {
     /// already raised is parked at `$4044`, where the machine has **no frame
     /// body**: the next call there is [`Game::restart_frame`], and the
     /// `debug_assert` says so instead of drawing a frame the board never drew.
-    pub fn tick(&mut self, input: GunInput) {
+    fn tick_on(&mut self, input: GunInput) {
         debug_assert!(
             !self.snapshot.restart_pending,
             "the key loop has no frame body: answer a parked session with Game::restart_frame"
@@ -442,8 +442,7 @@ impl Game {
         // init's own `STX $C010` at `$4041` clears it again on a frame that dies —
         // idempotent, so one call covers both. A session driven from the board
         // never has a strobe here to clear (its latch was never armed), which is
-        // what keeps this a no-op for every ride that feeds [`Game::tick`] the
-        // emulator's reading instead of a press.
+        // what keeps this a no-op for every ride whose hand has not pressed.
         self.keyboard.clear_strobe();
         if !was_pending && self.snapshot.restart_pending {
             self.warm_init();
@@ -484,27 +483,41 @@ impl Game {
         self.keyboard.press(ascii);
     }
 
-    /// One frame driven by a **hand** rather than by a board's readings. 【P175a】
+    /// One machine frame, driven by a **hand**: the caller supplies the paddle half —
+    /// a count and the two button states — and the keyboard half comes out of this
+    /// session's own [`KeyLatch`]. ★【P181a】this is the **only** door into a frame body,
+    /// and it replaced [`Game::tick`] (【P175a】) outright: the board-level byte
+    /// door that used to sit next to it (`tick(GunInput)`) is gone, so there is no way
+    /// left to name a frame's `$C000` reading. What a caller can say is that a key was
+    /// **pressed** ([`Game::press_key`]) and where the paddle was.
     ///
-    /// The keyboard half of the frame's readings comes out of this session's own
-    /// latch, so the only thing left for a caller to supply is the paddle half —
-    /// and that stays a caller's reading for a measured reason, not an unfinished
-    /// one: a paddle count belongs to a `read_paddle` *call* and one frame makes two
-    /// of them against two ports (【P137a】, recorded on
-    /// `SemanticMachine::device_readings`), whereas a key press belongs to a frame
-    /// and can therefore be modelled. A front end that knows the port *position*
-    /// turns it into a count with [`crate::read_paddle_count_in_window`], which is how the
-    /// rides feed this call without ever reading a CPU.
+    /// The paddle half stays a reading for a measured reason, not an unfinished one: a
+    /// paddle count belongs to a `read_paddle` *call* and one frame makes two of them
+    /// against two ports (【P137a】, recorded on `SemanticMachine::device_readings`),
+    /// whereas a key press belongs to a **frame** and can therefore be modelled. A front
+    /// end that knows the port *position* turns it into a count with
+    /// [`crate::read_paddle_count_in_window`], which is how the rides feed this call
+    /// without ever reading a CPU.
     ///
-    /// Returns the [`GunInput`] the frame ran on, so a ride can log what the hand's
-    /// press actually offered instead of reconstructing it afterwards.
-    pub fn tick_from_hand(&mut self, paddle_count: u8, paddle_buttons: [bool; 2]) -> GunInput {
+    /// Returns the [`GunInput`] the frame ran on — the record of what the latch answered
+    /// and what the ports were polled at — so a ride can log the event instead of
+    /// reconstructing it afterwards. The `sabotage-semantic` rides compare that keyboard
+    /// byte against the emulator's own `$C000` on every boundary they cross
+    /// (`SemanticMachine::key_latch_byte`; 【P178a】/【P179a】). It is deliberately **not**
+    /// `#[must_use]`: a caller that only wants the frame to run has said everything it
+    /// knows already (it pressed the keys and named the paddle), so the record is an
+    /// excerpt for the witness, not an obligation on the hand.
+    ///
+    /// A frame body runs only where the board runs one: a session whose latch is already
+    /// raised is parked at `$4044`, where the machine has no frame body, and the
+    /// `debug_assert` inside says so instead of drawing a frame the board never drew.
+    pub fn tick(&mut self, paddle_count: u8, paddle_buttons: [bool; 2]) -> GunInput {
         let input = GunInput {
             keyboard: self.keyboard.reading(),
             paddle_count,
             paddle_buttons,
         };
-        self.tick(input);
+        self.tick_on(input);
         input
     }
 
@@ -591,7 +604,7 @@ impl Game {
     /// own [`KeyLatch`] instead of named by the caller.
     ///
     /// This closes the last door in the public API where restarting a game meant
-    /// **naming a soft-switch reading**. [`Game::tick_from_hand`] already answers the
+    /// **naming a soft-switch reading**. [`Game::tick`] already answers the
     /// frame body from the latch; after this call a session is opened again by saying
     /// only which key and when — the two things a hand actually knows. What it replaces
     /// is the byte [`Game::restart_after_death`] asks for, so
@@ -608,7 +621,7 @@ impl Game {
     /// (see `note_key_loop_reading`).
     ///
     /// `paddle_counts` stays a caller's reading, for the same measured reason
-    /// [`Game::tick_from_hand`] gives: a count belongs to a `read_paddle` *call*, and
+    /// [`Game::tick`] gives: a count belongs to a `read_paddle` *call*, and
     /// this pass makes two of them against two ports.
     pub fn restart_from_press(
         &mut self,
@@ -639,7 +652,7 @@ impl Game {
     /// (`lifecycle_tests::the_restart_bodies_on_the_latch_not_on_the_callers_byte`).
     ///
     /// The paddle half stays a reading for the measured reason recorded on
-    /// [`Game::tick_from_hand`]: a count belongs to a `read_paddle` call, not to a frame.
+    /// [`Game::tick`]: a count belongs to a `read_paddle` call, not to a frame.
     pub fn restart_from_press_by_hand(
         &mut self,
         paddle_counts: [u8; 2],
@@ -1081,7 +1094,7 @@ mod tick_warm_init_tests {
             Screen::default(),
         );
         assert!(game.text().is_none(), "a live session has no printout");
-        game.tick(GunInput::default());
+        game.tick(0, [false, false]);
         assert!(
             game.snapshot().restart_pending,
             "this setup was supposed to end the life"
@@ -1102,7 +1115,7 @@ mod tick_warm_init_tests {
         let mut snapshot = dying_snapshot(Bcd16::new(0x00, 0x05), Bcd16::new(0x34, 0x12));
         snapshot.exploding_gun_counter = 0x20; // 0x20 DEC's to 0x1F: the frame stands
         let mut game = Game::new(snapshot, Screen::default());
-        game.tick(GunInput::default());
+        game.tick(0, [false, false]);
         assert!(
             !game.snapshot().restart_pending,
             "this setup was supposed to keep the life"
@@ -1122,7 +1135,7 @@ mod tick_warm_init_tests {
             dying_snapshot(Bcd16::new(0x00, 0x05), Bcd16::new(0x34, 0x12)),
             Screen::default(),
         );
-        game.tick(GunInput::default());
+        game.tick(0, [false, false]);
         let mut after_the_first_death = TextPage::new();
         after_the_first_death.print_title(Bcd16::new(0x00, 0x05), Bcd16::new(0x34, 0x12));
 
@@ -1148,7 +1161,7 @@ mod tick_warm_init_tests {
         // Life two, dying with a score that now beats the high score.
         game.snapshot.score = Bcd16::new(0x12, 0x34);
         game.snapshot.exploding_gun_counter = 1;
-        game.tick(GunInput::default());
+        game.tick(0, [false, false]);
         let mut expected = TextPage::new();
         expected.print_title(Bcd16::new(0x12, 0x34), Bcd16::new(0x12, 0x34));
         assert_eq!(
@@ -1199,8 +1212,8 @@ mod park_sound_pair_tests {
             before_digest,
             "parking drew or erased a page byte"
         );
-        control.tick(GunInput::default());
-        parked.tick(GunInput::default());
+        control.tick(0, [false, false]);
+        parked.tick(0, [false, false]);
     }
 
     /// The seam reaches the **player**, not just the field: two sessions that
@@ -1213,8 +1226,8 @@ mod park_sound_pair_tests {
         let mut control = a_quiet_session();
         let mut parked = a_quiet_session();
         parked.park_sound_pair([5, 3]);
-        control.tick(GunInput::default());
-        parked.tick(GunInput::default());
+        control.tick(0, [false, false]);
+        parked.tick(0, [false, false]);
         assert_ne!(
             control.snapshot().sound_pair,
             parked.snapshot().sound_pair,

@@ -117,6 +117,30 @@ pub(crate) fn quiet_input() -> GunInput {
     }
 }
 
+/// 【P181a】Run one frame from a reading record a harness built by hand.
+///
+/// The domain's byte door is gone — [`sabotage_domain::Game::tick`] takes only the paddle half —
+/// so this is where a harness's **hand-rolled model of the board's latch** meets the domain's real
+/// one: a record carrying bit 7 becomes a **press** on the session's own latch, and the rest is the
+/// paddle half. Records without bit 7 press nothing, because a code below the strobe is what the
+/// board answers *after* spending a key, and the frame ignores it (【P180a】's
+/// `the_restart_bodies_on_the_latch_not_on_the_callers_byte` is the witness that the two cases are
+/// not the same stimulus).
+/// What the board answers on `$C000` while the player holds a key: the code with
+/// the strobe bit raised. ★【P181a】A harness that wants to say "this frame was fired"
+/// says it through this name instead of writing a byte by hand — and the bit it
+/// raises is what [`tick_on_record`] turns into a press on the session's latch.
+pub(crate) fn board_answer(code: u8) -> u8 {
+    code | sabotage_domain::KEY_STROBE_BIT
+}
+
+pub(crate) fn tick_on_record(game: &mut sabotage_domain::Game, record: GunInput) -> GunInput {
+    if record.keyboard & sabotage_domain::KEY_STROBE_BIT != 0 {
+        game.press_key(record.keyboard & sabotage_domain::KEY_CODE_BITS);
+    }
+    game.tick(record.paddle_count, record.paddle_buttons)
+}
+
 /// Field-by-field comparison of two snapshots. Every entry names the field
 /// (with the slot/column index for arrays) and carries both sides' values,
 /// so a failure message is the whole diff.

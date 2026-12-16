@@ -139,7 +139,7 @@ fn domain_frame(game: &mut Game) {
     // `Game` per run and never hands the world back between frames. The board
     // holds nothing: no `peek` on this path. Supply equality against the board is
     // pinned by `the_records_only_supply_matches_the_board_frame_after_frame`.
-    game.tick(quiet_input());
+    game.tick(0, [false, false]);
 }
 
 /// One frame's page verdict, split by owner: **debt** is a byte the domain ever

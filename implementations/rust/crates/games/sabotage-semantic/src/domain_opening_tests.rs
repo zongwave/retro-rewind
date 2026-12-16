@@ -51,6 +51,7 @@
 
 use crate::domain_device_ride_tests::scripted_key;
 use crate::domain_ground_band_tests::page_of;
+use crate::domain_tick_frame_tests::tick_on_record;
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use crate::domain_title_screen_tests::TextAxis;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
@@ -328,7 +329,7 @@ fn a_ride_from_the_domains_own_opening_holds_the_page() {
             .iter()
             .filter(|shell| shell.active != 0)
             .count();
-        game.tick(input);
+        tick_on_record(&mut game, input);
         let snapshot = game.snapshot();
         let live = snapshot
             .shells
@@ -484,7 +485,7 @@ fn the_board_free_script_rides_the_board_to_its_first_death() {
             reading, input,
             "frame {frame}: the device ports did not hand over the byte the board-free latch predicts"
         );
-        game.tick(input);
+        tick_on_record(&mut game, input);
         let pc = m.run_frame(400_000);
         m.key_up();
         let page = page_of(&m);
@@ -615,7 +616,7 @@ fn the_board_free_script_rides_the_board_to_its_first_death() {
             reading, input,
             "life two frame {frame}: the device ports stopped matching the latch"
         );
-        game.tick(input);
+        tick_on_record(&mut game, input);
         assert_eq!(
             m.run_frame(400_000),
             MAIN,

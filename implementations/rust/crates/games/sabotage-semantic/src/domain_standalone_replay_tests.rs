@@ -44,6 +44,7 @@ use crate::domain_survival_bot_tests::{
     bot_life_to_death, bot_ride_frame, cross_the_boundary, sound_of, start_a_bot_ride, BotPolicy,
     FrameTruth, RideTap,
 };
+use crate::domain_tick_frame_tests::tick_on_record;
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use sabotage_domain::rules::{FLIER_THRESHOLDS, PARA_THRESHOLDS};
 use sabotage_domain::{
@@ -1078,7 +1079,7 @@ fn replay_the_stream(
     for (index, recorded) in recorder.frames.iter().enumerate() {
         match recorded.tick {
             Some(input) => {
-                replay.tick(input);
+                tick_on_record(&mut replay, input);
                 if replay.snapshot().restart_pending {
                     pending_seen = true;
                     if recorded.page_bytes.is_some() {

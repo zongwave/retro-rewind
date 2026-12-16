@@ -70,7 +70,6 @@ use crate::domain_ground_band_tests::page_of;
 use crate::domain_leg_arrival_tests::{
     arrival_at, defused_pair, Arrival, FRAME_CAP, MERGE_ENTRY, SEED_ZERO_END,
 };
-use crate::domain_tick_frame_tests::quiet_input;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{page_digest_of, Screen};
 
@@ -342,7 +341,7 @@ fn ride() -> Freshness {
         // frame would be holding for every pass in the frame.
         let head_page = page_of(&m);
         game.clear_bomb_draw_log();
-        game.tick(quiet_input());
+        game.tick(0, [false, false]);
         let mut passes = Vec::new();
         let pc = run_frame_measuring(&mut m, &mut passes);
         let log = game.bomb_draw_log();

@@ -11,7 +11,7 @@
 //! ground truth: `run_frame` plus `peek` for the witness, never a supply.
 
 use crate::domain_ground_band_tests::page_of;
-use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
+use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, seed_bomber_wave};
 use crate::MAIN;
 use sabotage_domain::Game;
 
@@ -39,7 +39,7 @@ fn game_ride(seed: u32, wave: bool) -> (usize, u32, u32) {
     let mut frames_run = 0u32;
     for frame in 0..DEEP_FRAMES {
         let before = game.page().page().to_vec();
-        game.tick(quiet_input());
+        game.tick(0, [false, false]);
         write_events += before
             .iter()
             .zip(game.page().page().iter())

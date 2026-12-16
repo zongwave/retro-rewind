@@ -39,6 +39,7 @@
 //! burst, and this file treats them as such.
 
 use crate::domain_survival_bot_tests::{start_a_bot_ride, BotView};
+use crate::domain_tick_frame_tests::tick_on_record;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 
 /// `do_updates` — the defused routine that contains both the rotor delay and call B.
@@ -257,7 +258,7 @@ fn the_three_speaker_legs_answer_for_their_own_reads() {
             latch.issue(key);
         }
         let input = latch.input();
-        game.tick(input);
+        tick_on_record(&mut game, input);
         latch.advance();
         let predicted = game
             .frame_sound()
@@ -378,7 +379,7 @@ fn the_leg_check_bites_on_a_swapped_rotor_and_call_b() {
             latch.issue(key);
         }
         let input = latch.input();
-        game.tick(input);
+        tick_on_record(&mut game, input);
         latch.advance();
         let predicted = game
             .frame_sound()

@@ -886,7 +886,7 @@ use crate::domain_survival_bot_tests::{
     bot_ride_frame, cross_the_boundary, start_a_bot_ride, BotHistory, BotPolicy, Latch, NoTap,
     RideState, RideTap,
 };
-use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
+use crate::domain_tick_frame_tests::diff_fields;
 use sabotage_domain::{read_paddle_value, Bcd16, Game};
 
 /// One perturbed ride. Plain counters: the census is printed, and the riding band's
@@ -2462,8 +2462,8 @@ fn a_parked_phase_lets_the_game_open_both_gates_itself() {
     let mut death = None;
     for frame in 0..900u32 {
         parked.park_bomber_phase(1);
-        parked.tick(quiet_input());
-        control.tick(quiet_input());
+        parked.tick(0, [false, false]);
+        control.tick(0, [false, false]);
         let p = parked.snapshot();
         let c = control.snapshot();
         if first_bomber.is_none() && p.active_bomber_count > 0 {
@@ -3020,8 +3020,8 @@ fn a_parked_budget_lets_the_game_clear_its_own_wave() {
         if at_zero {
             parked.park_bomb_drop_budget(0);
         }
-        parked.tick(quiet_input());
-        control.tick(quiet_input());
+        parked.tick(0, [false, false]);
+        control.tick(0, [false, false]);
         ticks += 1;
         let p = parked.snapshot();
         if p.bomber_mode == 0 && clear.is_none() {
@@ -3453,7 +3453,7 @@ fn the_difficulty_ceiling_holds_while_the_reset_keeps_running() {
             );
             game.park_bomber_phase(1);
             game.park_bomb_drop_budget(0);
-            game.tick(quiet_input());
+            game.tick(0, [false, false]);
             ticks += 1;
             let snap = game.snapshot();
             assert!(

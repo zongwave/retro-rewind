@@ -1178,8 +1178,15 @@ impl Game {
         let sight = self.snapshot().trigger_sight();
         let pressed = trigger(&sight);
         let ask = self.snapshot().boundary_sighting().aim_with(aim);
-        let input = self.policy_input(ask, pressed);
-        self.tick(input);
-        input
+        let wanted = policy_input_for(
+            self.snapshot().current_gun_angle,
+            self.snapshot().paddle_num,
+            ask,
+            pressed,
+        );
+        // ★【P181a】Only the paddle half is handed to the frame: `Game::tick` takes the keyboard
+        // half from this session's own latch, which is what `Game::policy_input` reports too —
+        // so the returned record is the one the frame ran on, field for field.
+        self.tick(wanted.paddle_count, wanted.paddle_buttons)
     }
 }

@@ -51,6 +51,7 @@ use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::{booted_machine_seeded, domain_opening_seeded};
 use crate::domain_survival_bot_tests::{decide, BotHistory, BotView, Latch, RIDE_HIGH_SCORE};
 use crate::domain_tick_frame_tests::quiet_input;
+use crate::domain_tick_frame_tests::tick_on_record;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{LateEntryInput, RestartInput, RestartOutcome};
 
@@ -692,7 +693,7 @@ fn census(seed: u16, cap: u32, restarts: usize) -> Ledger {
             latch.input(),
             "seed {seed:#06x} frame {frame}: the device ports diverged"
         );
-        game.tick(latch.input());
+        tick_on_record(&mut game, latch.input());
         latch.advance();
         // The frame, instruction by instruction. `run_frame`'s shape: at least one
         // instruction, then stop on a boundary pc.

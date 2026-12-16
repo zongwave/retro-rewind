@@ -39,6 +39,7 @@
 //! boundary, which is [`crate::domain_game_restart_tests`] ground.
 
 use crate::domain_ground_band_tests::page_of;
+use crate::domain_tick_frame_tests::tick_on_record;
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, seed_bomber_wave};
 use crate::domain_title_screen_tests::TextAxis;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
@@ -184,7 +185,7 @@ fn a_device_driven_ride_holds_the_page_to_the_end_of_the_life() {
                 .filter(|shell| shell.active != 0)
                 .count();
             let timer_before = game.snapshot().exploding_gun_counter;
-            game.tick(input);
+            tick_on_record(&mut game, input);
             let snapshot = game.snapshot();
             let live = snapshot
                 .shells
@@ -305,7 +306,7 @@ fn one_key_press_strobes_exactly_one_frame() {
     for _ in 0..4 {
         let input = m.device_readings();
         seen.push(input.keyboard);
-        game.tick(input);
+        tick_on_record(&mut game, input);
         desired.push(game.snapshot().desired_gun_angle);
         assert_eq!(m.run_frame(400_000), MAIN);
     }
@@ -327,7 +328,7 @@ fn one_key_press_strobes_exactly_one_frame() {
     m.key_down(0x44);
     let again = m.device_readings();
     assert_eq!(again.keyboard, 0xc4, "a fresh press re-arms bit 7");
-    game.tick(again);
+    tick_on_record(&mut game, again);
     assert_ne!(
         game.snapshot().desired_gun_angle,
         desired[3],
@@ -340,7 +341,7 @@ fn one_key_press_strobes_exactly_one_frame() {
     m.key_down(0x20);
     let fired = m.device_readings();
     assert_eq!(fired.keyboard, 0xa0);
-    game.tick(fired);
+    tick_on_record(&mut game, fired);
     assert_eq!(m.run_frame(400_000), MAIN);
     assert_eq!(
         m.device_readings().keyboard,
@@ -387,7 +388,7 @@ fn the_shell_pool_is_eight_wide_and_a_full_pool_burns_nothing() {
     for frame in 0..12u32 {
         m.key_down(0x20);
         let input = m.device_readings();
-        game.tick(input);
+        tick_on_record(&mut game, input);
         let (pc, log) = frame_with_fire_log(&mut m, 400_000);
         m.key_up();
         assert_eq!(pc, MAIN, "frame {frame}: the ride should stay in the loop");
@@ -534,7 +535,7 @@ fn a_hand_that_presses_into_the_domain_keeps_the_boards_latch() {
 
             // The paddle half stays a reading (a count belongs to a call, not a
             // frame — P137a), and in this ride it is a resting one either way.
-            let ran = game.tick_from_hand(0, [false, false]);
+            let ran = game.tick(0, [false, false]);
             assert_eq!(
                 ran.keyboard, domain_byte,
                 "seed {seed} frame {frame}: the frame did not run on the latch the domain reported"
