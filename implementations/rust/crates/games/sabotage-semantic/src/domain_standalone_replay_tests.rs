@@ -102,6 +102,13 @@ const PADDLE_PORT_ONE: u8 = 1;
 /// knobs at) makes the derived count nonzero, which is why the same const is the tooth.
 const POTS_AT_REST: [f64; 2] = [0.0, 0.0];
 
+/// ★【P202a】A pair parked apart from rest — the pair `domain_host_position_tests` parks its
+/// knobs at, first used by 【P201a】's short parked witness. From this batch the **flagship
+/// five-seed stream itself** is recorded here, so every ordinary frame of it carries a live
+/// derived count instead of the resting `0`. Written once at module level so the flagship and
+/// the 【P201a】 witness cannot drift apart.
+const PARK: [f64; 2] = [0.05, 0.30];
+
 /// One recorded frame boundary: the input the domain consumed (`None` marks a
 /// restart frame), and the machine's page/sound truth **as whole byte images**
 /// where the ride asserted equality (always present on restart frames).
@@ -340,16 +347,26 @@ impl Recorder {
 /// **two-sided text prediction** (【P120a】: the other shape, a boundary where the
 /// session had no page mounted, is asserted to never happen here), plus 【P123a】 how
 /// many times the machine-free session handed its claimed printout to a new pair (the
-/// death reprints, derived rather than recorded).
+/// death reprints, derived rather than recorded), plus 【P202a】 the replayed session's
+/// **derived-count census** — the rows [`replay_the_stream`] refuses to leave unchecked.
+///
+/// ★【P202a】`pots` is the knob premise the stream is recorded **and** replayed under: at
+/// [`POTS_AT_REST`] the ride takes the historical path verbatim ([`start_a_bot_ride`]), at any
+/// other pair it is [`start_a_bot_ride_parked`] and every count axis is live.
 fn four_lives_then_replay(
     seed: u16,
     floor1: u32,
     floor2: u32,
     floor3: u32,
     net_sum: u64,
-) -> (usize, u64, u64, u32) {
+    pots: [f64; 2],
+) -> (usize, u64, u64, u32, std::collections::BTreeMap<u8, u32>) {
     // ---- Phase A: the ride, machine-cross-checked every asserted frame.
-    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
+    let (mut m, mut game, mut latch, mut history, mut state) = if pots == POTS_AT_REST {
+        start_a_bot_ride(seed)
+    } else {
+        start_a_bot_ride_parked(seed, pots)
+    };
     // An un-stepped machine: the attract state and opening page the replay
     // starts from, as plain exported data.
     let attract: DomainSnapshot = m.domain_snapshot();
@@ -457,7 +474,7 @@ fn four_lives_then_replay(
             .map(|d| format!(" with life four ending at {d}"))
             .unwrap_or_default(),
     );
-    let (replay_spkr_boundaries, replay_spkr_reads, claim_replacements, _) = replay_the_stream(
+    let (replay_spkr_boundaries, replay_spkr_reads, claim_replacements, census) = replay_the_stream(
         seed,
         &attract,
         opening_page.as_slice(),
@@ -468,7 +485,7 @@ fn four_lives_then_replay(
             crossings: 3,
             net_sum,
         },
-        POTS_AT_REST,
+        pots,
         None,
     );
     // 【P120a】The text axis of this ride was a **prediction**, not a watch, at every
@@ -493,6 +510,7 @@ fn four_lives_then_replay(
         replay_spkr_reads,
         state.text.predicted,
         claim_replacements,
+        census,
     )
 }
 
@@ -567,6 +585,10 @@ fn the_four_life_ride_replays_with_no_machine() {
     // trajectory moved moves this number too, and a page write that stops being recorded
     // moves only the session's half of the per-frame equality, never this sum alone.
     let mut predicted_text = 0u64;
+    // The only two counts the pots at [`PARK`] can answer, derived rather than copied so the
+    // premise and the assertion cannot drift apart.
+    let port_zero_count = sabotage_domain::paddle_count_for_position(PARK[0]);
+    let port_one_count = sabotage_domain::paddle_count_for_position(PARK[1]);
     for (
         (((seed, floor1, floor2, floor3, net_pin), (_, shape_boundaries, shape_reads)), shape_text),
         shape_claims,
@@ -582,8 +604,13 @@ fn the_four_life_ride_replays_with_no_machine() {
     .zip(TEXT_PREDICTED_SHAPE.map(|(_, predicted)| predicted))
     .zip(PRINTOUT_CLAIM_SHAPE.map(|(_, claims)| claims))
     {
-        let (boundaries, reads, text_predicted, claims) =
-            four_lives_then_replay(seed, floor1, floor2, floor3, net_pin);
+        let (boundaries, reads, text_predicted, claims, census) =
+            four_lives_then_replay(seed, floor1, floor2, floor3, net_pin, PARK);
+        assert_eq!(
+            census.keys().copied().collect::<Vec<_>>(),
+            [port_zero_count, port_one_count],
+            "seed {seed:#06x}: the parked flagship stream derived {census:?} — a parked stream              owes exactly the two counts its knobs can answer, and both of them carry frames              because the port census above forces both ports a real share",
+        );
         assert_eq!(
             (boundaries, reads),
             (shape_boundaries, shape_reads),
@@ -1834,9 +1861,6 @@ fn a_second_policy_rides_the_contract_and_replays_with_no_machine() {
 #[test]
 fn a_parked_knob_stream_replays_and_both_ports_have_been_answered() {
     const SEED: u16 = 0x8ACE;
-    /// Where the front end holds the two trimpots for the whole ride, apart from each other and
-    /// from rest — the same pair `domain_host_position_tests` parks its knobs at.
-    const PARK: [f64; 2] = [0.05, 0.30];
     // The only two counts the pots at [`PARK`] can answer, per port. Written as the positions'
     // own derivation rather than copied, so the ride and this witness cannot drift apart.
     let port_zero_count = sabotage_domain::paddle_count_for_position(PARK[0]);

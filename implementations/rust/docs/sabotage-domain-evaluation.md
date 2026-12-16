@@ -2877,3 +2877,11 @@ call A–转子–call B 在写轴上同序、页面每笔改动都有署名画�
 - 牙两颗（跑完已回滚）：①只在 Phase B 对调两根旋钮 ⇒ parked 流红在 `replay frame 0`（派生 75／板子留 12），**同一变异下五条静止流全绿**（含五种子旗舰 201.8 s）；②`RELOAD_TAIL_BODY_PADDLE` 1→0 ⇒ parked 开局 6 s 红（`$42DB` 仍装 port 1 的 `$2A`，翻转过的名义律说该是 `$34`），静止流上翻不动。
 - **本批不证明**：★一条种子、一条命＋200 帧——五种子旗舰仍整条在静止前提下，本批不重录它；★park 的摆位是夹具拧的，不是前端拧出来的；`device_readings` 一帧一个计数的形状 assert 照旧挂着（旧账⑧），重启帧的两次校准读仍走 `RestartInput::paddle_counts`；★对账真值仍是步进过机器的 Phase A 记录，不是独立规格；★**残差一分未减**（零规则改动，域内生产代码一字未动；无 `Game::tick()` 长程逐帧差分），整体完成度不变（仍 ≈70%）。
 - **闸门口径**：`sabotage-domain --lib` **469 同数**（5.12 s）；`sabotage-semantic --lib` **574 passed / 37 ignored**（205.3 s，573→574，旧证人零转红）；`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标净；`cargo fmt --check` 净；clippy 两 crate 内只剩既有 `domain_standalone_replay_tests.rs:426`。
+
+**——P202a 落地（本批自指不写 SHA，用 `git log --oneline --grep='P202a'` 找：旗舰五种子流改在 PARK 旋钮下重录，形状一位没动）——**
+
+- ★**规则/改动**：`four_lives_then_replay` 多一枚 `pots` 参数——`POTS_AT_REST` 逐字走旧路径 `start_a_bot_ride`，其余经【P201a】`start_a_bot_ride_parked`；旗舰五种子调用点交 `PARK [0.05, 0.30]`，`PARK` 升到 `domain_standalone_replay_tests.rs` 模块级与【P201a】证人共用。域内生产代码一字未动。
+- ★**形状转录**：十五条死亡帧、**68,366** 个逐字节重放边界、`SPEAKER_SHAPE`／`TEXT_PREDICTED_SHAPE`（68,381）／`PRINTOUT_CLAIM_SHAPE`／net-page 五列钉数在别开的旋钮下**一位没动**——常数旋钮不构成"移动"（`$42DF` 不武装，【P201a】机理读数在五枚种子上成立）。唯一动的是派生计数普查：`{0: 全部}` → 每流 `{12: n₀, 75: n₁}`（0x8ACE `{12: 6270, 75: 6269}` … 0xA5A5 `{12: 8927, 75: 8924}`），且旗舰证人断言每流普查的键恰为 `paddle_count_for_position` 现推的两枚计数——端口选择在旗舰全部逐字节边界上第一次可被拒绝。
+- 牙两颗（跑完已回滚）：①只在 Phase B 对调旋钮 ⇒ 旗舰 27.8 s 红在 `replay frame 0`（派生 75／板子留 12），静止喷子流绿；②`RELOAD_TAIL_BODY_PADDLE` 1→0 ⇒ 0.03 s 红在 `domain_opening_tests:204`（`$42DB` `$2A` vs `$34`），喷子流绿。
+- **本批不证明**：★旋钮**相关**路径（真转旋钮、`$42DF` 武装）仍只有步进机器证人；★静止旗舰五种子不再单独在闸内（静止覆盖留在喷子流与 `{0: 全部}` 断言）；★`device_readings` 形状 assert（旧账⑧）照旧；★**残差一分未减**（零规则改动；无 `Game::tick()` 长程逐帧差分），整体完成度不变（仍 ≈70%）。
+- **闸门口径**：`sabotage-domain --lib` **469 同数**（4.72 s）；`sabotage-semantic --lib` **574 同数 / 37 ignored**（202.93 s，旧证人零转红）；`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 净；`cargo fmt --check` 净；clippy 两 crate 内只剩既有 `domain_standalone_replay_tests.rs:443`（行号随本批从 426 挪动）。
