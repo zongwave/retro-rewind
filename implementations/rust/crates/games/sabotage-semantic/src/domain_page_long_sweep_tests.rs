@@ -64,12 +64,23 @@
 //!   either seed lands a free-falling para on a column that is both dug and
 //!   unprotected. It is coded from the listing (`$4B2F-$4B3D`), including the
 //!   `$4D4A,Y` byte-index wrap at height 1, and it stays unproven until a stimulus
-//!   reaches that branch.
+//!   reaches that branch. ★【P207b】口径, so this bullet is not read as "the branch is
+//!   unmodelled": its **row reading** does have a machine witness —
+//!   [`crate::domain_para_landing_tests::the_collateral_spray_row_uses_the_pre_dig_height`]
+//!   (seed `$291B`, frame 4371, column 34 at height 2) — what no stimulus here reaches is
+//!   a free-fall landing on a dug-and-damaged column.
 //! * The deep phase is now closed **on page bytes**, which is not the same claim as
 //!   "the page is fully modelled". The writer that residual pointed at is modelled,
 //!   but these two stimuli contain no live flier under the shell's probes, never
 //!   land a free-falling para on a dug-and-damaged column (the collateral bullet
-//!   above), and never play a second game. Every axis in this file now sits at zero,
+//!   above), and — until 【P208a】 — never played a second game. 【P208a】 took the last
+//!   of those: [`a_second_game_closes_its_page_like_the_first`] rides game two to **its
+//!   own game over** (1,360 / 851 / 753 frames after the restart, 57,142 / 43,683 /
+//!   23,731 page bytes repainted) and both ledgers close there too, so "a second game"
+//!   is a measured axis at zero rather than an unmeasured one — and it is charged where
+//!   no other page ride reaches: the teeth this batch bought bite at game-two frame
+//!   1,216, deeper than the 864-frame deep phase. The first two clauses of that sentence
+//!   are still true. Every axis in this file now sits at zero,
 //!   so as of P77n no frame of any stimulus measured here leaves a page byte the
 //!   domain cannot account for — which is a statement about these stimuli, not a
 //!   proof that the page has no other writer.
@@ -875,5 +886,259 @@ fn observe_same_frame_overrule() {
                 break;
             }
         }
+    }
+}
+
+/// Axis five: **a whole second game**. Up to P208a nothing in this file had ever seen
+/// game two reach its own game over — the restart test asserts `MAIN` for all 500 of its
+/// restarted frames, and the deep-phase test ends one life, not one *game*. Here the
+/// machine is ridden through game one to its key loop, restarted with a `Y`, and ridden
+/// again until **it leaves the loop a second time**, with the domain owning the page the
+/// whole way and no board read inside a frame ([`domain_frame`]).
+///
+/// The answer is zero: on all three seeds the whole 8 KiB page is byte-identical on
+/// every frame of **both** games — 1,360 / 851 / 753 frames of game two after the
+/// restart, on top of the pinned game-one spans — and the eight parked key-loop frames
+/// after game two's own game over stay exact too. The pens are provably busy: the domain
+/// repaints 57,142 / 43,683 / 23,731 page bytes across game two (pinned below, because
+/// a silent ride would prove nothing), and the machine contradicts none of them.
+///
+/// The state ledger closes with the page, on one documented exception: the game-over
+/// boundary frame is the only frame where [`diff_fields`] says anything, and it says the
+/// one thing every other ride in this crate says there — the domain has already latched
+/// `restart_pending` and the machine latches it one step later. That is a one-machine-step
+/// wide reading of the same frame, not a model gap, so this test allows it **on that one
+/// frame and nowhere else**.
+#[test]
+fn a_second_game_closes_its_page_like_the_first() {
+    /// (seed, game-two frames after the restart, page bytes the domain repainted there).
+    /// Measured on this harness; a ride that stops earlier or paints differently now has
+    /// to say so.
+    const GAMES_TWO: [(u32, u32, usize); 3] =
+        [(2, 1_360, 57_142), (0, 851, 43_683), (5, 753, 23_731)];
+    let rows = page_rows();
+    for (seed, frames_two, writes_two) in GAMES_TWO {
+        let mut m = boot_quiet_game(seed);
+        seed_rng(&mut m, seed);
+        seed_bomber_wave(&mut m);
+        let mut game = Game::new(
+            m.domain_snapshot(),
+            Screen::from_page(&machine_page(&m)).expect("a page-sized buffer"),
+        );
+        let mut touched = vec![false; SCREEN_LEN];
+
+        // Game one, to its own key loop — the same ride axis one pins, charged on one
+        // ledger that game two will keep using.
+        let mut end_one = None;
+        for frame in 0..LONG_SPAN {
+            domain_frame(&mut game);
+            let pc = m.run_frame(400_000);
+            let tally = tally_page(game.page(), &machine_page(&m), &touched, &rows);
+            assert_eq!(
+                tally.total(),
+                0,
+                "seed {seed} game one frame {frame}: the page drifted: rows={:?}",
+                tally.rows
+            );
+            if pc != MAIN {
+                assert_eq!(pc, KEYLOOP, "seed {seed}: game one left through {pc:04X}");
+                end_one = Some(frame);
+                break;
+            }
+        }
+        assert_eq!(
+            end_one,
+            Some(BOMB_WAVE_BOUNDARY[seed as usize]),
+            "seed {seed}: game one did not end on the pinned frame"
+        );
+
+        // The restart: one domain frame, as in the restart axis.
+        m.key_down(b'Y');
+        let pc = m.run_frame(400_000);
+        m.key_up();
+        assert_eq!(
+            pc, RESTART_ENTRY,
+            "seed {seed}: the key did not enter the restart"
+        );
+        let outcome = game.restart_frame(
+            RestartInput {
+                keyboard: 0xd9,
+                paddle_counts: [0, 0],
+            },
+            LateEntryInput { x: 0xff, a: 0x34 },
+            quiet_input(),
+        );
+        assert_eq!(outcome, RestartOutcome::Restarted);
+
+        // Game two, all the way to its own game over.
+        let mut writes = 0usize;
+        let mut frames_run = 0u32;
+        let mut end_two = None;
+        for extra in 1..=6_000u32 {
+            let before = game.page().page().to_vec();
+            domain_frame(&mut game);
+            for (index, (was, now)) in before.iter().zip(game.page().page().iter()).enumerate() {
+                if was != now {
+                    touched[index] = true;
+                    writes += 1;
+                }
+            }
+            let pc = m.run_frame(400_000);
+            let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
+            if pc == MAIN {
+                assert!(
+                    diffs.is_empty(),
+                    "seed {seed} game two frame {extra}: the state disagreed: {diffs:?}"
+                );
+            } else {
+                assert_eq!(
+                    diffs,
+                    vec!["restart_pending: domain=true machine=false".to_string()],
+                    "seed {seed}: the game-over frame said something other than the one                      documented one-step reading: {diffs:?}"
+                );
+            }
+            let tally = tally_page(game.page(), &machine_page(&m), &touched, &rows);
+            assert_eq!(
+                tally.total(),
+                0,
+                "seed {seed} game two frame {extra}: the page drifted — debt={} foreign={}                  rows={:?} cells={:?}",
+                tally.debt,
+                tally.foreign,
+                tally.rows,
+                &tally.cells[..tally.cells.len().min(8)]
+            );
+            frames_run = extra;
+            if pc != MAIN {
+                end_two = Some(extra);
+                break;
+            }
+        }
+        assert_eq!(
+            end_two,
+            Some(frames_two),
+            "seed {seed}: game two ran {frames_run} frames, not the pinned {frames_two}"
+        );
+        assert_eq!(
+            writes, writes_two,
+            "seed {seed}: the domain repainted {writes} page bytes in game two, not the              pinned {writes_two}"
+        );
+        for parked in 1..=PARKED_FRAMES {
+            assert_eq!(
+                m.run_frame(400_000),
+                KEYLOOP,
+                "seed {seed}: parked frame {parked} after game two"
+            );
+            let tally = tally_page(game.page(), &machine_page(&m), &touched, &rows);
+            assert_eq!(
+                tally.total(),
+                0,
+                "seed {seed}: the page drifted on parked frame {parked}: rows={:?}",
+                tally.rows
+            );
+        }
+    }
+}
+
+/// P208a print probe: **axis five — a whole second game**. The four pinned axes stop
+/// short of it: the restart test asserts the machine is still in `MAIN` for its 500
+/// restarted frames, so nothing here has ever seen game two reach its own game over.
+/// This prints where that boundary is per seed, and whether the page stays byte-exact
+/// all the way to it (first drift frame, its rows, and the state-diff count).
+#[test]
+#[ignore = "print probe: where game two ends, and whether its page closes"]
+fn p208_probe_second_game_page_axis() {
+    let rows = page_rows();
+    for seed in [2u32, 0, 5] {
+        let mut m = boot_quiet_game(seed);
+        seed_rng(&mut m, seed);
+        seed_bomber_wave(&mut m);
+        let mut game = Game::new(
+            m.domain_snapshot(),
+            Screen::from_page(&machine_page(&m)).expect("a page-sized buffer"),
+        );
+        let mut touched = vec![false; SCREEN_LEN];
+
+        let mut end_one = None;
+        for frame in 0..LONG_SPAN {
+            domain_frame(&mut game);
+            let pc = m.run_frame(400_000);
+            let tally = tally_page(game.page(), &machine_page(&m), &touched, &rows);
+            if tally.total() != 0 {
+                println!(
+                    "  seed {seed}: game one drifted at frame {frame}: debt={} foreign={} rows={:?}",
+                    tally.debt,
+                    tally.foreign,
+                    tally.rows
+                );
+                break;
+            }
+            if pc != MAIN {
+                end_one = Some(frame);
+                break;
+            }
+        }
+        let Some(end_one) = end_one else {
+            println!("seed {seed}: game one never ended inside LONG_SPAN");
+            continue;
+        };
+
+        m.key_down(b'Y');
+        let pc = m.run_frame(400_000);
+        m.key_up();
+        assert_eq!(pc, RESTART_ENTRY, "seed {seed}: Y did not restart");
+        let outcome = game.restart_frame(
+            RestartInput {
+                keyboard: 0xd9,
+                paddle_counts: [0, 0],
+            },
+            LateEntryInput { x: 0xff, a: 0x34 },
+            quiet_input(),
+        );
+        assert_eq!(outcome, RestartOutcome::Restarted);
+
+        let mut end_two = None;
+        let mut first_drift = String::new();
+        let mut writes = 0usize;
+        let mut state_diffs = 0usize;
+        let mut worst_span = String::new();
+        for extra in 1..=6_000u32 {
+            let before = game.page().page().to_vec();
+            domain_frame(&mut game);
+            for (index, (was, now)) in before.iter().zip(game.page().page().iter()).enumerate() {
+                if was != now {
+                    touched[index] = true;
+                    writes += 1;
+                }
+            }
+            let pc = m.run_frame(400_000);
+            let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
+            if !diffs.is_empty() {
+                state_diffs += 1;
+                if worst_span.is_empty() {
+                    worst_span = format!("frame {extra}: {diffs:?}");
+                }
+            }
+            let tally = tally_page(game.page(), &machine_page(&m), &touched, &rows);
+            if tally.total() != 0 && first_drift.is_empty() {
+                first_drift = format!(
+                    "frame {extra}: debt={} foreign={} rows={:?}",
+                    tally.debt, tally.foreign, tally.rows
+                );
+            }
+            if pc != MAIN {
+                end_two = Some((extra, pc));
+                break;
+            }
+        }
+        println!(
+            "seed {seed}: game one ended {end_one} | game two ended {end_two:?} | \
+             writes {writes} | drift-first [{}] | state-diff frames {state_diffs} first [{}]",
+            if first_drift.is_empty() {
+                "none".to_string()
+            } else {
+                first_drift
+            },
+            worst_span
+        );
     }
 }

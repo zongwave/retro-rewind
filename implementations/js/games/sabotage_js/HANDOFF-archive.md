@@ -4,6 +4,15 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P203a（已推 `47b42e5`）：**★运行时的第一扇去模拟器之门——`sabotage-native --domain`：屏幕上跑的是 `sabotage_domain::Game` 自己，进程里没有 6502、没有总线、没有周期数；死亡的重启走同一会话的门，渲染吃的是域自己的页面字节，三颗牙分别咬玩法／HIRES／文本（domain 469／semantic 574 两 crate 一字未动）**
+
+- 证了什么：**P184a 那句话从注释变成了能玩的程序**——"前端只需加一个 enum 分支"现在就是那个分支：`sabotage-native` 第三个后端 `--domain`，逐帧走【P184a】/【P185a】备好的三扇位置门（`opening_from_press_at_positions`／`tick_positions`／`restart_from_press_at_positions`），没有一扇门要计数、窗口、port 下标或 CPU。死亡后**同一会话**走重启门（机器重启的是程序不是重加载——`$42E5:$42E4` 的 RNG 闩在机器上跨过死亡活下来，在这里因为"只有一个会话"而活下来）。实测：20,000 帧剧本输入 score=5／high=6（**high>末分＝至少一条命跨过重启门再记分**）；60,000 帧多次死亡重启；高分文件跨进程回环（第二个进程从 high=6 开局）。
+- ★**渲染喂的是域自己的页**：游戏中是 `Screen::page()` 的 8,192 字节（HIRES 分支），标题是 `TextPage::page()`（text 分支），共用 artifact-colour 渲染器——渲染器在 `apple2-machine`，但它吃的字节全部来自域会话，没有一个字节来自 RAM。前端零裸十六进制：页基址用域导出的 `HIRES_PAGE_BASE`/`TEXT_PAGE_BASE` 命名常数。
+- ★**CI 证人** `headless_domain_engine_plays_without_a_machine`（`sabotage-native/tests/headless.rs`，该 crate 测试首进 CI 视野）：同一剧本输入两次进程逐字相同（确定性）；score>0；`lit>0` 钉 HIRES 分支接通；`title_lit>0` 钉文本分支接通（headless 报表新增 lit/title_lit 两个亮像素计数）。
+- 牙三颗（跑完已回滚）：①帧门换成 `tick(0,[false,false])` ⇒ 红在 score=0；②HIRES 分支不拷会话页 ⇒ 红在 lit=0 而 **score 照常 5**（与①正交，玩法绿蒙不住渲染断线）；③文本分支不拷 `TextPage::page()` ⇒ 红在 title_lit=0。
+- 没证什么：★**窗口路径只有编译级＋headless 同路径覆盖**（本环境无显示服务器，交互循环没被人手划过）；★`--domain` 的 `--wav` 结构性静默（域记"哪一帧有声"，不记帧内 `$C030` 的周期位置）；★**没做域引擎对机器引擎的同输入画面对拍**——两引擎之间没有"同输入"概念（机器侧要周期级 paddle 摆位，域侧只有位置），画面正确性仍由 semantic 那 68,366 个逐字节边界背；★wasm 前端未动（仍只有机器引擎）；★节奏是标称 47,700 周/帧（头部注释的读数），不是本引擎量出来的；★残差一分未减——**本批没动 domain／semantic 任何一行**，完成度口径沿用 P202a（≈70%），但"运行时去模拟器"从台账愿望变成 native 端一扇能开的门；新增证人 0（sabotage-native 的 2 条测试为该 crate 首次入闸，原 wav 冒烟原样）。
+- 闸门：`cargo test -p sabotage-native` **2 passed**；`cargo check -p sabotage-native --all-targets` 净；`cargo fmt --check` 净；clippy sabotage-native 自家**清零**（本批引入的两条——变体尺寸差与 `chunks_exact`——当场修掉）；`cargo build --workspace` 净；domain **469**／semantic **574＋37 ignored** 两 crate 本批零改动。
+
 ## P202a（已推 `8d4f67a`）：**★旗舰五种子流改在 PARK 旋钮下重录——形状转录：十五条死亡帧／68,366 个逐字节边界／说话人／文本／净页／断言声明一位没动，派生计数普查从 `{0: 全部}` 长成每流两行真实计数——端口选择在旗舰的每一个边界上第一次可被拒（`sabotage-domain` 469 同数／`sabotage-semantic` 574 同数，202.9 s）**
 
 - 证了什么：**旋钮前提不移动旗舰形状**。`four_lives_then_replay` 多了一枚 `pots` 参数——`POTS_AT_REST` 逐字走旧路径 `start_a_bot_ride`，其余经【P201a】的 `start_a_bot_ride_parked`；旗舰调用点交 `PARK [0.05, 0.30]`（port 0 答 12／port 1 答 75），`PARK` 升到模块级与【P201a】证人共用一对，不会各自漂移。五种子三条命＋短第四命整条在别开的旋钮下录、整条无机器放：**十五条死亡帧（2,426/7,729/12,144 · 3,772/8,823/14,087 · 5,446/7,095/10,950 · 5,068/8,360/11,739 · 6,706/12,450/17,456）、68,366 个逐字节重放边界、`SPEAKER_SHAPE`／`TEXT_PREDICTED_SHAPE`（68,381）／`PRINTOUT_CLAIM_SHAPE`／net-page 五列钉数（912,188／1,145,748／843,869／932,319／1,510,662）一位没动**——常数旋钮不构成"移动"（`$42DF` 不武装），【P201a】的机理读数从此在五枚种子上成立。
