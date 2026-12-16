@@ -2679,3 +2679,11 @@ clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那�
 - 转录证据：`cold_open` 体那一格由写死的 `0` 换成裸码 `0x59`，【P87a】–【P112a】每一个桩一位没动，两侧证人 **440／563−38 与上一批同数**。
 **本批不证明**：`GunInput::keyboard`／`RestartInput::keyboard` 字段本体仍在（`turret_input_step` 与三扇机器形门按机器形状读它）；三扇机器形门仍接受 caller 递读数（取证用，本批不拆）；`device_readings` 形状 assert、harness 自带那半个闩模型照旧；★**本批没有新行为被证到**（删的是无人走的路），新增证人 0 ⇒ **残差一分未减**，完成度不变（仍 ≈70%）。
 闸门：`sabotage-domain` **440 passed**、`sabotage-semantic --lib` **563 passed / 38 ignored**（130.6 s）、`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`cargo fmt` 已跑、clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs:350`；入库基底 `831106c`（DD2 取证线那一笔）与 `c99ea50` 之间 `implementations/rust` **零差异** ⇒ 闸门数与那份树逐字对应；推完 173 个 sabotage 路径逐文件比 blob 全 SAME。
+
+**——P187a 落地（`8c50a1d`：融合层 72 处裸地址换成 `ram_map` 的名字，`semantic_routines` 674→602）**：**用户常令"地址必须有说出出处的名字"在最后一个没有闸门的层落地一次**
+
+- ★12 个高频状态字节在 `sabotage-semantic` 生产代码里从此各只写一次：`SCORE_LO`/`SCORE_HI`、`BUTTON_FIRE_COUNTER`、`BOMBER_MODE`、`BOMB_DROP_COUNTER`、`PADDLE_NUM`、`PADDLE_SEL_FLAG`、`DESIRED_GUN_ANGLE`、`SABOTAGE_SIDE`、`XC_TO_BYTE_TABLE`、`FLIER_ROWS_TABLE`、`HELI_COUNT`，共消掉 **72** 处内联地址。
+- ★名字全部沿用本 crate 证人／registry 已在用的名字，doc 逐条写明作证者（哪个 registry 常量、哪些证人文件）与相关批次；**没有一个地址的 digit 被改动**，不新增语义主张。
+- 闸门的牙两条：① `hex_ledger_tests` 在数掉下来时当场红「below budget: lower the number」⇒ 预算与源码不许脱钩（674→602，named 下限 198→**210**，删名字凑预算会被下限拦下）；② 变异 `SCORE_LO = 0x42ed` ⇒ `domain_fire_tests` 整片红（已回滚）⇒ 写错 digit 会被当天发现。
+**本批不证明**：**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 0、新增行为 0。★剩下 **602** 处是硬债，集中在例程体内联的**记录块字段**（`$4348`–`$434D`／`$4370`–`$4371`／`$5B26`–`$5B2B`／`$6B4B`–`$6B57`），要先证清基址＋步长＋这一格是谁才敢命名；`domain_export` 的 `usize` 常量与 `ram_map` 的 `u16` 常量仍是两份声明；harness 那半个闩模型与 `device_readings` 形状 assert 照旧。
+闸门：`sabotage-domain --lib` **440 passed**、`sabotage-semantic --lib` **563 passed / 38 ignored**（130.9 s）、`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`cargo fmt` 已跑、`hex_ledger` 五条证人绿（210 named／bare 除 `semantic_routines=602` 全 0）；入库基底为自己的 P186b `de13ee1`，推完 173 个 sabotage 路径逐文件比 blob 全 SAME。

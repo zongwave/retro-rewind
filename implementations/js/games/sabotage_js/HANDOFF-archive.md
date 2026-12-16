@@ -4,6 +4,16 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P181a（已推 `49bbda6`）：**★帧门只剩一只手——`Game::tick(paddle_count, paddle_buttons)` 成唯一入口，板级字节门 `tick(GunInput)` 与手形门 `tick_from_hand` 一并消失：调用者再没有地方写出一帧的 `$C000` 读数，而两侧证人（436／560−38）一位没动**
+
+- 证了什么：账上"甲"剩下的那半句里的**门**。【P175a】立手形门、【P176a】把它接到重开、【P177a】–【P179a】把它推到最宽的两条骑法、【P180a】把重启与开局的**帧体**也搬过去——可那扇**字节门**一直还开在旁边：`Game::tick(GunInput)` 让人能直接递一个 `$C000` 读数。本批把它并掉：旧 `tick(input)` 改私有 `tick_on(input)`，公开的 `tick` 只剩 paddle 两个参数，键盘半一律 `self.keyboard.reading()`；`tick_from_hand` 同名合并（它本来就只差"键盘半从闩出"这一句）。
+- ★**域行为未变**：`cargo test -p sabotage-domain` **436 passed**，与【P180b】基线逐项同数——拆的是入口，不是律。`player_policy::tick_with_policy` 也随之改成"先由策略算出想要的手柄半，再走同一扇门"，返回值仍是那帧实际跑过的 `GunInput` 记录。
+- ★**语义侧 70 处 harness 调用换了形**（`sabotage-semantic` 21 个测试文件）：`tick(quiet_input())`→`tick(0, [false, false])`（28 处，本来就没有键盘半）；`tick(record)`→`tick_on_record(game, record)`（35 处，新助手在 `domain_tick_frame_tests`）——**位 7 之上**的读数翻成"在自己会话的闩上按一次键"，**位 7 之下**不按，因为那是花掉选通之后板子答的裸码，帧体不消费（【P180a】的 `the_restart_bodies_on_the_latch_not_on_the_callers_byte` 是"两种激励不同"的证人）。⇒ `sabotage-semantic --lib` **560 passed / 38 ignored**，页面／声音／闩三类对账全部同数：harness 从"递裸码"改成"按过的键"之后看到的仍是同一个世界。
+- ★**两个方向的变异自检都红**（跑完即回滚）：① 助手改成**永不 press** ⇒ `flight_probe_tests` 3 红（`a_bare_lit_pixel_on_the_flight_line_does_not_retire_the_shell`：『the fire strobe must wake a shell』；弹道根本不存在）；② 助手改成**裸码也 press** ⇒ `domain_device_ride_tests` 2 红（含 `one_key_press_strobes_exactly_one_frame`）＋`flight_probe_tests` 1 红。⇒ "位 7 决定是否 press"这条规则两侧都有证人钉着，不是把门换个写法。
+- ★顺手两处口径：`Game::tick` 的返回值不再 `#[must_use]`——41 处 harness 只想让帧跑起来，那份记录是给证人看的摘录而不是对手的义务；`domain_survival_bot_tests` 三处手写的 `0xA0` 换成 `board_answer(SHELL_KEY)`（新助手，语义＝"这枚键正被按着时板子在 `$C000` 上答的字节"），这是"消除直接十六进制"这条标准下的一步。
+- 没证：**字段本体还在**——`GunInput::keyboard` 仍被 `turret_input_step`、`RestartInput::keyboard`、`restart_from_press(frame:)` 读，`SemanticMachine::device_readings` 那根"一帧两个计数"的形状 assert 也还在；★harness 仍自带一个板子闩模型（它决定何时 press），本批只证两个闩在现有证人覆盖的帧上同答，不证 harness 的按键时机本身正确；"裸码在帧体内无消费者"仍是【P180a】的局部结论＋本批"裸码也 press 会红"的反证，没有逐帧穷举；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）。
+- 闸门：`sabotage-domain` **436 passed**；`sabotage-semantic --lib` **560 passed / 38 ignored**（129.9 s）；`cargo check --all-targets` 两条目标干净；`fmt --check` 净；clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那一条。
+
 ## P180a（已推 `09cbc77`）：**★重启帧的帧体也读会话自己的闩——新增手形门 `restart_from_press_by_hand`／`opening_from_press_by_hand`，于是两条最宽的机器对账里 `keyboard:` 出现 0 次**
 
 - 证了什么：域侧两条新手形入口（`Game::restart_from_press_by_hand(paddle_counts, paddle_count, paddle_buttons)`／`Game::opening_from_press_by_hand(...)`）：重启帧的**帧体**键盘半由会话自己的闩给出（`KeyLatch::code()`＝裸码）。依据＝机器把那枚键的选通花掉两次（等待环 `$404B`／帧体内 `$4173`），所以那一帧余下的时刻板子的 `$C000` 只答裸码。
