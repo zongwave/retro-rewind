@@ -56,11 +56,17 @@
 //! session asks 【P189a】's own volley law, which reads the session's own `VolleySight` and
 //! answers with a key or keeps both hands off — so the claim is now "the domain, alone,
 //! decides the key stream, and the world it then evolves is still the board's page byte for
-//! byte". ★What it still does not buy: the **paddle** half is still the recorded device
-//! reading (a position script, not a decision), a stream is played back with the policy
-//! *shape* Phase A chose rather than having one chosen for it, the cross-check truth is that
-//! same Phase A ride (which did step the board) rather than an independent spec, and the law
-//! is the measured shipped shape, not a policy the domain picked because it plays well.
+//! byte". ★What 【P191a】 moved next: the **paddle** half stopped being a recorded reading too. Every
+//! frame the session answers its own `$42DE` for which port to read and turns the knob positions
+//! into a count (`Game::tick_positions`), and the recorded board reading is what that derivation
+//! is checked against — so on the honest path the session consumes **no recorded input at all**,
+//! and the stream's `tick` field survives as device *truth* plus the policy/restart marker.
+//! ★What it still does not buy: the knob positions themselves are the rest premise the rides were
+//! built on (`device_readings` debug-asserts both ports at `0.0`), not a knob a front end turned;
+//! a stream is played back with the policy *shape* Phase A chose rather than having one chosen
+//! for it; the cross-check truth is that same Phase A ride (which did step the board) rather than
+//! an independent spec; and the law is the measured shipped shape, not a policy the domain picked
+//! because it plays well.
 
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::domain_opening_seeded;
@@ -77,6 +83,24 @@ use sabotage_domain::{
 };
 
 const LIFE4_FRAMES: u32 = 400;
+
+/// The value `$42DE` holds when the poll loop reads **port 1**; `0` is port 0. It is the same
+/// index 【P139a】's alternation walks, the one `STEERING_PADDLE` names from the policy side and
+/// `RELOAD_TAIL_BODY_PADDLE` names from the reload tail's side.
+const PADDLE_PORT_ONE: u8 = 1;
+
+/// 【P191a】The two trimpots Phase B holds for the session, and the name of its premise.
+///
+/// Every ride that produced one of these streams holds both pots at rest: that is what
+/// `SemanticMachine::device_readings` debug-asserts (`bus.paddle == [0.0, 0.0]`) and why it may
+/// name one count per frame at all. So the honest machine-free question is not "what count did
+/// the board leave in `Y`" but "given knobs at rest, what count does **this** session derive for
+/// the port **its own** `$42DE` names" — and the recorded board reading stays on the stream as
+/// the truth that claim is checked against, per frame.
+///
+/// A pair apart from rest (e.g. `[0.05, 0.30]`, what `domain_host_position_tests` parks its
+/// knobs at) makes the derived count nonzero, which is why the same const is the tooth.
+const POTS_AT_REST: [f64; 2] = [0.0, 0.0];
 
 /// One recorded frame boundary: the input the domain consumed (`None` marks a
 /// restart frame), and the machine's page/sound truth **as whole byte images**
@@ -1091,6 +1115,10 @@ struct StreamClaims<'a> {
 /// spent at the same moment). The first is the autonomy claim; the second is why the page
 /// downstream of it can still be expected to match.
 ///
+/// Returns the frame the session ran together with the port its `$42DE` named *before* the
+/// frame — the caller censuses that byte, because a derivation that always answered the same
+/// port would not have been asked a question at all.
+///
 /// `issued` is the caller's clock and stays the caller's: the sweep phase belongs with
 /// whatever counts frames, exactly as 【P121a】 left it with the ride's latch.
 fn decide_and_tick(
@@ -1100,7 +1128,7 @@ fn decide_and_tick(
     issued: u32,
     recorded: GunInput,
     tag: &str,
-) -> GunInput {
+) -> (GunInput, u8) {
     let key = match policy {
         BotPolicy::Cadenced => {
             let sight = replay.snapshot().volley_sight();
@@ -1133,7 +1161,25 @@ fn decide_and_tick(
         );
         replay.press_key(key);
     }
-    replay.tick(recorded.paddle_count, recorded.paddle_buttons)
+    // ★【P191a】The other half of the frame: the session is asked, not told. `tick_positions`
+    // reads **this session's** `$42DE` for which port the frame reads and derives the count from
+    // the knob position, so no count, window or port index crosses from the recording into the
+    // session. The recorded device answer is what that derivation owes an account to.
+    let num_before = replay.snapshot().paddle_num;
+    let ran = replay.tick_positions(POTS_AT_REST, false);
+    assert_eq!(
+        ran.paddle_count, recorded.paddle_count,
+        "{tag}: the session derived count {} for the port its own `$42DE` named ({num_before}), \
+         where the board left count {} — either the knobs moved from rest or the two `$42DE` laws \
+         (【P137a】's alternation, 【P139a】's arming) are not the same law",
+        ran.paddle_count, recorded.paddle_count,
+    );
+    assert_eq!(
+        ran.paddle_buttons, recorded.paddle_buttons,
+        "{tag}: the session played its button as {:?} where the board held {:?}",
+        ran.paddle_buttons, recorded.paddle_buttons,
+    );
+    (ran, num_before)
 }
 
 fn replay_the_stream(
@@ -1177,10 +1223,11 @@ fn replay_the_stream(
     let mut volley = VolleyMemory::at_rest();
     let mut issued: u32 = 0;
     let mut decisions = 0u32;
+    let mut port_named_one = 0usize;
     for (index, recorded) in recorder.frames.iter().enumerate() {
         match recorded.tick {
             Some(input) => {
-                let answered = decide_and_tick(
+                let (answered, port_before) = decide_and_tick(
                     &mut replay,
                     &mut volley,
                     recorder.policy,
@@ -1188,6 +1235,7 @@ fn replay_the_stream(
                     input,
                     &format!("replay frame {index}"),
                 );
+                port_named_one += usize::from(port_before == PADDLE_PORT_ONE);
                 assert_eq!(
                     answered.keyboard, input.keyboard,
                     "replay frame {index}: the session's own latch answered {:#04x} where the ride \
@@ -1237,7 +1285,10 @@ fn replay_the_stream(
                     paddle_counts: [0, 0],
                 };
                 let outcome = match handed {
-                    None => replay.restart_from_press_by_hand([0, 0], 0, [false, false]),
+                    // ★【P191a】the same knobs, and no count written by hand: the calibration
+                    // pair and the body's count both come out of [`POTS_AT_REST`], with the body
+                    // reading the port the **reload tail** ends on (【P185a】's two laws).
+                    None => replay.restart_from_press_at_positions(POTS_AT_REST, false),
                     Some(latch) => replay.restart_frame(restart, latch, quiet_input()),
                 };
                 assert_eq!(
@@ -1324,10 +1375,20 @@ fn replay_the_stream(
         "seed {seed:#06x}: the domain's own law issued {decisions} keys over {issued} policy \
          frames — too few to be the player this stream was measured with",
     );
+    // And the port question has to have been **asked**: a session whose `$42DE` answered one side
+    // for every frame would derive a count without ever consulting the state 【P139a】 measured.
+    // Both sides must carry a real share of the stream (the rides land near an even split).
+    assert!(
+        port_named_one * 4 > issued as usize
+            && (issued as usize - port_named_one) * 4 > issued as usize,
+        "seed {seed:#06x}: the session's own `$42DE` named port 1 on {port_named_one} of {issued} \
+         policy frames — one side answering almost everything means no port question was asked here",
+    );
     let report = claims.report;
     println!(
         "{report}: replayed {} frame boundaries with no machine, {replays} restarts, \
-         {decisions} keys decided by the session's own law over {issued} policy frames, \
+         {decisions} keys decided by the session's own law over {issued} policy frames \
+         (its own `$42DE` named port 1 on {port_named_one} of them, port 0 on the rest), \
          {byte_compared} of them byte-compared on all {} page bytes plus the speaker axis \
          ({replay_spkr_boundaries} of them sounding, {replay_spkr_reads} reads predicted by \
          the session alone) and their {} text cells **derived** from the session's own \
