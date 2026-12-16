@@ -932,3 +932,19 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **遗留（维持 §16n）**：低位生物贴脸钳位 golden 帧 e2e —— 捕获设施解封在位，需**用户明确启动指令后另开会话**再做；未建模 ZP 字段维持 §15u 记录。
 - **写域**：仅 ./HANDOFF-Swashbuckler.md（本段）；引擎/证据/README 零改动。
 - **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
+
+## 16p. 左低位生物贴脸钳位 golden e2e：死亡会话物证恢复 + 就绪配方（2026-12-16 本会话）✅
+- **接入**：接 §16o 遗留（"低位生物贴脸钳位 golden 帧 e2e——需用户明确启动指令后另开会话再做"）。本会话**不越门跑抓帧**，
+  只做该任务的前置恢复：发现死亡会话（512K 溢出）在 `implementations/js/machines/apple2-golden/src/` 留下
+  **3 个 untracked 贴脸锻造脚本**（p28_forge.ts/diag5.ts/pcprobe.ts，mtime 12-15 18:44-19:47，均不在 origin/main，
+  无运行进程）+ `/tmp/p28_forge_hr/`(6 bin) + `/tmp/p28_forge_trace.json`(40 帧 trace，12-15 23:54)——全部未归档即死亡，清场即永久丢失。
+- **恢复**：只读快照进证据树 `workshop/evidence/p29_facehug_1216/`（forge_*.ts×3 + golden/{f0009,f0010,f0011}{p1,p2}.bin + trace_p28_forge.json
+  + SHA256SUMS.txt + README.md 就绪配方）；apple2-golden 三原件未改未动；/tmp 原物任清理。写域=swashbuckler_js 证据树 + 本段。
+- **恢复运行定性（已实证，勿重跑）**：f10 trace 落定左低位贴脸态（LCF=0x80、$08D3=0x0E=ED−2、da=2、pose=0x21、ED=0x10、E8=0x08、R08=0x1E、L08=0x01）；
+  f11 $09DF 0→1（$154A 贴脸计数）后低位生物撤场；`f0011.p1`=ec924ef1… 比 idle **+34 新增 px/0 擦除/11 改写、全在 c14-19×y112-123**=贴脸低位生物 blit 帧（帧号 lag 同 P25/P28）；
+  f0009/f0010.p1（+全部 .p2）==e6f65360…=已知 idle golden f1 → **锻造 dump 通道与 golden 源盘逐字节一致，可信**。
+- **就绪配方（供授权会话一键续做）**：JS 对拍元组=f10 trace（$09CF=0x80/$09D3=0x21/$08D3=0x0E/$08DA=2 + ED/E8/R08/L08）；
+  comparator 模板=p28_cmp_right3.js，目标 0/8192 + 反证档 [OLD-BUG sheet&0x1F]/[未钳位]；forge $09DA→$08DA 距离字段笔误待复核；
+  回归门=_smoke(a779d9c3)+_flowsim+_fx+_tone。细节全在 p29_facehug_1216/README.md。
+- **门控**：本会话未跑新 golden 抓帧、未写 comparator、零引擎改动；"贴脸 e2e 执行"仍=用户明确启动指令后另开会话。
+- **提交**：sab_commit.sh —— p29_facehug_1216/ 全件 + 本段（HANDOFF-Swashbuckler.md）。
