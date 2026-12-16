@@ -1,0 +1,20 @@
+BASE     未突变输入必须过（play1 带）                                      期望        | 退出码 0（没牙）
+M1       一笔 r1p 归零（窗结构⇄快照 bank 腿）                               期望 G3     | G3
+M2       一笔 r1 窗位翻转 +$2000（第 0 层值变⇄已发表值正对照）                     期望 G5     | G5
+M3       最后一笔 r1 改成栈页值（分类改写⇄事件流钉）                               期望 G6     | G6
+M4       meta.p105srcSha 改零（名册来源钉）                              期望 G1     | G1
+M5       删一行站行（站集⇄p105 cmp 站集）                                  期望 G1     | G1
+M6       meta.nRout 改数（段表行数互校）                                  期望 G1     | G1
+M8       meta.idiomSrcSha 改零（段表出处钉）                             期望 G1     | G1
+M9       一笔事件换站（逐站事件数⇄站行 cN）                                    期望 G3     | G3
+M10      站行 cN+1（计数恒等）                                          期望 G3     | G3
+M11      ph$08011 一笔 r1/r1p 一起改成另一跳板返回址                         期望 G5     | G5
+M12      sum.ev 改数（汇总自洽）                                        期望 G6     | G6
+M13      meta.srcSha 改零（带子 sha）                                 期望 G1     | G1
+M14      站行的例程归属字段改成假名（⇄段表现算）                                   期望 G2     | G2
+M7       工具副本答案钉改一字（play1 evSha 尾字段）                            期望 G7     | G7
+CTL-off  第 0 层解码位退回 r1p-3 ⇒ jsr 类必须塌光                           期望 CTL    | jsr=0，notjsr 出现=True
+CTL-bank 目标 bank 写死 0 ⇒ 窄段命中必须归零                                期望 CTL    | 目标四类={"narrow": 0, "enc": 0, "other": 0, "norout": 12978}
+CTL-wrap wrap 归属位挪到 r1p+40 ⇒ wrap 类必须掉                          期望 CTL    | wrap 类身份集=wrap:e8_bit20_clear_fce3,wrap:far_wrap_bank2_8003
+电池格=18 BASE=1 CAUGHT=17 VACUOUS=0 BAD=0
+PASS 电池：基准过／全部落在指定闸（含 3 格正对照）
