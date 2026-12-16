@@ -224,6 +224,61 @@ pub(crate) const DESIRED_GUN_ANGLE: u16 = 0x42e1;
 /// restart witnesses; 【P151a】 used it to ask who wrote the `$FF`.
 pub(crate) const SABOTAGE_SIDE: u16 = 0x5b28;
 
+/// `$5B26`: how many horizontal steps the saboteur's walk still owes. `prep_anim` arms it
+/// with 7 and [`crate::semantic_routines::update_anim`] spends one per frame; a frame with
+/// this **or** `$5B2D` non-zero takes the straight erase/draw path (the shape
+/// `domain_walk_draw_tests` pins). Attested as `domain_ground_band_tests::PARA_HORIZ_MVMT`,
+/// `domain_restart_tests::PARA_HORIZ_MVMT`, `domain_saboteur_tests::WALK_BASE` and
+/// `domain_export::PARA_HORIZ_MVMT` (projection field `SaboteurWalk::horizontal_mvmt`).
+pub(crate) const PARA_HORIZ_MVMT: u16 = 0x5b26;
+
+/// `$5B27`: the walk-in-progress flag — `sabo_comm` raises it to 1 when it decides a side
+/// really is moving (after the busy scan finds nothing flying), and `check_sabotage` reads
+/// it back as "the trooper is walking". `init_game` clears it. Attested as
+/// `domain_export::WALK_IN_PROGRESS` (`SaboteurWalk::walk_in_progress`) and
+/// `domain_saboteur_tests` (`WALK_BASE + 1`, including the death/restart witnesses).
+pub(crate) const WALK_IN_PROGRESS: u16 = 0x5b27;
+
+/// `$5B29`: the high byte of the walking trooper's x. `prep_anim` stores it from `X`,
+/// `got_set` carries it up when [`PARWALK_X_LO`] passes 7, and `on_right_5a49` borrows it
+/// back (restoring the lo byte to 6) on the way down. Attested as
+/// `domain_export::PARWALK_X_HI` (`SaboteurWalk::walk_x_hi`).
+pub(crate) const PARWALK_X_HI: u16 = 0x5b29;
+
+/// `$5B2A`: the low byte of the walking trooper's x — an eighth of a column, which is why
+/// the two carry sites compare against 7. Attested as `domain_export::PARWALK_X_LO`
+/// (`SaboteurWalk::walk_x_lo`); 【P177a】/【P184a】 walk witnesses read it through the
+/// projection rather than the address.
+pub(crate) const PARWALK_X_LO: u16 = 0x5b2a;
+
+/// `$5B2B`: the walking trooper's y. `simple_move` derives it from the ground row under the
+/// trooper plus four, and `got_set` adds the frame's vertical delta to it. Attested as
+/// `domain_export::PARWALK_Y` (`SaboteurWalk::walk_y`); 【P208a】's second tooth is exactly
+/// this `+4` (a `+5` goes red on the state ledger at frame 1,216).
+pub(crate) const PARWALK_Y: u16 = 0x5b2b;
+
+/// `$5B2C`: which of the four walker shapes the animation draws this frame (`0`/`1`/`2`/`3`
+/// — `update_anim` dispatches on all four). `prep_anim` picks it from the height it found
+/// and `got_height` rewrites it to 2 on the drop path. Attested as
+/// `domain_export::SABO_ANIM_MODE` (`SaboteurWalk::anim_mode`).
+pub(crate) const SABO_ANIM_MODE: u16 = 0x5b2c;
+
+/// `$42D5`: how many bombers are alive this frame. `update_fliers` clears it and increments
+/// once per bomber record it finds, `sabo_comm` treats a non-zero value as "the screen is
+/// busy, do not start a walk", and the sound layer gates idle effects on it. Attested as
+/// `domain_export::ACTIVE_BOMBER_COUNT`, `domain_flier_tests::BOMBER_COUNT`,
+/// `domain_saboteur_tests::BOMBER_COUNT`, `domain_restart_tests::ACTIVE_BOMBER_COUNT`,
+/// `domain_shell_chain_feed_tests::IDLE_ARM_GATE` and `domain_sound_tests::BOMBER_GATE`.
+pub(crate) const ACTIVE_BOMBER_COUNT: u16 = 0x42d5;
+
+/// `$6C5B`: the "gun base has been erased once already" flag. `explode_gun` draws the base
+/// only while it reads zero and then raises it; restart clears it in the same pass that
+/// repaints the pedestal, which is why the first explosion erases the pedestal again (see
+/// [`sabotage_domain::DomainSnapshot::gun_base_drawn`]). Attested as
+/// `domain_export::GUN_BASE_ONCE_FLAG`, `domain_gun_timer_tests::GUN_BASE_ONCE` and
+/// `domain_restart_tests::ONCE_FLAG`.
+pub(crate) const GUN_BASE_ONCE_FLAG: u16 = 0x6c5b;
+
 /// `$4EDE`: the table turning a game x coordinate into the byte column it lands in, read
 /// indexed (`LDA $4EDE,Y` / `LDY $4EDE,X`). Sister of [`XC_TO_PIXEL_TABLE`] (`$4FF6`),
 /// which answers the pixel-within-byte for the same coordinate. Attested as

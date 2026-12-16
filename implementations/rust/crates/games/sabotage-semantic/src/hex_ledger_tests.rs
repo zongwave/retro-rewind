@@ -39,7 +39,13 @@
 //! (the HIRES and text windows its hash walks, the main-RAM window, the size of the erase
 //! mask, FNV-1a's prime), and `domain_export` handed **16** of its own literals to the
 //! registry, so an address the routine layer and the RAM projection both walk is written
-//! down once. What is left sits on a **per-file budget** pinned at today's number: the gate
+//! down once. ★【P211a】 did the same trick on a second family: the saboteur-walk block
+//! `$5B26-$5B2C` (the horizontal-step tally, the walk-in-progress flag, the x hi/lo pair,
+//! the y, the animation shape) plus the live-bomber count `$42D5` and the gun-base once-flag
+//! `$6C5B` — **36** sites renamed, and eight addresses `domain_export` had been spelling a
+//! second time went to the same registry, which is why the *named* total stayed at **212**
+//! while the duplicated spellings disappeared. What is left sits on a **per-file budget**
+//! pinned at today's number: the gate
 //! fails on any *new* inline address, and lowering a number is the intended edit. A claim of
 //! zero here would have meant a 674-site mechanical patch in one commit, in the one layer
 //! where a wrong digit is a silently wrong emulation — the debt is named instead, and it
@@ -243,7 +249,10 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// 【P205a】 named the six remaining flier-record fields — every `$4348/$434A..$434E`
 /// access in the fused layer now reads a name that says which byte of the record it is —
 /// and set 569; 【P206a】 named the whole bomb record — its nine fields plus the two speed
-/// tables and the live-bomb tally (`$6B49..$6B59`, `$6B5B`, `$6B91`, `$6CD7`) — and set 523).
+/// tables and the live-bomb tally (`$6B49..$6B59`, `$6B5B`, `$6B91`, `$6CD7`) — and set 523;
+/// 【P211a】 named the saboteur-walk block `$5B26-$5B2C` plus the live-bomber tally `$42D5`
+/// and the gun-base once-flag `$6C5B` (and moved those eight spellings out of
+/// `domain_export` into the registry) — and set 487).
 /// Lowering a number is the intended edit; raising one needs a sentence about why an
 /// address could not be named in [`crate::ram_map`].
 const BUDGET: [(&str, usize); 6] = [
@@ -252,7 +261,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 523),
+    ("semantic_routines", 487),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to

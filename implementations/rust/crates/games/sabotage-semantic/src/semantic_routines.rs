@@ -13,17 +13,18 @@
 use crate::cpu_ext::{edge, fetch_const, read_const};
 use crate::generated;
 use crate::ram_map::{
-    ACTIVE_BOMB_COUNT, BOMBER_MODE, BOMB_DROP_COUNTER, BOMB_DX_TABLE, BOMB_DY_TABLE,
-    BOMB_OLD_STATUS, BOMB_OLD_X_HI, BOMB_OLD_X_LO, BOMB_OLD_Y, BOMB_STATUS, BOMB_VELOCITY_INDEX,
-    BOMB_X_HI, BOMB_X_LO, BOMB_Y, BUTTON_FIRE_COUNTER, CURRENT_GUN_ANGLE, DELAY_COUNTER,
-    DESIRED_GUN_ANGLE, FLIER_BASE, FLIER_OLD_X_COLUMN, FLIER_OLD_X_PIXEL, FLIER_OLD_Y,
-    FLIER_ROWS_TABLE, FLIER_STATUS, FLIER_X_COLUMN, FLIER_X_PIXEL, FLIER_X_VELOCITY, FLIER_Y,
-    FLIER_Y_VELOCITY, GROUND_BASE, GUN_DESTROY_TIMER, HELI_COUNT, HIGH_BYTE_MASK,
-    HIRES_ROW_HIGH_TABLE, HIRES_ROW_LOW_TABLE, LOW_BYTE_MASK, PADDLE_NUM, PADDLE_SEL_FLAG,
-    PARA_BASE, PARA_EXTRA_DROP, PARA_OLD_STATUS, PARA_X, RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE,
+    ACTIVE_BOMBER_COUNT, ACTIVE_BOMB_COUNT, BOMBER_MODE, BOMB_DROP_COUNTER, BOMB_DX_TABLE,
+    BOMB_DY_TABLE, BOMB_OLD_STATUS, BOMB_OLD_X_HI, BOMB_OLD_X_LO, BOMB_OLD_Y, BOMB_STATUS,
+    BOMB_VELOCITY_INDEX, BOMB_X_HI, BOMB_X_LO, BOMB_Y, BUTTON_FIRE_COUNTER, CURRENT_GUN_ANGLE,
+    DELAY_COUNTER, DESIRED_GUN_ANGLE, FLIER_BASE, FLIER_OLD_X_COLUMN, FLIER_OLD_X_PIXEL,
+    FLIER_OLD_Y, FLIER_ROWS_TABLE, FLIER_STATUS, FLIER_X_COLUMN, FLIER_X_PIXEL, FLIER_X_VELOCITY,
+    FLIER_Y, FLIER_Y_VELOCITY, GROUND_BASE, GUN_BASE_ONCE_FLAG, GUN_DESTROY_TIMER, HELI_COUNT,
+    HIGH_BYTE_MASK, HIRES_ROW_HIGH_TABLE, HIRES_ROW_LOW_TABLE, LOW_BYTE_MASK, PADDLE_NUM,
+    PADDLE_SEL_FLAG, PARA_BASE, PARA_EXTRA_DROP, PARA_HORIZ_MVMT, PARA_OLD_STATUS, PARA_X,
+    PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y, RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE, SABO_ANIM_MODE,
     SCORE_HI, SCORE_LO, SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN, SHRAPNEL_X_VELOCITY,
-    SHRAPNEL_Y_VELOCITY, SOUND_EFFECT, SOUND_STEP, STACK_PAGE, WAVE_COUNTER, XC_TO_BYTE_TABLE,
-    XC_TO_PIXEL_TABLE,
+    SHRAPNEL_Y_VELOCITY, SOUND_EFFECT, SOUND_STEP, STACK_PAGE, WALK_IN_PROGRESS, WAVE_COUNTER,
+    XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
 };
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
@@ -1974,7 +1975,7 @@ fn explode_gun<B: Bus>(c: &mut Cpu, bus: &mut B) {
         return;
     }
 
-    lda_abs(c, bus, 0x6C5B);
+    lda_abs(c, bus, GUN_BASE_ONCE_FLAG);
     let skip = !c.z;
     let _ = branch_rel(c, bus, 0xD0, 0x08, skip, 0x20);
     if !skip {
@@ -1982,7 +1983,7 @@ fn explode_gun<B: Bus>(c: &mut Cpu, bus: &mut B) {
             return;
         }
         lda_imm(c, bus, 0x01);
-        sta_abs(c, bus, 0x6C5B);
+        sta_abs(c, bus, GUN_BASE_ONCE_FLAG);
     }
 
     lda_imm(c, bus, 0x04);
@@ -2029,7 +2030,7 @@ fn make_sounds<B: Bus>(c: &mut Cpu, bus: &mut B) {
         let advance = !c.n;
         let _ = branch_rel(c, bus, 0x10, 0x0A, advance, 0xAD);
         if !advance {
-            lda_abs(c, bus, 0x42D5);
+            lda_abs(c, bus, ACTIVE_BOMBER_COUNT);
             let play = c.z;
             let _ = branch_rel(c, bus, 0xF0, 0x30, play, 0xA9);
             if play {
@@ -3237,7 +3238,7 @@ fn update_bombs<B: Bus>(c: &mut Cpu, bus: &mut B) {
 fn update_fliers<B: Bus>(c: &mut Cpu, bus: &mut B) {
     ldx_imm(c, bus, 0x00);
     stx_abs(c, bus, HELI_COUNT);
-    stx_abs(c, bus, 0x42D5);
+    stx_abs(c, bus, ACTIVE_BOMBER_COUNT);
 
     loop {
         stx_zp(c, bus, 0x7D);
@@ -3262,7 +3263,7 @@ fn update_fliers<B: Bus>(c: &mut Cpu, bus: &mut B) {
                 inc_abs(c, bus, HELI_COUNT);
                 let _ = branch_rel(c, bus, 0x90, 0x03, !c.c, 0xEE);
             } else {
-                inc_abs(c, bus, 0x42D5);
+                inc_abs(c, bus, ACTIVE_BOMBER_COUNT);
             }
         }
 
@@ -3409,7 +3410,7 @@ fn check_sabotage<B: Bus>(c: &mut Cpu, bus: &mut B) {
         return;
     }
 
-    lda_abs(c, bus, 0x5B27);
+    lda_abs(c, bus, WALK_IN_PROGRESS);
     let walking = !c.z;
     let _ = branch_rel(c, bus, 0xD0, 0x6F, walking, 0xA9);
     if walking {
@@ -3513,7 +3514,7 @@ fn sabo_comm<B: Bus>(c: &mut Cpu, bus: &mut B) {
     loop {
         lda_abs_x(c, bus, PARA_BASE);
         ora_abs_x(c, bus, PARA_OLD_STATUS);
-        ora_abs(c, bus, 0x42D5);
+        ora_abs(c, bus, ACTIVE_BOMBER_COUNT);
         ora_abs(c, bus, HELI_COUNT);
         let busy = !c.z;
         let _ = branch_rel(c, bus, 0xD0, 0xE6, busy, 0x8A);
@@ -3533,16 +3534,16 @@ fn sabo_comm<B: Bus>(c: &mut Cpu, bus: &mut B) {
     }
 
     lda_imm(c, bus, 0x01);
-    sta_abs(c, bus, 0x5B27);
+    sta_abs(c, bus, WALK_IN_PROGRESS);
     lda_imm(c, bus, 0x00);
-    sta_abs(c, bus, 0x5B26);
+    sta_abs(c, bus, PARA_HORIZ_MVMT);
     sta_abs(c, bus, PARA_EXTRA_DROP);
     sabo_anim(c, bus);
 }
 
 fn sabo_anim<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_abs(c, bus, PARA_EXTRA_DROP);
-    ora_abs(c, bus, 0x5B26);
+    ora_abs(c, bus, PARA_HORIZ_MVMT);
     let moving = !c.z;
     let _ = branch_rel(c, bus, 0xD0, 0x7F, moving, 0xAD);
     if moving {
@@ -3618,12 +3619,12 @@ fn explode_gun_exit<B: Bus>(c: &mut Cpu, bus: &mut B) {
 
 fn prep_anim<B: Bus>(c: &mut Cpu, bus: &mut B) {
     ldy_imm(c, bus, 0x00);
-    sty_abs(c, bus, 0x5B2A);
+    sty_abs(c, bus, PARWALK_X_LO);
     ldy_imm(c, bus, 0x07);
-    sty_abs(c, bus, 0x5B26);
-    stx_abs(c, bus, 0x5B29);
+    sty_abs(c, bus, PARA_HORIZ_MVMT);
+    stx_abs(c, bus, PARWALK_X_HI);
     dec_abs_x(c, bus, GROUND_BASE);
-    sta_abs(c, bus, 0x5B2C);
+    sta_abs(c, bus, SABO_ANIM_MODE);
     let _ = branch_rel(c, bus, 0xF0, 0x09, c.z, 0xC9);
     if !c.z {
         cmp_imm(c, bus, 0x01);
@@ -3633,7 +3634,7 @@ fn prep_anim<B: Bus>(c: &mut Cpu, bus: &mut B) {
             return;
         }
         ldy_imm(c, bus, 0x03);
-        sty_abs(c, bus, 0x5B2C);
+        sty_abs(c, bus, SABO_ANIM_MODE);
     }
     got_height(c, bus);
 }
@@ -3650,7 +3651,7 @@ fn got_height<B: Bus>(c: &mut Cpu, bus: &mut B) {
         adc_abs(c, bus, PARA_EXTRA_DROP);
         sta_abs(c, bus, PARA_EXTRA_DROP);
         lda_imm(c, bus, 0x02);
-        sta_abs(c, bus, 0x5B2C);
+        sta_abs(c, bus, SABO_ANIM_MODE);
     }
     simple_move(c, bus);
 }
@@ -3661,7 +3662,7 @@ fn simple_move<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_abs_x(c, bus, 0x4D4A);
     clc(c, bus, 0x69);
     adc_imm(c, bus, 0x04);
-    sta_abs(c, bus, 0x5B2B);
+    sta_abs(c, bus, PARWALK_Y);
     update_anim(c, bus);
 }
 
@@ -3672,15 +3673,15 @@ fn update_anim<B: Bus>(c: &mut Cpu, bus: &mut B) {
         return;
     }
 
-    ldy_abs(c, bus, 0x5B26);
+    ldy_abs(c, bus, PARA_HORIZ_MVMT);
     let _ = branch_rel(c, bus, 0xF0, 0x58, c.z, 0xCE);
     if c.z {
         move_down(c, bus);
         return;
     }
 
-    dec_abs(c, bus, 0x5B26);
-    lda_abs(c, bus, 0x5B2C);
+    dec_abs(c, bus, PARA_HORIZ_MVMT);
+    lda_abs(c, bus, SABO_ANIM_MODE);
     cmp_imm(c, bus, 0x01);
     let _ = branch_rel(c, bus, 0x90, 0x12, !c.c, 0xF0);
     if !c.c {
@@ -3726,8 +3727,8 @@ fn set1<B: Bus>(c: &mut Cpu, bus: &mut B) {
 
 fn got_set<B: Bus>(c: &mut Cpu, bus: &mut B) {
     clc(c, bus, 0x6D);
-    adc_abs(c, bus, 0x5B2B);
-    sta_abs(c, bus, 0x5B2B);
+    adc_abs(c, bus, PARWALK_Y);
+    sta_abs(c, bus, PARWALK_Y);
     lda_abs(c, bus, SABOTAGE_SIDE);
     cmp_imm(c, bus, 0x01);
     let _ = branch_rel(c, bus, 0xD0, 0x15, !c.z, 0xEE);
@@ -3736,44 +3737,44 @@ fn got_set<B: Bus>(c: &mut Cpu, bus: &mut B) {
         return;
     }
 
-    inc_abs(c, bus, 0x5B2A);
-    lda_abs(c, bus, 0x5B2A);
+    inc_abs(c, bus, PARWALK_X_LO);
+    lda_abs(c, bus, PARWALK_X_LO);
     cmp_imm(c, bus, 0x07);
     let _ = branch_rel(c, bus, 0xD0, 0x29, !c.z, 0xEE);
     if !c.z {
         do_draw(c, bus);
         return;
     }
-    inc_abs(c, bus, 0x5B29);
+    inc_abs(c, bus, PARWALK_X_HI);
     lda_imm(c, bus, 0x00);
-    sta_abs(c, bus, 0x5B2A);
+    sta_abs(c, bus, PARWALK_X_LO);
     jmp_abs(c, bus, 0x5A67);
     do_draw(c, bus);
 }
 
 fn on_right_5a49<B: Bus>(c: &mut Cpu, bus: &mut B) {
-    dec_abs(c, bus, 0x5B2A);
+    dec_abs(c, bus, PARWALK_X_LO);
     let _ = branch_rel(c, bus, 0x10, 0x19, !c.n, 0xCE);
     if !c.n {
         do_draw(c, bus);
         return;
     }
-    dec_abs(c, bus, 0x5B29);
+    dec_abs(c, bus, PARWALK_X_HI);
     lda_imm(c, bus, 0x06);
-    sta_abs(c, bus, 0x5B2A);
+    sta_abs(c, bus, PARWALK_X_LO);
     jmp_abs(c, bus, 0x5A67);
     do_draw(c, bus);
 }
 
 fn move_down<B: Bus>(c: &mut Cpu, bus: &mut B) {
-    inc_abs(c, bus, 0x5B2B);
+    inc_abs(c, bus, PARWALK_Y);
     dec_abs(c, bus, PARA_EXTRA_DROP);
     let _ = branch_rel(c, bus, 0xF0, 0x06, c.z, 0xEE);
     if c.z {
         do_draw(c, bus);
         return;
     }
-    inc_abs(c, bus, 0x5B2B);
+    inc_abs(c, bus, PARWALK_Y);
     dec_abs(c, bus, PARA_EXTRA_DROP);
     do_draw(c, bus);
 }
@@ -4769,7 +4770,7 @@ fn draw_shrap_frag<B: Bus>(c: &mut Cpu, bus: &mut B) {
 /// into HIRES.  Each row reloads the row address from the `$4D5E`/`$4E1E`
 /// tables, XORs the staged pair, and steps Y back for the next row.
 fn draw_walking_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
-    lda_abs(c, bus, 0x5B2A);
+    lda_abs(c, bus, PARWALK_X_LO);
     asl_a(c, bus, 0xAA);
     tax(c, bus, 0xBD);
     lda_abs_x(c, bus, 0x5B4A);
@@ -4785,8 +4786,8 @@ fn draw_walking_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
             break;
         }
     }
-    ldx_abs(c, bus, 0x5B2B);
-    ldy_abs(c, bus, 0x5B29);
+    ldx_abs(c, bus, PARWALK_Y);
+    ldy_abs(c, bus, PARWALK_X_HI);
     for row in 0..6u16 {
         lda_abs_x(c, bus, HIRES_ROW_HIGH_TABLE + row);
         sta_zp(c, bus, 0x77);
@@ -5381,7 +5382,12 @@ fn init_game<B: Bus>(c: &mut Cpu, bus: &mut B) {
     sta_abs(c, bus, CURRENT_GUN_ANGLE);
 
     lda_imm(c, bus, 0x00);
-    for base in [0x42E8u16, SABOTAGE_SIDE, 0x5B27, 0x6C5B] {
+    for base in [
+        0x42E8u16,
+        SABOTAGE_SIDE,
+        WALK_IN_PROGRESS,
+        GUN_BASE_ONCE_FLAG,
+    ] {
         sta_abs(c, bus, base);
     }
 

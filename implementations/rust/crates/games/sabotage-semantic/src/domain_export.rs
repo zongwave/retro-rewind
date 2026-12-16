@@ -12,7 +12,7 @@ use sabotage_domain::{
 const CUR_SCORE: usize = 0x42eb;
 const HIGH_SCORE: usize = 0x42e6;
 
-const ACTIVE_BOMBER_COUNT: usize = 0x42d5;
+const ACTIVE_BOMBER_COUNT: usize = crate::ram_map::ACTIVE_BOMBER_COUNT as usize;
 const DROP_EVENT_COUNTER: usize = 0x42d6;
 const FLIER_CREATE_COUNTER: usize = 0x42d7;
 const BUTTON_FIRE_COUNTER: usize = 0x42d8;
@@ -21,12 +21,12 @@ const BOMBER_MODE: usize = 0x42da;
 const BOMB_DROP_COUNTER: usize = 0x42db;
 const SABOTAGE_SIDE: usize = 0x5b28;
 /// The `$5B26-$5B2D` saboteur walk block (minus `$5B28`).
-const PARA_HORIZ_MVMT: usize = 0x5b26;
-const WALK_IN_PROGRESS: usize = 0x5b27;
-const PARWALK_X_HI: usize = 0x5b29;
-const PARWALK_X_LO: usize = 0x5b2a;
-const PARWALK_Y: usize = 0x5b2b;
-const SABO_ANIM_MODE: usize = 0x5b2c;
+const PARA_HORIZ_MVMT: usize = crate::ram_map::PARA_HORIZ_MVMT as usize;
+const WALK_IN_PROGRESS: usize = crate::ram_map::WALK_IN_PROGRESS as usize;
+const PARWALK_X_HI: usize = crate::ram_map::PARWALK_X_HI as usize;
+const PARWALK_X_LO: usize = crate::ram_map::PARWALK_X_LO as usize;
+const PARWALK_Y: usize = crate::ram_map::PARWALK_Y as usize;
+const SABO_ANIM_MODE: usize = crate::ram_map::SABO_ANIM_MODE as usize;
 const PARA_EXTRA_DROP: usize = crate::ram_map::PARA_EXTRA_DROP as usize;
 /// `$6429`: helicopter count — `$58F8` defers the saboteur walk while it is
 /// nonzero, so it belongs to the domain contract (see `FlierFrame`).
@@ -264,7 +264,7 @@ const SHRP_OLD_COLOR: usize = 0x58ea;
 const SHRP_CURSOR: usize = 0x52e5;
 
 /// `$6C5B`: `explode_gun`'s gun-pedestal once flag (a spare byte living in code space).
-const GUN_BASE_ONCE_FLAG: usize = 0x6c5b;
+const GUN_BASE_ONCE_FLAG: usize = crate::ram_map::GUN_BASE_ONCE_FLAG as usize;
 
 pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
     let ram: &[u8] = &bus.ram[..];

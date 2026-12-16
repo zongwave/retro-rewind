@@ -4,6 +4,14 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P205a（已推 `c3422cd`）：**★用户那条标准（生产 Rust 里不留裸十六进制地址）在最大的那块债上又推进一格：飞艇记录的六个活字段 `$4348/$434A/$434B/$434C/$434D/$434E` 在融合层里的 33 处访问全部改读 `ram_map` 的名字，账本 602→569；牙＝把一枚偏移 +7 改成 +6 ⇒ 三条飞艇证人 0.01 s 内全红（`sabotage-domain` 474 同数／`sabotage-semantic` 574 同数 / 37 ignored，201.1 s）**
+
+- 证了什么：**融合层与 RAM 投影从此共用同一套字段名，一个字节只写一次**。新六枚常数 `FLIER_OLD_X_PIXEL(+3)`／`FLIER_Y(+5)`／`FLIER_X_COLUMN(+6)`／`FLIER_X_PIXEL(+7)`／`FLIER_X_VELOCITY(+8)`／`FLIER_Y_VELOCITY(+9)` 不是新造的词汇：它们逐一对上 `domain_export::flier` 从机器 RAM 投出来的 `Flier` 六字段（`entities.rs`，记录间距 `FLIER_STRIDE = 10`）——此前投影侧有名字、融合层只有数字，同一个字节在两个 crate 里叫两个名字。
+- ★**33 处访问落在哪些例程上，本身就是这条记录的用途清单**：`$6928` 投弹（方向读 `x_velocity` 的符号、炸弹的 x 相位随记录继承）、`$619A` 造记录（逐字段初始化）、`$628A` 更新（擦画镜像＋7 像素折回＋`[$2B,$FD]` 带外退休＋`y += y_velocity`）、`$5552` 碎片打飞艇、`$688A` 子弹打飞艇。
+- 牙（跑完已回滚）：`FLIER_X_PIXEL` 偏移 `+7 → +6`（＝把 `x_column` 当 `x_pixel` 读）⇒ `domain_flier_tests` 的 `flier_update_matches_the_routine`／`flier_update_matches_over_five_frames`／`leftward_lap_retires_like_the_routine` **三条同时红**在"飞艇记录"这个字段上（0.01 s）。⇒ 这条改名不是自洽的改写：融合层与投影两套读法互为对方的人质，名字写歪会被机器侧抓住。
+- 没证什么：★**残差一分未减**（零规则改动，新增实体规则 0，整体完成度仍按 ≈70% 记）；★`semantic_routines` 还剩 **569** 处裸址，账本按"只降不升"钉死；下一批候选已经点好名——`$6B4B..$6B5B` 炸弹记录十字段、`$5B26..$5B2C` 那组并行表、`$52E0..$52EC` 的字形表；★`$6B06`（画遍里的弹壳检查）仍无真实帧证人（老账 ★A 未动）。
+- 闸门：`sabotage-domain --lib` **474 同数**（4.66 s）／`sabotage-semantic --lib` **574 passed / 37 ignored 同数**（201.06 s）／`sabotage-native` **2 同数**（3.02 s）／`sabotage-wasm` **3 同数**（20.94 s）；账本 `("semantic_routines", 569)`、named 地板 **210** 仍守住；`cargo fmt` 只 `-p` 自家四 crate，`--check` 净。
+
 ## P204b（已推 `73e48a0`）：**★浏览器页面拿到第三个核心：`?engine=domain` 背后是 `sabotage_domain::Game` 自己——并为此把"没有浏览器的证人"建起来：未改动的 `main.js` + `--target web` 真实构建在 Node 里跑四条 arm（本批零 Rust 改动 ⇒ domain 474／wasm 3／native 2／semantic 574 四crate 同数）**
 
 - ★**改动**：新纯模块 `implementations/rust/web/engine.js`（核心选择＋它欠用户的那句诚实说明；无 DOM／无 wasm import，为的是证人能直接 import 真文件），`main.js` 只做接线：能力探测 `typeof SabotageWasm.domain === "function"` → 三条构造分支 → 状态行报核心名＋说明 → `?debug` 钩子多报一枚 `engine`。优先级是写死的一条：★自备镜像 ⇒ 归档核心（域核心对镜像没有用法，`?engine=` 只在无镜像时生效）。`index.html` 加一行把 `?engine=domain` 与它**答不了什么**（周期数是名义配速／喇叭静默）一起写在页面上。
