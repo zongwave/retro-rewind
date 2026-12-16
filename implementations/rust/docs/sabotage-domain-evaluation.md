@@ -2471,3 +2471,23 @@ clippy 两 crate 内仍只剩既有一条。
 **残差一分未减、零规则改动、无 `Game::tick()` 长程差分** ⇒ **整体完成度不因此提高**（仍 ≈70%）。
 闸门：`sabotage-domain` **435 passed**（＋1）、`sabotage-semantic --lib` **560 passed / 38 ignored**（130 s，未动）、
 `cargo check --all-targets` 两条目标干净、`fmt --check` 净、clippy 两 crate 内仍只剩既有一条。
+
+**——P178a 落地（`d39cf5a`：最宽的那条整命差分也换了激励——两侧 `$C000` 在 1,465 个点位上逐字节对）**：**本批证明了什么**
+
+- 【P142a】那条**最宽**的整命差分 `a_whole_life_rides_on_derived_counts_alone`（**734 个边界**＝720 帧生活＋死亡帧＋两次 parked 空转＋reload tail＋重启帧＋新命 10 帧）
+  的键盘半不再消费读数：开局 `Game::opening_from_press`、逐帧 `Game::tick_from_hand`、parked 每趟 `Game::restart_from_press`（⇒ `StillWaiting`）、
+  重启 `Game::restart_from_press`。**原有断言一位没动**（734 边界 `diff_fields` 全空＋整页 8,192 字节等＋三条计数牙）——换的只是"谁提供键盘"。
+- 两侧闩被比对 **1,465** 次，点位＝帧前（session 已存在时）／帧后／parked 每趟／按下载荷／重启帧后／新命每帧前后；
+  这个数被 `LATCH_BYTE_CHECKS` 与 `BOUNDARIES_P142A` 并排钉死，所以"每个边界都比"是一个**可失败的数**而不是一句口径。
+- 新增 `SemanticMachine::key_latch_byte()`（只读 `bus.key`），并把它与 `device_readings` 的**分工**写进文档：
+  键盘＝**帧**粒度、可在任意边界比；paddle count＝`read_paddle` **调用**粒度、一帧可能对两个 port 各读一次（【P137a】）——
+  那正是 `device_readings` 那根 `debug_assert` 拒绝糊过去的事。port 动过的 ride 没有"这一帧的 count"可命名，
+  键盘证人不该为了拿一个字节去编造一个计数。
+- 牙：`tick_from_hand` 喂 0 而不读闩 ⇒ 第 1 帧 `the frame did not run on the latch the domain reported` 红；
+  `KeyLatch::clear_strobe` 连 code 一起擦 ⇒ 第 0 帧帧后比对红（域 `0x00`／板 `0x59`）。
+
+**本批不证明**：`Game::tick(GunInput)` 的 `keyboard` 入口仍在、`device_readings` 那根"一帧两个计数"形状 assert 未拆 ⇒ 账上"甲"仍剩这半句；
+手柄（paddle）仍是读数驱动；那条 **5,283 边界**的射击整命（`ride_with_laws`）本批没动；
+**残差一分未减、零规则改动、无 `Game::tick()` 长程差分** ⇒ **整体完成度不因此提高**（仍 ≈70%，观察集扩张不抬高完成度）。
+闸门：`sabotage-domain` **435 passed**（未动）、`sabotage-semantic --lib` **560 passed / 38 ignored**（129.5 s，未动——本批一条证人也没新增，只换了既有证人的激励）、
+`cargo check -p sabotage-semantic -p sabotage-domain --all-targets` 两条目标干净、`fmt --check` 净、clippy 两 crate 内仍只剩既有一条。
