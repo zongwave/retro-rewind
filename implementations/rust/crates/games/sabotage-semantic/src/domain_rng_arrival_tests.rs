@@ -870,3 +870,231 @@ const BURST_HI_STORES: u64 = 18;
 const BURST_GAP_FRAMES: u32 = 0;
 /// Stores in those frames.
 const BURST_GAP_STORES: u64 = 0;
+
+/// 【P199a】the firing ride, first pass: the same adopted session and the same bus
+/// census as the two quiet-life witnesses, but here the session shoots the shipped
+/// volley law, so the kill side of the frame actually runs - the score delta XOR
+/// (`$5BBE`, writer [`RngWriter::IncreaseScoreXor`]) and the burst calls behind a
+/// shell's tails, which the quiet life never reached. This first run measures: the
+/// site census may grow past the quiet life's eight, and every store the placed axis
+/// does not yet date is counted, per frame, as a named gap rather than folded into
+/// the placed total.
+#[test]
+fn a_firing_life_censuses_the_kill_side_sites() {
+    use crate::domain_survival_bot_tests::{decide, BotHistory, BotView, Latch};
+    let mut r = Ridden::attach(boot_quiet_game(0x8ACE));
+    let snapshot = domain_export::snapshot(&r.bus.inner);
+    let page = Screen::from_page(&r.page()).expect("the board's page is a page");
+    let mut game = Game::new(snapshot, page);
+    game.arm_page_change_log();
+
+    let mut latch = Latch::new(0x59);
+    let mut history = BotHistory::default();
+    let mut sites: BTreeMap<u16, u64> = BTreeMap::new();
+    let mut frames = 0u32;
+    let mut shots = 0u32;
+    let mut max_arrivals = 0usize;
+    // Stores at `$5169`/`$5171` the machine made that no ShrapnelBurst arrival dates:
+    // the five burst calls the domain still runs without a page.
+    let mut burst_gap_frames = 0u32;
+    let mut burst_gap_stores = 0u64;
+    // Draws at sites the quiet-life census never listed (the score XOR and anything
+    // else firing turns on), and the arrivals the domain put there.
+    let mut new_site_frames = 0u32;
+    let mut new_site_draws = 0u64;
+    let mut score_arrivals = 0u64;
+    let mut burst_stamps = 0u64;
+    loop {
+        let view = BotView::from_snapshot(game.snapshot());
+        let key = decide(&view, &mut history, latch.frame);
+        if let Some(key) = key {
+            let snap = game.snapshot();
+            let live_shells = snap.shells.iter().filter(|s| s.is_active()).count();
+            if key == 0x20 && snap.exploding_gun_counter == 0 && live_shells < 8 {
+                shots += 1;
+            }
+            r.bus.inner.key_down(key);
+            latch.issue(key);
+            game.press_key(key);
+        }
+        let buttons = [r.bus.inner.button[0], r.bus.inner.button[1]];
+        let _ = game.tick(0, buttons);
+        latch.advance();
+        r.bus.begin_frame();
+        let pc = r.run_frame(400_000);
+        r.bus.inner.key_up();
+        if pc != MAIN {
+            assert_eq!(pc, KEYLOOP, "frame {frames}: left MAIN to {pc:#06X}");
+            break;
+        }
+
+        // The two sides must still agree about the word and the page at every
+        // boundary: if firing moved the world differently on each side, everything
+        // placed below stops meaning the same thing.
+        assert_eq!(
+            game.snapshot().rng_state,
+            r.rng_word(),
+            "frame {frames}: the RNG word drifted"
+        );
+        assert_eq!(
+            r.bus.page_stores,
+            game.page().frame_store_count(),
+            "frame {frames}: the machine stored {} HIRES bytes this frame while the \
+             session counted {}",
+            r.bus.page_stores,
+            game.page().frame_store_count()
+        );
+
+        // The per-slot axis survives a life under fire unchanged.
+        let board = r.bus.shrapnel_words();
+        let board_positions = r.bus.shrapnel_positions();
+        let arrivals = game.rng_arrivals();
+        assert_eq!(
+            arrivals.overflow(),
+            0,
+            "frame {frames}: the frame outgrew the RNG window \
+             ({} placed, {} overflowed)",
+            arrivals.arrivals().len(),
+            arrivals.overflow()
+        );
+        max_arrivals = max_arrivals.max(arrivals.arrivals().len());
+        let domain: Vec<_> = arrivals
+            .arrivals()
+            .iter()
+            .filter(|a| a.writer == RngWriter::ShrapnelSlot)
+            .collect();
+        assert_eq!(
+            domain.len(),
+            board.len(),
+            "frame {frames}: the machine stored the shrapnel step {} times while the \
+             session placed {} arrivals",
+            board.len(),
+            domain.len()
+        );
+        for (slot, (arrival, word)) in domain.iter().zip(board.iter()).enumerate() {
+            assert_eq!(
+                arrival.rng_after, *word,
+                "frame {frames} slot {slot}: the session drew {:04X} where the machine \
+                 stored {word:04X}",
+                arrival.rng_after
+            );
+            assert_eq!(
+                arrival.stores_before, board_positions[slot],
+                "frame {frames} slot {slot}: the machine had taken {} HIRES stores before \
+                 this step while the session had taken {}",
+                board_positions[slot], arrival.stores_before
+            );
+        }
+
+        let draws = r.bus.logical_draws();
+        for draw in &draws {
+            *sites.entry(draw.pc).or_default() += 1;
+        }
+        let burst_draws = draws
+            .iter()
+            .filter(|d| d.pc == BURST_RNG_LO_SITE || d.pc == BURST_RNG_HI_SITE)
+            .count();
+        let burst_stamps_frame = arrivals
+            .arrivals()
+            .iter()
+            .filter(|a| a.writer == RngWriter::ShrapnelBurst)
+            .count();
+        if burst_draws > burst_stamps_frame {
+            burst_gap_frames += 1;
+            burst_gap_stores += (burst_draws - burst_stamps_frame) as u64;
+        }
+        burst_stamps += burst_stamps_frame as u64;
+        let quiet_sites = [
+            PARA_ROTATE_SITE,
+            PARA_GATE_SITE,
+            CREATE_LO_SITE,
+            CREATE_HI_SITE,
+            BURST_RNG_LO_SITE,
+            BURST_RNG_HI_SITE,
+            SHRAPNEL_RNG_LO_SITE,
+            SHRAPNEL_RNG_HI_SITE,
+        ];
+        let fresh = draws
+            .iter()
+            .filter(|d| !quiet_sites.contains(&d.pc))
+            .count();
+        if fresh > 0 {
+            new_site_frames += 1;
+            new_site_draws += fresh as u64;
+        }
+        score_arrivals += arrivals
+            .arrivals()
+            .iter()
+            .filter(|a| a.writer == RngWriter::IncreaseScoreXor)
+            .count() as u64;
+
+        frames += 1;
+        assert!(frames < 12_000, "the firing player never died");
+    }
+    let score_end = game.snapshot().score.value();
+    println!(
+        "firing ride: {frames} frames / {shots} shots / score {score_end} (BCD) / {} sites; \
+         burst gaps {burst_gap_frames} frames carrying {burst_gap_stores} undated draws; \
+         fresh sites {new_site_frames} frames carrying {new_site_draws} draws; \
+         IncreaseScoreXor arrivals {score_arrivals}; busiest frame {max_arrivals} arrivals",
+        sites.len()
+    );
+    for (pc, count) in &sites {
+        println!("  ${pc:#06X}: {count}");
+    }
+    // The ride's shape, measured then pinned: this is the same 5,128-frame board-ride
+    // length the 【P114a】 family pins, reached here by the volley law from an adopted
+    // mid-life start - a coincidence worth a pin precisely because it is checkable.
+    assert_eq!(frames, 5_128, "the firing ride changed length");
+    assert_eq!(
+        shots, 975,
+        "the volley law fired a different number of times"
+    );
+    assert_eq!(score_end, 14, "the ride's final score moved");
+    // Twelve sites, four more than the quiet life's eight: the score delta's XOR
+    // store and three sites in the kill-tail territory, all named by pc here and by
+    // routine not yet.
+    assert_eq!(
+        sites.keys().copied().collect::<Vec<_>>(),
+        vec![
+            PARA_ROTATE_SITE,
+            PARA_GATE_SITE,
+            BURST_RNG_LO_SITE,
+            BURST_RNG_HI_SITE,
+            SHRAPNEL_RNG_LO_SITE,
+            SHRAPNEL_RNG_HI_SITE,
+            0x5BC1,
+            0x5E3B,
+            0x5E4D,
+            0x5E58,
+            CREATE_LO_SITE,
+            CREATE_HI_SITE
+        ],
+        "the firing ride grew a store site beyond the twelve pinned here"
+    );
+    // The score XOR fires once per scoring event and the domain stamped once per
+    // scoring event - counts agree before any placement is claimed.
+    assert_eq!(sites[&0x5BC1], 95, "the score-XOR site's store count moved");
+    assert_eq!(
+        score_arrivals, 95,
+        "IncreaseScoreXor arrivals no longer match the $5BC1 stores 1:1"
+    );
+    assert_eq!(new_site_frames, 1_246, "the fresh-site frames moved");
+    assert_eq!(new_site_draws, 3_680, "the fresh-site draws moved");
+    // The kill tails' three sibling sites store in equal measure - one draw each per
+    // tail event - which is what makes them a triple worth naming together.
+    assert_eq!(sites[&0x5E3B], 1_195, "the $5E3B site's count moved");
+    assert_eq!(sites[&0x5E4D], 1_195, "the $5E4D site's count moved");
+    assert_eq!(sites[&0x5E58], 1_195, "the $5E58 site's count moved");
+    // The burst calls the domain runs without a page: undated draws, named, not
+    // folded into the placed total. The 30 dated stores are the gun-explode chain
+    // 【P198a】 placed (the death frame itself is not compared, matching the quiet
+    // witnesses' boundary).
+    assert_eq!(
+        (burst_gap_frames, burst_gap_stores),
+        (106, 2_184),
+        "the unplaced burst calls' gap changed shape"
+    );
+    assert_eq!(burst_stamps, 30, "the placed burst chain moved");
+    assert_eq!(max_arrivals, 44, "the busiest frame's window load moved");
+}
