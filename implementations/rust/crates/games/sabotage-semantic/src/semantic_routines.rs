@@ -13,10 +13,12 @@
 use crate::cpu_ext::{edge, fetch_const, read_const};
 use crate::generated;
 use crate::ram_map::{
-    BOMBER_MODE, BOMB_DROP_COUNTER, BOMB_STATUS, BUTTON_FIRE_COUNTER, CURRENT_GUN_ANGLE,
-    DELAY_COUNTER, DESIRED_GUN_ANGLE, FLIER_BASE, FLIER_OLD_X_COLUMN, FLIER_OLD_X_PIXEL,
-    FLIER_OLD_Y, FLIER_ROWS_TABLE, FLIER_STATUS, FLIER_X_COLUMN, FLIER_X_PIXEL, FLIER_X_VELOCITY,
-    FLIER_Y, FLIER_Y_VELOCITY, GROUND_BASE, GUN_DESTROY_TIMER, HELI_COUNT, HIGH_BYTE_MASK,
+    ACTIVE_BOMB_COUNT, BOMBER_MODE, BOMB_DROP_COUNTER, BOMB_DX_TABLE, BOMB_DY_TABLE,
+    BOMB_OLD_STATUS, BOMB_OLD_X_HI, BOMB_OLD_X_LO, BOMB_OLD_Y, BOMB_STATUS, BOMB_VELOCITY_INDEX,
+    BOMB_X_HI, BOMB_X_LO, BOMB_Y, BUTTON_FIRE_COUNTER, CURRENT_GUN_ANGLE, DELAY_COUNTER,
+    DESIRED_GUN_ANGLE, FLIER_BASE, FLIER_OLD_X_COLUMN, FLIER_OLD_X_PIXEL, FLIER_OLD_Y,
+    FLIER_ROWS_TABLE, FLIER_STATUS, FLIER_X_COLUMN, FLIER_X_PIXEL, FLIER_X_VELOCITY, FLIER_Y,
+    FLIER_Y_VELOCITY, GROUND_BASE, GUN_DESTROY_TIMER, HELI_COUNT, HIGH_BYTE_MASK,
     HIRES_ROW_HIGH_TABLE, HIRES_ROW_LOW_TABLE, LOW_BYTE_MASK, PADDLE_NUM, PADDLE_SEL_FLAG,
     PARA_BASE, PARA_EXTRA_DROP, PARA_OLD_STATUS, PARA_X, RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE,
     SCORE_HI, SCORE_LO, SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN, SHRAPNEL_X_VELOCITY,
@@ -2018,7 +2020,7 @@ fn make_sounds<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_imm(c, bus, 0x08);
     sta_zp(c, bus, 0x76);
 
-    lda_abs(c, bus, 0x6CD7);
+    lda_abs(c, bus, ACTIVE_BOMB_COUNT);
     let no_force = c.z;
     let _ = branch_rel(c, bus, 0xF0, 0x0F, no_force, 0xAD);
     let mut go_play = false;
@@ -2475,7 +2477,7 @@ fn try_drop_bomb<B: Bus>(c: &mut Cpu, bus: &mut B) {
             return;
         }
         lda_abs_x(c, bus, BOMB_STATUS);
-        ora_abs_x(c, bus, 0x6B49);
+        ora_abs_x(c, bus, BOMB_OLD_STATUS);
         let cont = !c.z;
         if !branch_rel(c, bus, 0xD0, 0xF5, cont, 0x86) {
             break;
@@ -2557,7 +2559,7 @@ fn try_drop_bomb<B: Bus>(c: &mut Cpu, bus: &mut B) {
             // $696F: bomber is over the lane. Seed the drop window from the
             // flier x and check whether another flier already occupies it.
             ldx_zp(c, bus, 0x76);
-            sta_abs_x(c, bus, 0x6B55);
+            sta_abs_x(c, bus, BOMB_X_HI);
             clc(c, bus, 0x69);
             adc_imm(c, bus, 0x08);
             sta_zp(c, bus, 0x78);
@@ -2627,13 +2629,13 @@ fn try_drop_bomb<B: Bus>(c: &mut Cpu, bus: &mut B) {
             lda_abs_y(c, bus, FLIER_X_VELOCITY);
             sta_abs_x(c, bus, BOMB_STATUS);
             lda_abs_y(c, bus, FLIER_OLD_X_PIXEL);
-            sta_abs_x(c, bus, 0x6B53);
+            sta_abs_x(c, bus, BOMB_X_LO);
             lda_abs_y(c, bus, FLIER_OLD_Y);
             clc(c, bus, 0x69);
             adc_imm(c, bus, 0x0B);
-            sta_abs_x(c, bus, 0x6B57);
+            sta_abs_x(c, bus, BOMB_Y);
             lda_imm(c, bus, 0x00);
-            sta_abs_x(c, bus, 0x6B59);
+            sta_abs_x(c, bus, BOMB_VELOCITY_INDEX);
             dec_abs(c, bus, BOMB_DROP_COUNTER);
             do_rts(c, bus, 0x60, 0xA2);
             return;
@@ -3103,20 +3105,20 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
 /// status, runs the shrapnel tail and arms the gun-destroy timer.
 fn update_bombs<B: Bus>(c: &mut Cpu, bus: &mut B) {
     ldx_imm(c, bus, 0x00);
-    stx_abs(c, bus, 0x6CD7);
+    stx_abs(c, bus, ACTIVE_BOMB_COUNT);
     stx_zp(c, bus, 0x7F);
     loop {
         stx_zp(c, bus, 0x76);
         lda_imm(c, bus, 0x00);
         sta_zp(c, bus, 0x81);
-        lda_abs_x(c, bus, 0x6B49);
+        lda_abs_x(c, bus, BOMB_OLD_STATUS);
         let skip_erase = c.z;
         let _ = branch_rel(c, bus, 0xF0, 0x11, skip_erase, 0xBD);
         if !skip_erase {
-            lda_abs_x(c, bus, 0x6B4F);
+            lda_abs_x(c, bus, BOMB_OLD_Y);
             sta_zp(c, bus, 0x77);
-            ldy_abs_x(c, bus, 0x6B4D);
-            lda_abs_x(c, bus, 0x6B4B);
+            ldy_abs_x(c, bus, BOMB_OLD_X_HI);
+            lda_abs_x(c, bus, BOMB_OLD_X_LO);
             tax(c, bus, 0x20);
             jsr_push(c, bus, 0x87, 0x6A);
             run_to(c, bus, 0x69F7);
@@ -3127,63 +3129,63 @@ fn update_bombs<B: Bus>(c: &mut Cpu, bus: &mut B) {
         }
 
         lda_abs_x(c, bus, BOMB_STATUS);
-        sta_abs_x(c, bus, 0x6B49);
+        sta_abs_x(c, bus, BOMB_OLD_STATUS);
         let next = c.z;
         let _ = branch_rel(c, bus, 0xF0, 0x7D, next, 0xE6);
         if !next {
             inc_zp(c, bus, 0x7F);
-            lda_abs_x(c, bus, 0x6B57);
+            lda_abs_x(c, bus, BOMB_Y);
             sta_zp(c, bus, 0x77);
-            ldy_abs_x(c, bus, 0x6B55);
-            lda_abs_x(c, bus, 0x6B53);
+            ldy_abs_x(c, bus, BOMB_X_HI);
+            lda_abs_x(c, bus, BOMB_X_LO);
             tax(c, bus, 0x20);
             jsr_push(c, bus, 0x87, 0x6A);
             run_to(c, bus, 0x6A12);
             if c.pc != 0x6A12 {
                 return;
             }
-            inc_abs(c, bus, 0x6CD7);
+            inc_abs(c, bus, ACTIVE_BOMB_COUNT);
             dec_zp(c, bus, 0x7F);
             ldx_zp(c, bus, 0x76);
-            ldy_abs_x(c, bus, 0x6B59);
-            lda_abs_x(c, bus, 0x6B55);
-            sta_abs_x(c, bus, 0x6B4D);
+            ldy_abs_x(c, bus, BOMB_VELOCITY_INDEX);
+            lda_abs_x(c, bus, BOMB_X_HI);
+            sta_abs_x(c, bus, BOMB_OLD_X_HI);
             lda_abs_x(c, bus, BOMB_STATUS);
             let to_left = c.n;
             let _ = branch_rel(c, bus, 0x30, 0x16, to_left, 0xBD);
             if !to_left {
-                lda_abs_x(c, bus, 0x6B53);
-                sta_abs_x(c, bus, 0x6B4B);
+                lda_abs_x(c, bus, BOMB_X_LO);
+                sta_abs_x(c, bus, BOMB_OLD_X_LO);
                 clc(c, bus, 0x79);
-                adc_abs_y(c, bus, 0x6B5B);
+                adc_abs_y(c, bus, BOMB_DX_TABLE);
                 cmp_imm(c, bus, 0x07);
                 let no_overflow = !c.c;
                 let _ = branch_rel(c, bus, 0x90, 0x19, no_overflow, 0xE9);
                 if !no_overflow {
                     sbc_imm(c, bus, 0x07);
-                    inc_abs_x(c, bus, 0x6B55);
+                    inc_abs_x(c, bus, BOMB_X_HI);
                     jmp_abs(c, bus, 0x6A4E);
                 }
             } else {
-                lda_abs_x(c, bus, 0x6B53);
-                sta_abs_x(c, bus, 0x6B4B);
+                lda_abs_x(c, bus, BOMB_X_LO);
+                sta_abs_x(c, bus, BOMB_OLD_X_LO);
                 sec(c, bus, 0xF9);
-                sbc_abs_y(c, bus, 0x6B5B);
+                sbc_abs_y(c, bus, BOMB_DX_TABLE);
                 let no_borrow = c.c;
                 let _ = branch_rel(c, bus, 0xB0, 0x05, no_borrow, 0x69);
                 if !no_borrow {
                     adc_imm(c, bus, 0x07);
-                    dec_abs_x(c, bus, 0x6B55);
+                    dec_abs_x(c, bus, BOMB_X_HI);
                 }
             }
 
-            sta_abs_x(c, bus, 0x6B53);
-            inc_abs_x(c, bus, 0x6B59);
-            lda_abs_x(c, bus, 0x6B57);
-            sta_abs_x(c, bus, 0x6B4F);
+            sta_abs_x(c, bus, BOMB_X_LO);
+            inc_abs_x(c, bus, BOMB_VELOCITY_INDEX);
+            lda_abs_x(c, bus, BOMB_Y);
+            sta_abs_x(c, bus, BOMB_OLD_Y);
             clc(c, bus, 0x79);
-            adc_abs_y(c, bus, 0x6B91);
-            sta_abs_x(c, bus, 0x6B57);
+            adc_abs_y(c, bus, BOMB_DY_TABLE);
+            sta_abs_x(c, bus, BOMB_Y);
             cmp_imm(c, bus, 0x9B);
             let below_floor = !c.c;
             let _ = branch_rel(c, bus, 0x90, 0x19, below_floor, 0xA4);
@@ -3942,13 +3944,13 @@ fn bomb_shot_fx<B: Bus>(c: &mut Cpu, bus: &mut B) {
 fn add_bomb_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_imm(c, bus, 0x03);
     pha(c, bus, 0xBD);
-    lda_abs_x(c, bus, 0x6B55);
+    lda_abs_x(c, bus, BOMB_X_HI);
     pha(c, bus, 0xBD);
-    lda_abs_x(c, bus, 0x6B53);
+    lda_abs_x(c, bus, BOMB_X_LO);
     clc(c, bus, 0x69);
     adc_imm(c, bus, 0x03);
     pha(c, bus, 0xBD);
-    lda_abs_x(c, bus, 0x6B57);
+    lda_abs_x(c, bus, BOMB_Y);
     pha(c, bus, 0xA9);
     lda_imm(c, bus, 0x00);
     pha(c, bus, 0x48);
@@ -5319,13 +5321,13 @@ fn init_game<B: Bus>(c: &mut Cpu, bus: &mut B) {
     loop {
         for base in [
             0x6B49u16,
-            0x6B4B,
-            0x6B4D,
-            0x6B4F,
+            BOMB_OLD_X_LO,
+            BOMB_OLD_X_HI,
+            BOMB_OLD_Y,
             BOMB_STATUS,
-            0x6B53,
-            0x6B55,
-            0x6B57,
+            BOMB_X_LO,
+            BOMB_X_HI,
+            BOMB_Y,
         ] {
             sta_abs_x(c, bus, base);
         }
@@ -6890,13 +6892,13 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
 fn test_bomb_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
     ldx_imm(c, bus, 0x00);
     loop {
-        lda_abs_x(c, bus, 0x6B49);
+        lda_abs_x(c, bus, BOMB_OLD_STATUS);
         ora_abs_x(c, bus, BOMB_STATUS);
         let skip = c.z;
         if !branch_rel(c, bus, 0xF0, 0x2F, skip, 0xA5) {
             lda_zp(c, bus, 0x7F);
             sec(c, bus, 0xFD);
-            sbc_abs_x(c, bus, 0x6B4F);
+            sbc_abs_x(c, bus, BOMB_OLD_Y);
             cmp_imm(c, bus, 0x04);
             let skip = c.c;
             if !branch_rel(c, bus, 0xB0, 0x25, skip, 0x0A) {
@@ -6907,12 +6909,12 @@ fn test_bomb_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
                 sta_zp(c, bus, 0x87);
                 lda_abs_y(c, bus, XC_TO_BYTE_TABLE);
                 sec(c, bus, 0xFD);
-                sbc_abs_x(c, bus, 0x6B4D);
+                sbc_abs_x(c, bus, BOMB_OLD_X_HI);
                 cmp_imm(c, bus, 0x02);
                 let skip = c.c;
                 if !branch_rel(c, bus, 0xB0, 0x10, skip, 0x65) {
                     adc_zp(c, bus, 0x74);
-                    ldy_abs_x(c, bus, 0x6B4B);
+                    ldy_abs_x(c, bus, BOMB_OLD_X_LO);
                     adc_abs_y(c, bus, 0x6BC7);
                     tay(c, bus, 0xB9);
                     lda_abs_y(c, bus, 0x6BCE);

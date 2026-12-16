@@ -122,6 +122,41 @@ pub(crate) const SHRAPNEL_STATUS: u16 = 0x5896;
 /// 【P156a】–【P159a】's list writes, and the one the draw pass' own shell check would
 /// write at `$6B06`.
 pub(crate) const BOMB_STATUS: u16 = 0x6b51;
+/// `$6B49`: a bomb record's `old_status` — the mirror the erase pass reads, and the byte
+/// `$6A01`'s neighbour `sta $6B49,X` writes from the live [`BOMB_STATUS`] each frame.
+/// Nine one-byte-per-slot arrays make one record; [`crate::domain_export::bomb`] projects
+/// the same nine offsets into `sabotage_domain::Bomb`, which is what keeps this list and
+/// that struct from drifting apart.
+pub(crate) const BOMB_OLD_STATUS: u16 = 0x6b49;
+/// `$6B4B`: a bomb record's `old_x_lo` — the low byte of the x the erase pass draws at.
+pub(crate) const BOMB_OLD_X_LO: u16 = 0x6b4b;
+/// `$6B4D`: a bomb record's `old_x_hi`; the shell pass' hit test reads **this** pair,
+/// which is why an overlap can be eaten before the draw pass ever scans for it (【P156a】).
+pub(crate) const BOMB_OLD_X_HI: u16 = 0x6b4d;
+/// `$6B4F`: a bomb record's `old_y` — the row its erase pass paints over.
+pub(crate) const BOMB_OLD_Y: u16 = 0x6b4f;
+/// `$6B53`: a bomb record's live `x_lo`, integrated by [`BOMB_DX_TABLE`] with a 7-pixel
+/// tile wrap.
+pub(crate) const BOMB_X_LO: u16 = 0x6b53;
+/// `$6B55`: a bomb record's live `x_hi`, the carry side of that same wrap.
+pub(crate) const BOMB_X_HI: u16 = 0x6b55;
+/// `$6B57`: a bomb record's live `y`; `$9B` is the floor it is compared against
+/// (`BOMB_GROUND_FLOOR` in the frame model), below which the record either hits the gun
+/// or is retired.
+pub(crate) const BOMB_Y: u16 = 0x6b57;
+/// `$6B59`: a bomb record's `velocity_index` — a phase counter `INC`ed once per frame, and
+/// the index both speed tables are read with.
+pub(crate) const BOMB_VELOCITY_INDEX: u16 = 0x6b59;
+/// `$6B5B`: the bomb's **horizontal speed table**, read as `$6B5B,Y` with
+/// [`BOMB_VELOCITY_INDEX`] in `Y`; the domain calls it `bomb_dx`
+/// ([`sabotage_domain::updates`] and `domain_bomb_tests` pin its 54 bytes).
+pub(crate) const BOMB_DX_TABLE: u16 = 0x6b5b;
+/// `$6B91`: the bomb's **vertical speed table**, `bomb_dy`, read the same way and sitting
+/// immediately after [`BOMB_DX_TABLE`].
+pub(crate) const BOMB_DY_TABLE: u16 = 0x6b91;
+/// `$6CD7`: the live-bomb tally the frame's bomb pass zeroes on entry and `INC`s once per
+/// record it draws — the count `domain_export` exports as `active_bomb_count`.
+pub(crate) const ACTIVE_BOMB_COUNT: u16 = 0x6cd7;
 
 /// `$4FF6`: the table mapping a drawn x coordinate to its pixel-within-byte. Paired with
 /// [`crate::domain_export::XC_TO_BYTE_TABLE`].

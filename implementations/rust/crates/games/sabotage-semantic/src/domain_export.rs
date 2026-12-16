@@ -33,7 +33,7 @@ const PARA_EXTRA_DROP: usize = crate::ram_map::PARA_EXTRA_DROP as usize;
 const HELICOPTER_COUNT: usize = 0x6429;
 /// `$6CD7`: the sound mute gate — the live bomb count `$69D6` republishes
 /// every frame. Nonzero mutes every effect but effect `6` in the player `$6C5C`.
-const ACTIVE_BOMB_COUNT: usize = 0x6cd7;
+const ACTIVE_BOMB_COUNT: usize = crate::ram_map::ACTIVE_BOMB_COUNT as usize;
 /// `$6CD5:$6CD6`: the sound pair — effect/voice byte and step byte. See
 /// [`sabotage_domain::advance_sound`] for the player's three exits.
 const SOUND_EFFECT: usize = crate::ram_map::SOUND_EFFECT as usize;
@@ -66,15 +66,18 @@ pub(crate) const FLIER_STRIDE: usize = 10;
 const PARA_BASE: usize = crate::ram_map::PARA_BASE as usize;
 pub(crate) const PARA_STRIDE: usize = 5;
 const GROUND_BASE: usize = crate::ram_map::GROUND_BASE as usize;
-const BOMB_OLD_STATUS: usize = 0x6b49;
-const BOMB_OLD_X_LO: usize = 0x6b4b;
-const BOMB_OLD_X_HI: usize = 0x6b4d;
-const BOMB_OLD_Y: usize = 0x6b4f;
+// 【P206a】The bomb record's layout lives in [`crate::ram_map`] and is read from there, so the
+// projection and the routine layer cannot disagree about which offset is `old_y`: this file used
+// to spell seven of these nine addresses a second time.
+const BOMB_OLD_STATUS: usize = crate::ram_map::BOMB_OLD_STATUS as usize;
+const BOMB_OLD_X_LO: usize = crate::ram_map::BOMB_OLD_X_LO as usize;
+const BOMB_OLD_X_HI: usize = crate::ram_map::BOMB_OLD_X_HI as usize;
+const BOMB_OLD_Y: usize = crate::ram_map::BOMB_OLD_Y as usize;
 const BOMB_STATUS: usize = crate::ram_map::BOMB_STATUS as usize;
-const BOMB_X_LO: usize = 0x6b53;
-const BOMB_X_HI: usize = 0x6b55;
-const BOMB_Y: usize = 0x6b57;
-const BOMB_VELOCITY_INDEX: usize = 0x6b59;
+const BOMB_X_LO: usize = crate::ram_map::BOMB_X_LO as usize;
+const BOMB_X_HI: usize = crate::ram_map::BOMB_X_HI as usize;
+const BOMB_Y: usize = crate::ram_map::BOMB_Y as usize;
+const BOMB_VELOCITY_INDEX: usize = crate::ram_map::BOMB_VELOCITY_INDEX as usize;
 
 /// `$42E8` — the gun-destroy timer: 【P151a】's 99-frame countdown, loaded `$FF` by whatever
 /// retired the bomb and counted down by the frame's late entry until it hits zero and the
