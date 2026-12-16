@@ -1588,3 +1588,937 @@ fn the_widest_write_row_covers_the_whole_wide_window() {
         );
     }
 }
+
+// ============ their P5b107: the decision moment, reconciled ============
+//
+// Their file answers a question none of the files above asks: for each load station
+// inside `$BF..$C5`, was the byte it loaded still inside the window when the station's
+// own `CMP` ran, and which way did the branch after that `CMP` go? It is cut from the
+// read/compare/branch legs of the recording, while [`C1IdentityWindow`] is cut from a
+// window roster — two instruments, so their agreement is evidence and their disagreement
+// would be a bug in one of them.
+//
+// Restated limits, because a file about comparisons invites readings it cannot carry:
+// * `taken`/`nTaken` count which way a branch went. Nothing here says what the compared
+//   byte guards, and their own batch closed nothing about the branch's landing point —
+//   `R-MOVE-2`/`R-MOVE-3` stay unnamed and `Game::tick()` stays unconnected;
+// * every count is per band. advL4 has no outside-window load at all, so "the cutoff
+//   exists" is not a property of these stations in general;
+// * `f` and the stream ordinal in `frMisEv` belong to their stream, so they join nothing
+//   of ours — the frame number below is checked against our own golden only to settle a
+//   coverage claim, never to pair an event;
+// * `sum.clsSha` is a digest of their classification table, not this file's identity.
+
+use double_dragon_ii::bf_branch::{
+    cmp_wide_gaps, C1IndexReadRow, CmpBrChannel, CMPBR_LEGAL_FLAGS, CMPBR_SCHEMA,
+    CMPBR_WINDOW_CROSSING_STATION,
+};
+
+/// Identity pins for the three decision-channel files: band, sha256, bytes.
+const CMPBR_FILE_ID: [(&str, &str, u64); 3] = [
+    (
+        BAND_PLAY1,
+        "5aefb27b0349f4d513cc13194517d835eb1821c86c17beff7e4aa962cc7fdaec",
+        10_560,
+    ),
+    (
+        BAND_ADVL4,
+        "8fef0a00035a56dddfa3e27401a42df87a2fad368e8bb662b4638f7c7d76fbdf",
+        12_835,
+    ),
+    (
+        BAND_FUZZ_LONG,
+        "f2a6e5b64e2d2847f446876d39b13442a293b9ca56ed240b36e7f8df1e4c26bf",
+        11_704,
+    ),
+];
+
+/// `meta.romMd5`: the ROM image their disassembly came from. Identical on all three
+/// bands, which is why a station address means the same instruction in all three files.
+const CMPBR_ROM_MD5: &str = "b83eaf48d6047101ad604c830ba44e3a";
+
+/// Band, stations, loads, then the three classes (continuing / outside the window /
+/// sitting behind another station's window read), then taken / not taken.
+type CmpTally = [(&'static str, usize, u64, u64, u64, u64, u64, u64); 3];
+const CMPBR_TALLY: CmpTally = [
+    (BAND_PLAY1, 23, 20_829, 20_659, 170, 0, 10_124, 10_705),
+    (BAND_ADVL4, 28, 16_085, 16_085, 0, 0, 8_423, 7_662),
+    (BAND_FUZZ_LONG, 26, 11_612, 11_398, 214, 0, 6_145, 5_467),
+];
+
+/// `meta.streamSha` (the three-leg stream) and `meta.p105srcSha` (the downstream roster
+/// the station set came from). The second is re-hashed from disk below, not quoted.
+const CMPBR_SRC: [(&str, &str, &str); 3] = [
+    (
+        BAND_PLAY1,
+        "1012a04e84065d612eafef14f1b7b0ffddfa8b1c635216a2ef3b60f14d3042ac",
+        "6191c7b84b54e6c80a5705a45d62a5001187389e9482f1245cd407f40dce9015",
+    ),
+    (
+        BAND_ADVL4,
+        "9ad14646126fcc8e98b031e03b2926e0d28d17944a3bef595a9f67c88a2292d5",
+        "277931353141f44ae0a1207cdf933334595650c4df36fa76820cebf3ce7aa19a",
+    ),
+    (
+        BAND_FUZZ_LONG,
+        "5618029716bebd020448a14d40b8418535aaa5d98be8421a73886b4e859f67f2",
+        "c8c2bb90fb164c7635d536a370841cca1a53fc0726c0a3892015da037423f4f2",
+    ),
+];
+
+/// The stations both instruments list, per band. Theirs is the `CMP` station set of their
+/// P5b105 roster; ours is the `$bf`-indexed read roster of the wide cut. The two sets
+/// overlap by a fixed list and neither covers the other, so the reconciliation below
+/// joins on this intersection and says so.
+const CMPBR_COMMON: [(&str, &[&str]); 3] = [
+    (
+        BAND_PLAY1,
+        &[
+            "ph$08265", "ph$08da9", "ph$0b3cd", "ph$10248", "ph$106a3", "ph$1abb0", "ph$1e923",
+        ],
+    ),
+    (
+        BAND_ADVL4,
+        &[
+            "ph$08265", "ph$0879a", "ph$088c5", "ph$088d5", "ph$08a69", "ph$08aa1", "ph$08d55",
+            "ph$08da9", "ph$0b3cd", "ph$10248", "ph$106a3", "ph$1abb0", "ph$1e923",
+        ],
+    ),
+    (
+        BAND_FUZZ_LONG,
+        &[
+            "ph$08265", "ph$0879a", "ph$08a69", "ph$08aa1", "ph$08da9", "ph$0b3cd", "ph$10248",
+            "ph$106a3", "ph$1abb0", "ph$1e923",
+        ],
+    ),
+];
+
+/// `sum.frMisEv`: the one pairing per band whose read and compare landed on different
+/// frames. Counted, never dropped, and their ordinal joins nothing of ours.
+const CMPBR_FRAME_MISSES: [(&str, &str, u64, u64); 3] = [
+    (BAND_PLAY1, "ph$08011", 62_205, 4720),
+    (BAND_ADVL4, "ph$106a3", 65_728, 4127),
+    (BAND_FUZZ_LONG, "ph$106a3", 11_757, 742),
+];
+
+/// `sum.clsSha`, a digest of their classification table. Pinned so it cannot quietly be
+/// re-pointed at the file's own sha256 — which is a different number, per band.
+const CMPBR_CLASS_SHA: [(&str, &str); 3] = [
+    (
+        BAND_PLAY1,
+        "8968de2f11a4523eb90e060ae92adb0ce53934d41df12aaaf685b7d27cb834ef",
+    ),
+    (
+        BAND_ADVL4,
+        "8ee2c2df49cc482f0fa5cbd9641e893b40ccce48adf2b9c50726fdb69c92061a",
+    ),
+    (
+        BAND_FUZZ_LONG,
+        "8175a011710cf2e9d6a7b55997ae888b6147d874ac3bb5086ea4354d3343f147",
+    ),
+];
+
+fn cmpbr_path(name: &str) -> PathBuf {
+    match name {
+        BAND_PLAY1 => double_dragon_ii::bf_branch::default_cmpbr_play1_path(),
+        BAND_ADVL4 => double_dragon_ii::bf_branch::default_cmpbr_advl4_path(),
+        _ => double_dragon_ii::bf_branch::default_cmpbr_fuzz_long_path(),
+    }
+}
+
+fn cmp_band(name: &str) -> &'static CmpBrChannel {
+    static CACHE: OnceLock<Vec<(String, CmpBrChannel)>> = OnceLock::new();
+    let all = CACHE.get_or_init(|| {
+        vec![
+            (
+                BAND_PLAY1.to_string(),
+                CmpBrChannel::load(&cmpbr_path(BAND_PLAY1)),
+            ),
+            (
+                BAND_ADVL4.to_string(),
+                CmpBrChannel::load(&cmpbr_path(BAND_ADVL4)),
+            ),
+            (
+                BAND_FUZZ_LONG.to_string(),
+                CmpBrChannel::load(&cmpbr_path(BAND_FUZZ_LONG)),
+            ),
+        ]
+    });
+    all.iter()
+        .find(|(band, _)| band == name)
+        .map(|(_, channel)| channel)
+        .unwrap_or_else(|| panic!("no decision channel for {name}"))
+}
+
+/// The whole play1 decision file, for refusal legs that mutate one counter.
+fn cmpbr_text() -> String {
+    static TEXT: OnceLock<String> = OnceLock::new();
+    TEXT.get_or_init(|| std::fs::read_to_string(cmpbr_path(BAND_PLAY1)).expect("decision channel"))
+        .clone()
+}
+
+/// The play1 file's meta line, first station row and sum row.
+fn cmpbr_head_lines() -> (String, String, String) {
+    static HEAD: OnceLock<(String, String, String)> = OnceLock::new();
+    HEAD.get_or_init(|| {
+        let text = cmpbr_text();
+        let lines: Vec<String> = text
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(str::to_string)
+            .collect();
+        let first_row = lines
+            .iter()
+            .find(|line| line.contains("\"t\":\"st\""))
+            .cloned()
+            .expect("a station row");
+        (lines[0].clone(), first_row, lines[lines.len() - 1].clone())
+    })
+    .clone()
+}
+
+/// Patches one counter of the real play1 file so the leg under test is the one that
+/// panics and every other cross-check still sees consistent data.
+fn load_patched_cmpbr(tag: &str, find: &str, replace: &str) -> CmpBrChannel {
+    let scratch = Scratch::new(tag);
+    let path = scratch.path("cmpbr.jsonl");
+    let text = cmpbr_text();
+    assert!(
+        text.contains(find),
+        "fixture anchor {find:?} is not in the pinned file"
+    );
+    std::fs::write(&path, text.replacen(find, replace, 1)).expect("write fixture");
+    CmpBrChannel::load(&path)
+}
+
+#[test]
+fn each_decision_channel_file_is_the_one_the_manifest_pins() {
+    for (name, sha, bytes_wanted) in CMPBR_FILE_ID {
+        let path = cmpbr_path(name);
+        let (got_sha, got_bytes) = double_dragon_ii::golden_audit::hash_file(&path)
+            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        assert_eq!(got_sha, sha, "{name}: sha256 of the decision channel");
+        assert_eq!(
+            got_bytes, bytes_wanted,
+            "{name}: bytes of the decision channel"
+        );
+        assert_eq!(cmp_band(name).schema, CMPBR_SCHEMA, "{name}: schema");
+        assert_eq!(cmp_band(name).tape, name, "{name}: band label");
+    }
+}
+
+/// One ROM image behind all three files: otherwise a shared station address would not be
+/// the same instruction in each band, and the station-by-station join below would mean
+/// nothing.
+#[test]
+fn the_decision_channels_all_come_from_one_rom_image() {
+    for name in [BAND_PLAY1, BAND_ADVL4, BAND_FUZZ_LONG] {
+        assert_eq!(
+            cmp_band(name).rom_md5,
+            CMPBR_ROM_MD5,
+            "{name}: ROM image the disassembly came from"
+        );
+    }
+}
+
+/// Each station's loads split three ways and close on its own count, and the band totals
+/// are the sum of the rows. Recomputed, not quoted.
+#[test]
+fn every_stations_three_classes_close_on_its_own_load_count() {
+    for (name, stations, loads, continuing, outside, gap, taken, not_taken) in CMPBR_TALLY {
+        let channel = cmp_band(name);
+        assert_eq!(channel.stations.len(), stations, "{name}: stations");
+        assert_eq!(
+            usize::try_from(channel.stations_stated).expect("station count"),
+            stations,
+            "{name}: the file's own station count"
+        );
+        for row in &channel.stations {
+            assert_eq!(
+                row.classes().iter().sum::<u64>(),
+                row.loads,
+                "{name}: {} splits {:?} across its {} loads",
+                row.station,
+                row.classes(),
+                row.loads
+            );
+        }
+        assert_eq!(channel.loads, loads, "{name}: loads");
+        assert_eq!(channel.continuing_total(), continuing, "{name}: continuing");
+        assert_eq!(
+            channel.out_of_window_total(),
+            outside,
+            "{name}: outside the window"
+        );
+        assert_eq!(channel.gap_total(), gap, "{name}: behind another read");
+        assert_eq!(channel.taken, taken, "{name}: branch taken");
+        assert_eq!(channel.not_taken, not_taken, "{name}: branch not taken");
+        assert_eq!(
+            channel.taken + channel.not_taken,
+            channel.loads,
+            "{name}: every load reaches its branch"
+        );
+    }
+}
+
+/// The third class is empty in all three bands — and the leg is not vacuous, because the
+/// other two classes are not. "No station ever interrupted another station's read" is an
+/// observation over these three recordings, not a property of the code.
+#[test]
+fn no_load_sits_behind_another_stations_read_of_the_window() {
+    for (name, _, _, continuing, _, gap, _, _) in CMPBR_TALLY {
+        let channel = cmp_band(name);
+        assert_eq!(
+            channel.gap_total(),
+            gap,
+            "{name}: the gap class is not empty"
+        );
+        assert!(
+            continuing > 0,
+            "{name}: nothing was continuing, so an empty gap class would prove nothing"
+        );
+        assert!(channel.loads > 0, "{name}: no loads at all");
+    }
+}
+
+/// What the seven-cell window cuts off is exactly the outside class: a station's loads
+/// minus its window reads is its outside-window count, station by station and per band.
+#[test]
+fn the_outside_class_is_exactly_what_the_window_cuts_off() {
+    for (name, _, loads, continuing, outside, gap, _, _) in CMPBR_TALLY {
+        let channel = cmp_band(name);
+        assert_eq!(channel.loads, loads, "{name}: loads over the band");
+        assert_eq!(
+            channel.loads - channel.reads,
+            channel.out_of_window_total() + channel.gap_total(),
+            "{name}: what the window edge takes"
+        );
+        assert_eq!(
+            channel.loads,
+            continuing + outside + gap,
+            "{name}: the three classes are the band's loads"
+        );
+        assert_eq!(
+            channel.reads, continuing,
+            "{name}: window reads are class one"
+        );
+        for row in &channel.stations {
+            assert_eq!(
+                row.loads - row.reads,
+                row.out_of_window + row.gap,
+                "{name}: {} loses {} of its {} loads to the window edge",
+                row.station,
+                row.loads - row.reads,
+                row.loads
+            );
+            assert_eq!(row.reads, row.continuing, "{name}: {}", row.station);
+        }
+    }
+}
+
+/// ★ The one station whose load reaches past `$00C5`, named by its own row: `lda $00bf,Y`
+/// at `ph$0b3cd`, compared at `ph$0b3d0`, branched on at `ph$0b3d2` against `#$1e`. On
+/// advL4 the list is empty, so this is pinned band by band. Its branch fell through every
+/// time in all three bands and its flag row never shows the equal flag set — recorded as
+/// a count, not as a reason.
+#[test]
+fn one_station_loads_outside_the_window_and_only_one() {
+    for name in [BAND_PLAY1, BAND_ADVL4, BAND_FUZZ_LONG] {
+        let channel = cmp_band(name);
+        let crossings = channel.out_of_window_stations();
+        if name == BAND_ADVL4 {
+            assert!(
+                crossings.is_empty(),
+                "{name}: expected no station loading outside the window, got {:?}",
+                crossings
+                    .iter()
+                    .map(|row| (row.station.as_str(), row.out_of_window))
+                    .collect::<Vec<_>>()
+            );
+        }
+        for row in &crossings {
+            assert_eq!(row.station, CMPBR_WINDOW_CROSSING_STATION, "{name}");
+            assert_eq!(row.mnemonic, "lda", "{name}: load mnemonic");
+            assert_eq!(row.mode, "B", "{name}: the mode with no operand-page read");
+            assert_eq!(row.compare, "ph$0b3d0", "{name}: its CMP");
+            assert_eq!(row.branch, "ph$0b3d2", "{name}: its branch");
+            assert_eq!(row.branch_mnemonic, "beq", "{name}: branch mnemonic");
+            assert_eq!(
+                row.immediate, 30,
+                "{name}: the constant it is compared with"
+            );
+            assert_eq!(row.compare_routine, "object_state_predicate", "{name}");
+            assert_eq!(row.branch_routine, row.compare_routine, "{name}");
+            assert_eq!(
+                row.taken, 0,
+                "{name}: this branch took the jump somewhere, which was not expected"
+            );
+            assert_eq!(row.not_taken, row.loads, "{name}: fell through every time");
+            assert_eq!(row.flags, vec![0], "{name}: flag combinations observed");
+        }
+        let outside: Vec<u64> = crossings.iter().map(|row| row.out_of_window).collect();
+        let wanted = match name {
+            BAND_PLAY1 => vec![170],
+            BAND_FUZZ_LONG => vec![214],
+            _ => vec![],
+        };
+        assert_eq!(outside, wanted, "{name}: outside-window counts");
+    }
+}
+
+/// Two instruments, one set of events: their outside-window class and the wide cut's
+/// reads of `$00C6` are equal per band, and the wide cut says every one of those reads
+/// carried a byte. That is what makes "170 / 0 / 214 loads left the window" quotable
+/// instead of a number one script made up.
+#[test]
+fn their_outside_class_is_the_same_reads_as_the_wide_cuts_cell_seven() {
+    for (name, _, _, _, outside, _, _, _) in CMPBR_TALLY {
+        let channel = cmp_band(name);
+        let wide = wide_band(name);
+        let cell = wide
+            .cell(FIRST_WIDE_ONLY_SLOT)
+            .unwrap_or_else(|| panic!("{name}: $00C6 missing from the wide cut"));
+        assert_eq!(
+            channel.out_of_window_total(),
+            outside,
+            "{name}: their outside-window class"
+        );
+        assert_eq!(
+            cell.reads, outside,
+            "{name}: their {} outside loads against the wide cut's {} reads of $00C6",
+            outside, cell.reads
+        );
+        assert_eq!(
+            cell.data_reads(),
+            cell.reads,
+            "{name}: reads of $00C6 that discarded their value"
+        );
+        // Third ruler: the roster's own "past the window" total, which is what the
+        // reconciliation joins on. It counts every cell from $00C6 on, not only $00C6,
+        // so this equality says something: on these three bands the `$bf` index family
+        // never indexes further than $00C6 (their Y takes {0, 2, 3, 7}). Band reading,
+        // not a bound - another band with Y = 8..15 would break it and should.
+        let past_the_window: u64 = wide
+            .index_read_rows
+            .iter()
+            .map(|row| row.beyond_reads)
+            .sum();
+        assert_eq!(
+            past_the_window, outside,
+            "{name}: their {outside} outside loads against the roster's reads past $00C5"
+        );
+    }
+}
+
+/// The reconciliation itself, recomputed against the files on disk: three bands, empty
+/// disagreement lists. The positive control below is what gives this leg teeth.
+#[test]
+fn the_two_instruments_split_every_common_station_the_same_way() {
+    for name in [BAND_PLAY1, BAND_ADVL4, BAND_FUZZ_LONG] {
+        let gaps = cmp_wide_gaps(cmp_band(name), wide_band(name));
+        assert!(
+            gaps.is_empty(),
+            "{name}: reconciliation disagreements {gaps:?}"
+        );
+    }
+}
+
+/// Positive control for the leg above. Every band agrees with its own wide cut, so
+/// agreement alone cannot witness the function: cross a decision channel with another
+/// band's wide cut and it has to speak about the band, the per-station load counts and
+/// the part outside the window.
+#[test]
+fn pairing_a_decision_channel_with_another_bands_wide_cut_is_reported() {
+    let gaps = cmp_wide_gaps(cmp_band(BAND_FUZZ_LONG), wide_band(BAND_PLAY1));
+    assert!(
+        gaps.len() >= 3,
+        "a crossed pair must speak about the band, the load counts and the outside class: {gaps:?}"
+    );
+    for needle in [
+        "band identity",
+        "they count",
+        "effective-address reads",
+        "the wide roster kept",
+        "reads past $00C5",
+    ] {
+        assert!(
+            gaps.iter().any(|gap| gap.contains(needle)),
+            "{needle:?} did not speak: {gaps:?}"
+        );
+    }
+}
+
+/// The join is over a fixed intersection, so it is pinned: which stations both
+/// instruments list, per band. A station appearing or disappearing here changes the
+/// reconciliation's reach, and that must be a visible decision.
+#[test]
+fn the_two_instruments_share_a_fixed_set_of_stations() {
+    for (name, common) in CMPBR_COMMON {
+        let theirs: BTreeSet<&str> = cmp_band(name)
+            .stations
+            .iter()
+            .map(|row| row.station.as_str())
+            .collect();
+        let mine: BTreeSet<&str> = wide_band(name)
+            .index_read_rows
+            .iter()
+            .map(|row| row.station.as_str())
+            .collect();
+        let both: BTreeSet<&str> = theirs.intersection(&mine).copied().collect();
+        let wanted: BTreeSet<&str> = common.iter().copied().collect();
+        assert_eq!(both, wanted, "{name}: stations both instruments list");
+        assert!(
+            !theirs.is_disjoint(&mine),
+            "{name}: the two rosters share nothing, so the reconciliation is vacuous"
+        );
+    }
+}
+
+/// ★ Why that station and not another: among the stations both instruments list, exactly
+/// one issues no operand-page read, and it is exactly the one that leaves the window.
+/// Two different shapes in two different files, one station.
+#[test]
+fn the_crossing_station_is_the_only_common_one_without_a_page_read() {
+    for (name, common) in CMPBR_COMMON {
+        let wide = wide_band(name);
+        let no_page_read: Vec<&str> = common
+            .iter()
+            .filter(|station| {
+                !wide
+                    .index_read_rows
+                    .iter()
+                    .any(|row| row.station == **station && row.role == "dummy")
+            })
+            .copied()
+            .collect();
+        assert_eq!(
+            no_page_read,
+            vec![CMPBR_WINDOW_CROSSING_STATION],
+            "{name}: stations with no discarded page read"
+        );
+    }
+}
+
+/// ★ The converse is false on the pinned data, so it must stay false in the code: on
+/// advL4 `ph$0b3cd` has the same addressing mode, still no page read, and leaves the
+/// window zero times. An addressing mode makes leaving possible; the index value decides
+/// whether it happens, and this crate has no witness for that value.
+#[test]
+fn no_page_read_does_not_mean_the_window_was_left() {
+    let channel = cmp_band(BAND_ADVL4);
+    let row = channel
+        .stations
+        .iter()
+        .find(|row| row.station == CMPBR_WINDOW_CROSSING_STATION)
+        .expect("ph$0b3cd is in advL4's roster");
+    assert_eq!(row.out_of_window, 0, "advL4: nothing left the window");
+    assert_eq!(row.loads, 2_519, "advL4: the station still ran");
+    assert_eq!(row.continuing, row.loads, "advL4: every load stayed inside");
+    assert!(
+        !wide_band(BAND_ADVL4)
+            .index_read_rows
+            .iter()
+            .any(|row| row.station == CMPBR_WINDOW_CROSSING_STATION && row.role == "dummy"),
+        "advL4: this station's page-read row came back, which changes the shape claim"
+    );
+    assert!(
+        cmp_wide_gaps(channel, wide_band(BAND_ADVL4)).is_empty(),
+        "advL4: the counterexample must reconcile, not be reported as a disagreement"
+    );
+}
+
+/// A `CMP` writes at most `Z` and `C`, so anything outside those four combinations is
+/// not a comparison row. The observed set is `{{0, 1, 3}}` in every band, and `2` (C set,
+/// Z clear) never appears — an open hole, pinned so it stays open rather than becoming a
+/// "CMP can also leave carry" claim nobody tested.
+#[test]
+fn the_flags_stay_inside_what_a_compare_can_leave() {
+    for name in [BAND_PLAY1, BAND_ADVL4, BAND_FUZZ_LONG] {
+        let channel = cmp_band(name);
+        let observed: BTreeSet<u64> = channel
+            .stations
+            .iter()
+            .flat_map(|row| row.flags.iter().copied())
+            .collect();
+        let legal: BTreeSet<u64> = CMPBR_LEGAL_FLAGS.into_iter().collect();
+        assert!(
+            observed.is_subset(&legal),
+            "{name}: flag combinations {observed:?} are not what a CMP can leave"
+        );
+        assert_eq!(
+            observed,
+            [0, 1, 3].into_iter().collect::<BTreeSet<u64>>(),
+            "{name}: observed flag combinations moved"
+        );
+        assert!(
+            !observed.contains(&2),
+            "{name}: carry-without-equal appeared, which no leg here has ever shown"
+        );
+        for row in &channel.stations {
+            assert!(
+                !row.flags.is_empty(),
+                "{name}: {} has no flags",
+                row.station
+            );
+        }
+    }
+}
+
+/// Which way the branch went, closed per station and pinned per band. This is the extent
+/// of what this crate says about the branch: the split adds up.
+#[test]
+fn the_taken_split_closes_and_is_only_a_count() {
+    for (name, _, loads, _, _, _, taken, not_taken) in CMPBR_TALLY {
+        let channel = cmp_band(name);
+        for row in &channel.stations {
+            assert_eq!(
+                row.taken + row.not_taken,
+                row.loads,
+                "{name}: {} split its {} loads into {} and {}",
+                row.station,
+                row.loads,
+                row.taken,
+                row.not_taken
+            );
+        }
+        assert_eq!(channel.taken, taken, "{name}: branch taken over the band");
+        assert_eq!(
+            channel.not_taken, not_taken,
+            "{name}: branch not taken over the band"
+        );
+        assert_eq!(channel.paired, loads, "{name}: every load reached a branch");
+        assert_eq!(channel.orphans, 0, "{name}: unpaired legs");
+    }
+}
+
+/// `meta.p105srcSha` checked by re-hashing their P5b105 file on disk, not by quoting it:
+/// the station set in this file is that roster's, and this crate can verify the
+/// provenance leg without trusting their tool's stdout.
+#[test]
+fn each_channel_names_the_roster_it_was_cut_from_on_disk() {
+    for (name, stream_sha, source_sha) in CMPBR_SRC {
+        let channel = cmp_band(name);
+        assert_eq!(channel.stream_sha, stream_sha, "{name}: stream digest");
+        assert_eq!(
+            channel.source_sha, source_sha,
+            "{name}: stated roster digest"
+        );
+        let suffix = name.strip_prefix("tape_").unwrap_or(name).to_string();
+        let roster = cmpbr_path(name)
+            .parent()
+            .expect("evidence directory")
+            .join(format!("p105_bf_downstream_tape_{suffix}.jsonl"));
+        let (got_sha, _) = double_dragon_ii::golden_audit::hash_file(&roster)
+            .unwrap_or_else(|error| panic!("{}: {error}", roster.display()));
+        assert_eq!(
+            got_sha, channel.source_sha,
+            "{name}: their stated p105srcSha is not the digest of the file on disk"
+        );
+    }
+}
+
+/// One pairing per band straddled a frame, and their file names which one. The ordinal is
+/// theirs and joins nothing; the frame is checked against our own golden below.
+#[test]
+fn one_pairing_per_band_straddles_a_frame() {
+    for (name, station, ordinal, frame) in CMPBR_FRAME_MISSES {
+        let channel = cmp_band(name);
+        assert_eq!(
+            channel.frame_mismatches.len(),
+            1,
+            "{name}: {} pairings straddled a frame",
+            channel.frame_mismatches.len()
+        );
+        let miss = &channel.frame_mismatches[0];
+        assert_eq!(miss.station, station, "{name}: which station");
+        assert_eq!(miss.ordinal, ordinal, "{name}: their ordinal");
+        assert_eq!(miss.frame, frame, "{name}: the frame it straddled");
+    }
+}
+
+/// Their ledger writes that `tapes/trace_play1_v3.jsonl` covers only `f0..f4174`, and
+/// uses that to keep its own f4720 pairing out of reach of any trace comparison. Measured
+/// here instead of adopted: the pinned band-0 golden is 6000 rows covering `f0..f5999`, so
+/// f4720 is inside it. Nothing is paired across the two files — the point of this test is
+/// that the coverage claim is false and may not be quoted.
+#[test]
+fn band_zero_golden_reaches_the_frame_that_straddles() {
+    let rows =
+        double_dragon_ii::trace::read_trace(double_dragon_ii::trace::default_trace_v3_path());
+    assert_eq!(rows.len(), 6_000, "band-0 golden rows");
+    assert_eq!(
+        rows.first().expect("first row").frame,
+        0,
+        "band-0 first frame"
+    );
+    let last = rows.last().expect("last row").frame;
+    assert_eq!(last, 5_999, "band-0 last frame, not 4174");
+    let straddling = CMPBR_FRAME_MISSES
+        .iter()
+        .find(|(band, _, _, _)| *band == BAND_PLAY1)
+        .map(|(_, _, _, frame)| *frame)
+        .expect("band 0 has a frame miss");
+    assert!(
+        rows.iter().any(|row| row.frame == straddling),
+        "band-0 golden has no frame {straddling}, so the coverage claim would need re-checking"
+    );
+}
+
+/// `sum.clsSha` is a digest of their classification table. Pinned next to the file's own
+/// sha256 so the two cannot be confused: if a future batch starts quoting "the p107 sha"
+/// from the sum row, this is the test that says no.
+#[test]
+fn a_classification_digest_is_not_the_files_identity() {
+    for (name, cls_sha) in CMPBR_CLASS_SHA {
+        let channel = cmp_band(name);
+        assert_eq!(
+            channel.classification_sha, cls_sha,
+            "{name}: classification digest"
+        );
+        let (file_sha, _) =
+            double_dragon_ii::golden_audit::hash_file(&cmpbr_path(name)).expect("readable file");
+        assert_ne!(
+            channel.classification_sha, file_sha,
+            "{name}: clsSha equals the file sha256, so the two can no longer be told apart"
+        );
+    }
+}
+
+// --- decision-channel refusal legs -------------------------------------------
+
+#[test]
+#[should_panic(expected = "is not dd2-cmpbr-chan/v1")]
+fn a_decision_channel_under_another_schema_stops_the_reader() {
+    let _ = load_patched_cmpbr(
+        "cmpbr-schema",
+        "\"schema\":\"dd2-cmpbr-chan/v1\"",
+        "\"schema\":\"dd2-cmpbr-chan/v2\"",
+    );
+}
+
+#[test]
+#[should_panic(expected = "which sum to 904")]
+fn a_station_row_counting_its_classes_wrong_stops_the_reader() {
+    let _ = load_patched_cmpbr("cmpbr-classes", "\"contN\":903", "\"contN\":904");
+}
+
+#[test]
+#[should_panic(expected = "the first class is the window read count")]
+fn a_window_read_count_disagreeing_with_the_continuing_class_stops_the_reader() {
+    let _ = load_patched_cmpbr("cmpbr-rd", "\"rd\":903", "\"rd\":902");
+}
+
+#[test]
+#[should_panic(expected = "paired 902 of its 903 loads")]
+fn a_load_without_a_paired_branch_stops_the_reader() {
+    let _ = load_patched_cmpbr("cmpbr-pair", "\"pair\":903", "\"pair\":902");
+}
+
+#[test]
+#[should_panic(expected = "took 902 and fell through 0 of its 903 loads")]
+fn a_taken_split_that_does_not_close_stops_the_reader() {
+    let _ = load_patched_cmpbr(
+        "cmpbr-taken",
+        "\"taken\":903,\"nTaken\":0",
+        "\"taken\":902,\"nTaken\":0",
+    );
+}
+
+#[test]
+#[should_panic(expected = "so this is not a comparison row")]
+fn a_flag_a_compare_cannot_leave_stops_the_reader() {
+    let _ = load_patched_cmpbr("cmpbr-flags", "\"zc\":[0,1]", "\"zc\":[0,1,5]");
+}
+
+#[test]
+#[should_panic(expected = "reports an unclosed pairing")]
+fn an_unclosed_pairing_stops_the_reader() {
+    let _ = load_patched_cmpbr(
+        "cmpbr-orph",
+        "\"orph\":0,\"unclosed\":0,\"frMis\":1",
+        "\"orph\":2,\"unclosed\":0,\"frMis\":1",
+    );
+}
+
+#[test]
+#[should_panic(expected = "still holds pairing context")]
+fn a_station_left_open_at_the_end_of_the_file_stops_the_reader() {
+    let _ = load_patched_cmpbr("cmpbr-ctx", "\"ctxTop\":[]", "\"ctxTop\":[[1,2]]");
+}
+
+#[test]
+#[should_panic(expected = "the roster is one row per station")]
+fn a_duplicated_station_row_stops_the_reader() {
+    let (meta, row, sum) = cmpbr_head_lines();
+    let scratch = Scratch::new("cmpbr-dup");
+    let path = scratch.path("dup.jsonl");
+    std::fs::write(&path, format!("{meta}\n{row}\n{row}\n{sum}\n")).expect("write fixture");
+    let _ = CmpBrChannel::load(&path);
+}
+
+#[test]
+#[should_panic(expected = "sum.cN says 20828")]
+fn a_sum_row_drifting_from_the_station_rows_stops_the_reader() {
+    let _ = load_patched_cmpbr("cmpbr-sum", "\"cN\":20829", "\"cN\":20828");
+}
+
+#[test]
+#[should_panic(expected = "frMisEv lists 0")]
+fn a_frame_mismatch_event_list_disagreeing_with_the_count_stops_the_reader() {
+    let _ = load_patched_cmpbr(
+        "cmpbr-frmis",
+        "\"frMisEv\":[[\"ph$08011\",62205,4720]]",
+        "\"frMisEv\":[]",
+    );
+}
+
+#[test]
+#[should_panic(expected = "row kind st9 is not known to this reader")]
+fn an_unknown_decision_row_kind_stops_the_reader() {
+    let _ = load_patched_cmpbr("cmpbr-kind", "\"t\":\"st\"", "\"t\":\"st9\"");
+}
+
+#[test]
+#[should_panic(expected = "a station row follows the sum row")]
+fn a_decision_station_row_after_the_sum_row_stops_the_reader() {
+    let (meta, row, sum) = cmpbr_head_lines();
+    let scratch = Scratch::new("cmpbr-order");
+    let path = scratch.path("order.jsonl");
+    std::fs::write(&path, format!("{meta}\n{sum}\n{row}\n")).expect("write fixture");
+    let _ = CmpBrChannel::load(&path);
+}
+
+/// Teeth for the leg that says only a consumed byte can leave the window: move the
+/// outside-window reads onto a discarded page-read row and the function has to say so.
+/// Synthetic on purpose — the real bands never do this, which is the claim, not an
+/// accident of sampling.
+#[test]
+fn reads_outside_the_window_in_a_discarded_role_are_reported() {
+    let mut wide = wide_band(BAND_PLAY1).clone();
+    let mut moved = 0;
+    for row in &mut wide.index_read_rows {
+        if row.station == CMPBR_WINDOW_CROSSING_STATION && row.role == "data" {
+            moved = row.beyond_reads;
+            row.beyond_reads = 0;
+        }
+    }
+    assert!(moved > 0, "band 0 must have outside-window reads to move");
+    wide.index_read_rows.push(C1IndexReadRow {
+        station: CMPBR_WINDOW_CROSSING_STATION.to_string(),
+        role: "dummy".to_string(),
+        events: moved,
+        beyond_reads: moved,
+    });
+    let gaps = cmp_wide_gaps(cmp_band(BAND_PLAY1), &wide);
+    assert!(
+        gaps.iter()
+            .any(|gap| gap.contains("only a consumed value can leave the window")),
+        "a discarded row holding the outside reads was not reported: {gaps:?}"
+    );
+}
+
+/// Teeth for the leg about what leaving costs: give the crossing station a page-read row
+/// while it still shows outside-window loads. Real stations either have one shape or the
+/// other, so this shape exists only here.
+#[test]
+fn a_station_that_both_reads_the_page_and_leaves_the_window_is_reported() {
+    let mut wide = wide_band(BAND_PLAY1).clone();
+    wide.index_read_rows.push(C1IndexReadRow {
+        station: CMPBR_WINDOW_CROSSING_STATION.to_string(),
+        role: "dummy".to_string(),
+        events: 12,
+        beyond_reads: 0,
+    });
+    let gaps = cmp_wide_gaps(cmp_band(BAND_PLAY1), &wide);
+    assert!(
+        gaps.iter()
+            .any(|gap| gap.contains("no longer covers this station")),
+        "a station with a page read and outside-window loads was not reported: {gaps:?}"
+    );
+}
+
+/// Teeth for the station-set leg: clear the wide cut's outside-window reads and it stops
+/// naming any crossing station, so the two instruments no longer agree on *which*
+/// stations leave the window — reported as a set disagreement, not just as a count.
+#[test]
+fn a_wide_cut_that_names_no_crossing_station_is_reported() {
+    let mut wide = wide_band(BAND_PLAY1).clone();
+    let mut cleared = 0;
+    for row in &mut wide.index_read_rows {
+        cleared += row.beyond_reads;
+        row.beyond_reads = 0;
+    }
+    assert!(
+        cleared > 0,
+        "band 0 must have outside-window reads to clear"
+    );
+    let gaps = cmp_wide_gaps(cmp_band(BAND_PLAY1), &wide);
+    assert!(
+        gaps.iter().any(|gap| gap.contains("crossing stations")),
+        "the two instruments disagreed about which stations leave the window and did not say so: {gaps:?}"
+    );
+}
+
+/// Teeth for the join leg itself: rename the wide cut's row for the crossing station, so
+/// the station they count outside the window has nothing to join to in this crate's
+/// roster. Silence here would mean the reconciliation only ever checks stations that
+/// already agree.
+#[test]
+fn a_station_the_wide_roster_does_not_list_is_reported() {
+    let mut wide = wide_band(BAND_PLAY1).clone();
+    let mut renamed = false;
+    for row in &mut wide.index_read_rows {
+        if row.station == CMPBR_WINDOW_CROSSING_STATION {
+            row.station = "ph$0b000".to_string();
+            renamed = true;
+        }
+    }
+    assert!(
+        renamed,
+        "band 0's wide roster must list the crossing station"
+    );
+    let gaps = cmp_wide_gaps(cmp_band(BAND_PLAY1), &wide);
+    assert!(
+        gaps.iter()
+            .any(|gap| gap.contains("crossing stations") && gap.contains("only the roster")),
+        "a station present in only one instrument was not named: {gaps:?}"
+    );
+}
+
+/// Teeth for the join itself: leave the crossing station in the wide roster with only a
+/// discarded page-read row, so the station they count outside the window has no
+/// effective-address row to join to. Without this leg the reconciliation would quietly
+/// check one station fewer whenever a producer changed how it labels a read.
+#[test]
+fn a_station_with_only_a_discarded_row_in_the_wide_roster_is_reported() {
+    let mut wide = wide_band(BAND_PLAY1).clone();
+    let mut retagged = 0;
+    for row in &mut wide.index_read_rows {
+        if row.station == CMPBR_WINDOW_CROSSING_STATION && row.role == "data" {
+            row.role = "dummy".to_string();
+            retagged += 1;
+        }
+    }
+    assert_eq!(
+        retagged, 1,
+        "band 0's wide roster must have one consumed row here"
+    );
+    let gaps = cmp_wide_gaps(cmp_band(BAND_PLAY1), &wide);
+    assert!(
+        gaps.iter().any(|gap| gap.contains("nothing to join to")),
+        "a station left with only a discarded row was not reported: {gaps:?}"
+    );
+}
+
+/// The band-level orphan counter is checked on its own: the per-station rows are clean in
+/// these files, so a sum row claiming orphan pairings is a different failure than a row
+/// claiming one, and it has to stop the reader by itself.
+#[test]
+#[should_panic(expected = "pairings have no partner")]
+fn a_sum_row_reporting_orphan_pairings_stops_the_reader() {
+    let _ = load_patched_cmpbr(
+        "cmpbr-sumorph",
+        "\"orph\":0,\"clsSha\"",
+        "\"orph\":3,\"clsSha\"",
+    );
+}

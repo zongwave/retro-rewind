@@ -1091,6 +1091,13 @@ pub struct C1IdentityWindow {
     /// `$bf`-indexed stations that read a cell outside the seven-cell window. One
     /// station in two of the three bands, nothing in the third.
     pub index_family_beyond: Vec<C1BeyondStation>,
+    /// One row per (`$bf`-indexed station, read role) inside the wide window: how
+    /// many reads that station made and how many of them landed outside the
+    /// seven-cell window. A `zp,$bf,X`-style load appears **twice** (its operand-page
+    /// read with the value discarded, plus the effective-address read); an
+    /// absolute-indexed load appears **once**, because it has no page read.
+    /// [`cmp_wide_gaps`] joins on this.
+    pub index_read_rows: Vec<C1IndexReadRow>,
     /// The single write row that spans the most cells.
     pub widest_write: C1WidestWrite,
 }
@@ -1134,6 +1141,7 @@ impl C1IdentityWindow {
         let mut ext: Vec<C1ExtCell> = Vec::new();
         let mut reads_per_cell = vec![0_u64; WIDE_CELL_COUNT];
         let mut index_family_beyond: Vec<C1BeyondStation> = Vec::new();
+        let mut index_read_rows: Vec<C1IndexReadRow> = Vec::new();
         let mut widest_write = C1WidestWrite {
             station: String::new(),
             text: String::new(),
@@ -1169,8 +1177,16 @@ impl C1IdentityWindow {
                             reads_per_cell[usize::from(*slot)] += reads;
                         }
                         if C1_INDEX_FAMILIES.contains(&family.as_str()) {
+                            let role = text_of(&row, "role", &where_);
+                            if !READ_ROLES.contains(&role.as_str()) {
+                                panic!(
+                                    "{where_}: {station} carries read role {role}, none of {READ_ROLES:?}"
+                                );
+                            }
+                            let mut beyond = 0_u64;
                             for (slot, reads) in &cells {
                                 if *slot >= FIRST_WIDE_ONLY_SLOT {
+                                    beyond += reads;
                                     index_family_beyond.push(C1BeyondStation {
                                         station: station.clone(),
                                         text: text.clone(),
@@ -1179,6 +1195,12 @@ impl C1IdentityWindow {
                                     });
                                 }
                             }
+                            index_read_rows.push(C1IndexReadRow {
+                                station: station.clone(),
+                                role,
+                                events: n,
+                                beyond_reads: beyond,
+                            });
                         }
                     } else if direction == "w" {
                         if cells.len() > widest_write.cells {
@@ -1278,6 +1300,7 @@ impl C1IdentityWindow {
             witness_rows,
             reads_per_cell,
             index_family_beyond,
+            index_read_rows,
             widest_write,
         };
         if channel.ext_reads != ext_reads {
@@ -1457,4 +1480,533 @@ fn cell_counts(raw: &serde_json::Value, key: &str, where_: &str) -> BTreeMap<u8,
         out.insert(slot, count);
     }
     out
+}
+
+// ============================ their P5b107: the decision moment ==================
+//
+// Strict reader for `dd2-cmpbr-chan/v1` (their P5b107, remote `2ce40ea`): per load
+// station inside `$BF..$C5`, the moment its loaded byte is compared and branched on.
+// Three legs over one recording — `R` the bus read at the station, `C` the `CMP`
+// execution, `B` the branch execution — paired last-in/first-out, and each station's
+// loads split into three mutually exclusive classes:
+// - `cont` — the read stayed inside the window and this station's own `CMP` consumed
+//   it (`rd` in their file);
+// - `oow` — the effective address was **outside** the window, so the window roster
+//   never sees the value (`oowN`);
+// - `gap` — a read of the window by some *other* station sat between the read and the
+//   `CMP` (`gapN`).
+//
+// ★ Why this crate reads it at all. [`C1IdentityWindow`] proved a `$bf`-indexed
+// station reads one cell past the seven-cell window, but it could only count those
+// reads from the *inside*. Their `oow` class is an **independent instrument** for the
+// same events: it was cut from the read/compare/branch legs of the recording, not from
+// a window roster. [`cmp_wide_gaps`] is the cross-instrument reconciliation, and the
+// reconciliation is what makes the number safe to quote.
+//
+// ★ What this module must never be quoted as claiming. `taken`/`not_taken` counts
+// which way the branch went; it does **not** say what the comparison is guarding, and
+// their own batch closed nothing about the branch's landing point. The decision's
+// *input* is counted here, its *meaning* stays unnamed — `R-MOVE-2`/`R-MOVE-3` stay
+// unnamed and `Game::tick()` stays unconnected.
+
+/// Schema this reader accepts, checked against `meta.schema`.
+pub const CMPBR_SCHEMA: &str = "dd2-cmpbr-chan/v1";
+
+/// The flag combinations a `CMP` can leave behind: it writes only `Z` and `C`, so a
+/// row showing any other combination is not a comparison row. Whitelisted so a
+/// widened domain has to be a decision, not a silent parse.
+pub const CMPBR_LEGAL_FLAGS: [u64; 4] = [0, 1, 2, 3];
+
+/// The station whose load is `lda $00bf,Y`: absolute-indexed, so it has **no**
+/// operand-page read and its `Y` can point outside the window. Their `oow` class and
+/// [`C1IdentityWindow`]'s cell-7 reads are two instruments naming this one station.
+pub const CMPBR_WINDOW_CROSSING_STATION: &str = "ph$0b3cd";
+
+/// play1 (band 0).
+#[must_use]
+pub fn default_cmpbr_play1_path() -> PathBuf {
+    channel_path("DD2_CMPBR_PLAY1", "p107_cmpbr_channel_tape_play1.jsonl")
+}
+
+/// advL4.
+#[must_use]
+pub fn default_cmpbr_advl4_path() -> PathBuf {
+    channel_path("DD2_CMPBR_ADVL4", "p107_cmpbr_channel_tape_advL4.jsonl")
+}
+
+/// fuzz_long.
+#[must_use]
+pub fn default_cmpbr_fuzz_long_path() -> PathBuf {
+    channel_path(
+        "DD2_CMPBR_FUZZ_LONG",
+        "p107_cmpbr_channel_tape_fuzz_long.jsonl",
+    )
+}
+
+/// One station's row: the load instruction, the `CMP` it feeds, the branch that reads
+/// the flags, and how the station's loads split across the three classes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CmpBrStation {
+    /// Load instruction start (`ip`).
+    pub station: String,
+    /// The `CMP` this station's loaded byte reaches (`cmp`).
+    pub compare: String,
+    /// The branch that consumes the flags (`br`).
+    pub branch: String,
+    /// Load mnemonic and addressing mode (`mn`/`md`), kept as text: nothing here
+    /// decodes anything.
+    pub mnemonic: String,
+    /// Addressing mode label.
+    pub mode: String,
+    /// Branch mnemonic (`mnB`).
+    pub branch_mnemonic: String,
+    /// The immediate the station compares against (`imm`, decimal as stored).
+    pub immediate: u64,
+    /// Routine hosting the `CMP`, and the one hosting the branch (`routC`/`routB`).
+    /// Equal on every station in these three bands; kept separate because a station
+    /// where they differ would be a different shape of row.
+    pub compare_routine: String,
+    /// Routine hosting the branch.
+    pub branch_routine: String,
+    /// `cN`: loads this station executed, i.e. the `CMP` leg's event count.
+    pub loads: u64,
+    /// `rd`: loads whose value stayed inside the window — equal to `continuing`.
+    pub reads: u64,
+    /// `contN`.
+    pub continuing: u64,
+    /// `oowN`: loads whose effective address was outside the window.
+    pub out_of_window: u64,
+    /// `gapN`: reads with another station's window read sitting between read and
+    /// compare. Empty in all three bands.
+    pub gap: u64,
+    /// `pair`: `CMP` executions paired with a branch at this station.
+    pub paired: u64,
+    /// `taken` / `nTaken`: which way the branch went. A count, not a reason.
+    pub taken: u64,
+    /// Branch not taken.
+    pub not_taken: u64,
+    /// `frMis`: this station's pairing rows whose read and compare landed on
+    /// different frames. Counted, never dropped.
+    pub frame_mismatch_rows: u64,
+    /// `zc`: the flag combinations observed at this branch.
+    pub flags: Vec<u64>,
+}
+
+/// One `frMisEv` entry: the pairing that straddled a frame, by station, stream ordinal
+/// and frame. The ordinal belongs to their stream, so it joins nothing of ours.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CmpBrFrameMiss {
+    /// Station whose pairing straddled the frame.
+    pub station: String,
+    /// Ordinal inside their stream.
+    pub ordinal: u64,
+    /// Frame the pairing is reported at.
+    pub frame: u64,
+}
+
+/// One band's decision-moment file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CmpBrChannel {
+    /// `dd2-cmpbr-chan/v1`.
+    pub schema: String,
+    /// Band name, e.g. `tape_play1`.
+    pub tape: String,
+    /// `meta.streamSha`: the three-leg stream this roster was cut from.
+    pub stream_sha: String,
+    /// `meta.p105srcSha`: the downstream roster their station set came from. Their
+    /// claim is that this equals the sha256 of the p105 file on disk — a provenance
+    /// leg this crate can check by itself.
+    pub source_sha: String,
+    /// `meta.romMd5`: the ROM image the disassembly came from.
+    pub rom_md5: String,
+    /// Station rows, in file order.
+    pub stations: Vec<CmpBrStation>,
+    /// `sum.nSt`, checked against the rows and against `meta.nSt`.
+    pub stations_stated: u64,
+    /// `sum.cN`: loads over the whole band.
+    pub loads: u64,
+    /// `sum.rd`: window reads over the whole band.
+    pub reads: u64,
+    /// `sum.bN`: branch executions over the whole band.
+    pub branch_events: u64,
+    /// `sum.pair`: pairings over the whole band.
+    pub paired: u64,
+    /// `sum.taken` / `sum.nTaken`.
+    pub taken: u64,
+    /// Branch not taken over the whole band.
+    pub not_taken: u64,
+    /// `sum.orph`: pairings with no partner. Must be 0.
+    pub orphans: u64,
+    /// `sum.frMisEv`, the pairings that straddled a frame.
+    pub frame_mismatches: Vec<CmpBrFrameMiss>,
+    /// `sum.clsSha`: a digest of **their classification table**. It is not this file's
+    /// sha256 and must never be quoted as its identity — the manifest pin is. Parsed so
+    /// the field cannot be quietly re-pointed.
+    pub classification_sha: String,
+}
+
+impl CmpBrStation {
+    /// The three classes, in their order.
+    #[must_use]
+    pub fn classes(&self) -> [u64; 3] {
+        [self.continuing, self.out_of_window, self.gap]
+    }
+}
+
+impl CmpBrChannel {
+    /// Load and strictly validate. Every counter is recomputed from the rows: a stated
+    /// total that drifts from them stops the reader rather than being reported.
+    #[must_use]
+    pub fn load(path: &std::path::Path) -> Self {
+        let where_ = path.display().to_string();
+        let text = std::fs::read_to_string(path)
+            .unwrap_or_else(|error| panic!("cannot read {where_}: {error}"));
+        let mut lines = text.lines().filter(|line| !line.trim().is_empty());
+        let head: serde_json::Value = serde_json::from_str(lines.next().unwrap_or("no rows"))
+            .unwrap_or_else(|error| panic!("{where_}: bad meta line: {error}"));
+        if head["t"] != "meta" {
+            panic!("{where_}: first line is not meta");
+        }
+        let schema = text_of(&head, "schema", &where_);
+        if schema != CMPBR_SCHEMA {
+            panic!("{where_}: schema {schema} is not {CMPBR_SCHEMA}");
+        }
+        let meta_stations = num(&head, "nSt", &where_);
+        let mut stations: Vec<CmpBrStation> = Vec::new();
+        let mut summary: Option<serde_json::Value> = None;
+        for line in lines {
+            let row: serde_json::Value = serde_json::from_str(line)
+                .unwrap_or_else(|error| panic!("{where_}: bad row: {error}"));
+            match row["t"].as_str() {
+                Some("st") if summary.is_none() => {
+                    let station = text_of(&row, "ip", &where_);
+                    if stations.iter().any(|seen| seen.station == station) {
+                        panic!("{where_}: station {station} appears twice; the roster is one row per station");
+                    }
+                    let station_row = CmpBrStation {
+                        loads: num(&row, "cN", &where_),
+                        reads: num(&row, "rd", &where_),
+                        continuing: num(&row, "contN", &where_),
+                        out_of_window: num(&row, "oowN", &where_),
+                        gap: num(&row, "gapN", &where_),
+                        paired: num(&row, "pair", &where_),
+                        taken: num(&row, "taken", &where_),
+                        not_taken: num(&row, "nTaken", &where_),
+                        frame_mismatch_rows: num(&row, "frMis", &where_),
+                        station,
+                        compare: text_of(&row, "cmp", &where_),
+                        branch: text_of(&row, "br", &where_),
+                        mnemonic: text_of(&row, "mn", &where_),
+                        mode: text_of(&row, "md", &where_),
+                        branch_mnemonic: text_of(&row, "mnB", &where_),
+                        immediate: num(&row, "imm", &where_),
+                        compare_routine: text_of(&row, "routC", &where_),
+                        branch_routine: text_of(&row, "routB", &where_),
+                        flags: number_vector(&row["zc"], "zc", &where_),
+                    };
+                    let classes = station_row.classes();
+                    let sum_classes: u64 = classes.iter().sum();
+                    if sum_classes != station_row.loads {
+                        panic!(
+                            "{where_}: {} splits its {} loads into {classes:?}, which sum to {sum_classes}",
+                            station_row.station, station_row.loads
+                        );
+                    }
+                    if station_row.reads != station_row.continuing {
+                        panic!(
+                            "{where_}: {} reports {} window reads against {} continuing loads; the first class is the window read count",
+                            station_row.station, station_row.reads, station_row.continuing
+                        );
+                    }
+                    if station_row.paired != station_row.loads {
+                        panic!(
+                            "{where_}: {} paired {} of its {} loads",
+                            station_row.station, station_row.paired, station_row.loads
+                        );
+                    }
+                    if station_row.taken + station_row.not_taken != station_row.loads {
+                        panic!(
+                            "{where_}: {} took {} and fell through {} of its {} loads",
+                            station_row.station,
+                            station_row.taken,
+                            station_row.not_taken,
+                            station_row.loads
+                        );
+                    }
+                    if station_row.flags.is_empty() {
+                        panic!("{}: no flag combination observed at its branch", where_);
+                    }
+                    for flag in &station_row.flags {
+                        if !CMPBR_LEGAL_FLAGS.contains(flag) {
+                            panic!(
+                                "{where_}: {} shows flag set {flag}; a CMP leaves at most Z and C set, so this is not a comparison row",
+                                station_row.station
+                            );
+                        }
+                    }
+                    if row["orph"].as_u64() != Some(0)
+                        || row["unclosed"].as_u64() != Some(0)
+                        || row["aeqBad"].as_u64() != Some(0)
+                        || row["aMis"].as_u64() != Some(0)
+                    {
+                        panic!(
+                            "{where_}: {} reports an unclosed pairing (orph/unclosed/aeqBad/aMis not all zero)",
+                            station_row.station
+                        );
+                    }
+                    let pairing_context = row["ctxTop"].as_array().unwrap_or_else(|| {
+                        panic!("{where_}: {} has no ctxTop array", station_row.station)
+                    });
+                    if !pairing_context.is_empty() {
+                        panic!(
+                            "{where_}: {} still holds pairing context at the end of the file",
+                            station_row.station
+                        );
+                    }
+                    stations.push(station_row);
+                }
+                Some("st") => panic!("{where_}: a station row follows the sum row"),
+                Some("sum") if summary.is_none() => summary = Some(row),
+                Some("sum") => panic!("{where_}: more than one sum row"),
+                _ => {
+                    let kind = row["t"].as_str().unwrap_or("<missing>");
+                    panic!("{where_}: row kind {kind} is not known to this reader");
+                }
+            }
+        }
+        let summary = summary.unwrap_or_else(|| panic!("{where_}: no sum row"));
+        let stated = num(&summary, "nSt", &where_);
+        if stated != stations.len() as u64 || stated != meta_stations {
+            panic!(
+                "{where_}: meta says {meta_stations} stations, sum says {stated}, the file carries {}",
+                stations.len()
+            );
+        }
+        for (key, got) in [
+            ("cN", stations.iter().map(|row| row.loads).sum::<u64>()),
+            ("rd", stations.iter().map(|row| row.reads).sum::<u64>()),
+            ("bN", stations.iter().map(|row| row.paired).sum::<u64>()),
+            ("pair", stations.iter().map(|row| row.paired).sum::<u64>()),
+            ("taken", stations.iter().map(|row| row.taken).sum::<u64>()),
+            (
+                "nTaken",
+                stations.iter().map(|row| row.not_taken).sum::<u64>(),
+            ),
+            (
+                "frMis",
+                stations
+                    .iter()
+                    .map(|row| row.frame_mismatch_rows)
+                    .sum::<u64>(),
+            ),
+        ] {
+            let want = num(&summary, key, &where_);
+            if want != got {
+                panic!("{where_}: sum.{key} says {want}, station rows carry {got}");
+            }
+        }
+        let mut frame_mismatches = Vec::new();
+        for entry in summary["frMisEv"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{where_}: sum has no frMisEv array"))
+        {
+            let parts = entry.as_array().unwrap_or_else(|| {
+                panic!("{where_}: frMisEv entry is not a [station, ordinal, frame] triple")
+            });
+            if parts.len() != 3 {
+                panic!("{where_}: frMisEv entry is not a [station, ordinal, frame] triple");
+            }
+            frame_mismatches.push(CmpBrFrameMiss {
+                station: text_at(parts[0].as_str(), "frMisEv[0]", &where_),
+                ordinal: parts[1]
+                    .as_u64()
+                    .unwrap_or_else(|| panic!("{where_}: frMisEv ordinal is not a count")),
+                frame: parts[2]
+                    .as_u64()
+                    .unwrap_or_else(|| panic!("{where_}: frMisEv frame is not a count")),
+            });
+        }
+        if frame_mismatches.len() as u64 != num(&summary, "frMis", &where_) {
+            panic!(
+                "{where_}: sum counts {} frame mismatches, frMisEv lists {}",
+                num(&summary, "frMis", &where_),
+                frame_mismatches.len()
+            );
+        }
+        let channel = Self {
+            schema,
+            tape: text_of(&head, "tape", &where_),
+            stream_sha: text_of(&head, "streamSha", &where_),
+            source_sha: text_of(&head, "p105srcSha", &where_),
+            rom_md5: text_of(&head, "romMd5", &where_),
+            stations_stated: stated,
+            loads: num(&summary, "cN", &where_),
+            reads: num(&summary, "rd", &where_),
+            branch_events: num(&summary, "bN", &where_),
+            paired: num(&summary, "pair", &where_),
+            taken: num(&summary, "taken", &where_),
+            not_taken: num(&summary, "nTaken", &where_),
+            orphans: num(&summary, "orph", &where_),
+            frame_mismatches,
+            classification_sha: text_of(&summary, "clsSha", &where_),
+            stations,
+        };
+        if channel.orphans != 0 {
+            panic!("{where_}: {} pairings have no partner", channel.orphans);
+        }
+        channel
+    }
+
+    /// Stations whose loads reached outside the window.
+    #[must_use]
+    pub fn out_of_window_stations(&self) -> Vec<&CmpBrStation> {
+        self.stations
+            .iter()
+            .filter(|row| row.out_of_window > 0)
+            .collect()
+    }
+
+    /// Loads outside the window, whole band.
+    #[must_use]
+    pub fn out_of_window_total(&self) -> u64 {
+        self.stations.iter().map(|row| row.out_of_window).sum()
+    }
+
+    /// Loads whose value stayed inside the window, whole band.
+    #[must_use]
+    pub fn continuing_total(&self) -> u64 {
+        self.stations.iter().map(|row| row.continuing).sum()
+    }
+
+    /// Loads that sat behind another station's window read, whole band.
+    #[must_use]
+    pub fn gap_total(&self) -> u64 {
+        self.stations.iter().map(|row| row.gap).sum()
+    }
+}
+
+/// One station's reads in the wide roster, per role, plus the part of them that landed
+/// outside the seven-cell window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct C1IndexReadRow {
+    /// Instruction start.
+    pub station: String,
+    /// `data` / `dummy` / `ptr`, same labels as the narrow read channel.
+    pub role: String,
+    /// Reads of that role from that station.
+    pub events: u64,
+    /// Reads of a cell outside the seven-cell window.
+    pub beyond_reads: u64,
+}
+
+/// Reconcile the decision-moment roster against the wide-window roster, station by
+/// station. An empty list means the two instruments describe the same loads; each
+/// string names the station and the leg that broke.
+///
+/// Five legs, all recomputed rather than quoted:
+///
+/// 1. **Band identity** — both files must be the same recording window.
+/// 2. **Crossing stations are the same set** — the stations they put outside the window
+///    must be exactly the stations this crate saw read a cell past `$00C5`. Set
+///    equality, not per-station agreement: a station one instrument sees crossing and
+///    the other does not list at all still speaks here.
+/// 3. **The `data` row splits their way** — of a load instruction's bus reads, only the
+///    effective-address read carries the byte (`data`); a `zp,$bf,X` load's extra
+///    operand-page read is `dummy` and is not a load. So the join is against the
+///    `data` row: its count is their `cN`, its in-window part is their `contN`, its
+///    past-the-window part is their `oowN`. Two producers, two different per-execution
+///    counts, one shared split.
+/// 4. **Only a consumed byte can leave** — reads past `$00C5` sit in the `data` role. A
+///    discarded operand-page byte reads `$00BF` itself and cannot be outside a window
+///    that starts there.
+/// 5. **What leaving costs** — a station that left the window has no `dummy` row, i.e.
+///    its addressing mode issued no page read. ★ One direction only. The converse is
+///    false on the pinned data: advL4's `ph$0b3cd` also has no `dummy` row and leaves
+///    the window zero times, because its `Y` never indexes that far on that band. An
+///    addressing mode makes leaving possible; only the index value makes it happen.
+#[must_use]
+pub fn cmp_wide_gaps(cmp: &CmpBrChannel, wide: &C1IdentityWindow) -> Vec<String> {
+    let mut gaps = Vec::new();
+    if cmp.tape != wide.tape {
+        gaps.push(format!(
+            "band identity: decision channel is {}, wide window is {}",
+            cmp.tape, wide.tape
+        ));
+    }
+    let theirs: BTreeSet<&str> = cmp
+        .stations
+        .iter()
+        .filter(|row| row.out_of_window > 0)
+        .map(|row| row.station.as_str())
+        .collect();
+    let mine: BTreeSet<&str> = wide
+        .index_read_rows
+        .iter()
+        .filter(|row| row.beyond_reads > 0)
+        .map(|row| row.station.as_str())
+        .collect();
+    if theirs != mine {
+        let only_theirs: Vec<&&str> = theirs.difference(&mine).collect();
+        let only_mine: Vec<&&str> = mine.difference(&theirs).collect();
+        gaps.push(format!(
+            "crossing stations: they put {theirs:?} outside the window, the wide roster read past $00C5 at {mine:?} (only them {only_theirs:?}, only the roster {only_mine:?})"
+        ));
+    }
+    for row in &cmp.stations {
+        let mine: Vec<&C1IndexReadRow> = wide
+            .index_read_rows
+            .iter()
+            .filter(|mine| mine.station == row.station)
+            .collect();
+        if mine.is_empty() {
+            continue;
+        }
+        let Some(consumed) = mine.iter().find(|mine| mine.role == READ_ROLE_DATA) else {
+            gaps.push(format!(
+                "{}: the wide roster lists {} reads there but none of them carries a byte, so their {} loads have nothing to join to",
+                row.station,
+                mine.iter().map(|mine| mine.events).sum::<u64>(),
+                row.loads
+            ));
+            continue;
+        };
+        if consumed.events != row.loads {
+            gaps.push(format!(
+                "{}: they count {} loads, the wide roster counts {} effective-address reads there",
+                row.station, row.loads, consumed.events
+            ));
+        }
+        if consumed.events - consumed.beyond_reads != row.continuing {
+            gaps.push(format!(
+                "{}: {} loads minus {} outside the window is {}, the wide roster kept {} inside $00BF..$00C5",
+                row.station,
+                row.loads,
+                row.out_of_window,
+                consumed.events - consumed.beyond_reads,
+                row.continuing
+            ));
+        }
+        if consumed.beyond_reads != row.out_of_window {
+            gaps.push(format!(
+                "{}: they put {} loads outside the window, the wide roster saw {} reads past $00C5 there",
+                row.station, row.out_of_window, consumed.beyond_reads
+            ));
+        }
+        for mine in &mine {
+            if mine.beyond_reads > 0 && mine.role != READ_ROLE_DATA {
+                gaps.push(format!(
+                    "{}: {} reads outside the window are role {}, only a consumed value can leave the window",
+                    row.station, mine.beyond_reads, mine.role
+                ));
+            }
+        }
+        let has_page_read = mine.iter().any(|mine| mine.role == READ_ROLE_DUMMY);
+        if row.out_of_window > 0 && has_page_read {
+            gaps.push(format!(
+                "{}: {} loads left the window but the wide roster also shows {} discarded page reads, so the page-read explanation no longer covers this station",
+                row.station, row.out_of_window, row.loads
+            ));
+        }
+    }
+    gaps
 }
