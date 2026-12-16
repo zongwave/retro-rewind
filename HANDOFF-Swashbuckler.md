@@ -1146,3 +1146,14 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **回归门（本会话实跑）**：`p29_cmp_facehug.js` PASS（新断言 + 原 4 档全绿）｜`p31_zp_writes.js` PASS｜`zp_page_audit.js` PASS｜`p28_cmp_right3.js` PASS（FIXED 0/8192）｜`p30_cmp_pages.js` PASS（1:1 全量）｜`_smoke.js` hash=**a779d9c3** 不变｜`_flowsim.js`/`_fx.js`/`_tone.js`(bursts=[5,2])/`_bot.js` 全 PASS。
 - **p26_compare.js 说明（非 P32 回归，勿误据）**：p26_compare.js 是 P26 时代的 **lag-1 口径** 对拍脚本（`df4..11↔f5..f11`）；P30 根因修复后其 `df4↔f5=33/8192` 断言按 lag-1 预期**必然失败**——P30 已用 `p30_cmp_pages.js`（1:1 口径 dfN↔fN 全量 0/8192）取代其为权威门。本文件自 P30 起就是"既有历史脚本被超车"状态（本会话未改它，blob 与 origin/main 逐字节一致）。为免后人误当回归，特此注明：**p26_compare.js 的 lag-1 分支断言属 P30 前的口径，不再作为当前回归门**；D-move 权威门 = p30_cmp_pages.js。
 - **写域/提交**：p29_facehug_1216/（comparator + README + SHA256SUMS）+ HANDOFF-Swashbuckler.md（本段）。引擎/测试/其它证据零改动。提交前缀 `Swashbuckler`，走 `sab_commit.sh` 单路径。
+
+## 21. P33 p26/p27 lag-1 口径收口：D-move 断言改 1:1 + ZP_MAP 笔误回填 + p31 README 勘正（2026-12-16 本会话）✅
+- **接入**：接 §20（P32 收口）后继续；目标=处理 §20 末注明的遗留项——**p26_compare.js 仍是仓库里会 FAIL（df4↔f5=33）的 lag-1 历史脚本**，且排查发现 p27_compare.js 也内嵌同样的 lag-1 D-move 断言表。本 P 为**低风险收尾**：把两脚本更新到 P30 后的 1:1 口径，使 `node p26_compare.js` / `node p27_compare.js` 在 P30 引擎下稳定 PASS；**引擎/测试/其它证据零改动**。
+- **本次改动清单**：
+  1. `p25_renderhires_1215/p26_compare.js`：①D-move 断言表 lag-1（df[1,3,4..10]↔f[1,3,5..11]）→ **1:1 全量（df1..df11↔f1..f11）**，含 df2/f4 stale 重复帧逐帧命中；②**ZP_MAP 笔误回填**：golden `$09d0` 原映射 JS `$09C9`（P26 时代笔误）→ `$09D0`，idle 对齐由 26/28 → **28/28**（与 p27 修正一致，P27 已把开局真值入 makeWorld）；③头部加 P33 更新注记（P30 双缓冲根因取代"抓帧伪影"旧解释、D-move 权威门 = p30_cmp_pages.js、本脚本为同 1:1 口径第二重验证）。
+  2. `p27_c8c9_residue_1215/p27_compare.js`：D-move 断言同样 lag-1 → **1:1 全量**（该脚本 P27 主贡献的 idle 28/28 段本就不动）；头部加 P33 注记。
+  3. `p31_zp_write_sites_1216/README.md`：§6 门表里 `p26_compare.js PASS` 一条**勘正**——P31 回归门实未跑此脚本（HANDOFF §19 门表不含它），原记录系 P30 前 lag-1 旧口径转抄；P33 实测 **PASS**（D-move 1:1 0/8192 + idle 28/28）。随之 p31 目录 `SHA256SUMS.txt` 重算（README.md 哈希 6bb1f074→**923193e3**；p31_zp_writes.js 未动哈希不变），`sha256sum -c` exit 0 全 2 中。
+- **实测结果（P33 后）**：`p26_compare.js` exit 0：df1..df11↔f1..f11 **0/8192**（含 df2/f4 stale）+ 3 稳定帧 0/8192 + idle **28/28** 无恒异字段；`p27_compare.js` exit 0：D-move 1:1 0/8192 + idle 28/28（$09C8/$09C9 残值对齐达成）。
+- **回归门（本会话实跑全绿）**：`p26_compare.js` PASS（新 1:1 口径）｜`p27_compare.js` PASS｜`p31_zp_writes.js` PASS｜`zp_page_audit.js` PASS｜`p28_cmp_right3.js` PASS（FIXED 0/8192）｜`p29_cmp_facehug.js` PASS｜`p30_cmp_pages.js` PASS（1:1 全量）｜`_smoke.js` hash=**a779d9c3** 不变｜`_flowsim.js`/`_fx.js`/`_tone.js`（bursts=[5,2]）/`_bot.js` 全 PASS。引擎零改动 ⇒ 基线不变。
+- **状态说明**：§20 末"p26_compare.js 为既存 lag-1 历史脚本、勿误当回归"的警告在 P33 落地后自然解除——该文件已是 1:1 口径且 PASS；D-move 权威门仍为 `p30_cmp_pages.js`（真机双页 pin + 1:1 全量 + 旧模型反证，p26 为同口径第二重验证，无取代关系）。
+- **写域/提交**：p25_renderhires_1215/p26_compare.js + p27_c8c9_residue_1215/p27_compare.js + p31_zp_write_sites_1216/（README.md + SHA256SUMS.txt）+ HANDOFF-Swashbuckler.md（本段）。**引擎/测试/其它证据/golden 零改动**。提交前缀 `Swashbuckler`，走 `sab_commit.sh` 单路径。

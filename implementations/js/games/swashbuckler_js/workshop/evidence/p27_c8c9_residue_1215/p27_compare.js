@@ -1,4 +1,7 @@
 // P27 正式对拍（修正版）：idle 全字段 28/28（含 $09C8/$09C9 残值对齐）+ D-move renderHires 0/8192（2026-12-15）
+// 【P33 更新（2026-12-16）】D-move 断言由 P26 时代 lag-1 口径（df[4..11]↔f[5..11]）改为 **1:1**
+//   （df1..df11↔f1..f11）——P30 双缓冲页修复后 JS 已与 golden 逐帧 1:1 全量对齐；D-move 权威门 =
+//   p30_dmove_transient_1216/p30_cmp_pages.js，本脚本第二重验证。idle 28/28 段（本 P 主贡献）不变。
 // 本脚本承 p26_compare.js，修两处并扩展：
 //   1) ZP_MAP 笔误修正：golden 字段 "$09d0" → JS "$09D0"（原 p26 误指 "$09C9"，因两者当时皆 0 而假阳性匹配，
 //      属潜在缺陷；正确语义 = wave 生成例程 $0B10 写入的场旗，JS 已在 r0ADF 建模 = 0）。
@@ -17,7 +20,7 @@ function loadBin(f) { return Uint8Array.from(fs.readFileSync(path.join(GOLD, f))
 const gHires = {};
 for (let f = 0; f < 12; f++) gHires['f' + f] = loadBin(`dv_hires_f${String(f).padStart(2,'0')}.bin`);
 
-// 与 p26 同口径 D-run：makeWorld→N→anyPress→第 2 个 step 注入 D
+// 与 p26 同口径（P33 后同为 1:1）D-run：makeWorld→N→anyPress→第 2 个 step 注入 D
 function runD(tickD, nFrames) {
   const w = Swash.makeWorld(11);
   w.input.key = 'N'; Swash.tick(w);
@@ -35,7 +38,7 @@ function runD(tickD, nFrames) {
 }
 const recD = runD(2, 14);
 let fail = 0, passLines = [];
-const ASSERT = [[1,1],[3,3],[4,5],[5,6],[6,7],[7,8],[8,9],[9,10],[10,11]];
+const ASSERT = [[1,1],[2,2],[3,3],[4,4],[5,5],[6,6],[7,7],[8,8],[9,9],[10,10],[11,11]];
 for (const [df, gf] of ASSERT) {
   const r = recD.find(x => x.df === df);
   if (!r) { console.log(`FAIL  no JS df=${df}`); fail++; continue; }
@@ -55,7 +58,7 @@ for (const f of [0,1,3,5,11]) passLines.push(`golden f${f} sha256=${sha(fs.readF
 console.log("==== P27 D-move renderHires ↔ golden 逐字节对拍 ====\n");
 for (const l of passLines) console.log("  " + l);
 console.log("\n==== 判定 ====");
-if (fail === 0) console.log("PASS  D-move renderHires 对拍 0/8192（9 帧断言 + 3 稳定帧全 OK）");
+if (fail === 0) console.log("PASS  D-move renderHires 对拍 0/8192（1:1 全量 11 帧断言 + 3 稳定帧全 OK）");
 else console.log(`FAIL  ${fail} 帧断言未过`);
 
 // idle 全字段 28/28：修正 ZP_MAP（golden "$09d0" → JS "$09D0"，原 p26 误指 "$09C9"）
@@ -96,6 +99,6 @@ if (matchedFrames === 11 && matchFields.size === NUM.length) console.log("  idle
 else { console.log("  idle 未满 28/28"); }
 if (matchFields.size !== NUM.length) fail++;
 console.log("\n==== 判定 ====");
-if (fail === 0) console.log("PASS  P27 全绿：D-move 0/8192 + idle 28/28（$09C8/$09C9 残值对齐）");
+if (fail === 0) console.log("PASS  P27 全绿：D-move 1:1 0/8192 + idle 28/28（$09C8/$09C9 残值对齐）");
 else console.log(`FAIL  仍有 ${matchFields.size}/${NUM.length}。`);
 process.exit(fail === 0 ? 0 : 1);

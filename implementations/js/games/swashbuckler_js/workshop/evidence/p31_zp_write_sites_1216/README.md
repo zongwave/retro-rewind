@@ -70,7 +70,9 @@
 - 门（当前磁盘 = origin/main 引擎 + P30，本会话实跑）：
   - 本目录 `p31_zp_writes.js` **exit 0 = PASS**（写源清单 + golden 24 帧值 + 零读断言全命中）
   - `zp_page_audit.js` PASS（C 节措辞升级后复跑）
-  - `p26_compare.js` PASS：D-move renderHires **0/8192**、idle 26/28（恒差仍仅 $09C8/$09C9）
+  - `p26_compare.js` PASS（**P33 勘正**：P31 回归门未实跑此脚本，原记录为 P30 前 lag-1 旧口径转抄——HANDOFF §19 门表不含它；
+    P33 已把 D-move 断言更新为 1:1 全量后实测 **PASS**：D-move renderHires **0/8192**（1:1 11 帧）+ idle **28/28**，
+    权威门 p30_cmp_pages.js 不变）
   - `p30_cmp_pages.js` PASS：DF↔golden 1:1 全量 0/8192
 
 ## 7. 与前会话摘录差异勘正（诚实，勿再引用错误摘录）
