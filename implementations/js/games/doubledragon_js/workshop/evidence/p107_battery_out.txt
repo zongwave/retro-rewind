@@ -1,0 +1,19 @@
+PASS BASE 基准格（未突变输入必须过）  wrote DIR/base.jsonl 站=23 三腿=20659/20829/20829 pair=20829 tk=10124 ntk=10705 frMis=1 sha=8968de2f11a4523
+CAUGHT   M1  全部 B 事件 pred 取反（值×常量→腿 复算）                       期望 G4    | FAIL G4
+CAUGHT   M2  删一笔 B 事件（分支腿计数）                                  期望 G3    | FAIL G3
+CAUGHT   M3  删一笔窗口读（读腿计数⇄行）                                   期望 G3    | FAIL G3
+CAUGHT   M4  删一笔 C 事件（装载腿计数⇄行）                                期望 G3    | FAIL G3
+CAUGHT   M5  首笔 C 事件装载值+1（值⇄所消费读值 rv）                         期望 G3    | FAIL G3
+CAUGHT   M6  首笔 B 事件 Z 旗标翻转（pred⇄旗标同式）                        期望 G4    | FAIL G4
+CAUGHT   M7  某站常量+1（ROM 现解⇄行）                                 期望 G2    | FAIL G2
+CAUGHT   M8  删一行站行（站集⇄p105 名册）                                期望 G1    | FAIL G1
+CAUGHT   M9  流 meta 的 p105 来源 sha 改零（来源钉）                     期望 G1    | FAIL G1
+CAUGHT   M10 抹掉一笔越窗标记（ea⇄窗关系）                                 期望 G3    | FAIL G3
+CAUGHT   M11 挪动一笔越窗 ea（基址＋变址现算）                               期望 G3    | FAIL G3
+CAUGHT   M12 翻掉一笔值⇄m[ea] 直证位（行⇄事件）                            期望 G3    | FAIL G3
+CAUGHT   M13 工具副本 PINS.play1.cont+1（答案钉）                      期望 G7    | FAIL G7
+CAUGHT   CTL-mark 复原旧判据（无 readMark 且 oow 不先分）⇒contN>rd 必复现    期望 CTL   | contN=545 rd=536 cN=587 → 旧判据偏松复现
+CAUGHT   CTL-win 窗宽到 $FF（越窗笔须变成窗内读）                           期望 CTL   | rd=587 cN=587 cont=586 oow=0 gap=1 → 越窗笔全变成窗内读（窗宽即越窗数，两本账互相咬合）
+CAUGHT   CTL-aeq 值改查 ea+1（直证腿必须变红）                            期望 CTL   | aeqBad=376（rd=536 cN=587）→ 直证腿在咬值与地址
+电池格=17 BASE=1 CAUGHT=16 VACUOUS=0 BAD=0
+PASS 电池：基准过／16 格全落在指定闸（含 3 格正对照）
