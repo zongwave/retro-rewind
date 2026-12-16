@@ -4360,6 +4360,43 @@ fn opening_after_keyloop_seeded(
     game
 }
 
+/// 【P179a】[`opening_after_keyloop_seeded`] with the steer key arriving as a **press**.
+///
+/// Same seed, same word at `$42E4`, same paddle counts, same first frame body — only who holds
+/// the byte changes: the session arms its own `KeyLatch` with the seven-bit `steer_code`, and
+/// [`Game::restart_from_press`] reads it at `$4044`'s moment, so the frame body's keyboard half is
+/// no longer handed in from outside. ★Every number the rides built on this seam quote (【P147a】
+/// onward) came out unchanged, which is what makes the swap a transcription and not a re-tune.
+fn opening_from_press_seeded(
+    rng_seed: u16,
+    high_score: Bcd16,
+    steer_code: u8,
+    paddle_counts: [u8; 2],
+    frame: sabotage_domain::GunInput,
+) -> Game {
+    let attract = Game::attract(high_score);
+    assert_eq!(
+        attract.snapshot().rng_state,
+        0,
+        "the unseeded opening no longer carries the power-on word the boot leaves at $42E4, so
+         seed 0 stops being this ride's zeroth case and every number above it needs re-quoting"
+    );
+    let mut game = if rng_seed == 0 {
+        attract
+    } else {
+        let (mut snapshot, page) = attract.into_parts();
+        snapshot.rng_state = rng_seed;
+        Game::new(snapshot, page)
+    };
+    game.press_key(steer_code);
+    assert_eq!(
+        game.restart_from_press(paddle_counts, frame),
+        RestartOutcome::Restarted,
+        "a seeded opening still needs the key the loop accepts"
+    );
+    game
+}
+
 /// 【P147a】's fused ride with **both** player laws handed in: `hand` chooses the port for
 /// frame `f` and `rule` chooses whether frame `f` presses, each decided from the boundary at
 /// `f - 1` the way a player reads the screen, and each decision reaches the board through
@@ -4432,6 +4469,10 @@ fn ride_with_laws_seeded(
         sight: sabotage_domain::Sighting::new(GUN_ANGLE_AT_FIRST_BOUNDARY),
     };
     let mut asked: Option<u8> = None;
+    // ★【P179a】How many times the two latches were held against each other. The driver pins it at
+    // `2 * boundaries - 1` — before and after every frame body except the opening frame's
+    // "before", which has no session to ask — so "at every boundary" stays a number.
+    let mut latch_checks = 0usize;
     // 【P154a】Per-slot memory of which bomb records were live and the row each was last seen
     // at, so a retirement can be split by the row the tail is or is not allowed to read.
     let mut bombs_before: Vec<(bool, u8)> = Vec::new();
@@ -4448,6 +4489,22 @@ fn ride_with_laws_seeded(
         let command = hand(&hand_view);
         let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
         let count = count_of(port_for(num_before, command.port));
+        // ★【P179a】Before anything runs, each side is asked what its **own** `$C000` answers.
+        // Nothing hands the domain a keyboard byte any more; frame 0 has no session yet (the
+        // opening press *is* the construction), so its comparison runs after the frame.
+        let offered = if let Some(g) = game.as_ref() {
+            let domain_byte = g.keyboard_reading();
+            let board_byte = m.key_latch_byte();
+            assert_eq!(
+                domain_byte, board_byte,
+                "frame {frame}: the domain's latch reads {domain_byte:#04x} where the board's \
+                 reads {board_byte:#04x}"
+            );
+            latch_checks += 1;
+            Some(domain_byte)
+        } else {
+            None
+        };
         let pc = ride_life_frame_fused(&mut m, command.port);
         let input = sabotage_domain::GunInput {
             paddle_count: count,
@@ -4455,19 +4512,29 @@ fn ride_with_laws_seeded(
             ..quiet_input()
         };
         let game = game.get_or_insert_with(|| {
-            opening_after_keyloop_seeded(
+            opening_from_press_seeded(
                 rng_seed,
                 Bcd16::ZERO,
-                RestartInput {
-                    keyboard: STEER_KEY,
-                    paddle_counts: [count_of(0.0), count_of(steer_zigzag_port(0))],
-                },
+                STEER_CODE,
+                [count_of(0.0), count_of(steer_zigzag_port(0))],
                 input,
             )
         });
-        if frame > 0 {
-            game.tick(input);
+        if let Some(offered) = offered {
+            // The frame body runs on the byte this session's own latch reported a moment ago.
+            let ran = game.tick_from_hand(count, [pressed, pressed]);
+            assert_eq!(
+                ran.keyboard, offered,
+                "frame {frame}: the frame did not run on the latch the domain reported"
+            );
         }
+        assert_eq!(
+            game.keyboard_reading(),
+            m.key_latch_byte(),
+            "frame {frame}: after the frame body the two latches disagree — one side spent a \
+             strobe the other kept"
+        );
+        latch_checks += 1;
         let board = m.domain_snapshot();
         let diffs = diff_fields(game.snapshot(), &board);
         assert_eq!(
@@ -4632,6 +4699,11 @@ fn ride_with_laws_seeded(
         frame += 1;
         assert!(frame < 20_000, "the derived ride stopped dying at all");
     }
+    assert_eq!(
+        latch_checks,
+        2 * out.boundaries - 1,
+        "this ride stopped comparing the two latches on both sides of every boundary it crossed"
+    );
     (out, notes)
 }
 
