@@ -4776,3 +4776,57 @@ P5b120 ③「window 与 wide 逐项等价 ⇒ 只作存在性证人」与我 P5c
 ### ⑥ 零规则与写域
 
 不接 `Game::tick()`、不命名 `R-MOVE-2/3`；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 与 `A-7 satisfied_by:None`、`D-9 Unmodelled`、`A-1..A-6` 一字未动。写域只有 `implementations/rust/**`：`implementations/js/**`（含 `idiom/**`、`workshop/**`、`tapes/**`）只读、零改动零 stage；sabotage 零改动零 stage；任何通道件／golden 的 sha 与 `meta.counts` 一字未动（新钉的 23 件是**读**它们，不是重录）。本批**没有新增任何机器事实**：它只把"某个数是在哪一层、哪个格上数的"从转述变成会红的腿。
+
+## P5c63（2026-12-16）上一条否证的对方数字被取证线自己撤了：把"数少了"与"数多了"分成一条轴的两个方向
+
+**触发**取证线 P5b122 已落 `origin/main`（件 `c5797ce`，HANDOFF 第一百三十九段）。它做两件事，一件对着我上一批：
+
+1. **撤回**我 P5c62 §④ 当反例引用的那个数字（"他们 `script_state_switch_8318` 的 633 笔里 205 笔走壳旁路"）。205 不是机器的重入，是**他们量具自身的嵌套挂钩**：`cpu.compiled` 是跨 Machine 共享的 require 缓存表，idiom 壳格每次 boot 重建 ⇒ 挂壳格的钩天然单层；**codeConst 普通格不重建** ⇒ 上一个 boot 的包装滞留在表上，每 boot 再包一层 ⇒ 第 k 个 boot 的每一笔被计 k 次。现算（钉在件里）：l12 三个 boot 的 `head_retire` 266/119/43（Σ=**428**）对上 `fine_dispatch` 266/**238**/**129**（Σ=633），而 `fine_retire` 三 boot 恒等于 `head_retire`。
+2. 同一份机理给出**反方向的失真**：入口壳格上的数可能**偏少**（回到体首那一拍不经包装），非入口普通格上的数在多次 boot 的进程里会**偏多**。P5c62 只做了前者。本批把它做成一条**有方向的轴**，不再是"prone/不 prone"的布尔标签。
+
+### ① 勘正 P5c62 §④/§⑤（先还账，再落新腿）
+
+* §④ 那条**否证本身不动**：拿声明的 `spans` 做线性 6502 扫描，`script_state_switch_8318`（`spans [[0x10318,0x10395]]`）体内没有任何回边/跳转到入口 ⇒ **"某例程会不会回到入口"不能由 span 静态判定**这条结论与对方的数字无关，仍然成立。作废的只是它当时的**反方读数**：那 205 笔现在归到量具的包装层数，不归到机器。
+* §④ **待问 2**（"九格各自的实际旁路笔数"）**按射程关闭**：取证线现已把这条链拉到干净仪器上，`evidence/p5b122_runs.json`（sha `291b37c2…`，12 行＝六带 × 两窗）里每行 `classify.bypass / hookonly / true_orph` 全为 **0**，含唯一一条带内 reset 两次的带 `w_play_l12`（`boots=3`、干净全带读数 `L5=428`），且同一件 `checks` 70 条、`checks_fail` 空。⇒ 我侧写法从"少了 N 笔（N 未知）"改成**"这台量具在这一个入口格上没有旁路读数"**：射程只有 `ph$10318` 一格、一台仪器；**我那九格（`$9E38` 与四条臂的 `[entry,rts]` 快照格）的逐格读数仍没交**，所以 §⑤ 那条"按'从外部派发进内核的次数'读"的口径**继续有效**，`unfedWrites` 46/60/64、复用峰值、`pairOk` 一个数都不改。
+* §④ **待问 1**（906 与 919 那 13 格差）有读数了：他们给出 12 个 `shell_multi` 入口格 `1ea7b / 1d9f3 / 194a7 / 1d039 / 1c596 / 1ec6c / 1d99b / 1cdc6 / 0ab04 / 1ef1f / 1faaa / 1ff85`。与我侧静态名册对账：906 单壳 ＋ 12 多壳 ＝ **918** ＝ 我 P5c62 §① 的去重入口格数；**919 是声明条数**（`$148DD` 被 `entities.js`／`math.js` 各声明一次）。他们正文写的"906 shell＋12 shell_multi=919"这一步加法把两个坐标系加在了一起，我按 918 记账，不改他们的文。
+
+### ② 第三条轴：`Skew`，两个相反方向 + 两类免疫
+
+`skew(entries, row)` 把我侧寄存器 29 行分四格，判据只有两问（"这一格是不是被装载名册声明的入口壳格"× "这个数是在派发层数的吗"）：
+
+| `Skew` | 条件 | 方向 | 我侧行数 |
+|---|---|---|---|
+| `ShellUndercount` | 派发层钩 **且** 该格是入口壳格 | 可能**少数**（体内回入口那一拍不经包装） | **9** |
+| `StackOvercount` | 派发层钩 **但** 该格不是入口壳格（没有东西随 boot 重建它） | 进程 boot `k` 次时可能**多计 k 倍** | **9** |
+| `BusClean` | 总线／帧末口径 | 两向都不到 | **8** |
+| `LayerUnknown` | 我侧没证到它是哪层取的数 | 不给结论 | **3** |
+
+（`[9,9,8,3]` 是 `the_third_axis_splits_the_register_nine_nine_eight_three` 现算的，不是写死的表：`Layer::CompiledHook` 一共 18 行，被名册切成 9/9。两条腿分别钉死两侧：`only_the_plain_hooked_cells_can_be_counted_twice` 断言两侧集合互斥且 `StackOvercount` 恰是那 9 格 `0b149/0b157/0b16c/0b19d/0b1a5/0b1ab/0b1b9/0b20f` ＋ `080C7`。）
+
+### ③ 承重前提：那张表是共享的，而且它写在引擎自己字节里
+
+两条前提各做成一条会红的腿，都读 `boards/dd2/machine.js` 的字节（`implementations/js/**` 只读）：`COMPILED_TABLE_SHARE` ＝ `const M=typeof genPath==="string"?require(genPath):genPath;`（表经 require 而来 ⇒ 跨 Machine 同一份），`COMPILED_TABLE_SHARE_NOTE` ＝ 该文件自己在安装点写的注 `M 是 module-cache 共享表`。任一被改掉＝`SharePremiseGone`／`ShareNoteGone`，**方向是"我侧那条叠层解释失效"，不是"机器变了"**。
+
+### ④ 两台仪器，各自只 boot 一次（这条决定我 goldens 的数没有 k 倍）
+
+新腿 `the_compiled_table_is_shared_and_both_instruments_boot_once` 现算 `boot_sites()`（`new Machine(` 出现次数）并对着 `INSTRUMENTS` 的预算比：
+
+| 仪器 | 我拿它做什么 | boot 站数 | 轴上的位置 |
+|---|---|---|---|
+| `workshop/tools/domain_trace.js` | `trace_play1*.jsonl` 的 `mev`／`rd` 键 | **1** | 九个壳格（少数向）＋ `080C7`（叠层向），但 k=1 ⇒ 叠层为 1 倍 |
+| `workshop/tools/p81_hislot_intervene.js` | `p81_pin_witness.json` 那三列零（P5c61 的证人） | **1** | 三列零全在非壳格 ⇒ 只受叠层威胁，同样 k=1 |
+
+⇒ 本 crate 的 goldens 全部来自 `play1`，而 `p5b122_runs.json` 的 `n_play1`／`w_play1` 两行 `boots=1` **与此独立相符**（一个是量具字节里的 boot 站数，一个是带内真 reset 次数）。两条合起来才让我能说：`mev`/`rd` 的既有数值不需要按 k 倍重述。若哪天量具改成进程内多次 boot，这条腿先红。
+
+### ⑤ 两件新钉件（一负一正，都是"关于仪器"的断言）
+
+* `p5b122_runs.json`（85,455 B）→ 腿 `p122_saw_no_bypass_in_any_band_and_my_golden_band_boots_once`：12 行、三列零、`w_play_l12` 三 boot/428、`play1` 两行单 boot。审计还有一条 `NoMultiBootBand`：若这份读数里**没有**任何多 boot 带，它就没有资格给"叠层"作证——这一条我自己验自己。
+* `p5b122_probe_readouts.json`（8,116 B）→ 腿 `the_stale_wrapper_multiplies_the_dispatch_side_only`：逐 boot 钉 `(boot, head_retire, fine_dispatch, fine_retire)` 三三元组，并断律 `fine_dispatch == head_retire × boot` 且 `fine_retire == head_retire`（`audit_probe`），Σ`head_retire`＝428。
+* 解析侧有牙（`a_sweep_row_without_its_classify_block_is_refused`）：少 `classify` 块／少 `L5`／计数器键缺 `N|` 前缀一律**拒绝**而不是补 0——补 0 会让 12 行短成 11 行、把一次 boot 读成零，都是静默的。本批顺手把这条腿的 `lost_head` 样本修准（原样本连 `boots` 也缺，红的是别的判据，等于没牙；补上 `boots` 后 M9 从 VACUOUS 变 CAUGHT）。
+* 通道普查：新增 3 条 `CHANNELS`（`idiomshell::default_hislot_tool_path`／`default_p122_runs_path`／`default_p122_probe_path`）、2 条 `EXTRA_AUDITED_FILES`、2 个 override 变量；manifest **76 → 78 pinned／1 registered-unconsumed**，两条 claim 手写。
+* 电池 12 格：`BASE 1／CAUGHT 11／VACUOUS 0／BAD 0`（`/tmp/p5c63/battery_out.txt`）。牙包括把 `require` 从承重常量里抹掉（M1）、改 boot 匹配子（M3）、把某台仪器的 boot 预算抬到 2（M4）、**把 `Skew` 两条 match 臂调序**（M5：守卫永不命中 ⇒ 没有一格被判"易感"）、把 k 倍律的 `* boot` 抹掉（M7）、把探针两列读反（M8）、动这两件新钉档的 sha（M11）。
+
+### ⑥ 零规则与写域
+
+不命名 `R-MOVE-2`／`R-MOVE-3`；`Game::tick()` 不接调度或相位；`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1`／`R-PAD-1` 一字未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`；`implementations/js/**` 只读（本批新钉两件是**读**），`workshop/**`／`tapes/**`／sabotage 零改动零 stage；HANDOFF 纯追加。**这条轴只是"某个数可能偏哪边"的登记，不是机器事实**：它不给我任何新的事件、新时刻、新状态转换，也不构成 `Game::tick()` 的输入。
+欠账（我侧继续挂）：我那九格的**逐格**旁路读数；`p96` 内核行 `ra/ra1/key` 与 `meta.counts` 一起动的重录；`play1` 的 `X95` 第三数。

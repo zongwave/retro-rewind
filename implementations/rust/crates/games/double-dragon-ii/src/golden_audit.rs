@@ -614,6 +614,21 @@ pub const CHANNELS: &[Channel] = &[
         file: "domain_trace.js",
         reader: "src/idiomshell.rs, tests/idiomshell.rs",
     },
+    Channel {
+        helper: "idiomshell::default_hislot_tool_path",
+        file: "p81_hislot_intervene.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::default_p122_runs_path",
+        file: "p5b122_runs.json",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::default_p122_probe_path",
+        file: "p5b122_probe_readouts.json",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
 ];
 
 /// Prefix every path-helper override is named with.
@@ -692,6 +707,8 @@ pub const OVERRIDE_ENV_VARS: &[&str] = &[
     "DD2_IDIOM_SHELL",
     "DD2_IDIOM_MACHINE",
     "DD2_DOMAIN_TRACE",
+    "DD2_P122_RUNS",
+    "DD2_P122_PROBE",
 ];
 
 /// Extensions this crate's readers open. Everything else in an audited
@@ -819,6 +836,9 @@ pub fn resolve(helper: &str) -> Option<PathBuf> {
         "idiomshell::default_shell_path" => idiomshell::default_shell_path(),
         "idiomshell::default_machine_path" => idiomshell::default_machine_path(),
         "idiomshell::default_trace_tool_path" => idiomshell::default_trace_tool_path(),
+        "idiomshell::default_hislot_tool_path" => idiomshell::default_hislot_tool_path(),
+        "idiomshell::default_p122_runs_path" => idiomshell::default_p122_runs_path(),
+        "idiomshell::default_p122_probe_path" => idiomshell::default_p122_probe_path(),
         _ => return None,
     })
 }
@@ -933,6 +953,13 @@ pub const EXTRA_AUDITED_FILES: &[&str] = &[
     "implementations/js/games/doubledragon_js/idiom/shell.js",
     "implementations/js/games/doubledragon_js/workshop/boards/dd2/machine.js",
     "implementations/js/games/doubledragon_js/workshop/tools/domain_trace.js",
+    // P5c63: the sweep that measured "was there ever a retirement the hook did not
+    // see" across six bands and two windows, and the per-boot readout that says how
+    // many times each boot counted. Both are claims about the *instrument* — they are
+    // the only in-band witness for "no bypass reading exists" and for the k-fold
+    // stacking law — so they are audited per file, like the p81 pin above.
+    "implementations/js/games/doubledragon_js/workshop/evidence/p5b122_runs.json",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p5b122_probe_readouts.json",
 ];
 
 /// Whether a repository-relative path is allow-listed outside the audited

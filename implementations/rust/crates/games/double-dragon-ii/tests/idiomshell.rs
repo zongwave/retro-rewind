@@ -19,16 +19,29 @@
 //! * the two per-station channels this crate reads put 13 of their roster rows
 //!   (`p104`) and 6 (`p107`) on entry cells, recomputed per band from the files.
 //!
-//! What a pass does **not** buy: that any of those nine cells *was* re-entered.
-//! Prone is not wrong-by-N, and the numbers this crate quotes stay as they are —
-//! they become quotable as "at least N" only where the cell is prone.
+//! * a second, opposite distortion exists and is now measured: `enableCompiled`
+//!   takes the compiled table through `require`, so one process boots into the
+//!   *same* table. A hook on an entry cell can therefore miss a passage
+//!   (under-count); a hook on a plain cell that no re-boot rebuilds keeps a
+//!   wrapper from an earlier boot and reads each arrival `k` times (over-count).
+//!   The register's two axes derive the third, and they split 9 / 9 / 8 / 3;
+//! * the pinned P5b122 sweep read the under-counting side on six bands x two
+//!   windows — `bypass`/`hookonly`/`true_orph` are 0 in all twelve rows, including
+//!   the three-boot band — and the pinned probe read the over-counting side as a
+//!   clean `k`-fold that touches the dispatch side only, never the retire side.
+//!
+//! What a pass does **not** buy: that any of those nine cells *was* re-entered —
+//! nor that any of the nine plain cells *was* multiplied. Both are exposures, and
+//! the twelve-row zero says only that the under-count side was not observed on the
+//! bands measured, by one instrument, on one entry cell.
 //!
 //! Producer and contract: `workshop/idiom/*` (producer-side), `specs/gamediff/README.md`.
 
 use double_dragon_ii::bf_branch::{self, BfReadChannel, CmpBrChannel};
 use double_dragon_ii::idiomshell::{
-    self, audit, flag_stations, parse_entries, read_entries, registry_modules, shell_bypass_count,
-    CITED_STATIONS, IDIOM_MODULES, SHELL_BYPASS_EXPECT, TRACE_HOOKS,
+    self, audit, audit_passage, audit_probe, boot_sites, flag_stations, parse_boot_split,
+    parse_entries, parse_passage_rows, read_entries, registry_modules, shell_bypass_count, skew,
+    BootSplit, CITED_STATIONS, IDIOM_MODULES, INSTRUMENTS, SHELL_BYPASS_EXPECT, TRACE_HOOKS,
 };
 use std::collections::BTreeSet;
 
@@ -36,7 +49,7 @@ fn entries() -> idiomshell::Entries {
     read_entries().expect("the idiom roster must be readable; a missing module is a finding")
 }
 
-fn texts() -> (String, String, String, String) {
+fn texts() -> (String, String, String, String, String) {
     (
         idiomshell::read_text(&idiomshell::default_index_path())
             .expect("idiom/index.js is a registered channel"),
@@ -46,6 +59,8 @@ fn texts() -> (String, String, String, String) {
             .expect("boards/dd2/machine.js is a registered channel"),
         idiomshell::read_text(&idiomshell::default_trace_tool_path())
             .expect("tools/domain_trace.js is a registered channel"),
+        idiomshell::read_text(&idiomshell::default_hislot_tool_path())
+            .expect("tools/p81_hislot_intervene.js is a registered channel"),
     )
 }
 
@@ -79,7 +94,7 @@ fn the_roster_declares_919_entries_over_918_cells_with_one_shared() {
 /// every "no shell sits here" this crate states.
 #[test]
 fn the_registry_and_the_registered_module_list_are_the_same_set() {
-    let (index, _, _, _) = texts();
+    let (index, _, _, _, _) = texts();
     let reg: BTreeSet<String> = registry_modules(&index).into_iter().collect();
     assert_eq!(reg.len(), 19, "the registry names 19 modules");
     let mine: BTreeSet<String> = IDIOM_MODULES.iter().map(|s| (*s).to_string()).collect();
@@ -95,8 +110,11 @@ fn the_registry_and_the_registered_module_list_are_the_same_set() {
 #[test]
 fn the_bypass_and_the_install_are_still_where_the_labels_say_they_are() {
     let e = entries();
-    let (index, shell, machine, tool) = texts();
-    assert_eq!(audit(&e, &index, &shell, &machine, &tool), Vec::new());
+    let (index, shell, machine, tool, hislot) = texts();
+    assert_eq!(
+        audit(&e, &index, &shell, &machine, &tool, &hislot),
+        Vec::new()
+    );
     assert_eq!(
         shell_bypass_count(&shell),
         SHELL_BYPASS_EXPECT,
@@ -214,7 +232,7 @@ fn the_arm_stations_are_off_the_shell_and_the_kernel_stations_are_on_it() {
 #[test]
 fn nine_of_the_ten_trace_instrument_hook_cells_carry_a_shell() {
     let e = entries();
-    let (_, _, _, tool) = texts();
+    let (_, _, _, tool, _) = texts();
     let cells: BTreeSet<u32> = TRACE_HOOKS.iter().map(|h| h.cell).collect();
     assert_eq!(cells.len(), 10, "one K cell, one rd cell, four arm pairs");
     let prone: Vec<u32> = cells.iter().copied().filter(|c| e.is_entry(*c)).collect();
@@ -392,4 +410,177 @@ fn only_dispatch_layer_counts_on_a_shell_cell_become_lower_bounds() {
         .iter()
         .filter(|r| r.layer == idiomshell::Layer::Bus)
         .all(|r| !r.is_lower_bound(&e)));
+}
+
+/// The table a wrapper is installed into is the module cache, so it outlives the
+/// Machine that installed it — and both instruments this crate quotes counts from
+/// boot exactly once per process, which is what keeps `k` at 1.
+#[test]
+fn the_compiled_table_is_shared_and_both_instruments_boot_once() {
+    let (_, _, machine, trace, hislot) = texts();
+    assert!(
+        machine.contains(idiomshell::COMPILED_TABLE_SHARE),
+        "the compiled table must still arrive through require"
+    );
+    assert!(
+        machine.contains(idiomshell::COMPILED_TABLE_SHARE_NOTE),
+        "machine.js must still say in its own words that the table is module-cache shared"
+    );
+    assert_eq!(INSTRUMENTS.len(), 2);
+    assert_eq!(boot_sites(&trace), 1, "domain_trace.js boots once");
+    assert_eq!(boot_sites(&hislot), 1, "p81_hislot_intervene.js boots once");
+    for instrument in INSTRUMENTS {
+        let found = boot_sites(if instrument.file == idiomshell::TRACE_TOOL_FILE {
+            &trace
+        } else {
+            &hislot
+        });
+        assert_eq!(found, instrument.boots, "{}", instrument.file);
+    }
+}
+
+/// The third axis is not declared anywhere: it is what the register's two axes
+/// already say. Nine cells can only lose a passage, nine can only gain one, eight
+/// are counted where neither reaches, three are still unlabelled.
+#[test]
+fn the_third_axis_splits_the_register_nine_nine_eight_three() {
+    let e = entries();
+    let mut counts = [0usize; 4];
+    for row in CITED_STATIONS {
+        counts[match skew(&e, row) {
+            idiomshell::Skew::ShellUndercount => 0,
+            idiomshell::Skew::StackOvercount => 1,
+            idiomshell::Skew::BusClean => 2,
+            idiomshell::Skew::LayerUnknown => 3,
+        }] += 1;
+    }
+    assert_eq!(
+        counts,
+        [9, 9, 8, 3],
+        "shell-under / stack-over / bus-clean / unknown: {counts:?}"
+    );
+}
+
+/// The two directions do not share a cell, and the over-counting set is exactly
+/// the stations this crate quotes zeros from plus `rd`'s own cell.
+#[test]
+fn only_the_plain_hooked_cells_can_be_counted_twice() {
+    let e = entries();
+    let over: BTreeSet<u32> = CITED_STATIONS
+        .iter()
+        .filter(|row| skew(&e, row) == idiomshell::Skew::StackOvercount)
+        .map(|row| row.ph)
+        .collect();
+    let expected: BTreeSet<u32> = [
+        0x0b149u32, 0x0b157, 0x0b16c, 0x0b19d, 0x0b1a5, 0x0b1ab, 0x0b1b9, 0x0b20f, 0x080c7,
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(over, expected, "the stack-exposed cells");
+    let under: BTreeSet<u32> = CITED_STATIONS
+        .iter()
+        .filter(|row| skew(&e, row) == idiomshell::Skew::ShellUndercount)
+        .map(|row| row.ph)
+        .collect();
+    let trace_cells: BTreeSet<u32> = TRACE_HOOKS.iter().map(|hook| hook.cell).collect();
+    assert_eq!(under.len(), 9, "nine hooked entry cells");
+    let extra: BTreeSet<u32> = trace_cells.difference(&under).copied().collect();
+    let expected_extra: BTreeSet<u32> = [0x080c7u32].into_iter().collect();
+    assert_eq!(
+        extra, expected_extra,
+        "nine of the ten trace hook cells are shell-covered; rd's $080C7 is the plain one"
+    );
+    assert!(
+        under.is_disjoint(&over),
+        "one cell cannot be both rebuilt and stale"
+    );
+}
+
+/// The measurement of the under-counting side, read from the pinned sweep: in
+/// twelve runs (six bands x two windows) nothing ever retired without the hook
+/// firing, one of those bands boots three times, and the band the trace goldens
+/// come from boots once.
+#[test]
+fn p122_saw_no_bypass_in_any_band_and_my_golden_band_boots_once() {
+    let path = idiomshell::default_p122_runs_path();
+    let text = idiomshell::read_text(&path).expect("p5b122_runs.json is a registered channel");
+    let rows = parse_passage_rows(&text).expect("the sweep must parse");
+    assert_eq!(
+        audit_passage(&rows),
+        Vec::new(),
+        "bypass readings: {rows:?}"
+    );
+    assert_eq!(rows.len(), idiomshell::P122_ROWS_EXPECT);
+    let l12 = rows
+        .iter()
+        .find(|row| row.tag == "w_play_l12")
+        .expect("the three-boot band must be in the sweep");
+    assert_eq!(l12.boots, 3, "play_l12 resets twice inside the band");
+    assert_eq!(l12.head, 428, "the clean whole-band passage count");
+    for tag in ["n_play1", "w_play1"] {
+        let row = rows.iter().find(|row| row.tag == tag).expect(tag);
+        assert_eq!(row.boots, 1, "{tag}: the golden band must boot once");
+    }
+}
+
+/// The measurement of the over-counting side, read from the pinned probe: on a
+/// plain cell the second boot counts every arrival twice and the third three
+/// times, while the retire side of the same cell stays exactly the true count.
+#[test]
+fn the_stale_wrapper_multiplies_the_dispatch_side_only() {
+    let path = idiomshell::default_p122_probe_path();
+    let text = idiomshell::read_text(&path).expect("p5b122_probe_readouts.json is a channel");
+    let splits = parse_boot_split(&text).expect("the probe must parse");
+    assert_eq!(audit_probe(&splits), Vec::new(), "stacking law: {splits:?}");
+    let expected: Vec<BootSplit> = vec![
+        BootSplit {
+            boot: 1,
+            head_retire: 266,
+            fine_dispatch: 266,
+            fine_retire: 266,
+        },
+        BootSplit {
+            boot: 2,
+            head_retire: 119,
+            fine_dispatch: 238,
+            fine_retire: 119,
+        },
+        BootSplit {
+            boot: 3,
+            head_retire: 43,
+            fine_dispatch: 129,
+            fine_retire: 43,
+        },
+    ];
+    assert_eq!(splits, expected, "per-boot split of the stale-wrapper cell");
+    assert_eq!(
+        splits.iter().map(|split| split.head_retire).sum::<u64>(),
+        428,
+        "the three boots sum to the clean whole-band count"
+    );
+}
+
+/// A sweep row that lost its classification block, or a probe key that lost its
+/// boot prefix, is a refusal — never a shorter list to average over.
+#[test]
+fn a_sweep_row_without_its_classify_block_is_refused() {
+    let good = r#"{"rows":[{"tag":"n_play1","band":"play1","boots":1,"L5":12,
+        "classify":{"both":12,"bypass":0,"hookonly":0,"true_orph":0}}]}"#;
+    assert_eq!(parse_passage_rows(good).map(|rows| rows.len()), Ok(1));
+    let lost_class = r#"{"rows":[{"tag":"n_play1","band":"play1","boots":1,"L5":12}]}"#;
+    assert!(parse_passage_rows(lost_class).is_err());
+    let lost_head = r#"{"rows":[{"tag":"n_play1","band":"play1","boots":1,
+        "classify":{"both":0,"bypass":0,"hookonly":0,"true_orph":0}}]}"#;
+    assert!(
+        parse_passage_rows(lost_head).is_err(),
+        "a row that carries no head count must be refused, not read as zero"
+    );
+    let good_probe = r#"{"p122e_l12_full":{"cnt":{"1|head_retire":7,
+        "1|fine_dispatch":7,"1|fine_retire":7}}}"#;
+    assert!(parse_boot_split(good_probe).is_ok());
+    assert!(
+        parse_boot_split(r#"{"p122e_l12_full":{"cnt":{"head_retire":7}}}"#).is_err(),
+        "a counter key without the boot prefix must be refused"
+    );
+    assert!(parse_boot_split(r#"{"other":{}}"#).is_err());
 }

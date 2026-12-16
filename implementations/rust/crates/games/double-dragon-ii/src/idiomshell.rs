@@ -41,6 +41,7 @@
 //! a prone station's count may be cited as a lower bound on executions until a
 //! producer supplies a non-hook witness for it.
 
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -770,6 +771,79 @@ pub enum Finding {
     /// The recovery of the original is gone, which is the half that decides
     /// *which* function a re-entry runs.
     OrigPremiseGone,
+    /// `enableCompiled` no longer pulls the compiled table through `require`, so
+    /// the premise of the second distortion below (one table shared by every
+    /// Machine in a process) has to be re-argued from the engine's bytes.
+    SharePremiseGone,
+    /// The engine's own note about that shared table, which sits at the idiom
+    /// install site and records what `M[entry]` looks like on a second boot.
+    ShareNoteGone,
+    /// An instrument's bytes boot a different number of times than its register
+    /// row states. A second boot in the same process is what turns one arrival
+    /// into `k` counts on a cell that no re-boot rebuilds.
+    BootSitesDrift {
+        /// Instrument file in question.
+        file: &'static str,
+        /// `new Machine(` sites actually found.
+        found: usize,
+        /// Sites the register states.
+        expected: usize,
+    },
+    /// A pinned p122 row put a passage count into a column that has been empty in
+    /// every band measured so far. That is the shell bypass being *seen*, which
+    /// turns "externally dispatched, magnitude unknown" into a number.
+    BypassRead {
+        /// Row tag (`n_play1`, `w_play_l12`, ...).
+        tag: String,
+        /// Column that is not zero.
+        column: &'static str,
+        /// Reading found.
+        found: usize,
+    },
+    /// The stacking law (`fine_dispatch` for boot `k` = `k` x that boot's retire
+    /// count) no longer holds in the pinned probe, so the over-count direction is
+    /// no longer the predictable `k`-fold the register describes.
+    StackingLaw {
+        /// Boot ordinal whose numbers disagree.
+        boot: u64,
+        /// `fine_dispatch` actually found for that boot.
+        dispatch: u64,
+        /// `head_retire x boot` expected.
+        expected: u64,
+    },
+    /// The stale-wrapper cell's retire-side count stopped equalling the rebuilt
+    /// cell's, so the multiply is no longer confined to the dispatch side - and
+    /// "install the hook once per process" stops being the cure.
+    RetireSplit {
+        /// Boot ordinal whose numbers disagree.
+        boot: u64,
+        /// `fine_retire` actually found.
+        found: u64,
+        /// `head_retire` expected.
+        expected: u64,
+    },
+    /// The pinned p122 sweep has a different number of rows than the twelve this
+    /// module read, so a band disappeared from the measurement being quoted.
+    PassageRows {
+        /// Rows actually found.
+        found: usize,
+        /// Rows the register read.
+        expected: usize,
+    },
+    /// No row of the pinned sweep booted more than once, so the bypass zero is no
+    /// longer a reading taken on a multi-reset band.
+    NoMultiBootBand {
+        /// Largest `boots` value found across the rows.
+        max: u64,
+    },
+    /// A pinned artifact this module reads cannot be parsed, which is a finding
+    /// rather than an empty row set.
+    ArtifactUnreadable {
+        /// File in question.
+        file: &'static str,
+        /// Why it could not be read.
+        why: String,
+    },
     /// A module the registry requires is not in [`IDIOM_MODULES`], so the entry
     /// set this module computed is smaller than the set of shells actually built.
     RegistryMissing {
@@ -826,6 +900,57 @@ impl fmt::Display for Finding {
             }
             Finding::OrigPremiseGone => {
                 write!(f, "original recovery `{MACHINE_ORIG}` absent from machine.js")
+            }
+            Finding::SharePremiseGone => write!(
+                f,
+                "compiled table is no longer taken through require (`{COMPILED_TABLE_SHARE}`                  absent from machine.js): the shared-table premise behind stack over-counting                  moved"
+            ),
+            Finding::ShareNoteGone => write!(
+                f,
+                "machine.js lost its own note about the shared table (`{COMPILED_TABLE_SHARE_NOTE}`)"
+            ),
+            Finding::BootSitesDrift {
+                file,
+                found,
+                expected,
+            } => write!(
+                f,
+                "{file} boots {found} time(s), register states {expected}: a second boot in one                  process counts every stale-wrapper cell k times"
+            ),
+            Finding::BypassRead {
+                tag,
+                column,
+                found,
+            } => write!(
+                f,
+                "p122 row {tag} reads {found} in `{column}`: the shell bypass now has a positive                  reading, so a compiled-hook count on that cell is short by that amount"
+            ),
+            Finding::StackingLaw {
+                boot,
+                dispatch,
+                expected,
+            } => write!(
+                f,
+                "p122 probe boot {boot}: fine_dispatch {dispatch} != head_retire x boot                  ({expected}): the over-count is no longer the k-fold the register describes"
+            ),
+            Finding::RetireSplit {
+                boot,
+                found,
+                expected,
+            } => write!(
+                f,
+                "p122 probe boot {boot}: fine_retire {found} != head_retire {expected}: the                  multiply is no longer confined to the dispatch side"
+            ),
+            Finding::PassageRows { found, expected } => write!(
+                f,
+                "p122 sweep has {found} rows, this module read the measurement of {expected}"
+            ),
+            Finding::NoMultiBootBand { max } => write!(
+                f,
+                "every p122 row boots at most {max} time(s): the bypass zero is no longer a                  multi-reset-band reading"
+            ),
+            Finding::ArtifactUnreadable { file, why } => {
+                write!(f, "cannot read pinned {file}: {why}")
             }
             Finding::RegistryMissing { module } => {
                 write!(f, "registry requires {module}, IDIOM_MODULES does not read it")
@@ -900,6 +1025,7 @@ pub fn audit(
     shell: &str,
     machine: &str,
     trace_tool: &str,
+    hislot_tool: &str,
 ) -> Vec<Finding> {
     let mut out = Vec::new();
     let found = shell_bypass_count(shell);
@@ -946,6 +1072,365 @@ pub fn audit(
             }
         } else {
             out.push(Finding::TraceHookUncited { cell: hook.cell });
+        }
+    }
+    if !machine.contains(COMPILED_TABLE_SHARE) {
+        out.push(Finding::SharePremiseGone);
+    }
+    if !machine.contains(COMPILED_TABLE_SHARE_NOTE) {
+        out.push(Finding::ShareNoteGone);
+    }
+    for instrument in INSTRUMENTS {
+        let text = if instrument.file == TRACE_TOOL_FILE {
+            trace_tool
+        } else if instrument.file == HISLOT_TOOL_FILE {
+            hislot_tool
+        } else {
+            out.push(Finding::ArtifactUnreadable {
+                file: instrument.file,
+                why: "the audit was not handed this instrument's bytes".to_string(),
+            });
+            continue;
+        };
+        let found = boot_sites(text);
+        if found != instrument.boots {
+            out.push(Finding::BootSitesDrift {
+                file: instrument.file,
+                found,
+                expected: instrument.boots,
+            });
+        }
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// The second distortion: a wrapper that outlives the boot that installed it
+// ---------------------------------------------------------------------------
+
+/// `enableCompiled` pulls the compiled-function table through `require`, so the
+/// table is Node's module cache: two Machines built in one process share it, and a
+/// wrapper installed during the first boot is still there for the second. This is
+/// the premise of the *over*-counting direction below, exactly as
+/// [`SHELL_BYPASS`] is the premise of the under-counting one.
+pub const COMPILED_TABLE_SHARE: &str =
+    "const M=typeof genPath===\"string\"?require(genPath):genPath;";
+/// The engine records the same fact in its own comment at the idiom install site,
+/// where it also says what `M[entry]` looks like on a second boot.
+pub const COMPILED_TABLE_SHARE_NOTE: &str = "M 是 module-cache 共享表";
+
+/// How many times a tool's bytes start a machine. One means "this process boots
+/// once", which is what keeps every count it takes on a non-entry cell single.
+#[must_use]
+pub fn boot_sites(text: &str) -> usize {
+    text.matches("new Machine(").count()
+}
+
+/// One instrument this crate quotes counts from, and the boot budget its bytes
+/// must keep. Two instruments, two opposite exposures: a hook on an entry cell
+/// can miss a re-entry ([`skew`] says [`Skew::ShellUndercount`]), a hook on a cell
+/// nothing rebuilds can count one arrival `k` times if the process boots `k`
+/// times. Installing once per process is what keeps the second one at `k = 1`.
+#[derive(Debug, Clone, Copy)]
+pub struct Instrument {
+    /// File name, for the finding text.
+    pub file: &'static str,
+    /// What this crate takes from it.
+    pub feeds: &'static str,
+    /// `new Machine(` sites its bytes must contain.
+    pub boots: usize,
+}
+
+/// The two instruments whose counts this crate quotes, both pinned.
+pub const INSTRUMENTS: &[Instrument] = &[
+    Instrument {
+        file: "domain_trace.js",
+        feeds: "trace_play1*.jsonl: the mev K/T keys and the rd key",
+        boots: 1,
+    },
+    Instrument {
+        file: "p81_hislot_intervene.js",
+        feeds: "p81_pin_witness.json: the high-slot zeros HIGHSLOT_PROBES reads",
+        boots: 1,
+    },
+];
+
+/// The instrument behind [`crate::hookzero`]'s high-slot zeros. Pinned there for
+/// its refusal to start on an uncompilable station; pinned here for its boot count.
+pub const HISLOT_TOOL_FILE: &str = "p81_hislot_intervene.js";
+/// Override knob, shared with [`crate::hookzero::default_tool_path`] on purpose:
+/// one knob moves the witness and the audit together, never one without the other.
+pub const DD2_HISLOT_TOOL_ENV: &str = "DD2_P81_TOOL";
+
+/// Path of `tools/p81_hislot_intervene.js`.
+pub fn default_hislot_tool_path() -> PathBuf {
+    overridden(
+        DD2_HISLOT_TOOL_ENV,
+        repo_root()
+            .join("implementations/js/games/doubledragon_js/workshop/tools")
+            .join(HISLOT_TOOL_FILE),
+    )
+}
+
+/// Which way a station's quoted count can be wrong. The two failure directions
+/// are disjoint: a cell is either rebuilt by every boot (an idiom entry cell) or
+/// it is not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Skew {
+    /// Entry cell hooked at dispatch level: a re-entry from inside the routine's
+    /// own span runs the original without passing the wrapper, so the count is a
+    /// lower bound.
+    ShellUndercount,
+    /// Non-entry cell hooked at dispatch level: no re-boot rebuilds it, so a
+    /// wrapper left on the table by an earlier boot keeps counting; a process
+    /// that boots `k` times reads each arrival `k` times.
+    StackOvercount,
+    /// Counted on the bus (or at frame end): neither distortion reaches it.
+    BusClean,
+    /// This crate never established which layer the number was taken on.
+    LayerUnknown,
+}
+
+/// The third axis, derived rather than declared: the register's own two axes
+/// (`entry_cell` x [`Layer`]) decide which way a count can move.
+#[must_use]
+pub fn skew(entries: &Entries, row: &CitedStation) -> Skew {
+    match row.layer {
+        Layer::Bus => Skew::BusClean,
+        Layer::Unverified => Skew::LayerUnknown,
+        Layer::CompiledHook if entries.is_entry(row.ph) => Skew::ShellUndercount,
+        Layer::CompiledHook => Skew::StackOvercount,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The pinned measurement of both directions (P5b122)
+// ---------------------------------------------------------------------------
+
+/// The sweep that classifies every passage of one entry cell into
+/// `both / bypass / hookonly / true_orph` across six bands and two windows.
+pub const P122_RUNS_FILE: &str = "p5b122_runs.json";
+/// Override knob for that sweep.
+pub const DD2_P122_RUNS_ENV: &str = "DD2_P122_RUNS";
+/// Path of `evidence/p5b122_runs.json`.
+pub fn default_p122_runs_path() -> PathBuf {
+    overridden(
+        DD2_P122_RUNS_ENV,
+        repo_root()
+            .join("implementations/js/games/doubledragon_js/workshop/evidence")
+            .join(P122_RUNS_FILE),
+    )
+}
+
+/// The probe that counts the same cell per boot, which is where the `k`-fold
+/// over-count is visible.
+pub const P122_PROBE_FILE: &str = "p5b122_probe_readouts.json";
+/// Override knob for that probe.
+pub const DD2_P122_PROBE_ENV: &str = "DD2_P122_PROBE";
+/// Path of `evidence/p5b122_probe_readouts.json`.
+pub fn default_p122_probe_path() -> PathBuf {
+    overridden(
+        DD2_P122_PROBE_ENV,
+        repo_root()
+            .join("implementations/js/games/doubledragon_js/workshop/evidence")
+            .join(P122_PROBE_FILE),
+    )
+}
+
+/// How many rows that sweep published when this module read it: six bands, two
+/// windows each.
+pub const P122_ROWS_EXPECT: usize = 12;
+
+/// One row of the sweep: how many times the instrument's hook fired at the entry
+/// cell (`head`) against how many times the edge side saw that passage retire,
+/// and the four-way split of those two views.
+#[derive(Debug, Clone)]
+pub struct PassageRow {
+    /// Row tag, e.g. `n_play1` / `w_play_l12`.
+    pub tag: String,
+    /// Band the row was run on.
+    pub band: String,
+    /// Resets inside the window, plus the initial boot.
+    pub boots: u64,
+    /// Passages the dispatch-level hook counted.
+    pub head: usize,
+    /// Counted by hook and seen retiring.
+    pub both: usize,
+    /// Retired without the hook firing: the shell bypass, seen.
+    pub bypass: usize,
+    /// Hook fired with no matching retirement.
+    pub hookonly: usize,
+    /// Retirement with no hook and no in-band explanation.
+    pub true_orph: usize,
+}
+
+fn number(body: &Value, key: &str, where_: &str) -> Result<u64, String> {
+    body.get(key)
+        .and_then(Value::as_u64)
+        .ok_or_else(|| format!("{where_}: no integer `{key}`"))
+}
+
+/// Parse `evidence/p5b122_runs.json`. A row missing its classification block is an
+/// error, not a skipped row: a short row list would silently drop a band.
+pub fn parse_passage_rows(text: &str) -> Result<Vec<PassageRow>, String> {
+    let root: Value = serde_json::from_str(text).map_err(|e| format!("p122 runs: {e}"))?;
+    let rows = root
+        .get("rows")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "p122 runs: no array at `rows`".to_string())?;
+    let mut out = Vec::with_capacity(rows.len());
+    for (i, row) in rows.iter().enumerate() {
+        let at = format!("p122 runs row {i}");
+        let text_of = |key: &str| -> Result<String, String> {
+            row.get(key)
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .ok_or_else(|| format!("{at}: no string `{key}`"))
+        };
+        let classify = row
+            .get("classify")
+            .and_then(Value::as_object)
+            .ok_or_else(|| format!("{at}: no `classify` block"))?;
+        let of = |key: &str| -> Result<usize, String> {
+            classify
+                .get(key)
+                .and_then(Value::as_u64)
+                .map(|v| v as usize)
+                .ok_or_else(|| format!("{at}: classify has no integer `{key}`"))
+        };
+        out.push(PassageRow {
+            tag: text_of("tag")?,
+            band: text_of("band")?,
+            boots: number(row, "boots", &at)?,
+            head: number(row, "L5", &at)? as usize,
+            both: of("both")?,
+            bypass: of("bypass")?,
+            hookonly: of("hookonly")?,
+            true_orph: of("true_orph")?,
+        });
+    }
+    Ok(out)
+}
+
+/// One boot's split of the same cell's counters, taken on a cell that no re-boot
+/// rebuilds. `head_*` is the entry cell of a routine that *is* rebuilt (its shell
+/// is re-installed, so the wrapper stays single); `fine_*` is a plain cell whose
+/// wrapper from the previous boot is still on the table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BootSplit {
+    /// Boot ordinal, 1-based.
+    pub boot: u64,
+    /// Retirements of the rebuilt cell in that boot.
+    pub head_retire: u64,
+    /// Dispatches counted on the stale-wrapper cell: expected `boot x head_retire`.
+    pub fine_dispatch: u64,
+    /// Retirements counted there: expected `head_retire`, i.e. the multiply only
+    /// ever hits the dispatch side.
+    pub fine_retire: u64,
+}
+
+/// The probe record the split is read from.
+pub const P122_PROBE_RECORD: &str = "p122e_l12_full";
+
+/// Parse the per-boot counters out of `evidence/p5b122_probe_readouts.json`.
+pub fn parse_boot_split(text: &str) -> Result<Vec<BootSplit>, String> {
+    let root: Value = serde_json::from_str(text).map_err(|e| format!("p122 probe: {e}"))?;
+    let record = root
+        .get(P122_PROBE_RECORD)
+        .and_then(Value::as_object)
+        .ok_or_else(|| format!("p122 probe: no object at `{P122_PROBE_RECORD}`"))?;
+    let cnt = record
+        .get("cnt")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "p122 probe: record has no `cnt`".to_string())?;
+    let mut seen: BTreeMap<u64, BootSplit> = BTreeMap::new();
+    for (key, value) in cnt {
+        let Some((raw_boot, counter)) = key.split_once('|') else {
+            return Err(format!(
+                "p122 probe: counter key {key:?} lacks the `boot|` prefix"
+            ));
+        };
+        let boot: u64 = raw_boot
+            .parse()
+            .map_err(|_| format!("p122 probe: counter key {key:?} has a non-numeric boot"))?;
+        let n = value
+            .as_u64()
+            .ok_or_else(|| format!("p122 probe: counter {key:?} is not an integer"))?;
+        let entry = seen.entry(boot).or_insert(BootSplit {
+            boot,
+            head_retire: 0,
+            fine_dispatch: 0,
+            fine_retire: 0,
+        });
+        match counter {
+            "head_retire" => entry.head_retire = n,
+            "fine_dispatch" => entry.fine_dispatch = n,
+            "fine_retire" => entry.fine_retire = n,
+            _ => {}
+        }
+    }
+    if seen.is_empty() {
+        return Err(format!(
+            "p122 probe: `{P122_PROBE_RECORD}` carries no `N|counter` keys"
+        ));
+    }
+    Ok(seen.into_values().collect())
+}
+
+/// What the sweep says about the *under*-counting direction: in every band
+/// measured so far nothing retired without the hook firing.
+pub fn audit_passage(rows: &[PassageRow]) -> Vec<Finding> {
+    let mut out = Vec::new();
+    if rows.len() != P122_ROWS_EXPECT {
+        out.push(Finding::PassageRows {
+            found: rows.len(),
+            expected: P122_ROWS_EXPECT,
+        });
+    }
+    let mut multi = 0u64;
+    for row in rows {
+        for (column, found) in [
+            ("bypass", row.bypass),
+            ("hookonly", row.hookonly),
+            ("true_orph", row.true_orph),
+        ] {
+            if found != 0 {
+                out.push(Finding::BypassRead {
+                    tag: row.tag.clone(),
+                    column,
+                    found,
+                });
+            }
+        }
+        if row.boots > multi {
+            multi = row.boots;
+        }
+    }
+    if multi < 2 {
+        out.push(Finding::NoMultiBootBand { max: multi });
+    }
+    out
+}
+
+/// What the probe says about the *over*-counting direction: `k`-fold on the
+/// dispatch side of a stale-wrapper cell, and never on the retire side.
+pub fn audit_probe(splits: &[BootSplit]) -> Vec<Finding> {
+    let mut out = Vec::new();
+    for split in splits {
+        let expected = split.head_retire * split.boot;
+        if split.fine_dispatch != expected {
+            out.push(Finding::StackingLaw {
+                boot: split.boot,
+                dispatch: split.fine_dispatch,
+                expected,
+            });
+        }
+        if split.fine_retire != split.head_retire {
+            out.push(Finding::RetireSplit {
+                boot: split.boot,
+                found: split.fine_retire,
+                expected: split.head_retire,
+            });
         }
     }
     out
