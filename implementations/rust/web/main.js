@@ -1,4 +1,5 @@
 import init, { SabotageWasm } from "./pkg/sabotage_wasm.js";
+import { DOMAIN, pickEngine, ROM, SEMANTIC } from "./engine.js";
 
 const CPU_HZ = 1023000;
 const MAX_FRAME_MS = 100;
@@ -24,6 +25,10 @@ const fileEl = document.getElementById("rom");
 let wasm = null;
 let game = null;
 let romBytes = null;
+/* ★【P204b】Which of the three cores the current `game` is, plus the honesty note
+ * the chooser says this core owes the user (see engine.js). */
+let engineKind = SEMANTIC;
+let engineNotice = null;
 let paddle = 0.5;
 let fire = false;
 let pointerFire = false;
@@ -145,7 +150,18 @@ function render() {
 
 function newGame() {
   if (game) game.free();
-  game = romBytes ? new SabotageWasm(romBytes) : SabotageWasm.semantic();
+  const pick = pickEngine({
+    search: location.search,
+    // Capability probe, not a version check: a pkg built before 【P204a】 exports no
+    // `domain` at all, and calling it would take the page down.
+    hasDomain: typeof SabotageWasm.domain === "function",
+    hasRom: !!romBytes,
+  });
+  engineKind = pick.engine;
+  engineNotice = pick.notice;
+  if (engineKind === ROM) game = new SabotageWasm(romBytes);
+  else if (engineKind === DOMAIN) game = SabotageWasm.domain();
+  else game = SabotageWasm.semantic();
   game.set_capture_spkr(true);
   const pc = game.boot_to_title(loadHighScore());
   resetAudioClock();
@@ -155,9 +171,13 @@ function newGame() {
   startRequested = false;
   clockCycles = game.cycles();
   lastTs = 0;
-  statusEl.textContent = waiting
-    ? (romBytes ? "ROM core · press any key to start" : "zero-ROM semantic core · press any key to start")
-    : "D/F or arrows: aim · Space: fire · R: reset";
+  const coreName =
+    engineKind === ROM
+      ? "ROM core"
+      : engineKind === DOMAIN
+        ? "domain core (no emulator) · press any key to start"
+        : "zero-ROM semantic core · press any key to start";
+  statusEl.textContent = coreName + (engineNotice ? ` — ${engineNotice}` : "");
   render();
 }
 
@@ -288,6 +308,7 @@ canvas.addEventListener("pointerleave", () => {
 if (location.search.includes("debug")) {
   window.__sabotage = {
     stats: () => ({
+      engine: engineKind,
       waiting,
       pc: game ? game.pc() : 0,
       cycles: game ? game.cycles() : 0,

@@ -43,7 +43,11 @@ jobs:
           SITE="$GITHUB_WORKSPACE/_site"
           cargo build --release --target wasm32-unknown-unknown -p sabotage-wasm
           mkdir -p "$SITE/rust/web"
-          cp web/index.html web/main.js "$SITE/rust/web/"
+          # web/ 顶层整批拷（index.html + 全部 *.js）：新增一个前端文件不需要回来改这一行。
+          # 2026-12-16：新增 web/engine.js（核心选择器，main.js import 它）——按旧写法
+          # 逐个列名的 cp 清单会把它漏在站点外，而下面的引用守卫只看四个游戏页面的
+          # src/href，看不到 rust/web 里的 import ⇒ 漏拷会是一次线上静默 404。
+          cp web/index.html web/*.js "$SITE/rust/web/"
           wasm-bindgen target/wasm32-unknown-unknown/release/sabotage_wasm.wasm \
             --target web --out-dir "$SITE/rust/web/pkg"
           test -f "$SITE/rust/web/pkg/sabotage_wasm.js"
@@ -101,6 +105,13 @@ jobs:
           done
           # 防再犯：wasm demo 必须在产物里（曾因路径穿越写到仓库外而静默 404）
           test -f _site/rust/web/pkg/sabotage_wasm_bg.wasm || { echo "MISSING _site/rust/web/pkg"; exit 1; }
+          test -f _site/rust/web/index.html || { echo "MISSING _site/rust/web/index.html"; exit 1; }
+          # 守卫同样走通配：源目录里每个 web/ 模块都必须出现在站点里。
+          # 按文件名列守卫会在下一次加前端文件时假装通过（或逼人回来改这个文件）。
+          for f in implementations/rust/web/*.js; do
+            b=$(basename "$f")
+            test -f "_site/rust/web/$b" || { echo "MISSING _site/rust/web/$b"; exit 1; }
+          done
           touch _site/.nojekyll
           du -sh _site
 

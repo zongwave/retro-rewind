@@ -4,6 +4,15 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P199e（已推 `ca0379b`）：**★绘制那一遍改成按字节跑——击杀的整条尾巴（爆片 RNG／声音对／记分那 42 笔页面写）落回它在 `$6A90` 字节循环内的位置，并补上例程级放置证人；【P199c】如实登记的 B 站（`bomb_shot_tail`）无板子证人就此合上（`sabotage-domain` 469 同数／`sabotage-semantic` 571→572，196.3 s）**
+
+- 证了什么：**`$6A90` 是按字节跑的，而域此前不是**。机器里 `$6AA5 sta ($7D),Y` 落一笔页存储，`$6AA7 cmp`／`$6AAA beq` 只问**这一笔**，`$6AAC jsr $6AC9` 就地扫描——于是一次击杀的整条尾巴（`$6B1D` 的爆片 RNG、声音对、`jmp $5BB8` 之后记分那 **42** 笔页面写）全部落在同一个字节循环之内、`$6AAF iny` 之前。域此前用 `Screen::bomb_pass_contacts` 先把八字节精灵整个合完再回头扫描，于是把 burst 放在 **8** 笔页面写之后；把同一条 `$69D6` 帧在关掉融合层的机器上跑一遍，store census 说击杀之前只取过 **1** 笔。
+- ★改动＝新原语 `Screen::bomb_pass_byte(row, col, row_off, side, byte)`：一笔的合并＋这一笔的接触答案，`bomb_pass_contacts` 退化成它的包装（擦除那一遍不动——它在 `$6AD6` 就返回，抬不了闩也扫不了人，机器同样把八笔连着写完）。★副带的语义：**尾巴重画过的页面，正是这张精灵后一个字节合并进去时看到的那一页**——`lit_before`/`owner_before` 逐笔读，不再读整张精灵开始前的旧页。
+- ★新证人 `domain_bomb_scan_tests::a_killed_bombs_burst_is_dated_before_the_score_it_precedes`：两侧跑同一个 boot 案例——域侧 `DomainSide::arm_page_log`（★arm 与开窗是同一扇门：只调 `arm_page_change_log` 而 `frame_started=false` 时 `note_byte_stored` 直接返回，每一笔 `stores_before` 都会是 0，正是【P162b】那条"全部钉在位置 0"的假读数）；机器侧新夹具 `Ridden::census_routine` 自己设 pc/sp/`$01fe` stub、`begin_frame`、步进到 return stub 并断言没崩。逐笔比 `$5169`/`$5171`/`$5BC1` 三站的 writer＋存入字节＋它落在第几笔页面写之后，再**逐笔比整条页面 store stream（50 笔全等）**；另钉两件事：记分 XOR 是这条链的**最后一笔**，且它与 burst 共享同一个 `page_before`＝它 Ahead of 自己的 42 笔数字写（【P195a】那条读法，第一次出现在真实击杀尾上）。
+- 牙两颗（跑完即回滚）：① 删 `bomb_shot_tail` 的 `page.note_rng_steps` ⇒ 红在「机器存了 29 笔、会话只放了 1 笔」；② 把尾巴整体挪出字节循环（终态一字不变，只错序）⇒ 红在 **8 vs 1**。★两颗都只咬得住"落账/顺序"，咬不住页字节——页字节那一侧这条帧本来就全等，这正是【P196a】那条 gross store stream 轴存在的理由。
+- 没证什么：★**这条链的证人仍是例程级，不是骑法级**——开火骑法 5,128 帧从没把一枚炸弹打下来，而 `the_draw_pass_kill_store_runs_in_no_frame_of_a_whole_life` 记的是 `$6B06`（绘制遍内退役记录那一笔）在一条命 5,283 帧里跑 **0** 次（四条被搜的命合计 32,040 个边界也是 0）⇒ 长跑今天根本不出现这种帧，本批的可见性全部来自夹具；★**E1 破片削降落伞 `$5527` 仍无证人**（【P199c】登记的两处里的另一处，仍挂着）；★页面差分**残差一分未减** ⇒ 完成度不上调（仍 **≈70%**）；新增证人 1、新增行为 1（按字节交织本身是行为修正，只在"同帧既有击杀、这张精灵又还有后续字节"时可观测）。
+- 闸门：`sabotage-domain --lib` **469 同数**（4.8 s）／`sabotage-semantic --lib` **572 passed / 37 ignored**（196.28 s，571→572＝本批那条证人；★旧证人零转红，含五种子无机器长跑与【P196a】那两条 store-stream 对账）／`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 净／`cargo fmt --check` 净／clippy 两 crate 内仍只剩既有 `domain_standalone_replay_tests.rs:426`；入库基底 `15ec871`（DD2 线那一笔），推完 5 个改动路径逐文件比 blob 全 SAME。
+
 ## P197a（已推 `9b7b83b`）：**★帧轴收下三个不持页的 RNG 写点——画手自己记账、持页者定日期；顺带把"总线存储数"与"随机数抽取数"两种通货分开（`sabotage-domain` 462→466／`sabotage-semantic` 569→570）**
 
 - 证了什么：【P195a】把 8 个写点里最重的那一对（`$5324`/`$532C`＝弹壳步）放上帧内位置轴之后，剩下四个"页不在调用者手里"的写点只被计数。本批放进其中三个：`update_para_drop` 返回 `RngSteps`（`$44D8` 每一次轮转一笔、`$4552` 每一个走到的门一笔），`update_flier_create` 返回同一个类型（`$61A9` 低字节必记、`$61AE` 只在进位时记）。★**例程不接页**：它 draw 的是 `$42E4/$42E5`，页内位置不是它能答的事，所以它只交出"我在此刻把词改成了这个值"，日期由持页的调用方（`clock.rs` 的 `note_rng_stores`，照【P196a】`note_sound_burst` 的姿势）落进 `Screen::rng_arrivals()`。

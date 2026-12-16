@@ -1,0 +1,278 @@
+#!/usr/bin/env node
+/* ★【P204b】Headless witness for the browser host. It boots the **real** `web/main.js`
+ * in Node against a **real** wasm build of `sabotage-wasm`, with just enough DOM for
+ * the page to run, and asks the questions a user would notice: which core did I
+ * actually get, does the canvas light up, does the title → start → frame protocol work
+ * on the emulator-free core, and does a stale `pkg/` fall back instead of showing a
+ * black canvas.
+ *
+ *   cd implementations/rust
+ *   cargo build --release --target wasm32-unknown-unknown -p sabotage-wasm
+ *   wasm-bindgen target/wasm32-unknown-unknown/release/sabotage_wasm.wasm \
+ *     --target web --out-dir /tmp/sabweb/pkg
+ *   node implementations/rust/web/_tests/host_engine_test.mjs /tmp/sabweb/pkg
+ *
+ * ★The pkg is the **`--target web`** build — the same shape GitHub Pages ships — so the
+ * witness is not testing a Node-only flavour of the module. Only one thing is shimmed:
+ * `main.js` calls `init()` with no arguments, which in a browser means "fetch the .wasm
+ * next to me"; Node has no fetchable URL for that, so the staged `pkg/sabotage_wasm.js`
+ * is three lines that hand the same init the bytes of the same file (via the build's own
+ * `initSync`). Everything else runs as shipped.
+ *
+ * Why this can stand in for a browser: the host touches the DOM through exactly four
+ * `getElementById` calls, one `createElement`, one `getContext`, plus `rAF`,
+ * `localStorage`, `location` and two window listeners — all stubbed here, and the host
+ * is staged **unmodified** (the import lines below pin that the staged host reads the
+ * two files this harness thinks it copies, so staging cannot silently fork it).
+ *
+ * What this deliberately does NOT claim: audio, pointer input and compositing are not
+ * exercised (no AudioContext exists, so `initAudio` returns early — the same path a
+ * browser with audio blocked takes), and pixel equality between cores is not this
+ * witness's job — that is the Rust witness
+ * `crates/frontends/sabotage-wasm/tests/domain.rs`.
+ */
+import assert from "node:assert/strict";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const WEB = resolve(HERE, "..");
+const BUILD = resolve(process.argv[2] || "/tmp/sabweb/pkg");
+const REAL_JS = "sabotage_wasm_real.js";
+const REAL_WASM = "sabotage_wasm_real_bg.wasm";
+for (const f of ["sabotage_wasm.js", "sabotage_wasm_bg.wasm"]) {
+  if (!existsSync(join(BUILD, f))) {
+    console.error(`no --target web build at ${BUILD} — see the two build commands in this header`);
+    process.exit(2);
+  }
+}
+
+/* ------------------------------------------------------------------- staging */
+
+const stage = join(BUILD, "..", "stage");
+mkdirSync(join(stage, "pkg"), { recursive: true });
+for (const file of ["main.js", "engine.js"]) {
+  copyFileSync(join(WEB, file), join(stage, file));
+}
+copyFileSync(join(BUILD, "sabotage_wasm.js"), join(stage, "pkg", REAL_JS));
+copyFileSync(join(BUILD, "sabotage_wasm_bg.wasm"), join(stage, "pkg", REAL_WASM));
+writeFileSync(
+  join(stage, "pkg", "sabotage_wasm.js"),
+  `/* harness shim, not shipped: hand the web build's own initSync the bytes of the\n` +
+    `   * same .wasm, because main.js's bare init() would otherwise fetch a URL Node has. */\n` +
+    `import { readFileSync } from "node:fs";\n` +
+    `import { fileURLToPath } from "node:url";\n` +
+    `import { initSync, SabotageWasm, version } from "./${REAL_JS}";\n` +
+    `export { SabotageWasm, version };\n` +
+    `export default function init() {\n` +
+    `  return initSync({ module: readFileSync(fileURLToPath(new URL("./${REAL_WASM}", import.meta.url))) });\n` +
+    `}\n`,
+);
+
+const hostSource = readFileSync(join(WEB, "main.js"), "utf8");
+assert.ok(
+  hostSource.includes('from "./pkg/sabotage_wasm.js"'),
+  "main.js must import the core from ./pkg — this harness stages nothing else",
+);
+assert.ok(
+  hostSource.includes('from "./engine.js"'),
+  "main.js must get its core choice from engine.js",
+);
+
+const pkg = await import(pathToFileURL(join(stage, "pkg", "sabotage_wasm.js")).href);
+assert.equal(typeof pkg.SabotageWasm, "function", "this build does not export SabotageWasm");
+assert.equal(
+  typeof pkg.SabotageWasm.domain,
+  "function",
+  `the build at ${BUILD} predates 【P204a】 (no domain core) — rebuild it; there is nothing to witness`,
+);
+
+/* ------------------------------------------------------------------ DOM stubs */
+
+function makeDom(search) {
+  const map = new Map();
+  const storage = {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+  };
+  const painted = { data: null, count: 0, hash: 0 };
+  const ctx = {
+    imageSmoothingEnabled: false,
+    putImageData(img) {
+      painted.data = img.data;
+      painted.count += 1;
+      let h = 2166136261;
+      for (let i = 0; i < img.data.length; i += 997) {
+        h = (h ^ img.data[i]) * 16777619;
+      }
+      painted.hash = h >>> 0;
+    },
+    drawImage() {},
+  };
+  const canvas = {
+    width: 0,
+    height: 0,
+    style: {},
+    getContext: () => ctx,
+    addEventListener() {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 280, height: 192 }),
+    setPointerCapture() {},
+  };
+  const els = {
+    screen: canvas,
+    status: { textContent: "" },
+    hud: { textContent: "" },
+    rom: { files: null, addEventListener() {} },
+  };
+  const win = {
+    listeners: {},
+    addEventListener(type, fn) {
+      (win.listeners[type] ||= []).push(fn);
+    },
+    fire(type, event) {
+      for (const fn of win.listeners[type] || []) fn(event);
+    },
+  };
+  const dom = { search, frames: [], clock: 0, els, painted, storage, win };
+  globalThis.document = { getElementById: (id) => els[id] || null, createElement: () => canvas };
+  globalThis.window = win;
+  globalThis.location = { search };
+  globalThis.localStorage = storage;
+  globalThis.requestAnimationFrame = (fn) => dom.frames.push(fn);
+  globalThis.ImageData = class {
+    constructor(data, width, height) {
+      this.data = data;
+      this.width = width;
+      this.height = height;
+    }
+  };
+  return dom;
+}
+
+/** Advance wall time in 16.7 ms ticks, running whatever rAF callbacks are queued. Only
+ * the current scenario's queue is ever pumped, so earlier boots stay asleep. */
+function pump(dom, ticks, ms = 16.7) {
+  for (let i = 0; i < ticks; i++) {
+    const due = dom.frames.splice(0, dom.frames.length);
+    dom.clock += ms;
+    for (const fn of due) fn(dom.clock);
+  }
+}
+
+const press = (dom, key) => dom.win.fire("keydown", { key, preventDefault() {} });
+const release = (dom, key) => dom.win.fire("keyup", { key, preventDefault() {} });
+
+function litPixels(painted) {
+  const d = painted.data;
+  if (!d) return 0;
+  let lit = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i] | d[i + 1] | d[i + 2]) lit += 1;
+  return lit;
+}
+
+let boots = 0;
+async function boot(search) {
+  const dom = makeDom(search);
+  // A fresh specifier per boot: the host keeps its state in module scope and Node
+  // caches modules by specifier.
+  await import(`${pathToFileURL(join(stage, "main.js")).href}?boot=${(boots += 1)}`);
+  for (let i = 0; i < 400 && !dom.win.__sabotage; i += 1) {
+    await new Promise((r) => setImmediate(r));
+  }
+  assert.ok(dom.win.__sabotage, `the host never finished booting with ${search}`);
+  pump(dom, 1);
+  return dom;
+}
+
+/* ---------------------------------------------------------------------- arms */
+
+/** The default page: no `?engine=` word. The notice slot must stay empty — a core the
+ * user did not ask about owes them no explanation. */
+async function armDefault() {
+  const dom = await boot("?debug");
+  const s = () => dom.win.__sabotage.stats();
+  assert.equal(s().engine, "semantic", "the shipped default is the zero-ROM semantic core");
+  assert.equal(s().waiting, true, "the title waits for a key on every core");
+  assert.ok(dom.els.status.textContent.includes("zero-ROM semantic core"), dom.els.status.textContent);
+  assert.ok(!dom.els.status.textContent.includes("—"), `unexpected notice: ${dom.els.status.textContent}`);
+  assert.ok(litPixels(dom.painted) > 0, "the title page must light up pixels through the host");
+  press(dom, "y");
+  release(dom, "y");
+  pump(dom, 90);
+  assert.equal(s().waiting, false, "the semantic core must leave the key loop");
+  assert.ok(s().cycles > 0, "a machine core counts real cycles");
+  console.log("  arm default        : semantic · title lit · started");
+}
+
+/** ★The new arm: `?engine=domain` really rides the emulator-free core through the
+ * browser API, and the status line says what that core cannot answer. */
+async function armDomain() {
+  const dom = await boot("?debug&engine=domain");
+  const s = () => dom.win.__sabotage.stats();
+  const status = dom.els.status.textContent;
+  assert.equal(s().engine, "domain", "?engine=domain must pick the domain core");
+  assert.ok(status.includes("no 6502") && status.includes("nominal") && status.includes("speaker"), status);
+  const titleLit = litPixels(dom.painted);
+  const titleHash = dom.painted.hash;
+  assert.ok(titleLit > 0, "★the title text page must reach the canvas on the domain core too");
+  assert.equal(s().spkr, 0, "the domain speaker is structurally empty");
+
+  press(dom, "y");
+  release(dom, "y");
+  pump(dom, 900);
+  assert.equal(s().waiting, false, "★the host's start keystroke must open a life on the domain core");
+  const cycles = s().cycles;
+  assert.ok(cycles > 0);
+  assert.equal(cycles % 47700, 0, "a domain clock advances in whole nominal frames");
+  const hiResLit = litPixels(dom.painted);
+  assert.ok(hiResLit > 0, "★the domain's own HIRES page must reach the canvas");
+  assert.notEqual(dom.painted.hash, titleHash, "playing must not still be showing the title picture");
+  assert.equal(s().spkr, 0, "still silent: the host must not stall on an empty stream");
+  assert.match(dom.els.hud.textContent, /score \d+ · high \d+/, dom.els.hud.textContent);
+
+  press(dom, "r");
+  pump(dom, 2);
+  assert.equal(s().engine, "domain", "R rebuilds on the same core; it does not switch cores");
+  assert.equal(s().waiting, true, "R goes back to the title");
+  assert.ok(litPixels(dom.painted) > 0, "the rebuilt title must draw again");
+  console.log(
+    `  arm domain         : domain · title lit ${titleLit} · rode ${cycles / 47700} frames · hires lit ${hiResLit}`,
+  );
+}
+
+/** A `pkg/` built before 【P204a】 exports no `domain` constructor. Without the
+ * capability probe `newGame()` throws and the page is a black canvas; with it the page
+ * boots the semantic core and says what is missing. Tooth: replace the probe in
+ * `main.js` with an unconditional `SabotageWasm.domain()` and this arm throws. */
+async function armStalePkg() {
+  const real = pkg.SabotageWasm.domain;
+  delete pkg.SabotageWasm.domain;
+  try {
+    const dom = await boot("?debug&engine=domain");
+    const s = () => dom.win.__sabotage.stats();
+    assert.equal(s().engine, "semantic", "★a stale pkg must fall back, not crash");
+    assert.ok(dom.els.status.textContent.includes("SabotageWasm.domain"), dom.els.status.textContent);
+    assert.ok(litPixels(dom.painted) > 0, "the fallback must still draw a title");
+    press(dom, "y");
+    release(dom, "y");
+    pump(dom, 90);
+    assert.equal(s().waiting, false, "the fallback must still be playable");
+    console.log("  arm stale pkg      : fell back to semantic, notice shown, still playable");
+  } finally {
+    pkg.SabotageWasm.domain = real;
+  }
+}
+
+/** A typo must not silently become a different core. */
+async function armTypo() {
+  const dom = await boot("?debug&engine=domian");
+  assert.equal(dom.win.__sabotage.stats().engine, "semantic");
+  assert.ok(dom.els.status.textContent.includes("unknown ?engine="), dom.els.status.textContent);
+  console.log("  arm typo           : semantic + visible notice");
+}
+
+for (const arm of [armDefault, armDomain, armStalePkg, armTypo]) {
+  await arm();
+}
+console.log("web host core choice: PASS");

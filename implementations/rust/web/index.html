@@ -35,6 +35,14 @@
     <span><kbd>D</kbd>/<kbd>←</kbd> aim left · <kbd>F</kbd>/<kbd>→</kbd> aim right ·
     <kbd>Space</kbd> fire · mouse/touch aim &amp; fire · <kbd>R</kbd> reset · <kbd>M</kbd> mute</span>
   </div>
+  <!-- ★【P204b】?engine=domain 把画面交给 sabotage_domain::Game 自己（无 6502／无总线／无周期数）。
+       这一行必须同时说明它答不了什么，否则界面在替一个后端宣称它没有的读数。 -->
+  <div class="row">
+    <span>核心：<a href="./?engine=semantic">零 ROM 语义核心</a>（默认，跑 6502 语义流）·
+    <a href="./?engine=domain">?engine=domain</a> = 域核心，<b>连模拟器都没有</b>：
+    帧由 <code>sabotage_domain::Game</code> 自己决定，代价是没有周期数（配速是名义值）、没有喇叭。
+    载入自备镜像时一律回到归档核心。</span>
+  </div>
 </main>
 <script type="module" src="./main.js"></script>
 </body>
