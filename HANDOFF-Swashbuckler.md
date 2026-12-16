@@ -994,3 +994,15 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **遗留（维持 §16r/16s）**：低位生物贴脸钳位 golden 帧 e2e 执行——捕获设施+就绪配方已在 p29_facehug_1216/README.md，需**用户明确启动指令后另开会话**再做；未建模 ZP 字段维持 §15u 记录。
 - **写域**：仅 ./HANDOFF-Swashbuckler.md（本段）；引擎/证据/README 零改动。
 - **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
+
+## 16u. 贴脸 e2e 就绪配方预飞：p29 归档 SHA256SUMS 10/10 + 候选 golden 帧像素增量复核全一致（2026-12-16 本会话）✅
+- **接入**：§16t 后续。被门控项（低位生物贴脸钳位 golden e2e）执行前的**归档就绪预飞**——纯只读核验，未跑任何新抓帧/未动 apple2-golden 运行物。
+- **SHA256SUMS 对拍（sha256sum -c exit 0）**：p29_facehug_1216/ 全 10 件逐一命中——forge_leftlow_{facehug,diag5,pcprobe}.ts×3 + trace_p28_forge.json + golden/{f0009,f0010,f0011}{p1,p2}.bin×6；其中 f0010.p1/p2==f0009.p1/p2==e6f65360…（idle golden），f0011.p1=ec924ef1…，全部与 SHA256SUMS.txt 记录一致。
+- **候选帧像素增量独立复核（只读对拍 golden/f0010.p1 ↔ f0011.p1，8192B/份）**：added(0→非0)=**34**、erased=**0**、rewritten=**11**；diff 列={14,15,16,17,18,19}（c14-19）、y/8 组={14,15}、**全部落 y112-123**；base 非零 4023 / fh 非零 4057（+34）⇒ 与 p29 README 定性（+34px 全在玩家列 c14-19×y112-123）**逐字一致**，低位生物 blit 候选帧物证字节级可采信。
+- **配方引用在位**：comparator 模板 p28_pose_direct_1215/p28_cmp_right3.js 本会话（§16s）已复跑 [FIXED] 0/8192；f10 state 元组在 p29 README「JS 对拍重放状态元组」节；$09DA→$08DA 笔误已结算（§16r）。
+- **结论**：未来授权会话可**免重验、直接按配方开跑**（写 comparator → 目标 0/8192 → 反证档三互证 → 回归门）；就绪配方完整性已闭环。
+- **回归门**：零引擎改动、全部只读无写盘；本段仅追加 HANDOFF。
+- **/tmp**：无留存 scratch。
+- **遗留（维持 §16r/16s）**：低位生物贴脸钳位 golden 帧 e2e 执行——配方已就绪且本次预飞全绿，仍须**用户明确启动指令后另开会话**执行；未建模 ZP 字段维持 §15u 记录。
+- **写域**：仅 ./HANDOFF-Swashbuckler.md（本段）；引擎/证据/README 零改动。
+- **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
