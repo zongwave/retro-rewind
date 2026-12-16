@@ -2,9 +2,11 @@
 //! and its live sibling `dd2-gate-live/v1`.
 //!
 //! No `R-*` name appears in this file, and none should be added. The gate
-//! compares sixteen-bit zero-page pairs; who writes them, whose distance they
-//! are, and when the routine runs are all unevidenced (P5b34's three-way
-//! question, still open), and the P5b34 ruling is explicit that "准不准比" is
+//! compares sixteen-bit zero-page pairs. Of P5b34's three-way question only the
+//! first half has an answer, and only at comparison time: P5b36 showed the last
+//! writer of every operand cell is `record8`, which licenses one name and no
+//! more (see the module doc). Whose distance it is and when `$B210` runs stay
+//! unevidenced, and the P5b34 ruling is explicit that "准不准比" is
 //! machine-level filter semantics. What is claimed here is only that
 //! [`double_dragon_ii::gate`] reproduces the machine's verdict — the `$05`
 //! bitmap, the return carry, the negate-branch count and the write-back
@@ -272,4 +274,63 @@ fn live_calls_replay_to_what_their_callers_saw() {
     assert!(live.tapes.iter().all(|t| t.ab_events > 0));
     let neg: usize = live.records.iter().map(|r| r.negate_events * r.calls).sum();
     assert!(neg > 0);
+}
+
+/// One zero-page byte, two tables. `$1D` is `record::CELLS[0]` (the first record
+/// destination cell) *and* the low byte of leg `s1l0`'s B operand
+/// (`gate::LEGS[2].b`). This leg pins the address relation between the two
+/// tables this crate publishes, so neither module's vocabulary can quietly
+/// promote its own role into the byte's identity — the P5c58 correction withdrew
+/// the phrase that did exactly that for `$1D:$1E`, which the gate reads as a
+/// 16-bit *operand pair* while the writer side counts the same byte as a
+/// *record cell*.
+///
+/// Scope: an address relation between two constant tables in this crate. It
+/// proves nothing about who writes the byte, whose distance it holds, or when
+/// `$B210` runs, and it is not a gameplay rule.
+#[test]
+fn the_gate_operand_bytes_and_the_record_cells_are_two_tables_over_one_byte() {
+    use double_dragon_ii::record::CELLS;
+    use std::collections::BTreeSet;
+
+    // The byte the withdrawn wording was about.
+    assert_eq!(LEGS[2].id, "s1l0");
+    assert_eq!(CELLS[0], 0x1d);
+    assert_eq!(LEGS[2].b, CELLS[0], "one byte, named twice");
+
+    let cells: BTreeSet<u8> = CELLS.iter().copied().collect();
+    // An operand is sixteen bits, so both bytes of the pair are in scope.
+    let pair = |lo: u8| [lo, lo.wrapping_add(1)];
+    let b_side: BTreeSet<u8> = LEGS.iter().flat_map(|l| pair(l.b)).collect();
+    let a_side: BTreeSet<u8> = LEGS.iter().flat_map(|l| pair(l.a)).collect();
+
+    assert_eq!(
+        b_side,
+        BTreeSet::from([0x08, 0x09, 0x0b, 0x0c, 0x1d, 0x1e, 0x20, 0x21]),
+        "four distinct B operands, eight bytes"
+    );
+    assert_eq!(
+        a_side,
+        BTreeSet::from([0x0e, 0x0f, 0x11, 0x12, 0x23, 0x24, 0x26, 0x27]),
+        "four distinct A operands, eight bytes"
+    );
+    assert!(
+        b_side.is_subset(&cells),
+        "every B-side operand byte is also a record destination cell"
+    );
+    assert!(
+        a_side.is_disjoint(&cells),
+        "no A-side operand byte is one, on this table"
+    );
+
+    // Thresholds straddle the split, which is why "the gate reads records" would
+    // over-claim: four of the nine threshold cells are record cells, five are not.
+    let thr: BTreeSet<u8> = LEGS.iter().flat_map(|l| [l.thr_pos, l.thr_neg]).collect();
+    assert_eq!(thr.len(), 9, "six legs, nine distinct threshold cells");
+    let shared: BTreeSet<u8> = thr.iter().copied().filter(|c| cells.contains(c)).collect();
+    assert_eq!(shared, BTreeSet::from([0x0a, 0x0d, 0x1f, 0x22]));
+    assert!(
+        !cells.contains(&0x1c),
+        "s0l0's both-sign threshold is not a record cell"
+    );
 }

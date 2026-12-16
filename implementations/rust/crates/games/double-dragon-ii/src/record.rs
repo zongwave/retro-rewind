@@ -53,6 +53,13 @@ pub const TAB: u16 = 0xb4d2;
 /// Value that skips a half of the record.
 pub const SENTINEL: u8 = 0x7f;
 /// The twelve destination cells, in the order the golden columns use.
+///
+/// These are addresses, not a variable: `$1D` here is `CELLS[0]`, and the same
+/// byte is the low half of leg `s1l0`'s B operand in [`crate::gate::LEGS`]. The
+/// gate names it "operand", this module names it "record cell"; neither name is
+/// the byte's identity, and the address relation between the two tables is what
+/// `tests/gate_grid.rs::the_gate_operand_bytes_and_the_record_cells_are_two_tables_over_one_byte`
+/// pins.
 pub const CELLS: [u8; 12] = [
     0x1d, 0x1e, 0x1f, 0x20, 0x21, 0x22, // rec0..rec3, then the re-centred pair
     0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, // rec4..rec7, then the re-centred pair
