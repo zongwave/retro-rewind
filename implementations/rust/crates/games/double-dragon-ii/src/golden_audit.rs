@@ -499,6 +499,121 @@ pub const CHANNELS: &[Channel] = &[
         file: "p81_hislot_intervene.js",
         reader: "tests/hitgate_grid.rs",
     },
+    Channel {
+        helper: "idiomshell::attract_path",
+        file: "attract.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::attrstream_path",
+        file: "attrstream.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::banking_path",
+        file: "banking.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::camera_path",
+        file: "camera.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::cmdstream_path",
+        file: "cmdstream.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::conditions_path",
+        file: "conditions.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::entities_path",
+        file: "entities.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::hudstream_path",
+        file: "hudstream.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::input_path",
+        file: "input.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::interrupts_path",
+        file: "interrupts.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::math_path",
+        file: "math.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::ppu_path",
+        file: "ppu.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::recordbuf_path",
+        file: "recordbuf.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::scenemode_path",
+        file: "scenemode.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::scriptcmd_path",
+        file: "scriptcmd.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::sprites_path",
+        file: "sprites.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::statesvc_path",
+        file: "statesvc.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::tables_path",
+        file: "tables.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::timing_path",
+        file: "timing.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::default_index_path",
+        file: "index.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::default_shell_path",
+        file: "shell.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::default_machine_path",
+        file: "machine.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::default_trace_tool_path",
+        file: "domain_trace.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
 ];
 
 /// Prefix every path-helper override is named with.
@@ -573,6 +688,10 @@ pub const OVERRIDE_ENV_VARS: &[&str] = &[
     "DD2_RP_CHANNEL_PLAY1",
     "DD2_PIN_WITNESS",
     "DD2_P81_TOOL",
+    "DD2_IDIOM_DIR",
+    "DD2_IDIOM_SHELL",
+    "DD2_IDIOM_MACHINE",
+    "DD2_DOMAIN_TRACE",
 ];
 
 /// Extensions this crate's readers open. Everything else in an audited
@@ -586,8 +705,9 @@ pub const AUDITED_EXTENSIONS: &[&str] = &["jsonl"];
 pub fn resolve(helper: &str) -> Option<PathBuf> {
     use crate::{
         advtail_grid, angletable, bf_branch, dispatch_channel, e0_channel, gate_grid, hitgate_grid,
-        hookzero, kernel_callers, kernel_grid, nest_grid, postgate_grid, predicate_grid, prgimage,
-        record_grid, rowhandler_grid, rowinterp_grid, state_pred_grid, trace,
+        hookzero, idiomshell, kernel_callers, kernel_grid, nest_grid, postgate_grid,
+        predicate_grid, prgimage, record_grid, rowhandler_grid, rowinterp_grid, state_pred_grid,
+        trace,
     };
     Some(match helper {
         "trace::default_trace_path" => trace::default_trace_path(),
@@ -676,6 +796,29 @@ pub fn resolve(helper: &str) -> Option<PathBuf> {
         "bf_branch::default_cmpbr_play1_path" => bf_branch::default_cmpbr_play1_path(),
         "bf_branch::default_cmpbr_advl4_path" => bf_branch::default_cmpbr_advl4_path(),
         "bf_branch::default_cmpbr_fuzz_long_path" => bf_branch::default_cmpbr_fuzz_long_path(),
+        "idiomshell::attract_path" => idiomshell::attract_path(),
+        "idiomshell::attrstream_path" => idiomshell::attrstream_path(),
+        "idiomshell::banking_path" => idiomshell::banking_path(),
+        "idiomshell::camera_path" => idiomshell::camera_path(),
+        "idiomshell::cmdstream_path" => idiomshell::cmdstream_path(),
+        "idiomshell::conditions_path" => idiomshell::conditions_path(),
+        "idiomshell::entities_path" => idiomshell::entities_path(),
+        "idiomshell::hudstream_path" => idiomshell::hudstream_path(),
+        "idiomshell::input_path" => idiomshell::input_path(),
+        "idiomshell::interrupts_path" => idiomshell::interrupts_path(),
+        "idiomshell::math_path" => idiomshell::math_path(),
+        "idiomshell::ppu_path" => idiomshell::ppu_path(),
+        "idiomshell::recordbuf_path" => idiomshell::recordbuf_path(),
+        "idiomshell::scenemode_path" => idiomshell::scenemode_path(),
+        "idiomshell::scriptcmd_path" => idiomshell::scriptcmd_path(),
+        "idiomshell::sprites_path" => idiomshell::sprites_path(),
+        "idiomshell::statesvc_path" => idiomshell::statesvc_path(),
+        "idiomshell::tables_path" => idiomshell::tables_path(),
+        "idiomshell::timing_path" => idiomshell::timing_path(),
+        "idiomshell::default_index_path" => idiomshell::default_index_path(),
+        "idiomshell::default_shell_path" => idiomshell::default_shell_path(),
+        "idiomshell::default_machine_path" => idiomshell::default_machine_path(),
+        "idiomshell::default_trace_tool_path" => idiomshell::default_trace_tool_path(),
         _ => return None,
     })
 }
@@ -760,6 +903,36 @@ pub const EXTRA_AUDITED_FILES: &[&str] = &[
     // does not reach this folder, and neither file is a golden anyone re-records.
     "implementations/js/games/doubledragon_js/workshop/evidence/p81_pin_witness.json",
     "implementations/js/games/doubledragon_js/workshop/tools/p81_hislot_intervene.js",
+    // P5c62: the idiom layer's own roster. `shell.js` holds the entry-cell bypass,
+    // `machine.js` installs a shell on every declared entry cell, `index.js` names
+    // the modules whose declarations become shells, and the 19 module files hold
+    // the declarations themselves. Together they are the only way to answer "does a
+    // shell sit on the cell this count came from", which is a question about the
+    // instrument, not about the machine. `domain_trace.js` is here for the same
+    // reason as the p81 tool above: the claim is about where its hooks sat.
+    "implementations/js/games/doubledragon_js/idiom/attract.js",
+    "implementations/js/games/doubledragon_js/idiom/attrstream.js",
+    "implementations/js/games/doubledragon_js/idiom/banking.js",
+    "implementations/js/games/doubledragon_js/idiom/camera.js",
+    "implementations/js/games/doubledragon_js/idiom/cmdstream.js",
+    "implementations/js/games/doubledragon_js/idiom/conditions.js",
+    "implementations/js/games/doubledragon_js/idiom/entities.js",
+    "implementations/js/games/doubledragon_js/idiom/hudstream.js",
+    "implementations/js/games/doubledragon_js/idiom/input.js",
+    "implementations/js/games/doubledragon_js/idiom/interrupts.js",
+    "implementations/js/games/doubledragon_js/idiom/math.js",
+    "implementations/js/games/doubledragon_js/idiom/ppu.js",
+    "implementations/js/games/doubledragon_js/idiom/recordbuf.js",
+    "implementations/js/games/doubledragon_js/idiom/scenemode.js",
+    "implementations/js/games/doubledragon_js/idiom/scriptcmd.js",
+    "implementations/js/games/doubledragon_js/idiom/sprites.js",
+    "implementations/js/games/doubledragon_js/idiom/statesvc.js",
+    "implementations/js/games/doubledragon_js/idiom/tables.js",
+    "implementations/js/games/doubledragon_js/idiom/timing.js",
+    "implementations/js/games/doubledragon_js/idiom/index.js",
+    "implementations/js/games/doubledragon_js/idiom/shell.js",
+    "implementations/js/games/doubledragon_js/workshop/boards/dd2/machine.js",
+    "implementations/js/games/doubledragon_js/workshop/tools/domain_trace.js",
 ];
 
 /// Whether a repository-relative path is allow-listed outside the audited
