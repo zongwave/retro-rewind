@@ -2444,3 +2444,30 @@ clippy 两 crate 内仍只剩既有一条。
 **没有新的机器侧对账，整帧差分残差一分未减** ⇒ **整体完成度不因此提高**（仍 ≈70%）。
 闸门：`sabotage-domain` **434 passed**（＋1）、`sabotage-semantic --lib` **560 passed / 38 ignored**（约 130 s，未动）、
 `cargo check --all-targets` 两条目标干净、`fmt --check` 净、clippy 两 crate 内仍只剩既有一条。
+
+
+**——P177a 落地（`634abf7`：board-free 长跑改由「按」驱动，而 P87a–P112a 的桩一位没动）**：**本批证明了什么**
+
+- `lifecycle_tests` 里最后一处手写 `$C000` 字节被换成事件：脚本按键＝`Game::press_key`、跑帧＝`Game::tick_from_hand`、
+  每一遍 key loop＝`Game::restart_from_press`、开局＝新构造器 `Game::opening_from_press`（手按的七位码 `0x59` 走的是
+  与后面五条命同一扇门）。本模块的 board-free 路径不再点名任何 `$C000` 读数；手柄那半根仍是读数（一个 count 属于一次
+  `read_paddle` 调用，这一遍对两个 port 各读一次）。
+- ★**"激励没换"是被证的**：六条命的死亡帧／分数／六张死亡页面／末页／`write_frames`／`lit_flier_frames`／
+  `distinct_sounds`／`max_live`／`mode_counter`／`final_state`／`distinct_states`／P111a 两条／`stale_prints`，
+  加重放证人与打印证人，一次通过、零重钉。变异自检（已回滚）＝把"重启后再按一次"扩成"每个静默帧都按"
+  ⇒ 死亡帧变 `[1188, 2099, 3031, 4275, 5004]`、六命变五命 ⇒ 桩对"多按一次"敏感，"桩没动"不是钝尺子。
+- ★`Repress` 把旧字节真正承担的岔口点名成两条律：**Yes**＝重开那一遍之后再递一次同一枚键（旧激励；帧体
+  `_ => fire_requested` 把它变成一发弹壳）；**No**＝那一按花掉就完。新证人 `a_quiet_opening_key_moves_the_whole_run`
+  钉住 No 的测量：五命 `[1050, 2109, 3289, 4385, 5541]`、分数 `[0,1,0,0,0]`、**前两条命与钉桩同帧**（岔口之前）、
+  第三条命 2670→**3289**（＋619）、`mode` 699→459、`max_live` `[3,4,7,0,14]`→`[2,4,5,0,14]`、`stale` 2178→1466
+  ⇒ 这条脚本下"每命多发的一发"值六百多帧——"玩家节奏"能撬动世界的第一枚数量级读数。
+- ★**口径勘正（改本线 P176a 的说法）**：那里的"那是一次机器不会被要求到的开枪"说过头了。机器上这个形状可达——
+  玩家再按一次 Y 就有新的选通（`$404B` 花掉前一按，不禁再按）；站得住的只到"它不能再算作重开那枚键的残余"。
+  本批因此没有删掉那个激励，而是把它命名成 `Repress::Yes` 并保留其全部桩。
+
+**本批不证明**：No 那条轨迹只是**自洽测量**，没有机器侧对账（这条律的机器侧锚仍是【P175a】的死帧证人——板子自己的闩
+在接受之后读回 `$59`）；`Repress` 只建模"重启后那一帧"，其它帧的按与不按仍全由脚本决定；没拆 `Game::tick` 的板级读数门
+（`GunInput::keyboard` 入口仍在）与 `device_readings` 那根"一帧两个计数"形状 assert ⇒ 账上"甲"仍剩这半句；
+**残差一分未减、零规则改动、无 `Game::tick()` 长程差分** ⇒ **整体完成度不因此提高**（仍 ≈70%）。
+闸门：`sabotage-domain` **435 passed**（＋1）、`sabotage-semantic --lib` **560 passed / 38 ignored**（130 s，未动）、
+`cargo check --all-targets` 两条目标干净、`fmt --check` 净、clippy 两 crate 内仍只剩既有一条。
