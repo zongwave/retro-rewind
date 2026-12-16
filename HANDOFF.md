@@ -8425,3 +8425,15 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 - 六步验收 `evidence/p107_runs.sh`：末行 `PASS P5b107 六步全过`（三带流 A/B 逐字节、名册件⇄入库件逐字节、独立复算、电池 stdout、台账现算、checksums 11 条自对账）。
 - 口径：观测带＝输入机带前 6000/4200/2600 帧（play1 输入带 60000 帧），与 `tapes/trace_play1_v3.jsonl`（f0..f4174）不是同一窗口，本批不读 trace；play1 那笔跨帧配对在 f=4720，在 trace 窗之外。
 - 零规则照旧：不命名 `R-MOVE-2`／`R-MOVE-3`，`Game::tick()` 不接；`implementations/rust/**` 与 `specs/gamediff` 零改动零 stage；sabotage 零改动。
+## 第一百一十六段（DD2 取证线 · P5b108 交付：$BF..$C5 装载站每次命中的**第 0 层上游**）
+
+- 远端件 `ff9771a`（12 路径逐文件 blob SAME）。本段号 116，下一段 117 起。
+- 问题＝p107 台账⑦第一条：p107 量到每条比较笔「走哪条腿」，本批量「谁此刻把槽带到这条比较前」。现产流 `tools/p108_cmp_upstream_stream.js`（`dd2-cmpup/v1`）：装载钩取 SP＋栈顶三 16 位字原样入流＋r1p＝`cpu.physOf(r1)`＋rx/ry/$19/$43,x/$6C,x/$3C,x；六个跳板入口钩 `$fc34/$fc43/$fc52/$fc74/$fc83/$fc92`；只第 0 层承重，r2/r3 入流不判（p5b10 假返回址陷阱在册）。`--selfcheck` 过（三带 77 站次）。
+- 名册件 `tools/p108_cmpup_channel.js` G1..G7 全过（G5＝逐站 cN⇄p107 入库件＋ph$08011 第 0 层⇄p5b10 已发表 `ret$fc4e` 正对照）；G7 答案钉与 `evidence/p108_recount.py`（自带 SPEC/LEN＋段表包含算法）两套独立实现数值相同，三带 PASS。
+- 三带读数（帧｜站｜事件｜jsr｜跳板返回｜栈页｜<$8000｜目标窄/异/无归属｜跳板同/异）：fuzz_long 2600｜26｜11612｜7030｜1778｜825｜1979｜1812/144/5074｜651/1127；advL4 4200｜28｜16085｜10508｜2858｜1244｜1475｜2519/182/7807｜936/1922；play1 6000｜23｜20829｜12978｜3032｜1576｜3243｜2961/16/10001｜887/2145。三带 `mapmis=badmap=notjsr=iowin=nomap=undec=0`——第 0 层凡代码窗内取值，**逐笔**现解成 JSR 返回址。
+- 六条记名勘正（`evidence/p5b108_cmp_upstream_ledger.md` ④）：①**JSR 压栈值＝站点+2**（本机 push 语义）⇒ 解码位＝`r1p-2`；首跑按 `r1p-3` 得 jsr=0，是量具偏移错不是没有调用现场；②`$E000-$FFFF` 运行时字节读不出真码（实测恒 0x1）⇒ 跳板区只走 idiom 段表（919 例程）不能字节解码；③p107 通道 `clsTot` 误用 `bump()`（报站数非笔数），p107 入库件字段只是展示未受影响，本批按值累加；④深栈 r2/r3 不判；⑤shimLast⇄wrap 例程名只是读数不是等式（ph$08011 fuzz 带 651 同/4 异）；⑥正对照 ph$08011 第 0 层三带恒 `ret$fc4e`（`far_wrap_bank2_8000`），G5 作闸、M11 改一笔即红。
+- 变异电池 `evidence/p108_battery.py` 18 格：BASE1 CAUGHT17 VACUOUS0 BAD0（M1..M14 含 M7 改钉＋CTL-off/CTL-bank/CTL-wrap 三格正对照；CTL-off＝偏移退回 r1p-3 ⇒ jsr 必须塌光）；stdout 入库 `evidence/p108_battery_out.txt`。
+- 六步验收 `evidence/p108_runs.sh`：末行 `PASS P5b108 六步全过`（三带流 A/B 逐字节、名册件⇄入库件逐字节、独立复算、电池 stdout、台账现算、checksums 11 条自对账）。
+- 未证清单（`evidence/p5b108_cmp_upstream_ledger.md` ⑤）：JSR **目标**落不进已证例程段的笔数 5074/7807/10001＝「调用点已闭合、被调例程语义未归属」，是下一批工作清单；`stkwin`/`below8k` 两类（PHA 残留与否）不细分；「快照 bank＝调用时刻 bank」只在同窗内成立，跨 bank 调用无法用本批手段证否；只到装载站第 0 层，再往上未追。
+- 口径：观测带＝输入机带前 6000/4200/2600 帧，与 `tapes/trace_play1_v3.jsonl`（f0..f4174）不是同一窗口，本批不读 trace；pokes 不经通道；钩只在编译块入口生效（P5b12 派发口径）。
+- 零规则照旧：不命名 `R-MOVE-2`／`R-MOVE-3`，`Game::tick()` 不接；`implementations/rust/**` 与 `specs/gamediff` 零改动零 stage；sabotage 零改动。
