@@ -9101,3 +9101,334 @@ fn the_frame_that_carried_the_inframe_order_residual_now_replays_in_full() {
         hit.first_divergence
     );
 }
+
+// ── 【P169a】一次骑行、抽帧追踪：把"帧内全序"从五帧抽样推成整条命的量具 ──────────
+
+/// What one traced frame of 【P169a】's sweep said. Kept as data rather than as asserts inside the
+/// rider so a witness can pick its own threshold and a probe can print the whole table.
+#[derive(Clone, Debug)]
+struct P169FrameVerdict {
+    /// The frame's own number, in 【P156a】's numbering (the ride's `frame`).
+    frame: u32,
+    machine: usize,
+    domain: usize,
+    common_prefix: usize,
+    missing: usize,
+    extra: usize,
+    first_divergence: Option<(usize, String, String)>,
+}
+
+impl P169FrameVerdict {
+    /// True when this frame's two page streams agreed **entry for entry**.
+    fn fully_ordered(&self) -> bool {
+        self.machine == self.domain
+            && self.missing == 0
+            && self.extra == 0
+            && self.common_prefix == self.machine
+            && self.first_divergence.is_none()
+    }
+
+    /// The probe's table row.
+    fn describe(&self) -> String {
+        let tail = match &self.first_divergence {
+            None => String::new(),
+            Some((i, m, d)) => format!("  分岔@{i}: 机器 {m} / 域 {d}"),
+        };
+        format!(
+            "f{:>5}  机器 {:>5}  域 {:>5}  同序前缀 {:>5}  域缺 {:>3}  域多 {:>3}{}",
+            self.frame,
+            self.machine,
+            self.domain,
+            self.common_prefix,
+            self.missing,
+            self.extra,
+            tail
+        )
+    }
+}
+
+/// Ride one whole life on the domain's own counts (【P154a】's hand and trigger, the same ride
+/// [`p156_ride_to_boundary`] rides) and compare the two in-frame page streams on **every**
+/// `trace_every`-th frame of it, without re-riding between them.
+///
+/// Why this exists instead of N calls to [`p167_frame_streams`]: that helper rides from the boot
+/// to the frame it is asked about, so every frame sampled pays for the ride up to it. Here the
+/// ride runs once with the fused read layer on — cheap, ~1.5 ms a frame — and only the sampled
+/// frames pay for unfused, instruction-by-instruction stepping plus the per-step page diff.
+/// 【P166a】 measured the unfused penalty at 1.7× for a whole ride, so sampling every 250th frame
+/// costs a few seconds on top of one ride rather than ~9 s per frame.
+///
+/// The sampled frames are the **only** thing done differently: the frames in between ride exactly
+/// as the boundary witnesses ride them, and every boundary keeps its `diff_fields` assert plus
+/// its whole-page byte assert. The death frame is **not** traced — the ride stops there and the
+/// domain never ticks it (that frame's diff is legitimately non-empty: `restart_pending`), so the
+/// sweep covers frames below the death frame only.
+fn p169_ride_tracing_frames(
+    rng_seed: u16,
+    trace_every: u32,
+    max_frames: u32,
+    hand: impl Fn(&HandView) -> Command,
+    rule: impl Fn(TriggerView) -> bool,
+) -> (u32, Vec<P169FrameVerdict>) {
+    let count_of = |pos: f64| {
+        let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
+        read_paddle_count_in_window(window)
+    };
+    let port_for = |num: u8, pos: f64| if num == 1 { pos } else { 0.0 };
+    let page_window = (sabotage_domain::HIRES_PAGE_BASE as usize)
+        ..(sabotage_domain::HIRES_PAGE_BASE as usize + sabotage_domain::HIRES_PAGE_SIZE);
+
+    let mut m = booted_machine_seeded(0, rng_seed);
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, steer_zigzag_port(0));
+    m.key_down(STEER_KEY);
+    assert!(m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok());
+
+    let mut game = Option::<Game>::None;
+    let mut view = TriggerView {
+        gun_under_paddle_control: false,
+        shells_in_flight: 0,
+    };
+    let mut hand_view = HandView {
+        frame: 0,
+        sight: sabotage_domain::Sighting::new(GUN_ANGLE_AT_FIRST_BOUNDARY),
+    };
+    let mut previous = [0u8; sabotage_domain::HIRES_PAGE_SIZE];
+    let mut verdicts: Vec<P169FrameVerdict> = Vec::new();
+    let mut frame = 0u32;
+    loop {
+        assert!(
+            frame < max_frames,
+            "the ride ran past its {max_frames}-frame cap"
+        );
+        let pressed = rule(view);
+        m.button_down(0, pressed);
+        m.button_down(1, pressed);
+        let command = hand(&hand_view);
+        let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
+        let count = count_of(port_for(num_before, command.port));
+        let input = sabotage_domain::GunInput {
+            paddle_count: count,
+            paddle_buttons: [pressed, pressed],
+            ..quiet_input()
+        };
+
+        // Only a sampled frame pays for the unfused layer, and only for that frame's body.
+        let trace = frame > 0 && trace_every > 0 && frame.is_multiple_of(trace_every);
+        let fused_before = m.defuse_routines(trace);
+        m.set_paddle(0, 0.0);
+        m.set_paddle(1, command.port);
+        let mut machine: Vec<P167MachineWrite> = Vec::new();
+        let pc = if trace {
+            previous.copy_from_slice(&m.ram()[page_window.clone()]);
+            let mut steps = 0u64;
+            loop {
+                let step_pc = m.cpu.pc;
+                m.step();
+                steps += 1;
+                let now = &m.ram()[page_window.clone()];
+                // The early-out is the whole cost of this instrument. `now != previous` on two
+                // byte slices is one `memcmp`, which stays fast in the unoptimized test profile;
+                // the byte-by-byte scan below then only runs on the handful of steps per frame
+                // that really stored into the page. Without that split, the same sweep costs
+                // 87.7 s of debug-mode byte comparison for 21 frames instead of a couple.
+                if now != previous {
+                    for (index, (&was, &is)) in previous.iter().zip(now.iter()).enumerate() {
+                        if was != is {
+                            machine.push(P167MachineWrite {
+                                step: steps - 1,
+                                pc: step_pc,
+                                addr: sabotage_domain::HIRES_PAGE_BASE + index as u16,
+                                before: was,
+                                after: is,
+                            });
+                        }
+                    }
+                    previous.copy_from_slice(now);
+                }
+                assert!(
+                    steps < 400_000,
+                    "frame {frame}: no frame boundary in {steps} steps"
+                );
+                if m.cpu.pc == MAIN || m.cpu.pc == KEYLOOP {
+                    break;
+                }
+            }
+            m.cpu.pc
+        } else {
+            ride_life_frame_fused(&mut m, command.port)
+        };
+        m.defuse_routines(fused_before);
+        if pc == KEYLOOP {
+            // The life ended here: the ride stops before the domain ticks it, exactly as every
+            // other ride in this file stops, so the death frame keeps no verdict.
+            return (frame, verdicts);
+        }
+
+        let game = game.get_or_insert_with(|| {
+            opening_after_keyloop_seeded(
+                rng_seed,
+                Bcd16::ZERO,
+                RestartInput {
+                    keyboard: STEER_KEY,
+                    paddle_counts: [count_of(0.0), count_of(steer_zigzag_port(0))],
+                },
+                input,
+            )
+        });
+        if frame > 0 {
+            if trace {
+                game.arm_page_change_log();
+            }
+            game.tick(input);
+        }
+        let board = m.domain_snapshot();
+        let diffs = diff_fields(game.snapshot(), &board);
+        assert!(
+            diffs.is_empty(),
+            "frame {frame}: the sweeping ride steered the board differently: {diffs:?}",
+        );
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "frame {frame}: the domain's page is not the board's"
+        );
+        if trace {
+            let domain = game.page().page_changes().to_vec();
+            let hit = p167_align(&machine, &domain);
+            verdicts.push(P169FrameVerdict {
+                frame,
+                machine: hit.machine,
+                domain: hit.domain,
+                common_prefix: hit.common_prefix,
+                missing: hit.missing,
+                extra: hit.extra,
+                first_divergence: hit.first_divergence,
+            });
+        }
+        let census = board.shells.iter().filter(|s| s.active != 0).count();
+        view = TriggerView {
+            gun_under_paddle_control: board.paddle_sel_flag != 0,
+            shells_in_flight: census,
+        };
+        hand_view = HandView {
+            frame: frame + 1,
+            sight: board.boundary_sighting(),
+        };
+        frame += 1;
+    }
+}
+
+/// 【P169a】probe: the whole-life sampled sweep, printed frame by frame.
+#[test]
+#[ignore = "P169a probe"]
+fn p169_probe_sampled_sweep_of_one_life() {
+    /// One frame in this many gets the unfused trace. Every 250th of a ~5.3 k-frame life is 21
+    /// frames, which costs a few seconds on top of one ride.
+    const TRACE_EVERY: u32 = 250;
+    let started = std::time::Instant::now();
+    let (death, verdicts) = p169_ride_tracing_frames(
+        0,
+        TRACE_EVERY,
+        20_000,
+        p156_bombs_first_hand,
+        p156_dense_trigger,
+    );
+    for v in &verdicts {
+        println!("{}", v.describe());
+    }
+    let bad: Vec<&P169FrameVerdict> = verdicts.iter().filter(|v| !v.fully_ordered()).collect();
+    let total: usize = verdicts.iter().map(|v| v.machine).sum();
+    println!(
+        "抽样扫命：每 {TRACE_EVERY} 帧一追｜死亡帧 {death}｜追踪 {}/{} 帧｜页面改动合计 {total} 笔｜\
+         非全序 {} 帧｜用时 {:.1} s",
+        verdicts.len(),
+        death,
+        bad.len(),
+        started.elapsed().as_secs_f64()
+    );
+    for v in &bad {
+        println!("  不全序：{}", v.describe());
+    }
+}
+/// 【P169a】witness · 一次骑行、每 250 帧抽追一帧：**一条命上均匀取样的 21 帧全序**。
+///
+/// 证了什么：死亡帧 5,282 之前（【P154a】V4 那条命——同一条律、同一个种子 `rng_seed = 0`），第
+/// 250／500／…／5,250 共 **21** 帧的帧内页面改动流**逐笔同序全等**，合计 **2,342** 笔，
+/// 域缺 0／域多 0。也就是说"帧内全序"不再是【P167a】/【P168a】那五帧挑出来的读数，而是在一条
+/// **5,282 帧的命上均匀取样**都成立；这 21 帧里页面改动最多的一帧 281 笔（f1,750）、最少 0 笔
+/// （f5,250，那一帧本来就不画页面）。
+///
+/// 代价：整条骑行一次跑完，只对抽中的帧解除融合层逐条追踪 —— 6.5 s，比【P168a】那两条逐帧证人
+/// （各约 10 s，每次都要重新骑到那一帧）更便宜却覆盖十倍。
+///
+/// 没证什么：**死亡帧本身不追**（那一帧域的 diff 合法非空 —— `restart_pending`，骑行与【P147a】
+/// 起的所有骑行一样停在那里）；未抽中的那 5,260 帧的帧内顺序没有证人（全量逐帧扫的量具已备好，
+/// 见 [`p169_probe_every_frame_sweep_of_one_life`] 的代价）；其他种子、难度 1、开局之外的关卡
+/// 阶段都未测。`total >= 2_000` 是**防空转下限**而不是钉桩：它只保证这一批真的对过两千笔页面
+/// 改动，谁把抽样改空就会先撞上它。
+#[test]
+fn sampled_frames_across_a_whole_life_replay_their_page_writes_in_order() {
+    /// One frame in this many gets the unfused trace.
+    const TRACE_EVERY: u32 = 250;
+    /// 【P154a】V4 / 【P164a】seed 0: the life this sweep is asked to ride.
+    const DEATH_FRAME: u32 = 5_282;
+    let (death, verdicts) = p169_ride_tracing_frames(
+        0,
+        TRACE_EVERY,
+        20_000,
+        p156_bombs_first_hand,
+        p156_dense_trigger,
+    );
+    assert_eq!(
+        death, DEATH_FRAME,
+        "the sweep has to ride the life the pins in this file rode, or the sample set is a \
+         different world"
+    );
+    assert_eq!(
+        verdicts.len(),
+        (DEATH_FRAME / TRACE_EVERY) as usize,
+        "one verdict per sampled frame below the death frame"
+    );
+    let total: usize = verdicts.iter().map(|v| v.machine).sum();
+    assert!(
+        total >= 2_000,
+        "anti-vacuity floor: this sample carried {total} page writes in 【P169a】, so a much \
+         smaller number means the sweep stopped comparing something"
+    );
+    for verdict in &verdicts {
+        assert!(
+            verdict.fully_ordered(),
+            "frame {} is not an ordered replay of the board's page timeline: {}",
+            verdict.frame,
+            verdict.describe()
+        );
+    }
+}
+
+/// 【P169a】probe: the same sweep with **no** sampling — every frame of the life compared.
+///
+/// Cost is the point of the constant below, so it is printed rather than guessed at.
+#[test]
+#[ignore = "P169a probe: every frame of a whole life"]
+fn p169_probe_every_frame_sweep_of_one_life() {
+    let started = std::time::Instant::now();
+    let (death, verdicts) =
+        p169_ride_tracing_frames(0, 1, 20_000, p156_bombs_first_hand, p156_dense_trigger);
+    let bad: Vec<&P169FrameVerdict> = verdicts.iter().filter(|v| !v.fully_ordered()).collect();
+    let total: usize = verdicts.iter().map(|v| v.machine).sum();
+    let busiest = verdicts
+        .iter()
+        .max_by_key(|v| v.machine)
+        .map_or_else(String::new, |v| v.describe());
+    println!(
+        "逐帧扫命：死亡帧 {death}｜追踪 {} 帧｜页面改动合计 {total} 笔｜非全序 {} 帧｜用时 {:.1} s",
+        verdicts.len(),
+        bad.len(),
+        started.elapsed().as_secs_f64()
+    );
+    println!("最忙的一帧：{busiest}");
+    for v in bad.iter().take(12) {
+        println!("  不全序：{}", v.describe());
+    }
+}
