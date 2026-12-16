@@ -12,7 +12,11 @@
 //     故 0/8192 像素门与 26/28 字段门不受影响（p26_compare.js 已证）。
 //     ☆ 未建模 5：$EF（流式动作回显，golden dv 中随玩家姿态变 09/0D/08/86）、
 //                  $F9/$FB/$FC/$FD（开局一次性常量，24 帧内恒定，非逐帧状态）。
-//   ⇒ __zp 页数据层：建模字段内 5/8 逐帧字节对齐，缺 3 个记录性/惯性字节 + 5 个未建模字节；
+//     （P31 2026-12-16 已定位写源：$EF=$0A8F 姿态回显/全盘零读；$F9/$FA/$FB/$FC/$FD 为 blit 管线
+//       工作寄存器——列/步进/宽度/行起/行末，见 workshop/evidence/p31_zp_write_sites_1216/；
+//       非持久游戏状态，零渲染/分支影响。）
+//   ⇒ __zp 页数据层：建模字段内 5/8 逐帧字节对齐，缺 3 个记录性/惯性字节；5 个"未建模"字段
+//     写源已定位并定性 blit 工作寄存器（P31），非建模缺口；
 //     完整 256B 页含机器码与监视器字节，参考模型不承诺复刻（与 §15r 口径一致）。
 // 用法：cd 本目录 && node zp_page_audit.js（读 golden/ 下 24 个 __zp 页）
 "use strict";
@@ -80,15 +84,19 @@ for (const [k, a] of FIELDS) {
               (ok ? "JS==golden" : `JS${jsK} vs G${gK}`) + (ok ? "" : "  (惯性/记录性,见下)"));
 }
 console.log(`   => 字节对齐 ${aligned.size}/8: ${[...aligned].join(" ")}`);
-console.log("\nC. 未建模 5 字节:");
+console.log("\nC. 未建模 5 字节（写源已定位 → 见 P31 证据 workshop/evidence/p31_zp_write_sites_1216/）：");
 for (const a of [0xEF, 0xF9, 0xFB, 0xFC, 0xFD]) {
   // 每系列内连续统计切换（取两系列最大值；切换<=1 且 f>0 恒定 = 开局 f0→f1 一次性初始化）
+  // P31 已实证：$EF = 帧循环入口 $0A8F STA $EF 姿态回显（全盘代码零读）；
+  //   $F9/$FA/$FB/$FC/$FD = blit 管线工作寄存器（列/步进/宽度/行起/行末，写源见 P31 §2），零持久状态。
   const seen = new Set(); let maxTrans = 0;
   for (const tag of TAGS) { let trans = 0, prev = -1; for (let f = 0; f < 12; f++) { const v = page(tag, f)[a]; seen.add(v); if (prev !== -1 && v !== prev) trans++; prev = v; } maxTrans = Math.max(maxTrans, trans); }
-  const kind = maxTrans <= 1 ? "(开局一次性常量)" : "(流式/随帧变)";
+  const kind = maxTrans <= 1 ? "(开局常量/工作寄存器，P31 已定位写源)" : "(流式姿态回显，P31 已定位写源)";
   console.log(`   0x${a.toString(16).padStart(2,"0")}  24帧取值=${[...seen].map(hex).join(",")}  ${kind}`);
 }
+console.log("   （P31 证据链：$0A8F STA $EF + 全盘 LDA/CMP/LDX $EF 零读；$0A6F-$0A74 行窗表复制→FA/FD；");
+console.log("     F9 十个写点/FB 0A2B 宽度/FC 0A13 行起/FD 0A4A 行末——详见 p31_zp_write_sites_1216/README.md §2）");
 console.log("\n==== 判定 ====");
-console.log("页0数据层：建模字段内 5/8 逐帧字节对齐；3 惯性差($E3 bit7/$EB/$EC)与 5 未建模为记录性缺口，");
-console.log("不参与渲染与游戏分支（p26_compare 0/8192 与 26/28 门不受影响）。");
-console.log("PASS  __zp 页字节层审计完成（遗留项 #2 收口为量化记录）");
+console.log("页0数据层：建模字段内 5/8 逐帧字节对齐；3 惯性差($E3 bit7/$EB/$EC)为记录性字节、");
+console.log("5 未建模字段写源已定位（P31）= blit 工作寄存器/姿态回显，零渲染/分支影响，非建模缺口。");
+console.log("PASS  __zp 页字节层审计完成（遗留项 #2 收口；5 未建模字段升级为实证结论，见 P31）");
