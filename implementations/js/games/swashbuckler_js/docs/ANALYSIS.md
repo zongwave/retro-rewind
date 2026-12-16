@@ -170,7 +170,22 @@ T34  GDDGEGGGGGGEGGGD   ┘
 4. 关键词组：`Swashbuckler 1683 Spanish Main apple`、`"SAMARIS" apple ii game`（这词很罕见，是最有判别力的指纹）、`"SMASHING SLEDGEHAMMER" apple`（破解团体名，可能在 4am/copy protection 文档里有记录）；
 5. 若找到原始 `.nib/.dsk`，即可脱离本报告 §4(a) 的"重建"路线。
 
+### 2026-12-16 溯源突破（provenance 收口）——旧 §3 结论部分作废
+
+**本会话实测可达新的归档镜像 `https://mirrors.apple2.org.za/`（Asimov 全量镜像，旧 §3 表从未纳入），在 `ftp.apple.asimov.net/images/games/action/` 命中 6 份 Swashbuckler 变体 + 源盘，把本仓库母盘/破解盘/.po 逐一钉到具名公开归档。** 证据与复现：`workshop/evidence/p34_provenance_1216/`（`p34_provenance.js` exit 0 全断言）。
+
+- **身份钉值（sha256 前 12，与 IMAGES.md/p34 逐位全等）**：
+  - 母盘 `workshop/Swashbuckler.dsk` == 归档 `swashbuckler.dsk`（`8f75b435…`）== 归档 `(1982)(Datamost).do`；
+  - 破解盘 `/tmp/swashld/Swashbuckler_crack.dsk` == 归档 `Swashbuckler (4am crack).dsk`（`852198e4…`），其 4am 读取文件给出完整元数据：**Swashbuckler, 1982, Datamost, 作者 Paul Stephenson, Apple ][+ 及更新, DOS 3.3, 卷 DISK VOLUME 254**；Passport 自动破解且"未打任何补丁"（自定 RWTS/系统区保护，与本案"无标准 DOS 3.3 boot、目录 bit7 剥、T13/T25 重复"吻合）；
+  - 本仓库 `Swashbuckler.po` == 归档 `swashbuckler.po` == `[m instructions Sledge Hammer].do`（`d4757ec7…`，呼应关键词 "SMASHING SLEDGEHAMMER"）；
+  - 另得 `Swashbuckler.nib`（`b3f3750b…`，原始 nibble 232,960B）、`(clean rip from original disk).dsk`（`c5e145fd…`）、`swashbuckler+.dsk`（`90912822…`）、`SWASHBUCKLER SOURCE PANASONIC.DSK`（`82dd146c…`）。
+- **盘系亲缘（逐字节 143,360B）**：master↔clean=472B、master↔crack=518B、clean↔crack=169B——三者同一次物理转储的后代；master↔clean 的 472B 全在 T00–T03/T17/T18（自定引导、VTOC/目录、加载器文本），**游戏数据轨 T04–T16、T19–T35 逐字节相同** ⇒ "clean rip" = 同一游戏数据 + 被修补的 DOS 系统区；master↔po≈55%、master↔plus≈77% 为远亲。六 `.dsk` T00/S00 前 24B 全等 `01a527c909d018a52b4a4a4a4a09c0853fa95c853e18adfe`（`LDA $27;CMP #$09` 自定引导，非标准 DOS boot）。
+- **旧待办状态**：#5（找原始 .nib/.dsk）**达成**；#1/#3/#4（IFCC/apple2.net/8bitlogiches/关键词）**被替代**——provenance 已由 Asimov 归档 + 4am 记录直接给出；#2（archive.org）仍被封锁但**对 provenance 已非必需**。
+- **路由 (c) 惯性下移**：`.nib` 与 `(clean rip).dsk` 现可作为 Apple II 仿真挂载候选（apple2js 动态取证栈，P8 已用），若在可用仿真会话中可引导，即可产出真机 golden 帧、为字节级对拍铺路。**本环境未做 boot 评估**（新大块工作/另会话），此处只钉住"材料可及 + 精确 URL/哈希"。
+
 ---
+
+
 
 ## 4. 复刻路线评估
 

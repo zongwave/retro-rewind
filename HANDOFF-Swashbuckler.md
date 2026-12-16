@@ -1174,3 +1174,21 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **改动（docs/ANALYSIS.md §3）**：①新增「2026-12-16 复核」证据块（04:40 UTC：archive.org 直连+advancedsearch→000；IFCC 首页+search.php?q=swash→000；DDG 直查+r.jina.ai 代理→000；apple2.org→200 但站内一切路径 302→首页、"over 500 images of Apple ][ Hardware"纯硬件图站无软件目录）；②待办 #3 由「apple2.org 论坛/apple2.net/8bitlogiches」勘定为「apple2.net/8bitlogiches（apple2.org 已定性死路剔除）」——12-03 旧表保留不作废，以再探块叠层记录。其余待办 #1/#2/#4/#5 原样。
 - **写域/回归**：仅 docs/ANALYSIS.md（§3）+ 本 HANDOFF 段；**引擎/测试/证据零改动**（回归门维持 §22 全绿口径，hash a779d9c3 不变）。
 - **提交**：sab_commit.sh —— 清单（docs/ANALYSIS.md + HANDOFF-Swashbuckler.md），消息带 `Swashbuckler` 前缀，push origin HEAD:main。
+
+## 24. P34 盘系溯源收口：Asimov 镜像命中 6 变体+源盘——母盘/破解盘/.po 钉到具名归档、原始 .nib 可得、clean-rip 引导候选（2026-12-16 本会话）✅
+- **接入**：目标回合续 §23（文档勘定）之后；本 P 目标=§3 外部溯源在 **provenance（盘系身份）部分收口**。突破点：旧 §3 表从未纳入 `mirrors.apple2.org.za`（Asimov 全量镜像），本会话实测可达并一次性命中全部变体。**引擎零改动（hash a779d9c3 不变）**。
+- **发现路径**：对本批"新增"归档端点 7s 超时探活 → `https://mirrors.apple2.org.za/`=200（20KB，含 `ftp.apple.asimov.net/` 与 `Collection_4am/`）；导航 `…/ftp.apple.asimov.net/images/games/action/`（537KB 列表页）→ 命中 **6 份 Swashbuckler 变体 + 源盘**。旧 §3 结论"本环境不可完成外部溯源"在盘系身份部分收口。
+- **变体清单与身份钉值**（URL 前缀 `https://mirrors.apple2.org.za/ftp.apple.asimov.net/images/games/action/`；sha256 前 12，磁盘本体均 `/tmp/a2fetch/` 只读保留、不入库）：
+  - `swashbuckler.dsk` = **8f75b435a986** → **== 本仓库母盘 `workshop/Swashbuckler.dsk`**（IMAGES.md `8F75B435…` 全等；亦 = 归档 `(1982)(Datamost).do`）；
+  - `Swashbuckler (4am crack).zip`→`.dsk` = **852198e466ab** → **== `/tmp/swashld/Swashbuckler_crack.dsk` byte-identical（cmp 实测）**；包内 4am 读取文件给全元数据（见下）；
+  - `swashbuckler.po` = **d4757ec76086** → **== 本仓库 `Swashbuckler.po` == `[m instructions Sledge Hammer].do`**（呼应 §3 关键词 "SMASHING SLEDGEHAMMER"）；
+  - `Swashbuckler.nib` = **b3f3750b4640**（232,960B）→ **原始 nibble 盘——§3 待办 #5 达成**；
+  - `Swashbuckler (clean rip from original disk).dsk` = **c5e145fdf036** → 与母盘仅差 472B（见亲缘表）；
+  - `swashbuckler+.dsk` = **90912822485b**、`SWASHBUCKLER SOURCE PANASONIC.DSK` = **82dd146c67be**（系统区重排，T17/S00 头 `0xc4` 非标准 VTOC）。
+- **4am 读取文件铁证**（zip 内 `.txt`，2018-10-06 Passport 自动破解）：**Swashbuckler, 1982, Datamost, 作者 Paul Stephenson, Apple ][+ 及更新, 介质 5.25″ 单面, DOS 3.3, 卷 DISK VOLUME 254**；Passport "未打任何补丁"，保护=自定 RWTS/系统区且"可读无保护盘" → 与旧结论吻合（无标准 DOS boot、目录 bit7 剥/碎片左移、T13/T25 重复）。
+- **盘系亲缘（逐字节 143,360B 全量 diff）**：master↔clean=**472B**（T00=255/T01=16/T02=10/T03=1/T17=108/T18=82，全在引导/VTOC 目录/加载器文本，**游戏数据轨 T04–16、T19–35 逐字节同**）⇒ "clean rip"=同一游戏数据+被修补的 DOS 系统区；master↔crack=**518B**；clean↔crack=**169B**（三者同一次物理转储后代）；master↔plus=**109733B(~77%)**、master↔po=**79181B(~55%)** 为远亲。六 `.dsk` T00/S00 前 24B 全等 `01a527c909d018a52b4a4a4a4a09c0853fa95c853e18adfe`（`LDA $27;CMP #$09` 自定引导，非标准 DOS boot）；T17/S00 头 `04 11 0f 03`（source 版 `c4`）。
+- **旧待办状态（ANALYSIS.md §3）**：#5（原始 .nib/.dsk）**达成**；#1/#3/#4（IFCC/apple2.net/8bitlogiches/关键词）**被替代**（provenance 由 Asimov + 4am 记录直接给出）；#2（archive.org）仍封锁但对 provenance **非必需**。
+- **路由 (c) 含义**：`.nib` 与 `(clean rip).dsk` 现为 Apple II 仿真挂载候选（P8 动态取证栈 apple2js）；若可引导即产出真机 golden 帧、铺字节级对拍。**本环境未做 boot 评估**（另会话/新大块），此处只钉"材料可及+精确 URL/哈希"。这是提交后最高价值下一步。
+- **证据包**：新增 `workshop/evidence/p34_provenance_1216/`（`p34_provenance.js` 复跑 PASS、`README.md`、`SHA256SUMS.txt`）；脚本断言=盘 sha256 钉值 7 份 + 引导/VTOC 头全 5 盘 + diff 亲缘 6 档（含 master↔clean 逐轨分布断言）（详见 README）。
+- **回归门（本会话实跑全绿，零引擎改动）**：`_smoke.js` hash=**a779d9c3** 不变；`p34_provenance.js /tmp/a2fetch` exit 0 PASS；`_flowsim.js`/`_fx.js`/`_tone.js`/`_bot.js` 维持 §22/§23 口径（P33 后一直全绿，本 P 未触碰引擎）。
+- **写域/提交**：新增 `workshop/evidence/p34_provenance_1216/`（3 件）+ `docs/ANALYSIS.md`（§3「2026-12-16 溯源突破」块，已写入）+ 本 HANDOFF 段。**引擎/测试/其它证据/golden 零改动**；磁盘镜像不入库（版权卫生，只存哈希/URL/统计；`/tmp/a2fetch/` 保留，README 含重拉命令）。提交前缀 `Swashbuckler`，走 `sab_commit.sh` 单路径，及时 push。
