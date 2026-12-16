@@ -2509,3 +2509,23 @@ clippy 两 crate 内仍只剩既有一条。
 **残差一分未减、零规则改动、无 `Game::tick()` 长程差分** ⇒ **整体完成度不因此提高**（仍 ≈70%）。
 闸门：`sabotage-semantic --lib` **560 passed / 38 ignored**（129.8 s，与【P178a】同数——本批只改驱动，一条证人也没新增）、
 `sabotage-domain` **435 passed**、`cargo check --all-targets` 两条目标干净、`fmt --check` 净、clippy 两 crate 内仍只剩既有一条。
+
+**——P180a 落地（`09cbc77`：重启帧的帧体也读会话自己的闩——手形门 `restart_from_press_by_hand`／`opening_from_press_by_hand`）**：**本批证明了什么**
+
+- 域侧新增两条**手形**入口：`Game::restart_from_press_by_hand(paddle_counts, paddle_count, paddle_buttons)` 与
+  `Game::opening_from_press_by_hand(high_score, steer_code, paddle_counts, paddle_count, paddle_buttons)`。
+  重启帧的**帧体**不再由调用者命名 `$C000`：那半来自会话自己的闩（`KeyLatch::code()`＝裸码），依据是机器把选通花掉两次
+  （等待环 `$404B`／帧体内 `$4173`），所以那一帧余下的时刻板子只答裸码。
+- 零机器证人 `lifecycle_tests::the_restart_bodies_on_the_latch_not_on_the_callers_byte` 把三件事钉在一起：
+  ★手形门 ≡ "字节门递 `0`"（**整帧指纹等**，这就是骑法换门而引用数字一位不动的原因）；★手形门那一帧 **0 发弹**；
+  ★"字节门递仍带选通的 `$D9`"多发出 ≥1 发 ⇒ **位 7 是请求不是装饰**，那扇门没有被掏空成摆设。
+- 骑法侧：【P179a】的驱动与【P178a】那条 734 边界整命的开局／parked／重启全部改走手形门 ⇒
+  ★两条最宽的机器对账（734／5,283 边界）里 `keyboard:` 出现 **0** 次，而闩比对点位（1,465／10,565）与所有被引用数字一位没动。
+- 牙：`body_keyboard` 改回 `reading()`（把选通也递给帧体）⇒ 证人红在"手形门与安静字节的弹数不一致（1 vs 0）"＝【P176a】"这一按只买这一遍"的反面；已回滚。
+
+**本批不证明**：**字节门没拆**——`Game::tick(GunInput)` 的 `keyboard` 入口、`Game::restart_from_press`／`opening_from_press`／
+`RestartInput::keyboard` 都还在（测试里仍有 20 处 `keyboard:` 递字节，含本批故意递选通做对照那一处）⇒ 账上"甲"仍剩这半句；
+帧体那一格喂"裸码"与喂 `0` 在观测上不可分辨（位 7 之下没有消费者），本批**不声称**证到二者相等；
+手柄（paddle）仍是读数；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）。
+闸门：`sabotage-domain` **436 passed**（＋1＝本批新证人）、`sabotage-semantic --lib` **560 passed / 38 ignored**（129.1 s）、
+`cargo check --all-targets` 两条目标干净、`fmt --check` 净、clippy 两 crate 内仍只剩既有一条。
