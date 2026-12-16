@@ -35,7 +35,7 @@ use double_dragon_ii::golden_audit::{
     default_manifest_path, hash_file, is_extra_audited, load_law_findings, names_angle_as_input,
     path_helpers, probe_world, repo_relative, resolve, sha256_hex, tapes_dir, CensusFinding,
     Channel, Entry, Finding, Kind, LoadLawFinding, Manifest, World, AUDITED_EXTENSIONS,
-    AUDITOR_MODULE, AUDITOR_PATH_HELPERS, CHANNELS, EXTRA_AUDITED_FILES,
+    AUDITOR_MODULE, AUDITOR_PATH_HELPERS, CHANNELS, EXTRA_AUDITED_FILES, OVERRIDE_ENV_VARS,
 };
 use std::path::Path;
 use std::sync::OnceLock;
@@ -1365,5 +1365,97 @@ fn an_allow_list_entry_that_is_gone_fires_the_stale_auditor_class_and_only_that(
         vec![CensusFinding::StaleAuditorHelper {
             helper: "tapes_dir".to_string()
         }]
+    );
+}
+
+/// The override guard is a **prefix**, not a list.
+///
+/// P5c57 measured that the registry had fallen 18 entry points behind the code
+/// (six channel families - dispatch / bf / bf-read / c1-identity / cmpbr / rp, one
+/// per band - read their path from a variable no entry named). A list-based guard
+/// would then have let those channels point at a synthetic file while the audit
+/// still reported a clean pinned run, which is precisely the failure the registry
+/// exists to catch. So the mechanism is [`OVERRIDE_PREFIX`]; the registry is
+/// documentation, and the two halves below keep the documentation honest.
+#[test]
+fn an_unregistered_override_cannot_walk_past_the_guard() {
+    let env = |keys: &[&str]| {
+        double_dragon_ii::golden_audit::overrides_in(keys.iter().map(|k| {
+            (
+                std::ffi::OsString::from(k),
+                std::ffi::OsString::from("/tmp/substitute.jsonl"),
+            )
+        }))
+    };
+
+    // The mechanism: a name nobody ever registered is still an override.
+    let surprise = "DD2_A_CHANNEL_I_FORGOT_TO_REGISTER";
+    assert_eq!(env(&[surprise]), vec![surprise.to_string()]);
+    // An innocent environment reports nothing, even when it holds variables.
+    assert!(env(&["PATH", "HOME", "CARGO_MANIFEST_DIR"]).is_empty());
+    // Reported sorted and deduplicated, so the refusal message is stable.
+    assert_eq!(
+        env(&["DD2_B", "DD2_A", "DD2_A"]),
+        vec!["DD2_A".to_string(), "DD2_B".to_string()]
+    );
+    // The registry is inside the mechanism, never outside it.
+    for name in OVERRIDE_ENV_VARS {
+        assert!(
+            name.starts_with(double_dragon_ii::golden_audit::OVERRIDE_PREFIX),
+            "{name} is registered but the guard would never see it"
+        );
+    }
+
+    // The documentation half: this crate's own sources are the ground truth. A
+    // `DD2_*` variable read anywhere in `src/**` must appear in the registry, and
+    // an entry read nowhere must be dropped rather than parked.
+    let mut read: Vec<String> = Vec::new();
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&src)
+        .unwrap_or_else(|e| panic!("{}: {e}", src.display()))
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().map(|x| x == "rs").unwrap_or(false))
+        .collect();
+    files.sort();
+    assert!(files.len() > 20, "the source scan found {:#?}", files.len());
+    for path in &files {
+        let text = std::fs::read_to_string(path).expect("a source file is readable");
+        let mut from = 0usize;
+        while let Some(hit) = text[from..].find("\"DD2_") {
+            let start = from + hit + 1;
+            let Some(end) = text[start..].find('"') else {
+                break;
+            };
+            let name = &text[start..start + end];
+            // A bare prefix is not an entry point: the only literal that is exactly
+            // `DD2_` is the guard's own `OVERRIDE_PREFIX` definition.
+            if name.len() > double_dragon_ii::golden_audit::OVERRIDE_PREFIX.len() {
+                read.push(name.to_string());
+            }
+            from = start + end + 1;
+        }
+    }
+    read.sort();
+    read.dedup();
+    for used in &read {
+        assert!(
+            OVERRIDE_ENV_VARS.contains(&used.as_str()),
+            "{used} is read by a helper but absent from OVERRIDE_ENV_VARS — either it is a real \
+             entry point (register it) or the helper should not take an override at all"
+        );
+    }
+    for declared in OVERRIDE_ENV_VARS {
+        assert!(
+            read.iter().any(|u| u == declared),
+            "{declared} is registered but read by nothing in src/**: an entry nobody reads is a \
+             parked exemption, drop it"
+        );
+    }
+    assert_eq!(
+        read.len(),
+        OVERRIDE_ENV_VARS.len(),
+        "the sources read {} variable(s) while {} are registered",
+        read.len(),
+        OVERRIDE_ENV_VARS.len()
     );
 }

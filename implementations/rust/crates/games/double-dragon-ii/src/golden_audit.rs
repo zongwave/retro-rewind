@@ -481,9 +481,25 @@ pub const CHANNELS: &[Channel] = &[
     },
 ];
 
+/// Prefix every path-helper override is named with.
+///
+/// The guard is built on this prefix, **not** on [`OVERRIDE_ENV_VARS`]: a helper
+/// added without registering its variable then cannot smuggle a synthetic file
+/// past an audit. P5c57 moved the guard here after measuring that the registry
+/// had fallen 18 entry points behind the code (six channel families recorded their
+/// path from an env var that was never listed), which is exactly the failure the
+/// registry was supposed to catch.
+pub const OVERRIDE_PREFIX: &str = "DD2_";
+
 /// The path helpers an override would redirect, i.e. the ones that would let a
 /// run audit a different world than the manifest describes. The audit refuses
 /// to run while any of them is set.
+///
+/// This list is a **registry for readers**, not the mechanism: completeness is
+/// enforced separately by `an_unregistered_override_cannot_walk_past_the_guard`
+/// (tests/golden_audit.rs), which scans this crate's own sources and fails if a
+/// `DD2_*` variable is read anywhere without appearing here, or if an entry here
+/// is read nowhere.
 pub const OVERRIDE_ENV_VARS: &[&str] = &[
     "DD2_TRACE",
     "DD2_TRACE_V2",
@@ -515,6 +531,24 @@ pub const OVERRIDE_ENV_VARS: &[&str] = &[
     "DD2_E0_CHANNEL_PLAY1",
     "DD2_E0_CHANNEL_ADVL4",
     "DD2_E0_CHANNEL_FUZZ_LONG",
+    "DD2_BF_CHANNEL_ADVL4",
+    "DD2_BF_CHANNEL_FUZZ_LONG",
+    "DD2_BF_CHANNEL_PLAY1",
+    "DD2_BFREAD_CHANNEL_ADVL4",
+    "DD2_BFREAD_CHANNEL_FUZZ_LONG",
+    "DD2_BFREAD_CHANNEL_PLAY1",
+    "DD2_C1IDENTITY_ADVL4",
+    "DD2_C1IDENTITY_FUZZ_LONG",
+    "DD2_C1IDENTITY_PLAY1",
+    "DD2_CMPBR_ADVL4",
+    "DD2_CMPBR_FUZZ_LONG",
+    "DD2_CMPBR_PLAY1",
+    "DD2_DISPATCH_CHANNEL_ADVL4",
+    "DD2_DISPATCH_CHANNEL_FUZZ_LONG",
+    "DD2_DISPATCH_CHANNEL_PLAY1",
+    "DD2_RP_CHANNEL_ADVL4",
+    "DD2_RP_CHANNEL_FUZZ_LONG",
+    "DD2_RP_CHANNEL_PLAY1",
 ];
 
 /// Extensions this crate's readers open. Everything else in an audited
@@ -738,13 +772,29 @@ pub fn consumed_relative_paths() -> Vec<String> {
     out
 }
 
-/// Any override that would redirect a reader.
-pub fn active_overrides() -> Vec<&'static str> {
-    OVERRIDE_ENV_VARS
-        .iter()
-        .copied()
-        .filter(|k| std::env::var_os(k).is_some())
-        .collect()
+/// Any override in this process that would redirect a reader.
+#[must_use]
+pub fn active_overrides() -> Vec<String> {
+    overrides_in(std::env::vars_os())
+}
+
+/// The pure half of [`active_overrides`]: which keys of a given environment
+/// redirect a reader. Anything carrying [`OVERRIDE_PREFIX`] counts, whether or
+/// not it appears in [`OVERRIDE_ENV_VARS`] - the registry documents the surface,
+/// the prefix guards it. Keys that are not valid UTF-8 cannot name a helper, so
+/// they are reported too rather than dropped: an unusual key is not evidence of
+/// innocence.
+#[must_use]
+pub fn overrides_in(
+    env: impl Iterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
+) -> Vec<String> {
+    let mut out: Vec<String> = env
+        .map(|(k, _)| k.to_string_lossy().into_owned())
+        .filter(|k| k.starts_with(OVERRIDE_PREFIX))
+        .collect();
+    out.sort();
+    out.dedup();
+    out
 }
 
 // ---------------------------------------------------------------------------
