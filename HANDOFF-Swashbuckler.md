@@ -984,3 +984,13 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **遗留（维持 §16r）**：低位生物贴脸钳位 golden 帧 e2e 执行——捕获设施+就绪配方已在 p29_facehug_1216/README.md（含 §16r 笔误结算），需**用户明确启动指令后另开会话**再做；未建模 ZP 字段维持 §15u 记录。
 - **写域**：仅 ./HANDOFF-Swashbuckler.md（本段）；引擎/证据/README 零改动。
 - **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
+
+## 16t. README 右帧 png 确定性重生成对拍：当前引擎重跑 home_shot → 与已提交 png 逐字节一致（2026-12-16 本会话）✅
+- **接入**：§16s 后续。用户明令交付物（readme 首页拼图右帧=左右两侧敌人进攻，png=docs/games/swashbuckler.png）的**字节级出处证明**——当前 origin/main 引擎重生成该 png，对拍已提交 blob。
+- **做法（零共享区改动）**：`git worktree add --detach /tmp/hswt_regen_* origin/main`（临时 worktree，与 sab_commit 同法）→ 在 worktree 内 `node workshop/tools/home_shot.js`（FRAME=2263，注释 FRAME=2262 双翼夹击）→ 输出 worktree 内 docs/games/swashbuckler.png → sha256 与 `git show origin/main:docs/games/swashbuckler.png` 对拍；跑完即 `worktree remove --force`+prune。
+- **结果**：重生成 568x192 frame=2263 → **sha256=8cc6a215c2345ba42cf9aef8807a97c97aeec909690f115272db16ee4129d50b == 已提交 png 逐字节一致** ⇒ readme 右帧（玩家居中+左敌 0x19@12+右敌 0x11@28 双距 8=8 对称夹击）确为当前引擎确定性输出，引擎与交付物零漂移，用户明令画面已在 origin/main 就位。
+- **回归门**：本会话零引擎改动；本段仅追加 HANDOFF；他人 worktree（/tmp/sabwt.*、/tmp/swpush）未触碰。
+- **/tmp**：仅临时 worktree（已 remove/prune）；无其它留存 scratch。
+- **遗留（维持 §16r/16s）**：低位生物贴脸钳位 golden 帧 e2e 执行——捕获设施+就绪配方已在 p29_facehug_1216/README.md，需**用户明确启动指令后另开会话**再做；未建模 ZP 字段维持 §15u 记录。
+- **写域**：仅 ./HANDOFF-Swashbuckler.md（本段）；引擎/证据/README 零改动。
+- **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
