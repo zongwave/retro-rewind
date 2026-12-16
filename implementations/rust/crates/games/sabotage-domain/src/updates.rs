@@ -14,7 +14,7 @@ use crate::rules::{
     FLIER_SUB_IMAGE, FLIER_THRESHOLDS, PARA_THRESHOLDS,
 };
 use crate::score::{Bcd16, Fixed8x8};
-use crate::screen::{PageWriter, Screen, SpriteContact};
+use crate::screen::{PageWriter, RngWriter, Screen, SpriteContact};
 use crate::spawn::{add_shrapnel, ShrapnelSpawn, COUNT_TAB};
 use crate::state::{
     store_high_byte, store_low_byte, SaboteurWalk, BOMB_SLOTS, FLIER_SLOTS, GROUND_COLUMNS,
@@ -1532,6 +1532,10 @@ fn score_add_bcd(score: &mut Bcd16, delta: u8) {
 /// page-carrying frames — the rides that check it are the rides that own a page.
 fn increase_score_with_screen(page: &mut Screen, rng: &mut u16, score: &mut Bcd16, delta: u8) {
     score_xor_rng(rng, delta);
+    // 【P195a】placed at the XOR itself, ahead of the erase pass below, because that
+    // is where `$5BBE` sits: a position taken after the digits would count stores the
+    // RNG byte did not precede.
+    page.note_rng_draw(RngWriter::IncreaseScoreXor, delta, *rng);
     page.score_pass(*score);
     score_add_bcd(score, delta);
     // 【P192a】placed after the add and before the redraw pass it precedes, so the
@@ -4131,6 +4135,16 @@ impl ShrapnelFrameFeed<'_> {
         }
     }
 
+    /// 【P195a】Place this slot's RNG step on the frame's write axis; a no-op while
+    /// the page is outside, which is the honest answer rather than a position of
+    /// zero - the same rule [`crate::clock`]'s `note_sound_burst` states for a burst
+    /// in a frame with no page.
+    fn note_rng_step(&mut self, slot: usize, rng_after: u16) {
+        if let Self::Page(page) = self {
+            page.note_rng_draw(RngWriter::ShrapnelSlot, slot as u8, rng_after);
+        }
+    }
+
     /// `$5362-$5370`: the live record's draw leg; a no-op while the page is
     /// outside. Runs on **every** path through the collision leg, which is why
     /// the caller hands over the slot rather than a "did it hit" flag.
@@ -4206,6 +4220,10 @@ fn shrapnel_frame(
             SHRAPNEL_RNG_STEP
         };
         *rng = rng.wrapping_add(step);
+        // 【P195a】Place this slot's step on the frame's write axis before anything
+        // else in the slot runs: the machine's two `sta`s sit right here, ahead of
+        // the `$5402` window reload, the `$5460` gate and both sprite legs.
+        feed.note_rng_step(index, *rng);
 
         // `$5402 GetShrapnelBitmap`: the window this slot's gate and draw use.
         // With the page in the frame the domain reloads it from the **live**
@@ -5367,6 +5385,152 @@ mod tests {
             store_low_byte(0x1234, 0x34 ^ 2),
             "the XOR still runs ahead of the add, unmoved by the recorder"
         );
+    }
+
+    /// 【P195a】The score's RNG XOR is placed on the axis, ahead of the scoreboard's
+    /// erase pass: its `stores_before` counts what the frame had already stored, and
+    /// **not** the digits the same `IncreaseScore` call goes on to write.
+    #[test]
+    fn the_score_rng_xor_is_placed_ahead_of_the_digits_it_precedes() {
+        let mut page = Screen::new();
+        page.arm_page_change_log();
+        page.anchor_net();
+        let mut rng = 0x1234u16;
+        let mut score = Bcd16::ZERO;
+        increase_score_with_screen(&mut page, &mut rng, &mut score, 2);
+        let arrivals = page.rng_arrivals();
+        assert_eq!(arrivals.arrivals().len(), 1);
+        assert_eq!(arrivals.overflow(), 0);
+        let arrival = arrivals.arrivals()[0];
+        assert_eq!(arrival.writer, RngWriter::IncreaseScoreXor);
+        assert_eq!(arrival.detail, 2, "the record carries the delta it XOR-ed");
+        assert_eq!(
+            arrival.rng_after,
+            store_low_byte(0x1234, 0x34 ^ 2),
+            "the placed value is the word after the XOR, not after anything later"
+        );
+        assert_eq!(
+            (arrival.position, arrival.stores_before),
+            (0, 0),
+            "the XOR precedes this call's own two digit passes, so nothing is behind it yet"
+        );
+        assert!(
+            page.frame_store_count() > 0,
+            "the two digit passes stored, so a later arrival in the same frame cannot read zero"
+        );
+    }
+
+    /// 【P195a】The shared switch again, from the other side: with the page-change log
+    /// unarmed the RNG window stays empty, because a window of positions that all read
+    /// zero would claim an order the recorder never saw.
+    #[test]
+    fn rng_arrivals_share_the_page_change_switch() {
+        let mut page = Screen::new();
+        let mut rng = 0x0000u16;
+        let mut score = Bcd16::ZERO;
+        increase_score_with_screen(&mut page, &mut rng, &mut score, 2);
+        assert!(page.rng_arrivals().arrivals().is_empty());
+        assert_eq!(page.rng_arrivals().overflow(), 0);
+        page.arm_page_change_log();
+        increase_score_with_screen(&mut page, &mut rng, &mut score, 2);
+        assert_eq!(
+            page.rng_arrivals().arrivals().len(),
+            1,
+            "one arm, one frame body's worth of calls, one arrival"
+        );
+    }
+
+    /// 【P195a】The shrapnel leg's own shape, with no machine in the room: one arrival
+    /// per slot, in the machine's slot order, carrying the word **after** that slot's
+    /// step, and placed behind the frame-start erase pass rather than at position zero.
+    /// The ridden life (【P195a】`domain_rng_arrival_tests`) checks the same shape against
+    /// the board store for store; this witness is what keeps the shape provable when the
+    /// board is not.
+    #[test]
+    fn the_shrapnel_frame_places_one_rng_arrival_per_slot() {
+        let mut page = Screen::new();
+        page.arm_page_change_log();
+        let mut slots = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        // One live fragment. The census fact this test exists to protect is that the
+        // step runs on **every** slot regardless of what is alive, so the placement
+        // count must not depend on this choice — and one fragment is enough to make the
+        // frame's store stream non-empty, which the placement assertion below needs.
+        slots[3] = Shrapnel {
+            status: 3,
+            x_column: 0x10,
+            y: 0x40,
+            color: 0x07,
+            ..Shrapnel::default()
+        };
+        let mut paras = [Para::default(); PARA_SLOTS];
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        let mut rng = 0x1234u16;
+        let mut score = Bcd16::ZERO;
+        let mut cursor = 0u8;
+        let mut world = ShrapnelPageWorld {
+            paras: &mut paras,
+            fliers: &mut fliers,
+        };
+        let mut tails = ShrapnelTails {
+            score: &mut score,
+            shrapnel_cursor: &mut cursor,
+            report: ShrapnelTailReport::default(),
+        };
+        update_shrapnel_with_page_and_tails(
+            &mut slots, &mut rng, 0, &mut world, &mut tails, &mut page,
+        );
+        let arrivals = page.rng_arrivals();
+        assert_eq!(arrivals.overflow(), 0, "one frame outgrew the RNG window");
+        assert_eq!(
+            arrivals.arrivals().len(),
+            SHRAPNEL_SLOTS,
+            "a page-carrying shrapnel frame placed {} arrivals, not one per slot",
+            arrivals.arrivals().len()
+        );
+        let words: Vec<u16> = arrivals.arrivals().iter().map(|a| a.rng_after).collect();
+        // Measured, then pinned: slot 0 walks the carry (`SHRAPNEL_RNG_STEP + 1`) and
+        // every other slot the plain step, so the window's own sequence is the frame's
+        // RNG law read back one draw at a time — not the last value stamped fourteen
+        // times, which is exactly what a field-level check would have let through.
+        assert_eq!(
+            words,
+            vec![
+                0x4C00, 0x85CB, 0xBF96, 0xF961, 0x332C, 0x6CF7, 0xA6C2, 0xE08D, 0x1A58, 0x5423,
+                0x8DEE, 0xC7B9, 0x0184, 0x3B4F
+            ],
+            "the shrapnel frame's RNG draws left the step law"
+        );
+        for (slot, arrival) in arrivals.arrivals().iter().enumerate() {
+            assert_eq!(
+                arrival.writer,
+                RngWriter::ShrapnelSlot,
+                "arrival {slot} names a different writer"
+            );
+            assert_eq!(
+                usize::from(arrival.detail),
+                slot,
+                "arrival {slot} names slot {}",
+                arrival.detail
+            );
+            assert!(
+                arrival.stores_before <= page.frame_store_count(),
+                "arrival {slot} was placed after {} stores in a frame that made {}",
+                arrival.stores_before,
+                page.frame_store_count()
+            );
+        }
+        // The window's tail is the frame's word: the per-draw stream sits under the
+        // boundary net, it does not replace it.
+        assert_eq!(
+            arrivals.arrivals().last().map(|a| a.rng_after),
+            Some(rng),
+            "the last placement is not the word the frame ended on"
+        );
+        // This fixture's frame paints nothing (one fragment, a blank page, no gate hit),
+        // so it places nothing on the store axis: **placement** is the ridden life's
+        // claim, where the board answers it store for store. Registered rather than
+        // dressed up — a fixture that cannot see the axis does not vouch for it.
+        assert_eq!(page.frame_store_count(), 0, "the fixture started storing");
     }
 
     /// 【P192a】The shared switch: unarmed, nothing is recorded anywhere — and the

@@ -44,7 +44,7 @@ use crate::restart::{
 };
 use crate::rules::promote_high_score;
 use crate::score::Bcd16;
-use crate::screen::{BombDrawLog, ScoreArrivals, Screen};
+use crate::screen::{BombDrawLog, RngArrivals, ScoreArrivals, Screen};
 use crate::state::{DomainSnapshot, Printout};
 use crate::text::TextPage;
 
@@ -135,6 +135,11 @@ pub struct FrameEffects {
     pub spkr_reads: usize,
     /// Score stores this frame paid ([`Screen::score_arrivals`]).
     pub score_events: usize,
+    /// 【P195a】Random-number steps this frame took ([`Screen::rng_arrivals`]).
+    /// A count of **steps**, not of bus stores: the machine answers each shrapnel
+    /// step with two stores (`$42E4` then `$42E5`), so a body frame reads fourteen
+    /// here and twenty-eight on the board's census.
+    pub rng_draws: usize,
     /// 【P193a】Page bytes **net** changed this frame ([`Screen::net_page_changed`])
     /// — bytes stored this frame whose final value differs from the frame start.
     /// This is the drawer a ride can close against the board every frame, because
@@ -837,6 +842,7 @@ impl Game {
                 .expect("no frame body has run yet in this session")
                 .spkr_reads() as usize,
             score_events: page.score_arrivals().arrivals().len(),
+            rng_draws: page.rng_arrivals().arrivals().len(),
             page_changed_net: page.net_page_changed(),
         }
     }
@@ -847,6 +853,14 @@ impl Game {
     #[must_use]
     pub fn score_arrivals(&self) -> ScoreArrivals {
         self.page.score_arrivals()
+    }
+
+    /// 【P195a】The frame's random-number steps, straight off the session's page
+    /// recorder (【P195a】[`Screen::rng_arrivals`], an owned `Copy` window — call
+    /// [`RngArrivals::arrivals`] on it for the ordered stream).
+    #[must_use]
+    pub fn rng_arrivals(&self) -> RngArrivals {
+        self.page.rng_arrivals()
     }
 
     /// The speaker axis of the last frame body this session ran.

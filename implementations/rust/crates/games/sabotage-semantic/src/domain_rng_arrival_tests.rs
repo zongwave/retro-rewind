@@ -1,0 +1,498 @@
+//! 【P195a】the frame's **random draws**, placed one by one instead of netted at the
+//! boundary.
+//!
+//! `DomainSnapshot::rng_state` is one of the fields every ride diffs, so the frame's
+//! `$42E4:$42E5` pair has always been *net*-correct on both sides. That equality is
+//! weak in exactly the way 【P193a】's page net was weak: it reports the last
+//! addition and says nothing about the draws before it. A quiet life's body frames
+//! each move that word **fourteen** times (one step per shrapnel slot), so a frame
+//! whose model stepped the word once and faked the other thirteen passed every field
+//! check ever written for it.
+//!
+//! # The board answer exists — at the bus, not at a breakpoint
+//!
+//! The fused routine layer owns `$52EE` as one step, so a program-counter census on a
+//! riding machine reads nothing inside it; [`SemanticMachine::defuse_routines`] is
+//! what 【P78b】 established as the window (same instructions, same page, and every
+//! address inside the routine visitable). A **store** census is stricter and simpler
+//! than a pc census: every 6502 store goes through [`Bus::write`], fused or not, so
+//! [`CensusBus`] records each store into the RNG pair with the pc that made it, the
+//! byte stored, and how many HIRES stores the frame had already taken. Reading the
+//! pair back gives the word after **each individual draw** — the machine's own
+//! per-draw trajectory, which is what this module feeds the domain's
+//! [`sabotage_domain::Screen::rng_arrivals`] window against.
+//!
+//! # What the census says about a quiet life (pinned below)
+//!
+//! **Eight** sites write the pair. `$5324`/`$532C` - the `$531F`-`$532C` step inside the
+//! fourteen-slot shrapnel frame - carry **20,160** of the ride's **20,385** stores, in
+//! **exactly fourteen pairs per body frame**, always low byte then high byte, and with no
+//! dependence on whether any fragment is alive to be moved. A quiet life ridden to its own
+//! death takes 720 frames; the 719 that stop inside `MAIN` are the ones compared here, since
+//! the 720th leaves `MAIN` in the middle of its own tail. The remaining **225 stores in 72
+//! frames** belong to four sites whose page is not in the caller's hands (`$44D8`, `$4552`,
+//! `$5169`/`$5171`, `$61A9`/`$61AE`), so the domain places no arrival for them and this module
+//! counts them rather than pretending the window is complete.
+//!
+//! # The currency: gross stores, not changed bytes
+//!
+//! Both position counters had to be chosen rather than assumed.
+//! [`sabotage_domain::Screen::page_changes`] records a byte only when its **net** value moves,
+//! and 【P194a】 measured that a session's write stream is largely reprint: 336,143 of 533,727
+//! marked writes on one cross-life ride put back the byte that was already there. Counting
+//! draws in that currency pins every step of a reprint-heavy draw leg to one number - this
+//! witness's first run reported `0, 0, ..., 0` and still looked strictly increasing - so
+//! [`sabotage_domain::RngArrival::stores_before`] counts every store the frame's merge
+//! primitives made, changed byte or not, which is the same thing [`CensusBus`] counts for the
+//! machine. The two frame totals are asserted equal every frame and pinned as a ride sum
+//! below. [`sabotage_domain::RngArrival::position`] keeps the changed-byte currency and is
+//! only checked never to outrun the gross count it sits inside.
+//!
+//! What this does **not** prove: the **in-frame** order of the four unplaced sites - their
+//! value is still closed only at the boundary, and the window deliberately carries no record
+//! for them. Nor does anything here order the domain's stores against the machine's cycle by
+//! cycle: the currency is per-frame counts and per-draw order, not cycles.
+use crate::domain_export;
+use crate::domain_tick_frame_tests::boot_quiet_game;
+use crate::ram_map::{RNG_WORD_HI, RNG_WORD_LO};
+use crate::{SemanticMachine, KEYLOOP, MAIN};
+use apple2_machine::bus::{Apple2Bus, Bus};
+use apple2_machine::cpu::Cpu;
+use sabotage_domain::{Game, RngWriter, Screen, HIRES_PAGE_SIZE};
+use std::collections::BTreeMap;
+
+/// `$2000`: the HIRES page's first byte — the store stream the two position counters
+/// both walk (in different currencies; see the module doc).
+const PAGE_LO: usize = 0x2000;
+/// One past the page.
+const PAGE_HI: usize = PAGE_LO + HIRES_PAGE_SIZE;
+
+/// `$5324`/`$532C`: the two `sta`s of the `$531F`-`$532C` per-slot RNG step inside
+/// the fourteen-slot shrapnel frame. The domain's twin is
+/// [`sabotage_domain::RngWriter::ShrapnelSlot`].
+const SHRAPNEL_RNG_LO_SITE: u16 = 0x5324;
+/// `$532C`: the high byte of the same step.
+const SHRAPNEL_RNG_HI_SITE: u16 = 0x532C;
+
+/// One store into the RNG pair.
+#[derive(Clone, Copy, Debug)]
+struct Draw {
+    /// The instruction that stored.
+    pc: u16,
+    /// `$42E4` or `$42E5`.
+    addr: u16,
+    /// The byte stored.
+    val: u8,
+    /// How many HIRES stores the frame had already taken when this one landed.
+    page_before: u64,
+}
+
+/// The machine's bus behind an RNG store recorder. Nothing else is added: reads,
+/// cycles and every other store pass straight through.
+struct CensusBus {
+    inner: Apple2Bus,
+    pc: u16,
+    draws: Vec<Draw>,
+    page_stores: u64,
+}
+
+impl CensusBus {
+    fn new(inner: Apple2Bus) -> Self {
+        Self {
+            inner,
+            pc: 0,
+            draws: Vec::new(),
+            page_stores: 0,
+        }
+    }
+
+    /// Open a frame window: forget this frame's stores and rewind its counter.
+    fn begin_frame(&mut self) {
+        self.draws.clear();
+        self.page_stores = 0;
+    }
+
+    /// The frame's stores at the shrapnel step, folded into the words the machine
+    /// wrote: each slot stores `$42E4` then `$42E5`, so one pair is one draw.
+    fn shrapnel_words(&self) -> Vec<u16> {
+        let mut words = Vec::new();
+        let mut pending: Option<u8> = None;
+        for draw in self.shrapnel_stores() {
+            if draw.pc == SHRAPNEL_RNG_LO_SITE {
+                assert_eq!(
+                    draw.addr, RNG_WORD_LO,
+                    "the step's first store went to ${:#06X}, not the RNG low byte",
+                    draw.addr
+                );
+                pending = Some(draw.val);
+            } else if let Some(lo) = pending.take() {
+                assert_eq!(
+                    draw.addr, RNG_WORD_HI,
+                    "the step's second store went to ${:#06X}, not the RNG high byte",
+                    draw.addr
+                );
+                words.push(u16::from(lo) | (u16::from(draw.val) << 8));
+            }
+        }
+        assert!(
+            pending.is_none(),
+            "a shrapnel pair stored its low byte only"
+        );
+        words
+    }
+
+    /// Every store this frame made at either half of the shrapnel step.
+    fn shrapnel_stores(&self) -> impl Iterator<Item = &Draw> {
+        self.draws
+            .iter()
+            .filter(|d| d.pc == SHRAPNEL_RNG_LO_SITE || d.pc == SHRAPNEL_RNG_HI_SITE)
+    }
+
+    /// The frame's shrapnel-step positions, in frame order: how many HIRES stores
+    /// preceded each pair's first store.
+    fn shrapnel_positions(&self) -> Vec<u64> {
+        self.draws
+            .iter()
+            .filter(|d| d.pc == SHRAPNEL_RNG_LO_SITE)
+            .map(|d| d.page_before)
+            .collect()
+    }
+}
+
+impl Bus for CensusBus {
+    #[inline]
+    fn read(&mut self, addr: u16) -> u8 {
+        self.inner.read(addr)
+    }
+
+    #[inline]
+    fn write(&mut self, addr: u16, val: u8) {
+        if (PAGE_LO as u16..PAGE_HI as u16).contains(&addr) {
+            self.page_stores += 1;
+        }
+        if addr == RNG_WORD_LO || addr == RNG_WORD_HI {
+            self.draws.push(Draw {
+                pc: self.pc,
+                addr,
+                val,
+                page_before: self.page_stores,
+            });
+        }
+        self.inner.write(addr, val);
+    }
+
+    #[inline]
+    fn read_const(&mut self, addr: u16, val: u8) -> u8 {
+        self.inner.read_const(addr, val)
+    }
+
+    fn instruction_end(&mut self) -> (bool, bool) {
+        self.inner.instruction_end()
+    }
+
+    fn taken_branch(&mut self) {
+        self.inner.taken_branch();
+    }
+
+    fn interrupt_vector_override(&mut self, is_brk: bool) -> Option<u16> {
+        self.inner.interrupt_vector_override(is_brk)
+    }
+}
+
+/// A riding machine whose bus records the RNG stores. Same dispatch as
+/// [`SemanticMachine::step`] with the fused layer dropped, so the pc handed to the
+/// recorder is a ROM address inside the routine rather than its caller's `jsr`.
+struct Ridden {
+    cpu: Cpu,
+    bus: CensusBus,
+}
+
+impl Ridden {
+    fn attach(mut m: SemanticMachine) -> Self {
+        m.defuse_routines(true);
+        let SemanticMachine {
+            cpu,
+            bus,
+            fb: _,
+            code_mask: _,
+            defused: _,
+        } = m;
+        Self {
+            cpu,
+            bus: CensusBus::new(bus),
+        }
+    }
+
+    fn step(&mut self) {
+        self.bus.pc = self.cpu.pc;
+        if !crate::generated::dispatch(&mut self.cpu, &mut self.bus) {
+            self.cpu.step(&mut self.bus);
+        }
+    }
+
+    fn run_frame(&mut self, max_steps: u64) -> u16 {
+        let mut n = 0u64;
+        loop {
+            if n >= max_steps {
+                return self.cpu.pc;
+            }
+            self.step();
+            n += 1;
+            let pc = self.cpu.pc;
+            if pc == MAIN || pc == KEYLOOP {
+                return pc;
+            }
+        }
+    }
+
+    /// The page as the board's RAM holds it, for handing a mid-life session over.
+    fn page(&self) -> Vec<u8> {
+        self.bus.inner.ram[PAGE_LO..PAGE_HI].to_vec()
+    }
+
+    /// The RNG word straight out of `$42E5:$42E4`.
+    fn rng_word(&self) -> u16 {
+        let lo = u16::from(self.bus.inner.ram[RNG_WORD_LO as usize]);
+        let hi = u16::from(self.bus.inner.ram[RNG_WORD_HI as usize]);
+        lo | (hi << 8)
+    }
+}
+
+/// Store census of a quiet life: every frame from the opening until the machine
+/// leaves `MAIN` on its own. Returns one row per ridden frame — the pc it stopped on
+/// and the frame's per-site store counts.
+fn census_a_quiet_life(seed: u32) -> Vec<(u16, BTreeMap<u16, u64>)> {
+    let mut r = Ridden::attach(boot_quiet_game(seed));
+    let mut ride: Vec<(u16, BTreeMap<u16, u64>)> = Vec::new();
+    loop {
+        r.bus.begin_frame();
+        let pc = r.run_frame(400_000);
+        let mut sites: BTreeMap<u16, u64> = BTreeMap::new();
+        for draw in &r.bus.draws {
+            *sites.entry(draw.pc).or_default() += 1;
+        }
+        ride.push((pc, sites));
+        assert!(ride.len() < 4_000, "the quiet player never died");
+        if pc != MAIN {
+            assert_eq!(
+                pc,
+                KEYLOOP,
+                "frame {}: left MAIN to {pc:#06X}",
+                ride.len() - 1
+            );
+            return ride;
+        }
+    }
+}
+
+/// The census itself, pinned: which sites write the RNG word in a life nobody
+/// steers, and how the shrapnel step's fourteen pairs per frame sit inside them.
+#[test]
+fn a_quiet_life_stores_the_rng_word_at_six_sites_only() {
+    let ride = census_a_quiet_life(0x8ACE);
+    let mut sites: BTreeMap<u16, u64> = BTreeMap::new();
+    for (_, frame_sites) in &ride {
+        for (pc, count) in frame_sites {
+            *sites.entry(*pc).or_default() += count;
+        }
+    }
+    let total: u64 = sites.values().sum();
+    println!(
+        "quiet life: {} frames ridden, {total} stores at {} sites",
+        ride.len(),
+        sites.len()
+    );
+    for (pc, count) in &sites {
+        println!("  ${pc:#06X}: {count}");
+    }
+    // Eight store sites, and no others: the fourteen-slot step's pair, the two
+    // `+$7B` / `+$43` steps, the two `+$57`-shaped sites, and the `$61A9`/`$61AE`
+    // pair. A new writer in the model or a new reader of the census trips this.
+    assert_eq!(
+        sites.keys().copied().collect::<Vec<_>>(),
+        vec![
+            0x44D8,
+            0x4552,
+            0x5169,
+            0x5171,
+            SHRAPNEL_RNG_LO_SITE,
+            SHRAPNEL_RNG_HI_SITE,
+            0x61A9,
+            0x61AE
+        ],
+        "the RNG pair has a store site this census did not predict"
+    );
+    // Every ridden frame — including the last one, which leaves MAIN in the middle of
+    // its own tail — carries exactly two stores per shrapnel slot. Nothing about the
+    // step is conditional on a fragment being alive.
+    for (index, (pc, frame_sites)) in ride.iter().enumerate() {
+        let step: u64 = frame_sites
+            .get(&SHRAPNEL_RNG_LO_SITE)
+            .copied()
+            .unwrap_or_default()
+            + frame_sites
+                .get(&SHRAPNEL_RNG_HI_SITE)
+                .copied()
+                .unwrap_or_default();
+        assert_eq!(
+            step, 28,
+            "frame {index} (which stopped on {pc:#06X}) carried {step} stores at the \
+             fourteen-slot step, not 28"
+        );
+    }
+    // The shrapnel law is the writer: 10,080 of the ride's 20,385 stores.
+    assert_eq!(sites[&SHRAPNEL_RNG_LO_SITE], 10_080);
+    assert_eq!(sites[&SHRAPNEL_RNG_HI_SITE], 10_080);
+    assert_eq!(total, 20_385);
+}
+
+/// The claim: on a ridden life, the domain's RNG window carries **one record per shrapnel
+/// slot step, in slot order, with the word the machine stored after that step, at the place in
+/// the frame's store stream where the machine stored it** - not merely the word it stored last.
+#[test]
+fn every_shrapnel_step_lands_on_the_domains_write_axis() {
+    let mut r = Ridden::attach(boot_quiet_game(0x8ACE));
+    let snapshot = domain_export::snapshot(&r.bus.inner);
+    let page = Screen::from_page(&r.page()).expect("the board's page is a page");
+    let mut game = Game::new(snapshot, page);
+    game.arm_page_change_log();
+
+    let mut unplaced_frames = 0u32;
+    let mut unplaced_stores = 0u64;
+    let mut store_total = 0u64;
+    let mut frames = 0u32;
+    loop {
+        let buttons = [r.bus.inner.button[0], r.bus.inner.button[1]];
+        // No key is ever pressed on either side, so the latch axis (【P178a】/【P182a】)
+        // is not what this ride is for - and it could not be: the board's `$C000` still
+        // holds the steer byte that opened the life, whose strobe the frame body has
+        // long since cleared, while a session adopted mid-life has no key of its own.
+        let _ = game.tick(0, buttons);
+        r.bus.begin_frame();
+        let pc = r.run_frame(400_000);
+        if pc != MAIN {
+            assert_eq!(pc, KEYLOOP, "frame {frames}: left MAIN to {pc:#06X}");
+            break;
+        }
+        let board = r.bus.shrapnel_words();
+        let board_positions = r.bus.shrapnel_positions();
+        let arrivals = game.rng_arrivals();
+        assert_eq!(
+            arrivals.overflow(),
+            0,
+            "frame {frames}: the frame outgrew the RNG window \
+             ({} placed, {} overflowed)",
+            arrivals.arrivals().len(),
+            arrivals.overflow()
+        );
+        let domain: Vec<_> = arrivals
+            .arrivals()
+            .iter()
+            .filter(|a| a.writer == RngWriter::ShrapnelSlot)
+            .collect();
+        assert_eq!(
+            domain.len(),
+            board.len(),
+            "frame {frames}: the machine stored the shrapnel step {} times while the \
+             session placed {} arrivals",
+            board.len(),
+            domain.len()
+        );
+        assert_eq!(
+            board_positions.len(),
+            board.len(),
+            "frame {frames}: the census saw {} shrapnel pairs but only {} low-byte stores",
+            board.len(),
+            board_positions.len()
+        );
+        for (slot, (arrival, word)) in domain.iter().zip(board.iter()).enumerate() {
+            assert_eq!(
+                usize::from(arrival.detail),
+                slot,
+                "frame {frames}: arrival {slot} names slot {}",
+                arrival.detail
+            );
+            assert_eq!(
+                arrival.rng_after, *word,
+                "frame {frames} slot {slot}: the session drew {:04X} where the machine \
+                 stored {word:04X}",
+                arrival.rng_after
+            );
+            // 【P195a】the placement, in the shared currency: how many HIRES stores each
+            // side had already taken when this draw landed.
+            assert_eq!(
+                arrival.stores_before, board_positions[slot],
+                "frame {frames} slot {slot}: the machine had taken {} HIRES stores before \
+                 this step while the session had taken {}",
+                board_positions[slot], arrival.stores_before
+            );
+            // The two currencies stay in their lanes: a changed-byte count can lag a gross
+            // one but never lead it, since every changed byte is also a store.
+            assert!(
+                u64::from(arrival.position) <= arrival.stores_before,
+                "frame {frames} slot {slot}: the changed-byte position {} outran the gross \
+                 store count {} - one of the two counters is not a frame count",
+                arrival.position,
+                arrival.stores_before
+            );
+        }
+        // The frame totals, asserted not measured: if these two disagree, the per-slot
+        // placements above cannot mean the same thing on both sides.
+        assert_eq!(
+            r.bus.page_stores,
+            game.page().frame_store_count(),
+            "frame {frames}: the machine stored {} HIRES bytes this frame while the session \
+             counted {}",
+            r.bus.page_stores,
+            game.page().frame_store_count()
+        );
+        store_total += r.bus.page_stores;
+
+        // The boundary half, re-checked here so a reader knows the per-draw stream sits
+        // on top of a net equality rather than replacing it.
+        assert_eq!(
+            game.snapshot().rng_state,
+            r.rng_word(),
+            "frame {frames}: the RNG word drifted"
+        );
+        // Named gap: stores the window does not place.
+        let other = r
+            .bus
+            .draws
+            .iter()
+            .filter(|d| d.pc != SHRAPNEL_RNG_LO_SITE && d.pc != SHRAPNEL_RNG_HI_SITE)
+            .count();
+        if other > 0 {
+            unplaced_frames += 1;
+            unplaced_stores += other as u64;
+        }
+        assert_eq!(
+            arrivals.arrivals().len(),
+            domain.len(),
+            "frame {frames}: the window carried {} arrivals that are not shrapnel steps, \
+             which this ride has no law for",
+            arrivals.arrivals().len() - domain.len()
+        );
+        frames += 1;
+        assert!(frames < 4_000, "the quiet player never died");
+    }
+    // The ride's own shape, pinned: this life, this many frames, this many page stores on
+    // each side, and this much of the RNG stream the window deliberately does not place.
+    assert_eq!(frames, 719, "the ridden life changed length");
+    assert_eq!(
+        store_total, 274_810,
+        "the ride's HIRES store stream changed size"
+    );
+    assert_eq!(
+        (unplaced_frames, unplaced_stores),
+        (72, 225),
+        "the unplaced RNG sites moved: {} frames carrying {} stores, pinned 72/225",
+        unplaced_frames,
+        unplaced_stores
+    );
+    println!(
+        "ridden {frames} frames / {store_total} HIRES stores on both sides; {} frames carry \
+         {} RNG stores the window does not place",
+        unplaced_frames, unplaced_stores
+    );
+}

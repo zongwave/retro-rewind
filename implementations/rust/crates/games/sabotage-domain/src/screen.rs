@@ -304,6 +304,15 @@ pub struct Screen {
     /// Sixth window of the family, inert until [`Screen::arm_page_change_log`], same
     /// exclusion from page equality, same per-frame clear by [`Screen::begin_frame`].
     score_arrivals: ScoreArrivals,
+    /// 【P195a】This frame's random-number steps, placed on the same in-frame axis
+    /// as the read-side windows and the two side-effect windows before it — the
+    /// seventh window of the family, inert until [`Screen::arm_page_change_log`],
+    /// same exclusion from page equality, same per-frame clear by
+    /// [`Screen::begin_frame`].
+    rng_arrivals: RngArrivals,
+    /// 【P195a】HIRES stores inside the open net window; reset by [`Screen::anchor_net`]
+    /// with the rest of that window, read through [`Screen::frame_store_count`].
+    frame_stores: u64,
     /// 【P193a】Whether a frame window is open for [`Screen::net_page_changed`] —
     /// set by [`Screen::begin_frame`] (the frame body's own opening in
     /// [`crate::clock::frame_body`]), because only a snapshot taken *there* is the
@@ -1820,6 +1829,116 @@ impl ScoreArrivals {
     }
 }
 
+/// 【P195a】Which domain law stepped the `$42E4:$42E5` random-number word.
+///
+/// A defused store census of a quiet life (1,200 frames, `sabotage-semantic`'s
+/// `domain_rng_arrival_tests`) counts **six** ROM sites that write that pair:
+/// `$5324`/`$532C` (the `$52EE` shrapnel frame — one step per slot, fourteen per
+/// frame whose body runs, 10,080 of the 10,265 stores), `$5169`/`$5171` and
+/// `$61A9`/`$61AE` (the `+$7B` / `+$43` steps the burst and creation paths take),
+/// `$44D8`/`$4552` (the `+$57`-shaped steps of the `$44xx`/`$45xx` group) and the
+/// XOR at `$5BC1` inside `IncreaseScore`. This window places the two whose moment
+/// the domain can put on the frame's write axis, because the page is in the
+/// caller's hands where they run. The other sites stay boundary-only: their
+/// **value** is closed by [`crate::state::DomainSnapshot::rng_state`], which every
+/// ride diffs at the frame boundary, but nothing here claims to place them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RngWriter {
+    /// `$531F`-`$532C`: one slot's step inside the fourteen-slot shrapnel frame.
+    /// [`RngArrival::detail`] is the slot index, so the record names which of the
+    /// fourteen stores the machine made this is.
+    ShrapnelSlot,
+    /// `$5BBE`: the score delta XOR-ed into the RNG low byte, which `IncreaseScore`
+    /// runs **ahead** of the scoreboard's two digit passes.
+    /// [`RngArrival::detail`] is the delta.
+    IncreaseScoreXor,
+}
+
+/// 【P195a】One RNG step inside one frame: who took it, what the word became, and
+/// how many page changes the frame had already taken when it happened.
+///
+/// The seventh window of the 【P170a】 family and the third whose subject is a side
+/// effect. Until now the frame's random draws existed only as a boundary field
+/// equality ([`crate::state::DomainSnapshot::rng_state`]): that says the last
+/// addition landed, and says nothing about the thirteen draws before it. The board
+/// answer is stronger than that — the census above reads out the word **after each
+/// individual store**, so this window is checkable per draw rather than per frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RngArrival {
+    /// Which law stepped the word.
+    pub writer: RngWriter,
+    /// Slot index for [`RngWriter::ShrapnelSlot`], the score delta for
+    /// [`RngWriter::IncreaseScoreXor`].
+    pub detail: u8,
+    /// The 16-bit word **after** this step: what the machine stored at `$42E4`
+    /// (low) and `$42E5` (high) in that order.
+    pub rng_after: u16,
+    /// [`Screen::page_changes`]`().len()` at the instant of the step. Shares
+    /// [`Screen::arm_page_change_log`] with [`ScoreArrival::position`] for the same
+    /// reason: an unarmed write stream would pin every draw to position zero.
+    pub position: u32,
+    /// 【P195a】[`Screen::frame_store_count`] at the instant of the step: how many HIRES
+    /// **stores** the frame had already taken, changed byte or not. This is the half a
+    /// board census can answer for itself, so it is the half the arrival is checked on.
+    pub stores_before: u64,
+}
+
+impl RngArrival {
+    /// Filler for the unused slots of an [`RngArrivals`] window.
+    const EMPTY: Self = Self {
+        writer: RngWriter::ShrapnelSlot,
+        detail: 0,
+        rng_after: 0,
+        position: 0,
+        stores_before: 0,
+    };
+}
+
+/// Fourteen slot steps on every frame whose body runs, plus the score XORS and
+/// whatever the tails' own bursts add: twenty-four is headroom without a growth
+/// path, so [`RngArrivals::overflow`] is an invariant, not a capacity to tune —
+/// a frame that outgrows it has a write axis the ledger has not read.
+pub const RNG_ARRIVAL_CAPACITY: usize = 24;
+
+/// A fixed window over one frame's [`RngArrival`]s, in the order the steps ran.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RngArrivals {
+    items: [RngArrival; RNG_ARRIVAL_CAPACITY],
+    len: usize,
+    overflow: u32,
+}
+
+impl RngArrivals {
+    /// An empty window; `const` so [`Screen::new`] can stay a `const fn`.
+    pub const EMPTY: Self = Self {
+        items: [RngArrival::EMPTY; RNG_ARRIVAL_CAPACITY],
+        len: 0,
+        overflow: 0,
+    };
+
+    /// This frame's RNG steps, oldest first.
+    #[must_use]
+    pub fn arrivals(&self) -> &[RngArrival] {
+        &self.items[..self.len]
+    }
+
+    /// Steps past [`RNG_ARRIVAL_CAPACITY`]: zero is the only reading a witness
+    /// should accept, exactly as in [`ScoreArrivals::overflow`].
+    #[must_use]
+    pub fn overflow(&self) -> u32 {
+        self.overflow
+    }
+
+    fn push(&mut self, arrival: RngArrival) {
+        if self.len < RNG_ARRIVAL_CAPACITY {
+            self.items[self.len] = arrival;
+            self.len += 1;
+        } else {
+            self.overflow += 1;
+        }
+    }
+}
+
 /// What one [`Screen`] was asked at the shell probe's `$5F70` gates, and what it
 /// answered.
 ///
@@ -1888,6 +2007,8 @@ impl Screen {
             sound_arrivals: SoundArrivals::EMPTY,
             sound_arrivals_armed: false,
             score_arrivals: ScoreArrivals::EMPTY,
+            rng_arrivals: RngArrivals::EMPTY,
+            frame_stores: 0,
             frame_started: false,
             frame_marks: [0; HIRES_PAGE_SIZE / 64],
             frame_snapshot: [0; HIRES_PAGE_SIZE],
@@ -1919,6 +2040,8 @@ impl Screen {
             sound_arrivals: SoundArrivals::EMPTY,
             sound_arrivals_armed: false,
             score_arrivals: ScoreArrivals::EMPTY,
+            rng_arrivals: RngArrivals::EMPTY,
+            frame_stores: 0,
             frame_started: false,
             frame_marks: [0; HIRES_PAGE_SIZE / 64],
             frame_snapshot: [0; HIRES_PAGE_SIZE],
@@ -1965,6 +2088,7 @@ impl Screen {
         }
         self.frame_started = true;
         self.frame_marks = [0; HIRES_PAGE_SIZE / 64];
+        self.frame_stores = 0;
         self.frame_snapshot = self.page;
     }
 
@@ -1988,7 +2112,21 @@ impl Screen {
         if !self.frame_started {
             return;
         }
+        self.frame_stores += 1;
         self.frame_marks[offset / 64] |= 1u64 << (offset % 64);
+    }
+
+    /// 【P195a】How many HIRES **stores** the open frame window has taken — every
+    /// [`Screen::record_page_change`]-adjacent store primitive, whether or not the byte
+    /// moved. This is the currency the board's own store census counts in (a 6502
+    /// `STA` lands whether or not the cell changes), which is why [`RngArrival`] carries
+    /// it beside its [`RngArrival::position`]: the two sides can only be lined up in a
+    /// currency both count in, and [`Screen::page_changes`] is not it (it skips bytes
+    /// that net to nothing — 【P194a】 measured **336,143 of 533,727** marks in that
+    /// class on one ride).
+    #[must_use]
+    pub fn frame_store_count(&self) -> u64 {
+        self.frame_stores
     }
 
     /// 【P193a】How many page bytes **net changed** inside the open frame window: a
@@ -2102,6 +2240,7 @@ impl Screen {
         self.bomb_arrivals = BombArrivalPositions::EMPTY;
         self.sound_arrivals = SoundArrivals::EMPTY;
         self.score_arrivals = ScoreArrivals::EMPTY;
+        self.rng_arrivals = RngArrivals::EMPTY;
     }
 
     /// 【P167a】Start recording **this frame's** page changes
@@ -2111,8 +2250,9 @@ impl Screen {
     /// front end that never compares timelines should not pay for a vector.
     ///
     /// ★【P192a】this switch is **shared** with the score-arrival window
-    /// ([`Screen::score_arrivals`]): a score store records only while the page-change
-    /// recorder is armed. The reason is the trap [`Screen::arm_sound_arrivals`] spells
+    /// ([`Screen::score_arrivals`]) and, since 【P195a】, with the RNG-step window
+    /// ([`Screen::rng_arrivals`]): a score store or a random draw records only while
+    /// the page-change recorder is armed. The reason is the trap [`Screen::arm_sound_arrivals`] spells
     /// out — an unarmed write stream leaves every [`ScoreArrival::position`] at zero,
     /// and a timeline of score events all pinned to frame position zero is the one
     /// reading that would lie about the frame's order.
@@ -2273,6 +2413,14 @@ impl Screen {
         self.score_arrivals
     }
 
+    /// 【P195a】This frame's random-number steps ([`RngArrivals`]) — empty until
+    /// [`Screen::arm_page_change_log`] (the shared switch), cleared every frame by
+    /// [`Screen::begin_frame`].
+    #[must_use]
+    pub fn rng_arrivals(&self) -> RngArrivals {
+        self.rng_arrivals
+    }
+
     /// The recorder's one score write, from the frame's own `$5BB8` path in
     /// [`crate::updates::increase_score_with_screen`] — the only place that holds the
     /// delta, the post-add score and the page in the same breath. Shares the
@@ -2288,6 +2436,22 @@ impl Screen {
             delta,
             score,
             position: self.page_changes.len() as u32,
+        });
+    }
+
+    /// 【P195a】Place one RNG step on the frame's side-effect axis, from the law
+    /// that takes it. Like [`Screen::note_score_arrival`] this writes no page byte
+    /// and folds no state: it says *when in the frame's write stream* the word moved.
+    pub(crate) fn note_rng_draw(&mut self, writer: RngWriter, detail: u8, rng_after: u16) {
+        if !self.page_changes_armed {
+            return;
+        }
+        self.rng_arrivals.push(RngArrival {
+            writer,
+            detail,
+            rng_after,
+            position: self.page_changes.len() as u32,
+            stores_before: self.frame_stores,
         });
     }
 

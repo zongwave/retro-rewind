@@ -103,6 +103,8 @@ mod domain_para_tests;
 #[cfg(test)]
 mod domain_restart_tests;
 #[cfg(test)]
+mod domain_rng_arrival_tests;
+#[cfg(test)]
 mod domain_rules_tests;
 #[cfg(test)]
 mod domain_saboteur_tests;
