@@ -22,7 +22,10 @@
 //!    The sum is at most 18, so the first fragment's RNG step provably
 //!    enters with C=0.
 //! 3. **Live carry chain.** The RNG step (`lo += $7B + C`, then
-//!    `hi += $CF + carry`) runs on the 6502's live carry flag. The only
+//!    `hi += $CF + carry`) runs on the 6502's live carry flag. Each step
+//!    is two **stores** (`$5169` then `$5171`, both `STA` - no read-modify-write
+//!    folding), and between the two the word in RAM holds the new low over the
+//!    *stale* high; the per-store chain is [`ShrapnelSpawnResult::steps`]. The only
 //!    carry that escapes a fragment body is the carry-out of the y-velocity
 //!    bias `ADC` at `$5237`; it becomes the next fragment's C. A skipped
 //!    (given-up) fragment leaves C=0 from its final `CPY #$03`.
@@ -43,6 +46,7 @@
 //!    update slice must not assume they describe the spawn frame).
 
 use crate::entities::Shrapnel;
+use crate::screen::{RngStep, RngSteps, RngWriter};
 use crate::state::SHRAPNEL_SLOTS;
 
 /// Fragment-type table `$526C` — 80 bytes: 5 spawn types × 16 RNG nibbles.
@@ -96,6 +100,13 @@ pub struct ShrapnelSpawnResult {
     pub rng: u16,
     /// Final slot-scan position (`$52E5`), the next call's scan start.
     pub last_slot: u8,
+    /// 【P198a】Every RNG store this call made, in the order it made them - two per
+    /// fragment, `$5169` low then `$5171` high, each carrying the word as that store
+    /// left it. A pure function cannot date its own draws: it has no page, so it
+    /// hands the chain to its caller, which either holds the page and places it with
+    /// [`crate::screen::Screen::note_rng_steps`] (the gun-explode call) or names the
+    /// gap it cannot close. At most thirty-six entries ([`RngSteps`] doc).
+    pub steps: RngSteps,
 }
 
 /// `$510E-$526B`: allocate shrapnel fragments of `spawn.kind` around
@@ -133,13 +144,33 @@ pub fn add_shrapnel(
     let mut slot_cursor = prev_slot;
     // C for the next fragment's RNG step (machine fact 3).
     let mut carry = false;
+    // 【P198a】the per-store chain handed back through the result; `detail` is the
+    // store ordinal within this call (machine facts 2 and 3 cap it at 36).
+    let mut steps = RngSteps::EMPTY;
+    let mut store_ordinal = 0u8;
 
     loop {
-        // $5164: RNG step on the live carry chain.
+        // $5164: RNG step on the live carry chain. The high byte the low store
+        // lands over is still the *previous* iteration's.
+        let stale_hi = rng_hi;
         let sum_lo = rng_lo as u16 + 0x7B + carry as u16;
         rng_lo = sum_lo as u8;
+        // $5169: STA $42E4.
+        steps.push(RngStep {
+            writer: RngWriter::ShrapnelBurst,
+            detail: store_ordinal,
+            rng_after: (u16::from(stale_hi) << 8) | u16::from(rng_lo),
+        });
+        store_ordinal += 1;
         let sum_hi = rng_hi as u16 + 0xCF + (sum_lo > 0xFF) as u16;
         rng_hi = sum_hi as u8;
+        // $5171: STA $42E5.
+        steps.push(RngStep {
+            writer: RngWriter::ShrapnelBurst,
+            detail: store_ordinal,
+            rng_after: (u16::from(rng_hi) << 8) | u16::from(rng_lo),
+        });
+        store_ordinal += 1;
 
         // $5174: fragment type from the post-step RNG nibble.
         let index = (rng_lo & 0x0F) as usize + kind * 16;
@@ -243,6 +274,7 @@ pub fn add_shrapnel(
     ShrapnelSpawnResult {
         rng: u16::from(rng_lo) | (u16::from(rng_hi) << 8),
         last_slot: slot_cursor,
+        steps,
     }
 }
 
@@ -435,5 +467,70 @@ mod tests {
             })
             .collect();
         assert_eq!(mirrors, after, "old_* mirrors must survive the spawn");
+    }
+
+    /// 【P198a】The burst's store chain, no-machine teeth in 【P197a】's shape: two
+    /// stores per fragment; the `$5169` store lands with the **stale** high byte; a
+    /// hand-computed `+$CF7B` chain reproduces every `rng_after`; the ordinals run
+    /// 0,1,2,...; and the chain ends on the very word the result returns.
+    #[test]
+    fn the_burst_chain_is_two_stores_per_draw() {
+        // rng $0000 / kind 0 / no biases: six fragments, and with the y-bias at
+        // zero no fragment-body carry escapes, so the chain is a plain 16-bit
+        // +$CF7B per fragment - the hand oracle below would red on any stray C.
+        let mut slots = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        let result = add_shrapnel(&mut slots, 0x0000, 0, &spawn(0));
+        let chain = result.steps.steps();
+        assert_eq!(chain.len(), 12, "two stores times six fragments");
+        assert_eq!(result.steps.overflow(), 0);
+        assert_eq!(
+            chain.iter().map(|step| step.detail).collect::<Vec<_>>(),
+            (0..12u8).collect::<Vec<_>>(),
+            "detail is the store ordinal within the call"
+        );
+        let mut word = 0x0000u16;
+        for pair in chain.chunks(2) {
+            let stale = word;
+            word = word.wrapping_add(0xCF7B);
+            assert_eq!(
+                pair[0].rng_after,
+                (stale & 0xFF00) | (word & 0x00FF),
+                "$5169 stores the new low over the stale high"
+            );
+            assert_eq!(pair[1].rng_after, word, "$5171 completes the step");
+        }
+        assert_eq!(result.rng, word, "the chain ends on the returned word");
+    }
+
+    /// 【P198a】The step count follows the RNG, not the board: fragments is
+    /// `(rng_lo & 3) + COUNT_TAB[kind] + (rng_hi & 1)`, twice as many stores, and a
+    /// board that allocates nothing still burns every draw.
+    #[test]
+    fn the_burst_step_count_follows_the_rng() {
+        let cases = [
+            (0x0000u16, 0u8, 6u8), // 0 + COUNT_TAB[0] + 0
+            (0x0100, 0, 7),        // the LSR parity bit adds a fragment
+            (0x0003, 0, 9),        // rng_lo & 3 adds three
+            (0x0103, 4, 18),       // the named ceiling: 3 + 14 + 1
+        ];
+        for (rng, kind, fragments) in cases {
+            let mut slots = [Shrapnel::default(); SHRAPNEL_SLOTS];
+            let result = add_shrapnel(&mut slots, rng, 0, &spawn(kind));
+            assert_eq!(
+                result.steps.steps().len(),
+                usize::from(fragments) * 2,
+                "rng {rng:#06X} kind {kind} scheduled {fragments} fragments"
+            );
+            assert_eq!(result.steps.overflow(), 0, "rng {rng:#06X} kind {kind}");
+        }
+        let mut board = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        full_board(&mut board);
+        let result = add_shrapnel(&mut board, 0x0000, 0, &spawn(0));
+        assert_eq!(
+            result.steps.steps().len(),
+            12,
+            "a fully skipped burst still took every draw"
+        );
+        assert_eq!(result.steps.steps()[11].rng_after, result.rng);
     }
 }

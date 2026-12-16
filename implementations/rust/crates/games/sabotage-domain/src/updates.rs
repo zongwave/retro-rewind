@@ -362,6 +362,9 @@ fn detonate_bomb_slot(
     let result = add_shrapnel(world.shrapnel, *world.rng, *world.shrapnel_cursor, &spawn);
     *world.rng = result.rng;
     *world.shrapnel_cursor = result.last_slot;
+    // 【P198a】The call's `result.steps` is deliberately left unplaced: this caller
+    // holds no page, so its draws stay a named bus-side gap the ride witness pins,
+    // rather than a position this routine cannot witness.
     // `$6A77-$6A79`: arm the gun-destroy timer.
     *world.exploding_gun_counter = 0xff;
 }
@@ -973,6 +976,10 @@ fn bomb_shot_tail(page: &mut Screen, bomb: &Bomb, world: &mut BombFrameWorld<'_>
     let result = add_shrapnel(world.shrapnel, *world.rng, *world.shrapnel_cursor, &spawn);
     *world.rng = result.rng;
     *world.shrapnel_cursor = result.last_slot;
+    // 【P198a】The call's `result.steps` stays unplaced even though this caller holds
+    // `page`: no ridden life buys this call yet (a quiet player never shoots a bomb
+    // down), so its position on the axis would be a date with no machine witness. The
+    // gap stays named until a ride that kills a bomb can check it.
     *world.sound = ShellTailKind::Bomb.sound();
     increase_score_with_screen(
         page,
@@ -1651,6 +1658,9 @@ fn spawn_para_shrapnel(world: &mut ParaWorld, para: &Para, kind: u8) {
     let result = add_shrapnel(world.shrapnel, *world.rng, *world.shrapnel_cursor, &spawn);
     *world.rng = result.rng;
     *world.shrapnel_cursor = result.last_slot;
+    // 【P198a】The call's `result.steps` is deliberately left unplaced: this caller
+    // holds no page, so its draws stay a named bus-side gap the ride witness pins,
+    // rather than a position this routine cannot witness.
 }
 
 /// `$60B8`: the per-gun-angle shell velocity table, 53 entries of four
@@ -2265,6 +2275,9 @@ impl<'a> ShellTails<'a> {
         let result = add_shrapnel(self.shrapnel, *self.rng, *self.shrapnel_cursor, spawn);
         *self.rng = result.rng;
         *self.shrapnel_cursor = result.last_slot;
+        // 【P198a】The call's `result.steps` is deliberately left unplaced: this caller
+        // holds no page, so its draws stay a named bus-side gap the ride witness pins,
+        // rather than a position this routine cannot witness.
         self.report.hit_tails += 1;
         for (slot, (was, now)) in before.iter().zip(self.shrapnel.iter()).enumerate() {
             if shrapnel_spawn_fields_match(was, now) {
@@ -2935,6 +2948,15 @@ pub fn gun_timer_step(world: &mut GunTimerWorld<'_>) -> GunTimerOutcome {
         let result = add_shrapnel(world.shrapnel, *world.rng, *world.shrapnel_cursor, &spawn);
         *world.rng = result.rng;
         *world.shrapnel_cursor = result.last_slot;
+        // 【P198a】The burst's stores land on the frame's write axis right here. The
+        // machine's own order inside the explode edge - `$6C0B` redraw_gun, `$6C0E`
+        // pedestal, `$6C1B` the burst `JSR $510E` - puts both page passes above
+        // *before* `$5169`'s first store, so dating the whole chain at this instant is
+        // machine order, not a rounding. Without a page the chain stays unplaced: the
+        // honest gap, not a position of zero.
+        if let Some(page) = world.screen.as_deref_mut() {
+            page.note_rng_steps(result.steps);
+        }
         // `$41F7-$41F9`: reload the timer with `$64`.
         *world.exploding_gun_counter = 0x64;
     }
@@ -4131,6 +4153,9 @@ impl<'a> ShrapnelTails<'a> {
         let result = add_shrapnel(slots, *rng, *self.shrapnel_cursor, spawn);
         *rng = result.rng;
         *self.shrapnel_cursor = result.last_slot;
+        // 【P198a】The call's `result.steps` is deliberately left unplaced: this caller
+        // holds no page, so its draws stay a named bus-side gap the ride witness pins,
+        // rather than a position this routine cannot witness.
         self.report.hit_tails += 1;
         for (slot, (was, now)) in before.iter().zip(slots.iter()).enumerate() {
             if shrapnel_spawn_fields_match(was, now) {
@@ -9547,8 +9572,9 @@ mod para_drop_tests {
         let steps = log.steps();
         assert_eq!(
             steps.len(),
-            crate::screen::RNG_STEPS_CAPACITY,
-            "four accepted rounds should log a rotation and a gate each"
+            8,
+            "four accepted rounds should log a rotation and a gate each - the widest
+             non-burst caller, and the ceiling 【P197a】 sized the log for; 【P198a】 grew              the capacity past it for the burst's 36, which is why the 8 is spelled here              and not read from the capacity"
         );
         // The machine's order: the rotation of a round, then the gate that round reaches.
         for (index, step) in steps.iter().enumerate() {

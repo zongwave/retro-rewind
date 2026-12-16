@@ -1907,13 +1907,16 @@ impl ScoreArrivals {
 /// the caller's hands where they ran. 【P197a】added the `$44xx`/`$45xx` pair and the
 /// `$61A9`/`$61AE` pair: a routine that draws no page still runs **at a place in the
 /// frame**, so the frame model - which holds the page - dates its stores at the
-/// routine's return with [`Screen::note_rng_steps`]. The `+$7B` pair at
-/// `$5169`/`$5171` is the site that stays boundary-only for now: it sits inside
-/// [`crate::spawn::add_shrapnel`], a pure function whose callers mostly hold no page,
-/// so nothing at those calls can say where in the frame the step ran. Its **value** is
-/// closed by [`crate::state::DomainSnapshot::rng_state`], which every ride diffs at the
-/// frame boundary, and the ride witness counts its stores so they cannot vanish
-/// silently.
+/// routine's return with [`Screen::note_rng_steps`]. 【P198a】added the `+$7B` pair at
+/// `$5169`/`$5171`: [`crate::spawn::add_shrapnel`] is a pure function, so it hands the
+/// whole store chain of one call back through
+/// [`crate::spawn::ShrapnelSpawnResult::steps`] and the **caller** - which is the one
+/// that either holds the page or honestly does not - dates it. At the calls whose
+/// caller holds no page the pair stays boundary-only, and those calls are named in
+/// [`crate::updates`]; a quiet life buys only the gun-explode call, which has a page.
+/// Everywhere the **value** is closed by [`crate::state::DomainSnapshot::rng_state`],
+/// which every ride diffs at the frame boundary, and the ride witness counts the
+/// stores at all eight sites so they cannot vanish silently.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RngWriter {
     /// `$531F`-`$532C`: one slot's step inside the fourteen-slot shrapnel frame.
@@ -1940,6 +1943,14 @@ pub enum RngWriter {
     /// against twenty high ones, and not fifty against fifty. [`RngArrival::detail`] is
     /// `0` for the low store and `1` for the carried high store.
     FlierCreateStep,
+    /// 【P198a】`$5169`/`$5171`: one `+$7B` fragment step of a burst inside
+    /// [`crate::spawn::add_shrapnel`]. A burst draws between one and eighteen
+    /// fragments and each step stores both bytes, so [`RngArrival::detail`] is not a
+    /// loop round but the **store ordinal within the call** (0..35): even ordinals are
+    /// the `$5169` low stores, whose word still carries the *previous* iteration's
+    /// high byte, odd ordinals the `$5171` high stores. The same 0/1 family as
+    /// [`RngWriter::FlierCreateStep`], just longer.
+    ShrapnelBurst,
 }
 
 /// 【P195a】One RNG step inside one frame: who took it, what the word became, and
@@ -1958,8 +1969,10 @@ pub struct RngArrival {
     /// Slot index for [`RngWriter::ShrapnelSlot`], the score delta for
     /// [`RngWriter::IncreaseScoreXor`], the selection pass for
     /// [`RngWriter::FlierDropRotate`], the flier slot whose plan was accepted for
-    /// [`RngWriter::ParaDropGate`], and which store of one `+$43` step this is
-    /// (0 low / 1 high) for [`RngWriter::FlierCreateStep`].
+    /// [`RngWriter::ParaDropGate`], which store of one `+$43` step this is
+    /// (0 low / 1 high) for [`RngWriter::FlierCreateStep`], and the store ordinal
+    /// within one burst call (0..35, even low / odd high) for
+    /// [`RngWriter::ShrapnelBurst`].
     pub detail: u8,
     /// The 16-bit word **after** this step: what the machine stored at `$42E4`
     /// (low) and `$42E5` (high) in that order.
@@ -1996,7 +2009,15 @@ impl RngArrival {
 /// carried **21** arrivals - fourteen shrapnel steps, four drop rotations, one gate
 /// they reached, and the two stores of one `+$43` creation step - which is the ceiling
 /// above with a single gate, and less than half of the window.
-pub const RNG_ARRIVAL_CAPACITY: usize = 48;
+///
+/// 【P198a】raised it to sixty-four for the burst: a death frame can carry the
+/// fourteen slot steps **plus** the thirty-six stores of one eighteen-fragment burst
+/// in the same window: the ridden life measures its busiest frame at **50** arrivals
+/// (the death frame's fourteen slot steps and the full burst), which is the ceiling
+/// above minus the drop rotation the same frame can also carry. Sixty-four leaves
+/// that worst case named here rather than one store away from an overflow the
+/// unconditional assert in [`Screen::note_rng_steps`] would then catch.
+pub const RNG_ARRIVAL_CAPACITY: usize = 64;
 
 /// A fixed window over one frame's [`RngArrival`]s, in the order the steps ran.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2067,11 +2088,16 @@ impl RngStep {
     };
 }
 
-/// Four selection rotations plus the four gates they can each reach is the widest one
-/// routine gets in a single call, and a creation step is two at most: eight is headroom
-/// without a growth path, so [`RngSteps::overflow`] is an invariant like
-/// [`RngArrivals::overflow`] rather than a capacity to tune.
-pub const RNG_STEPS_CAPACITY: usize = 8;
+/// Two per-routine ceilings live here. The widest non-burst caller is four selection
+/// rotations plus the four gates they can each reach, and a creation step is two at
+/// most - eight covers that family. 【P198a】added the burst:
+/// [`crate::spawn::add_shrapnel`] steps at most eighteen fragments
+/// (`(rng_lo & 3) + count_tab[kind] + (rng_hi & 1)` over the pinned `$52D0` table),
+/// and each step stores low then high, so one call is thirty-six stores at most.
+/// Forty is headroom over the larger ceiling without a growth path, so
+/// [`RngSteps::overflow`] is an invariant like [`RngArrivals::overflow`] rather than a
+/// capacity to tune - and [`Screen::note_rng_steps`] checks it unconditionally.
+pub const RNG_STEPS_CAPACITY: usize = 40;
 
 /// The [`RngStep`]s one routine took, in the order it took them, for its caller to place
 /// on the frame's axis with [`Screen::note_rng_steps`].
@@ -2080,6 +2106,12 @@ pub struct RngSteps {
     items: [RngStep; RNG_STEPS_CAPACITY],
     len: usize,
     overflow: u32,
+}
+
+impl Default for RngSteps {
+    fn default() -> Self {
+        Self::EMPTY
+    }
 }
 
 impl RngSteps {

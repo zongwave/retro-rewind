@@ -53,9 +53,13 @@
 //! [`sabotage_domain::RngWriter::FlierCreateStep`] - each logged by the routine that makes the
 //! store and dated by the caller that holds the page; [`crate::domain_rng_arrival_tests`]
 //! matches them store for store, in order, including how they interleave with the shrapnel
-//! steps. What is left is the burst's `$5169`/`$5171` pair: `add_shrapnel` is a pure function
-//! called from six places, most of which hold no page, so its 36 draws in the life's last
-//! frame stay a named gap rather than a guessed position.
+//! steps. 【P198a】placed the burst's `$5169`/`$5171` pair the same way: `add_shrapnel` is a
+//! pure function, so it hands its whole per-store chain back through
+//! [`sabotage_domain::ShrapnelSpawnResult::steps`] and the caller that holds the page - the
+//! gun-explode call inside [`sabotage_domain::gun_timer_step`] - dates all 36 of the life's
+//! last-frame draws at the machine's own point in the frame. The remaining five
+//! `add_shrapnel` calls hold no page and this life never runs them; their draws stay named
+//! gaps in [`sabotage_domain::updates`], not guessed positions.
 //!
 //! # The currency: gross stores, not changed bytes
 //!
@@ -564,8 +568,9 @@ fn every_shrapnel_step_lands_on_the_domains_write_axis() {
             r.rng_word(),
             "frame {frames}: the RNG word drifted"
         );
-        // 【P197a】the four sites this ride used to count instead of placing, plus the
-        // named gap: the burst's own step, which the window still does not place.
+        // 【P197a】the four sites this ride used to count instead of placing;
+        // 【P198a】added the burst's pair, so every site except the shrapnel step is
+        // placed and `other` is a zero the ride must keep proving.
         let placed_here = r
             .bus
             .logical_draws()
@@ -607,9 +612,10 @@ fn every_shrapnel_step_lands_on_the_domains_write_axis() {
     );
     assert_eq!(
         (unplaced_frames, unplaced_stores),
-        (1, 36),
-        "the unplaced RNG sites moved: {} frames carrying {} draws, pinned 1/36 by 【P197a】 \
-         once the drop and create sites were placed",
+        (0, 0),
+        "the unplaced RNG sites moved: {} frames carrying {} draws; 【P197a】 pinned 1/36 \
+         and 【P198a】 closed the burst to 0/0 on this ride - a new unplaced store is a \
+         new site, not this life",
         unplaced_frames,
         unplaced_stores
     );
@@ -629,24 +635,28 @@ const PARA_GATE_SITE: u16 = 0x4552;
 const CREATE_LO_SITE: u16 = 0x61A9;
 /// `$61AE`: the same step's high store, which the machine makes only on a carry.
 const CREATE_HI_SITE: u16 = 0x61AE;
-/// `$5169`/`$5171`: the burst's `+$7B` step - the one site 【P197a】 still leaves
-/// boundary-only, because `add_shrapnel` is a pure function whose callers hold no page.
+/// `$5169`/`$5171`: the burst's `+$7B` step, placed by 【P198a】 at the gun-explode call
+/// (`add_shrapnel` hands its chain back through `ShrapnelSpawnResult::steps`).
 const BURST_RNG_LO_SITE: u16 = 0x5169;
 /// `$5171`: that step's high byte.
 const BURST_RNG_HI_SITE: u16 = 0x5171;
 
-/// Every site the domain now places an arrival for besides the shrapnel step.
-const PLACED_SITES: [u16; 4] = [
+/// Every site the domain now places an arrival for besides the shrapnel step: four from
+/// 【P197a】 and the burst's pair from 【P198a】. The order also indexes `placed` below.
+const PLACED_SITES: [u16; 6] = [
     PARA_ROTATE_SITE,
     PARA_GATE_SITE,
     CREATE_LO_SITE,
     CREATE_HI_SITE,
+    BURST_RNG_LO_SITE,
+    BURST_RNG_HI_SITE,
 ];
 
-/// 【P197a】the four sites 【P195a】 counted instead of placing are placed: on a ridden
-/// life, every store at `$44D8`/`$4552`/`$61A9`/`$61AE` has a domain arrival of the right
+/// 【P197a】the four sites 【P195a】 counted instead of placing are placed, and 【P198a】
+/// added the burst's pair: on a ridden life, every store at
+/// `$44D8`/`$4552`/`$61A9`/`$61AE`/`$5169`/`$5171` has a domain arrival of the right
 /// writer, carrying the byte the machine stored, at the frame position the machine had
-/// reached - **and the four interleave in the same order on both sides**, which no
+/// reached - **and the six interleave in the same order on both sides**, which no
 /// per-site count could show.
 #[test]
 fn the_drop_and_create_sites_land_on_the_axis() {
@@ -656,7 +666,7 @@ fn the_drop_and_create_sites_land_on_the_axis() {
     let mut game = Game::new(snapshot, page);
     game.arm_page_change_log();
 
-    let mut placed = [0u64; 4];
+    let mut placed = [0u64; 6];
     let mut busiest_frame = 0usize;
     let mut unplaced_frames = 0u32;
     let mut unplaced_stores = 0u64;
@@ -694,6 +704,7 @@ fn the_drop_and_create_sites_land_on_the_axis() {
                     RngWriter::FlierDropRotate
                         | RngWriter::ParaDropGate
                         | RngWriter::FlierCreateStep
+                        | RngWriter::ShrapnelBurst
                 )
             })
             .collect();
@@ -705,12 +716,17 @@ fn the_drop_and_create_sites_land_on_the_axis() {
             board.len(),
             domain.len()
         );
+        // The burst's `detail` is the store ordinal within the call; on this ride every
+        // burst call sits inside one frame, so the frame's counter follows it.
+        let mut burst_seen = 0u8;
         for (index, (arrival, draw)) in domain.iter().zip(board.iter()).enumerate() {
             let (writer, addr, low_byte) = match draw.pc {
                 PARA_ROTATE_SITE => (RngWriter::FlierDropRotate, RNG_WORD_HI, false),
                 PARA_GATE_SITE => (RngWriter::ParaDropGate, RNG_WORD_LO, true),
                 CREATE_LO_SITE => (RngWriter::FlierCreateStep, RNG_WORD_LO, true),
                 CREATE_HI_SITE => (RngWriter::FlierCreateStep, RNG_WORD_HI, false),
+                BURST_RNG_LO_SITE => (RngWriter::ShrapnelBurst, RNG_WORD_LO, true),
+                BURST_RNG_HI_SITE => (RngWriter::ShrapnelBurst, RNG_WORD_HI, false),
                 other => unreachable!("{other:#06X} is not a placed site"),
             };
             assert_eq!(
@@ -749,6 +765,14 @@ fn the_drop_and_create_sites_land_on_the_axis() {
                     "frame {frames} store {index}: a high store logged as detail {}",
                     arrival.detail
                 );
+            } else if draw.pc == BURST_RNG_LO_SITE || draw.pc == BURST_RNG_HI_SITE {
+                assert_eq!(
+                    arrival.detail, burst_seen,
+                    "frame {frames} store {index}: the burst's store {} logged as \
+                     detail {}",
+                    burst_seen, arrival.detail
+                );
+                burst_seen += 1;
             }
             let which = PLACED_SITES
                 .iter()
@@ -756,28 +780,25 @@ fn the_drop_and_create_sites_land_on_the_axis() {
                 .expect("a placed site");
             placed[which] += 1;
         }
-        // What is still deliberately unplaced: the burst's own step, and nothing else.
+        // 【P198a】nothing is deliberately unplaced on this ride: the burst is placed, so
+        // every store of the eight sites is either the shrapnel step or a placed writer.
+        // The counter stays exactly so that a ninth site, or a burst call whose chain was
+        // dropped by a pageless caller inside a *ridden* frame, cannot slip through.
         let other = draws
-            .iter()
-            .filter(|draw| draw.pc == BURST_RNG_LO_SITE || draw.pc == BURST_RNG_HI_SITE)
-            .count();
-        let unaccounted = draws
             .iter()
             .filter(|draw| {
                 !PLACED_SITES.contains(&draw.pc)
-                    && draw.pc != BURST_RNG_LO_SITE
-                    && draw.pc != BURST_RNG_HI_SITE
                     && draw.pc != SHRAPNEL_RNG_LO_SITE
                     && draw.pc != SHRAPNEL_RNG_HI_SITE
             })
             .count();
         assert_eq!(
-            unaccounted, 0,
-            "frame {frames}: {unaccounted} RNG stores at sites no arrival and no gap covers"
+            other, 0,
+            "frame {frames}: {other} RNG stores at sites no arrival and no gap covers"
         );
+        unplaced_stores += other as u64;
         if other > 0 {
             unplaced_frames += 1;
-            unplaced_stores += other as u64;
         }
         frames += 1;
         assert!(frames < 4_000, "the quiet player never died");
@@ -790,27 +811,38 @@ fn the_drop_and_create_sites_land_on_the_axis() {
             PARA_PLACED_STORES,
             GATE_PLACED_STORES,
             CREATE_LO_STORES,
-            CREATE_HI_STORES
+            CREATE_HI_STORES,
+            BURST_LO_STORES,
+            BURST_HI_STORES
         ],
-        "the placed sites moved: rotate {} / gate {} / create-low {} / create-high {}",
+        "the placed sites moved: rotate {} / gate {} / create-low {} / create-high {} / \
+         burst-low {} / burst-high {}",
         placed[0],
         placed[1],
         placed[2],
-        placed[3]
+        placed[3],
+        placed[4],
+        placed[5]
     );
+    // 【P198a】the gap 【P197a】 pinned at 1 frame / 36 stores is closed **on this ride**:
+    // the gun-explode call holds the page and the window places every one of the burst's
+    // 36 stores (they are counted in `placed` just above). Zero here is this ride's
+    // reading, nothing more - the other five `add_shrapnel` calls hold no page, and a
+    // quiet life never runs them, so their draws stay named gaps in the domain rather
+    // than anything this witness has now "proven away".
     assert_eq!(
         (unplaced_frames, unplaced_stores),
         (BURST_GAP_FRAMES, BURST_GAP_STORES),
-        "the burst gap moved: {} frames carrying {} stores, pinned {BURST_GAP_FRAMES}/\
-         {BURST_GAP_STORES}",
+        "the placed axis grew a hole: {} frames carrying {} unplaced stores, pinned \
+         {BURST_GAP_FRAMES}/{BURST_GAP_STORES} by 【P198a】 after the burst was placed",
         unplaced_frames,
         unplaced_stores
     );
     println!(
         "placed sites over {frames} frames: rotate {} / gate {} / create-low {} / \
-         create-high {}; busiest frame carried {} arrivals; burst gap still {unplaced_frames} \
-         frames / {unplaced_stores} stores",
-        placed[0], placed[1], placed[2], placed[3], busiest_frame
+         create-high {} / burst-low {} / burst-high {}; busiest frame carried {} arrivals; \
+         unplaced stores {unplaced_frames} frames / {unplaced_stores} stores",
+        placed[0], placed[1], placed[2], placed[3], placed[4], placed[5], busiest_frame
     );
 }
 
@@ -825,8 +857,16 @@ const CREATE_LO_STORES: u64 = 50;
 /// `$61AE`: only the carried ones store the high byte - ten of the fifty, in the
 /// machine's own ratio rather than a sampling choice.
 const CREATE_HI_STORES: u64 = 10;
-/// The `+$7B` burst step's remaining gap, in frames and stores: on this life it lands
-/// in the **one** frame where the player's death bursts the tank, and nowhere else.
-const BURST_GAP_FRAMES: u32 = 1;
-/// The burst step's stores in that frame (two per fragment the burst schedules).
-const BURST_GAP_STORES: u64 = 36;
+/// `$5169` on the same ride, after 【P198a】 placed it: the one burst call this life makes
+/// (its death frame) stores its low byte eighteen times - one per fragment of the
+/// eighteen-fragment gun burst, the named ceiling of the `$52D0` count table.
+const BURST_LO_STORES: u64 = 18;
+/// `$5171`: every one of those steps carried into the high byte's `+$CF`, so the burst
+/// places its full two stores per fragment: eighteen of thirty-six.
+const BURST_HI_STORES: u64 = 18;
+/// What the placed axis still does not cover on this ride: nothing, since 【P198a】
+/// placed the burst. This is the ride's reading, not a proof about the five pageless
+/// `add_shrapnel` calls this life never reaches.
+const BURST_GAP_FRAMES: u32 = 0;
+/// Stores in those frames.
+const BURST_GAP_STORES: u64 = 0;

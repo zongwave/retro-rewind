@@ -131,11 +131,11 @@ fn read_slots(m: &SemanticMachine) -> [Shrapnel; SHRAPNEL_SLOTS] {
     })
 }
 
-fn spawn_result(m: &SemanticMachine) -> ShrapnelSpawnResult {
-    ShrapnelSpawnResult {
-        rng: (m.peek(RNG_HI) as u16) << 8 | m.peek(RNG_LO) as u16,
-        last_slot: m.peek(PREV_SLOT),
-    }
+fn rng_and_cursor(m: &SemanticMachine) -> (u16, u8) {
+    (
+        u16::from(m.peek(RNG_HI)) << 8 | u16::from(m.peek(RNG_LO)),
+        m.peek(PREV_SLOT),
+    )
 }
 
 /// Run both sides from the same seed and compare everything observable.
@@ -154,7 +154,26 @@ fn diff_case(
     run_spawn(&mut m, spawn);
 
     assert_eq!(read_slots(&m), expected, "{name}: shrapnel arrays");
-    assert_eq!(spawn_result(&m), expected_result, "{name}: rng/cursor");
+    assert_eq!(
+        (expected_result.rng, expected_result.last_slot),
+        rng_and_cursor(&m),
+        "{name}: rng/cursor"
+    );
+    // 【P198a】the per-store chain the routine hands its caller ends on the very word
+    // this machine adjudication pins: two stores per fragment (`$5169` then `$5171`),
+    // and the last of them leaves exactly this state. A dropped or reordered store in
+    // the chain reddens here even though the boundary word alone still agreed.
+    assert_eq!(
+        expected_result.steps.overflow(),
+        0,
+        "{name}: the burst chain outgrew its ceiling"
+    );
+    if let Some(last) = expected_result.steps.steps().last() {
+        assert_eq!(
+            last.rng_after, expected_result.rng,
+            "{name}: the burst chain does not end on the machine's word"
+        );
+    }
     expected_result
 }
 
