@@ -36,7 +36,7 @@
 
 use crate::clock::{tick_with_screen, update_game_with_screen, FrameSound, PageFrame};
 use crate::flier_art::{flier_bitmaps, flier_leg_arts};
-use crate::input::{GunInput, KeyLatch};
+use crate::input::{paddle_count_for_position, GunInput, KeyLatch};
 use crate::restart::restart_late_entry;
 use crate::restart::{
     late_entry_step, restart_step_with_page, LateEntryInput, RestartInput, RestartOutcome,
@@ -519,6 +519,34 @@ impl Game {
         };
         self.tick_on(input);
         input
+    }
+
+    /// ★【P184a】One frame driven by the two **trimpot positions** a host holds and one button —
+    /// the input a front end actually has, with no count, no window, and no emulator to read a
+    /// scale constant from.
+    ///
+    /// [`Game::tick`] takes the count the poll loop leaves in `Y`, which is a fact about a
+    /// `read_paddle` **call**: a harness riding a live 6502 has it, a mouse does not. This answers
+    /// the two questions the domain owns and then walks through that same door —
+    ///
+    /// * **which port this frame reads** is the session's own `$42DE`
+    ///   ([`DomainSnapshot::paddle_num`]) read *before* the frame runs, the law 【P137a】/【P139a】
+    ///   measured and every ride in `domain_paddle_band_tests` now applies by hand;
+    /// * **what count that port's position produces** comes from
+    ///   [`paddle_count_for_position`](crate::paddle_count_for_position).
+    ///
+    /// `fire` presses **both** buttons on purpose: while the movement gate is unarmed `$42DE`
+    /// alternates every frame, so pressing only the index this frame happens to read would make
+    /// the shot depend on that phase (the ledger's "press both button indices" rule, from
+    /// 【P149a】). A host with two real buttons can pass them apart by calling [`Game::tick`]
+    /// directly; this is the one-knob shape.
+    ///
+    /// Like [`Game::tick`] this runs a frame body only where the board runs one, and returns the
+    /// record of the frame that ran.
+    pub fn tick_positions(&mut self, position: [f64; 2], fire: bool) -> GunInput {
+        let num = usize::from(self.snapshot.paddle_num);
+        let count = paddle_count_for_position(position[num]);
+        self.tick(count, [fire, fire])
     }
 
     /// The restart frame: the key-loop pass, the late-entry latch, and the

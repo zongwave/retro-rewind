@@ -192,6 +192,48 @@ pub fn read_paddle_count_in_window(window_access: u32) -> u8 {
     spins.min(u32::from(PADDLE_COUNT_CEILING)) as u8
 }
 
+/// Bus accesses the paddle one-shot holds `$C064,X` high for at **full** trimpot travel.
+///
+/// The forward half of the chain [`paddle_window_for_count`] only walks backwards: the bus keeps
+/// bit 7 set while `accesses - trigger < position × 2756`, so a *position* — the one number a
+/// mouse, a touch drag or an analog stick actually owns — becomes a window by one multiply, and
+/// [`read_paddle_count_in_window`] turns that into the count the poll loop leaves in `Y`. Until
+/// this constant existed the domain could walk the chain only from a count to a port (which is
+/// what 【P144a】's rides used, to hand the **board** a port), so a caller with no emulator still
+/// had to import the emulator's `PADDLE_SCALE` to go the other way. It is the same number
+/// `apple2-machine`'s bus holds, and `domain_host_position_tests` asserts the two crates agree —
+/// the domain's copy cannot drift unnoticed.
+pub const PADDLE_FULL_TRAVEL_WINDOW_ACCESS: f64 = 2756.0;
+
+/// 【P184a】The count the poll loop at `$4220` leaves in `Y` for a trimpot sitting at `position`
+/// (`0.0` = fully counter-clockwise, `1.0` = full travel).
+///
+/// A position past full travel is legal — hosts are not clamped, and 【P137a】 rode `1.60` — and
+/// saturates through [`PADDLE_COUNT_CEILING`] the way the bus's busy-wait does; a negative one
+/// answers `0`. Rounding is the bus's: the window is `floor(position × 2756)` and the poll loop
+/// charges whole passes only, so the low `PADDLE_POLL_LOOP_ACCESS` accesses of a window are free.
+pub fn paddle_count_for_position(position: f64) -> u8 {
+    let window = (position * PADDLE_FULL_TRAVEL_WINDOW_ACCESS)
+        .floor()
+        .max(0.0) as u32;
+    read_paddle_count_in_window(window)
+}
+
+/// The two calibration readings a pair of trimpots produces: the `[u8; 2]` that
+/// [`Game::restart_from_press_by_hand`] and [`Game::opening_from_press_by_hand`] ask for, indexed
+/// the way a host holds them — `[port 0, port 1]`.
+///
+/// Which of the two the *frame* then reads is not the host's business: [`Game::tick_positions`]
+/// answers that from the session's own `$42DE`, and 【P139a】 is the reason it has to be the
+/// session that answers (the index alternates while the movement gate is unarmed, so a host that
+/// guessed would feed the wrong port's count every other frame).
+pub fn paddle_counts_for_positions(position: [f64; 2]) -> [u8; 2] {
+    [
+        paddle_count_for_position(position[0]),
+        paddle_count_for_position(position[1]),
+    ]
+}
+
 /// The state the turret input ports own: the desired angle the keyboard and
 /// the paddle both drive, plus the three paddle bytes the movement
 /// detection reads and writes.
@@ -471,6 +513,52 @@ impl KeyLatch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 【P184a】The forward chain, pinned on the pairs every ride in `sabotage-semantic` has been
+    /// parking its ports at: `position → window → count`. These are the positions
+    /// 【P142a】/【P147a】 chose, and the counts are the ones the corpus quotes (`$42DC/$42DD`
+    /// latches of `75`/`150`/`25`/`200`), so this is the domain reproducing a *measured* column
+    /// rather than a round trip of its own arithmetic.
+    #[test]
+    fn trimpot_positions_answer_the_counts_the_rides_quote() {
+        let cases: [(f64, u8); 6] = [
+            (0.00, 0),
+            (0.30, 75),
+            (0.60, 150),
+            (0.10, 25),
+            (0.80, 200),
+            (1.00, 250),
+        ];
+        for (position, count) in cases {
+            assert_eq!(
+                paddle_count_for_position(position),
+                count,
+                "a trimpot at {position} must answer the count the corpus quotes"
+            );
+            assert_eq!(
+                paddle_count_for_position(position),
+                read_paddle_count_in_window(
+                    (position * PADDLE_FULL_TRAVEL_WINDOW_ACCESS).floor() as u32
+                ),
+                "the forward chain must be the same divide the window half uses"
+            );
+        }
+    }
+
+    /// Past full travel the bus's busy-wait keeps spinning, so the count saturates at
+    /// [`PADDLE_COUNT_CEILING`] instead of wrapping the way a real 6502's `INY` would — the
+    /// caveat [`PADDLE_COUNT_CEILING`] carries, now reachable from a position.
+    #[test]
+    fn a_trimpot_past_full_travel_saturates_rather_than_wraps() {
+        assert_eq!(paddle_count_for_position(2.0), PADDLE_COUNT_CEILING);
+        assert_eq!(paddle_count_for_position(1.60), PADDLE_COUNT_CEILING);
+        // The doc's "≈ 1.018 of full travel" is the edge: one step below still spins 253 times,
+        // one step above is already past what `INY` can hold here.
+        assert_eq!(paddle_count_for_position(1.01), 253);
+        assert_eq!(paddle_count_for_position(1.02), PADDLE_COUNT_CEILING);
+        assert_eq!(paddle_count_for_position(-0.5), 0);
+        assert_eq!(paddle_counts_for_positions([0.0, 0.60]), [0, 150]);
+    }
 
     /// Apply the step to a board; returns the fire request.
     fn step(
