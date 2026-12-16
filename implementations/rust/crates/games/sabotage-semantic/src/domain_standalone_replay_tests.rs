@@ -37,6 +37,25 @@
 //! other seeds replay (the ride underneath is 0x8ACE only), or anything about
 //! the CPU — it proves the *direction* of the dependency: input in, world out,
 //! RAM never read.
+//!
+//! ★【P188a】both long rides stopped being something someone has to remember to run
+//! and entered the ordinary gate: [`the_four_life_ride_replays_with_no_machine`] and
+//! [`a_second_policy_rides_the_contract_and_replays_with_no_machine`] were `#[ignore]`d
+//! as "long ride" long before the rides got their page-truth stride, and the claim they
+//! carry — the end-state claim, "the session runs a life with no board stepped" — is the
+//! one the final acceptance is written against. Measured on the tree that gated them
+//! (`9bdf7b6`, before the attribute came off): the five-seed ride **159.8 s** run alone
+//! (68,381 machine-free boundaries, 3 restarts per seed, all 8,192 page bytes compared at
+//! every boundary), the spray-policy ride **6.4 s** (2,870 boundaries). With both in the
+//! ordinary gate the whole `--lib` gate reads **565 passed / 36 ignored**, measured twice
+//! on behaviourally identical bytes: **156.3 s** then **159.1 s** (171.7 s wall, 696 MB
+//! peak for the whole `cargo test` invocation) — the rides share the
+//! harness thread pool, so carrying them costs ~30 s of wall clock rather than their own
+//! sum. The price is written down here so nobody re-silences the claim by reflex.
+//! ★What the gate still does not buy: the input stream Phase B replays was recorded from
+//! a Phase A ride that *did* step the board, so it pins "given this stream of player
+//! decisions the world evolves with no RAM read", not "the domain chooses those decisions
+//! well" — and the oracle is recorded machine truth, not an independent spec.
 
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::domain_opening_seeded;
@@ -476,7 +495,6 @@ const PRINTOUT_CLAIM_SHAPE: [(u16, u32); 5] = [
 ];
 
 #[test]
-#[ignore = "long ride: four lives on the board for five seeds, then standalone"]
 fn the_four_life_ride_replays_with_no_machine() {
     // Floors below the measured deaths (cumulative frames) — a younger death
     // would be a different world, and the recorded floors below would not
@@ -1266,7 +1284,6 @@ const SPRAY_SHAPE: ([u32; 3], usize, (usize, u64), u64) =
     ([938, 1_776, 2_872], 2_870, (2_573, 93_467), 2_873);
 
 #[test]
-#[ignore = "second-policy ride: three lives on the board with the spray shape, then standalone"]
 fn a_second_policy_rides_the_contract_and_replays_with_no_machine() {
     let seed = 0x8ACEu16;
     let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
