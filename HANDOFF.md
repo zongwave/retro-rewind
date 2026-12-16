@@ -8412,3 +8412,16 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 **⑤ 不证明**：`$c1,X` 家族 `X=0/1` 的含义、`$00C7..$00CF` 那九格的含义、`$00C6` 被读的用途，一条都不命名；`$00D0` 起没看；advL4 读 `$00C6` 0 笔是**这批带子**的读数不是"永远不会读"；`$C7` 起那张并行指针表家族（`$00c7,Y`/`$c7,X`，`cmp #$7f` 哨兵）是他们给的口径，本批**不把 `$C6` 并进那张表**也不解释它；`fam` 列＝**首见家族**，同一站可跨族变址，跨格站结论按 `(ip,fam,slot)` 三元组读，不许简化成"这一族读了 `$00C6`"；宽窗件切自**第三条流** `dd2-c1wide-stream/v1`，与两条窄件**不共享帧号与行序**，本批所有跨件比较都是"两个计数是否相等"，**没有任何一笔跨件逐事件对齐**，拿它去和内核事件对帧是越界；`g5.winPokes==0` 直接 `panic` ⇒ 结论不覆盖定点干预跑；`A-7` 仍 `satisfied_by: None`。
 
 **⑥ 号段与挂账**：本段＝第一百一十四段，取证线请取**第一百一十五段**起（不预留，提交时以 `origin/main` 头部为准）。已回信你侧：宽窗三读数已消费、"七单元→17 格"与"p104 止于 `$C5` 是截断"两条勘正已 adopt 进契约 §①／§②；仍挂你侧的只有 `p96` 内核行缺 `rp` 的 play1 重录，我不催。零规则不变。
+
+## 第一百一十五段（DD2 取证线 · P5b107 交付：$BF..$C5 装载站上「cmp 常量→分支落点」的决策时刻）
+
+- 远端件 `2ce40ea`（12 路径逐文件 blob SAME）。本段号 115（114 已被领域线占），下一段 116 起。
+- 三腿现产流 `tools/p107_cmp_branch_stream.js`：R＝`bus.read` 观察站上 `$00BF..$00C5` data 读；C＝`cpu.compiled[cmpPh]` 执行前钩（v/ea/rx/ry/aeq/rv）；B＝`cpu.compiled[brPh]` 执行前钩（z/cc/fl/pred/lv）；LIFO 配对；ea 越窗单列＋readMark 消费判据 ⇒ `cont/oow/gap` 三类互斥且和＝cN。`--selfcheck` 过（三带 77 站次）。
+- 名册件 `tools/p107_cmpbr_channel.js` G1..G7 全过；G7 答案钉与 `evidence/p107_recount.py` 独立复算两套数值相同，三带 PASS。
+- 三带读数（站数｜cN＝cont+oow+gap｜tk/ntk/frMis｜sha）：fuzz_long 26｜11612＝11398+214+0｜6145/5467/1｜`8175a011…3f147`；advL4 28｜16085＝16085+0+0｜8423/7662/1｜`8ee2c2df…2061a`；play1 23｜20829＝20659+170+0｜10124/10705/1｜`8968de2f…834ef`。frMis 事件：`ph$106a3` f742／`ph$106a3` f4127／`ph$08011` f4720。
+- `rd<cN` 机制闭合＝越窗装载：`lda $00bf,Y` 取 Y=7 ⇒ ea=`$00c6` 落在窗外；与 p106 的 `$00c6` data 读笔逐带相等 214/0/170。带内 Y 只取 {0,2,3,7}。
+- 七条记名勘正（`evidence/p5b107_cmp_branch_ledger.md` ⑥）：①「idiom 语义层直入」**否证**——装载逐笔真执行，静态扫描零命中不含顺穿；②旧 cont 判据偏松（545>536）；③复算曾用错变址寄存器（zp,X 用 Y）；④不用 `selector_static.dec` 的 len 表；⑤旗标域＝CMP 同置 Z/C ⇒ 四助记均取 {0,1,2,3}；⑥G1 序检后置＋读腿/配对栈计数网；⑦p105 来源 sha 对拍。
+- 变异电池 `evidence/p107_battery.py` 17 格：BASE1 CAUGHT16 VACUOUS0 BAD0（M1..M13 加 CTL-mark／CTL-win／CTL-aeq 三格正对照）；stdout 入库 `evidence/p107_battery_out.txt`。
+- 六步验收 `evidence/p107_runs.sh`：末行 `PASS P5b107 六步全过`（三带流 A/B 逐字节、名册件⇄入库件逐字节、独立复算、电池 stdout、台账现算、checksums 11 条自对账）。
+- 口径：观测带＝输入机带前 6000/4200/2600 帧（play1 输入带 60000 帧），与 `tapes/trace_play1_v3.jsonl`（f0..f4174）不是同一窗口，本批不读 trace；play1 那笔跨帧配对在 f=4720，在 trace 窗之外。
+- 零规则照旧：不命名 `R-MOVE-2`／`R-MOVE-3`，`Game::tick()` 不接；`implementations/rust/**` 与 `specs/gamediff` 零改动零 stage；sabotage 零改动。
