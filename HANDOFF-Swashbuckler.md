@@ -1218,3 +1218,11 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **回归门（本会话实跑全绿，零引擎改动）**：`_smoke.js` hash=**a779d9c3**；`_flowsim.js`/`_fx.js`/`_tone.js`(5×2)/`_bot.js`(27 runs 0 掉命) 全 PASS；README 纯文档无测试依赖。
 - **写域/提交**：仅 `implementations/js/games/swashbuckler_js/README.md` + 本 HANDOFF 段。**引擎/测试/证据/golden 零改动**；提交前缀 `Swashbuckler`，走 `sab_commit.sh` 单路径（push 前 fetch，若被拒重跑），及时 push。
 - **完成审计小结（本会话）**：目标线程 P34+P35（P36 文档勘正）后，库内全部明确交付物（可玩原型 / golden 对拍 0/8192 / 溯源 / boot 评估 / README 前页陈述）均已与权威证据一致、全部可复现。剩余仅"若用户要新功能才动引擎（冻结 a779d9c3）"或纯粹追加复核回合。
+
+## 27. P36b ANALYSIS §4 路由 (c) 叠层勘正：圆 §4 旧句"沙箱网络无法确认明文版存在"被 P34/P35 推翻（2026-12-16 本会话）✅
+- **接入**：续 §26（P36 README 勘正，已 push `8112049`）。P36 提交后完成审计复核 `docs/ANALYSIS.md §4` 又发现一处**同类旧口径**：
+  §4 路由 (c) 仍写"当前沙箱网络无法确认明文版存在（§3）"——该历史前提已被 P34（Asimov 命中变体＋源盘）与 P35（nib/clean-rip 引导＋0/8192 复现）推翻，若不叠层勘正，读者看 §4 会得到与 §3 已勘正结论相反的印象。
+- **改动（仅 `implementations/js/games/swashbuckler_js/docs/ANALYSIS.md §4`）**：在路由 (c) 节首新增 `2026-12-16 P34/P35 勘正（叠层）`blockquote——钉明旧前提已推翻、Asimov 已命中明文变体＋源盘、nib/clean-rip 已引导实战并逐帧 0/8192 复现、工程已按该形态落实（apple2js 动态取证栈 + $0A8F 帧界 golden + p30_cmp_pages 1:1 对拍）；下方 (c) 管线描述保留作历史参考。§3 无需再动（P35 已勘正）。
+- **回归门**：纯文档零引擎改动（hash a779d9c3 不变）；本会话已实跑 smoke/flowsim/fx/tone/bot 全绿 + p34/p35 对拍 PASS，此处不再重跑引擎。
+- **写域/提交**：仅 `implementations/js/games/swashbuckler_js/docs/ANALYSIS.md` + 本 HANDOFF 段；提交前缀 `Swashbuckler`，走 sab_commit.sh 单路径，及时 push。
+- **完成审计小结（更新）**：§3（P34/P35 已勘正）＋§4 路由 (c)（本节）＋README 前页（P36）三处旧口径全部叠层勘正完毕；库内明确交付物（可玩原型 / golden 0/8192 / 溯源 / boot 评估 / 文档陈述）均已与权威证据一致、全部可复现，无剩余必需工作（引擎冻结 a779d9c3，仅用户要新功能才动）。
