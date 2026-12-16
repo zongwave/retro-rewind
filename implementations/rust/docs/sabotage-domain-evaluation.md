@@ -2695,3 +2695,11 @@ clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那�
 - 牙：`FLIER_THRESHOLDS[0] = 0x40 → 0x41` 一格 ⇒ 刚进闸的证人 0.04 s 就红；已回滚。
 **本批不证明**：★买的是**方向**不是终点——Phase B 的输入流仍来自步进过机器的 Phase A，所以钉住"给定这串决定，世界不再读 RAM"，不证明"域自己会挑这串决定"；oracle 仍是记录真值而非独立规格；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 0。
 闸门：`sabotage-semantic --lib` **565 passed / 36 ignored**（最终字节复跑 159.1 s）、`sabotage-domain --lib` **440 passed**、`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`cargo fmt --check` 净；入库基底为自己的 P187b `9bdf7b6`。
+
+**——P189a 落地（`a50359e`：真正在玩游戏的那条政策从测试 harness 搬进 `sabotage-domain::player_policy`）**：**领域第一次交得出"有测量记录的玩法"，而不只是三条瞄准律**
+
+- ★搬过去的东西：`FIRE_KEY`/`ANGLE_RAISE_KEY`/`ANGLE_LOWER_KEY`/`VOLLEY_COOLDOWN_FRAMES`/`SWEEP_QUARTER_FRAMES`、`VolleySight`（只读 `$42E8` 爆炸倒数那一位——故意只有一个位，这条 shipped 律向世界要的就这么多，所以它能不带板子玩）、`VolleyMemory`、`DomainSnapshot::volley_sight`、`next_volley_key`（shipped：先减再判＋倒数帧让手＋两刻钟换手的三角扫）与 `next_cadence_only_key`（tuning-ledger row 0：先判再减、不转向、不让手）。
+- ★harness 侧只剩换算与帧钟：`decide`／`BotPolicy::Spray` 改为 `history.fire_cooldown` ⇄ `VolleyMemory` 后进出一次，五枚常数变成域侧常量的别名；4 条新单元证人把形状钉成律（交替／倒数帧丢手不丢 cadence／两刻钟换手且三角闭合／喷子从不转向且每三帧一发）。
+- 牙：`VOLLEY_COOLDOWN_FRAMES = 2 → 3` ⇒ 终验收长跑 16.4 s 红（`death 9032 < floor 10000`），回滚后绿 ⇒ 律承重、尺子不钝。
+**本批不证明**：★帧钟 `issued` 仍是参数（latch 已发帧数），扫相位按【P121a】留在 caller；★无机器回放的输入流仍来自步进过机器的记录，**"域自己决定输入流"未做**；oracle 仍是记录真值而非独立规格；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 4、新增行为 0（骑法钉数与三种形状标记全部原样）。
+闸门：`sabotage-domain --lib` **444 passed**（4.84 s）、`sabotage-semantic --lib` **565 passed / 36 ignored**（160.7 s）、`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净、`cargo fmt --check` 净、clippy 两 crate 内仍只剩既有一条；入库基底为自己的 P188b `707cf8c`，推完 173 个 sabotage 路径逐文件比 blob 全 SAME。
