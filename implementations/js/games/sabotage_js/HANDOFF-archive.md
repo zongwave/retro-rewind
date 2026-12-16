@@ -4,6 +4,16 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P186a（已推 `36e3c51`）：**★「按」这扇门从此交不出 `$C000` 读数——`restart_from_press`／`opening_from_press` 两扇字节形门删除，还能点名 byte 的门只剩三扇机器形门（`sabotage-domain` 440／`sabotage-semantic` 563−38 **同数**＝本批是转录的证据）**
+
+- 证了什么：**删门**。`Game::restart_from_press(paddle_counts, GunInput)` 与 `Game::opening_from_press(...)` 从 API 上消失——★它们名字叫"按"，签名里却留着调用者写 `$C000` 读数的格子（帧体那一格）。两 crate 之外调用者为 **0**（`grep -rn` 扫遍 `implementations/rust` 只命中这两个 crate），域内 6＋1 处调用点全部搬进手形门，两处刻意要点名 byte 的证人搬到机器形门 `restart_after_death`。⇒ 现在"被玩家按开一命"这条路径上没有任何地方能写出一帧的 `$C000` 读数；还能点名 byte 的门只剩 `Game::opening`／`opening_after_keyloop`／`restart_after_death`，全部是"复现一次机器跑"的形。
+- ★手形门现在自己交**两份** byte：`latch.reading()`（`$4044` 那次读、选通还在）给 key loop，`latch.code()`（`$404B`＋`$4173` 花掉两次之后的裸码）给帧体；**两者必须在任何写入之前取**——这个取样顺序本身就是【P176a】证过的律，doc 已逐条重写并留在门上（原 P177a 关于开局门的说明一并接手）。
+- ★三条门的自由度从两个减到一个：`the_restart_bodies_on_the_latch_not_on_the_callers_byte` 里三个会话现在都从**同一枚闩**取 key loop 的 byte，差别只剩**体**那一格 ⇒ 这条证人比的正是它声称比的那一件事（【P180a】时它同时差两格，结论其实被稀释过）。
+- 转录证据：board-free 旗舰 `cold_open` 从字节形开局门搬到 `opening_from_press_by_hand`（体那一格从写死的 `0` 变成裸码 `0x59`）之后，【P87a】–【P112a】钉的每一个数（六命死亡帧／死时的分／每命打印／高分不降／声对）**一位没动**，两侧证人 **440／563−38 同数** ⇒ "帧体不吃位 7 之下的字节"再升一格；★闸门数字与上一批完全相同，这个"相同"本身就是本批的证据形式。
+- 牙（变异，跑完回滚）：手形门 `body_keyboard` 由 `code()` 改成 `reading()`（把选通也递给体）⇒ `the_restart_bodies_on_the_latch_not_on_the_callers_byte` 立刻红「the hand door and a quiet byte door disagree about how many shells the restart frame has: **1 vs 0**」⇒ 手形门那一格的推导确实被证人按住，不是一句注释。
+- 没证：`GunInput::keyboard`／`RestartInput::keyboard` **字段本体**仍在（`turret_input_step` 与三扇机器形门按机器形状读它）；三扇机器形门仍欢迎 caller 递读数——它们是取证用的，本批不拆；`device_readings` 那根形状 assert 与 harness 自带那半个板子闩模型照旧挂着；★本批**没有新行为被证到**（删的是无人走的路），新增证人 **0**。**残差一分未减** ⇒ 完成度不变（仍 ≈70%）。
+- 闸门：`sabotage-domain` **440 passed**（同数）／`sabotage-semantic --lib` **563 passed / 38 ignored**（130.6 s，同数）／`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净／`cargo fmt` 两 crate 已跑／clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs:350` 一条。★入库时 `origin/main` 已被 DD2 取证线推到 `831106c`：先核 `git diff --name-only c99ea50..origin/main -- implementations/rust` **为空** ⇒ 闸门数与那份树逐字对应，再在其上快照提交（3 个文件，推完 173 个 sabotage 路径逐文件比 blob 全 SAME）。
+
 ## P185a（已推 `d40f445`）：**★重启帧读的是 reload tail 留下的那个 port，不是死掉那条命站着的那个——`opening_from_press_at_positions`／`restart_from_press_at_positions` 把整条命（1,051 帧＋死＋两次 parked＋尾巴＋重启帧＋新命 10 帧）的手柄半全换成旋钮位置，1,064 个边界三道神一个不缺（`sabotage-domain` 440／`sabotage-semantic` 563−38）**
 
 - 证了什么：**一条「port 问题」其实是两条律**。① 普通帧读会话自己 `$42DE` 在帧体**之前**点名的 port（【P137a】／【P139a】，【P184a】的 `tick_positions` 就是它）；② 重启帧读 **reload tail 写完两次之后留下的那个** port —— `RELOAD_TAIL_BODY_PADDLE = 1`（新常数，`restart.rs`）：顺序是【P134a】从反汇编推的（`←0`、读入 `$42DC`；`←1`、读入 `$42DD`；字节停在 1，`A` 带**第二次**读数），【P137a】把两 port 摆开量过，【P142a】量到重启帧体吃 `(port 1, count 75)`。★doc 里另钉一条：这个字节**事后读不回来**——它武装的那个帧体在小幅移动时又把 `$42DE` 翻一次（【P139a】），所以它只能是个具名常数，不能"去会话里读"（域侧证人把这条也钉了：重启之后会话开在**另一个** port 上）。

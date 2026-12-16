@@ -2720,3 +2720,28 @@ clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那�
 - 牙两条（1.8 s 内咬住，已回滚）：旋钮别开 `[0.05, 0.30]` ⇒ `replay frame 0` 导出 count 12 而板子留 0；`fire = true` ⇒ 按钮 `[true,true]` 而板子 `[false,false]`。
 **本批不证明**：★**端口选择在这条流上不可观察**（静止时两根 port 同答一个 count），"选错端口会被抓"的证据在 `domain_host_position_tests`（`PARK = [0.05, 0.30]`），本批不冒充；★旋钮位置是骑法前提（`device_readings` debug-assert `0.0`）而非前端拧动；★每条流仍按同一种形状回放；★oracle 仍是步进过机器的 Phase A；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 0。
 闸门：`sabotage-semantic --lib` **565 passed / 36 ignored**（最终字节 150.98 s）、`sabotage-domain --lib` **444 passed**（未改域代码）、`cargo check --all-targets` 两条目标干净、`cargo fmt --check` 净、clippy 两 crate 内仍只剩既有一条；入库基底为 swashbuckler 线 `7a18be0`，推完 173 个 sabotage 路径逐文件比 blob 全 SAME。
+
+
+---
+
+## P192a（代码 `72318fc`）— 帧内副作用统一视图：加分抽屉 `$5BB8` 与 `Game::frame_effects()`
+
+**这一步在整条线上的位置**：P167a 给了帧的写流，P170a–P173a 把四条读页轴放上同一条帧内位置轴，
+P174a 把第一条**副作用**（三条响串）放上来，并写下"score and RNG tomorrow"。P192a 兑现 score 那半步：
+`ScoreArrival{addr=$5BB8, delta, 加后分数, position}` 成为第六个帧内窗口，与页面写流共享装载开关
+（理由与 `arm_sound_arrivals` 的同款警告一致——位置全零是唯一会撒谎的读数）；`Game::frame_effects()
+-> FrameEffects{page_writes, spkr_reads, score_events}` 第一次让"这一格改了哪几笔页、响了几次 `$C030`、
+加了几分"从一次调用里同时可读，且三个数全部出自会话自己。
+
+**证了什么**：加分在帧内的**位置**（小数加法之后、重画遍之前；到达记录含擦除遍、不含自己的数字）；
+`$5BB8` 的 XOR 先行律不被记录器挪动；擦画两遍未被合并（写笔数>净改字节数）；开局帧的三段响串
+call A–转子–call B 在写轴上同序、页面每笔改动都有署名画手；空抽屉是装载着的空。
+新证人 4 条 ⇒ domain **444→448**；semantic **565−36 同数**（159.3 s）。
+
+**没证什么（都记在闸门外的账上）**：板子侧每帧页面改动笔数尚无真值可喂——`FrameTruth` 本批未动，
+这条到达轴目前只有域侧自报＋边界整页等兜底（下一批的接入点）；加分事件尚未在真实击杀帧与板子
+逐笔对账；RNG 仍是边界字段等——帧内十几处 RNG 写者里 `$5BB8` 只是唯一同时付分的那一处，
+这半截名字作为点名欠账写进了 `FrameEffects` 的 doc。
+
+**完成度**：残差一分未减 ⇒ 仍 **≈70%**。买的是"副作用可读性"这块系统集成地基（评测文档 P188 阶段
+判断里"帧内副作用统一视图"那一条），不是页面残差的收小。
