@@ -1524,10 +1524,20 @@ fn score_add_bcd(score: &mut Bcd16, delta: u8) {
 /// count: only the page differs, and it differs by exactly the digits of the two
 /// values (see `sabotage-semantic`'s `domain_bomb_scan_tests`, where the 13 bytes a
 /// kill leaves on the page are these two passes and nothing else).
+///
+/// 【P192a】the page-carrying path also **places** this visit on the frame's
+/// side-effect axis ([`Screen::note_score_arrival`], read back through
+/// [`Screen::score_arrivals`]); the page-less fold above has no recorder to place it
+/// in, which is exactly why the unified frame view reports the score drawer for
+/// page-carrying frames — the rides that check it are the rides that own a page.
 fn increase_score_with_screen(page: &mut Screen, rng: &mut u16, score: &mut Bcd16, delta: u8) {
     score_xor_rng(rng, delta);
     page.score_pass(*score);
     score_add_bcd(score, delta);
+    // 【P192a】placed after the add and before the redraw pass it precedes, so the
+    // record's position counts the erase pass and every earlier store, not this
+    // pass's own digits.
+    page.note_score_arrival(delta, *score);
     page.score_pass(*score);
 }
 
@@ -5305,6 +5315,76 @@ mod frame_head_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::screen::INCREASE_SCORE_ADDR;
+
+    /// 【P192a】`$5BB8` leaves an arrival on the frame's side-effect axis, placed
+    /// after the erase pass and holding the post-add score.
+    #[test]
+    fn a_score_store_arrives_with_its_delta_after_the_erase_pass() {
+        let mut page = Screen::new();
+        page.arm_page_change_log();
+        let mut rng = 0x1234u16;
+        let mut score = Bcd16::ZERO;
+        increase_score_with_screen(&mut page, &mut rng, &mut score, 2);
+        assert_eq!(
+            score.value(),
+            2,
+            "the decimal add is unchanged by the recorder"
+        );
+        let arrivals = page.score_arrivals();
+        assert_eq!(arrivals.overflow(), 0, "one store, no overflow");
+        assert_eq!(arrivals.arrivals().len(), 1);
+        let arrival = arrivals.arrivals()[0];
+        assert_eq!(
+            (arrival.addr, arrival.delta, arrival.score),
+            (INCREASE_SCORE_ADDR, 2, score),
+            "the arrival says who paid what and what the scoreboard holds after"
+        );
+        let writes = page.page_changes();
+        assert!(
+            (arrival.position as usize) <= writes.len() && !writes.is_empty(),
+            "the store placed itself inside the frame's write stream: {writes:?}"
+        );
+        assert_eq!(
+            writes.len(),
+            writes
+                .iter()
+                .filter(|change| change.writer == PageWriter::Score)
+                .count(),
+            "the digits on the record are the scoreboard's own passes"
+        );
+        assert!(
+            writes.len()
+                > writes
+                    .iter()
+                    .map(|change| change.addr)
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .len(),
+            "both passes (erase, redraw) ran on the record: the writes outnumber the bytes net changed"
+        );
+        assert_eq!(
+            rng,
+            store_low_byte(0x1234, 0x34 ^ 2),
+            "the XOR still runs ahead of the add, unmoved by the recorder"
+        );
+    }
+
+    /// 【P192a】The shared switch: unarmed, nothing is recorded anywhere — and the
+    /// arm switch is deliberately the page-change one, because arrivals whose
+    /// positions all read zero would fake a frame where every payment lands first.
+    #[test]
+    fn score_arrivals_share_the_page_change_switch() {
+        let mut page = Screen::new();
+        let mut rng = 0x0000u16;
+        let mut score = Bcd16::ZERO;
+        increase_score_with_screen(&mut page, &mut rng, &mut score, 2);
+        assert!(page.page_changes().is_empty());
+        assert_eq!(page.score_arrivals().arrivals().len(), 0);
+        page.arm_page_change_log();
+        increase_score_with_screen(&mut page, &mut rng, &mut score, 2);
+        assert_eq!(page.score_arrivals().arrivals().len(), 1);
+        assert!(!page.page_changes().is_empty());
+    }
 
     fn flier(
         status: u8,

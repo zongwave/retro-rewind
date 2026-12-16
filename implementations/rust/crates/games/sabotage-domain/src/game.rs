@@ -44,7 +44,7 @@ use crate::restart::{
 };
 use crate::rules::promote_high_score;
 use crate::score::Bcd16;
-use crate::screen::{BombDrawLog, Screen};
+use crate::screen::{BombDrawLog, ScoreArrivals, Screen};
 use crate::state::{DomainSnapshot, Printout};
 use crate::text::TextPage;
 
@@ -120,6 +120,21 @@ pub struct OpeningInput {
     pub late: LateEntryInput,
     /// The readings the frame body sees.
     pub frame: GunInput,
+}
+
+/// 【P192a】One frame's side effects read out of the session's own observability
+/// windows in a single record. See [`Game::frame_effects`] for what each drawer is
+/// measured by and which half of the name is boundary-closed rather than windowed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameEffects {
+    /// Page stores this frame's drawers recorded ([`Screen::page_changes`]).
+    /// A value of zero is a statement, not a shrug: an idle frame's honest count.
+    pub page_writes: usize,
+    /// The frame's whole `$C030` budget, identical by construction to
+    /// [`FrameSound::spkr_reads`].
+    pub spkr_reads: usize,
+    /// Score stores this frame paid ([`Screen::score_arrivals`]).
+    pub score_events: usize,
 }
 
 impl Game {
@@ -761,6 +776,54 @@ impl Game {
         RestartOutcome::Restarted
     }
 
+    /// 【P192a】What **one frame's side effects** look like read out of the session's
+    /// own observability windows, in one view: how many page stores the frame's
+    /// drawers recorded, how many `$C030` reads the three bursts spent, how many
+    /// score stores landed — with the two event streams reachable from the same call.
+    ///
+    /// Until now the frame's consequences sat on axes a reader had to visit one at a
+    /// time ([`Game::frame_sound`], [`Screen::page_changes`], the boundary field
+    /// equality that alone spoke for scoring). This is the type the
+    /// [`SoundArrivals`] doc names ("the frame's non-graphical consequences — sound
+    /// today, score and RNG tomorrow — have to sit on the same axis"): one call, one
+    /// record, every drawer either measured by a window here or closed at the
+    /// boundary by a field equality that has its own name in the record.
+    ///
+    /// Like the windows it reads it is **reporting**: it changes no byte and folds no
+    /// state, and every number comes out of the session itself. Positions inside the
+    /// streams are meaningful only with the recorders armed
+    /// ([`Screen::arm_page_change_log`] — the switch the score drawer shares, and
+    /// [`Screen::arm_sound_arrivals`] for the bursts). The **RNG half of the name is
+    /// boundary-closed, not windowed**: the frame has a dozen RNG writers, and only
+    /// the `$5BB8` one pays a score, so this view carries the score drawer and lets
+    /// the per-frame field equality answer for the rest of the RNG — a debt, named,
+    /// not a silent gap.
+    /// 【P192a】The unified per-frame side-effect view for the last frame body this
+    /// session ran. `page_writes` reads the session's own write stream, `spkr_reads`
+    /// the frame's own burst accounting, `score_events` the `$5BB8` arrivals —
+    /// nothing here reads a board, and a frame body that never ran reports `None`
+    /// through [`Game::frame_sound`] rather than an invented zero.
+    #[must_use]
+    pub fn frame_effects(&self) -> FrameEffects {
+        let page = &self.page;
+        FrameEffects {
+            page_writes: page.page_changes().len(),
+            spkr_reads: self
+                .last_sound
+                .expect("no frame body has run yet in this session")
+                .spkr_reads() as usize,
+            score_events: page.score_arrivals().arrivals().len(),
+        }
+    }
+
+    /// This frame's `$5BB8` score stores, straight off the session's page recorder
+    /// (【P192a】[`Screen::score_arrivals`], an owned `Copy` window — call
+    /// [`ScoreArrivals::arrivals`] on it for the ordered stream).
+    #[must_use]
+    pub fn score_arrivals(&self) -> ScoreArrivals {
+        self.page.score_arrivals()
+    }
+
     /// The speaker axis of the last frame body this session ran.
     ///
     /// The frame's whole `$C030` budget - call A, the `$628A` rotor delay, call
@@ -859,6 +922,12 @@ impl Game {
     #[must_use]
     pub fn page(&self) -> &Screen {
         &self.page
+    }
+    /// 【P192a】The playfield page, mutable: how a caller arms the observability
+    /// windows the 【P192a】 effects view reads ([`Screen::arm_page_change_log`],
+    /// [`Screen::arm_sound_arrivals`]) without taking the page away from the session.
+    pub fn page_mut(&mut self) -> &mut Screen {
+        &mut self.page
     }
 
     /// 【P167a】Ask the page to record **this frame's** page-change stream

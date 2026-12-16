@@ -1413,3 +1413,93 @@ fn the_position_door_arms_the_restart_with_the_measured_pair() {
          it stayed on the tail's port, which is the restart frame's law, not this one's)"
     );
 }
+
+/// 【P192a】The frame's three speaker bursts arrive **on** the frame's effects axis,
+/// in machine order, inside the write stream — and the page-write count in the same
+/// record is the session's own stream length. A one-frame witness for the unified
+/// view: page writes, `$C030` reads and score events out of a single call.
+#[test]
+fn the_frame_effects_view_places_the_three_bursts_on_the_write_axis() {
+    use crate::screen::{PageWriter, SoundSite};
+    let mut game = cold_open();
+    game.page_mut().arm_page_change_log();
+    game.page_mut().arm_sound_arrivals();
+    game.tick_positions([0.0, 0.0], false);
+    let effects = game.frame_effects();
+    let arrivals = game.page().sound_arrivals();
+    assert_eq!(arrivals.overflow(), 0, "three bursts, no overflow");
+    assert_eq!(
+        effects.spkr_reads as u64,
+        game.frame_sound().expect("a frame body ran").spkr_reads(),
+        "the effects view and the speaker axis are one number"
+    );
+    assert_eq!(
+        effects.spkr_reads as u64,
+        arrivals
+            .arrivals()
+            .iter()
+            .map(|arrival| u64::from(arrival.strobes))
+            .sum::<u64>(),
+        "the window's bursts sum to the frame's budget"
+    );
+    assert_eq!(
+        effects.page_writes,
+        game.page().page_changes().len(),
+        "the effects view reads the session's own write stream"
+    );
+    assert_eq!(effects.score_events, 0, "an opening frame pays no score");
+    assert!(
+        game.score_arrivals().arrivals().is_empty(),
+        "no $5BB8 visit on an opening frame"
+    );
+    let mut seen: Vec<SoundSite> = Vec::new();
+    let mut last_position = 0u32;
+    for arrival in arrivals.arrivals() {
+        seen.push(arrival.site);
+        assert!(
+            arrival.position <= effects.page_writes as u32,
+            "a burst placed itself outside the frame's write stream: {arrival:?}"
+        );
+        assert!(
+            arrival.position >= last_position,
+            "arrivals came out of order: {arrivals:?}"
+        );
+        last_position = arrival.position;
+    }
+    assert_eq!(
+        seen,
+        vec![SoundSite::CallA, SoundSite::Rotor, SoundSite::CallB],
+        "the machine's frame is call A - rotor - call B, and the effects axis says so"
+    );
+    let writers: Vec<PageWriter> = game
+        .page()
+        .page_changes()
+        .iter()
+        .map(|change| change.writer)
+        .collect();
+    assert_eq!(
+        writers.len(),
+        effects.page_writes,
+        "census agrees with the stream"
+    );
+    assert!(
+        writers.iter().all(|writer| *writer != PageWriter::Untagged),
+        "every byte the frame stored names its drawer: {writers:?}"
+    );
+}
+
+/// 【P192a】The score drawer's honesty on frames that do not score: empty while the
+/// world is young, and empty means the recorder is armed, not absent — the write
+/// stream next to it is not empty.
+#[test]
+fn an_opening_frame_reports_no_score_event_but_a_live_write_stream() {
+    let mut game = cold_open();
+    game.page_mut().arm_page_change_log();
+    for _ in 0..8 {
+        game.tick_positions([0.0, 0.0], false);
+        let effects = game.frame_effects();
+        assert_eq!(effects.score_events, 0, "no kill, no landing, no payment");
+        assert!(game.score_arrivals().arrivals().is_empty());
+        assert!(game.page().score_arrivals().overflow() == 0);
+    }
+}

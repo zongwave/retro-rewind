@@ -298,6 +298,12 @@ pub struct Screen {
     /// call sites run on every frame and an ordinary tick should not pay for a window a
     /// front end never reads.
     sound_arrivals_armed: bool,
+    /// 【P192a】This frame's `$5BB8` score stores, placed on the same in-frame axis
+    /// as the read-side windows and [`Screen::sound_arrivals`] — the second side-effect
+    /// window and the step the `SoundArrivals` doc names ("score and RNG tomorrow").
+    /// Sixth window of the family, inert until [`Screen::arm_page_change_log`], same
+    /// exclusion from page equality, same per-frame clear by [`Screen::begin_frame`].
+    score_arrivals: ScoreArrivals,
     /// 【P116a】Observability again: **who last wrote each page byte**, stamped by
     /// the two primitives that can change a byte ([`Screen::xor_draw`] for every
     /// `eor`/`sta` sprite leg, [`Screen::store_byte`] for the init passes' plain
@@ -1713,6 +1719,93 @@ impl SoundArrivals {
     }
 }
 
+/// 【P192a】One visit to `$5BB8` `IncreaseScore` inside one frame: how much it paid,
+/// the value the scoreboard holds after the decimal add, and **how many page changes
+/// the frame had already taken when it arrived**.
+///
+/// The sixth window of the 【P170a】 family and the second whose subject is a *side
+/// effect*: [`SoundArrival`] places the frame's speaker bursts, this places its score
+/// payments — the pair is the non-drawing half of the frame on one shared in-frame
+/// axis. Until now the frame's scoring consequence existed only as a boundary field
+/// equality ([`crate::state::DomainSnapshot::score`], closed by `diff_fields`); the
+/// machine's `$5BB8` has **three** call shapes with three deltas (`$6B25`'s `+$19`
+/// bomb kill, the para legs' `+$02`, the shell tail's delta), and a field equality at
+/// the boundary cannot say who paid when, only that the sum landed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScoreArrival {
+    /// The shared store address `$5BB8` all three call shapes JSR into; kept in the
+    /// record so a reader lines this window up against the machine's own `JSR`
+    /// stream the same way [`PageChange::addr`] lines page writes up.
+    pub addr: u16,
+    /// The delta paid in (the kill tail's `$19`, the para legs' `2`, …).
+    pub delta: u8,
+    /// The packed-BCD score **after** the decimal add — the value the second
+    /// `$5C12` pass just drew.
+    pub score: crate::score::Bcd16,
+    /// How many [`PageChange`]s preceded this store in the same frame. Counts against
+    /// [`Screen::page_changes`], so — exactly as [`SoundArrival::position`] warns — a
+    /// witness that wants meaningful positions arms the page-change recorder too
+    /// ([`Screen::arm_page_change_log`], which is also the switch for this window).
+    pub position: u32,
+}
+
+/// `$5BB8`: the single store `IncreaseScore` writes through. The machine's three
+/// scoring call shapes (`$6B25`'s bomb-kill `+$19`, the para legs' `+$02`, the shell
+/// tail's per-kind delta) all JSR into this one address, which is why a score arrival
+/// carries a constant address and a varying [`ScoreArrival::delta`] rather than an
+/// `enum` of sites.
+pub const INCREASE_SCORE_ADDR: u16 = 0x5BB8;
+
+/// A bomb frame pays at most once per merged sprite (see
+/// [`crate::updates::BOMB_KILLS_PER_FRAME`'s` `]two slots); four is the same
+/// headroom-without-a-growth-path choice as [`SOUND_ARRIVAL_CAPACITY`], and
+/// [`ScoreArrivals::overflow`] is an invariant, not a capacity to tune.
+pub const SCORE_ARRIVAL_CAPACITY: usize = 4;
+
+/// A fixed window over one frame's [`ScoreArrival`]s, in the order the stores ran.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScoreArrivals {
+    items: [ScoreArrival; SCORE_ARRIVAL_CAPACITY],
+    len: usize,
+    overflow: u32,
+}
+
+impl ScoreArrivals {
+    /// An empty window; `const` so [`Screen::new`] can stay a `const fn`.
+    pub const EMPTY: Self = Self {
+        items: [ScoreArrival {
+            addr: INCREASE_SCORE_ADDR,
+            delta: 0,
+            score: crate::score::Bcd16::ZERO,
+            position: 0,
+        }; SCORE_ARRIVAL_CAPACITY],
+        len: 0,
+        overflow: 0,
+    };
+
+    /// This frame's score stores, oldest first.
+    #[must_use]
+    pub fn arrivals(&self) -> &[ScoreArrival] {
+        &self.items[..self.len]
+    }
+
+    /// Stores past [`SCORE_ARRIVAL_CAPACITY`]: zero is the only reading a witness
+    /// should accept, exactly as in [`SoundArrivals::overflow`].
+    #[must_use]
+    pub fn overflow(&self) -> u32 {
+        self.overflow
+    }
+
+    fn push(&mut self, arrival: ScoreArrival) {
+        if self.len < SCORE_ARRIVAL_CAPACITY {
+            self.items[self.len] = arrival;
+            self.len += 1;
+        } else {
+            self.overflow += 1;
+        }
+    }
+}
+
 /// What one [`Screen`] was asked at the shell probe's `$5F70` gates, and what it
 /// answered.
 ///
@@ -1780,6 +1873,7 @@ impl Screen {
             bomb_arrivals: BombArrivalPositions::EMPTY,
             sound_arrivals: SoundArrivals::EMPTY,
             sound_arrivals_armed: false,
+            score_arrivals: ScoreArrivals::EMPTY,
             last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
             painter: PageWriter::Untagged,
             page_changes: Vec::new(),
@@ -1807,6 +1901,7 @@ impl Screen {
             bomb_arrivals: BombArrivalPositions::EMPTY,
             sound_arrivals: SoundArrivals::EMPTY,
             sound_arrivals_armed: false,
+            score_arrivals: ScoreArrivals::EMPTY,
             // An adopted page arrives with no history: the Screen did not paint
             // these bytes, so it must not claim it knows who did.
             last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
@@ -1834,13 +1929,21 @@ impl Screen {
         self.para_reads = ParaReadPositions::EMPTY;
         self.bomb_arrivals = BombArrivalPositions::EMPTY;
         self.sound_arrivals = SoundArrivals::EMPTY;
+        self.score_arrivals = ScoreArrivals::EMPTY;
     }
 
     /// 【P167a】Start recording **this frame's** page changes
     /// ([`Screen::page_changes`]). Like every observer here it writes no byte and folds no
     /// state, so the same rides stay byte-identical with and without it. It is opt-in because
     /// an ordinary frame changes hundreds of page bytes and a front end that never compares
-    /// timelines should not pay for a vector.
+    /// front end that never compares timelines should not pay for a vector.
+    ///
+    /// ★【P192a】this switch is **shared** with the score-arrival window
+    /// ([`Screen::score_arrivals`]): a score store records only while the page-change
+    /// recorder is armed. The reason is the trap [`Screen::arm_sound_arrivals`] spells
+    /// out — an unarmed write stream leaves every [`ScoreArrival::position`] at zero,
+    /// and a timeline of score events all pinned to frame position zero is the one
+    /// reading that would lie about the frame's order.
     pub fn arm_page_change_log(&mut self) {
         self.page_changes_armed = true;
     }
@@ -1987,6 +2090,32 @@ impl Screen {
             site,
             position: self.page_changes.len() as u32,
             strobes,
+        });
+    }
+
+    /// 【P192a】This frame's `$5BB8` score stores ([`ScoreArrivals`]) — empty until
+    /// [`Screen::arm_page_change_log`] (the shared switch; see its ★ note), cleared
+    /// every frame by [`Screen::begin_frame`].
+    #[must_use]
+    pub fn score_arrivals(&self) -> ScoreArrivals {
+        self.score_arrivals
+    }
+
+    /// The recorder's one score write, from the frame's own `$5BB8` path in
+    /// [`crate::updates::increase_score_with_screen`] — the only place that holds the
+    /// delta, the post-add score and the page in the same breath. Shares the
+    /// page-change switch on purpose: a score arrival with nothing to count against
+    /// would place every payment at position zero. Not `pub`: a caller outside the
+    /// frame model would be dating a store it has no business placing.
+    pub(crate) fn note_score_arrival(&mut self, delta: u8, score: crate::score::Bcd16) {
+        if !self.page_changes_armed {
+            return;
+        }
+        self.score_arrivals.push(ScoreArrival {
+            addr: INCREASE_SCORE_ADDR,
+            delta,
+            score,
+            position: self.page_changes.len() as u32,
         });
     }
 
