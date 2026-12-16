@@ -4,6 +4,17 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P191a（已推 `7827c80`）：**★无机器回放从此不吃任何记录输入——手柄半由会话自己的 `$42DE` 与旋钮位置导出，记录下来的板子读数降级成"这条导出 owed 的账"（68,351 个政策帧逐帧对账；port 1 由会话自己答出 34,171 帧）**
+
+- 证了什么：**"输入从哪来"在这条路径上归零**。P190a 把键盘半换成域的决定，本批把另一半也换掉：`decide_and_tick` 不再调 `tick(count, buttons)`，改调 `Game::tick_positions(POTS_AT_REST, false)`——哪根 port 这一帧被读由**会话自己的** `$42DE`（帧体之前的 `paddle_num`）答，count 由旋钮位置经 `paddle_count_for_position`（`PADDLE_FULL_TRAVEL_WINDOW_ACCESS` 那条正向链）导出。记录下来的板子读数留在流上，成为每帧两条新断言的**对账真值**：count 对得上、按钮对得上。
+- ★**端口答案不是常数，是个数**：五种子 68,351 个政策帧里会话自己的 `$42DE` 答 port 1 共 **34,171** 帧（逐种子 6,269／7,240／5,672／6,066／8,924，约一半），其余答 port 0。闸门新增一条反"一路答同一侧"的断言（两侧各占 1/4 以上）⇒"$42DE 被问过了"不再是一句话。为此新增 `PADDLE_PORT_ONE`（`$42DE`=1 那个索引的名字；同一索引在政策侧叫 `STEERING_PADDLE`、在 reload tail 侧叫 `RELOAD_TAIL_BODY_PADDLE`）。
+- ★**重启格也不再有人手写 count**：`restart_from_press_by_hand([0, 0], 0, [false, false])` → 位置门 `restart_from_press_at_positions(POTS_AT_REST, false)`：校准对与帧体那一格都从同一副旋钮导出，且帧体读的是 reload tail 落点那根（【P185a】两条律之一）——与骑法递进去的零**同值、不同来源**。
+- ★`ReplayFrame.tick` 的语义换了：它不再是"要喂进去的输入"，而是**板子当时的设备读数**（真值）＋政策帧／重启格的标记。诚实路径上会话一帧记录输入都不再消费（`handed` 那条 witness-only 缝照旧走机器形门——它天生要点名被自己污染的闩）。
+- 牙两条，都在 **1.8 s** 内咬住并已回滚：① `POTS_AT_REST = [0.05, 0.30]`（把旋钮别开）⇒ `replay frame 0: the session derived count 12 for the port its own $42DE named (0), where the board left count 0`；② `fire = true` ⇒ `the session played its button as [true, true] where the board held [false, false]`。
+- 形状一位未动：五种子死亡帧十二个数全同、**68,366** 个帧边界仍逐笔比整页 8,192 字节＋喇叭轴、键仍由域自己的律发出 **66,821** 枚。
+- 没证：★**端口选得对不对，这条流看不出来**——两副旋钮都在静止时两根 port 给出同一个 count，所以本批只证"会话自己答了端口，且导出的 count 与板子逐帧相等"；"选错端口会被抓"需要旋钮**别开**的场景，那部分证据在 `domain_host_position_tests`（`PARK = [0.05, 0.30]`），本批不冒充；★旋钮位置本身是骑法的前提（`device_readings` debug-assert 两根都在 `0.0`），不是前端拧出来的；★每条流仍按 Phase A 选好的同一种形状回放；oracle 仍是步进过机器的 Phase A 记录真值；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 0。
+- 闸门：`sabotage-semantic --lib` **565 passed / 36 ignored**（最终字节 150.98 s，同数）／`sabotage-domain --lib` **444 passed**（本批未改域代码）／`cargo check --all-targets` 两条目标干净／`cargo fmt --check` 净／clippy 两 crate 内仍只剩既有那一条（行号随本批挪到 `domain_standalone_replay_tests.rs:412`）。★改动一个文件；入库基底是 swashbuckler 线的 `7a18be0`（tip 换人，脚本重新 fetch 后基于新 tip 快照），推完 173 个 sabotage 路径逐文件比 blob 全 SAME。
+
 ## P190a（已推 `b357847`）：**★无机器回放的键盘半不再"重放"——每一帧由域自己的 volley 律当场决定（68,366 个帧边界／66,821 枚键由会话自己发出，死亡帧一位未动），并当场抓出回放侧那条跨重启的陈旧闩**
 
 - 证了什么：**换掉的是输入的来源**。`replay_the_stream` 的 `Some(tick)` 分支从前调 `tick_on_record`——记录字节的位 7 说"这一帧按"，于是玩家的决定是**抄来的**。现在调 `decide_and_tick`：读**会话自己的** `VolleySight` → 问【P189a】的 `next_volley_key`／`next_cadence_only_key` → 按它答的键（或两只手都抬开）→ 再拿记录下来的**手柄半** `tick`。每帧问两件不同的事：① 律的**决定**（按／不按）是否与骑法当帧一致——只从世界状态得出，不读记录；② 会话自己的闩随后**答出的字节**是否也是那一枚——选通花在同一刻。① 是自主主张，② 是下游页面仍该对得上的理由。记录下来的应答字节**留在流上**当对账真值（那是机器在场时板子 `$C000` 拿着的字节），所以断言没被拆掉，只是"输入从哪来"从读取换成决定再逐帧对回去。
