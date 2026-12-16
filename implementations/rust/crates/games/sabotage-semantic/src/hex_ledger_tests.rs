@@ -255,7 +255,14 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// `domain_export` into the registry) — and set 487; ★【P215a】 named the shrapnel
 /// fragment record block — `SHRAPNEL_BASE` plus `SHRAPNEL_FIELD_STRIDE` and the eight
 /// fields the fused layer was still spelling inline, seven of them derived as
-/// `base + field * stride` instead of typed — which removed **33** sites, and set 454).
+/// `base + field * stride` instead of typed — which removed **33** sites, and set 454;
+/// ★【P216a】 named the spawner's parameter block `$52E0..$52EC` — thirteen scratch cells
+/// the `$510E` entry parks its six pushed arguments, its two saved registers and its four
+/// loop counters in, derived as `SHRAPNEL_SPAWN_BASE + cell` and named after the
+/// `sabotage_domain::ShrapnelSpawn` fields they hold, plus the `$52D0` burst-count table
+/// they index — which removed **31** sites, and set 423).
+/// The seven per-kind scatter tables (`$52BC/$52C1/$52C6/$52CB/$52D5/$52DC`, 7 sites) are the
+/// next family; `$52EE` itself stays literal as a routine entry point.
 /// Lowering a number is the intended edit; raising one needs a sentence about why an
 /// address could not be named in [`crate::ram_map`].
 const BUDGET: [(&str, usize); 6] = [
@@ -264,7 +271,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 454),
+    ("semantic_routines", 423),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to

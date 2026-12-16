@@ -261,7 +261,7 @@ const SHRP_OLD_Y: usize = 0x58ce;
 const SHRP_OLD_STATUS: usize = 0x58dc;
 const SHRP_OLD_COLOR: usize = 0x58ea;
 /// `$52E5`: shrapnel slot-scan cursor (the next `add_shrapnel` start).
-const SHRP_CURSOR: usize = 0x52e5;
+const SHRP_CURSOR: usize = crate::ram_map::SHRAPNEL_SPAWN_SCAN_CURSOR as usize;
 
 /// `$6C5B`: `explode_gun`'s gun-pedestal once flag (a spare byte living in code space).
 const GUN_BASE_ONCE_FLAG: usize = crate::ram_map::GUN_BASE_ONCE_FLAG as usize;

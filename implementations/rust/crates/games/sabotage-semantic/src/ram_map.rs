@@ -201,6 +201,101 @@ pub(crate) const SHRAPNEL_OLD_STATUS: u16 = SHRAPNEL_BASE + 10 * SHRAPNEL_FIELD_
 /// array in the block: `SHRAPNEL_OLD_COLOR + 13` is `$58F7`.
 pub(crate) const SHRAPNEL_OLD_COLOR: u16 = SHRAPNEL_BASE + 11 * SHRAPNEL_FIELD_STRIDE;
 
+/// `$52E0`: the head of the **shrapnel spawn parameter block** — thirteen consecutive
+/// scratch cells the `add_shrapnel` spawner at `$510E` parks its arguments and its loop
+/// state in, `$52E0..$52EC`.
+///
+/// The block is **not** an array of records: one cell per role, laid out in the order the
+/// entry's `PLA` chain happens to pop them, so the layout is a *span*, not a stride. The
+/// span is the fact worth naming, and [`crate::domain_shrapnel_tests`] pins it against
+/// the listing spelling of each cell plus
+/// the crate's own `CODE_RANGES` code map (`crate::data::CODE_RANGES`): `add_shrapnel` is code up to `$526C` and
+/// `update_shrapnel` restarts at `$52EE`, so `$526D..$52ED` is a data island and the
+/// block sits inside it — the spawner keeps its arguments in the gap between two routines.
+///
+/// The roles are not this crate's invention either: [`sabotage_domain::ShrapnelSpawn`]
+/// carries the six incoming parameters under the names below, and
+/// [`sabotage_domain::ShrapnelSpawnResult`] carries the two that survive the call (the
+/// final RNG word and the [`SHRAPNEL_SPAWN_SCAN_CURSOR`]). Naming the cells after those
+/// fields is what makes 【P153a】's differential (pure function vs the `$510E`
+/// compatibility routine) readable from either end.
+pub(crate) const SHRAPNEL_SPAWN_BASE: u16 = 0x52e0;
+
+/// Cell 0 — `$52E0`: **how many more fragments get a freshly drawn colour.** The entry
+/// writes `#$01`, then overwrites it with `#$FF` when `($42E5 >> 1) & 3` is zero
+/// (`$5146-$5150`) — a 1-in-4 rule that says "re-roll the colour for the next 255
+/// fragments instead of one". Each fragment that takes a colour decrements it, and `BEQ`
+/// (`$5240`) makes zero mean "keep [`SHRAPNEL_SPAWN_COLOR`] as it stands".
+pub(crate) const SHRAPNEL_SPAWN_COLOR_REROLLS: u16 = SHRAPNEL_SPAWN_BASE;
+/// Cell 1 — `$52E1`: the **fragment draw colour** this spawn installs, one row of
+/// [`sabotage_domain::COLOR_SETS`] picked by `(RNG_LO ^ RNG_HI) & 3` (`$524E`) and stored
+/// to [`SHRAPNEL_COLOR`] for each allocated fragment (`STA $58A4,X` at `$5257`). It is
+/// write-only inside the spawner — nothing reads it back — so the colour of an *older*
+/// fragment survives a spawn that was told not to re-roll.
+pub(crate) const SHRAPNEL_SPAWN_COLOR: u16 = SHRAPNEL_SPAWN_BASE + 1;
+/// Cell 2 — `$52E2`: the **fragment kind** (`0..=4`, the caller's `A` at the `JSR`), i.e.
+/// the size class. It indexes every per-kind table in the same data island
+/// ([`SHRAPNEL_SPAWN_COUNT_TABLE`] and the scatter masks) and its own `CMP #$03` gates
+/// two things: velocities double for `>= 3` (`$51C1`), and only such fragments are later
+/// hit-tested — the same `3` the record block's [`SHRAPNEL_STATUS`] means.
+pub(crate) const SHRAPNEL_SPAWN_KIND: u16 = SHRAPNEL_SPAWN_BASE + 2;
+/// Cell 3 — `$52E3`: the caller's `X` parked at entry (`STX $52E3`, `$510E`) and restored
+/// before the `RTS` (`LDX $52E3`, `$5265`). [`crate::domain_shrapnel_tests`] runs the
+/// routine with a sentinel `X`/`Y` precisely so a spawner that clobbered them would show
+/// up as a register mismatch rather than as a silent state difference.
+pub(crate) const SHRAPNEL_SPAWN_ENTRY_X: u16 = SHRAPNEL_SPAWN_BASE + 3;
+/// Cell 4 — `$52E4`: the caller's `Y`, parked and restored the same way (`$5111`/`$5268`).
+pub(crate) const SHRAPNEL_SPAWN_ENTRY_Y: u16 = SHRAPNEL_SPAWN_BASE + 4;
+/// Cell 5 — `$52E5`: the **slot-scan cursor**, the only cell that is *not* per-call
+/// scratch. The scan resumes from it (`LDX $52E5`, `$5161`) and writes it back on the way
+/// out (`STX $52E5`, `$5262`), so fragment allocation is fair across calls: a second
+/// explosion right after the first starts looking for a free slot where the last one
+/// stopped, not at slot 0. [`sabotage_domain::ShrapnelSpawnResult::last_slot`] is this
+/// byte, and 【P153a】's differential pins it.
+pub(crate) const SHRAPNEL_SPAWN_SCAN_CURSOR: u16 = SHRAPNEL_SPAWN_BASE + 5;
+/// Cell 6 — `$52E6`: **fragments still to place in this call** — `(RNG_LO & 3) +
+/// SHRAPNEL_SPAWN_COUNT_TABLE[kind]` (`$5156-$515E`), decremented once per fragment, and
+/// `BEQ` (`$525D`) ends the call. So the burst size is a table entry plus up to three
+/// random extras: the same kind explodes into 6..8 or 14..17 pieces, which is why the
+/// ledger counts *fragments*, not *bursts* (【P153a】).
+pub(crate) const SHRAPNEL_SPAWN_FRAGMENTS_LEFT: u16 = SHRAPNEL_SPAWN_BASE + 6;
+/// Cell 7 — `$52E7`: the **row offset into the fragment table** — the *same* `PLA`d byte
+/// as [`SHRAPNEL_SPAWN_KIND`], shifted left four times (`ASL`×4 at `$5136-$513A`). Each
+/// kind owns sixteen rows of [`sabotage_domain::FRAG_TYPE_TABLE`] at `$526C`, and the
+/// per-fragment low RNG half-byte picks inside that sixteen-row slice, so one pushed byte
+/// means two things to the machine: which class, and where that class' colour rows begin.
+pub(crate) const SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET: u16 = SHRAPNEL_SPAWN_BASE + 7;
+/// Cell 8 — `$52E8`: the **low byte of the spawn column offset** — stored raw (`$512B`)
+/// and added to the drawn RNG byte before the divide-by-7 loop (`$51F0`) turns the sum
+/// into the fragment's `x` (`ASL`×4 → [`SHRAPNEL_X_PIXEL_X8`], `INC` per seven →
+/// [`SHRAPNEL_X_COLUMN`]). So it is not a coordinate the fragments sit at; it is what the
+/// scatter is added to.
+pub(crate) const SHRAPNEL_SPAWN_COL_LO: u16 = SHRAPNEL_SPAWN_BASE + 8;
+/// Cell 9 — `$52E9`: the **high byte of the spawn column**, stored straight into every
+/// allocated fragment's [`SHRAPNEL_X_COLUMN`] (`STA $585E,X`, `$51CB`) before the scatter
+/// above can carry it. This is the burst's x.
+pub(crate) const SHRAPNEL_SPAWN_COL_HI: u16 = SHRAPNEL_SPAWN_BASE + 9;
+/// Cell 10 — `$52EA`: the **spawn row** — stored raw (`$5127`) and added to the drawn RNG
+/// byte, masked by the per-kind [`sabotage_domain::YPOS_MASK`]/`YPOS_HALF` pair, to give
+/// each fragment's [`SHRAPNEL_Y`] (`STA $587A,X`, `$5226`). This is the burst's y.
+pub(crate) const SHRAPNEL_SPAWN_ROW: u16 = SHRAPNEL_SPAWN_BASE + 10;
+/// Cell 11 — `$52EB`: the **x velocity base**, pushed raw and stored `<< 3` (`ASL`×3 at
+/// `$5120-$5123`). The routine then adds the RNG-derived, per-kind masked
+/// ([`sabotage_domain::VEL_MASK`]) jitter and the possible negation, and adds *this* base
+/// last (`ADC $586C,X` / `STA $586C,X`, `$5229-$5230`).
+pub(crate) const SHRAPNEL_SPAWN_X_VELOCITY_BIAS: u16 = SHRAPNEL_SPAWN_BASE + 11;
+/// Cell 12 — `$52EC`: the **y velocity base**, the last parameter pushed and the first
+/// cell the entry pops (`$5118-$511C`, `ASL`×3 = `<< 3`), added to [`SHRAPNEL_Y_VELOCITY`] at
+/// `$5233-$523A`. Because it lands on the *signed* velocity, its high bit is the machine's
+/// cheapest "this burst sprays upward" knob.
+pub(crate) const SHRAPNEL_SPAWN_Y_VELOCITY_BIAS: u16 = SHRAPNEL_SPAWN_BASE + 12;
+
+/// `$52D0`: the head of the **per-kind burst-count table** — indexed by
+/// [`SHRAPNEL_SPAWN_KIND`], added to `RNG_LO & 3` to fill
+/// [`SHRAPNEL_SPAWN_FRAGMENTS_LEFT`] (`ADC $52D0,Y` at `$515B`). Five entries, spelled as
+/// [`sabotage_domain::COUNT_TAB`] by the domain and read here as the machine reads it.
+pub(crate) const SHRAPNEL_SPAWN_COUNT_TABLE: u16 = 0x52d0;
+
 /// `$6B51`: a bomb record's live `status` — the byte every retirement path in
 /// 【P156a】–【P159a】's list writes, and the one the draw pass' own shell check would
 /// write at `$6B06`.

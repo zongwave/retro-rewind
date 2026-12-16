@@ -423,3 +423,199 @@ fn the_fragment_block_is_twelve_arrays_of_fourteen() {
         "the last array no longer ends at $58F7"
     );
 }
+
+/// 【P216a】The spawner's **parameter block**: thirteen consecutive cells at `$52E0`, each
+/// named for the role the `$510E` entry gives it.
+///
+/// Two separate claims are pinned, because either one can drift alone:
+/// 1. **layout** — the thirteen registry names spell the thirteen listing addresses, in
+///    order, with no gap, and the block lies in the data island the crate's own code map
+///    leaves between `add_shrapnel` (code up to `$526C`) and `update_shrapnel` (code from
+///    `$52EE`). Nothing here is a table of records; one cell per role.
+/// 2. **landing** — run once through the routine, each of the six pushed parameters really
+///    sits in the cell its name claims (the two velocity biases after the entry's shift,
+///    the kind also after its `ASL`×4 into the colour-table offset), the two saved
+///    registers come back as the sentinels they were, and the four scratch cells end where
+///    the routine's own exits leave them.
+#[test]
+fn the_spawner_parks_every_parameter_in_its_named_cell() {
+    use crate::data::CODE_RANGES;
+    use crate::ram_map::{
+        SHRAPNEL_SPAWN_BASE, SHRAPNEL_SPAWN_COLOR, SHRAPNEL_SPAWN_COLOR_REROLLS,
+        SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET, SHRAPNEL_SPAWN_COL_HI, SHRAPNEL_SPAWN_COL_LO,
+        SHRAPNEL_SPAWN_COUNT_TABLE, SHRAPNEL_SPAWN_ENTRY_X, SHRAPNEL_SPAWN_ENTRY_Y,
+        SHRAPNEL_SPAWN_FRAGMENTS_LEFT, SHRAPNEL_SPAWN_KIND, SHRAPNEL_SPAWN_ROW,
+        SHRAPNEL_SPAWN_SCAN_CURSOR, SHRAPNEL_SPAWN_X_VELOCITY_BIAS, SHRAPNEL_SPAWN_Y_VELOCITY_BIAS,
+    };
+
+    // (1) The thirteen, in address order, as this file's listing spellings.
+    let listing: [(&str, u16); 13] = [
+        ("color_rerolls", 0x52e0),
+        ("color", 0x52e1),
+        ("kind", 0x52e2),
+        ("entry_x", 0x52e3),
+        ("entry_y", 0x52e4),
+        ("scan_cursor", 0x52e5),
+        ("fragments_left", 0x52e6),
+        ("color_table_offset", 0x52e7),
+        ("col_lo", 0x52e8),
+        ("col_hi", 0x52e9),
+        ("row", 0x52ea),
+        ("x_velocity_bias", 0x52eb),
+        ("y_velocity_bias", 0x52ec),
+    ];
+    let named: [(u16, &str); 13] = [
+        (SHRAPNEL_SPAWN_COLOR_REROLLS, "SHRAPNEL_SPAWN_COLOR_REROLLS"),
+        (SHRAPNEL_SPAWN_COLOR, "SHRAPNEL_SPAWN_COLOR"),
+        (SHRAPNEL_SPAWN_KIND, "SHRAPNEL_SPAWN_KIND"),
+        (SHRAPNEL_SPAWN_ENTRY_X, "SHRAPNEL_SPAWN_ENTRY_X"),
+        (SHRAPNEL_SPAWN_ENTRY_Y, "SHRAPNEL_SPAWN_ENTRY_Y"),
+        (SHRAPNEL_SPAWN_SCAN_CURSOR, "SHRAPNEL_SPAWN_SCAN_CURSOR"),
+        (
+            SHRAPNEL_SPAWN_FRAGMENTS_LEFT,
+            "SHRAPNEL_SPAWN_FRAGMENTS_LEFT",
+        ),
+        (
+            SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET,
+            "SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET",
+        ),
+        (SHRAPNEL_SPAWN_COL_LO, "SHRAPNEL_SPAWN_COL_LO"),
+        (SHRAPNEL_SPAWN_COL_HI, "SHRAPNEL_SPAWN_COL_HI"),
+        (SHRAPNEL_SPAWN_ROW, "SHRAPNEL_SPAWN_ROW"),
+        (
+            SHRAPNEL_SPAWN_X_VELOCITY_BIAS,
+            "SHRAPNEL_SPAWN_X_VELOCITY_BIAS",
+        ),
+        (
+            SHRAPNEL_SPAWN_Y_VELOCITY_BIAS,
+            "SHRAPNEL_SPAWN_Y_VELOCITY_BIAS",
+        ),
+    ];
+    for cell in 0..listing.len() {
+        let (role, address) = listing[cell];
+        assert_eq!(
+            named[cell].0,
+            SHRAPNEL_SPAWN_BASE + cell as u16,
+            "cell {cell} ({}) is not one byte past the cell before it: the block is a span, \
+             not a stride - either a cell was renamed into the wrong slot or the base moved",
+            named[cell].1
+        );
+        assert_eq!(
+            named[cell].0, address,
+            "{} sits at {:#06x} while the listing spells {role} at {:#06x}",
+            named[cell].1, named[cell].0, address
+        );
+    }
+    // The block is thirteen bytes wide...
+    assert_eq!(
+        SHRAPNEL_SPAWN_BASE + listing.len() as u16,
+        0x52ed,
+        "thirteen cells no longer cover $52E0..$52EC"
+    );
+    // ...and it is data, not code, by the map the runtime itself refuses to load.
+    for (lo, hi) in CODE_RANGES {
+        assert!(
+            *hi < SHRAPNEL_SPAWN_BASE || *lo > SHRAPNEL_SPAWN_BASE + 12,
+            "the spawn block $52E0..$52EC now overlaps the code range {lo:#06x}..{hi:#06x}"
+        );
+    }
+    // The burst-count table the `fragments_left` cell reads is the one the domain owns.
+    assert_eq!(SHRAPNEL_SPAWN_COUNT_TABLE, 0x52d0);
+    assert_eq!(COUNT_TAB.len(), 5, "per-kind table: contract is 0..=4");
+
+    // (2) Run the routine once with a parameter frame whose six bytes are all distinct, so
+    // a cell holding the wrong parameter cannot pass by coincidence.
+    let sp = ShrapnelSpawn {
+        kind: 1,
+        row: 0x49,
+        col_lo: 0x21,
+        col_hi: 0x37,
+        x_velocity_bias_raw: 0x05,
+        y_velocity_bias_raw: 0x03,
+    };
+    // RNG chosen so `($42E5 >> 1) & 3` is non-zero: the colour-reroll budget takes the
+    // `#$01` path (the `#$FF` path would leave $FE behind after one fragment).
+    let rng: u16 = 0x1236;
+    let prev_slot = 0;
+    let mut m = SemanticMachine::new();
+    let slots = [Shrapnel::default(); SHRAPNEL_SLOTS];
+    seed_machine(&mut m, &slots, rng, prev_slot);
+    run_spawn(&mut m, &sp);
+
+    let cell = |m: &SemanticMachine, at: u16| m.peek(at);
+    assert_eq!(
+        cell(&m, SHRAPNEL_SPAWN_KIND),
+        sp.kind,
+        "the kind the caller pushed is not what the block holds"
+    );
+    assert_eq!(
+        cell(&m, SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET),
+        sp.kind << 4,
+        "$52E7 is the same pushed byte as the kind, shifted four times"
+    );
+    assert_eq!(cell(&m, SHRAPNEL_SPAWN_COL_LO), sp.col_lo);
+    assert_eq!(cell(&m, SHRAPNEL_SPAWN_COL_HI), sp.col_hi);
+    assert_eq!(cell(&m, SHRAPNEL_SPAWN_ROW), sp.row);
+    assert_eq!(
+        cell(&m, SHRAPNEL_SPAWN_X_VELOCITY_BIAS),
+        sp.x_velocity_bias_raw << 3,
+        "$52EB holds the x-bias the entry shifted by three, not the raw push"
+    );
+    assert_eq!(
+        cell(&m, SHRAPNEL_SPAWN_Y_VELOCITY_BIAS),
+        sp.y_velocity_bias_raw << 3,
+        "$52EC holds the y-bias the entry shifted by three, not the raw push"
+    );
+    assert_eq!(cell(&m, SHRAPNEL_SPAWN_ENTRY_X), ENTRY_X);
+    assert_eq!(cell(&m, SHRAPNEL_SPAWN_ENTRY_Y), ENTRY_Y);
+    // Scratch cells end on their exit values.
+    assert_eq!(
+        cell(&m, SHRAPNEL_SPAWN_FRAGMENTS_LEFT),
+        0,
+        "the call only leaves through the `BEQ` on this counter"
+    );
+    assert_eq!(
+        cell(&m, SHRAPNEL_SPAWN_COLOR_REROLLS),
+        0,
+        "one fragment spent the `#$01` budget; a non-zero here means the pick ran twice"
+    );
+    // The scan resumed at the cursor it was handed, and the burst is the table entry plus
+    // the low RNG half-byte it read before stepping the generator.
+    let armed: Vec<usize> = (0..SHRAPNEL_SLOTS)
+        .filter(|slot| m.peek(SHR_STATUS + *slot as u16) != 0)
+        .collect();
+    let expected = usize::from(COUNT_TAB[usize::from(sp.kind)]) + usize::from((rng as u8) & 3);
+    assert_eq!(
+        armed.len(),
+        expected,
+        "$52E6 was filled from $52D0[{}]={} plus RNG_LO&3={}",
+        sp.kind,
+        COUNT_TAB[usize::from(sp.kind)],
+        (rng as u8) & 3
+    );
+    assert_eq!(
+        armed,
+        (1..=expected).collect::<Vec<_>>(),
+        "the scan did not walk forward from the cursor it was handed"
+    );
+    // One colour cell serves the whole burst: the budget spent itself on the first
+    // fragment, so every fragment installed the same `$52E1`.
+    let colors: Vec<u8> = armed
+        .iter()
+        .map(|slot| m.peek(SHR_COLOR + *slot as u16))
+        .collect();
+    assert!(
+        colors.windows(2).all(|w| w[0] == w[1]),
+        "one spawn wrote more than one colour: {colors:02x?}"
+    );
+    assert!(
+        COLOR_SETS.contains(&colors[0]),
+        "$52E1 holds {:#04x}, which is not a row of the colour table at $52DC",
+        colors[0]
+    );
+    assert_eq!(
+        cell(&m, SHRAPNEL_SPAWN_COLOR),
+        colors[0],
+        "the installed colour is no longer the value the cell still holds"
+    );
+}
