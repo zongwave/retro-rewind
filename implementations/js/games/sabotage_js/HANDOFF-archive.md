@@ -4,6 +4,14 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P192a（已推 `72318fc`）：**★帧内副作用第一次并成一格——`$5BB8` 加分落进帧的写轴（`ScoreArrivals` 第六窗口），`Game::frame_effects()` 一格同时报"改了几笔页／响了几次 `$C030`／加了几笔分"（`sabotage-domain` 444→448／`sabotage-semantic` 565−36 同数）**
+
+- 证了什么：**副作用抽屉从两条到三条，且共用同一条帧内位置轴**。① `screen.rs` 新增 `ScoreArrival`/`ScoreArrivals`（`INCREASE_SCORE_ADDR = 0x5BB8`、容量 4、`overflow` 是不变量）：`increase_score_with_screen` 每访问一次记 `{addr, delta, 加后分数, position=此前页面改动笔数}`——placement 在**小数加法之后、第二遍 `$5C12` 重画之前**，所以它数到的位置含擦除遍、不含自己这一遍的数字。② 装载开关**有意**与 `arm_page_change_log` 共享：页面写流未装载时每条位置都是 0，那正是"所有加分都排在帧首"的谎话读数（证人 `score_arrivals_share_the_page_change_switch` 两侧都钉）。③ `Game::frame_effects() -> FrameEffects{page_writes, spkr_reads, score_events}`：三个数全部出自会话自己（写流长度／三条响串的账／`$5BB8` 到达数），无一处读板子；`Game::score_arrivals()`（`Copy` 窗口）与 `Game::page_mut()`（harness 装载缝）随之开门。
+- ★新证人四条：`a_score_store_arrives_with_its_delta_after_the_erase_pass`（一笔到达＋擦画两遍都在记录里——写笔数**大于**净改字节数＝两遍没被合并、`store_low_byte(0x1234, 0x34^2)` 的 XOR 律一位没被记录器挪动）；共享开关两侧；`the_frame_effects_view_places_the_three_bursts_on_the_write_axis`（开局帧 call A–转子–call B 三段在写轴上同序、每笔页面改动都有署名画手、`frame_effects` 与 `frame_sound` 同数）；`an_opening_frame_reports_no_score_event_but_a_live_write_stream`（空抽屉是**装载着的空**，不是没装）。
+- ★这条抽屉是 `SoundArrivals` 文档点名的下一步（"sound today, score and RNG tomorrow"）的 sound→score 半步：**RNG 那半仍是欠账、且写进了 doc**——帧里有十几处 RNG 写者，`$5BB8` 只是唯一同时付分的那一处，其余靠边界字段等，不做静默缺口。
+- 没证什么：**板子侧每帧页面改动笔数还没有真值可喂**（`FrameTruth` 本批未动，到达轴目前只有域侧自报＋边界整页等兜底）；加分事件还没在真实击杀帧上与板子逐笔对（开局证人只证空抽屉的诚实）。残差一分未减 ⇒ 完成度不变（仍 ≈70%）。
+- 闸门：`sabotage-domain --lib` **448 passed / 4.8 s**、`sabotage-semantic --lib` **565 passed / 36 ignored / 159.3 s**、`check --all-targets` 干净、fmt 净、clippy 无新告警；入库基底为 `d2604e4`（P191b），推完 173 个 sabotage 路径逐文件比 blob 全 SAME。
+
 ## P191a（已推 `7827c80`）：**★无机器回放从此不吃任何记录输入——手柄半由会话自己的 `$42DE` 与旋钮位置导出，记录下来的板子读数降级成"这条导出 owed 的账"（68,351 个政策帧逐帧对账；port 1 由会话自己答出 34,171 帧）**
 
 - 证了什么：**"输入从哪来"在这条路径上归零**。P190a 把键盘半换成域的决定，本批把另一半也换掉：`decide_and_tick` 不再调 `tick(count, buttons)`，改调 `Game::tick_positions(POTS_AT_REST, false)`——哪根 port 这一帧被读由**会话自己的** `$42DE`（帧体之前的 `paddle_num`）答，count 由旋钮位置经 `paddle_count_for_position`（`PADDLE_FULL_TRAVEL_WINDOW_ACCESS` 那条正向链）导出。记录下来的板子读数留在流上，成为每帧两条新断言的**对账真值**：count 对得上、按钮对得上。
