@@ -20,6 +20,8 @@ mod ram_map;
 mod semantic_routines;
 
 #[cfg(test)]
+mod domain_bomb_draw_kill_ride_tests;
+#[cfg(test)]
 mod domain_bomb_drop_tests;
 #[cfg(test)]
 mod domain_bomb_freshness_tests;

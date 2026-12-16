@@ -447,7 +447,7 @@ use sabotage_domain::{
 };
 
 /// The steer key the key loop accepts: `$D9` ("Y").
-const STEER_KEY: u8 = 0xd9;
+pub(crate) const STEER_KEY: u8 = 0xd9;
 /// ★【P178a】The steer key's seven-bit **code** — what a hand offers. [`STEER_KEY`] is what a
 /// board's `$C000` **answers** with while that press is unread, and
 /// ★【P186a】
@@ -456,7 +456,7 @@ const STEER_KEY: u8 = 0xd9;
 /// session's own latch — the byte-shaped siblings of those two doors are gone.
 const STEER_CODE: u8 = STEER_KEY & sabotage_domain::KEY_CODE_BITS;
 /// The late-entry header, where the latch is read off the CPU.
-const LATE_ENTRY: u16 = 0x40DD;
+pub(crate) const LATE_ENTRY: u16 = 0x40DD;
 /// `$4225` — `TYA`, the first instruction after the count loop, so `Y` is still the raw
 /// count and `X` is still the port index the call was made with. Only visible with the
 /// fused routine layer off, because with it on the whole of `$4212` is one `step`.
@@ -1641,7 +1641,7 @@ fn the_gun_lands_on_the_target_instead_of_stepping_past_it() {
 }
 /// 【P142a】Port 1 for the long pre-death ride: four frames per notch, so the movement gate
 /// re-arms and the gun is nearly always slewing when the world kills the player.
-fn steer_zigzag_port(frame: u32) -> f64 {
+pub(crate) fn steer_zigzag_port(frame: u32) -> f64 {
     match frame % 16 {
         0..=3 => 0.60,
         4..=7 => 0.30,
@@ -2954,7 +2954,7 @@ fn the_page_cannot_tell_the_top_clamp_byte_from_one_unit_below() {
 /// (`MAIN`, or `KEYLOOP` on a death frame). Unlike [`ride_one_frame`] this never stops at
 /// [`COUNT_EXIT`], so the caller cannot see a single CPU register for the frame it is about
 /// to steer.
-fn ride_life_frame_fused(m: &mut SemanticMachine, port: f64) -> u16 {
+pub(crate) fn ride_life_frame_fused(m: &mut SemanticMachine, port: f64) -> u16 {
     m.set_paddle(0, 0.0);
     m.set_paddle(1, port);
     m.step();
@@ -4004,9 +4004,9 @@ fn firing_the_button_buys_the_gun_four_hundred_and_eighty_more_frames() {
 /// still in the air. Both come out of the domain's own snapshot — neither is a frame
 /// number, and neither is read off the CPU.
 #[derive(Clone, Copy, Debug)]
-struct TriggerView {
-    gun_under_paddle_control: bool,
-    shells_in_flight: usize,
+pub(crate) struct TriggerView {
+    pub(crate) gun_under_paddle_control: bool,
+    pub(crate) shells_in_flight: usize,
 }
 
 /// What `$42E8` reads at the boundary on which the gun-timer tail saw the `$FF` edge: the tail
@@ -4137,8 +4137,8 @@ struct Boom {
 /// there is one projection in the repo,
 /// [`boundary_sighting`](sabotage_domain::DomainSnapshot::boundary_sighting), and a ride cannot
 /// drift away from it.
-struct HandView {
-    frame: u32,
+pub(crate) struct HandView {
+    pub(crate) frame: u32,
     /// The angle the boundary left on the barrel (`$42EA`) and what was falling: the paras that
     /// have actually left the aircraft — open chute or free fall; the negative countdown slots
     /// are still inside the plane and cannot be shot at — each carrying its own row change, so a
@@ -4152,7 +4152,7 @@ struct HandView {
     /// the **row** and the `$81` flag only — no column, no distance from the gun — so on the
     /// evidence available a hand cannot dodge a bomb, it can only try to reach one before it
     /// reaches the floor.
-    sight: sabotage_domain::Sighting,
+    pub(crate) sight: sabotage_domain::Sighting,
 }
 
 /// 【P162b】The angle the hand starts from: the boot leaves `$42EA` at the bottom of the aimable
@@ -4162,9 +4162,9 @@ const GUN_ANGLE_AT_FIRST_BOUNDARY: u8 = sabotage_domain::GUN_ANGLE_MIN;
 
 /// What the hand decided for the next frame: where port 1 goes, and — for an aiming law —
 /// which angle it was reaching for, so the ride can tell the ask apart from the result.
-struct Command {
-    port: f64,
-    aimed: Option<u8>,
+pub(crate) struct Command {
+    pub(crate) port: f64,
+    pub(crate) aimed: Option<u8>,
 }
 
 #[derive(Debug)]
@@ -6226,7 +6226,7 @@ fn p155_probe_seed_axis() {
 ///
 /// Returns the board, the domain, the port plan and the press the laws chose for `stop_frame`,
 /// the input the ride would have fed it, and the frame number it parked on.
-fn p156_ride_to_boundary(
+pub(crate) fn p156_ride_to_boundary(
     rng_seed: u16,
     stop_frame: u32,
     hand: impl Fn(&HandView) -> Command,
@@ -6323,16 +6323,16 @@ fn p156_ride_to_boundary(
 
 /// One record byte that moved during 【P156a】's traced frame: which `pc`'s store moved it,
 /// which record field it landed on, and the byte before and after.
-struct P156Write {
-    pc: u16,
-    at: crate::domain_export::RecordField,
-    old: u8,
-    new: u8,
+pub(crate) struct P156Write {
+    pub(crate) pc: u16,
+    pub(crate) at: crate::domain_export::RecordField,
+    pub(crate) old: u8,
+    pub(crate) new: u8,
 }
 
 impl P156Write {
     /// The log form: `pc 0x6010 bomb[1].status 0x03->0x00`.
-    fn describe(&self) -> String {
+    pub(crate) fn describe(&self) -> String {
         format!(
             "pc {:#06x} {} {:#04x}->{:#04x}",
             self.pc, self.at, self.old, self.new
@@ -6342,39 +6342,39 @@ impl P156Write {
 
 /// What 【P156a】's trace of one frame saw: every record write in the order it happened, plus
 /// the boundary readings on either side of it so a witness can say what the writes mean.
-struct P156Frame {
+pub(crate) struct P156Frame {
     /// every byte of the two watched record blocks that moved, in order
-    writes: Vec<P156Write>,
+    pub(crate) writes: Vec<P156Write>,
     /// instructions the machine took to finish the frame
-    steps: u64,
+    pub(crate) steps: u64,
     /// where the frame ended — [`MAIN`], which [`p156_trace_frame`] asserts
-    end_pc: u16,
+    pub(crate) end_pc: u16,
     /// live bombs at the boundary before the frame: `(slot, y, x_hi, old_y)`
-    bombs_before: Vec<(usize, u8, u8, u8)>,
+    pub(crate) bombs_before: Vec<(usize, u8, u8, u8)>,
     /// live shells at the boundary before the frame: `(slot, x_whole, y_whole)`
-    shells_before: Vec<(usize, i16, i16)>,
+    pub(crate) shells_before: Vec<(usize, i16, i16)>,
     /// the same two censuses after the frame, taken from the domain's side
-    bombs_after: Vec<(usize, u8, u8, u8)>,
-    shells_after: Vec<(usize, i16, i16)>,
+    pub(crate) bombs_after: Vec<(usize, u8, u8, u8)>,
+    pub(crate) shells_after: Vec<(usize, i16, i16)>,
     /// every bomb record's `(status, old_status)` on either side of the frame, **dead records
     /// included**: 【P158a】 is about a record that is already dead and still on the page, which
     /// a live-only census cannot even see.
-    bomb_status_before: Vec<(usize, u8, u8)>,
-    bomb_status_after: Vec<(usize, u8, u8)>,
+    pub(crate) bomb_status_before: Vec<(usize, u8, u8)>,
+    pub(crate) bomb_status_after: Vec<(usize, u8, u8)>,
     /// the score on either side of the frame, from the domain's own state
-    score_before: u16,
-    score_after: u16,
+    pub(crate) score_before: u16,
+    pub(crate) score_after: u16,
     /// what the laws handed the frame: the trigger, the port, whether the gun was aimed, and
     /// the paddle count the ride fed the domain
-    pressed: bool,
-    port: f64,
-    aimed: Option<u8>,
-    paddle_count: u8,
+    pub(crate) pressed: bool,
+    pub(crate) port: f64,
+    pub(crate) aimed: Option<u8>,
+    pub(crate) paddle_count: u8,
 }
 
 impl P156Frame {
     /// The writes that landed on one record block (`"bomb"` or `"shell"`).
-    fn writes_to(&self, record: &str) -> Vec<&P156Write> {
+    pub(crate) fn writes_to(&self, record: &str) -> Vec<&P156Write> {
         self.writes
             .iter()
             .filter(|w| w.at.record == record)
@@ -6382,7 +6382,7 @@ impl P156Frame {
     }
 
     /// Failure-message form of a set of writes.
-    fn show(&self, writes: &[&P156Write]) -> String {
+    pub(crate) fn show(&self, writes: &[&P156Write]) -> String {
         writes
             .iter()
             .map(|w| w.describe())
@@ -6496,9 +6496,36 @@ fn p156_trace_frame_watched(
     // change, so the trace needs a tap as well as a watch.
     tap: &mut dyn FnMut(&SemanticMachine, u16, u64),
 ) -> P156Frame {
-    let (mut m, mut game, command, pressed, input, frame) =
+    let (m, game, command, pressed, input, frame) =
         p156_ride_to_boundary(rng_seed, stop_frame, hand, rule);
     assert_eq!(frame, stop_frame);
+    let (frame, _machine, _game) =
+        p156_trace_from(m, game, command, pressed, input, watch_bytes, tap);
+    frame
+}
+
+/// 【P210a】the trace half of [`p156_trace_frame_watched`], split out so a witness can park its
+/// own ride, **poke the board** at the boundary, rebuild the domain from the poked snapshot,
+/// and only then hand the frame over — which is what 【P210a】's ride is: the frame itself stays
+/// real (board-driven, [`MAIN`] to [`MAIN`], the whole page byte-equal against the rebuilt
+/// domain); only the boundary is constructed.
+///
+/// The contract is identical to the composed function's, and it runs on whatever `game` the
+/// caller hands in: the frame is stepped defused with every watched record byte logged against
+/// its storing `pc`, and afterwards the domain's own `tick` on the same input must still leave
+/// `diff_fields` empty and the page byte-identical. A rebuilt game that does not honour the
+/// poke therefore reddens here, not silently downstream. The board and the ticked domain come
+/// back out so a witness can ride on past the constructed frame — 【P210a】 needs the two
+/// frames after the kill to see the erase debt paid.
+pub(crate) fn p156_trace_from(
+    mut m: SemanticMachine,
+    mut game: Game,
+    command: Command,
+    pressed: bool,
+    input: sabotage_domain::GunInput,
+    watch_bytes: impl Fn(&[u8]) -> Vec<(usize, u8)>,
+    tap: &mut dyn FnMut(&SemanticMachine, u16, u64),
+) -> (P156Frame, SemanticMachine, Game) {
     assert_eq!(
         m.cpu.pc, MAIN,
         "the parked ride is not sitting on the frame head"
@@ -6567,23 +6594,27 @@ fn p156_trace_frame_watched(
         "the defused frame's page is not the domain's"
     );
 
-    P156Frame {
-        writes,
-        steps,
-        end_pc,
-        bombs_before,
-        shells_before,
-        bombs_after: p156_live_bombs(&game),
-        shells_after: p156_live_shells(&game),
-        bomb_status_before: p156_bomb_status_pair_before,
-        bomb_status_after: p156_bomb_status_pair(&game),
-        score_before,
-        score_after: game.snapshot().score.value(),
-        pressed,
-        port: command.port,
-        aimed: command.aimed,
-        paddle_count: input.paddle_count,
-    }
+    (
+        P156Frame {
+            writes,
+            steps,
+            end_pc,
+            bombs_before,
+            shells_before,
+            bombs_after: p156_live_bombs(&game),
+            shells_after: p156_live_shells(&game),
+            bomb_status_before: p156_bomb_status_pair_before,
+            bomb_status_after: p156_bomb_status_pair(&game),
+            score_before,
+            score_after: game.snapshot().score.value(),
+            pressed,
+            port: command.port,
+            aimed: command.aimed,
+            paddle_count: input.paddle_count,
+        },
+        m,
+        game,
+    )
 }
 
 /// 【P156a】print the trace: the boundary, every record byte that moved, and the next boundary.
@@ -6641,7 +6672,7 @@ fn p156_probe_who_clears_the_bomb_record() {
 
 /// The bomb-first hand of 【P154a】/【P155a】, spelled once so the probe and its witness aim the
 /// same gun at the same frame.
-fn p156_bombs_first_hand(view: &HandView) -> Command {
+pub(crate) fn p156_bombs_first_hand(view: &HandView) -> Command {
     match shoot_the_bombs_first(view) {
         Some(angle) => Command {
             port: port_for_angle(angle),
@@ -6655,7 +6686,7 @@ fn p156_bombs_first_hand(view: &HandView) -> Command {
 }
 
 /// The dense trigger of 【P150a】 onward: fire whenever the gun is under paddle control.
-fn p156_dense_trigger(view: TriggerView) -> bool {
+pub(crate) fn p156_dense_trigger(view: TriggerView) -> bool {
     view.gun_under_paddle_control
 }
 
@@ -7327,7 +7358,7 @@ fn p158_a_detonated_bomb_takes_one_more_frame_to_leave_the_page() {
 /// `$6010` (status to zero, the same `bomb_shot_fx` tail). The two zero-page bytes are what tell
 /// the routes apart while the frame is still running: the draw leg arms `$007F` at `$6A01` and
 /// the kill branch raises `$0081` at `$6ADA` before it scans.
-fn p159_watched_bytes(ram: &[u8]) -> Vec<(usize, u8)> {
+pub(crate) fn p159_watched_bytes(ram: &[u8]) -> Vec<(usize, u8)> {
     crate::domain_export::SHELL_RANGE
         .clone()
         .chain(crate::domain_export::BOMB_RANGE.clone())
