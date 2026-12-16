@@ -16,7 +16,9 @@
 //! What is **not** checked here: that this order matches the machine's. That is the cross-check in
 //! `sabotage-semantic`'s `domain_page_inframe_stream_tests`, which needs the board to answer.
 
+use crate::game::Game;
 use crate::screen::{PageWriter, Screen, HIRES_PAGE_BASE};
+use crate::state::DomainSnapshot;
 
 /// A byte offset inside the page, spelled once so the tests below read as positions.
 const fn page_addr(column: u16) -> u16 {
@@ -139,4 +141,108 @@ fn the_recorder_is_inert_until_armed() {
         "an unarmed Screen must allocate nothing and record nothing"
     );
     assert_eq!(page.page_changes().len(), 0);
+}
+
+// 【P193a】the frame-**net** counter: the byte-count counterpart of the stream
+// above, and the one page-side quantity the board can answer on its own (two page
+// images, no write stream). These witnesses pin the recorder's own laws; the
+// cross-check against a board's difference count lives in `sabotage-semantic`'s
+// `domain_survival_bot_tests`.
+
+/// The door a real frame runs at its top. 【P193a】[`crate::game::Game::tick_on`] and
+/// both restart doors close the previous frame's window and lay a fresh anchor *before*
+/// the body calls [`Screen::begin_frame`] — `begin_frame` deliberately does not re-anchor,
+/// because the restart frame's window has to cover the opening picture **and** the body.
+/// So the net counter's claims belong to this pair, and these witnesses run it.
+fn run_frame_door(page: &mut Screen) {
+    page.close_net_window();
+    page.anchor_net();
+    page.begin_frame();
+}
+
+#[test]
+fn the_net_counter_ignores_bytes_a_frame_never_stored() {
+    let mut page = Screen::new();
+    run_frame_door(&mut page);
+    assert_eq!(page.net_page_changed(), 0, "a clean frame's honest zero");
+    page.store_byte(page_addr(3), 0x11);
+    assert_eq!(page.net_page_changed(), 1);
+    run_frame_door(&mut page);
+    assert_eq!(
+        page.net_page_changed(),
+        0,
+        "the byte the last frame lit is not this frame's change"
+    );
+    run_frame_door(&mut page);
+    assert_eq!(page.net_page_changed(), 0, "an empty window stays empty");
+}
+
+#[test]
+fn a_byte_flipped_back_inside_one_frame_is_not_a_net_change() {
+    // The stream counts the pair (erase, redraw) as two entries — this counter has to
+    // be the one that calls the byte *unchanged*, or it is not the quantity a board's
+    // two page images measure.
+    let mut page = Screen::new();
+    run_frame_door(&mut page);
+    page.xor_draw(page_addr(7), &[0x80]);
+    page.xor_draw(page_addr(7), &[0x80]);
+    assert_eq!(page.net_page_changed(), 0);
+    page.xor_draw(page_addr(7), &[0x81]);
+    assert_eq!(page.net_page_changed(), 1);
+}
+
+#[test]
+fn a_store_that_lands_on_the_frame_start_value_is_not_a_net_change() {
+    let mut page = Screen::new();
+    page.store_byte(page_addr(5), 0x22);
+    run_frame_door(&mut page);
+    page.store_byte(page_addr(5), 0x33);
+    assert_eq!(page.net_page_changed(), 1);
+    page.store_byte(page_addr(5), 0x22);
+    assert_eq!(
+        page.net_page_changed(),
+        0,
+        "stored this frame, back where the frame started: the board would not see it"
+    );
+}
+
+#[test]
+fn a_wipe_to_black_inside_a_frame_is_a_net_change() {
+    // The wipe is a **store pass**: `init_game`'s tail (`$5D8B`) writes `$00` through all
+    // 8 KiB, so it marks every byte it zeroes while the frame-start snapshot stays where
+    // the door put it. A byte the death picture lit and nothing repainted therefore ends
+    // the restart frame dark and counted. Drop this mark and the session reports "bytes
+    // the opening picture lit" where the board's two images measure "bytes that differ"
+    // — the 66-against-89 gap this batch closed on.
+    let mut page = Screen::new();
+    page.store_byte(page_addr(9), 0x55);
+    run_frame_door(&mut page);
+    page.clear(); // the whole-page store pass
+    assert_eq!(
+        page.net_page_changed(),
+        1,
+        "the erase is a write: a lit byte that ends dark changed this frame"
+    );
+    page.store_byte(page_addr(9), 0x55);
+    assert_eq!(
+        page.net_page_changed(),
+        0,
+        "repainted to the value the frame started with: the board's two images match again"
+    );
+}
+
+#[test]
+fn the_effects_view_carries_the_net_count_for_a_ticked_frame() {
+    let mut game = Game::new(DomainSnapshot::default(), Screen::default());
+    game.tick_positions([0.0, 0.0], false);
+    let effects = game.frame_effects();
+    assert_eq!(
+        effects.page_changed_net,
+        game.page().net_page_changed(),
+        "the unified view reads the session's own net counter"
+    );
+    assert!(
+        effects.page_changed_net <= effects.page_writes,
+        "two writes can net one changed byte, never the other way around: {effects:?}"
+    );
 }

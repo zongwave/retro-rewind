@@ -129,6 +129,12 @@ struct ReplayFrame {
     /// was — a quantity the replayed session has to produce itself, from the
     /// world it evolved, with nothing to read.
     spkr_reads: Option<u64>,
+    /// 【P193a】How many bytes the board's page **net** changed across this frame.
+    /// The speaker count above is the sound axis' read quantity; this is its page
+    /// counterpart, and it is the only page quantity the board can answer with no
+    /// write stream of its own. The replayed session has to produce the same number
+    /// from its own frame window ([`sabotage_domain::Screen::net_page_changed`]).
+    net_bytes: Option<usize>,
 }
 
 /// A page slice into the fixed array the stream stores.
@@ -255,6 +261,7 @@ impl RideTap for Recorder {
             page_bytes: truth.map(|truth| Box::new(page_array(truth.page))),
             sound: truth.map(|truth| truth.sound),
             spkr_reads: truth.map(|truth| truth.spkr_reads),
+            net_bytes: truth.map(|truth| truth.net_changed),
         });
     }
     fn restart_frame(&mut self, truth: FrameTruth<'_>) {
@@ -263,6 +270,7 @@ impl RideTap for Recorder {
             page_bytes: Some(Box::new(page_array(truth.page))),
             sound: Some(truth.sound),
             spkr_reads: Some(truth.spkr_reads),
+            net_bytes: Some(truth.net_changed),
         });
     }
 }
@@ -275,6 +283,9 @@ struct StreamPayload {
     page: usize,
     sound: usize,
     spkr: usize,
+    /// 【P193a】Net-page-change counts the stream carries, in the unit the board
+    /// measures (a `usize` per truth boundary — bytes, not page images).
+    net: usize,
     /// Machine text cells carried by the stream. Zero since 【P123a】.
     text: usize,
 }
@@ -287,6 +298,7 @@ impl ReplayFrame {
             page: usize::from(self.page_bytes.is_some()) * HIRES_PAGE_SIZE,
             sound: usize::from(self.sound.is_some()) * 4,
             spkr: usize::from(self.spkr_reads.is_some()) * std::mem::size_of::<u64>(),
+            net: usize::from(self.net_bytes.is_some()) * std::mem::size_of::<usize>(),
             // Nothing in the stream carries text cells any more: the printout is
             // derived from the session's own claim.
             text: 0,
@@ -313,6 +325,7 @@ impl Recorder {
                 sum.page += here.page;
                 sum.sound += here.sound;
                 sum.spkr += here.spkr;
+                sum.net += here.net;
                 sum.text += here.text;
                 sum
             })
@@ -333,6 +346,7 @@ fn four_lives_then_replay(
     floor1: u32,
     floor2: u32,
     floor3: u32,
+    net_sum: u64,
 ) -> (usize, u64, u64, u32) {
     // ---- Phase A: the ride, machine-cross-checked every asserted frame.
     let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
@@ -452,6 +466,7 @@ fn four_lives_then_replay(
         &StreamClaims {
             report: &report,
             crossings: 3,
+            net_sum,
         },
         None,
     );
@@ -545,16 +560,21 @@ fn the_four_life_ride_replays_with_no_machine() {
     // cumulative): 0x8ACE 2,426/7,729/12,144 · 0x1234 3,772/8,823/14,087 ·
     // 0x0001 5,446/7,095/10,950 · 0x291B 5,068/8,360/11,739 ·
     // 0xA5A5 6,706/12,450/17,456.
+    // The fifth column is 【P193a】's **net-page shape**: the board's byte-by-byte page
+    // difference summed over every boundary that stream compares. Measured on this
+    // batch's run, pinned the same way the speaker and text shapes are — a ride whose
+    // trajectory moved moves this number too, and a page write that stops being recorded
+    // moves only the session's half of the per-frame equality, never this sum alone.
     let mut predicted_text = 0u64;
     for (
-        (((seed, floor1, floor2, floor3), (_, shape_boundaries, shape_reads)), shape_text),
+        (((seed, floor1, floor2, floor3, net_pin), (_, shape_boundaries, shape_reads)), shape_text),
         shape_claims,
     ) in [
-        (0x8ACEu16, 2_000u32, 4_000u32, 10_000u32),
-        (0x1234, 3_000, 6_000, 12_000),
-        (0x0001, 4_000, 6_000, 9_000),
-        (0x291B, 4_000, 7_000, 10_000),
-        (0xA5A5, 5_000, 10_000, 15_000),
+        (0x8ACEu16, 2_000u32, 4_000u32, 10_000u32, 912_188),
+        (0x1234, 3_000, 6_000, 12_000, 1_145_748),
+        (0x0001, 4_000, 6_000, 9_000, 843_869),
+        (0x291B, 4_000, 7_000, 10_000, 932_319),
+        (0xA5A5, 5_000, 10_000, 15_000, 1_510_662),
     ]
     .into_iter()
     .zip(SPEAKER_SHAPE)
@@ -562,7 +582,7 @@ fn the_four_life_ride_replays_with_no_machine() {
     .zip(PRINTOUT_CLAIM_SHAPE.map(|(_, claims)| claims))
     {
         let (boundaries, reads, text_predicted, claims) =
-            four_lives_then_replay(seed, floor1, floor2, floor3);
+            four_lives_then_replay(seed, floor1, floor2, floor3, net_pin);
         assert_eq!(
             (boundaries, reads),
             (shape_boundaries, shape_reads),
@@ -686,6 +706,11 @@ const PIN_SHORT_DEATH: u32 = 938;
 const PIN_SHORT_TRUTH_BOUNDARIES: usize = 979;
 const PIN_SHORT_SPEAKER: (usize, u64) = (884, 30_284);
 const PIN_SHORT_CLAIMS: u32 = 0;
+/// 【measured·P193a】The same stream summed on the **net-page** axis: the board's
+/// byte-by-byte difference across each compared boundary, added up. The ride asserts the
+/// equality per frame ( [`bot_ride_frame`]'s net check) and the machine-free replay
+/// re-derives it per boundary; this says the shape of that axis did not move either.
+const PIN_SHORT_NET_SUM: u64 = 42_436;
 
 /// 【P123a】The named test for the debt 【P120a】 left last: the replay artifact used to
 /// carry the board's 960 text cells on every truth boundary even after the domain could
@@ -798,6 +823,7 @@ fn the_replay_stream_carries_no_machine_text_truth() {
         &StreamClaims {
             report: &report,
             crossings: 1,
+            net_sum: PIN_SHORT_NET_SUM,
         },
         None,
     );
@@ -960,6 +986,10 @@ fn the_recorded_truth_notices_a_wrong_restart_latch() {
                 &StreamClaims {
                     report: &tag,
                     crossings: 1,
+                    // Same stream as [`PIN_SHORT_NET_SUM`]: this witness rides
+                    // `ride_a_short_spray_stream` and two of its four replays are
+                    // expected to close every boundary, so the net pin is read here too.
+                    net_sum: PIN_SHORT_NET_SUM,
                 },
                 handed,
             );
@@ -1086,6 +1116,10 @@ fn the_recorded_truth_notices_a_wrong_restart_latch() {
 struct StreamClaims<'a> {
     report: &'a str,
     crossings: usize,
+    /// 【P193a】The summed board-measured net page bytes this stream is pinned to
+    /// carry. The per-frame equality in [`replay_the_stream`] is the witness; this
+    /// number is the shape pin that says the axis moved real bytes across the stream.
+    net_sum: u64,
 }
 
 /// Phase B on its own: **no machine, only the recorded inputs and the recorded truth
@@ -1094,7 +1128,8 @@ struct StreamClaims<'a> {
 /// replay number the ledger prints comes out of here.
 ///
 /// [`StreamClaims`] is what the caller independently pins about the stream: how many
-/// restart frames it carries (the ledger rides three; a shorter stream rides fewer) and the
+/// restart frames it carries (the ledger rides three; a shorter stream rides fewer),
+/// 【P193a】the summed net page bytes it is pinned to carry, and the
 /// tag its report line opens with, so a reader knows which policy and seed produced it.
 /// `ridden` is the session the machine cross-checked frame by frame — the machine-free
 /// session has to land on that state.
@@ -1224,6 +1259,11 @@ fn replay_the_stream(
     let mut issued: u32 = 0;
     let mut decisions = 0u32;
     let mut port_named_one = 0usize;
+    // 【P193a】the net-page axis of the replayed session: per-frame equality against
+    // the recorded board number happens in the truth block below; these totals are
+    // the shape census pinned by `claims.net_sum`.
+    let mut replay_net_sum = 0u64;
+    let mut replay_net_boundaries = 0usize;
     for (index, recorded) in recorder.frames.iter().enumerate() {
         match recorded.tick {
             Some(input) => {
@@ -1328,6 +1368,23 @@ fn replay_the_stream(
                 replay_spkr_reads += reads;
                 replay_spkr_boundaries += usize::from(reads > 0);
             }
+            // 【P193a】the page axis' read quantity: the session's own frame-window
+            // net against the board's two-image net, every truth boundary. Like the
+            // speaker leg, the page and fields could still agree byte-for-byte while
+            // this count came from a window opened at the wrong instant or a store
+            // primitive that forgot to mark — the number catches exactly that.
+            let shown_net = replay.page().net_page_changed();
+            let recorded_net = recorded
+                .net_bytes
+                .expect("truth frames carry the net count");
+            assert_eq!(
+                shown_net, recorded_net,
+                "{tag}: the machine-free session's frame window netted {shown_net} page bytes \
+                 where the board's two page images differ by {recorded_net} — byte-identical \
+                 boundaries can still disagree about **how** the page got there",
+            );
+            replay_net_sum += recorded_net as u64;
+            replay_net_boundaries += usize::from(recorded_net > 0);
         }
     }
     assert_eq!(
@@ -1361,6 +1418,21 @@ fn replay_the_stream(
         replay_spkr_boundaries,
         byte_compared,
     );
+    // 【P193a】the net axis has to have been a live axis, not a column of zeros:
+    // more than half of byte-compared boundaries move page bytes on these streams.
+    assert!(
+        replay_net_boundaries * 2 > byte_compared,
+        "seed {seed:#06x}: only {}/{} byte-compared boundaries netted any page byte — the \
+         net-page leg of this replay is too still to have been tested",
+        replay_net_boundaries,
+        byte_compared,
+    );
+    assert_eq!(
+        replay_net_sum, claims.net_sum,
+        "seed {seed:#06x}: the net-page axis summed {replay_net_sum} net bytes across the \
+         stream, not the pinned {}",
+        claims.net_sum,
+    );
     let payload = recorder.payload();
     assert_eq!(
         payload.text, 0,
@@ -1391,16 +1463,18 @@ fn replay_the_stream(
          (its own `$42DE` named port 1 on {port_named_one} of them, port 0 on the rest), \
          {byte_compared} of them byte-compared on all {} page bytes plus the speaker axis \
          ({replay_spkr_boundaries} of them sounding, {replay_spkr_reads} reads predicted by \
-         the session alone) and their {} text cells **derived** from the session's own \
+         the session alone) plus the net-page axis ({replay_net_boundaries} of them moving \
+         bytes, {replay_net_sum} net bytes summed, every one matched by the session's own window) and their {} text cells **derived** from the session's own \
          printout ({claim_replacements} times that claim changed hands), with {unrecorded} \
          death frames carrying no truth by design; stream payload {} page + {} sound + {} \
-         speaker bytes and 0 text, final score {:?}",
+         speaker bytes plus {} net-page counts and 0 text, final score {:?}",
         recorder.frames.len(),
         HIRES_PAGE_SIZE,
         byte_compared * DISPLAYED_CELLS,
         payload.page,
         payload.sound,
         payload.spkr,
+        payload.net,
         replay.snapshot().score
     );
     // The ridden session and the machine-free session end as the same state:
@@ -1464,6 +1538,12 @@ const SPRAY_CLAIM_REPLACEMENTS: u32 = 2;
 /// caught.
 const SPRAY_SHAPE: ([u32; 3], usize, (usize, u64), u64) =
     ([938, 1_776, 2_872], 2_870, (2_573, 93_467), 2_873);
+
+/// 【measured·P193a】The same ride's **net-page shape**: 2,867 truth boundaries summing
+/// 138,521 bytes that the board's two page images ended different — 4.5× the short spray
+/// stream's [`PIN_SHORT_NET_SUM`] over 3.1× its boundaries, so the axis is a live column
+/// here and not a tail of zeros.
+const SPRAY_NET_SUM: u64 = 138_521;
 
 #[test]
 fn a_second_policy_rides_the_contract_and_replays_with_no_machine() {
@@ -1552,6 +1632,7 @@ fn a_second_policy_rides_the_contract_and_replays_with_no_machine() {
         &StreamClaims {
             report: &report,
             crossings: 3,
+            net_sum: SPRAY_NET_SUM,
         },
         None,
     );

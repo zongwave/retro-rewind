@@ -304,6 +304,20 @@ pub struct Screen {
     /// Sixth window of the family, inert until [`Screen::arm_page_change_log`], same
     /// exclusion from page equality, same per-frame clear by [`Screen::begin_frame`].
     score_arrivals: ScoreArrivals,
+    /// 【P193a】Whether a frame window is open for [`Screen::net_page_changed`] —
+    /// set by [`Screen::begin_frame`] (the frame body's own opening in
+    /// [`crate::clock::frame_body`]), because only a snapshot taken *there* is the
+    /// frame-start value a byte can be netted against. A page that never ticked a
+    /// frame says so rather than netting bytes against whatever it held at adoption.
+    frame_started: bool,
+    /// 【P193a】One bit per page byte: stored at least once **inside the open frame
+    /// window**. Only these bytes can have netted, which is what makes
+    /// [`Screen::net_page_changed`] the byte counterpart of the page-change stream
+    /// without paying a full page snapshot per store.
+    frame_marks: [u64; HIRES_PAGE_SIZE / 64],
+    /// 【P193a】The page as it stood when the frame window opened; the minuend of
+    /// [`Screen::net_page_changed`].
+    frame_snapshot: [u8; HIRES_PAGE_SIZE],
     /// 【P116a】Observability again: **who last wrote each page byte**, stamped by
     /// the two primitives that can change a byte ([`Screen::xor_draw`] for every
     /// `eor`/`sta` sprite leg, [`Screen::store_byte`] for the init passes' plain
@@ -1874,6 +1888,9 @@ impl Screen {
             sound_arrivals: SoundArrivals::EMPTY,
             sound_arrivals_armed: false,
             score_arrivals: ScoreArrivals::EMPTY,
+            frame_started: false,
+            frame_marks: [0; HIRES_PAGE_SIZE / 64],
+            frame_snapshot: [0; HIRES_PAGE_SIZE],
             last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
             painter: PageWriter::Untagged,
             page_changes: Vec::new(),
@@ -1902,6 +1919,9 @@ impl Screen {
             sound_arrivals: SoundArrivals::EMPTY,
             sound_arrivals_armed: false,
             score_arrivals: ScoreArrivals::EMPTY,
+            frame_started: false,
+            frame_marks: [0; HIRES_PAGE_SIZE / 64],
+            frame_snapshot: [0; HIRES_PAGE_SIZE],
             // An adopted page arrives with no history: the Screen did not paint
             // these bytes, so it must not claim it knows who did.
             last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
@@ -1916,6 +1936,108 @@ impl Screen {
     /// primitives read it; see [`PageWriter`].
     pub fn set_writer(&mut self, writer: PageWriter) {
         self.painter = writer;
+    }
+
+    /// 【P193a】The frame-net recorder's one mark, from the same two primitives that
+    /// share [`Screen::record_page_change`]. Not gated by `page_changes_armed`:
+    /// a store is a store even in a run that never reads the stream, and the mark is
+    /// one OR of a word the cache line already holds.
+    /// 【P193a】Anchor the **net** window only: idempotent inside an open frame,
+    /// and deliberately leaving the other per-frame windows (painter label, the
+    /// streams, the arrival windows) alone.
+    ///
+    /// It exists for the **restart frame**, whose page work begins before the frame
+    /// body: the opening picture is painted by
+    /// [`crate::restart::restart_step_with_page`] — which never calls
+    /// [`Screen::begin_frame`] — while [`crate::clock::frame_body`] will open its
+    /// window again later in the same frame. Anchoring at the top of
+    /// [`crate::game::Game::restart_frame`] makes the window cover *paint plus body*,
+    /// which is the unit the board's two page images measure across that frame.
+    ///
+    /// [`Screen::begin_frame`] deliberately does **not** call this: the frame body
+    /// re-opens the per-frame windows every frame, and an unconditional re-anchor
+    /// there would drop the opening picture from the restart frame's window. The
+    /// anchors are [`crate::game::Game::tick_on`]'s and the two restart doors' —
+    /// one per frame, laid down before the body runs.
+    pub fn anchor_net(&mut self) {
+        if self.frame_started {
+            return;
+        }
+        self.frame_started = true;
+        self.frame_marks = [0; HIRES_PAGE_SIZE / 64];
+        self.frame_snapshot = self.page;
+    }
+
+    /// 【P193a】Close the net window so the next [`Screen::anchor_net`] lays a fresh
+    /// anchor. Every frame door — [`crate::game::Game::tick_on`] and the two restart
+    /// doors — runs **close-then-anchor** at the top of the frame, which gives one
+    /// window per frame without asking the reader to close anything: the window
+    /// stays open after the frame ends (that is when the rides read it), and the
+    /// next door resets it. A parked session runs no door, so its last frame's
+    /// window stands — harmless, because the restart door that follows closes and
+    /// re-anchors on the parked page the parked passes are asserted to leave standing.
+    pub fn close_net_window(&mut self) {
+        self.frame_started = false;
+    }
+
+    /// 【P193a】The frame-net recorder's one mark, from the same two primitives that
+    /// share [`Screen::record_page_change`]. Not gated by `page_changes_armed`:
+    /// a store is a store even in a run that never reads the stream, and the mark is
+    /// one OR of a word the cache line already holds.
+    fn note_byte_stored(&mut self, offset: usize) {
+        if !self.frame_started {
+            return;
+        }
+        self.frame_marks[offset / 64] |= 1u64 << (offset % 64);
+    }
+
+    /// 【P193a】How many page bytes **net changed** inside the open frame window: a
+    /// byte counted iff it was stored at least once this frame and its current value
+    /// differs from the value [`Screen::anchor_net`] captured when the window opened.
+    /// A frame containing [`Screen::clear`] marks the whole page, because the wipe
+    /// itself is a store pass — see there.
+    ///
+    /// This is the quantity the *board* can answer on its own — the machine leaves no
+    /// write stream, only the two page images on either side of the frame — so it is
+    /// the half of [`crate::game::FrameEffects`] a ride can close against the board
+    /// every frame (【P193a】, `sabotage-semantic`'s `domain_survival_bot_tests`).
+    /// The write **count** stays domain-only; the set of net-changed bytes being a
+    /// superset of the board's byte-by-byte difference set is the observable that
+    /// catches a missed recording, and the two counts being equal at the byte-identical
+    /// boundary is the cheap per-frame statement.
+    ///
+    /// # Panics
+    ///
+    /// When no frame window is open — the honest reading there is "this page never
+    /// ticked a frame", not "zero bytes changed".
+    #[must_use]
+    pub fn net_page_changed(&self) -> usize {
+        assert!(
+            self.frame_started,
+            "net-change accounting needs a frame window: Screen::anchor_net opens it"
+        );
+        self.frame_marks
+            .iter()
+            .enumerate()
+            .map(|(word_index, &marked_word)| {
+                // One `trailing_zeros` per **marked** byte and nothing at all for a word
+                // the frame never stored into: a ride frame marks a few hundred bytes out
+                // of 128 words, and this runs once per boundary of rides that have tens of
+                // thousands of boundaries — the same arithmetic as counting every byte, at
+                // the price of the bytes that were actually written.
+                let mut remaining = marked_word;
+                let mut changed = 0;
+                while remaining != 0 {
+                    let bit = remaining.trailing_zeros() as usize; // 0..64, and usize fits it on any target
+                    let offset = word_index * 64 + bit;
+                    if self.page[offset] != self.frame_snapshot[offset] {
+                        changed += 1;
+                    }
+                    remaining &= remaining - 1;
+                }
+                changed
+            })
+            .sum()
     }
 
     /// Start a frame: the painter label returns to [`PageWriter::Untagged`] so a
@@ -2481,6 +2603,7 @@ impl Screen {
             let merged = self.page[offset] ^ bit;
             // $6AA7 cmp <sprite> / $6AAA beq: equal means the page was dark.
             contact |= merged != bit;
+            self.note_byte_stored(offset);
             self.record_page_change(at, self.page[offset], merged);
             self.page[offset] = merged;
             self.last_writer[offset] = self.painter;
@@ -3116,6 +3239,7 @@ impl Screen {
             "plain store at ${addr:04X} is outside the HIRES page"
         );
         let offset = usize::from(addr - HIRES_PAGE_BASE);
+        self.note_byte_stored(offset);
         self.record_page_change(addr, self.page[offset], byte);
         self.page[offset] = byte;
         self.last_writer[offset] = self.painter;
@@ -3284,10 +3408,22 @@ impl Screen {
         stores
     }
 
-    /// Wipe the page (the game's own init, and the fixture reset).
+    /// Wipe the page (the game's own `init_game` tail, and the fixture reset).
+    ///
+    /// 【P193a】The wipe is a **store pass**, not a state reset: `$5D8B` writes `$00`
+    /// through all 8 KiB, so when a net window is open this marks every byte it
+    /// zeroes — [`Screen::net_page_changed`] keeps its frame-start snapshot and the
+    /// marks decide what the frame touched. Without the mark a restart frame's
+    /// erase-to-black is invisible to the net count, and the session would report
+    /// "bytes the opening picture lit" where the board's two images measure "bytes
+    /// that differ" — the 23 bytes the death printout left behind and nothing
+    /// repainted would vanish from the account.
     pub fn clear(&mut self) {
         self.page = [0; HIRES_PAGE_SIZE];
         self.last_writer = [PageWriter::Untagged; HIRES_PAGE_SIZE];
+        if self.frame_started {
+            self.frame_marks.fill(u64::MAX);
+        }
     }
 }
 

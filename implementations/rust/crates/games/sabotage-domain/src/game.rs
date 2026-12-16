@@ -135,6 +135,12 @@ pub struct FrameEffects {
     pub spkr_reads: usize,
     /// Score stores this frame paid ([`Screen::score_arrivals`]).
     pub score_events: usize,
+    /// 【P193a】Page bytes **net** changed this frame ([`Screen::net_page_changed`])
+    /// — bytes stored this frame whose final value differs from the frame start.
+    /// This is the drawer a ride can close against the board every frame, because
+    /// the board's two page images answer exactly this question and nothing else;
+    /// `page_writes` above stays the domain-only stream count.
+    pub page_changed_net: usize,
 }
 
 impl Game {
@@ -467,6 +473,10 @@ impl Game {
             "the key loop has no frame body: answer a parked session with Game::restart_frame"
         );
         let was_pending = self.snapshot.restart_pending;
+        // 【P193a】close-then-anchor: one net window per frame, opened before the
+        // body runs and left open for the reader (see [`Screen::close_net_window`]).
+        self.page.close_net_window();
+        self.page.anchor_net();
         let bitmaps = flier_bitmaps(&self.snapshot.fliers);
         let legs = flier_leg_arts(&self.snapshot.fliers);
         let mut frame = PageFrame::new(&mut self.page, &bitmaps, &legs);
@@ -624,6 +634,13 @@ impl Game {
         late: LateEntryInput,
         input: GunInput,
     ) -> RestartOutcome {
+        // 【P193a】the restart frame's page work starts here, **before** the frame
+        // body: close-then-anchor at the state the key loop left, so the frame's net
+        // count covers the opening picture *and* the body — the unit the board's two
+        // page images measure across a restart frame. Both restart doors run this
+        // same pair, and `tick_on` inside the same frame finds the window open.
+        self.page.close_net_window();
+        self.page.anchor_net();
         let outcome = restart_step_with_page(&mut self.snapshot, restart, &mut self.page);
         self.note_key_loop_reading(restart);
         if outcome != RestartOutcome::Restarted {
@@ -651,6 +668,13 @@ impl Game {
         restart: RestartInput,
         input: GunInput,
     ) -> RestartOutcome {
+        // 【P193a】the restart frame's page work starts here, **before** the frame
+        // body: close-then-anchor at the state the key loop left, so the frame's net
+        // count covers the opening picture *and* the body — the unit the board's two
+        // page images measure across a restart frame. Both restart doors run this
+        // same pair, and `tick_on` inside the same frame finds the window open.
+        self.page.close_net_window();
+        self.page.anchor_net();
         let outcome = restart_step_with_page(&mut self.snapshot, restart, &mut self.page);
         self.note_key_loop_reading(restart);
         if outcome != RestartOutcome::Restarted {
@@ -813,6 +837,7 @@ impl Game {
                 .expect("no frame body has run yet in this session")
                 .spkr_reads() as usize,
             score_events: page.score_arrivals().arrivals().len(),
+            page_changed_net: page.net_page_changed(),
         }
     }
 

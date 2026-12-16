@@ -1709,6 +1709,12 @@ pub(crate) struct FrameTruth<'a> {
     /// whose non-frame-body half [`cross_the_boundary`] measures silent, so the
     /// count is that frame's end-to-end total rather than a slice of it.
     pub(crate) spkr_reads: u64,
+    /// 【P193a】Page bytes the **board's** page net changed across this frame
+    /// (byte-by-byte between the two page images on either side of the frame). The
+    /// board leaves no write stream, so this is exactly — and only — what it can
+    /// answer for the page axis; the domain's `net_page_changed` is compared against
+    /// it every frame while [`RideState::nets_counted`] is on.
+    pub(crate) net_changed: usize,
 }
 
 /// The machine's sound-bearing snapshot fields, in the replay's byte order.
@@ -1757,7 +1763,10 @@ pub(crate) fn start_a_bot_ride(seed: u16) -> (SemanticMachine, Game, Latch, BotH
     );
     m.key_up();
     let game = domain_opening_seeded(attract.high_score, seed);
-    let state = RideState::new(&m);
+    let mut state = RideState::new(&m);
+    // 【P193a】the flagship family rides byte-identical pages by contract, so the
+    // net-page axis closes here every frame; the standalone replay records it.
+    state.nets_counted = true;
     (m, game, Latch::new(0x59), BotHistory::default(), state)
 }
 
@@ -1856,6 +1865,10 @@ pub(crate) fn cross_the_boundary(
         state
             .off_screen
             .boundary(m, &format!("seed {seed:#06x}: park {park}"));
+        // The parked page was just asserted to stand, so this advances the net cursor by
+        // a difference of zero — it is here so the cursor counts **boundaries**, not
+        // "the last frame the ride happened to compare".
+        state.previous_page = page_of(m);
         frame += 1;
     }
 
@@ -1871,6 +1884,9 @@ pub(crate) fn cross_the_boundary(
     // session decline a key it was never shown.
     m.key_down(b'Y');
     game.press_key(b'Y');
+    // 【P193a】the parked passes above are asserted to leave the page standing, so
+    // this image is the restart frame's own frame-start page on the board's side.
+    let parked_page = page_of(m);
     let spkr_before = m.bus.spkr;
     m.run_until(|pc| pc == LATE_ENTRY, 200_000)
         .unwrap_or_else(|_| {
@@ -1968,11 +1984,31 @@ pub(crate) fn cross_the_boundary(
         .off_screen
         .boundary(m, &format!("seed {seed:#06x}: the restart frame"));
     let truth_page = page_of(m);
+    let restart_net = parked_page
+        .iter()
+        .zip(truth_page.iter())
+        .filter(|(before, now)| before != now)
+        .count();
+    if state.nets_counted {
+        let predicted_net = game.page().net_page_changed();
+        assert_eq!(
+            predicted_net, restart_net,
+            "seed {seed:#06x}: the restart frame's page net changed {restart_net} bytes on \
+             the board while the session's frame window counts {predicted_net} — the reload \
+             tail writes no page, so both sides open their window at the frame body",
+        );
+    }
+    state.net_boundaries += u64::from(restart_net > 0);
+    state.net_changed_bytes += restart_net as u64;
     tap.restart_frame(FrameTruth {
         page: &truth_page,
         sound: sound_of(&m.domain_snapshot()),
         spkr_reads: spkr_delta,
+        net_changed: restart_net,
     });
+    // The new life's first frame is compared against the restarted image, not against
+    // whatever the ride last saw inside `MAIN`.
+    state.previous_page = truth_page;
     frame
 }
 
@@ -2156,6 +2192,17 @@ pub(crate) struct RideState {
     /// shape through the identical per-frame contract. Every existing ride leaves
     /// it on [`BotPolicy::Cadenced`], which is why all pinned shapes reproduce.
     pub(crate) policy: BotPolicy,
+    /// 【P193a】Whether this ride compares the board's per-frame **net page change**
+    /// against the session's own [`sabotage_domain::Screen::net_page_changed`].
+    /// On for rides whose pages ride byte-identical (opened by
+    /// [`start_a_bot_ride`]); a band that parks a perturbed session off the board
+    /// every frame answers a different question and leaves this off.
+    pub(crate) nets_counted: bool,
+    /// 【P193a】Census: byte-compared boundaries with a non-zero net change, and the
+    /// summed net bytes across the ride. A census, not a witness — the per-frame
+    /// equality is the witness; these numbers say how much page moved through it.
+    pub(crate) net_boundaries: u64,
+    pub(crate) net_changed_bytes: u64,
 }
 
 impl RideState {
@@ -2169,6 +2216,9 @@ impl RideState {
             spkr_boundaries: 0,
             spkr_reads: 0,
             policy: BotPolicy::default(),
+            nets_counted: false,
+            net_boundaries: 0,
+            net_changed_bytes: 0,
         }
     }
 }
@@ -2223,6 +2273,13 @@ pub(crate) fn bot_ride_frame(
     let pc = m.run_frame(400_000);
     m.key_up();
     if pc != MAIN {
+        // A frame that leaves `MAIN` answers to no frame-body claim — the speaker axis
+        // excludes it above, and so does the net axis (【P193a】). It still moves the
+        // board's page, and 【P193a】's number is a **one-frame** difference, so the
+        // cursor has to follow the boundary here: leaving it on the last in-`MAIN` image
+        // would hand the next frame a difference spanning the death, the parked passes
+        // and the restart as well.
+        state.previous_page = page_of(m);
         tap.bot_frame(input, None);
         return Some(pc);
     }
@@ -2268,12 +2325,37 @@ pub(crate) fn bot_ride_frame(
         .filter(|(index, byte)| **byte != page[*index])
         .map(|(index, byte)| (0x2000 + index, *byte, page[index]))
         .collect();
+    // ★【P193a】the net-page axis, per frame: the board answers "how many bytes did
+    // the page **end** different" — byte-by-byte between its two images, the only
+    // page quantity it can answer with no write stream — and the session answers the
+    // same question from its own frame window (`Screen::net_page_changed`: stored at
+    // least once this frame, final value different). Two independent measures of one
+    // number; a missed store primitive or a window opened at the wrong instant moves
+    // one side only. The recorded stream carries the **board's** number.
+    let net_changed = state
+        .previous_page
+        .iter()
+        .zip(page.iter())
+        .filter(|(before, now)| before != now)
+        .count();
+    if state.nets_counted {
+        let predicted_net = game.page().net_page_changed();
+        assert_eq!(
+            predicted_net, net_changed,
+            "frame {frame}: the board's page net changed {net_changed} bytes while the \
+             session's own frame window counts {predicted_net} — one frame, two page images \
+             and a write window should say one number",
+        );
+    }
+    state.net_boundaries += u64::from(net_changed > 0);
+    state.net_changed_bytes += net_changed as u64;
     tap.bot_frame(
         input,
         Some(FrameTruth {
             page: &page,
             sound: sound_of(&m.domain_snapshot()),
             spkr_reads: spkr_delta,
+            net_changed,
         }),
     );
     state.previous_page = page;
