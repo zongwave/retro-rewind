@@ -22,9 +22,11 @@ use crate::ram_map::{
     HIGH_BYTE_MASK, HIRES_ROW_HIGH_TABLE, HIRES_ROW_LOW_TABLE, LOW_BYTE_MASK, PADDLE_NUM,
     PADDLE_SEL_FLAG, PARA_BASE, PARA_EXTRA_DROP, PARA_HORIZ_MVMT, PARA_OLD_STATUS, PARA_X,
     PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y, RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE, SABO_ANIM_MODE,
-    SCORE_HI, SCORE_LO, SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN, SHRAPNEL_X_VELOCITY,
-    SHRAPNEL_Y_VELOCITY, SOUND_EFFECT, SOUND_STEP, STACK_PAGE, WALK_IN_PROGRESS, WAVE_COUNTER,
-    XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
+    SCORE_HI, SCORE_LO, SHRAPNEL_COLOR, SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS,
+    SHRAPNEL_OLD_X_COLUMN, SHRAPNEL_OLD_X_PIXEL_X8, SHRAPNEL_OLD_Y, SHRAPNEL_STATUS,
+    SHRAPNEL_X_COLUMN, SHRAPNEL_X_PIXEL_X8, SHRAPNEL_X_VELOCITY, SHRAPNEL_Y, SHRAPNEL_Y_VELOCITY,
+    SOUND_EFFECT, SOUND_STEP, STACK_PAGE, WALK_IN_PROGRESS, WAVE_COUNTER, XC_TO_BYTE_TABLE,
+    XC_TO_PIXEL_TABLE,
 };
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
@@ -4404,7 +4406,7 @@ fn add_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
             asl_a(c, bus, 0x0A);
             asl_a(c, bus, 0x0A);
             asl_a(c, bus, 0x9D);
-            sta_abs_x(c, bus, 0x5850);
+            sta_abs_x(c, bus, SHRAPNEL_X_PIXEL_X8);
             pla(c, bus, 0x4A);
             lsr_a(c, bus, 0x4A);
             lsr_a(c, bus, 0x4A);
@@ -4431,7 +4433,7 @@ fn add_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
             }
             clc(c, bus, 0x6D);
             adc_abs(c, bus, 0x52EA);
-            sta_abs_x(c, bus, 0x587A);
+            sta_abs_x(c, bus, SHRAPNEL_Y);
             lda_abs(c, bus, 0x52EB);
             clc(c, bus, 0x7D);
             adc_abs_x(c, bus, SHRAPNEL_X_VELOCITY);
@@ -4452,7 +4454,7 @@ fn add_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
                 sta_abs(c, bus, 0x52E1);
             }
             lda_abs(c, bus, 0x52E1);
-            sta_abs_x(c, bus, 0x58A4);
+            sta_abs_x(c, bus, SHRAPNEL_COLOR);
         }
 
         dec_abs(c, bus, 0x52E6);
@@ -4484,21 +4486,21 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
     ldx_imm(c, bus, 0x00);
     stx_zp(c, bus, 0x85);
     loop {
-        lda_abs_x(c, bus, 0x58B2);
+        lda_abs_x(c, bus, SHRAPNEL_OLD_X_PIXEL_X8);
         lsr_a(c, bus, 0x4A);
         lsr_a(c, bus, 0x4A);
         lsr_a(c, bus, 0x85);
         sta_zp(c, bus, 0x83);
-        lda_abs_x(c, bus, 0x58DC);
+        lda_abs_x(c, bus, SHRAPNEL_OLD_STATUS);
         sta_zp(c, bus, 0x86);
         if !jsr_to(c, bus, 0x02, 0x54, 0x5302) {
             return;
         }
         ldx_zp(c, bus, 0x85);
-        ldy_abs_x(c, bus, 0x58C0);
-        lda_abs_x(c, bus, 0x58EA);
+        ldy_abs_x(c, bus, SHRAPNEL_OLD_X_COLUMN);
+        lda_abs_x(c, bus, SHRAPNEL_OLD_COLOR);
         sta_zp(c, bus, 0x8F);
-        lda_abs_x(c, bus, 0x58CE);
+        lda_abs_x(c, bus, SHRAPNEL_OLD_Y);
         tax(c, bus, 0x20);
         if !jsr_to(c, bus, 0x20, 0x54, 0x5313) {
             return;
@@ -4522,7 +4524,7 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
         adc_imm(c, bus, 0x39);
         sta_abs(c, bus, RNG_WORD_HI);
         ldx_zp(c, bus, 0x85);
-        lda_abs_x(c, bus, 0x5850);
+        lda_abs_x(c, bus, SHRAPNEL_X_PIXEL_X8);
         lsr_a(c, bus, 0x4A);
         lsr_a(c, bus, 0x4A);
         lsr_a(c, bus, 0x85);
@@ -4534,7 +4536,7 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
         }
         ldx_zp(c, bus, 0x85);
         ldy_abs_x(c, bus, SHRAPNEL_X_COLUMN);
-        lda_abs_x(c, bus, 0x587A);
+        lda_abs_x(c, bus, SHRAPNEL_Y);
         tax(c, bus, 0x20);
         // P65a forensic hooks (test-only): log every `$5460` gate call of
         // natural play and the para/flier rule outcomes. The gate only
@@ -4582,29 +4584,29 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
 
         ldx_zp(c, bus, 0x85);
         ldy_abs_x(c, bus, SHRAPNEL_X_COLUMN);
-        lda_abs_x(c, bus, 0x58A4);
+        lda_abs_x(c, bus, SHRAPNEL_COLOR);
         sta_zp(c, bus, 0x8F);
-        lda_abs_x(c, bus, 0x587A);
+        lda_abs_x(c, bus, SHRAPNEL_Y);
         tax(c, bus, 0x20);
         if !jsr_to(c, bus, 0x20, 0x54, 0x5373) {
             return;
         }
         ldx_zp(c, bus, 0x85);
-        lda_abs_x(c, bus, 0x58A4);
-        sta_abs_x(c, bus, 0x58EA);
-        lda_abs_x(c, bus, 0x5850);
-        sta_abs_x(c, bus, 0x58B2);
+        lda_abs_x(c, bus, SHRAPNEL_COLOR);
+        sta_abs_x(c, bus, SHRAPNEL_OLD_COLOR);
+        lda_abs_x(c, bus, SHRAPNEL_X_PIXEL_X8);
+        sta_abs_x(c, bus, SHRAPNEL_OLD_X_PIXEL_X8);
         lda_abs_x(c, bus, SHRAPNEL_X_COLUMN);
-        sta_abs_x(c, bus, 0x58C0);
-        lda_abs_x(c, bus, 0x587A);
-        sta_abs_x(c, bus, 0x58CE);
+        sta_abs_x(c, bus, SHRAPNEL_OLD_X_COLUMN);
+        lda_abs_x(c, bus, SHRAPNEL_Y);
+        sta_abs_x(c, bus, SHRAPNEL_OLD_Y);
         lda_abs_x(c, bus, SHRAPNEL_STATUS);
-        sta_abs_x(c, bus, 0x58DC);
+        sta_abs_x(c, bus, SHRAPNEL_OLD_STATUS);
 
         let dead = c.z;
         let mut disable = false;
         if !branch_rel(c, bus, 0xF0, 0x64, dead, 0xBD) {
-            lda_abs_x(c, bus, 0x5850);
+            lda_abs_x(c, bus, SHRAPNEL_X_PIXEL_X8);
             clc(c, bus, 0x7D);
             adc_abs_x(c, bus, SHRAPNEL_X_VELOCITY);
             let non_neg = !c.n;
@@ -4621,7 +4623,7 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     inc_abs_x(c, bus, SHRAPNEL_X_COLUMN);
                 }
             }
-            sta_abs_x(c, bus, 0x5850);
+            sta_abs_x(c, bus, SHRAPNEL_X_PIXEL_X8);
             lda_abs_x(c, bus, SHRAPNEL_X_COLUMN);
 
             let t1 = c.n;
@@ -4666,8 +4668,8 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
                 plp(c, bus, 0x6A);
                 ror_a(c, bus, 0x18);
                 clc(c, bus, 0x7D);
-                adc_abs_x(c, bus, 0x587A);
-                sta_abs_x(c, bus, 0x587A);
+                adc_abs_x(c, bus, SHRAPNEL_Y);
+                sta_abs_x(c, bus, SHRAPNEL_Y);
                 cmp_imm(c, bus, 0xBE);
                 let t5 = c.c;
                 if branch_rel(c, bus, 0xB0, 0x10, t5, 0xAC) {
@@ -4815,7 +4817,7 @@ fn draw_walking_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
 /// `$5402`.
 fn test_shrp_hit_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
     ldx_zp(c, bus, 0x85);
-    lda_abs_x(c, bus, 0x587A);
+    lda_abs_x(c, bus, SHRAPNEL_Y);
     sta_zp(c, bus, 0x84);
     lda_abs_x(c, bus, SHRAPNEL_X_COLUMN);
     sta_zp(c, bus, 0x87);
@@ -4983,7 +4985,7 @@ fn test_shrp_hit_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
         }
         // $553E tail: re-arm $83/$86 and tail-call $5402.
         ldx_zp(c, bus, 0x85);
-        lda_abs_x(c, bus, 0x5850);
+        lda_abs_x(c, bus, SHRAPNEL_X_PIXEL_X8);
         lsr_a(c, bus, 0x4A);
         lsr_a(c, bus, 0x4A);
         lsr_a(c, bus, 0x85);
@@ -5024,7 +5026,7 @@ fn para_next<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
 /// before JSR `$5402`.
 fn test_shrp_hit_flier<B: Bus>(c: &mut Cpu, bus: &mut B) {
     ldx_zp(c, bus, 0x85);
-    lda_abs_x(c, bus, 0x587A);
+    lda_abs_x(c, bus, SHRAPNEL_Y);
     sta_zp(c, bus, 0x84);
     lda_abs_x(c, bus, SHRAPNEL_X_COLUMN);
     sta_zp(c, bus, 0x87);
@@ -5206,7 +5208,7 @@ fn test_shrp_hit_flier<B: Bus>(c: &mut Cpu, bus: &mut B) {
             return;
         }
         ldx_zp(c, bus, 0x85);
-        lda_abs_x(c, bus, 0x5850);
+        lda_abs_x(c, bus, SHRAPNEL_X_PIXEL_X8);
         lsr_a(c, bus, 0x4A);
         lsr_a(c, bus, 0x4A);
         lsr_a(c, bus, 0x85);
@@ -5352,10 +5354,10 @@ fn init_game<B: Bus>(c: &mut Cpu, bus: &mut B) {
     loop {
         lda_imm(c, bus, 0x00);
         for base in [
-            0x58A4u16,
-            0x58EA,
+            SHRAPNEL_COLOR,
+            SHRAPNEL_OLD_COLOR,
             SHRAPNEL_STATUS,
-            0x58DC,
+            SHRAPNEL_OLD_STATUS,
             SHRAPNEL_X_VELOCITY,
             SHRAPNEL_Y_VELOCITY,
         ] {
@@ -5363,12 +5365,12 @@ fn init_game<B: Bus>(c: &mut Cpu, bus: &mut B) {
         }
         lda_imm(c, bus, 0x03);
         for base in [
-            0x587Au16,
-            0x58CE,
+            SHRAPNEL_Y,
+            SHRAPNEL_OLD_Y,
             SHRAPNEL_X_COLUMN,
             SHRAPNEL_X_COLUMN,
-            0x58B2,
-            0x58C0,
+            SHRAPNEL_OLD_X_PIXEL_X8,
+            SHRAPNEL_OLD_X_COLUMN,
         ] {
             sta_abs_x(c, bus, base);
         }

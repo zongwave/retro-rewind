@@ -330,3 +330,96 @@ fn a_scattered_position_matches_the_routine() {
     };
     diff_case("scattered position", &empty_board(), 0x1234, 2, &scattered);
 }
+
+/// ★【P215a】the block's **layout law**, pinned against the twelve bases this file spells
+/// from the listing.
+///
+/// Every case above already moves bytes through these twelve arrays against the fused
+/// `$510E`/`$52EE` routines, so the *behaviour* of the layout is vouched for elsewhere.
+/// What nothing pinned until now is that the **registry's names** sit on the same twelve
+/// bases: 【P215a】derived eight of the twelve field addresses from
+/// `SHRAPNEL_BASE + field * SHRAPNEL_SLOTS` instead of spelling them, and a derived
+/// address is a claim about the machine rather than a constant somebody typed. This
+/// closes the gap in both directions — the law has to reproduce every listed base, and
+/// the listing has to fix where the law starts and where it stops.
+///
+/// The end of the block is the sharpest edge: `$58F8` is not free space, it is
+/// `check_sabotage`'s entry (`JSR $58F8` at `$412F`), so a stride off by one byte would
+/// lay the last fragment array over the code that decides whether the saboteur arrived.
+#[test]
+fn the_fragment_block_is_twelve_arrays_of_fourteen() {
+    use crate::ram_map::{
+        SHRAPNEL_BASE, SHRAPNEL_COLOR, SHRAPNEL_FIELD_STRIDE, SHRAPNEL_OLD_COLOR,
+        SHRAPNEL_OLD_STATUS, SHRAPNEL_OLD_X_COLUMN, SHRAPNEL_OLD_X_PIXEL_X8, SHRAPNEL_OLD_Y,
+        SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN, SHRAPNEL_X_PIXEL_X8, SHRAPNEL_X_VELOCITY, SHRAPNEL_Y,
+        SHRAPNEL_Y_VELOCITY,
+    };
+    // The twelve names in field order, as the fused layer uses them.
+    let fields: [(&str, u16); 12] = [
+        ("x_pixel_x8", SHRAPNEL_X_PIXEL_X8),
+        ("x_column", SHRAPNEL_X_COLUMN),
+        ("x_velocity", SHRAPNEL_X_VELOCITY),
+        ("y", SHRAPNEL_Y),
+        ("y_velocity", SHRAPNEL_Y_VELOCITY),
+        ("status", SHRAPNEL_STATUS),
+        ("color", SHRAPNEL_COLOR),
+        ("old_x_pixel_x8", SHRAPNEL_OLD_X_PIXEL_X8),
+        ("old_x_column", SHRAPNEL_OLD_X_COLUMN),
+        ("old_y", SHRAPNEL_OLD_Y),
+        ("old_status", SHRAPNEL_OLD_STATUS),
+        ("old_color", SHRAPNEL_OLD_COLOR),
+    ];
+    // The same twelve spelled from the listing — the bases the cases above seed and read
+    // back through the routine.
+    let listing: [u16; 12] = [
+        SHR_XPIX8,
+        SHR_XCOL,
+        SHR_XVEL,
+        SHR_Y,
+        SHR_YVEL,
+        SHR_STATUS,
+        SHR_COLOR,
+        SHR_OLD_XPIX8,
+        SHR_OLD_XCOL,
+        SHR_OLD_Y,
+        SHR_OLD_STATUS,
+        SHR_OLD_COLOR,
+    ];
+    for field in 0..fields.len() {
+        let (name, address) = fields[field];
+        assert_eq!(
+            address,
+            SHRAPNEL_BASE + field as u16 * SHRAPNEL_FIELD_STRIDE,
+            "field {field} ({name}) is not one stride further than the field before it: the \
+             field-major law in ram_map does not describe the block the routine walks"
+        );
+        assert_eq!(
+            address, listing[field],
+            "field {field} ({name}) sits at {address:#06x} while the listing spells \
+             {:#06x}",
+            listing[field]
+        );
+    }
+    // The stride is the fragment count, and the fragment count is the domain's own.
+    assert_eq!(
+        usize::from(SHRAPNEL_FIELD_STRIDE),
+        SHRAPNEL_SLOTS,
+        "the registry's field stride and the domain's fragment count disagree"
+    );
+    assert_eq!(
+        usize::from(SHRAPNEL_FIELD_STRIDE) * fields.len(),
+        usize::from(SHR_FOOTPRINT),
+        "twelve arrays do not cover the footprint this file seeds"
+    );
+    // And the block stops exactly where the code resumes.
+    assert_eq!(
+        SHRAPNEL_BASE + SHRAPNEL_FIELD_STRIDE * fields.len() as u16,
+        0x58f8,
+        "twelve arrays of fourteen no longer end at the byte before `check_sabotage`"
+    );
+    assert_eq!(
+        SHR_OLD_COLOR + SHRAPNEL_FIELD_STRIDE - 1,
+        0x58f7,
+        "the last array no longer ends at $58F7"
+    );
+}

@@ -107,16 +107,99 @@ pub(crate) const GROUND_BASE: u16 = 0x43e5;
 /// `$5B2D`: the extra-drop byte the para spawner reads to decide a second drop.
 pub(crate) const PARA_EXTRA_DROP: u16 = 0x5b2d;
 
-/// `$585E`: a shrapnel record's column, `$586C` its x velocity, `$5888` its y velocity,
-/// `$5896` its status — four parallel arrays, twelve bytes apart per field, which is the
-/// layout [`sabotage_domain::Screen::shrapnel_pass`] draws from.
+/// `$5850`: the head of the **shrapnel fragment record block** — the array base of
+/// [`SHRAPNEL_X_PIXEL_X8`], field 0 of the record.
+///
+/// The block is **field-major**: twelve one-byte-per-slot arrays laid end to end, each
+/// array sized to exactly [`sabotage_domain::SHRAPNEL_SLOTS`] fragments, so **field `k`
+/// starts at `SHRAPNEL_BASE + k * SHRAPNEL_FIELD_STRIDE`** and the block's last byte is `$58F7`
+/// — the byte before the `check_sabotage` entry at `$58F8`. The listing attests the
+/// stride three times: `update_shrapnel`'s slot loop ends on `CPX #$0E` (`$53FA`), the
+/// spawner's free-slot scan on `CPX #$0E` (`$5189`), and `init_game`'s fragment loop
+/// counts down from `LDX #$0D` (`$5D1D`). That last loop is worth reading instead of
+/// summarising: its twelve stores cover **eleven** arrays — it repeats `STA $585E,X` and
+/// never writes the live [`SHRAPNEL_X_PIXEL_X8`] — and the fused `init_game` reproduces
+/// both the duplicate store and the gap, so the twelve fields are written out one apiece
+/// below rather than generated from the loop.
+///
+/// 【P187a】named four of these fields and left their literals as the listing spells
+/// them; ★【P215a】names the other eight **off the base and stride above** — one is the base
+/// itself, seven are `field * SHRAPNEL_FIELD_STRIDE` away from it — instead of typing
+/// eight more addresses, and
+/// [`crate::domain_shrapnel_tests::the_fragment_block_is_twelve_arrays_of_fourteen`]
+/// pins all twelve spelled bases against the law, so the derived spellings cannot drift
+/// from the machine's. The same twelve bases are what [`crate::domain_export`]'s
+/// shrapnel projection reads and what [`sabotage_domain::Screen::shrapnel_pass`] draws
+/// into.
+pub(crate) const SHRAPNEL_BASE: u16 = 0x5850;
+
+/// Fourteen fragments share one block at a time: the slot index X that both shrapnel
+/// passes walk (`CPX #$0E` ends the update loop at `$53FA` and the spawner's free-slot
+/// scan at `$5189`). Spelled once as [`sabotage_domain::SHRAPNEL_SLOTS`], the number the
+/// domain already counts fragments with, so the stride the layout law below uses and the
+/// fragment count the domain updates cannot drift apart.
+pub(crate) const SHRAPNEL_SLOTS: u16 = sabotage_domain::SHRAPNEL_SLOTS as u16;
+
+/// The distance from one field's array to the next: each array is sized exactly to
+/// [`SHRAPNEL_SLOTS`] fragments, so the stride **is** the fragment count — the same
+/// number, read as a slot index in one place and as a layout step here.
+pub(crate) const SHRAPNEL_FIELD_STRIDE: u16 = SHRAPNEL_SLOTS;
+
+/// Field 0 — `$5850`: the fragment's x in **eighths of a pixel**. `update_shrapnel`
+/// adds [`SHRAPNEL_X_VELOCITY`] to it and moves [`SHRAPNEL_X_COLUMN`] by one on either
+/// side of the `$38` (56) wrap, so the column and the eighths together are the position
+/// the draw pass reads.
+pub(crate) const SHRAPNEL_X_PIXEL_X8: u16 = SHRAPNEL_BASE;
+/// Field 1 — `$585E`: the fragment's byte column. 【P187a】left this literal as the
+/// listing spells it; the witness above checks it against
+/// `SHRAPNEL_BASE + SHRAPNEL_FIELD_STRIDE`.
 pub(crate) const SHRAPNEL_X_COLUMN: u16 = 0x585e;
-/// See [`SHRAPNEL_X_COLUMN`].
+/// Field 2 — `$586C`: the signed x velocity. A reflection negates it in place
+/// (`eor #$FF` / `adc #$1`), and the `$38` wrap moves [`SHRAPNEL_X_COLUMN`] by `inc`/
+/// `dec` on the sign of the carry rather than recomputing the column.
 pub(crate) const SHRAPNEL_X_VELOCITY: u16 = 0x586c;
-/// See [`SHRAPNEL_X_COLUMN`].
+/// Field 3 — `$587A`: the fragment's row. `init_game` arms it (and its mirror) at 3;
+/// the update pass adds the gravity-shifted [`SHRAPNEL_Y_VELOCITY`] and disables the
+/// fragment once it reaches `$BE`.
+pub(crate) const SHRAPNEL_Y: u16 = SHRAPNEL_BASE + 3 * SHRAPNEL_FIELD_STRIDE;
+/// Field 4 — `$5888`: the signed y velocity. The update pass first bumps it twice
+/// (`INC`/`INC` at `$53C6`/`$53C9`) to simulate gravity, then divides it by eight with
+/// three `ROR`s that roll the carry in and out (`$53CF-$53D8`) so the sign survives —
+/// which is what makes gravity direction-dependent instead of a constant fall: a
+/// fragment still climbing falls more slowly each frame.
 pub(crate) const SHRAPNEL_Y_VELOCITY: u16 = 0x5888;
-/// See [`SHRAPNEL_X_COLUMN`].
+/// Field 5 — `$5896`: the fragment's **chunk set** — the size class the spawner
+/// installs (`STA $5896,X` at `$51A0`) and the byte the free-slot scan reads to decide
+/// whether a slot is reusable (`LDA $5896,X` / `CMP #$03` at `$518D`). `0` is empty:
+/// `init_game` zeroes it and every disable path in `update_shrapnel` lands on
+/// `LDA #$00`/`STA $5896,X` (`$53F6`). `>= 3` is a big chunk — the only fragments the
+/// para- and flier-hit tests run for (`$5351`), and the ones the below-line-150 rule
+/// retires (`$53E9`). [`crate::domain_export`] projects it as `Shrapnel::status`, and
+/// 【P187a】's name for it is kept here so the two spellings stay one concept.
 pub(crate) const SHRAPNEL_STATUS: u16 = 0x5896;
+/// Field 6 — `$58A4`: the fragment's **draw color set**, installed by the spawner from
+/// the RNG-picked row at `$52E1` (`STA $58A4,X` at `$5257`). The draw pass loads it into
+/// `$8F` as the index into the XOR mask pair
+/// ([`sabotage_domain::rules::SHRAPNEL_COLOR_MASKS`]), so a fragment keeps its colour
+/// across erase-and-redraw only because this byte is mirrored like the coordinates.
+pub(crate) const SHRAPNEL_COLOR: u16 = SHRAPNEL_BASE + 6 * SHRAPNEL_FIELD_STRIDE;
+/// Field 7 — `$58B2`: `old_x_pixel_x8`, the eighths the **erase** half paints over. The
+/// update pass runs erase-from-old first, then copies the live field here, which is why
+/// one call moves a fragment instead of leaving a trail.
+pub(crate) const SHRAPNEL_OLD_X_PIXEL_X8: u16 = SHRAPNEL_BASE + 7 * SHRAPNEL_FIELD_STRIDE;
+/// Field 8 — `$58C0`: `old_x_column`, the byte column the erase half reads.
+pub(crate) const SHRAPNEL_OLD_X_COLUMN: u16 = SHRAPNEL_BASE + 8 * SHRAPNEL_FIELD_STRIDE;
+/// Field 9 — `$58CE`: `old_y`, the row the erase half reads. Armed at 3 with
+/// [`SHRAPNEL_Y`] by `init_game`.
+pub(crate) const SHRAPNEL_OLD_Y: u16 = SHRAPNEL_BASE + 9 * SHRAPNEL_FIELD_STRIDE;
+/// Field 10 — `$58DC`: `old_status`. Each half of `update_shrapnel` hands the sprite
+/// helper its own status byte — `$52FA` loads this one for the erase half, `$5339` loads
+/// [`SHRAPNEL_STATUS`] for the draw half — so a fragment the previous half already
+/// retired is still erased from where it was last drawn.
+pub(crate) const SHRAPNEL_OLD_STATUS: u16 = SHRAPNEL_BASE + 10 * SHRAPNEL_FIELD_STRIDE;
+/// Field 11 — `$58EA`: `old_color`, the mask pair the erase half XORs with. The last
+/// array in the block: `SHRAPNEL_OLD_COLOR + 13` is `$58F7`.
+pub(crate) const SHRAPNEL_OLD_COLOR: u16 = SHRAPNEL_BASE + 11 * SHRAPNEL_FIELD_STRIDE;
 
 /// `$6B51`: a bomb record's live `status` — the byte every retirement path in
 /// 【P156a】–【P159a】's list writes, and the one the draw pass' own shell check would

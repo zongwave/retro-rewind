@@ -252,7 +252,10 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// tables and the live-bomb tally (`$6B49..$6B59`, `$6B5B`, `$6B91`, `$6CD7`) — and set 523;
 /// 【P211a】 named the saboteur-walk block `$5B26-$5B2C` plus the live-bomber tally `$42D5`
 /// and the gun-base once-flag `$6C5B` (and moved those eight spellings out of
-/// `domain_export` into the registry) — and set 487).
+/// `domain_export` into the registry) — and set 487; ★【P215a】 named the shrapnel
+/// fragment record block — `SHRAPNEL_BASE` plus `SHRAPNEL_FIELD_STRIDE` and the eight
+/// fields the fused layer was still spelling inline, seven of them derived as
+/// `base + field * stride` instead of typed — which removed **33** sites, and set 454).
 /// Lowering a number is the intended edit; raising one needs a sentence about why an
 /// address could not be named in [`crate::ram_map`].
 const BUDGET: [(&str, usize); 6] = [
@@ -261,7 +264,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 487),
+    ("semantic_routines", 454),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to
