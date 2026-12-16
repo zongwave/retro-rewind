@@ -261,8 +261,14 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// loop counters in, derived as `SHRAPNEL_SPAWN_BASE + cell` and named after the
 /// `sabotage_domain::ShrapnelSpawn` fields they hold, plus the `$52D0` burst-count table
 /// they index — which removed **31** sites, and set 423).
-/// The seven per-kind scatter tables (`$52BC/$52C1/$52C6/$52CB/$52D5/$52DC`, 7 sites) are the
-/// next family; `$52EE` itself stays literal as a routine entry point.
+/// ★【P217a】 named the rest of that data island — the eight tables the spawner reads
+/// instead of computing (`$526C` fragment-class table, the five-entry per-kind mask/threshold
+/// rows at `$52BC..$52D5`, `$52DC` colour set), the six table heads derived as
+/// `SHRAPNEL_SPAWN_TABLE_BASE + n * SHRAPNEL_SPAWN_TABLE_STRIDE` — which removed **8** sites,
+/// and set 415). What is left of the `$52xx` family is `$52EE` (the `update_shrapnel` entry the
+/// dispatcher keys on) and `$525A` (a branch target *inside* `add_shrapnel` — the give-up path
+/// of the free-slot scan, reached by `JMP` from `$519C`): addresses of code, which the standard
+/// leaves literal, not data whose role a name could state.
 /// Lowering a number is the intended edit; raising one needs a sentence about why an
 /// address could not be named in [`crate::ram_map`].
 const BUDGET: [(&str, usize); 6] = [
@@ -271,7 +277,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 423),
+    ("semantic_routines", 415),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to

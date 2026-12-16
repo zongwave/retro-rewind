@@ -290,11 +290,83 @@ pub(crate) const SHRAPNEL_SPAWN_X_VELOCITY_BIAS: u16 = SHRAPNEL_SPAWN_BASE + 11;
 /// cheapest "this burst sprays upward" knob.
 pub(crate) const SHRAPNEL_SPAWN_Y_VELOCITY_BIAS: u16 = SHRAPNEL_SPAWN_BASE + 12;
 
+/// `$52BC`: the head of the **per-kind scatter tables** — the data island the spawner
+/// reads instead of computing. Six five-entry tables laid end to end at
+/// [`SHRAPNEL_SPAWN_TABLE_STRIDE`] (`$52BC`, `$52C1`, `$52C6`, `$52CB`, `$52D0` and the
+/// velocity mask at `$52D5`), then the colour set at `$52DC`, and the block stops at
+/// `$52DF`: every byte of `$526C..=$52DF` belongs to one of the eight tables the domain
+/// already owns ([`sabotage_domain::FRAG_TYPE_TABLE`] 80 + five tables of 5 +
+/// [`sabotage_domain::VEL_MASK`] 7 + [`sabotage_domain::COLOR_SETS`] 4 = 116 = `$526C..=$52DF`
+/// exactly), which is what
+/// [`crate::domain_shrapnel_tests::the_data_island_under_52c_is_the_eight_tables_the_domain_owns`]
+/// checks **by content** — the bytes the runtime loads, not the spelling here.
+pub(crate) const SHRAPNEL_SPAWN_TABLE_BASE: u16 = 0x52bc;
+
+/// How wide a per-kind table is: the spawner's contract is kind `0..=4`, and the layout
+/// follows — five entries per table, tables laid end to end. Spelled from
+/// [`sabotage_domain::COUNT_TAB`], the array the domain indexes the same way, so the
+/// stride and the kind contract cannot drift apart.
+pub(crate) const SHRAPNEL_SPAWN_TABLE_STRIDE: u16 = sabotage_domain::COUNT_TAB.len() as u16;
+
+/// Table 0 — `$52BC`: the per-kind **y-position random mask** — `AND $52BC,Y` at `$520A`
+/// cuts four bits out of the drawn RNG byte before the y-direction sign test. Spelled by
+/// the domain as [`sabotage_domain::YPOS_MASK`].
+pub(crate) const SHRAPNEL_SPAWN_YPOS_MASK: u16 = SHRAPNEL_SPAWN_TABLE_BASE;
+/// Table 1 — `$52C1`: the per-kind **y half-width** the masked random byte is compared
+/// against (`CMP $52C1,Y` at `$5211`); below it the y velocity is negated, so this byte
+/// is the "how much of the burst sprays downward" knob. Domain:
+/// [`sabotage_domain::YPOS_HALF`].
+pub(crate) const SHRAPNEL_SPAWN_YPOS_HALF: u16 =
+    SHRAPNEL_SPAWN_TABLE_BASE + SHRAPNEL_SPAWN_TABLE_STRIDE;
+/// Table 2 — `$52C6`: the x-side twin of [`SHRAPNEL_SPAWN_YPOS_MASK`] (`AND $52C6,Y` at
+/// `$51DB`). Domain: [`sabotage_domain::XPOS_MASK`].
+pub(crate) const SHRAPNEL_SPAWN_XPOS_MASK: u16 =
+    SHRAPNEL_SPAWN_TABLE_BASE + 2 * SHRAPNEL_SPAWN_TABLE_STRIDE;
+/// Table 3 — `$52CB`: the x-side twin of [`SHRAPNEL_SPAWN_YPOS_HALF`] (`CMP $52CB,Y` at
+/// `$51DE`) — the x-direction spread. Domain: [`sabotage_domain::XPOS_HALF`].
+pub(crate) const SHRAPNEL_SPAWN_XPOS_HALF: u16 =
+    SHRAPNEL_SPAWN_TABLE_BASE + 3 * SHRAPNEL_SPAWN_TABLE_STRIDE;
+
 /// `$52D0`: the head of the **per-kind burst-count table** — indexed by
 /// [`SHRAPNEL_SPAWN_KIND`], added to `RNG_LO & 3` to fill
 /// [`SHRAPNEL_SPAWN_FRAGMENTS_LEFT`] (`ADC $52D0,Y` at `$515B`). Five entries, spelled as
-/// [`sabotage_domain::COUNT_TAB`] by the domain and read here as the machine reads it.
-pub(crate) const SHRAPNEL_SPAWN_COUNT_TABLE: u16 = 0x52d0;
+/// [`sabotage_domain::COUNT_TAB`] by the domain and read here as the machine reads it —
+/// the fifth row of the same stride-5 layout.
+pub(crate) const SHRAPNEL_SPAWN_COUNT_TABLE: u16 =
+    SHRAPNEL_SPAWN_TABLE_BASE + 4 * SHRAPNEL_SPAWN_TABLE_STRIDE;
+
+/// `$52D5`: the per-kind **velocity mask** — `AND $52D5,Y` twice (`$51A7` for
+/// [`SHRAPNEL_X_VELOCITY`], `$51B8` for [`SHRAPNEL_Y_VELOCITY`]) decides how wide a
+/// velocity this kind's fragments get. Six entries like its neighbours is *almost* right:
+/// this one is seven bytes wide, which is why the colour set below is placed by
+/// [`sabotage_domain::VEL_MASK`]`::len()` rather than by
+/// [`SHRAPNEL_SPAWN_TABLE_STRIDE`]. Domain: [`sabotage_domain::VEL_MASK`].
+pub(crate) const SHRAPNEL_SPAWN_VELOCITY_MASK: u16 =
+    SHRAPNEL_SPAWN_TABLE_BASE + 5 * SHRAPNEL_SPAWN_TABLE_STRIDE;
+
+/// `$52DC`: the **fragment colour set** — four rows, indexed by `(RNG_LO ^ RNG_HI) & 3`
+/// (`LDA $52DC,Y` at `$524E`) into [`SHRAPNEL_SPAWN_COLOR`]. The last table in the island:
+/// `$52DC + 4 - 1` is `$52DF`, three bytes before the spawn block's last cell.
+/// Domain: [`sabotage_domain::COLOR_SETS`].
+pub(crate) const SHRAPNEL_SPAWN_COLOR_SET: u16 =
+    SHRAPNEL_SPAWN_VELOCITY_MASK + sabotage_domain::VEL_MASK.len() as u16;
+
+/// `$526C`: the **fragment-class table** — eighty rows, sixteen per kind, addressed as
+/// `(RNG_LO & 0x0F) + `[`SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET`] (`LDA $526C,Y` at `$517E`).
+/// What it returns is **not** a colour: the row value becomes the fragment's
+/// [`SHRAPNEL_STATUS`] chunk class (`STA $5896,X` at `$51A0`) and is then re-used as the
+/// index into [`SHRAPNEL_SPAWN_VELOCITY_MASK`] (`$51A3`/`$51A7`). Values run `1..=6`, which
+/// is exactly the width difference noted there — the kind tables are five wide because the
+/// *kind* is `0..=4`, while this one selects a *class*, and a class indexes seven rows.
+/// Kind 2 and kind 4 are the kinds whose slice reaches class `>= 3`, i.e. the only ones
+/// that can produce a fragment the para/flier hit tests will ever run
+/// ([`SHRAPNEL_STATUS`]'s `>= 3` gate at `$5351`).
+///
+/// The table sits at the very start of the data island, one byte after `add_shrapnel`'s own
+/// `RTS` (`$526B`), and [`crate::data::CODE_RANGES`] is what proves the boundary: the code
+/// range is half-open, so `$526C` is the first byte the runtime does **not** erase. Domain:
+/// [`sabotage_domain::FRAG_TYPE_TABLE`].
+pub(crate) const SHRAPNEL_SPAWN_FRAGMENT_TABLE: u16 = 0x526c;
 
 /// `$6B51`: a bomb record's live `status` — the byte every retirement path in
 /// 【P156a】–【P159a】's list writes, and the one the draw pass' own shell check would

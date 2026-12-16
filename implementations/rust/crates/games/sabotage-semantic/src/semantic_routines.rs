@@ -24,13 +24,15 @@ use crate::ram_map::{
     PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y, RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE, SABO_ANIM_MODE,
     SCORE_HI, SCORE_LO, SHRAPNEL_COLOR, SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS,
     SHRAPNEL_OLD_X_COLUMN, SHRAPNEL_OLD_X_PIXEL_X8, SHRAPNEL_OLD_Y, SHRAPNEL_SPAWN_COLOR,
-    SHRAPNEL_SPAWN_COLOR_REROLLS, SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET, SHRAPNEL_SPAWN_COL_HI,
-    SHRAPNEL_SPAWN_COL_LO, SHRAPNEL_SPAWN_COUNT_TABLE, SHRAPNEL_SPAWN_ENTRY_X,
-    SHRAPNEL_SPAWN_ENTRY_Y, SHRAPNEL_SPAWN_FRAGMENTS_LEFT, SHRAPNEL_SPAWN_KIND, SHRAPNEL_SPAWN_ROW,
-    SHRAPNEL_SPAWN_SCAN_CURSOR, SHRAPNEL_SPAWN_X_VELOCITY_BIAS, SHRAPNEL_SPAWN_Y_VELOCITY_BIAS,
-    SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN, SHRAPNEL_X_PIXEL_X8, SHRAPNEL_X_VELOCITY, SHRAPNEL_Y,
-    SHRAPNEL_Y_VELOCITY, SOUND_EFFECT, SOUND_STEP, STACK_PAGE, WALK_IN_PROGRESS, WAVE_COUNTER,
-    XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
+    SHRAPNEL_SPAWN_COLOR_REROLLS, SHRAPNEL_SPAWN_COLOR_SET, SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET,
+    SHRAPNEL_SPAWN_COL_HI, SHRAPNEL_SPAWN_COL_LO, SHRAPNEL_SPAWN_COUNT_TABLE,
+    SHRAPNEL_SPAWN_ENTRY_X, SHRAPNEL_SPAWN_ENTRY_Y, SHRAPNEL_SPAWN_FRAGMENTS_LEFT,
+    SHRAPNEL_SPAWN_FRAGMENT_TABLE, SHRAPNEL_SPAWN_KIND, SHRAPNEL_SPAWN_ROW,
+    SHRAPNEL_SPAWN_SCAN_CURSOR, SHRAPNEL_SPAWN_VELOCITY_MASK, SHRAPNEL_SPAWN_XPOS_HALF,
+    SHRAPNEL_SPAWN_XPOS_MASK, SHRAPNEL_SPAWN_X_VELOCITY_BIAS, SHRAPNEL_SPAWN_YPOS_HALF,
+    SHRAPNEL_SPAWN_YPOS_MASK, SHRAPNEL_SPAWN_Y_VELOCITY_BIAS, SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN,
+    SHRAPNEL_X_PIXEL_X8, SHRAPNEL_X_VELOCITY, SHRAPNEL_Y, SHRAPNEL_Y_VELOCITY, SOUND_EFFECT,
+    SOUND_STEP, STACK_PAGE, WALK_IN_PROGRESS, WAVE_COUNTER, XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
 };
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
@@ -4320,7 +4322,7 @@ fn add_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
         clc(c, bus, 0x6D);
         adc_abs(c, bus, SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET);
         tay(c, bus, 0xB9);
-        lda_abs_y(c, bus, 0x526C);
+        lda_abs_y(c, bus, SHRAPNEL_SPAWN_FRAGMENT_TABLE);
         tay(c, bus, 0xA9);
         lda_imm(c, bus, 0x0F);
         sta_zp(c, bus, 0x74);
@@ -4360,7 +4362,7 @@ fn add_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
             sta_abs_x(c, bus, SHRAPNEL_STATUS);
             tay(c, bus, 0xAD);
             lda_abs(c, bus, RNG_WORD_HI);
-            and_abs_y(c, bus, 0x52D5);
+            and_abs_y(c, bus, SHRAPNEL_SPAWN_VELOCITY_MASK);
             sta_abs_x(c, bus, SHRAPNEL_X_VELOCITY);
             lda_abs(c, bus, RNG_WORD_HI);
             rol_a(c, bus, 0xAD);
@@ -4369,7 +4371,7 @@ fn add_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
             ror_a(c, bus, 0x6A);
             ror_a(c, bus, 0x6A);
             ror_a(c, bus, 0x39);
-            and_abs_y(c, bus, 0x52D5);
+            and_abs_y(c, bus, SHRAPNEL_SPAWN_VELOCITY_MASK);
             sta_abs_x(c, bus, SHRAPNEL_Y_VELOCITY);
             lda_abs(c, bus, SHRAPNEL_SPAWN_KIND);
             cmp_imm(c, bus, 0x03);
@@ -4384,8 +4386,8 @@ fn add_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
             eor_abs(c, bus, RNG_WORD_HI);
             pha(c, bus, 0xAC);
             ldy_abs(c, bus, SHRAPNEL_SPAWN_KIND);
-            and_abs_y(c, bus, 0x52C6);
-            cmp_abs_y(c, bus, 0x52CB);
+            and_abs_y(c, bus, SHRAPNEL_SPAWN_XPOS_MASK);
+            cmp_abs_y(c, bus, SHRAPNEL_SPAWN_XPOS_HALF);
             let dont_neg = c.c;
             if !branch_rel(c, bus, 0xB0, 0x0C, dont_neg, 0x48) {
                 pha(c, bus, 0xBD);
@@ -4416,12 +4418,12 @@ fn add_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
             lsr_a(c, bus, 0x4A);
             lsr_a(c, bus, 0x4A);
             lsr_a(c, bus, 0x39);
-            and_abs_y(c, bus, 0x52BC);
+            and_abs_y(c, bus, SHRAPNEL_SPAWN_YPOS_MASK);
             cpy_imm(c, bus, 0x04);
             let neg_y = c.z;
             let mut do_neg = neg_y;
             if !branch_rel(c, bus, 0xF0, 0x05, neg_y, 0xD9) {
-                cmp_abs_y(c, bus, 0x52C1);
+                cmp_abs_y(c, bus, SHRAPNEL_SPAWN_YPOS_HALF);
                 let pos_y = c.c;
                 if !branch_rel(c, bus, 0xB0, 0x0C, pos_y, 0x48) {
                     do_neg = true;
@@ -4454,7 +4456,7 @@ fn add_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
                 eor_abs(c, bus, RNG_WORD_HI);
                 and_imm(c, bus, 0x03);
                 tay(c, bus, 0xB9);
-                lda_abs_y(c, bus, 0x52DC);
+                lda_abs_y(c, bus, SHRAPNEL_SPAWN_COLOR_SET);
                 sta_abs(c, bus, SHRAPNEL_SPAWN_COLOR);
             }
             lda_abs(c, bus, SHRAPNEL_SPAWN_COLOR);

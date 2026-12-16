@@ -515,7 +515,7 @@ fn the_spawner_parks_every_parameter_in_its_named_cell() {
     // ...and it is data, not code, by the map the runtime itself refuses to load.
     for (lo, hi) in CODE_RANGES {
         assert!(
-            *hi < SHRAPNEL_SPAWN_BASE || *lo > SHRAPNEL_SPAWN_BASE + 12,
+            *hi <= SHRAPNEL_SPAWN_BASE || *lo > SHRAPNEL_SPAWN_BASE + 12,
             "the spawn block $52E0..$52EC now overlaps the code range {lo:#06x}..{hi:#06x}"
         );
     }
@@ -618,4 +618,120 @@ fn the_spawner_parks_every_parameter_in_its_named_cell() {
         colors[0],
         "the installed colour is no longer the value the cell still holds"
     );
+}
+
+/// 【P217a】The spawner's **data island** — the eight tables at `$526C..$52DF` it reads
+/// instead of computing, and the parameter block that starts exactly where they stop.
+///
+/// Pinned three ways, because a table address can be right in the registry and wrong in the
+/// runtime at the same time:
+/// 1. **law** — the six per-kind heads are `TABLE_BASE + n * TABLE_STRIDE`, and
+///    `TABLE_STRIDE` is the domain's own five-entry width; the velocity mask is the one
+///    table wider than the law, and the colour set is placed by *that* width.
+/// 2. **span** — the fragment-class table runs from `$526C` up to the first per-kind table,
+///    and the last colour row ends on the byte before [`crate::ram_map::SHRAPNEL_SPAWN_BASE`]:
+///    `$526C..=$52DF` is tables, `$52E0..` is scratch, with no gap and no overlap.
+/// 3. **content** — the bytes the runtime actually loads (post-boot image, non-code, so not
+///    erased by `CODE_RANGES`) equal the arrays the domain updates. This is the check that
+///    would notice a table off by one, which no amount of spelling agreement can.
+#[test]
+fn the_data_island_under_52c_is_the_eight_tables_the_domain_owns() {
+    use crate::ram_map::{
+        SHRAPNEL_SPAWN_BASE, SHRAPNEL_SPAWN_COLOR_SET, SHRAPNEL_SPAWN_COUNT_TABLE,
+        SHRAPNEL_SPAWN_FRAGMENT_TABLE, SHRAPNEL_SPAWN_TABLE_BASE, SHRAPNEL_SPAWN_TABLE_STRIDE,
+        SHRAPNEL_SPAWN_VELOCITY_MASK, SHRAPNEL_SPAWN_XPOS_HALF, SHRAPNEL_SPAWN_XPOS_MASK,
+        SHRAPNEL_SPAWN_YPOS_HALF, SHRAPNEL_SPAWN_YPOS_MASK,
+    };
+
+    // (1) The law, against the addresses this file spells from the listing.
+    let rows: [(u16, u16, &str); 6] = [
+        (SHRAPNEL_SPAWN_YPOS_MASK, 0x52bc, "y_mask"),
+        (SHRAPNEL_SPAWN_YPOS_HALF, 0x52c1, "y_half"),
+        (SHRAPNEL_SPAWN_XPOS_MASK, 0x52c6, "x_mask"),
+        (SHRAPNEL_SPAWN_XPOS_HALF, 0x52cb, "x_half"),
+        (SHRAPNEL_SPAWN_COUNT_TABLE, 0x52d0, "count"),
+        (SHRAPNEL_SPAWN_VELOCITY_MASK, 0x52d5, "velocity_mask"),
+    ];
+    for (table, (head, listing, role)) in rows.iter().enumerate() {
+        assert_eq!(
+            *head,
+            SHRAPNEL_SPAWN_TABLE_BASE + table as u16 * SHRAPNEL_SPAWN_TABLE_STRIDE,
+            "{role} is not row {table} of the stride-{} layout the island is laid out in",
+            SHRAPNEL_SPAWN_TABLE_STRIDE
+        );
+        assert_eq!(
+            *head, *listing,
+            "{role} sits at {:#06x} while the listing spells {:#06x}",
+            head, listing
+        );
+    }
+    assert_eq!(SHRAPNEL_SPAWN_TABLE_BASE, 0x52bc);
+    // The stride is the kind contract: five kinds, five entries per row.
+    assert_eq!(
+        usize::from(SHRAPNEL_SPAWN_TABLE_STRIDE),
+        COUNT_TAB.len(),
+        "the layout stride and the domain's count table disagree"
+    );
+    for (kind_table, name) in [
+        (YPOS_MASK.as_slice(), "YPOS_MASK"),
+        (YPOS_HALF.as_slice(), "YPOS_HALF"),
+        (XPOS_MASK.as_slice(), "XPOS_MASK"),
+        (XPOS_HALF.as_slice(), "XPOS_HALF"),
+    ] {
+        assert_eq!(
+            kind_table.len(),
+            usize::from(SHRAPNEL_SPAWN_TABLE_STRIDE),
+            "{name} is not a five-entry row, so the stride law skips a row past it"
+        );
+    }
+    // The velocity mask is the honest exception, and the colour set follows *its* width.
+    assert_ne!(
+        VEL_MASK.len(),
+        usize::from(SHRAPNEL_SPAWN_TABLE_STRIDE),
+        "if the velocity mask were five wide again, the colour set below it would move"
+    );
+    assert_eq!(
+        SHRAPNEL_SPAWN_COLOR_SET,
+        SHRAPNEL_SPAWN_VELOCITY_MASK + VEL_MASK.len() as u16,
+        "$52DC is placed by the velocity mask's own width, not by the stride"
+    );
+
+    // (2) One span, no gap: class table, then six rows, then the colour set, then scratch.
+    assert_eq!(
+        SHRAPNEL_SPAWN_TABLE_BASE,
+        SHRAPNEL_SPAWN_FRAGMENT_TABLE + FRAG_TYPE_TABLE.len() as u16,
+        "$526C's fragment-class table is {} bytes wide; the per-kind rows no longer start \
+         where it ends",
+        FRAG_TYPE_TABLE.len()
+    );
+    assert_eq!(SHRAPNEL_SPAWN_FRAGMENT_TABLE, 0x526c);
+    assert_eq!(
+        SHRAPNEL_SPAWN_COLOR_SET + COLOR_SETS.len() as u16,
+        SHRAPNEL_SPAWN_BASE,
+        "the eight tables do not end on the byte before the spawn parameter block at $52E0"
+    );
+
+    // (3) Content: what the runtime loaded equals what the domain updates.
+    let m = SemanticMachine::new();
+    let island: [(u16, &[u8], &str); 8] = [
+        (
+            SHRAPNEL_SPAWN_FRAGMENT_TABLE,
+            &FRAG_TYPE_TABLE,
+            "FRAG_TYPE_TABLE",
+        ),
+        (SHRAPNEL_SPAWN_YPOS_MASK, &YPOS_MASK, "YPOS_MASK"),
+        (SHRAPNEL_SPAWN_YPOS_HALF, &YPOS_HALF, "YPOS_HALF"),
+        (SHRAPNEL_SPAWN_XPOS_MASK, &XPOS_MASK, "XPOS_MASK"),
+        (SHRAPNEL_SPAWN_XPOS_HALF, &XPOS_HALF, "XPOS_HALF"),
+        (SHRAPNEL_SPAWN_COUNT_TABLE, &COUNT_TAB, "COUNT_TAB"),
+        (SHRAPNEL_SPAWN_VELOCITY_MASK, &VEL_MASK, "VEL_MASK"),
+        (SHRAPNEL_SPAWN_COLOR_SET, &COLOR_SETS, "COLOR_SETS"),
+    ];
+    for (head, table, name) in island {
+        let loaded: Vec<u8> = (0..table.len() as u16).map(|i| m.peek(head + i)).collect();
+        assert_eq!(
+            loaded, table,
+            "{name} read from the runtime at {head:#06x} is not the table the domain indexes"
+        );
+    }
 }
