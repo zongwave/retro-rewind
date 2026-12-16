@@ -422,6 +422,10 @@ use sabotage_domain::{
 
 /// The steer key the key loop accepts: `$D9` ("Y").
 const STEER_KEY: u8 = 0xd9;
+/// ★【P178a】The steer key's seven-bit **code** — what a hand offers. [`STEER_KEY`] is what a
+/// board's `$C000` **answers** with while that press is unread, and
+/// [`Game::restart_from_press`]/[`Game::opening_from_press`] are where one becomes the other.
+const STEER_CODE: u8 = STEER_KEY & sabotage_domain::KEY_CODE_BITS;
 /// The late-entry header, where the latch is read off the CPU.
 const LATE_ENTRY: u16 = 0x40DD;
 /// `$4225` — `TYA`, the first instruction after the count loop, so `Y` is still the raw
@@ -3000,6 +3004,11 @@ fn a_whole_life_rides_on_derived_counts_alone() {
     const DEATH_BOARD_P142A: (u8, u8, u8, u8, [u8; 2]) = (1, 0x17, 0x23, 1, [0x34, 0x17]);
     const RESTART_BOARD_P142A: (u8, u8, u8, u8, [u8; 2]) = (0, 0x04, 0x04, 0, [0x34, 0x2a]);
     const BOUNDARIES_P142A: usize = 734;
+    /// ★【P178a】How many times the two `$C000` latches are held against each other across
+    /// those 734 boundaries: twice on every frame the session already exists for, once on the
+    /// frame it is built on, once per parked pass, once when the hand arms the restart press,
+    /// once after the restart frame, and twice per frame of the new life.
+    const LATCH_BYTE_CHECKS: usize = 1_465;
 
     /// The new life's port plan, and the `(port, count)` column P142a measured for it.
     const POST_PORTS: [f64; POST_FRAMES] =
@@ -3043,6 +3052,9 @@ fn a_whole_life_rides_on_derived_counts_alone() {
 
     let mut game = Option::<Game>::None;
     let mut boundaries = 0usize;
+    // ★【P178a】How many times the two latches were held against each other, pinned at the end
+    // so "every boundary" stays a number rather than a claim.
+    let mut latch_checks = 0usize;
     let mut life_pairs = Vec::new();
     let mut last_port0 = 0u32;
     let mut frame = 0u32;
@@ -3051,24 +3063,51 @@ fn a_whole_life_rides_on_derived_counts_alone() {
         let port = steer_zigzag_port(frame);
         let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
         let pair = (num_before, count_of(port_for(num_before, port)));
+        // One hand, two latches: from frame 1 on each side is asked what its **own** `$C000`
+        // answers, and the two bytes are compared before anything runs. Nothing hands the
+        // domain a keyboard byte any more. (Frame 0 has no session yet — the opening press
+        // *is* the construction — so its comparison runs after the frame.)
+        let asked = if let Some(g) = game.as_ref() {
+            let domain_byte = g.keyboard_reading();
+            let board_byte = m.key_latch_byte();
+            assert_eq!(
+                domain_byte, board_byte,
+                "frame {frame}: the domain's latch reads {domain_byte:#04x} where the board's \
+                 reads {board_byte:#04x}"
+            );
+            latch_checks += 1;
+            Some(domain_byte)
+        } else {
+            None
+        };
         let pc = ride_life_frame_fused(&mut m, port);
         let input = sabotage_domain::GunInput {
             paddle_count: pair.1,
             ..quiet_input()
         };
         let game = game.get_or_insert_with(|| {
-            Game::opening_after_keyloop(
+            Game::opening_from_press(
                 Bcd16::ZERO,
-                RestartInput {
-                    keyboard: STEER_KEY,
-                    paddle_counts: [count_of(0.0), count_of(steer_zigzag_port(0))],
-                },
+                STEER_CODE,
+                [count_of(0.0), count_of(steer_zigzag_port(0))],
                 input,
             )
         });
-        if frame > 0 {
-            game.tick(input);
+        if let Some(asked) = asked {
+            // The frame body runs on the byte the latch just reported, not on a paraphrase of it.
+            let ran = game.tick_from_hand(pair.1, [false, false]);
+            assert_eq!(
+                ran.keyboard, asked,
+                "frame {frame}: the frame did not run on the latch the domain reported"
+            );
         }
+        assert_eq!(
+            game.keyboard_reading(),
+            m.key_latch_byte(),
+            "frame {frame}: after the frame body the two latches disagree — one side cleared a \
+             strobe at `$4173` that the other kept"
+        );
+        latch_checks += 1;
         let board = m.domain_snapshot();
         let diffs = diff_fields(game.snapshot(), &board);
         assert_eq!(
@@ -3148,6 +3187,20 @@ fn a_whole_life_rides_on_derived_counts_alone() {
         );
         let game = game.as_mut().expect("game");
         assert_eq!(
+            game.keyboard_reading(),
+            m.key_latch_byte(),
+            "park {park}: the death frame's `$4173` plus warm init's `$4041` should leave both \
+             latches answering the bare code"
+        );
+        latch_checks += 1;
+        // The parked pass on the hand's side: the accepted key's strobe is long spent, so the
+        // loop reads a code without bit 7, re-enters itself, and writes nothing.
+        assert_eq!(
+            game.restart_from_press([0, 0], quiet_input()),
+            sabotage_domain::RestartOutcome::StillWaiting,
+            "park {park}: a pass with no press opened a life"
+        );
+        assert_eq!(
             game.page().page(),
             page_of(&m).as_slice(),
             "park {park}: the parked page drifted"
@@ -3156,7 +3209,15 @@ fn a_whole_life_rides_on_derived_counts_alone() {
     }
 
     // ── the steer key, the reload tail, and the restart frame ─────────────────────────
+    // A **new** press opens the next life, and each side arms its own latch with it.
     m.key_down(STEER_KEY);
+    game.as_mut().expect("game").press_key(STEER_CODE);
+    assert_eq!(
+        game.as_ref().expect("game").keyboard_reading(),
+        m.key_latch_byte(),
+        "the press did not arm the two latches alike"
+    );
+    latch_checks += 1;
     m.step();
     assert!(
         m.run_until(|pc| pc == LATE_ENTRY, 200_000).is_ok(),
@@ -3194,11 +3255,10 @@ fn a_whole_life_rides_on_derived_counts_alone() {
         "the derived restart-frame pair is no longer the read the frame body performed"
     );
     let game = game.as_mut().expect("game");
-    let outcome = game.restart_after_death(
-        RestartInput {
-            keyboard: STEER_KEY,
-            paddle_counts: [tail[0].1, tail[1].1],
-        },
+    // No `keyboard:` argument any more: this pass reads the session's own latch — the one the
+    // hand armed above — at `$4044`'s moment, i.e. before `$404B` spends the strobe.
+    let outcome = game.restart_from_press(
+        [tail[0].1, tail[1].1],
         sabotage_domain::GunInput {
             paddle_count: body_pair.1,
             ..quiet_input()
@@ -3220,6 +3280,12 @@ fn a_whole_life_rides_on_derived_counts_alone() {
         page_of(&m).as_slice(),
         "the restart frame's page is not the board's"
     );
+    assert_eq!(
+        game.keyboard_reading(),
+        m.key_latch_byte(),
+        "the restart frame spent the press on one side only"
+    );
+    latch_checks += 1;
     boundaries += 1;
     assert_eq!(
         (
@@ -3238,11 +3304,14 @@ fn a_whole_life_rides_on_derived_counts_alone() {
     for (post, &pos) in POST_PORTS.iter().enumerate() {
         let num_before = game.snapshot().paddle_num;
         let pair = (num_before, count_of(port_for(num_before, pos)));
+        assert_eq!(
+            game.keyboard_reading(),
+            m.key_latch_byte(),
+            "post-restart frame {post}: the two latches disagree before the frame runs"
+        );
+        latch_checks += 1;
         ride_life_frame_fused(&mut m, pos);
-        game.tick(sabotage_domain::GunInput {
-            paddle_count: pair.1,
-            ..quiet_input()
-        });
+        game.tick_from_hand(pair.1, [false, false]);
         let board = m.domain_snapshot();
         assert_eq!(
             diff_fields(game.snapshot(), &board),
@@ -3255,6 +3324,12 @@ fn a_whole_life_rides_on_derived_counts_alone() {
             "post-restart frame {post}: the domain's page is not the board's"
         );
         assert_eq!(
+            game.keyboard_reading(),
+            m.key_latch_byte(),
+            "post-restart frame {post}: the two latches disagree after the frame"
+        );
+        latch_checks += 1;
+        assert_eq!(
             board.paddle_prev[0], 0x34,
             "paddle_prev[0] moved off its resting byte"
         );
@@ -3266,6 +3341,10 @@ fn a_whole_life_rides_on_derived_counts_alone() {
         "the new life's derived column is no longer the column P142a measured"
     );
     assert_eq!(boundaries, BOUNDARIES_P142A, "the corpus changed size");
+    assert_eq!(
+        latch_checks, LATCH_BYTE_CHECKS,
+        "the keyboard half of this ride is no longer compared at every boundary it crosses"
+    );
 
     // Teeth, so that "identical to P142a" cannot be satisfied by a ride that never steered.
     // ① the derivation is not a constant: the same function returns three different counts

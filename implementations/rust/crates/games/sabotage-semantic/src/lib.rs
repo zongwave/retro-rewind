@@ -364,6 +364,21 @@ impl SemanticMachine {
     pub fn key_up(&mut self) {
         self.bus.key_up();
     }
+
+    /// The `$C000` byte the board's keyboard latch answers with right now: the seven-bit
+    /// code of the last key, plus bit 7 while the program has not read the strobe away.
+    ///
+    /// ★【P178a】This is deliberately **not** part of [`SemanticMachine::device_readings`].
+    /// The two halves of that call have different resolutions: a key press belongs to a
+    /// **frame**, so it can be compared at any boundary, while a paddle count belongs to a
+    /// `read_paddle` **call** and one frame can make two of them against two ports (【P137a】)
+    /// — which is exactly what that call's `debug_assert` refuses to paper over. A ride whose
+    /// port has moved therefore has no single "the frame's count" to name, and a keyboard
+    /// witness should not have to invent one to get the byte.
+    #[must_use]
+    pub fn key_latch_byte(&self) -> u8 {
+        self.bus.key
+    }
     pub fn set_paddle(&mut self, i: usize, v: f64) {
         self.bus.set_paddle(i, v);
     }
