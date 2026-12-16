@@ -11,3 +11,4 @@ apple2-machine = { path = "../../machine/apple2-machine" }
 apple2-native = { path = "../../frontends/apple2-native" }
 sabotage = { path = "../../games/sabotage" }
 sabotage-semantic = { path = "../../games/sabotage-semantic" }
+sabotage-domain = { path = "../../games/sabotage-domain" }

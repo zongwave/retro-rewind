@@ -28,6 +28,14 @@
 - ★**没接线的第一次有了板子数**：106 帧共 **2,184** 笔 `$5169`/`$5171` draw 没有 `ShrapnelBurst` 到达——被显式记成 **具名 gap**，而不是折进已放置总数；已放置的只有 gun-explode 链 **30** 笔（死亡帧不进比较，与静局证人同边界）；最忙一帧 44 笔（容量 64 未越）。
 - 没证什么：`$5BC1` 与枪口三连当时只对了计数（P199b 逐笔）；burst 五站未接线（P199c）；一颗词一条命；残差未减 ⇒ 完成度不变（仍 ≈70%）。
 - 闸门：`sabotage-domain --lib` **468 同数**／`sabotage-semantic --lib` **571 passed / 37 ignored**（200.75 s，570→571）／`check --all-targets` 净／fmt 净。
+## P199b（已推 `64e4da8`）：**★枪口三连混合放上帧轴＋记分 XOR 逐笔对账——骑法 3,680 笔新站点 draw 全部放置，字节与帧内位次两侧全等（`sabotage-domain` 468→469／`sabotage-semantic` 571 同数）**
+
+- 证了什么：**【P199a】普查出来的四个新站点从"计数相等"升级成"逐笔放置"**。新 `RngWriter::MuzzleMix`（三笔混合在 `$5E38`/`$5E4A`/`$5E55`，存储落 `$5E3B`/`$5E4D`/`$5E58`，detail 0/1/2）：`fire_shell` 手里有页，逐笔混合当笔落账，**三笔全部在闪光字节之前**（闪光是这一遍的第一笔页存储 ⇒ `stores_before = 0` 是有牙的断言）。骑法逐帧逐笔：**95** 笔记分 XOR（`$5BC1`）＋**3,585** 笔枪口混合（1,195×3）writer＋存入字节＋帧内 HIRES 位次全等。
+- ★域侧新证人 `a_paged_launch_stamps_the_three_muzzle_mixes`：三连的次序、逐笔 `rng_after` 链、整帧窗口里**只有**这三笔（别的画手不许插进批内）。
+- ★牙两条＋一条量具教训：把 mix0 的落账挪到它自己的 XOR 之前（日期早于值存在）⇒ 域证人 0.01 s 红＋骑法字节红；把 mix2 挪到闪光之后 ⇒ 域证人红在 `mix 2 was placed after 1 page stores`、骑法红在 frame 0 会话 281 对机器 280。★牙②第一跑还抓出**夹具自身的洞**：净窗口没开门时 `stores_before` 断言是虚的——域证人补上 `close_net_window()`／`anchor_net()`／`begin_frame()` 那道帧门才咬实（【P194a】同族的"量具先于断言"）。
+- 没证什么：burst 五站当时仍未接线（106 帧／2,184 笔 named gap 原样在账，P199c 关掉）；一颗词一条命；周期序仍未证（通货是帧内 draw 先后，不是 cycle）；残差未减 ⇒ 完成度不因此提高（仍 ≈70%）。
+- 闸门：`sabotage-domain --lib` **469**（468→469）／`sabotage-semantic --lib` **571 passed / 37 ignored**（203.9 s，同数）／`check --all-targets` 净／fmt 净／clippy 两 crate 内仅既有那条 `frame` 循环计数。
+
 ## P196a（已推 `d50e467`）：**★帧内的页面写入第一次逐笔对上——域自己的存储流与板子总线上的存储流同长、同序、同字节；画手标签也从"域自说自话"变成 31 个 pc 的分组计数（`sabotage-domain` 458→462／`sabotage-semantic` 567→569，202 s→205 s）**
 
 - 证了什么：**"这一帧页面是按什么顺序写的"第一次两侧同数**。域侧新轴 `Screen::frame_store_stream()`（本帧每一笔页存储落在哪个页偏移上，按发生的先后）＋`Screen::frame_stores_by_writer(PageWriter)`（按画手分组的总账笔数）＋`PageWriter::ALL`/`slot()`；与 net 窗口同生（`anchor_net` 重置）、与 `page_changes` 共用 `arm_page_change_log` 开关、页面等价性照旧看不见它们。骑法证人 `domain_store_stream_tests`：静局（词 `$8ACE`）骑到自然死亡 **719 帧**，逐帧比两条流——**长度相同，且每一个存储序号上的页字节相同**，全命 **274,810** 笔（与【P195a】从另一侧钉住的同一个和）。★**为什么必须是第二条流**：`page_changes` 是**净额**记录（把原字节放回去的那些不记），【P194a】量到一条命 533,727 笔标记里 336,143 笔属于这一类，而 6502 的 `STA` 无论字节动不动都落地——净额账根本没有可与一笔机器存储对齐的坐标系；总账才是两侧共用的货币。

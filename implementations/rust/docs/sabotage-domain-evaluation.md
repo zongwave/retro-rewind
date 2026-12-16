@@ -2885,3 +2885,11 @@ call A–转子–call B 在写轴上同序、页面每笔改动都有署名画�
 - 牙两颗（跑完已回滚）：①只在 Phase B 对调旋钮 ⇒ 旗舰 27.8 s 红在 `replay frame 0`（派生 75／板子留 12），静止喷子流绿；②`RELOAD_TAIL_BODY_PADDLE` 1→0 ⇒ 0.03 s 红在 `domain_opening_tests:204`（`$42DB` `$2A` vs `$34`），喷子流绿。
 - **本批不证明**：★旋钮**相关**路径（真转旋钮、`$42DF` 武装）仍只有步进机器证人；★静止旗舰五种子不再单独在闸内（静止覆盖留在喷子流与 `{0: 全部}` 断言）；★`device_readings` 形状 assert（旧账⑧）照旧；★**残差一分未减**（零规则改动；无 `Game::tick()` 长程逐帧差分），整体完成度不变（仍 ≈70%）。
 - **闸门口径**：`sabotage-domain --lib` **469 同数**（4.72 s）；`sabotage-semantic --lib` **574 同数 / 37 ignored**（202.93 s，旧证人零转红）；`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 净；`cargo fmt --check` 净；clippy 两 crate 内只剩既有 `domain_standalone_replay_tests.rs:443`（行号随本批从 426 挪动）。
+
+**——P203a 落地（本批自指不写 SHA，用 `git log --oneline --grep='P203a'` 找：`sabotage-native --domain`——运行时第一扇去模拟器之门，屏幕背后是 `sabotage_domain::Game` 自己）——**
+
+- ★**规则/改动**：native 玩家加第三个后端 `--domain`（`Game::Domain(Box<DomainEngine>)`）：开局走 `Game::attract`＋`opening_from_press_at_positions`（P184a/P185a 的位置门），逐帧 `tick_positions(positions, fire)`，死亡后**同一会话** `press_key`＋`restart_from_press_at_positions`；渲染把会话自己的 `Screen::page()`（HIRES）与 `TextPage::page()`（text）喂给共用渲染器；节奏用标称 47,700 周/帧。前端页基址用域导出的命名常数，零裸十六进制。domain／semantic 两 crate 一字未动。
+- ★**机器证据**：20,000 帧剧本输入 score=5／high=6（high>末分＝重启门至少走过一次且重新记分）；60,000 帧多次死亡重启；高分文件跨进程回环；两次同输入进程输出逐字相同。CI 新证人 `headless_domain_engine_plays_without_a_machine` 钉确定性、score>0、`lit>0`（HIRES 分支）、`title_lit>0`（text 分支）。
+- 牙三颗（跑完已回滚）：帧门换死 ⇒ score=0 红；HIRES 不拷页 ⇒ lit=0 红而 score 照常（与玩法断言正交）；text 不拷页 ⇒ title_lit=0 红。
+- **本批不证明**：窗口交互路径没有显示服务器可跑（编译级＋headless 同路径）；`--wav` 在域引擎结构性静默；没有域↔机器同输入画面对拍（同输入概念不存在，画面正确性仍由 68,366 个逐字节边界背）；wasm 未动；节奏非实测；残差未减，完成度 ≈70% 不变。
+- **闸门口径**：`cargo test -p sabotage-native` 2 passed；check/fmt/clippy 该 crate 自家清零；`cargo build --workspace` 净；domain 469／semantic 574＋37 ignored 零改动。
