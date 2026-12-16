@@ -17,7 +17,7 @@
 //! `sabotage-semantic`'s `domain_page_inframe_stream_tests`, which needs the board to answer.
 
 use crate::game::Game;
-use crate::screen::{PageWriter, Screen, HIRES_PAGE_BASE};
+use crate::screen::{PageWriter, Screen, HIRES_PAGE_BASE, HIRES_PAGE_SIZE};
 use crate::state::DomainSnapshot;
 
 /// A byte offset inside the page, spelled once so the tests below read as positions.
@@ -244,5 +244,82 @@ fn the_effects_view_carries_the_net_count_for_a_ticked_frame() {
     assert!(
         effects.page_changed_net <= effects.page_writes,
         "two writes can net one changed byte, never the other way around: {effects:?}"
+    );
+}
+
+#[test]
+fn a_byte_the_frame_stored_is_marked_even_when_it_nets_nothing() {
+    // 【P194a】the two halves of the net story, separated on one byte. The witness above
+    // (`a_store_that_lands_on_the_frame_start_value_is_not_a_net_change`) already says the
+    // **counter** refuses such a byte; this one says the **mark** is still there, which is
+    // the half the rides read per byte: "the board's two images differ here ⇒ the session
+    // wrote here". Drop the mark in `store_byte`/`xor_draw` and this goes red on the mark,
+    // not on the count.
+    let mut page = Screen::new();
+    page.store_byte(page_addr(5), 0x22);
+    run_frame_door(&mut page);
+    assert!(
+        !page.net_marked_at(5),
+        "a window that stored nothing marks nothing: the anchor is a snapshot, not a debt"
+    );
+    page.store_byte(page_addr(5), 0x33);
+    assert!(page.net_marked_at(5), "the store recorded itself");
+    assert_eq!(page.net_marked_bytes(), 1);
+    assert_eq!(page.net_page_changed(), 1, "stored and ended different");
+    page.store_byte(page_addr(5), 0x22);
+    assert_eq!(
+        page.net_page_changed(),
+        0,
+        "back where the frame started: the board's two images match again"
+    );
+    assert!(
+        page.net_marked_at(5),
+        "still marked — the board cannot see this byte, the session knows it was written"
+    );
+    // An erase/redraw pair marks the byte once and nets nothing: `marked - net` is that cost.
+    page.xor_draw(page_addr(7), &[0x80]);
+    page.xor_draw(page_addr(7), &[0x80]);
+    assert!(
+        page.net_marked_at(7),
+        "both passes of the pair record the byte"
+    );
+    assert_eq!(
+        page.net_page_changed(),
+        0,
+        "... and neither of them shows on the board"
+    );
+    assert_eq!(
+        page.net_marked_bytes(),
+        2,
+        "column 5 and column 7, one mark each, and nothing else"
+    );
+    assert!(
+        !page.net_marked_at(6),
+        "the byte between them stays unmarked: the mark set is the write set, not a dirty range"
+    );
+}
+
+#[test]
+fn a_wipe_marks_every_byte_of_the_page_and_one_outside_a_window_marks_none() {
+    // 【P194a】the census side of 【P193a】's "the wipe is a store pass": inside a window
+    // [`Screen::clear`] writes all 8 KiB, so the mark census is the whole page — and a wipe
+    // that ran while the window was **closed** is not this frame's write, which is what keeps
+    // the door's ordering (close → anchor → body) load-bearing rather than cosmetic.
+    let mut page = Screen::new();
+    run_frame_door(&mut page);
+    page.clear();
+    assert_eq!(
+        page.net_marked_bytes(),
+        HIRES_PAGE_SIZE,
+        "the wipe is one pass over the whole page: every byte was stored this frame"
+    );
+    run_frame_door(&mut page);
+    page.close_net_window();
+    page.clear();
+    page.anchor_net();
+    assert_eq!(
+        page.net_marked_bytes(),
+        0,
+        "a wipe with no window open leaves no mark: the anchor laid after it starts clean"
     );
 }

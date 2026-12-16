@@ -1682,6 +1682,19 @@ fn cross_a_restart(seed: u16, min_death: u32) -> (u32, usize) {
         "seed {seed:#06x}: the ride touched only {} page bytes across the boundary",
         state.touched
     );
+    // 【P194a】the census gets an **in-gate** reader: every crossing this helper performs
+    // inside the normal `cargo test` run reports what the two page axes say about it — the
+    // board's byte count and the session's mark count are not the same quantity, and the
+    // difference is the writing a two-image diff cannot see.
+    println!(
+        "seed {seed:#06x}: net-page axis over {} byte-compared boundaries — {} bytes the board's \
+         images differ by, {} bytes marked as stored ({} written and landed back where the frame \
+         started, legal and invisible to a two-image diff)",
+        state.net_boundaries,
+        state.net_changed_bytes,
+        state.net_marked_bytes,
+        state.net_marked_bytes - state.net_changed_bytes,
+    );
     (death_frame, state.touched)
 }
 
@@ -1984,11 +1997,26 @@ pub(crate) fn cross_the_boundary(
         .off_screen
         .boundary(m, &format!("seed {seed:#06x}: the restart frame"));
     let truth_page = page_of(m);
-    let restart_net = parked_page
-        .iter()
-        .zip(truth_page.iter())
-        .filter(|(before, now)| before != now)
-        .count();
+    // 【P194a】the restart frame under the same per-byte law as an ordinary one: its
+    // window covers **paint plus body** (【P193a】's door ordering), so every byte the
+    // board's two images show differing here — the wipe, the opening picture, the body's
+    // first stores — has to carry a mark. This is the frame whose mark set the `clear()`
+    // pass is responsible for.
+    let mut restart_net = 0usize;
+    for (offset, (before, now)) in parked_page.iter().zip(truth_page.iter()).enumerate() {
+        if before == now {
+            continue;
+        }
+        restart_net += 1;
+        assert!(
+            game.page().net_marked_at(offset),
+            "seed {seed:#06x}: the restart frame's page byte ${addr:04X} differs between the \
+             parked image and the restarted one ({before:#04X} -> {now:#04X}) while the restart \
+             window holds no mark on it — the wipe or the opening picture wrote without \
+             recording itself",
+            addr = usize::from(sabotage_domain::HIRES_PAGE_BASE) + offset,
+        );
+    }
     if state.nets_counted {
         let predicted_net = game.page().net_page_changed();
         assert_eq!(
@@ -2000,6 +2028,9 @@ pub(crate) fn cross_the_boundary(
     }
     state.net_boundaries += u64::from(restart_net > 0);
     state.net_changed_bytes += restart_net as u64;
+    if state.nets_counted {
+        state.net_marked_bytes += game.page().net_marked_bytes() as u64;
+    }
     tap.restart_frame(FrameTruth {
         page: &truth_page,
         sound: sound_of(&m.domain_snapshot()),
@@ -2108,6 +2139,17 @@ fn the_survival_bot_rides_three_lives() {
         frame - death2 - 3,
         state.touched
     );
+    // 【P194a】the census gets a reader, and the census says the pair of axes is not one
+    // axis: the session marked far more bytes than the board's images can see moving.
+    println!(
+        "seed {SEED:#06x}: net-page axis over {} boundaries — {} bytes the board's images \
+         differ by, {} bytes marked as stored ({} of them written and landed back where the \
+         frame started, invisible to a two-image diff and asserted legal per byte)",
+        state.net_boundaries,
+        state.net_changed_bytes,
+        state.net_marked_bytes,
+        state.net_marked_bytes - state.net_changed_bytes,
+    );
 }
 
 /// P106a: the 64 bytes of `$0400-$07FF` that no row of `$71A3` covers are
@@ -2203,6 +2245,14 @@ pub(crate) struct RideState {
     /// equality is the witness; these numbers say how much page moved through it.
     pub(crate) net_boundaries: u64,
     pub(crate) net_changed_bytes: u64,
+    /// 【P194a】Census: summed **marks** — page bytes the session's own write window
+    /// says it stored into — over the same boundaries the net census above covers.
+    /// Always ≥ [`Self::net_changed_bytes`], and routinely larger: an erase/redraw pair
+    /// or a merge landing on the value already there marks bytes the board's two page
+    /// images cannot see. The direction with teeth is the other one — board-differing
+    /// without a mark — and [`bot_ride_frame`] refuses it per byte, so this number only
+    /// tells a reader how much writing went into the page the board never noticed.
+    pub(crate) net_marked_bytes: u64,
 }
 
 impl RideState {
@@ -2219,6 +2269,7 @@ impl RideState {
             nets_counted: false,
             net_boundaries: 0,
             net_changed_bytes: 0,
+            net_marked_bytes: 0,
         }
     }
 }
@@ -2332,12 +2383,28 @@ pub(crate) fn bot_ride_frame(
     // least once this frame, final value different). Two independent measures of one
     // number; a missed store primitive or a window opened at the wrong instant moves
     // one side only. The recorded stream carries the **board's** number.
-    let net_changed = state
-        .previous_page
-        .iter()
-        .zip(page.iter())
-        .filter(|(before, now)| before != now)
-        .count();
+    // ★【P194a】the **per-byte** form of that claim, and it runs on every ride whose
+    // pages byte-check (the assertion above this line proves they do), not only on the
+    // rides carrying the aggregate below. The board can only ever say "this byte differs
+    // between my two images"; whenever it says so, the session has to be able to answer
+    // "a store landed here this frame". Count equality is one number per frame, so a
+    // missed mark can hide behind a spurious one inside the same frame; this cannot, and
+    // it names the address. Cost: one bit test per differing byte, a few dozen a frame.
+    let mut net_changed = 0usize;
+    for (offset, (before, now)) in state.previous_page.iter().zip(page.iter()).enumerate() {
+        if before == now {
+            continue;
+        }
+        net_changed += 1;
+        assert!(
+            game.page().net_marked_at(offset),
+            "frame {frame}: the page byte ${addr:04X} differs between the board's two \
+             images ({before:#04X} -> {now:#04X}) while this frame's write window holds no \
+             mark on it — a store primitive that did not record itself, or a window anchored \
+             past it",
+            addr = usize::from(sabotage_domain::HIRES_PAGE_BASE) + offset,
+        );
+    }
     if state.nets_counted {
         let predicted_net = game.page().net_page_changed();
         assert_eq!(
@@ -2349,6 +2416,9 @@ pub(crate) fn bot_ride_frame(
     }
     state.net_boundaries += u64::from(net_changed > 0);
     state.net_changed_bytes += net_changed as u64;
+    if state.nets_counted {
+        state.net_marked_bytes += game.page().net_marked_bytes() as u64;
+    }
     tap.bot_frame(
         input,
         Some(FrameTruth {

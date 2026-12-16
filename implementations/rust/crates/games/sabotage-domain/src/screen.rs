@@ -2040,6 +2040,56 @@ impl Screen {
             .sum()
     }
 
+    /// 【P194a】Was this page byte **stored** at least once inside the open frame window,
+    /// whatever its value ended as? The marked set is the session's own answer to "the
+    /// drawers wrote here this frame"; [`Screen::net_page_changed`] is that set filtered
+    /// by "and the value ended different from the anchor".
+    ///
+    /// The two are not interchangeable and the gap between them is legal and routinely
+    /// large: an erase pass followed by a redraw of the same pixels, or a merge landing
+    /// on the value already there, marks bytes the board's two page images cannot see.
+    /// The **other** direction is not legal: a byte the board's two images show differing
+    /// that the session never marked is a store primitive that failed to record itself.
+    /// 【P194a】states that implication byte by byte, so a missed recording names its own
+    /// address instead of only moving an aggregate count — the rides assert it in
+    /// `sabotage-semantic`'s `domain_survival_bot_tests` and `domain_standalone_replay_tests`.
+    ///
+    /// # Panics
+    ///
+    /// When no frame window is open — same reason as [`Screen::net_page_changed`].
+    #[must_use]
+    pub fn net_marked_at(&self, offset: usize) -> bool {
+        assert!(
+            self.frame_started,
+            "net-change accounting needs a frame window: Screen::anchor_net opens it"
+        );
+        self.frame_marks[offset / 64] & (1u64 << (offset % 64)) != 0
+    }
+
+    /// 【P194a】How many page bytes the open window stored into — the census counterpart
+    /// of [`Screen::net_marked_at`]. A frame containing [`Screen::clear`] marks the whole
+    /// page (【P193a】: the wipe is one store pass over 8 KiB), so [`HIRES_PAGE_SIZE`] is
+    /// its value there; a frame that painted nothing marks 0, and
+    /// `net_marked_bytes() - net_page_changed()` is exactly the written-but-landed-back
+    /// where-it-started set — what an erase/redraw pair costs the board's view.
+    ///
+    /// # Panics
+    ///
+    /// When no frame window is open — same reason as [`Screen::net_page_changed`].
+    #[must_use]
+    pub fn net_marked_bytes(&self) -> usize {
+        assert!(
+            self.frame_started,
+            "net-change accounting needs a frame window: Screen::anchor_net opens it"
+        );
+        self.frame_marks
+            .iter()
+            .map(|word| {
+                usize::try_from(word.count_ones()).expect("a 64-bit word holds at most 64 marks")
+            })
+            .sum()
+    }
+
     /// Start a frame: the painter label returns to [`PageWriter::Untagged`] so a
     /// drawer that forgets to declare itself shows up as unattributed rather than as
     /// the previous drawer. Changes no page byte and no state.

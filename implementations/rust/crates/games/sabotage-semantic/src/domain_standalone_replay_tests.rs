@@ -1264,6 +1264,20 @@ fn replay_the_stream(
     // the shape census pinned by `claims.net_sum`.
     let mut replay_net_sum = 0u64;
     let mut replay_net_boundaries = 0usize;
+    // 【P194a】the byte-by-byte form of that axis needs a **board** baseline, and the
+    // baseline is only as good as the last recorded page image: the frame that leaves
+    // MAIN carries no truth by design (the ride could not claim its half-frame), so the
+    // boundary after it has no two board images to diff and falls back to the count
+    // equality. The ride covers those boundaries per byte instead — it still has the
+    // machine. `baseline_lost` counts exactly how many boundaries this loop could not
+    // check per byte, and the assert below ties it to the death frames.
+    let mut baseline_page: Option<&[u8]> = None;
+    let mut net_bytes_checked = 0usize;
+    // The count axis' total over exactly the boundaries the byte axis could cover; the two
+    // have to be the **same** number, which is the identity that makes `net_bytes_checked`
+    // a liveness statement instead of an arbitrary floor.
+    let mut net_sum_covered = 0usize;
+    let mut baseline_lost = 0usize;
     for (index, recorded) in recorder.frames.iter().enumerate() {
         match recorded.tick {
             Some(input) => {
@@ -1385,6 +1399,37 @@ fn replay_the_stream(
             );
             replay_net_sum += recorded_net as u64;
             replay_net_boundaries += usize::from(recorded_net > 0);
+            // ★【P194a】the law, per byte: **whenever the board's two images differ at an
+            // address, this session's own write window has to hold a mark there.** The
+            // count equality just above is one number per frame, so a store primitive that
+            // forgot to record itself only has to be offset by one spurious mark in the same
+            // frame to pass it; this cannot be offset, and it names the address. No machine
+            // is running here — the baseline is the recorded board image, the marks are the
+            // session's own, which is the whole point of this file.
+            if let Some(baseline) = baseline_page {
+                net_sum_covered += recorded_net;
+                for (offset, (before, now)) in baseline.iter().zip(recorded_page.iter()).enumerate()
+                {
+                    if before == now {
+                        continue;
+                    }
+                    net_bytes_checked += 1;
+                    assert!(
+                        replay.page().net_marked_at(offset),
+                        "{tag}: the board's page images differ at ${addr:04X} ({before:#04X} -> \
+                         {now:#04X}) while the machine-free session's frame window holds no mark \
+                         on it — a store that did not record itself, hidden by the two counts \
+                         matching anyway",
+                        addr = usize::from(sabotage_domain::HIRES_PAGE_BASE) + offset,
+                    );
+                }
+            }
+            baseline_page = Some(recorded_page.as_slice());
+        } else {
+            // A frame with no recorded page image — the death frame — also ends the
+            // baseline: the next boundary has no board image to diff against.
+            baseline_page = None;
+            baseline_lost += 1;
         }
     }
     assert_eq!(
@@ -1406,6 +1451,27 @@ fn replay_the_stream(
         unrecorded <= claims.crossings + 1,
         "seed {seed:#06x}: {} recorded frames carry no truth, more than the one per life that leaves MAIN",
         unrecorded
+    );
+    // 【P194a】the per-byte law has to have actually run, and the hole in it has to be
+    // the hole this file already admits to: the byte-by-byte check needs two recorded
+    // board images, and the only boundaries without them are the death frames counted by
+    // `unrecorded`. Name the coverage instead of hiding it.
+    assert_eq!(
+        baseline_lost, unrecorded,
+        "seed {seed:#06x}: {baseline_lost} boundaries lost their board baseline while {unrecorded} \
+         frames carry no truth — those are supposed to be the same frames, and the byte-by-byte \
+         claim below is only as honest as that equation",
+    );
+    assert_eq!(
+        net_bytes_checked, net_sum_covered,
+        "seed {seed:#06x}: the byte-by-byte law named {net_bytes_checked} differing bytes while \
+         the count axis counted {net_sum_covered} over the same covered boundaries — one of the two \
+         is not looking at the same pair of board images",
+    );
+    assert!(
+        net_bytes_checked > 1_000,
+        "seed {seed:#06x}: the per-byte net law compared only {net_bytes_checked} differing bytes \
+         across the machine-free stream — too few to have constrained anything",
     );
     // A speaker leg that predicted nothing everywhere would pass every
     // comparison above by accident. The ride's own shape (P114a: about 97% of
@@ -1464,7 +1530,10 @@ fn replay_the_stream(
          {byte_compared} of them byte-compared on all {} page bytes plus the speaker axis \
          ({replay_spkr_boundaries} of them sounding, {replay_spkr_reads} reads predicted by \
          the session alone) plus the net-page axis ({replay_net_boundaries} of them moving \
-         bytes, {replay_net_sum} net bytes summed, every one matched by the session's own window) and their {} text cells **derived** from the session's own \
+         bytes, {replay_net_sum} net bytes summed, every one matched by the session's own window, \
+         and {net_bytes_checked} of those differing bytes named one by one against the session's \
+         write marks — {baseline_lost} boundaries left out, the frames carrying no board image) \
+         and their {} text cells **derived** from the session's own \
          printout ({claim_replacements} times that claim changed hands), with {unrecorded} \
          death frames carrying no truth by design; stream payload {} page + {} sound + {} \
          speaker bytes plus {} net-page counts and 0 text, final score {:?}",
