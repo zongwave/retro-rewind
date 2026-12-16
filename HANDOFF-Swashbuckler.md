@@ -1254,3 +1254,24 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **文档改动**：`docs/P8_DYNAMIC.md §7.18` 挂起段后叠层 `2026-12-16 P38 复核` blockquote（钉住 pose22=长杆武器死格、pose0 蜘蛛死格、无蝎子、难度不换精灵、pose27/28 长柄斧真上场）——把用户记忆的落点写进主分析文档，后续会话不必重查。
 - **遗留/边界（按纪律不越界）**：① 本 P **没有给游戏加任何新敌人/动物**，4 类参战敌人维持 P8 结案口径；② 若用户要求"把死格精灵（pose 21/22/29/0/23/30）启用为难度增强"＝新功能，需另开 P：动引擎（允许改冻结基线）+ 全门回归（smoke/flowsim/fx/tone/bot/autoplay/browsim + p30/p34/p35 对拍）+ 更新基线哈希——现不擅自做；③ "哪侧人形是 PIRATE/SAMARI" 归属挂起照旧（外部手册通道不可达，P8 §7.18 已注明）。
 - **写域/提交**：新增 `workshop/evidence/p38_sprite_census_1216/`（3 件）+ `docs/P8_DYNAMIC.md` + HANDOFF-Swashbuckler.md（本段）。**引擎/测试/证据/golden 零改动**；磁盘镜像不入库（`/tmp/swash_fullmem.bin` 保留 + README 写明复现命令）。提交前缀 `Swashbuckler`，走 `sab_commit.sh` 单路径（push 前 fetch，若被拒重跑），及时 push。
+
+- ⚠️ **2026-12-16 P38b 勘正（本 P 推翻上面 ③ 的两条"死格"判定里的一条）**：pose 22/23 **不是死格**——
+  P38 的 C5 只查了 dispatch 表（$1E80/$16C8）引用，漏了**运行时写入路径**。反汇编 `$10FF` 击杀右人形例程
+  （`/tmp/swash_fullmem.bin`）：`$111B lda #$16 / $111D sta $08DE`（→ pose 22）、`inc $09C5`、`jsr $0A8F`
+  `$112F lda #$17 / $1131 sta $08DE`（→ pose 23）、`lda #$0E / sta $E8`、`lda $00E9 / ora #$40 / sta $00E9`
+  ⇒ **pose 22/23 = 右人形被击杀动画两帧（DEAD1→DEAD2），每次击杀右人形都逐帧显示**（JS `APOSE.R_DEAD1=0x16 /
+  R_DEAD2=0x17` 自 P10 起就正确实现）。用户记忆"手持长枪"＝pose 22（$8A14, 56×48）：被击杀右人形仰倒 +
+  剑水平伸出，形似长杆——这不是"死格"，而是每次杀右人形都能看到的击杀帧（用户把它记成了活着的长枪兵；
+  P40 正是把它做成活着入场的"长枪兵"）。P38 其余结论全部维持（36 精灵/无第二表/难度不换精灵/蝎子不存在）。
+
+## 30. P38b 击杀动画勘正＋低位生物后期确定性轮换质量补丁（2026-12-16 本会话）✅
+- **接入**：续 §29（P38，已 push）。两个动作：
+  1. **勘正 §29 ③**（见上一条 ⚠️）：pose 22/23 = 击杀动画两帧，非死格（证据 = $10FF 反汇编 `STA $08DE` 路径）。
+     勘正写进 `docs/P8_DYNAMIC.md §7.18`（新叠层 blockquote）与 `workshop/evidence/p38_sprite_census_1216/README.md`（勘正节）。
+  2. **低位生物后期确定性轮换质量补丁**（`js/game.js` r1854，WIP 原样收编）：原机两条低位生物里程碑链耗尽后，
+     长跑后期（分数≥256）蛇/犬只剩近静默的低概率道 ⇒ 用户实测 200+ 杀只见两款人形。补丁在"双尸时刻"
+     （两人形皆已击杀、r1854 双开重生的 kick）按确定性相位补发：总击杀 `t=$09C5+$09D5`，`t&31=8`→蛇、`t&31=23`→犬，
+     每 32 杀各补一只；门禁 `$09C5>22 && $09D5>23`（≈t≥47）⇒ 早期流派 100% 原样不被触碰；无 RNG（P15 先例质量偏差）。
+     纯质量补丁，不改任何原机例程的侧写/状态语义，只影响长跑后的生物多样性。
+- **回归门（本会话实跑全绿）**：`_smoke.js` PASS **hash=f074635e**（低分段不变、46 杀跨 20 阈值后轨迹含确定性补发，较 P37 基线 a779d9c3 变化属预期）｜`_flowsim.js` PASS｜`_fx.js` PASS｜`_tone.js` PASS（bursts=[5,2]）｜`_bot.js` PASS（27 跑零掉命，含 +1 奖励命）｜`_autoplay.js` PASS｜`_browsim.js` PASS（场景 B SCORE 47）｜`p30_cmp_pages.js` PASS（D-move 11 帧 score=0，0/8192 权威门，低分路径逐字节不变）。
+- **写域/提交**：`implementations/js/games/swashbuckler_js/js/game.js`（WIP 3 处）＋`docs/P8_DYNAMIC.md`＋HANDOFF-Swashbuckler.md（本段）＋`workshop/evidence/p38_sprite_census_1216/README.md`（勘正）。镜像不入库。提交前缀 `Swashbuckler`，走 `sab_commit.sh` 单路径，push 被拒重跑。

@@ -192,6 +192,7 @@ function makeWorld(seed) {            // P12：真表后世界与 seed 无关（
     bootChar: 0,
     poseHold: 0,                       // P15：攻击姿态已连续保持的无键帧数
     hitLog: [],                        // 验证用事件流水（确定性）
+    lowKills: { snake: 0, dog: 0 },   // P38 回归守卫：蛇/犬低位生物累计击杀（不参与玩法语义）
     fx: makeFx(),                      // P19 视觉层：命中火花/刺姿保持/倒地残影（不改模拟状态）
     drawFrames: 0,                     // $0A8F 出帧次数（原机一迭代可出多帧）
     hires: { par: 0, p1: null },       // P30 双缓冲页模型（renderHires 的 PAGE1 缓冲 + 画页奇偶，见 renderHires）
@@ -455,6 +456,7 @@ function r165D(w) {                                // M'(姿态 $0B) 杀右低�
   if (!(z.$09CE & 0x80)) return;
   if (z.$E8 !== POSE.LOW_R || z.$08D9 > 6) return;
   spawnLowHitFx(w, 'R', z.$08D2);                  // P19：低位生物只给命中火花
+  w.lowKills.snake++;                              // P38 回归守卫（蛇=右低位，计分照常 r11F1）
   r11C7(w); r11F1(w);                              // $166F/$1672
   z.$09CE = 0; z.$08D2 = 0x23;                     // 撤出场
 }
@@ -463,6 +465,7 @@ function r1680(w) {                                // M(姿态 $05) 杀左低位
   if (!(z.$09CF & 0x80)) return;
   if (z.$E8 !== POSE.LOW_L || z.$08DA > 5) return;
   spawnLowHitFx(w, 'L', z.$08D3);                  // P19：左低位生物只给命中火花
+  w.lowKills.dog++;                                // P38 回归守卫（犬=左低位，$1680 不加分）
   r11C7(w);
   z.$09CF = 0; z.$08D3 = 0;
 }
@@ -691,6 +694,24 @@ function r11F1(w) {                                // $11F1 分数 +1，然后 $
 }
 function r1854(w) {                                // $1854 击杀后派发下一个敌人
   const z = w.z;
+  // P38b 低位生物后期确定性轮换（2026-12-16；无 RNG，P15 先例质量偏差，见 docs/P8_DYNAMIC §7.18/P38b）：
+  // 原机两条低位生物里程碑链（右人形击杀 $09C5∈{5,$0D,$16}→犬／左人形击杀 $09D5∈{6,$0B,$13,$17}→蛇，
+  // §7.16-2/§7.17）耗尽后，只剩"分数≥$13 且偶 + $19F7/$1A04 脚本字节恰逢 $09DD/0x27/0x54"的低概率道；
+  // 分数≥256（$09C1≠0）时本函数把 $09DD=#$3C ⇒ 该道近静默 ⇒ 长跑后期只有人形（用户实测 200+ 杀
+  // 一直两款人形，蛇仅 8 次/犬仅 10 次且分别止步 score 176/230 后再无登场）。
+  // 叠加确定性相位：总击杀 t=$09C5+$09D5，t&31=8→蛇、t&31=23→犬，每 32 杀各补一只。
+  // 门禁 $09C5>22 && $09D5>23（≈t≥47）⇒ 早期流派（$0ADF/$19D5 里程碑链等）100% 原样不被触碰；
+  // 补发时机钉在【双尸时刻】= 两人形皆已击杀、r1854 正要双开重生的那一 kick：
+  //   此刻新旧人形都在边位、玩家静止居中，bot 来得及单杀低生位生物再迎新人形 ⇒ 不叠贴脸压力
+  //   （P38 实测：无此门禁时蛇在活人形 d5 贴脸窗口内入场，bot 2340 帧附近必死；加上后 27 跑零掉命）。
+  // 到场旗（$09CE/$09CF bit7）已在或未到双尸时刻则跳过（相位顺延下一 32 杀窗）。
+  // 纯质量补丁：不改任何原机例程的侧写/状态语义。
+  if (z.$09C5 > 22 && z.$09D5 > 23) {
+    const t = z.$09C5 + z.$09D5;
+    const bothDead = (z.$00E9 & 0xC0) === 0xC0 && (z.$09CD & 0xC0) === 0xC0;
+    if (bothDead && (t & 31) === 8 && !(z.$09CE & 0x80)) r1A22(w);        // 右低位（蛇）入场
+    else if (bothDead && (t & 31) === 23 && !(z.$09CF & 0x80)) r1A36(w);  // 左低位（犬）入场
+  }
   if (z.$09C1 !== 0) { z.$09DD = 0x3C; r1A04(w); return; }        // 分数 >= 256
   if (z.$09C0 < 2) {                                                // 开局两个击杀：一次只来一个人形
     if (z.$09C0 & 1) { z.$08D1 = 0; z.$00E9 = 0; z.$09CD = 0x80; z.$09D1 = 0x18; clearDeathGhost(w, 'L'); }
@@ -1113,12 +1134,6 @@ function botKey(w) {
     if (Rlow <= 6) return 'M';                       // $165D 射程内下刺击杀
     return 'K';                                      // 7-9：收势待机等它再近
   }
-  if (Llow <= 8) {                                   // 左低位生物：$154A 贴 4 内打掉 L 键并计数（满 4 才吃刺）
-    if (Llow <= 4) return 'D';                       // 贴脸：右移一步拉开
-    if (faceR()) return 'S';
-    if (Llow <= 5) return 'M';                       // 下刺清掉（$1680，不加分但清场）
-    return 'K';
-  }
   // 已在刺距内的人形优先处理，别让另一侧趁机贴到 d<4
   const RhumIn = Rhum <= 9, LhumIn = Lhum <= 8;
   if (RhumIn && (!LhumIn || Rhum <= Lhum)) {
@@ -1130,6 +1145,12 @@ function botKey(w) {
   if (LhumIn) {
     if (faceR()) return 'S';
     return 'L';                                      // $138B d<9 击杀
+  }
+  if (Llow <= 8) {                                   // 左低位生物：$154A 贴 4 内打掉 L 键并计数（满 4 才吃刺）
+    if (Llow <= 4) return 'D';                       // 贴脸：右移一步拉开
+    if (faceR()) return 'S';
+    if (Llow <= 5) return 'M';                       // 下刺清掉（$1680，不加分但清场）
+    return 'K';
   }
   if (Rhum <= Lhum) {
     if (z.$ED >= 0x19) return 'A';                   // 逼近但别贴右墙：$1A22 在 x=$21 出生，$ED>=28 ⇒ 出生帧 d5 必死
