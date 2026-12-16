@@ -1,11 +1,26 @@
 //! WebAssembly bindings for the reusable Apple II core + Sabotage backends.
 //!
-//! Two backends share one API:
+//! Three backends share one API:
 //! * `new SabotageWasm(romBytes)` — archival core, executes the user-supplied
 //!   14,080-byte image;
 //! * `SabotageWasm.semantic()` — ROM-free semantic reimplementation. The
 //!   generated Rust instruction stream and sparse data table are compiled
-//!   into the module, so the browser never needs a ROM file.
+//!   into the module, so the browser never needs a ROM file;
+//! * ★【P204a】`SabotageWasm.domain()` — the **domain** reimplementation. Behind this
+//!   constructor there is no 6502, no bus, and no cycle count: the module carries
+//!   `sabotage_domain`'s own session, which decides its entity rules, its HIRES page,
+//!   and its text page frame by frame (the same engine 【P203a】opened on the desktop
+//!   with `sabotage-native --domain`). Two consequences a host has to know, both
+//!   because of what this backend does **not** have:
+//!   * `cycles()` is a *nominal* pacing figure — one ridden frame is quoted at
+//!     [`DOMAIN_FRAME_CYCLES`] so the host's cycle-based clock keeps ticking at game
+//!     speed. It is not a measurement, and `step()` is a no-op: there are no
+//!     instructions to step, so a host that wants sub-frame granularity must pick a
+//!     machine backend;
+//!   * the speaker stream is structurally empty (`spkr_toggle_count()` stays `0`).
+//!     The domain records *which* frames make a sound, not where inside a frame the
+//!     `$C030` read landed; a host that needs a waveform picks a machine backend
+//!     (same honesty note as `sabotage-native --domain --wav`).
 //!
 //! The API is deliberately small and pointer-based so a canvas/audio host can
 //! drive it without copying the 48K RAM or the framebuffer through JSON.
@@ -13,7 +28,15 @@
 use wasm_bindgen::prelude::*;
 
 use sabotage::{Sabotage, KEYLOOP};
+use sabotage_domain::front_end::{Boundary, Session, RAM_IMAGE_SIZE};
+use sabotage_domain::screen::{HIRES_PAGE_BASE, HIRES_PAGE_SIZE};
+use sabotage_domain::text::{TEXT_PAGE_BASE, TEXT_PAGE_SIZE};
 use sabotage_semantic::SemanticMachine;
+
+/// Pacing only. The board's `$40B4` game loop takes ~47.7k cycles, and a domain
+/// session has no bus accesses to count, so one ridden frame advances this
+/// backend's clock by that nominal amount. A pacing constant, not a reading.
+pub const DOMAIN_FRAME_CYCLES: u64 = 47_700;
 
 #[wasm_bindgen]
 pub fn version() -> String {
@@ -23,6 +46,69 @@ pub fn version() -> String {
 enum Backend {
     Rom(Sabotage),
     Semantic(SemanticMachine),
+    Domain(Box<DomainBackend>),
+}
+
+/// ★【P204a】A `sabotage_domain` session with a canvas under it and nothing else: no
+/// CPU, no bus, no cycles. The door-picking (which frame opens a life, what a death
+/// does, which keystroke the key loop accepts) is [`Session`]'s, shared with
+/// `sabotage-native`; what is this struct's own is the flat image the shared
+/// `apple2-machine` renderers read and the framebuffer derived from it.
+///
+/// Only two ranges of the image are ever written — the HIRES page and the text page —
+/// and only one of them is read per frame, by whichever branch the session is on.
+struct DomainBackend {
+    desk: Session,
+    /// A high score a host set before booting. `boot_to_title` also takes one as an
+    /// argument; this is the remembered one, used when the host boots with `0`.
+    remembered_high: Option<u32>,
+    ram: Vec<u8>,
+    fb: Vec<u8>,
+}
+
+impl DomainBackend {
+    fn new() -> Self {
+        Self {
+            desk: Session::new(),
+            remembered_high: None,
+            ram: vec![0u8; RAM_IMAGE_SIZE],
+            fb: vec![0u8; apple2_machine::video::W * apple2_machine::video::H * 4],
+        }
+    }
+
+    fn boot_to_title(&mut self, high_score: u32) -> u32 {
+        let high = if high_score != 0 {
+            Some(high_score)
+        } else {
+            self.remembered_high
+        };
+        mark(self.desk.boot_to_title(high))
+    }
+
+    fn render(&mut self) -> &[u8] {
+        if self.desk.shows_text() {
+            if let Some(text) = self.desk.text_page() {
+                let base = usize::from(TEXT_PAGE_BASE);
+                self.ram[base..base + TEXT_PAGE_SIZE].copy_from_slice(text);
+            }
+            apple2_machine::video::render_text(&self.ram, &mut self.fb);
+        } else {
+            let base = usize::from(HIRES_PAGE_BASE);
+            self.ram[base..base + HIRES_PAGE_SIZE].copy_from_slice(self.desk.hires_page());
+            apple2_machine::video::render_hires(&self.ram, &mut self.fb);
+        }
+        &self.fb
+    }
+}
+
+/// A frame boundary, in the only currency this backend has. There is no program
+/// counter under a domain session; the host's real question is whether a frame body
+/// ran or the key loop answered, and `$4044` is how that answer is spelled.
+fn mark(boundary: Boundary) -> u32 {
+    match boundary {
+        Boundary::Parked => KEYLOOP as u32,
+        Boundary::Frame => 0,
+    }
 }
 
 #[wasm_bindgen]
@@ -48,6 +134,15 @@ impl SabotageWasm {
         }
     }
 
+    /// ★【P204a】Backend with **no emulator in it**: `sabotage_domain`'s own session
+    /// rides the frames. Same API, same canvas contract; see the module header for
+    /// what this backend cannot answer (cycles, `step`, a speaker stream).
+    pub fn domain() -> SabotageWasm {
+        Self {
+            backend: Backend::Domain(Box::new(DomainBackend::new())),
+        }
+    }
+
     /// Run to the title/first frame boundary. `high_score` is seeded just
     /// before warm init (0 = leave RAM alone).
     pub fn boot_to_title(&mut self, high_score: u32) -> u32 {
@@ -59,28 +154,46 @@ impl SabotageWasm {
         match &mut self.backend {
             Backend::Rom(g) => g.boot_to_title(restore) as u32,
             Backend::Semantic(g) => g.boot_to_title(restore) as u32,
+            Backend::Domain(g) => g.boot_to_title(restore.unwrap_or(0)),
         }
     }
 
     /// Execute exactly one 6502 instruction.
+    ///
+    /// A **no-op** on the domain backend: that engine has no instructions, and a
+    /// host that loops on `step()` wants a machine backend. Deliberately not an
+    /// error — `run_frame` is the call both backends answer.
     pub fn step(&mut self) {
         match &mut self.backend {
             Backend::Rom(g) => g.step(),
             Backend::Semantic(g) => g.step(),
+            Backend::Domain(_) => {}
         }
     }
 
     /// Run until the next `$40B4` / `$4044` boundary (or `max_steps`).
+    ///
+    /// On the domain backend `max_steps` bounds nothing (there are no steps) and the
+    /// boundary is exactly one frame — or the door that answers while the session is
+    /// parked, which is when the host's keystroke lands.
     pub fn run_frame(&mut self, max_steps: u32) -> u32 {
         match &mut self.backend {
             Backend::Rom(g) => g.run_frame(max_steps as u64) as u32,
             Backend::Semantic(g) => g.run_frame(max_steps as u64) as u32,
+            Backend::Domain(g) => mark(g.desk.run_frame()),
         }
     }
 
     /// Run until at least `cycles` additional bus cycles have elapsed, then
     /// stop at the next game-loop boundary. Returns the boundary PC.
     pub fn run_cycles(&mut self, cycles: u32, max_steps: u32) -> u32 {
+        if let Backend::Domain(g) = &mut self.backend {
+            // Nominal pacing: the host asked for wall-clock-equivalent time, and one
+            // ridden frame is the smallest amount of it this backend can spend.
+            let _ = (cycles, max_steps);
+            let _ = g;
+            return self.run_frame(max_steps);
+        }
         let target = self.cycles_u64() + cycles as u64;
         let mut steps = 0u64;
         while self.cycles_u64() < target && steps < max_steps as u64 {
@@ -94,10 +207,20 @@ impl SabotageWasm {
         )
     }
 
+    /// The boundary PC a host waits on. Under the domain backend there is no
+    /// program counter, so this answers the host's actual question: `$4044` while the
+    /// session is at the title or parked after a death, `0` while frame bodies run.
     pub fn pc(&self) -> u32 {
         match &self.backend {
             Backend::Rom(g) => g.machine.cpu.pc as u32,
             Backend::Semantic(g) => g.cpu.pc as u32,
+            Backend::Domain(g) => {
+                if g.desk.is_parked() {
+                    KEYLOOP as u32
+                } else {
+                    0
+                }
+            }
         }
     }
 
@@ -109,24 +232,58 @@ impl SabotageWasm {
         self.pc() == KEYLOOP as u32
     }
 
+    /// Where the host holds trimpot `index`. The domain backend takes the **position**
+    /// itself and derives the paddle count inside the session, from the port its own
+    /// `$42DE` names for the frame (【P184a】) — it is the only backend of the three
+    /// that never needs this emulator's one-count-per-position model.
     pub fn set_paddle(&mut self, index: usize, value: f64) {
         match &mut self.backend {
             Backend::Rom(g) => g.set_paddle(index, value),
             Backend::Semantic(g) => g.set_paddle(index, value),
+            Backend::Domain(g) => g.desk.set_paddle(index, value),
         }
     }
 
+    /// The fire key. ★【P204a】On a **machine** backend one key is **both** paddle
+    /// buttons, and this is the one place allowed to say so: the board flips `$42DE`
+    /// every frame until it is armed, so a host that holds a single button gets a fire
+    /// read that depends on which port the frame happens to poll (【P149a】 — the
+    /// witnesses have always pressed both indices together for exactly this reason).
+    /// Measured on this API: driving the emulator with port zero only and the domain
+    /// session with one flag for both ports diverges on the **18th** frame of the life
+    /// (three framebuffer bytes, a sprite one backend drew) and ends with the two sides
+    /// disagreeing about whether frame 719 is a death; holding both indices on both
+    /// sides rides 1,400 frames, one death and one restart with **zero** differing
+    /// framebuffer bytes. The domain needs no pairing — its frame door answers both
+    /// ports with the one flag a held button is.
     pub fn set_fire(&mut self, pressed: bool) {
         match &mut self.backend {
-            Backend::Rom(g) => g.set_fire(pressed),
-            Backend::Semantic(g) => g.set_fire(pressed),
+            Backend::Rom(g) => {
+                g.machine.bus.button_down(0, pressed);
+                g.machine.bus.button_down(1, pressed);
+            }
+            Backend::Semantic(g) => {
+                g.button_down(0, pressed);
+                g.button_down(1, pressed);
+            }
+            Backend::Domain(g) => g.desk.set_fire(pressed),
         }
     }
 
+    /// A single paddle button, for a host that really has two. A keyboard host should
+    /// use [`SabotageWasm::set_fire`], which pairs the indices on a machine backend
+    /// (see the note there). The domain's frame door takes **one** fire flag and answers
+    /// both ports with it, which is what its own button poll does when a host holds a
+    /// button (【P149a】: at most three polls a frame, all reading the same flag), so
+    /// on this backend `index` selects nothing.
     pub fn button_down(&mut self, index: usize, pressed: bool) {
         match &mut self.backend {
             Backend::Rom(g) => g.machine.bus.button_down(index, pressed),
             Backend::Semantic(g) => g.button_down(index, pressed),
+            Backend::Domain(g) => {
+                let _ = index;
+                g.desk.set_fire(pressed);
+            }
         }
     }
 
@@ -134,6 +291,7 @@ impl SabotageWasm {
         match &mut self.backend {
             Backend::Rom(g) => g.key_down(ascii),
             Backend::Semantic(g) => g.key_down(ascii),
+            Backend::Domain(g) => g.desk.key_down(ascii),
         }
     }
 
@@ -141,6 +299,9 @@ impl SabotageWasm {
         match &mut self.backend {
             Backend::Rom(g) => g.key_up(),
             Backend::Semantic(g) => g.key_up(),
+            // Nothing to release: the domain's latch is a **strobe** (【P181a】), spent
+            // by the frame body that reads it, not by a release.
+            Backend::Domain(_) => {}
         }
     }
 
@@ -159,6 +320,7 @@ impl SabotageWasm {
         match &mut self.backend {
             Backend::Rom(g) => g.render().as_ptr() as u32,
             Backend::Semantic(g) => g.render().as_ptr() as u32,
+            Backend::Domain(g) => g.render().as_ptr() as u32,
         }
     }
 
@@ -174,6 +336,7 @@ impl SabotageWasm {
         match &self.backend {
             Backend::Rom(g) => g.high_score(),
             Backend::Semantic(g) => g.high_score(),
+            Backend::Domain(g) => g.desk.high_score(),
         }
     }
 
@@ -181,6 +344,10 @@ impl SabotageWasm {
         match &mut self.backend {
             Backend::Rom(g) => g.set_high_score(value),
             Backend::Semantic(g) => g.set_high_score(value),
+            // Under the domain backend the high score is **session** state that a
+            // restart carries, so a host seeding it from storage says so before
+            // booting: remember it, and `boot_to_title` starts the title with it.
+            Backend::Domain(g) => g.remembered_high = Some(value.min(9999)),
         }
     }
 
@@ -188,6 +355,7 @@ impl SabotageWasm {
         match &self.backend {
             Backend::Rom(g) => g.current_score(),
             Backend::Semantic(g) => g.current_score(),
+            Backend::Domain(g) => g.desk.score(),
         }
     }
 
@@ -204,36 +372,65 @@ impl SabotageWasm {
         match &mut self.backend {
             Backend::Rom(g) => g.machine.bus.spkr_toggles.clear(),
             Backend::Semantic(g) => g.bus.spkr_toggles.clear(),
+            Backend::Domain(_) => {}
         }
     }
 
+    /// Ask for the speaker stream. On the domain backend there is none to capture:
+    /// the session knows **which** frames make a sound, not where in a frame the
+    /// `$C030` read landed, so [`SabotageWasm::spkr_toggle_count`] stays `0`.
     pub fn set_capture_spkr(&mut self, enabled: bool) {
         match &mut self.backend {
             Backend::Rom(g) => g.machine.bus.capture_spkr = enabled,
             Backend::Semantic(g) => g.bus.capture_spkr = enabled,
+            Backend::Domain(_) => {
+                let _ = enabled;
+            }
         }
     }
 }
 
 impl SabotageWasm {
+    /// The framebuffer as bytes. A JS host reads the canvas through
+    /// [`SabotageWasm::framebuffer_ptr`]; this exists so the same pixels can be
+    /// compared against another backend in a test, where no pointer is meaningful.
+    pub fn framebuffer(&mut self) -> &[u8] {
+        match &mut self.backend {
+            Backend::Rom(g) => g.render(),
+            Backend::Semantic(g) => g.render(),
+            Backend::Domain(g) => g.render(),
+        }
+    }
+
     fn cycles_u64(&self) -> u64 {
         match &self.backend {
             Backend::Rom(g) => g.machine.bus.accesses,
             Backend::Semantic(g) => g.bus.accesses,
+            Backend::Domain(g) => g.desk.frames() * DOMAIN_FRAME_CYCLES,
         }
     }
 
+    /// The 48K image a host may read. Under the domain backend only the HIRES page
+    /// and the text page are ever written; nothing else in the image means anything,
+    /// which is why `ram_len()` reports the renderers' canvas size rather than a
+    /// pretend machine's 64K.
     fn ram(&self) -> &[u8] {
         match &self.backend {
             Backend::Rom(g) => g.machine.ram(),
             Backend::Semantic(g) => g.ram(),
+            Backend::Domain(g) => &g.ram,
         }
     }
 
+    /// The bus the speaker stream sits on. The domain backend has no bus, so it
+    /// reports an empty one through a shared static rather than pretending to own a
+    /// [`apple2_machine::Apple2Bus`].
     fn bus(&self) -> &apple2_machine::Apple2Bus {
+        static NO_BUS: std::sync::OnceLock<apple2_machine::Apple2Bus> = std::sync::OnceLock::new();
         match &self.backend {
             Backend::Rom(g) => &g.machine.bus,
             Backend::Semantic(g) => &g.bus,
+            Backend::Domain(_) => NO_BUS.get_or_init(apple2_machine::Apple2Bus::default),
         }
     }
 }

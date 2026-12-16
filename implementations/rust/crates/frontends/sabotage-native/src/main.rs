@@ -22,11 +22,9 @@ use std::time::Instant;
 
 use apple2_native::{Display, WindowKey as Key};
 use sabotage::{Sabotage, KEYLOOP};
-use sabotage_domain::{
-    screen::{HIRES_PAGE_BASE, HIRES_PAGE_SIZE},
-    text::{TEXT_PAGE_BASE, TEXT_PAGE_SIZE},
-    Bcd16, RestartOutcome,
-};
+use sabotage_domain::front_end::{Boundary, Session, RAM_IMAGE_SIZE};
+use sabotage_domain::screen::{HIRES_PAGE_BASE, HIRES_PAGE_SIZE};
+use sabotage_domain::text::{TEXT_PAGE_BASE, TEXT_PAGE_SIZE};
 use sabotage_semantic::SemanticMachine;
 
 /// Pacing only: the board's game loop takes ~47.7k cycles (see the header), and a
@@ -34,11 +32,6 @@ use sabotage_semantic::SemanticMachine;
 /// pacing clock by this nominal amount. It is a pacing constant, not a measurement
 /// this engine makes.
 const DOMAIN_FRAME_CYCLES: u64 = 47_700;
-
-/// The flat 48K memory image the shared `apple2-machine` renderers read (their
-/// "full 48K image" contract): the domain engine fills only the HIRES page and
-/// the text page of it, and nothing else is ever drawn from it.
-const RAM_IMAGE_SIZE: usize = 0xC000;
 
 const CPU_HZ: f64 = 1_023_000.0;
 const MAX_FRAME_MS: f64 = 100.0;
@@ -94,30 +87,17 @@ enum Game {
     Domain(Box<DomainEngine>),
 }
 
-/// ★【P203a】The pure-domain front end: a `sabotage_domain::Game` under the window
-/// with no machine under it. The doors are the ones the domain built for exactly
-/// this caller — [`sabotage_domain::Game::opening_from_press_at_positions`] (P184a's
-/// "a front end only needs an enum branch"), `tick_positions`, and
-/// `restart_from_press_at_positions` — and none of them takes a count, a window, a
-/// port index, or a CPU. A dead life restarts on the **same session**, because the
-/// machine restarts the program instead of reloading it: whatever survives a death
-/// on the board (the RNG latch, the walk record, the high score, the sound latch)
-/// survives here by there being one session, not a replacement.
+/// ★【P203a】The pure-domain front end: a domain session under the window with no
+/// machine under it. ★【P204a】the door-picking state machine that used to live here
+/// (which door the next frame goes through, what a death does to the frame loop, which
+/// keystroke opens versus restarts) moved to [`sabotage_domain::front_end::Session`],
+/// because the web front end needs the **same** answers and 【P162a】's lesson is that two
+/// copies of a door-picking loop age apart silently. What stays here is what is genuinely
+/// this front end's own: the flat image the shared renderers read, a framebuffer, and the
+/// pacing clock's cycle figure.
 struct DomainEngine {
-    session: sabotage_domain::Game,
-    /// true = frame bodies run on ticks; false = title or the parked key loop.
-    playing: bool,
-    /// false until the first steer key opens a game: that first start is a boot
-    /// (attract → opening); every later start is a restart of the same session.
-    opened: bool,
-    high: u32,
-    positions: [f64; 2],
-    fire: bool,
-    /// A key pressed while parked; the next `run_frame` walks the door with it,
-    /// which is when the machine's key loop would have seen it.
-    pending_key: Option<u8>,
+    session: Session,
     /// Game frames the session has ridden — the pacing clock's only hand.
-    frames: u64,
     ram: Vec<u8>,
     fb: Vec<u8>,
 }
@@ -125,94 +105,55 @@ struct DomainEngine {
 impl DomainEngine {
     fn new() -> Self {
         Self {
-            session: sabotage_domain::Game::attract(Bcd16::from_value(0)),
-            playing: false,
-            opened: false,
-            high: 0,
-            positions: [0.0, 0.0],
-            fire: false,
-            pending_key: None,
-            frames: 0,
+            session: Session::new(),
             ram: vec![0u8; RAM_IMAGE_SIZE],
             fb: vec![0u8; apple2_machine::video::W * apple2_machine::video::H * 4],
         }
     }
 
     fn boot_to_title(&mut self, high: Option<u32>) -> u16 {
-        self.high = high.unwrap_or(0);
-        self.session = sabotage_domain::Game::attract(Bcd16::from_value(self.high as u16));
-        self.playing = false;
-        self.opened = false;
-        self.pending_key = None;
-        // There is no PC under this engine: KEYLOOP is the marker the caller
-        // waits on, and it means exactly "the key loop's door is what answers next".
-        KEYLOOP
+        mark(self.session.boot_to_title(high))
     }
 
     fn run_frame(&mut self) -> u16 {
-        if !self.playing {
-            let Some(code) = self.pending_key else {
-                return KEYLOOP;
-            };
-            self.pending_key = None;
-            if self.opened {
-                self.session.press_key(code);
-                if self
-                    .session
-                    .restart_from_press_at_positions(self.positions, self.fire)
-                    != RestartOutcome::Restarted
-                {
-                    return KEYLOOP;
-                }
-            } else {
-                self.session = sabotage_domain::Game::opening_from_press_at_positions(
-                    Bcd16::from_value(self.high as u16),
-                    code,
-                    self.positions,
-                    self.fire,
-                );
-                self.opened = true;
-            }
-            self.playing = true;
-            self.frames += 1;
-            return 0;
-        }
-        self.session.tick_positions(self.positions, self.fire);
-        self.frames += 1;
-        if self.session.snapshot().restart_pending {
-            self.playing = false;
-            return KEYLOOP;
-        }
-        0
+        mark(self.session.run_frame())
     }
 
     fn key_down(&mut self, ascii: u8) {
-        self.pending_key = Some(ascii);
+        self.session.key_down(ascii);
     }
 
     fn set_paddle(&mut self, i: usize, v: f64) {
-        if let Some(slot) = self.positions.get_mut(i) {
-            *slot = v;
-        }
+        self.session.set_paddle(i, v);
     }
 
     fn set_fire(&mut self, pressed: bool) {
-        self.fire = pressed;
+        self.session.set_fire(pressed);
     }
 
     fn render(&mut self) -> &[u8] {
-        if self.playing {
-            let base = usize::from(HIRES_PAGE_BASE);
-            self.ram[base..base + HIRES_PAGE_SIZE].copy_from_slice(self.session.page().page());
-            apple2_machine::video::render_hires(&self.ram, &mut self.fb);
-        } else {
-            if let Some(text) = self.session.text() {
+        if self.session.shows_text() {
+            if let Some(text) = self.session.text_page() {
                 let base = usize::from(TEXT_PAGE_BASE);
-                self.ram[base..base + TEXT_PAGE_SIZE].copy_from_slice(text.page());
+                self.ram[base..base + TEXT_PAGE_SIZE].copy_from_slice(text);
             }
             apple2_machine::video::render_text(&self.ram, &mut self.fb);
+        } else {
+            let base = usize::from(HIRES_PAGE_BASE);
+            self.ram[base..base + HIRES_PAGE_SIZE].copy_from_slice(self.session.hires_page());
+            apple2_machine::video::render_hires(&self.ram, &mut self.fb);
         }
         &self.fb
+    }
+}
+
+/// There is no PC under this engine. A host that already drives a machine backend asks one
+/// question of a frame boundary - did a frame body run, or is the key loop answering - so
+/// [`Boundary::Parked`] becomes `$4044`, the marker such a host waits on, and nothing more.
+fn mark(boundary: Boundary) -> u16 {
+    match boundary {
+        Boundary::Parked => KEYLOOP,
+        Boundary::Frame => 0,
     }
 }
 
@@ -279,14 +220,14 @@ impl Game {
         match self {
             Game::Rom(g) => g.high_score(),
             Game::Semantic(g) => g.high_score(),
-            Game::Domain(g) => g.session.snapshot().high_score.value() as u32,
+            Game::Domain(g) => g.session.high_score(),
         }
     }
     fn current_score(&self) -> u32 {
         match self {
             Game::Rom(g) => g.current_score(),
             Game::Semantic(g) => g.current_score(),
-            Game::Domain(g) => g.session.snapshot().score.value() as u32,
+            Game::Domain(g) => g.session.score(),
         }
     }
     fn set_capture_spkr(&mut self, enabled: bool) {
@@ -310,11 +251,13 @@ impl Game {
         match self {
             Game::Rom(g) => g.machine.cpu.pc,
             Game::Semantic(g) => g.cpu.pc,
+            // The same answer `mark` gives, read as a status instead of as a boundary:
+            // a running life is "in the frame loop", anything else is the key loop.
             Game::Domain(g) => {
-                if g.playing {
-                    0
-                } else {
+                if g.session.is_parked() {
                     KEYLOOP
+                } else {
+                    0
                 }
             }
         }
@@ -323,7 +266,7 @@ impl Game {
         match self {
             Game::Rom(g) => g.machine.bus.accesses,
             Game::Semantic(g) => g.bus.accesses,
-            Game::Domain(g) => g.frames * DOMAIN_FRAME_CYCLES,
+            Game::Domain(g) => g.session.frames() * DOMAIN_FRAME_CYCLES,
         }
     }
 }

@@ -345,6 +345,7 @@ dependencies = [
  "apple2-machine",
  "apple2-native",
  "sabotage",
+ "sabotage-domain",
  "sabotage-semantic",
 ]
 
@@ -364,6 +365,7 @@ version = "0.1.0"
 dependencies = [
  "apple2-machine",
  "sabotage",
+ "sabotage-domain",
  "sabotage-semantic",
  "wasm-bindgen",
 ]

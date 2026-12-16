@@ -25,6 +25,7 @@
 pub mod clock;
 pub mod entities;
 pub mod flier_art;
+pub mod front_end;
 pub mod game;
 pub mod input;
 pub mod player_policy;
