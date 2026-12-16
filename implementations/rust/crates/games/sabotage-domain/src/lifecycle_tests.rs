@@ -36,8 +36,10 @@
 //! life is *not* followed by a second offer). With [`ride`] now running on presses and
 //! [`Game::tick_from_hand`] alone — every death-frame pin of P87a-P112a unmoved, which is what
 //! makes that a transcription and not a new stimulus — no board-free path in this module names
-//! a `$C000` reading any more. The paddle half stays a reading on purpose
-//! ([`Game::tick_from_hand`] says why).
+//! a `$C000` reading any more — with one deliberate exception: ★【P180a】's
+//! [`the_restart_bodies_on_the_latch_not_on_the_callers_byte`] names two bytes on purpose, because
+//! what it proves is that the byte door still bites while the hand door does not.
+//! The paddle half stays a reading on purpose ([`Game::tick_from_hand`] says why).
 //!
 //! What this module does **not** prove: that any of it matches the Apple II.
 //! That is what the `sabotage-semantic` rides are for, and they pin the same
@@ -1148,5 +1150,98 @@ fn the_printout_is_authored_once_and_replaced_once_per_death() {
             .iter()
             .map(|death| (death.frame, death.score))
             .collect::<Vec<_>>()
+    );
+}
+
+/// ★【P180a】The restart frame's body runs on **this session's latch**, and the byte door is
+/// still a door — both halves matter, so this witness compares three openings of one and the
+/// same life.
+///
+/// The machine spends the accepted key's strobe twice before the restart frame's body reads
+/// `$C000` (`$404B` in the wait loop, `$4173` inside the body), so the board answers the rest of
+/// that frame with the **bare code** — a byte that asks for nothing. [`Game::restart_from_press`]
+/// lets a caller hand in a byte anyway; [`Game::restart_from_press_by_hand`] does not, it takes
+/// the byte from the latch. The difference is observable, because a strobed byte that reaches the
+/// body falls into its `_ => fire_requested` branch and asks for a shot.
+#[test]
+fn the_restart_bodies_on_the_latch_not_on_the_callers_byte() {
+    let shells = |game: &Game| {
+        game.snapshot()
+            .shells
+            .iter()
+            .filter(|s| s.active != 0)
+            .count()
+    };
+
+    // Door A — the hand: the press plus the paddle half, no byte named anywhere.
+    let mut hand = Game::attract(SAVED_HIGH);
+    hand.press_key(STEER_CODE);
+    assert_eq!(
+        hand.restart_from_press_by_hand([0, 0], 0, [false, false]),
+        RestartOutcome::Restarted,
+        "the hand door still has to open the life"
+    );
+
+    // Door B1 — the byte door fed the byte a witness reads if it looks at `$C000` **before**
+    // `$404B` spends the strobe: the accepted key with bit 7 still armed.
+    let mut strobed = Game::attract(SAVED_HIGH);
+    strobed.press_key(STEER_CODE);
+    assert_eq!(
+        strobed.restart_from_press(
+            [0, 0],
+            GunInput {
+                keyboard: STEER_KEY,
+                ..GunInput::default()
+            },
+        ),
+        RestartOutcome::Restarted,
+        "the byte door has to accept the same key, or the two sides are not comparable"
+    );
+
+    // Door B2 — the byte door fed a quiet zero, which is the shape every ride's opening used
+    // before its opening could move to the hand.
+    let mut quiet = Game::attract(SAVED_HIGH);
+    quiet.press_key(STEER_CODE);
+    assert_eq!(
+        quiet.restart_from_press([0, 0], GunInput::default()),
+        RestartOutcome::Restarted,
+        "a quiet byte door still opens the life"
+    );
+
+    // Half 1 — the hand and the quiet byte door open **one and the same** life. This is the
+    // machine-free reason the rides could move their openings to the hand without a single
+    // pinned number moving.
+    assert_eq!(
+        shells(&hand),
+        shells(&quiet),
+        "the hand door and a quiet byte door disagree about how many shells the restart frame has"
+    );
+    assert_eq!(
+        frame_fingerprint(&hand),
+        frame_fingerprint(&quiet),
+        "a hand's opening is no longer the state the byte door's opening produced"
+    );
+
+    // Half 2 — the byte door still bites: bit 7 is a **request**, not decoration, so handing the
+    // body the still-strobed byte buys the life a shot the latch never asked for. The hand door
+    // cannot be talked into that, which is the point of it existing.
+    assert_eq!(
+        shells(&hand),
+        0,
+        "the restart frame's body asked for a shot on a door that named no byte: the latch is no \
+         longer answering with the bare code"
+    );
+    assert!(
+        shells(&strobed) > shells(&hand),
+        "a strobed byte handed to the body no longer fires — either the fire branch moved, or the \
+         byte door has quietly stopped reading the caller's byte, and then the door should be gone \
+         rather than lying (strobed: {}/hand: {})",
+        shells(&strobed),
+        shells(&hand)
+    );
+    assert_ne!(
+        frame_fingerprint(&strobed),
+        frame_fingerprint(&hand),
+        "the two doors now open the same life, so this witness has stopped telling them apart"
     );
 }

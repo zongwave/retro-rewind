@@ -378,6 +378,34 @@ impl Game {
         game
     }
 
+    /// ★【P180a】[`Game::opening_from_press`] with the first frame's body reading the latch too,
+    /// so the opening names **no** `$C000` byte at all: the press, the two calibration counts,
+    /// and the frame's paddle half are the whole input. See
+    /// [`Game::restart_from_press_by_hand`] for what the body derives and why.
+    ///
+    /// # Panics
+    ///
+    /// Exactly as [`Game::opening_from_press`] does, when `steer_code` is not a code the loop
+    /// accepts.
+    pub fn opening_from_press_by_hand(
+        high_score: Bcd16,
+        steer_code: u8,
+        paddle_counts: [u8; 2],
+        paddle_count: u8,
+        paddle_buttons: [bool; 2],
+    ) -> Self {
+        let mut game = Self::attract(high_score);
+        game.press_key(steer_code);
+        assert_eq!(
+            game.restart_from_press_by_hand(paddle_counts, paddle_count, paddle_buttons),
+            RestartOutcome::Restarted,
+            "opening_from_press_by_hand() needs a code the key loop accepts; with one it declines
+             the machine keeps spinning at $4044, so the caller wants Game::attract plus
+             Game::press_key and Game::restart_from_press_by_hand"
+        );
+        game
+    }
+
     /// One machine frame: the domain resolves the flier windows and leg art
     /// from its own tables and art (records in, bytes out - see
     /// [`crate::flier_art`]), assembles the [`PageFrame`], and runs
@@ -594,6 +622,38 @@ impl Game {
                 paddle_counts,
             },
             input,
+        )
+    }
+
+    /// The restart a **hand** gives from beginning to end: the paddle half arrives as a count
+    /// and two button states, and the restart frame's **body** takes its keyboard half from this
+    /// session's own latch instead of from a byte the caller names — ★【P180a】.
+    ///
+    /// Why the body needs its own derivation: the accepted key's strobe is spent by the wait
+    /// loop (`$404B`) and again inside the body (`$4173`), so for the rest of that frame the
+    /// board's `$C000` answers with the **bare code**, and the latch is the thing that knows
+    /// that. Naming the byte by hand is what [`Game::restart_from_press`] still allows — the
+    /// difference is not cosmetic: a strobed byte reaching the body asks for a shot
+    /// (`_ => fire_requested`), while the bare code the latch hands back asks for nothing, which
+    /// is why [`Game::restart_from_press`] keeps its own witness pair
+    /// (`lifecycle_tests::the_restart_bodies_on_the_latch_not_on_the_callers_byte`).
+    ///
+    /// The paddle half stays a reading for the measured reason recorded on
+    /// [`Game::tick_from_hand`]: a count belongs to a `read_paddle` call, not to a frame.
+    pub fn restart_from_press_by_hand(
+        &mut self,
+        paddle_counts: [u8; 2],
+        paddle_count: u8,
+        paddle_buttons: [bool; 2],
+    ) -> RestartOutcome {
+        let body_keyboard = self.keyboard.code();
+        self.restart_from_press(
+            paddle_counts,
+            GunInput {
+                keyboard: body_keyboard,
+                paddle_count,
+                paddle_buttons,
+            },
         )
     }
 

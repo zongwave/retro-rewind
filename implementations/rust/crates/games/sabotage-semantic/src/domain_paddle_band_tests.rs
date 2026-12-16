@@ -3081,16 +3081,15 @@ fn a_whole_life_rides_on_derived_counts_alone() {
             None
         };
         let pc = ride_life_frame_fused(&mut m, port);
-        let input = sabotage_domain::GunInput {
-            paddle_count: pair.1,
-            ..quiet_input()
-        };
         let game = game.get_or_insert_with(|| {
-            Game::opening_from_press(
+            // ★【P180a】The opening names no `$C000` byte at all: the press, the two calibration
+            // counts, and the frame's paddle half. The restart frame's body reads the latch.
+            Game::opening_from_press_by_hand(
                 Bcd16::ZERO,
                 STEER_CODE,
                 [count_of(0.0), count_of(steer_zigzag_port(0))],
-                input,
+                pair.1,
+                [false, false],
             )
         });
         if let Some(asked) = asked {
@@ -3196,7 +3195,7 @@ fn a_whole_life_rides_on_derived_counts_alone() {
         // The parked pass on the hand's side: the accepted key's strobe is long spent, so the
         // loop reads a code without bit 7, re-enters itself, and writes nothing.
         assert_eq!(
-            game.restart_from_press([0, 0], quiet_input()),
+            game.restart_from_press_by_hand([0, 0], 0, [false, false]),
             sabotage_domain::RestartOutcome::StillWaiting,
             "park {park}: a pass with no press opened a life"
         );
@@ -3255,15 +3254,11 @@ fn a_whole_life_rides_on_derived_counts_alone() {
         "the derived restart-frame pair is no longer the read the frame body performed"
     );
     let game = game.as_mut().expect("game");
-    // No `keyboard:` argument any more: this pass reads the session's own latch — the one the
-    // hand armed above — at `$4044`'s moment, i.e. before `$404B` spends the strobe.
-    let outcome = game.restart_from_press(
-        [tail[0].1, tail[1].1],
-        sabotage_domain::GunInput {
-            paddle_count: body_pair.1,
-            ..quiet_input()
-        },
-    );
+    // No `keyboard:` argument any more — ★【P180a】not even as part of a `GunInput`: this pass
+    // reads the session's own latch at `$4044`'s moment (before `$404B` spends the strobe), and
+    // the restart frame's body reads the bare code the latch is left holding.
+    let outcome =
+        game.restart_from_press_by_hand([tail[0].1, tail[1].1], body_pair.1, [false, false]);
     assert_eq!(
         outcome,
         sabotage_domain::RestartOutcome::Restarted,
@@ -4372,7 +4367,8 @@ fn opening_from_press_seeded(
     high_score: Bcd16,
     steer_code: u8,
     paddle_counts: [u8; 2],
-    frame: sabotage_domain::GunInput,
+    paddle_count: u8,
+    paddle_buttons: [bool; 2],
 ) -> Game {
     let attract = Game::attract(high_score);
     assert_eq!(
@@ -4390,7 +4386,7 @@ fn opening_from_press_seeded(
     };
     game.press_key(steer_code);
     assert_eq!(
-        game.restart_from_press(paddle_counts, frame),
+        game.restart_from_press_by_hand(paddle_counts, paddle_count, paddle_buttons),
         RestartOutcome::Restarted,
         "a seeded opening still needs the key the loop accepts"
     );
@@ -4506,18 +4502,14 @@ fn ride_with_laws_seeded(
             None
         };
         let pc = ride_life_frame_fused(&mut m, command.port);
-        let input = sabotage_domain::GunInput {
-            paddle_count: count,
-            paddle_buttons: [pressed, pressed],
-            ..quiet_input()
-        };
         let game = game.get_or_insert_with(|| {
             opening_from_press_seeded(
                 rng_seed,
                 Bcd16::ZERO,
                 STEER_CODE,
                 [count_of(0.0), count_of(steer_zigzag_port(0))],
-                input,
+                count,
+                [pressed, pressed],
             )
         });
         if let Some(offered) = offered {
