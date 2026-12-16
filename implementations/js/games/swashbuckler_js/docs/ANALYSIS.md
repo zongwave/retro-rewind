@@ -154,10 +154,19 @@ T34  GDDGEGGGGGGEGGGD   ┘
 | `github.com` / `api.github.com` | 可通；`search/repositories?q=swashbuckler`（81 个命中）**无任何 Apple II 相关条目**；code search 需鉴权 |
 | Bing 检索（8 组查询词：`"swashbuckler" apple ii`、`site:apple2.org`、`"1683" "spanish main"`、`"smashing sledgehammer"` 等） | 出口被切成中文词典结果集，**零有效命中**（CN 边缘节点把技术查询降级为词典卡） |
 
+**2026-12-16 复核（同一环境，03:20 UTC 实测）：整体封锁未见变化，且 apple2.org 线索定性收口为死路。**
+
+| 目标（2026-12-16 再探） | 结果 |
+|---|---|
+| `archive.org` 直连 + `/advancedsearch.php?q=swashbuckler&output=json` | 均 `000`（80/443 TCP 超时，与 12-03 一致） |
+| `intelligentcomputerscienceclub.com` 首页 + `database/search.php?q=swash` | 均 `000` |
+| `html.duckduckgo.com` 直查 + `r.jina.ai` 代理 | 均 `000` |
+| `www.apple2.org` | `200` 可达，但**定性收口**：站内一切路径（`/software.html`、`/games.html`、`/downloads.html`、`/software/`）一律 302→首页；首页自述 "over 500 images of Apple ][ Hardware"，**纯硬件图站、无任何软件/游戏目录/搜索** ⇒ 下表待办 #3 的 apple2.org 线索确认死路，剔除 |
+
 给下一次（有外网的会话）的**精确待办**：
 1. IFCC：`https://www.intelligentcomputerscienceclub.com/database/search.php?q=swash`（他们逐盘标注"是否带保护/是否破解"）；
 2. archive.org 全文搜 `"Swashbuckler" apple`（限定 collections: `softwarelibrary_apple.apple2`、`apple2ripping`、`classic-apple-games`、`tosec_set_apple_2`）；
-3. `apple2.org` 论坛 / `apple2.net` / `8bitlogiches` 站内搜 `Swashbuckler`；
+3. `apple2.net` / `8bitlogiches` 站内搜 `Swashbuckler`（~~apple2.org 论坛~~——2026-12-16 已定性为纯硬件图站、无软件目录，从待办剔除）；
 4. 关键词组：`Swashbuckler 1683 Spanish Main apple`、`"SAMARIS" apple ii game`（这词很罕见，是最有判别力的指纹）、`"SMASHING SLEDGEHAMMER" apple`（破解团体名，可能在 4am/copy protection 文档里有记录）；
 5. 若找到原始 `.nib/.dsk`，即可脱离本报告 §4(a) 的"重建"路线。
 

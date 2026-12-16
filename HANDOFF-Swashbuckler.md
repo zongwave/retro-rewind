@@ -1168,3 +1168,9 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **/tmp**：本会话所有复核脚本只读无写盘、零自建 scratch（仅 /tmp/a2_root.html、/tmp/a2sub.html、/tmp/a2_soft.html 三个只读探针页面，不入库、不触碰他人运行物 /tmp/swash/、/tmp/sabwt.*、/tmp/golden_*、apple2-golden 共享进程等）。
 - **写域**：仅 ./HANDOFF-Swashbuckler.md（本段 §22）；引擎/测试/证据/README/analysis 零改动。
 - **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md），消息带 `Swashbuckler` 前缀，push origin HEAD:main（若被拒=远端 tip 换人，重跑即可）。
+
+## 23. §3 外源记录勘定：ANALYSIS.md 补 2026-12-16 再探证据块 + 待办 #3 剔除 apple2.org（纯硬件图站死路）（2026-12-16 本会话）✅
+- **接入**：目标回合续 §22（复核入库）之后；核心目标 "Swashbuckler JS" 的剩余目标对齐项=§3 外部溯源（本次环境实测仍封锁，见 §22/§23）。本 P 为**纯文档勘定**：把 2026-12-16 的再探实测落进 ANALYSIS.md §3 权威记录，供未来有外网会话直接采用，避免空耗。
+- **改动（docs/ANALYSIS.md §3）**：①新增「2026-12-16 复核」证据块（04:40 UTC：archive.org 直连+advancedsearch→000；IFCC 首页+search.php?q=swash→000；DDG 直查+r.jina.ai 代理→000；apple2.org→200 但站内一切路径 302→首页、"over 500 images of Apple ][ Hardware"纯硬件图站无软件目录）；②待办 #3 由「apple2.org 论坛/apple2.net/8bitlogiches」勘定为「apple2.net/8bitlogiches（apple2.org 已定性死路剔除）」——12-03 旧表保留不作废，以再探块叠层记录。其余待办 #1/#2/#4/#5 原样。
+- **写域/回归**：仅 docs/ANALYSIS.md（§3）+ 本 HANDOFF 段；**引擎/测试/证据零改动**（回归门维持 §22 全绿口径，hash a779d9c3 不变）。
+- **提交**：sab_commit.sh —— 清单（docs/ANALYSIS.md + HANDOFF-Swashbuckler.md），消息带 `Swashbuckler` 前缀，push origin HEAD:main。
