@@ -406,16 +406,28 @@ fn the_live_audit_is_silent() {
     );
 }
 
-/// The audited-extension set is a decision, not an accident: this crate's
-/// readers only open `.jsonl`, so the neighbouring `.json` input tapes and
+/// The audited-extension set is a decision, not an accident: *directory
+/// discovery* stays `.jsonl`-only, so the neighbouring `.json` input tapes and
 /// `.bin` images are deliberately outside the audit.
+///
+/// P5c61 widened one seam and not the other, on purpose. Two of this crate's
+/// readers open a single named file that is not a band stream — the witness pin
+/// behind the high-slot zeros (`.json`) and the instrument that produced it
+/// (`.js`) — and both are pinned as allow-listed files. Widening
+/// [`AUDITED_EXTENSIONS`] instead would have swept every input tape in `tapes/`
+/// into the manifest, which is a producer-boundary change no audit should make
+/// as a side effect of reading one file. What keeps the seam from sliding: the
+/// only non-`.jsonl` paths allowed in the scanned world are allow-list entries,
+/// and `every_allow_listed_file_is_actually_read` refuses an entry no reader
+/// resolves to.
 #[test]
 fn the_audit_scope_is_what_the_readers_open() {
     assert_eq!(AUDITED_EXTENSIONS, ["jsonl"]);
     for path in live().world.files.keys() {
         assert!(
-            path.ends_with(".jsonl"),
-            "the scan picked up a non-jsonl file: {path}"
+            path.ends_with(".jsonl") || is_extra_audited(path),
+            "the scan picked up {path}: neither a .jsonl in an audited directory \
+             nor an allow-listed file named by a reader"
         );
     }
     let non_audited_sibling = Path::new(&tapes_dir()).join("tape_play1.json");
@@ -967,6 +979,7 @@ const SOURCE_SNAPSHOT: &[(&str, &str)] = &[
     ("golden_audit", include_str!("../src/golden_audit.rs")),
     ("hitgate", include_str!("../src/hitgate.rs")),
     ("hitgate_grid", include_str!("../src/hitgate_grid.rs")),
+    ("hookzero", include_str!("../src/hookzero.rs")),
     ("kernel_callers", include_str!("../src/kernel_callers.rs")),
     ("kernel_grid", include_str!("../src/kernel_grid.rs")),
     ("mlayer", include_str!("../src/mlayer.rs")),

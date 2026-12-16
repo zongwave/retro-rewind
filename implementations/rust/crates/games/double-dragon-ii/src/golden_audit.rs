@@ -489,6 +489,16 @@ pub const CHANNELS: &[Channel] = &[
         file: "p89_theta_bind_tape_2p.jsonl",
         reader: "tests/theta_load.rs",
     },
+    Channel {
+        helper: "hookzero::default_pin_path",
+        file: "p81_pin_witness.json",
+        reader: "tests/hitgate_grid.rs",
+    },
+    Channel {
+        helper: "hookzero::default_tool_path",
+        file: "p81_hislot_intervene.js",
+        reader: "tests/hitgate_grid.rs",
+    },
 ];
 
 /// Prefix every path-helper override is named with.
@@ -561,6 +571,8 @@ pub const OVERRIDE_ENV_VARS: &[&str] = &[
     "DD2_RP_CHANNEL_ADVL4",
     "DD2_RP_CHANNEL_FUZZ_LONG",
     "DD2_RP_CHANNEL_PLAY1",
+    "DD2_PIN_WITNESS",
+    "DD2_P81_TOOL",
 ];
 
 /// Extensions this crate's readers open. Everything else in an audited
@@ -574,7 +586,7 @@ pub const AUDITED_EXTENSIONS: &[&str] = &["jsonl"];
 pub fn resolve(helper: &str) -> Option<PathBuf> {
     use crate::{
         advtail_grid, angletable, bf_branch, dispatch_channel, e0_channel, gate_grid, hitgate_grid,
-        kernel_callers, kernel_grid, nest_grid, postgate_grid, predicate_grid, prgimage,
+        hookzero, kernel_callers, kernel_grid, nest_grid, postgate_grid, predicate_grid, prgimage,
         record_grid, rowhandler_grid, rowinterp_grid, state_pred_grid, trace,
     };
     Some(match helper {
@@ -623,6 +635,8 @@ pub fn resolve(helper: &str) -> Option<PathBuf> {
             angletable::default_theta_bind_play_l12_path()
         }
         "angletable::default_theta_bind_2p_path" => angletable::default_theta_bind_2p_path(),
+        "hookzero::default_pin_path" => hookzero::default_pin_path(),
+        "hookzero::default_tool_path" => hookzero::default_tool_path(),
         "e0_channel::default_e0_channel_play1_path" => e0_channel::default_e0_channel_play1_path(),
         "e0_channel::default_e0_channel_advl4_path" => e0_channel::default_e0_channel_advl4_path(),
         "e0_channel::default_e0_channel_fuzz_long_path" => {
@@ -740,6 +754,12 @@ pub const EXTRA_AUDITED_FILES: &[&str] = &[
     "implementations/js/games/doubledragon_js/workshop/evidence/p111_e0_channel_tape_play1.jsonl",
     "implementations/js/games/doubledragon_js/workshop/evidence/p111_e0_channel_tape_advL4.jsonl",
     "implementations/js/games/doubledragon_js/workshop/evidence/p111_e0_channel_tape_fuzz_long.jsonl",
+    // P5c61: the witness pin behind the high-slot zeros, and the instrument that
+    // produced it. Both are single files rather than a band stream, and both are
+    // named here because auditing a zero depends on them; the directory rule still
+    // does not reach this folder, and neither file is a golden anyone re-records.
+    "implementations/js/games/doubledragon_js/workshop/evidence/p81_pin_witness.json",
+    "implementations/js/games/doubledragon_js/workshop/tools/p81_hislot_intervene.js",
 ];
 
 /// Whether a repository-relative path is allow-listed outside the audited
@@ -10635,6 +10655,16 @@ pub const ROM_VIEWPORT_ROWS: &[LifecycleRow] = &[
 /// whose baseline *is* on disk but whose forced arm is not. [`highslot_probe_golden_name`]
 /// is the retirement watch: the day a forced-arm golden lands, these rows move to a
 /// register whose bytes get replayed.
+///
+/// P5c61 added a witness, and it is not that golden. The rows stay citations; what
+/// changed is that the three zeros no longer rest on this document alone.
+/// [`crate::hookzero`] reads the forensic line's own per-station pin — now a
+/// pinned file of this crate — and refuses the register on a band that shows no
+/// positive count at any station inside the arm. That check exists because P5b121
+/// ③ measured the alternative: in compiled mode a probe placed on an instruction
+/// mid-block is never called and reports a permanent zero, and 9 of that batch's
+/// own 25 hooks were dead in exactly that way. A zero and a blind probe print the
+/// same number, so which one a row carries is now measured, not assumed.
 #[derive(Clone, Copy, Debug)]
 pub struct HighSlotProbe {
     /// Band number as the forensic line numbers them: 0 `tape_play1` from f3227,

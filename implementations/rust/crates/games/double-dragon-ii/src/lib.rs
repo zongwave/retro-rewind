@@ -281,6 +281,7 @@ pub mod gate_grid;
 pub mod golden_audit;
 pub mod hitgate;
 pub mod hitgate_grid;
+pub mod hookzero;
 pub mod kernel_callers;
 pub mod kernel_grid;
 pub mod mlayer;

@@ -62,6 +62,7 @@ const SOURCE_SNAPSHOT: &[(&str, &str)] = &[
     ("golden_audit", include_str!("../src/golden_audit.rs")),
     ("hitgate", include_str!("../src/hitgate.rs")),
     ("hitgate_grid", include_str!("../src/hitgate_grid.rs")),
+    ("hookzero", include_str!("../src/hookzero.rs")),
     ("kernel_callers", include_str!("../src/kernel_callers.rs")),
     ("kernel_grid", include_str!("../src/kernel_grid.rs")),
     ("mlayer", include_str!("../src/mlayer.rs")),

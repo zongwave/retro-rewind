@@ -424,10 +424,13 @@ fn rust_replays_every_distinct_live_call() {
 // ===========================================================================
 // P5c33 — P5b81's high-slot arm readings, as a citation register
 //
-// Nothing below replays a byte: `tapes/` carries no forced-arm golden, so these
-// tests check a register of citations against its own shape. See
+// Nothing in this block replays a byte: `tapes/` carries no forced-arm golden, so
+// these tests check a register of citations against its own shape. See
 // [`double_dragon_ii::golden_audit::HighSlotProbe`] for what the three readings
-// are and what they are not allowed to become.
+// are and what they are not allowed to become. P5c61 added the block at the end
+// of this file, which does read bytes — the witness pin and the instrument — and
+// the distinction between the two blocks is deliberate: a citation register is
+// checked for shape here, and the pin block asks whether its zeros can be trusted.
 // ===========================================================================
 
 use double_dragon_ii::golden_audit::{
@@ -693,5 +696,390 @@ fn the_retirement_watch_hits_forced_arms_and_misses_the_shipped_goldens() {
     assert!(
         names.is_empty(),
         "a forced-arm golden has landed ({names:?}): these rows stop being citations"
+    );
+}
+
+// ===========================================================================
+// P5c61 — may these zeros be quoted? (hook-blindness audit)
+//
+// P5b121 ③ named the failure: in compiled mode the CPU dispatches a probe only at
+// a block entry, so a probe placed mid-block reports a permanent zero, and 9 of
+// that batch's own 25 hooks were dead in exactly that way. A register full of
+// zeros is therefore only as good as the evidence that its counters were alive.
+//
+// This block reads two pinned files to answer that: the witness pin
+// (`evidence/p81_pin_witness.json`, per-station histograms recomputed from the
+// run's own event stream) and the instrument
+// (`tools/p81_hislot_intervene.js`, for the one premise that lives in code). It
+// adds no reading of the arm: every finding below is about whether the existing
+// rows may be said at all.
+// ===========================================================================
+
+use double_dragon_ii::hookzero::{
+    self, arm_witness, audit_highslot_zeros, default_pin_path, default_tool_path, read_pin,
+    ArmWitness, PinBand, ZeroFinding, ARM_LO, BIT0_STATION, BIT1_STATION, EARLY_EXIT, FIRST_GATE,
+    JUMPS_OVER_BIT0, MATCH_LEG_STATION,
+};
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+/// The pin, read once: four bands, each with its station histograms.
+fn pin_bands() -> &'static BTreeMap<usize, PinBand> {
+    static PIN: OnceLock<BTreeMap<usize, PinBand>> = OnceLock::new();
+    PIN.get_or_init(|| {
+        read_pin(default_pin_path()).unwrap_or_else(|e| panic!("the pinned witness file: {e}"))
+    })
+}
+
+/// One band of the pin with one field replaced, so a check can be shown to bite
+/// without touching the landed file.
+fn band_with(mut band: PinBand, f: impl FnOnce(&mut PinBand)) -> PinBand {
+    f(&mut band);
+    band
+}
+
+/// The shipped pin with one band swapped for a modified copy of itself.
+fn pins_with(target: usize, band: PinBand) -> BTreeMap<usize, PinBand> {
+    let mut out = pin_bands().clone();
+    out.insert(target, band);
+    out
+}
+
+/// Run the shipped register against a pin variant, with the real instrument's
+/// dispatch premise (these legs are about the data, not about the guard).
+fn audit_against(pins: BTreeMap<usize, PinBand>) -> Vec<ZeroFinding> {
+    audit_highslot_zeros(HIGHSLOT_PROBES, &pins, true)
+}
+
+/// The landed pin, read here rather than quoted, says what the register says on
+/// every band and for every one of the six numbers a row carries. This is the leg
+/// that turned P5c33's paper citations into a comparison against bytes: forced
+/// passages, the two exit figures, both station-hit counts, the field histogram
+/// and the naturally-high count.
+#[test]
+fn the_landed_pin_confirms_every_number_the_register_carries() {
+    let pins = pin_bands();
+    assert_eq!(
+        audit_highslot_zeros(HIGHSLOT_PROBES, pins, dispatch_guard()),
+        Vec::new(),
+        "the register and the witness agree band by band"
+    );
+    let bands: Vec<usize> = pins.keys().copied().collect();
+    assert_eq!(
+        bands,
+        vec![0, 1, 2, 3],
+        "the pin covers the four forced bands"
+    );
+    let forced: u64 = pins.values().map(|b| b.forced).sum();
+    assert_eq!(forced, 10_085, "the pin's own total, not a row's");
+    for row in HIGHSLOT_PROBES {
+        let band = &pins[&row.band];
+        // The three negatives, read out of the pin rather than out of the rows.
+        assert_eq!((band.bit0, band.match_leg, band.natural_hi), (0, 0, 0));
+    }
+    assert_eq!(
+        pin_bands().values().map(|b| b.saw_leg).sum::<u64>(),
+        0,
+        "no bracket even reached {}",
+        MATCH_LEG_STATION
+    );
+}
+
+/// The live-counter control: on each band at least one station **inside the arm**
+/// reported a positive count, so the zeros elsewhere in the same arm are counts
+/// from a running instrument. The shared SEC stub is deliberately excluded — it
+/// sits below the routine and other code uses it — which is why the leg also
+/// shows that an arm with only exit counts would have failed.
+#[test]
+fn every_band_shows_the_probe_running_inside_the_arm() {
+    for row in HIGHSLOT_PROBES {
+        let band = &pin_bands()[&row.band];
+        let witness = arm_witness(band);
+        assert!(
+            !witness.live.is_empty(),
+            "band {} reported no positive count inside the arm: its zeros would be \\
+             indistinguishable from a probe that was never placed",
+            row.band
+        );
+        assert!(
+            !witness.live.contains(&EARLY_EXIT),
+            "the shared exit stub is not arm-internal evidence"
+        );
+        for addr in &witness.live {
+            assert!(
+                *addr >= ARM_LO,
+                "band {} counted ${addr:04x}, below the arm",
+                row.band
+            );
+        }
+    }
+    // Band 2 is the strongest witness: its arm ran far enough to count the `bit 1`
+    // station, fourteen bytes from the `bit 0` station that reads zero.
+    let two = arm_witness(&pin_bands()[&2]);
+    assert!(
+        two.live.contains(&BIT1_STATION),
+        "band 2 lost its positive in-arm count"
+    );
+    for band in [0usize, 1, 3] {
+        assert!(
+            arm_witness(&pin_bands()[&band]).live.contains(&FIRST_GATE),
+            "band {band} lost its positive in-arm count"
+        );
+    }
+    // And the control really is a control: strip the branch and set counts, keep
+    // only the exit stub, and the witness goes silent.
+    let starved = band_with(pin_bands()[&0].clone(), |b| {
+        b.legs.clear();
+        b.sets.clear();
+    });
+    let ArmWitness { live, counts, .. } = arm_witness(&starved);
+    assert!(
+        live.is_empty() && counts == 0,
+        "exit counts alone were accepted as an in-arm control"
+    );
+    // The audit says it too, through the register rather than only through the
+    // helper: a band with no live in-arm station is refused as a source of zeros.
+    // Starving the branch counts takes the first gate's evidence with them, which
+    // is the same measurement doing both jobs, and the audit says both.
+    assert_eq!(
+        audit_against(pins_with(0, starved.clone())),
+        vec![
+            ZeroFinding::NoArmHookRan { band: 0 },
+            ZeroFinding::MatchLegNotEntailed {
+                band: 0,
+                taken: 0,
+                not_taken: 0,
+                forced: 1_136,
+            },
+        ]
+    );
+    // Removing only the set counts leaves the branch evidence intact, so this is
+    // the one finding that fires -- the control is not a proxy for the other legs.
+    let sets_only = band_with(pin_bands()[&0].clone(), |b| b.sets.clear());
+    assert_eq!(audit_against(pins_with(0, sets_only)), Vec::new());
+}
+
+/// A zero the pin does not confirm is a wrong row, not a stricter reading.
+#[test]
+fn a_zero_the_pin_does_not_confirm_is_reported() {
+    // Same pin, honest row: nothing. So the finding below is the row's doing.
+    assert!(
+        audit_highslot_zeros(&probes_with(0, HIGHSLOT_PROBES[0]), pin_bands(), true).is_empty()
+    );
+    let row = probe_with(HIGHSLOT_PROBES[0], |r| r.bit0_station_hits = 1);
+    let got = audit_highslot_zeros(&probes_with(0, row), pin_bands(), true);
+    assert_eq!(
+        got,
+        vec![ZeroFinding::PinMismatch {
+            band: 0,
+            field: "bit0_station_hits",
+            cited: 1,
+            pin: 0,
+        }]
+    );
+}
+
+/// The `bit 0` station's zero is not merely unobserved: on the one band that got
+/// as far as the set-bit arm, the branch at [`JUMPS_OVER_BIT0`] was taken for every
+/// one of those passages, so the station was skipped rather than missed. Flip one
+/// passage to the fall-through side and this leg alone reddens — the row would then
+/// need a hit at [`BIT0_STATION`].
+#[test]
+fn the_bit0_zero_is_entailed_by_a_positive_count_and_not_only_absent() {
+    let two = &pin_bands()[&2];
+    assert_eq!(
+        two.sets.get(&BIT0_STATION).copied().unwrap_or(0),
+        0,
+        "the station the register reports as zero"
+    );
+    let (taken, not_taken) = two.legs[&JUMPS_OVER_BIT0];
+    assert_eq!(
+        (taken, not_taken, two.goes_deeper()),
+        (272, 0, 272),
+        "band 2's arm passages are all accounted for by the jump-over branch"
+    );
+    for (taken, not_taken) in [(271, 1), (272, 1)] {
+        let mutated = band_with(two.clone(), |b| {
+            b.legs.insert(JUMPS_OVER_BIT0, (taken, not_taken));
+        });
+        assert_eq!(
+            audit_against(pins_with(2, mutated)),
+            vec![ZeroFinding::Bit0NotEntailed {
+                band: 2,
+                taken,
+                not_taken,
+                deeper: 272,
+            }],
+            "the fall-through side is checked on its own, not only the taken count"
+        );
+    }
+    // The three bands that never reached the arm are covered by the same rule: the
+    // branch never ran, and nothing went deeper.
+    for band in [0usize, 1, 3] {
+        let b = &pin_bands()[&band];
+        assert_eq!(
+            b.legs.get(&JUMPS_OVER_BIT0).copied().unwrap_or((0, 0)),
+            (0, 0),
+            "band {band} never reached the jump-over branch"
+        );
+        assert_eq!(b.goes_deeper(), 0, "band {band} never went deeper");
+    }
+}
+
+/// The field histogram is compared as a set of values, not as a sum: the register
+/// lists `$1a` of 2 and 3 only, and that is what the pin shows, so a third value
+/// appearing in the recording has to be reported even though the two listed values
+/// still match. This is the same reading as P5c33's "the field never itself
+/// selected the arm", expressed against the pin instead of against the row.
+#[test]
+fn a_field_value_the_register_does_not_list_is_reported() {
+    let widened = band_with(pin_bands()[&0].clone(), |b| {
+        b.field.insert(4, 1);
+    });
+    assert_eq!(
+        audit_against(pins_with(0, widened)),
+        vec![ZeroFinding::PinMismatch {
+            band: 0,
+            field: "field_histogram width",
+            cited: 2,
+            pin: 3,
+        }]
+    );
+}
+
+/// The `all_via_first_leg` claim is checked where it is made and not elsewhere:
+/// bands 0 and 3 publish one gate taking every passage, bands 1 and 2 publish a
+/// split and are not asked to agree with a claim they never made.
+#[test]
+fn the_first_gate_claim_is_checked_only_where_a_row_makes_it() {
+    for band in [0usize, 3] {
+        let b = &pin_bands()[&band];
+        assert_eq!(
+            b.legs[&FIRST_GATE],
+            (b.forced, 0),
+            "band {band} left the arm through its first gate"
+        );
+    }
+    let mutated = band_with(pin_bands()[&0].clone(), |b| {
+        b.legs.insert(FIRST_GATE, (1_135, 1));
+    });
+    assert_eq!(
+        audit_against(pins_with(0, mutated)),
+        vec![ZeroFinding::MatchLegNotEntailed {
+            band: 0,
+            taken: 1_135,
+            not_taken: 1,
+            forced: 1_136,
+        }]
+    );
+    // The same edit on a band that makes no such claim changes nothing here: it is
+    // still positive, still inside the arm, and that band's passages are attributed
+    // elsewhere. (Its own row-level accounting is a different register's business.)
+    let relaxed = band_with(pin_bands()[&1].clone(), |b| {
+        b.legs.insert(FIRST_GATE, (642, 893));
+    });
+    assert_eq!(audit_against(pins_with(1, relaxed)), Vec::new());
+}
+
+/// "Every forced passage has a measured end" is what stops the arm's zeros being
+/// read as "the run lost track of some passages". The three numbers are pinned
+/// equal by design, so a pin that stops adding up moves both this finding and the
+/// row-vs-pin comparison together: that coupling is the point, not a smell.
+#[test]
+fn exit_accounting_is_forced_to_close() {
+    let one = &pin_bands()[&1];
+    let observed: u64 = one.exits.values().sum();
+    assert_eq!(
+        observed, one.forced,
+        "band 1's passages all have a measured exit"
+    );
+    let inflated = band_with(one.clone(), |b| b.forced += 1);
+    assert_eq!(
+        audit_against(pins_with(1, inflated)),
+        vec![
+            ZeroFinding::PinMismatch {
+                band: 1,
+                field: "forced",
+                cited: 1_535,
+                pin: 1_536,
+            },
+            ZeroFinding::ExitAccountingGone {
+                band: 1,
+                observed: 1_535,
+                forced: 1_536,
+            },
+        ]
+    );
+}
+
+/// The register says the match leg was never even *reached*, which P5b81 counted
+/// separately from "taken". The pin has to keep saying so.
+#[test]
+fn a_witness_that_saw_the_match_leg_refutes_the_row() {
+    let mutated = band_with(pin_bands()[&0].clone(), |b| b.saw_leg = 1);
+    assert_eq!(
+        audit_against(pins_with(0, mutated)),
+        vec![ZeroFinding::MatchLegWasSeen { band: 0, saw: 1 }]
+    );
+}
+
+/// The one premise that lives in code, re-read from the pinned instrument instead
+/// of inherited: the tool will not start with a station it cannot hook. Strip the
+/// refusal and the audit says so out loud rather than going on quoting zeros.
+fn dispatch_guard() -> bool {
+    let path = default_tool_path();
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path:?}: {e}"));
+    assert!(
+        hookzero::dispatch_guard_present(&text),
+        "the pinned instrument no longer contains both halves of the refusal: {:?} / {:?}",
+        hookzero::GUARD_REFUSES_UNCOMPILABLE_STATION,
+        hookzero::GUARD_THROWS_AT_STARTUP
+    );
+    true
+}
+
+#[test]
+fn the_dispatch_premise_is_read_from_the_instrument_and_can_be_lost() {
+    assert!(dispatch_guard());
+    let path = default_tool_path();
+    let text = std::fs::read_to_string(&path).expect("pinned instrument");
+    let stripped = text.replace(hookzero::GUARD_THROWS_AT_STARTUP, "// removed");
+    assert!(!hookzero::dispatch_guard_present(&stripped));
+    assert_eq!(
+        audit_highslot_zeros(HIGHSLOT_PROBES, pin_bands(), false),
+        vec![ZeroFinding::DispatchGuardAbsent],
+        "losing the guard is reported on its own, over the unchanged data"
+    );
+}
+
+/// A pin key the reader does not understand is an error, not a station dropped
+/// from a total: silently skipping it would shrink a histogram and leave the sums
+/// looking right.
+#[test]
+fn pin_keys_that_do_not_decode_are_refused() {
+    let real = std::fs::read_to_string(default_pin_path()).expect("pinned witness");
+    let dir = std::env::temp_dir().join(format!("dd2-hookzero-pin-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("scratch directory");
+    let cases = [
+        ("legkey", "kB1550", "B1550"),
+        ("setkey", "sph$0b1b9", "ph$0b1b9"),
+        ("exitkey", "kE149/1", "kE149"),
+        ("fieldkey", "a2", "2"),
+        ("stationid", "kB1550", "kZ1550"),
+    ];
+    for (tag, from, to) in cases {
+        assert!(real.contains(from), "the pin no longer carries {from}");
+        let path = dir.join(format!("{tag}.json"));
+        std::fs::write(&path, real.replace(from, to)).expect("scratch pin");
+        let got = read_pin(&path);
+        assert!(
+            got.is_err(),
+            "{tag}: a reader that accepts {to} drops a station's count silently"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        read_pin(default_pin_path()).is_ok(),
+        "the landed pin parses"
     );
 }
