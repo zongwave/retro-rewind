@@ -1190,3 +1190,254 @@ impl Game {
         self.tick(wanted.paddle_count, wanted.paddle_buttons)
     }
 }
+
+// ————————————————————————————————————————————————————————————————
+// 【P189a】the shipped **volley** — the cadence every long ride in the ledger was measured
+// with — given a home in the domain.
+//
+// Until now the law that actually played the game lived in `sabotage-semantic`'s harness
+// (`domain_survival_bot_tests::decide`): cooldown arithmetic, the hands-off rule for the
+// explode countdown, and the blind triangle sweep. That left a front end holding two aiming
+// laws it could call ([`aim_at_nearest_threat`], [`lead_nearest_threat`], [`shoot_bombs_first`])
+// and no shape of *play* — the one shape with a measured survival record was unreachable from
+// outside the test crate. What moves here is the law and its constants; the frame counter it
+// sweeps against stays with the caller, because it is the caller's clock (the latch's issued
+// frames), not world state — see 【P121a】's note on why the sweep phase is bot state.
+// ————————————————————————————————————————————————————————————————
+
+/// `$4044` reads the space key (`$20`) as the trigger, and `fire_shell_step` charges one point
+/// for every strobe of it — so the key is named by what it buys. The board answers a strobe
+/// with [`crate::KEY_STROBE_BIT`] set; a policy names the **code** and the session's own
+/// [`crate::KeyLatch`] raises the bit (【P175a】).
+pub const FIRE_KEY: u8 = 0x20;
+/// `0x44` ADDs to the gun angle. In the shell tables a **larger** angle shoots to the **left**
+/// (angle `28` is vertical, `52` is `dx = −252`), so this key walks the muzzle leftward.
+pub const ANGLE_RAISE_KEY: u8 = 0x44;
+/// `0x46` SUBtracts from the gun angle — the rightward half of [`ANGLE_RAISE_KEY`]'s pair.
+pub const ANGLE_LOWER_KEY: u8 = 0x46;
+
+/// Frames between two trigger strobes, counted from the strobe. With the decrement-then-test
+/// in [`next_volley_key`] this strobes **every other frame**; the variant sweep measured
+/// sparser and denser rates both dying earlier (`the_policy_variant_sweep` holds the table).
+pub const VOLLEY_COOLDOWN_FRAMES: u32 = 2;
+
+/// Quarter period of the blind triangle sweep, in frames the policy has issued. The ledger
+/// measured `p = 16/20/24/28/32/40` at 2,775/**5,128**/4,509/4,021/3,151/3,348 frames — every
+/// one of them outlived every aiming variant and the triggerless control.
+pub const SWEEP_QUARTER_FRAMES: u32 = 20;
+
+/// What the volley laws are allowed to read at a boundary. Deliberately one bit: the shipped
+/// cadence asks nothing else of the world, which is why it can play without a board.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct VolleySight {
+    /// `$42E8` — nonzero means the explode countdown owns this frame, and a hand that presses
+    /// now spends the strobe on a gun that cannot answer.
+    pub gun_owned_by_countdown: bool,
+}
+
+/// The volley's own memory between frames. Not world state: given the same memory and the same
+/// [`VolleySight`] the law answers the same way, which is what lets the same law drive a
+/// machine-free session and a ridden one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct VolleyMemory {
+    /// Frames to wait before the next strobe. [`next_volley_key`] burns one on **every** frame
+    /// it is asked, including a frame the countdown owns — that order is the measured rule.
+    pub frames_until_volley: u32,
+}
+
+impl VolleyMemory {
+    /// A memory with no volley owed: the first frame asked is a trigger frame.
+    #[must_use]
+    pub fn at_rest() -> Self {
+        Self::default()
+    }
+}
+
+impl DomainSnapshot {
+    /// The volley half of the same boundary a [`TriggerSight`] is read from.
+    #[must_use]
+    pub fn volley_sight(&self) -> VolleySight {
+        VolleySight {
+            gun_owned_by_countdown: self.exploding_gun_counter != 0,
+        }
+    }
+}
+
+/// One frame of the **shipped cadence**: burn a cooldown tick, keep both hands off a frame the
+/// explode countdown owns, otherwise pull the trigger when the cooldown is spent, and steer the
+/// triangle sweep in between.
+///
+/// `issued` is the caller's clock — how many frames this policy has been asked for. It is a
+/// parameter rather than a field so the sweep's phase stays where 【P121a】 measured it (with
+/// the latch that carries it), and the law itself stays a function of (memory, sight, clock).
+#[must_use]
+pub fn next_volley_key(memory: &mut VolleyMemory, sight: &VolleySight, issued: u32) -> Option<u8> {
+    memory.frames_until_volley = memory.frames_until_volley.saturating_sub(1);
+    if sight.gun_owned_by_countdown {
+        return None;
+    }
+    if memory.frames_until_volley == 0 {
+        memory.frames_until_volley = VOLLEY_COOLDOWN_FRAMES;
+        return Some(FIRE_KEY);
+    }
+    Some(match (issued / SWEEP_QUARTER_FRAMES) % 4 {
+        0 | 1 => ANGLE_LOWER_KEY,
+        _ => ANGLE_RAISE_KEY,
+    })
+}
+
+/// 【P121a】's second shape (tuning-ledger row 0): the cadence **alone** — no steering, and no
+/// hands-off rule for the explode countdown, so the barrel stays wherever the game left it and
+/// the volley fires into one column. Note the order difference from [`next_volley_key`]: this
+/// shape **tests before it decrements**, so a strobe re-arms the counter and then takes two idle
+/// frames to reach zero again — a volley every **third** frame against the shipped every second.
+/// Sparser fire, no fan, and no respect for the countdown: the ledger's worse player at 1,318
+/// frames against the shipped 5,128.
+#[must_use]
+pub fn next_cadence_only_key(memory: &mut VolleyMemory) -> Option<u8> {
+    if memory.frames_until_volley == 0 {
+        memory.frames_until_volley = VOLLEY_COOLDOWN_FRAMES;
+        return Some(FIRE_KEY);
+    }
+    memory.frames_until_volley = memory.frames_until_volley.saturating_sub(1);
+    None
+}
+
+#[cfg(test)]
+mod volley_tests {
+    use super::{
+        next_cadence_only_key, next_volley_key, VolleyMemory, VolleySight, ANGLE_LOWER_KEY,
+        ANGLE_RAISE_KEY, FIRE_KEY, SWEEP_QUARTER_FRAMES, VOLLEY_COOLDOWN_FRAMES,
+    };
+
+    const QUIET: VolleySight = VolleySight {
+        gun_owned_by_countdown: false,
+    };
+    const BUSY: VolleySight = VolleySight {
+        gun_owned_by_countdown: true,
+    };
+
+    /// The shipped cadence alternates: a strobe, one steer frame, a strobe again. This is the
+    /// shape the survival ledger measured as the survivor, stated as a law rather than as a
+    /// ride's frame log.
+    #[test]
+    fn the_volley_alternates_with_one_steer_frame() {
+        let mut memory = VolleyMemory::at_rest();
+        let frames: Vec<Option<u8>> = (0..6)
+            .map(|f| next_volley_key(&mut memory, &QUIET, f))
+            .collect();
+        assert_eq!(
+            frames,
+            vec![
+                Some(FIRE_KEY),
+                Some(ANGLE_LOWER_KEY),
+                Some(FIRE_KEY),
+                Some(ANGLE_LOWER_KEY),
+                Some(FIRE_KEY),
+                Some(ANGLE_LOWER_KEY),
+            ],
+            "a cadence that stopped alternating would buy a different volley rate than the one the rides measured"
+        );
+    }
+
+    /// A frame the explode countdown owns gets **no key** — and the cooldown still burns, so the
+    /// volley resumes on the first frame the gun can be aimed again instead of losing its place.
+    #[test]
+    fn a_countdown_frame_loses_the_hand_not_the_cadence() {
+        let mut memory = VolleyMemory::at_rest();
+        assert_eq!(next_volley_key(&mut memory, &QUIET, 0), Some(FIRE_KEY));
+        assert_eq!(
+            memory.frames_until_volley, VOLLEY_COOLDOWN_FRAMES,
+            "the strobe re-arms the cooldown on the frame it fires"
+        );
+        assert_eq!(
+            next_volley_key(&mut memory, &BUSY, 1),
+            None,
+            "a press spent on a destroyed gun buys nothing the gun can use"
+        );
+        assert_eq!(
+            memory.frames_until_volley,
+            VOLLEY_COOLDOWN_FRAMES - 1,
+            "the countdown frame still burns its cooldown tick (decrement-then-test)"
+        );
+        assert_eq!(
+            next_volley_key(&mut memory, &BUSY, 2),
+            None,
+            "a second countdown frame spends the last tick and still gets no key"
+        );
+        assert_eq!(
+            next_volley_key(&mut memory, &QUIET, 3),
+            Some(FIRE_KEY),
+            "the volley resumes on the first frame the gun is aimable again"
+        );
+    }
+
+    /// The frames the volley does not own are the blind triangle sweep: two quarters on one
+    /// flank, two on the other, so a full period returns the barrel to the flank it left from.
+    /// The harness witness `the_sweep_walks_a_triangle` measures the same shape on the ridden
+    /// clock; this one states it as the law's own behaviour.
+    #[test]
+    fn the_sweep_turns_after_two_quarters_and_closes() {
+        let mut memory = VolleyMemory::at_rest();
+        let keys: Vec<Option<u8>> = (0..SWEEP_QUARTER_FRAMES * 8)
+            .map(|frame| next_volley_key(&mut memory, &QUIET, frame))
+            .collect();
+        let steer: Vec<u8> = keys
+            .iter()
+            .copied()
+            .flatten()
+            .filter(|key| *key != FIRE_KEY)
+            .collect();
+        assert!(
+            steer
+                .iter()
+                .all(|key| *key == ANGLE_LOWER_KEY || *key == ANGLE_RAISE_KEY),
+            "a frame between volleys is spent steering, never idling"
+        );
+        let lowers = steer.iter().filter(|key| **key == ANGLE_LOWER_KEY).count();
+        let raises = steer.iter().filter(|key| **key == ANGLE_RAISE_KEY).count();
+        assert_eq!(
+            lowers, raises,
+            "the sweep spends equal time in each half of the fan"
+        );
+        let last_quarter_two = usize::try_from(SWEEP_QUARTER_FRAMES * 2 - 1).unwrap();
+        let first_quarter_three = usize::try_from(SWEEP_QUARTER_FRAMES * 2 + 1).unwrap();
+        assert_eq!(
+            keys[last_quarter_two],
+            Some(ANGLE_LOWER_KEY),
+            "still on the flank it started from at the end of the second quarter"
+        );
+        assert_eq!(
+            keys[first_quarter_three],
+            Some(ANGLE_RAISE_KEY),
+            "the sweep turns only after two quarters, not after one"
+        );
+        let one_period_later = usize::try_from(SWEEP_QUARTER_FRAMES * 4 + 1).unwrap();
+        assert_eq!(
+            keys[one_period_later],
+            Some(ANGLE_LOWER_KEY),
+            "the triangle is closed: a full period hands back the flank it left from"
+        );
+    }
+
+    /// The second shape never steers — every key it issues is the trigger — and because it
+    /// tests before it decrements, its volley is a frame sparser than the shipped one.
+    #[test]
+    fn the_cadence_only_shape_never_steers() {
+        let mut memory = VolleyMemory::at_rest();
+        let keys: Vec<Option<u8>> = (0..7).map(|_| next_cadence_only_key(&mut memory)).collect();
+        assert_eq!(
+            keys,
+            vec![
+                Some(FIRE_KEY),
+                None,
+                None,
+                Some(FIRE_KEY),
+                None,
+                None,
+                Some(FIRE_KEY),
+            ],
+            "no hand on the barrel, and one frame sparser than the shipped cadence"
+        );
+    }
+}

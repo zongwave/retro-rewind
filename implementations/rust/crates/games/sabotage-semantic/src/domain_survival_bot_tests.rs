@@ -65,8 +65,9 @@ use crate::domain_tick_frame_tests::diff_fields;
 use crate::domain_title_screen_tests::{off_screen_of, OffScreenAxis, TextAxis};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    restart_late_entry, text_line_addr, Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput,
-    RestartOutcome, OFF_SCREEN_BYTES, TEXT_COLS,
+    next_cadence_only_key, next_volley_key, restart_late_entry, text_line_addr, Bcd16,
+    DomainSnapshot, Game, GunInput, LateEntryInput, RestartOutcome, VolleyMemory, VolleySight,
+    OFF_SCREEN_BYTES, TEXT_COLS,
 };
 
 /// The gun's screen position: the walker boundary sits at ground columns 16/21
@@ -84,24 +85,24 @@ const UP_ANGLE: i32 = 28;
 /// the **left** (angle 28 vertical, 52 is `dx = -252`), so the raise key points
 /// the gun leftward and the lower key rightward. Named by what they do to the
 /// angle, not by the key cap.
-const KEY_RAISE: u8 = 0x44;
-const KEY_LOWER: u8 = 0x46;
+const KEY_RAISE: u8 = sabotage_domain::ANGLE_RAISE_KEY;
+const KEY_LOWER: u8 = sabotage_domain::ANGLE_LOWER_KEY;
 /// The trigger itself: `$4044` reads space (`$20`) as the fire key, and
 /// `fire_shell_step` charges one point for every strobe of it — so the key is
 /// named by what it buys, not by the key cap.
-pub(crate) const SHELL_KEY: u8 = 0x20;
+pub(crate) const SHELL_KEY: u8 = sabotage_domain::FIRE_KEY;
 /// Trigger cooldown in frames. With the decrement-then-test in [`decide`] this
 /// makes the volley strobe **every second frame** (fire, steer, fire, steer,
 /// …), which the variant sweep measured as the survivor: sparser and denser
 /// trigger rates both died earlier (`the_policy_variant_sweep`).
-const FIRE_COOLDOWN: u32 = 2;
+const FIRE_COOLDOWN: u32 = sabotage_domain::VOLLEY_COOLDOWN_FRAMES;
 /// Quarter-period of the triangle sweep, in frames. The ledger measured
 /// p = 16/20/24/28/32/40 at 2,775/**5,128**/4,509/4,021/3,151/3,348 frames (the
 /// p = 16 row was 4,774 and the leader 5,302 before P93a changed the flier-kill
 /// moment, which re-rolls the RNG stream the spawn schedule is drawn from) — 20
 /// is still the best of the six, and all six outlived every aiming variant and
 /// the triggerless control (`the_policy_variant_sweep` holds the table).
-const SWEEP_QUARTER: u32 = 20;
+const SWEEP_QUARTER: u32 = sabotage_domain::SWEEP_QUARTER_FRAMES;
 /// Pixels per HIRES byte column: `$4EDE` puts byte column `c` at pixel
 /// `7·(c−1)`. It is what bounds the reach of one angle — the vertical volley
 /// keeps `x / 7` constant, so a single angle covers one byte column and the fan
@@ -237,18 +238,15 @@ impl Latch {
 /// countdown branch decrements the cooldown before returning, so the volley
 /// resumes on the first frame the gun can be aimed again.
 pub(crate) fn decide(view: &BotView, history: &mut BotHistory, frame: u32) -> Option<u8> {
-    history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
-    if view.exploding_gun_counter != 0 {
-        return None;
-    }
-    if history.fire_cooldown == 0 {
-        history.fire_cooldown = FIRE_COOLDOWN;
-        return Some(SHELL_KEY);
-    }
-    Some(match (frame / SWEEP_QUARTER) % 4 {
-        0 | 1 => KEY_LOWER,
-        _ => KEY_RAISE,
-    })
+    let sight = VolleySight {
+        gun_owned_by_countdown: view.exploding_gun_counter != 0,
+    };
+    let mut memory = VolleyMemory {
+        frames_until_volley: history.fire_cooldown,
+    };
+    let key = next_volley_key(&mut memory, &sight, frame);
+    history.fire_cooldown = memory.frames_until_volley;
+    key
 }
 
 /// What the device model owes the device on a frame the policy does not press.
@@ -321,13 +319,12 @@ impl BotPolicy {
         match self {
             BotPolicy::Cadenced => decide(view, history, frame),
             BotPolicy::Spray => {
-                if history.fire_cooldown == 0 {
-                    history.fire_cooldown = FIRE_COOLDOWN;
-                    Some(SHELL_KEY)
-                } else {
-                    history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
-                    None
-                }
+                let mut memory = VolleyMemory {
+                    frames_until_volley: history.fire_cooldown,
+                };
+                let key = next_cadence_only_key(&mut memory);
+                history.fire_cooldown = memory.frames_until_volley;
+                key
             }
         }
     }
