@@ -4,6 +4,18 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P185a（已推 `d40f445`）：**★重启帧读的是 reload tail 留下的那个 port，不是死掉那条命站着的那个——`opening_from_press_at_positions`／`restart_from_press_at_positions` 把整条命（1,051 帧＋死＋两次 parked＋尾巴＋重启帧＋新命 10 帧）的手柄半全换成旋钮位置，1,064 个边界三道神一个不缺（`sabotage-domain` 440／`sabotage-semantic` 563−38）**
+
+- 证了什么：**一条「port 问题」其实是两条律**。① 普通帧读会话自己 `$42DE` 在帧体**之前**点名的 port（【P137a】／【P139a】，【P184a】的 `tick_positions` 就是它）；② 重启帧读 **reload tail 写完两次之后留下的那个** port —— `RELOAD_TAIL_BODY_PADDLE = 1`（新常数，`restart.rs`）：顺序是【P134a】从反汇编推的（`←0`、读入 `$42DC`；`←1`、读入 `$42DD`；字节停在 1，`A` 带**第二次**读数），【P137a】把两 port 摆开量过，【P142a】量到重启帧体吃 `(port 1, count 75)`。★doc 里另钉一条：这个字节**事后读不回来**——它武装的那个帧体在小幅移动时又把 `$42DE` 翻一次（【P139a】），所以它只能是个具名常数，不能"去会话里读"（域侧证人把这条也钉了：重启之后会话开在**另一个** port 上）。
+- ★它与 `player_policy::STEERING_PADDLE` 数值同为 1 而**是两条律**（这条＝尾巴两次校准里哪一次是最后一次；那条＝接线，手挂在哪个 port），两 crate 里没有也不该有相等断言把两者焊住。
+- ★两条位置门 `Game::opening_from_press_at_positions`／`Game::restart_from_press_at_positions`：调用者只交两个旋钮位置与一个按钮 ⇒ 门里没有 count、没有 window、没有 caller 报的 port 序号。
+- ★新证人（该文件第三条）`domain_host_position_tests::a_whole_life_rides_on_positions_alone`：同一套旋钮计划走完整条命——**1,051** 帧、死在 **f1,050**、两次 parked、reload tail、重启帧、新命 10 帧；手柄半**全程只有位置**（连 parked 那两次被拒的过帧也是）。三道神在 **1,064** 个边界上一个不缺，两侧 `$C000` 闩互比 **2,125** 次（钉成常数）；命内两个 port 的读法 **1,049 / 2** 分开钉死，新命十帧 `(port,count)` 竖列与命头命尾各六格也钉成数；`apple2-machine` 不在这条证人的名字里。
+- ★**量出来的分歧才是本批的内容**（这条骑法先猜错过一次）：把重启帧体的 count 取自"死掉那条命站着的 port"（实测 `num_before = 0`，因为它 1,049/1,051 帧都在读 port 0）⇒ **就在重启那一格**与机器分岔：`desired_gun_angle` 52 vs 4、`current_gun_angle` 8 vs 4、`paddle_prev` `[52,52]` vs `[52,42]`、`paddle_num` 1 vs 0、`paddle_sel_flag` 1 vs 0；换成 tail 的 port 后逐字段与整页 8,192 字节全等。
+- 域侧两条零机器证人（`lifecycle_tests`）：① 位置门与"count 取自死人 port"的门开出的命**不同**（`paddle_prev` 确实分开），而两旋钮摆同一位时两扇门又回到同一条命 ⇒ 承重的确实是 port 选择本身，不是两条不相干的代码路径；② 位置门按 port 顺序把校准对喂进 `paddle_prev`（`[read_paddle_value(12), read_paddle_value(75)]`），且下一帧 `tick_positions` 吃 `75` 而非 `212` ⇒ 与机器侧新命从 port 0 开跑（`212`）同向。
+- 牙（变异，跑完回滚）：`RELOAD_TAIL_BODY_PADDLE` 改成 `0` ⇒ 语义那条红在**开局帧**（同一批字段，`paddle_prev [52,52]` vs `[52,42]`），域侧两条同时红——其中一条是被自己的夹具守卫拦下的（"attract 会话不许停在尾巴终点那个 port"）⇒ 守卫在，证人不会退化成同义反复。
+- 没证：尾巴写入顺序本身仍是【P134a】的推导加【P137a】／【P142a】的量得，本批不从反汇编重推；★位置→count 那把尺子仍是这台模拟器的 `PADDLE_SCALE`（【P184a】证人 1 只把两份拷贝钉给彼此，不钉硬件）；新命只骑到第 10 帧——第二条命自己的死亡、以及**两次命之间挪过旋钮**的重启都不在这个窗口；按钮半仍只证到"按下去会落到页面上"；`GunInput::keyboard` 字段本体、`device_readings` 那根形状 assert、harness 自己那半个板子闩模型三样照旧挂着。**残差未减 ⇒ 完成度不变（≈70%）**。
+- 闸门：`sabotage-domain` **440 passed**（＋2）／`sabotage-semantic --lib` **563 passed / 38 ignored**（129.7 s，＋1）／`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净／`cargo fmt` 两 crate 已跑／clippy 两 crate 内仍只剩既有一条（`domain_standalone_replay_tests.rs:350`）。★入库时 origin/main 已被 swashbuckler 线推到 `a83f25c`：先核 `git diff --name-only 783f3dc..origin/main -- implementations/rust` **为空** ⇒ 闸门数与那份树逐字对应，再在其上快照提交（5 个文件推完逐文件比 blob 全 SAME）。
+
 ## P184a（已推 `36445e5`）：**★前端只剩两根电位器和一个按钮——`Game::tick_positions(position, fire)` 把「这一帧读哪个 port」交还给会话自己，六十帧里域侧零 count／零 window／零模拟器常数，每帧三道神全绿（`sabotage-domain` 438／`sabotage-semantic` 562−38）**
 
 - 证了什么：链的**正向半**落进域里 —— `PADDLE_FULL_TRAVEL_WINDOW_ACCESS = 2756.0` 与 `paddle_count_for_position`／`paddle_counts_for_positions`（`input.rs`）。此前域只能从 count 倒着走到 port（`paddle_window_for_count`；【P144a】那些骑法就是用它给**板子**摆 port 的），一个手里没有模拟器的调用者想反着走只能去 `use apple2_machine::bus::PADDLE_SCALE`——域是零依赖 crate，那个数它本来就拿不到。

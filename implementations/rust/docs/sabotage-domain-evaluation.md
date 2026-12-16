@@ -2712,3 +2712,11 @@ clippy 两 crate 内仍只剩既有的 `domain_standalone_replay_tests.rs` 那�
 - 牙：Phase B 的帧钟 `issued` → 记录索引 ⇒ 旗舰 25.8 s 红在 `replay frame 7760`（转向键相反）；已回滚。
 **本批不证明**：★手柄半仍是记录下来的设备读数；★流仍按同一种形状回放，不是域替它挑形状；★oracle 仍是步进过机器的 Phase A 的记录真值；律是被测出来的 shipped 形状而非域自选的策略；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 0。
 闸门：`sabotage-semantic --lib` **565 passed / 36 ignored**（最终字节 159.19 s）、`sabotage-domain --lib` **444 passed**（4.77 s）、`cargo check --all-targets` 两条目标干净、`cargo fmt --check` 净、clippy 两 crate 内仍只剩既有一条；入库基底为自己的 P189b `5d96eba`，推完 173 个 sabotage 路径逐文件比 blob 全 SAME。
+
+**——P191a 落地（`7827c80`：无机器回放的手柄半由会话自己的 `$42DE` 与旋钮位置导出，记录输入清零）**：**Phase B 消费的设备字节全部是"域自己答出来的"，记录下来的板子读数只剩对账真值一个身份**
+
+- ★`decide_and_tick` 从 `tick(count, buttons)` 换成 `Game::tick_positions(POTS_AT_REST, false)`：读**会话自己的** `$42DE` 决定这一帧读哪根 port，count 由旋钮位置经 `paddle_count_for_position` 导出；每帧两条新断言把导出的 count／按钮对回板子当时的读数。★重启格换成位置门 `restart_from_press_at_positions`，校准对与帧体那一格都不再有人手写。
+- ★端口普查（新增 `PADDLE_PORT_ONE` 这个名字）：五种子 68,351 个政策帧中会话自己答 port 1 共 **34,171** 帧（约一半），闸门加一条"两侧各占 1/4 以上"的反常数断言。
+- 牙两条（1.8 s 内咬住，已回滚）：旋钮别开 `[0.05, 0.30]` ⇒ `replay frame 0` 导出 count 12 而板子留 0；`fire = true` ⇒ 按钮 `[true,true]` 而板子 `[false,false]`。
+**本批不证明**：★**端口选择在这条流上不可观察**（静止时两根 port 同答一个 count），"选错端口会被抓"的证据在 `domain_host_position_tests`（`PARK = [0.05, 0.30]`），本批不冒充；★旋钮位置是骑法前提（`device_readings` debug-assert `0.0`）而非前端拧动；★每条流仍按同一种形状回放；★oracle 仍是步进过机器的 Phase A；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 0。
+闸门：`sabotage-semantic --lib` **565 passed / 36 ignored**（最终字节 150.98 s）、`sabotage-domain --lib` **444 passed**（未改域代码）、`cargo check --all-targets` 两条目标干净、`cargo fmt --check` 净、clippy 两 crate 内仍只剩既有一条；入库基底为 swashbuckler 线 `7a18be0`，推完 173 个 sabotage 路径逐文件比 blob 全 SAME。
