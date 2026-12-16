@@ -1238,3 +1238,19 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **回归门（本会话实跑全绿，引擎 hash `a779d9c3` 不变）**：`_smoke.js` PASS hash=a779d9c3｜`_flowsim.js` PASS｜`_fx.js` PASS｜`_tone.js` PASS（bursts=[5,2]）｜`_bot.js` PASS（27 跑零掉命）｜`_autoplay.js` PASS｜`p30_cmp_pages.js` PASS（D-move 1:1 0/8192，权威门）｜`p34_provenance.js /tmp/a2fetch` PASS｜p35 双引导（clean-rip do + 原始 nib）12 帧 0/8192 复现 golden PASS。
 - **遗留**：无新增；既有 open 维持（§15s f7818 退化不归案、文档性可选注记已收）。语义不变（引擎零确定性改动），golden 对拍/盘系溯源/boot 评估口径不受影响。
 - **写域/提交**：`implementations/js/games/swashbuckler_js/js/game.js` + `index.html` + `_tests/_autoplay.js` + `workshop/tools/_browsim.js` + `README.md` + HANDOFF-Swashbuckler.md（本段）。`apple2-golden` 只读、磁盘镜像不入库、其它游戏/共享根 README 不触碰。提交前缀 `Swashbuckler`，走 `sab_commit.sh` 单路径（push 前 fetch，若被拒重跑），及时 push。
+
+
+## 29. P38 敌人物种全量清点：原盘 36 精灵逐一定位，"长枪兵/蝎子"记忆来源勘破（2026-12-16 本会话）✅
+- **接入**：续 §28（P37 自动游戏，已 push `a83f25c`）。用户收到"只有两种人形＋蛇＋狗"的回复后仍坚持记忆中难度上涨后出过**手持长枪者**、放出的动物还有**蝎子**，两次追问「你不能从 swashbuckler 原盘中自己寻找敌人人物吗」「从镜像中找到新的敌人和动物了吗」。本 P = **把整个精灵区从内存镜像全量查出并逐一目视定位**，给"镜像里到底有没有新敌人"的确定答案（纯取证，零引擎改动）。
+- **证据包**（新增 `workshop/evidence/p38_sprite_census_1216/`，3 件）：`sprite_census.js`（`229a5bf5…`）/ `sprite_census_out.txt`（`a8f3e4e8…`，5 判据全 PASS）/ `README.md`。量具`node sprite_census.js <mem.bin>`纯静态零机器启动（输入=apple2js fin_end dump `/tmp/swash_fullmem.bin`，不入库）；沿用 extract_sprites 的 $0A55 真实口径（4 字节头+行优先位图），hires 行地址表自证失配 0。
+- **核心结论 ① 全库只有 36 个精灵、第 36 项是空哨兵、别无分店**：`$1700` 表恰 36 项（pose 0..35，src `$7B06→$9AA8` 单调），**第 36 项 `$9AA8`＝`00 00 00 00` 空头**；全码域扫描唯一 ≥12 项连续有效精灵指针表 = `$1700`（另 23 个窗口是同一表 2 字节平移的重叠假阳性，去重后归 1）；全盘扫描也只有小簇随机假阳性 ⇒ **镜像内精灵＝盘内精灵＝这 36 个，没有第二套敌人精灵库**。
+- **核心结论 ② 参战敌人恰 4 类、姿态全部封闭**：`$1E80` 步进表（行走/难度）右半段低 nibble+16 ⇒ {17,18,19,20}、左半段低 nibble+16 ⇒ {24,25,26,27,28}；`$16C8` 攻击序列（40B 表）全 ∈ 右{17..21}。dispatch 并集 = 右人形{17..21}∪左人形{24..28}＋低位蛇 31/32＋狗 33/34；**难度上涨只改 `$09DD/$1854/$1A78` 档位（出生间距/攻速/数量），不换精灵**（P8 §7.17/7.18 口径不变）。
+- **核心结论 ③ 用户记忆来源勘破（死格精灵）**：
+  - **"长枪兵" ← pose 22**（$8A14, 56×48）＝ 全库**唯一带长水平/斜向杆武器**的右人形变体——$1E80/$16C8 均不引用＝**死格从不上场**；区别于真上场的 pose 27/28（左人形长柄斧过顶挥，"难度上去更难"实感来源）。
+  - **"蝎子" = 不存在**：最近的八足多足怪是 **pose 0 蜘蛛**（$7B06, 56×32，intro 口播提到 SPIDERS 但无姿态存储点写 0、步进表不引用＝死格）；pose 23（70×24 宽幅双体）/pose 30（56×15 小型）亦死格且无钳/尾刺轮廓，非蝎形。
+  - pose 21（右人形）**真上场**（在 $16C8 攻击序列里），是普通剑士姿态，非长杆。
+- **截图复核**：用户给的 4 张网上图（swash_1/2 标题/说明页、swash_3/4 HGR 实机）灰度 ASCII 逐像素核对，画面是持剑击剑角色对峙＋分数条，**无长枪兵/蝎子**——与精灵库结论互证（这两张 HGR 是击剑图文的主菜单/对战画面）。
+- **回归门**：纯取证零引擎改动，`_smoke.js` hash `a779d9c3` 不变（本 P 未触碰 js/game.js / index.html / _tests / _browsim，未重跑引擎门，P37/P36 回归口径不受影响）。
+- **文档改动**：`docs/P8_DYNAMIC.md §7.18` 挂起段后叠层 `2026-12-16 P38 复核` blockquote（钉住 pose22=长杆武器死格、pose0 蜘蛛死格、无蝎子、难度不换精灵、pose27/28 长柄斧真上场）——把用户记忆的落点写进主分析文档，后续会话不必重查。
+- **遗留/边界（按纪律不越界）**：① 本 P **没有给游戏加任何新敌人/动物**，4 类参战敌人维持 P8 结案口径；② 若用户要求"把死格精灵（pose 21/22/29/0/23/30）启用为难度增强"＝新功能，需另开 P：动引擎（允许改冻结基线）+ 全门回归（smoke/flowsim/fx/tone/bot/autoplay/browsim + p30/p34/p35 对拍）+ 更新基线哈希——现不擅自做；③ "哪侧人形是 PIRATE/SAMARI" 归属挂起照旧（外部手册通道不可达，P8 §7.18 已注明）。
+- **写域/提交**：新增 `workshop/evidence/p38_sprite_census_1216/`（3 件）+ `docs/P8_DYNAMIC.md` + HANDOFF-Swashbuckler.md（本段）。**引擎/测试/证据/golden 零改动**；磁盘镜像不入库（`/tmp/swash_fullmem.bin` 保留 + README 写明复现命令）。提交前缀 `Swashbuckler`，走 `sab_commit.sh` 单路径（push 前 fetch，若被拒重跑），及时 push。
