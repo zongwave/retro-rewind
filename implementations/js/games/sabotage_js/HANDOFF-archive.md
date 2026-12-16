@@ -4,6 +4,16 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P170a/P170b（已推 `bc37a04`／`16b2979`）：**★帧内「读」的时刻进了对账——弹壳 `$5F70` 的 813 笔读页，两侧落在同一对页面改动之间，而且这 813 笔没有一笔读在页面画完之后**
+
+- 证了什么：本线已有四条"探测读到哪一页"的证人（【P79a】`$81`／【P80a】`$5460`／【P91a】`$4C8E`／【P110a】`$5F70`），口径都是折叠读数流（地址·答开·页面摘要）——★**摘要说不出"读在帧内哪一步"**：每笔绘制都是 XOR、可交换，两侧可按不同先后重画同一帧而终页逐字节相同。⇒ 【P167a】（写）【P168a】（写）那条律第三次命中，这次在**读**上。
+- ★新量具（域侧，全 opt-in）：`shell_probe_position_fold(prev, addr, writes_before_read)`＋`ShellReadPositions`（本帧逐笔位置窗口，容量 `SHELL_READ_LOG_CAPACITY=192`，越界**计数**不静默丢，随 `begin_frame()` 清空）＋`Game::arm/disarm/reset_shell_probe` 与 `shell_read_positions`。机器侧不需要新钩子：P169 抽帧循环本来逐指令跑，`step_pc == and ($76),Y` 那一步取解析出的页地址与"本帧已改几笔页面"即可（三枚具名常量，零裸地址）。
+- ★证人 `sampled_frames_place_their_page_reads_between_the_same_page_writes`：seed 0 那条 5,282 帧的命每 250 帧追一帧 ⇒ 21 帧／**813 笔**读页；两侧读数逐帧相等（32/32、48/48、39/39…）、每笔读前面的页面改动笔数两侧相同（`首异=None` 全程）、★**813 笔全部落在本帧最后一笔页面改动之前**（⇒ 这条轴上"帧边界喂一页"没有一次是安全的）。域侧另有一条不依赖机器的单元证人（位置从 0 起算／一笔擦除抬到 1／帧边界归零）。
+- ★成本学：`arm_shell_probe` 之后不 disarm ⇒ 整条命每笔读折一次整页摘要，【P169a】那条证人 **6.3 s→20.5 s**；补 `disarm_shell_probe` 并在被追帧读完即 disarm ⇒ 两条证人合跑 **6.43 s**。★观察集要按帧开关。
+- ★自纠（伪装成发现的那一种）：第一版报 **20/21 帧"读位异"**，像抓到大缺口；真相是 `reset_shell_probe` 逐字段清零、新加的 `position_fold` 漏了一处，值一路累加。★教训：**给 `Copy` 观察器加字段要顺着 `arm`／`disarm`／`reset` 三个入口各走一遍**（同族：【P164a】恒真断言、【P159a】名册记的是动手那一帧）。
+- 没证：★只有弹壳这一条读页轴——`$81`／`$5460`／`$4C8E` 三条各自的 fold 证人还没接进这条帧内位置流（**破片最便宜**：纯读门、机器侧本就有 `jsr $534D` 边界钩子）；只 seed 0 一颗词一条律；未抽中的 5,260 帧与死亡帧；声音等副作用仍未进这条流；账上"甲"未动；★**残差一分未减**（观察集扩张，无规则改动、无 `Game::tick()` 长程差分）。
+- 闸门：`cargo test -p sabotage-domain` **421 passed**（＋1）；`cargo test -p sabotage-semantic --lib` **555 passed / 37 ignored**（130 s）；`cargo check -p sabotage-semantic -p sabotage-domain --all-targets` 两条目标干净；`cargo fmt -- --check` 净；clippy（先 `touch` 两个 lib.rs）两 crate 内仍只剩 `domain_standalone_replay_tests.rs:349` 一条。★SHA：P170a 代码 `bc37a04` → P170b 台账 `16b2979`（origin/main tip）。
+
 ## P169a/P169b（已推 `3e2f652`／`016eb18`）：**★★整条命的「帧内」页面时间线被逐帧逐笔复现——探针扫完 seed 0 那条 5,282 帧的命：5,281 帧全部全序、664,151 笔页面改动、非全序 0 帧（204.5 s）；CI 证人每 250 帧抽追一帧，21 帧 2,342 笔同样全序，只花 6.3 s**
 
 - 证了什么：新量具 `p169_ride_tracing_frames`（`domain_paddle_band_tests.rs`）整条命**骑一次**、只对抽中的帧临时 `defuse_routines(true)` 逐条追那一帧帧体并取页面改动流，追完恢复融合继续骑（不再"每问一帧重新骑到那一帧"）；证人 `sampled_frames_across_a_whole_life_replay_their_page_writes_in_order` 钉 `death == 5_282`（骑的就是【P154a】V4／【P164a】那条命）＋ `total >= 2_000`（**防空转下限**，不是钉桩）＋ 每帧 `fully_ordered()`。

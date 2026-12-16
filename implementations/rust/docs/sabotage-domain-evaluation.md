@@ -2415,3 +2415,32 @@ seed 0／2 两条 P77y 带子）：harness 只说"按下了 `scripted_key(frame)
 ⇒ **整体完成度不因此提高**（仍 ≈70%）。闸门：`sabotage-domain` **433 passed**（＋6）、
 `sabotage-semantic --lib` **560 passed / 38 ignored**（131.6 s）、`--all-targets` 两条目标干净、`fmt --check` 净、
 clippy 两 crate 内仍只剩既有一条。
+
+
+**——P176a 落地（`8a3ff9e`：重开那一遍也不需要读数——`Game::restart_from_press` 从会话自己的 `KeyLatch` 取 `$C000`，而取样时刻本身就是被证的东西）**：**本批证明了什么**
+
+- 公共 API 上最后一扇要求调用方**点名一枚 soft-switch 读数**的门有了对门：`Game::restart_from_press(paddle_counts, input)`
+  先取本会话闩的 `reading()`，再走 `restart_after_death`。"重开一局"从此只需要说按了哪个键、什么时候按；
+  `paddle_counts` 仍留在调用方，理由与 `tick_from_hand` 同一条度量（一个 count 属于一次 `read_paddle` 调用，
+  这一遍对两个 port 各读一次），不是没做完。
+- ★**时刻不是实现细节，是证人**：`$4044 LDA $C000` 跑在 `$404B STX $C010` 之前，所以停在 `$4044` 的会话里那一次按下，
+  正是开它的这一遍看见的。变异自检（已回滚）＝把顺序反过来（先 `clear_strobe` 再读）⇒ 同一条证人以
+  `StillWaiting` 红、闩只剩裸码 `0x59`。红在"门开不了"，而不是"少了一条 assert"。
+- 证人 `lifecycle_tests::the_press_and_the_byte_open_the_same_life` 四条读数：① 手按 `0x59` 让闩答 `0xD9`，
+  与历次 ride 手打的那枚常量逐字节同；② 两扇门开出同一条命——`snapshot` 逐字段等＋整页 8,192 字节等
+  （新开页面正是这一遍写的，取错时刻会显成页面差而不是一句说明）；③ 这一按只买这一遍：事后闩剩"码在、选通没了"，
+  与被按过的板子的 `$C000` 同形，而字节那侧的闩没有码可留（闩是会话状态，按【P175a】的分工不进 `DomainSnapshot`）；
+  ④ 被拒绝的按同样被花掉（`$4049/$404B` 跑在 `$CE`/`$D9` 两个比较之前）⇒ 按 `0x20` 得 `StillWaiting`、页面一笔不画、
+  选通消失，而再按一次仍开出下一条命（"花掉"不等于"卡住"）。
+- ★**顺手量到 board-free 长跑里的一处形状**（只量不改，轨迹一位没动）：给 6,000 帧／六条命那条 ride 挂一只真正的闩做
+  影子对照，逐帧比"闩会交给帧体的字节"与"ride 手打的字节"⇒ 6,000 帧里只有 **8 帧**不同，全部落在**重启之后的那一帧
+  及其后两帧**（f2110/2111、f2671、f4573/4574/4575、f5302/5303）。差别只在选通位：手打的 `latched = STEER_KEY` 在重启后
+  第一帧交的是带选通的 `0xD9`，而帧体那条分支是 `_ => fire_requested = true` ⇒ 那是一次**机器不会被要求到的开枪**
+  （同一个 key loop 已在 `$404B` 花掉这一按）；其余几帧 `0x59` vs `0x44` 都是无选通＝"无键"，行为相同。
+  ⇒ 把 ride 换成按驱动的会真的改轨迹（最多少四发弹壳），要换就得连六条命的桩一起重钉，另起一批。
+
+**本批不证明**：没接进 `ride()`（上一条就是它的代价测量）；没拆 `Game::tick` 的板级读数门（`GunInput::keyboard` 入口仍在）
+与 `device_readings` 那根"一帧两个计数"形状 assert ⇒ 账上"甲"仍剩这半句；手柄那半根轴照旧是调用方的读数；
+**没有新的机器侧对账，整帧差分残差一分未减** ⇒ **整体完成度不因此提高**（仍 ≈70%）。
+闸门：`sabotage-domain` **434 passed**（＋1）、`sabotage-semantic --lib` **560 passed / 38 ignored**（约 130 s，未动）、
+`cargo check --all-targets` 两条目标干净、`fmt --check` 净、clippy 两 crate 内仍只剩既有一条。
