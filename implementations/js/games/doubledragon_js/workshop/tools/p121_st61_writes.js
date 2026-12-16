@@ -119,10 +119,18 @@ if(process.argv.includes("--allreads"))            /* 口径体检：哪些读�
   for(const rd of STATIC.rd.filter(x=>x.md!=="z"))
     if(!DECISION.some(d=>d.ip===rd.ip)) DECISION.push({ip:rd.ip,tag:"R"+h5(rd.ip).slice(3)});
 const HOOKED=[],HITS={};
-function hookCompiled(m,ph,key,cb){ const orig=m.cpu.compiled[ph];
+/* P5b123 修注（潜在缺陷封堵·已发表账面不受影响）：cpu.compiled 跨 Machine 共享，
+ *   多 boot 带旧包装滞留＝嵌套虚增（P5b122 §1d 机理）。p121 已发表读数全部来自 boots=1
+ *   窄窗（含 play_l12 的 0..6000 窗）⇒ 无一受累；本修只为将来整带复用不再踩坑。
+ *   幂等挂钩：认得自家包装（WeakSet）则重绑首次抓的干净原件。 */
+const MYWRAP=new WeakSet(),CLEANF=new Map();
+function hookCompiled(m,ph,key,cb){ let orig=m.cpu.compiled[ph];
+  if(MYWRAP.has(orig)){ if(!CLEANF.has(ph)) throw new Error("hook: wrapper without clean memo @"+h5(ph)); orig=CLEANF.get(ph); }
   HOOKED.push({ph,key,installed:!!orig});
   if(!orig){ NOHIT.push(h5(ph)); return false; }
-  m.cpu.compiled[ph]=(c)=>{ T(key); HITS[key]=(HITS[key]||0)+1; if(cb)cb(); return orig(c); }; return true; }
+  const w=(c)=>{ T(key); HITS[key]=(HITS[key]||0)+1; if(cb)cb(); return orig(c); };
+  MYWRAP.add(w); if(!CLEANF.has(ph)) CLEANF.set(ph,orig);
+  m.cpu.compiled[ph]=w; return true; }
 function attrOf(addr,v){ const last=LAST.get(addr);
   if(!last) return v===BOOT_INIT[addr]?"boot_init":"untracked_raw";
   return last.post===h2(v)?"channel_write":"STALE"; }

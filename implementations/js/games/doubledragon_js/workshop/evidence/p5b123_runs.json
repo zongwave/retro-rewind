@@ -1,0 +1,379 @@
+{
+ "schema": "dd2-p5b123-runs/v1",
+ "batch": "P5b123（取证·零规则）",
+ "question": "$0359,x 步号格由谁写、值域、决策点读值归因；$03AD/$03AE 与步号格是否同 resolve 成组写（配对器另件）",
+ "tool": "tools/p123_st59_writes.js",
+ "pairer": "tools/p123_group_pair.js",
+ "ledger": "evidence/p5b123_st59_ledger.md",
+ "rows": [
+  {
+   "band": "play1",
+   "from": 0,
+   "frames": 60000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "6919a618",
+   "rows": 612022,
+   "na": 0,
+   "dec8318": 249,
+   "dec": 498,
+   "val8318": {
+    "00": 249
+   },
+   "dec_unattr": 0,
+   "stepwrites": 205,
+   "engineADwrites": 611808,
+   "sites": 8,
+   "changes": 8304,
+   "unexplained": 0,
+   "fail": [],
+   "vacuous": []
+  },
+  {
+   "band": "advL4",
+   "from": 0,
+   "frames": 60000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "42c633e4",
+   "rows": 333287,
+   "na": 0,
+   "dec8318": 64,
+   "dec": 128,
+   "val8318": {
+    "00": 60,
+    "02": 4
+   },
+   "dec_unattr": 0,
+   "stepwrites": 122,
+   "engineADwrites": 331722,
+   "sites": 17,
+   "changes": 1789,
+   "unexplained": 0,
+   "fail": [],
+   "vacuous": []
+  },
+  {
+   "band": "bossinj",
+   "from": 23849,
+   "frames": 36151,
+   "mode": "idle",
+   "boots": 2,
+   "tape_sha": "0b5c5591",
+   "rows": 164417,
+   "na": 0,
+   "dec8318": 66,
+   "dec": 132,
+   "val8318": {
+    "00": 66
+   },
+   "dec_unattr": 0,
+   "stepwrites": 49,
+   "engineADwrites": 164350,
+   "sites": 11,
+   "changes": 26,
+   "unexplained": 0,
+   "fail": [],
+   "vacuous": []
+  },
+  {
+   "band": "2p",
+   "from": 0,
+   "frames": 11000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "4f5aaf25",
+   "rows": 231382,
+   "na": 0,
+   "dec8318": 160,
+   "dec": 320,
+   "val8318": {
+    "00": 160
+   },
+   "dec_unattr": 0,
+   "stepwrites": 58,
+   "engineADwrites": 227372,
+   "sites": 9,
+   "changes": 131,
+   "unexplained": 0,
+   "fail": [],
+   "vacuous": []
+  },
+  {
+   "band": "fuzz_long",
+   "from": 0,
+   "frames": 20000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "c8135e41",
+   "rows": 77195,
+   "na": 0,
+   "dec8318": 69,
+   "dec": 138,
+   "val8318": {
+    "00": 69
+   },
+   "dec_unattr": 0,
+   "stepwrites": 62,
+   "engineADwrites": 77124,
+   "sites": 9,
+   "changes": 303,
+   "unexplained": 0,
+   "fail": [],
+   "vacuous": []
+  },
+  {
+   "band": "play_l12",
+   "from": 0,
+   "frames": 100000,
+   "mode": "passthrough",
+   "boots": 3,
+   "tape_sha": "691ef77c",
+   "rows": 861018,
+   "na": 0,
+   "dec8318": 428,
+   "dec": 856,
+   "val8318": {
+    "00": 428
+   },
+   "dec_unattr": 0,
+   "stepwrites": 375,
+   "engineADwrites": 860584,
+   "sites": 16,
+   "changes": 5818,
+   "unexplained": 0,
+   "fail": [],
+   "vacuous": []
+  }
+ ],
+ "checks": [
+  {
+   "id": "M_mut_blindchannel",
+   "witness": "突变必须跑红预期恒等式",
+   "fail": [
+    "I2_frame_change_unexplained"
+   ],
+   "expected_red": [
+    "I2_frame_change_unexplained"
+   ],
+   "same": true
+  },
+  {
+   "id": "M_mut_stalelast",
+   "witness": "突变必须跑红预期恒等式",
+   "fail": [
+    "I13_decision_reads_attributed",
+    "I15_frameend_attr_resolved"
+   ],
+   "expected_red": [
+    "I13_decision_reads_attributed",
+    "I15_frameend_attr_resolved"
+   ],
+   "same": true
+  },
+  {
+   "id": "M_mut_noindirect",
+   "witness": "突变必须跑红预期恒等式",
+   "fail": [
+    "I12_no_unresolved_writes"
+   ],
+   "expected_red": [
+    "I12_no_unresolved_writes"
+   ],
+   "same": true
+  },
+  {
+   "id": "B_base_play1",
+   "witness": "基线带 identities_fail 为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "C_two_points_play1",
+   "witness": "两决策点计数相等（I16 已内建，这里复核总数=2×半）",
+   "got": 498,
+   "same": true
+  },
+  {
+   "id": "X_pub_play1",
+   "witness": "本件决策点数 ≥ P5b120 已发表同带窄窗数（整带⊇窄窗）",
+   "got": 249,
+   "pub": 12,
+   "w": "0..6000",
+   "same": true
+  },
+  {
+   "id": "N_na_play1",
+   "witness": "未解析写＝0",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "U_unattr_play1",
+   "witness": "决策点未归因＝0",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "B_base_advL4",
+   "witness": "基线带 identities_fail 为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "C_two_points_advL4",
+   "witness": "两决策点计数相等（I16 已内建，这里复核总数=2×半）",
+   "got": 128,
+   "same": true
+  },
+  {
+   "id": "X_pub_advL4",
+   "witness": "本件决策点数 ≥ P5b120 已发表同带窄窗数（整带⊇窄窗）",
+   "got": 64,
+   "pub": 16,
+   "w": "2500..13700",
+   "same": true
+  },
+  {
+   "id": "N_na_advL4",
+   "witness": "未解析写＝0",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "U_unattr_advL4",
+   "witness": "决策点未归因＝0",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "B_base_bossinj",
+   "witness": "基线带 identities_fail 为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "C_two_points_bossinj",
+   "witness": "两决策点计数相等（I16 已内建，这里复核总数=2×半）",
+   "got": 132,
+   "same": true
+  },
+  {
+   "id": "X_pub_bossinj",
+   "witness": "本件决策点数 ≥ P5b120 已发表同带窄窗数（整带⊇窄窗）",
+   "got": 66,
+   "pub": 66,
+   "w": "23849..25849",
+   "same": true
+  },
+  {
+   "id": "N_na_bossinj",
+   "witness": "未解析写＝0",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "U_unattr_bossinj",
+   "witness": "决策点未归因＝0",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "B_base_2p",
+   "witness": "基线带 identities_fail 为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "C_two_points_2p",
+   "witness": "两决策点计数相等（I16 已内建，这里复核总数=2×半）",
+   "got": 320,
+   "same": true
+  },
+  {
+   "id": "X_pub_2p",
+   "witness": "本件决策点数 ≥ P5b120 已发表同带窄窗数（整带⊇窄窗）",
+   "got": 160,
+   "pub": 53,
+   "w": "0..6000",
+   "same": true
+  },
+  {
+   "id": "N_na_2p",
+   "witness": "未解析写＝0",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "U_unattr_2p",
+   "witness": "决策点未归因＝0",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "B_base_fuzz_long",
+   "witness": "基线带 identities_fail 为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "C_two_points_fuzz_long",
+   "witness": "两决策点计数相等（I16 已内建，这里复核总数=2×半）",
+   "got": 138,
+   "same": true
+  },
+  {
+   "id": "X_pub_fuzz_long",
+   "witness": "本件决策点数 ≥ P5b120 已发表同带窄窗数（整带⊇窄窗）",
+   "got": 69,
+   "pub": 17,
+   "w": "0..6000",
+   "same": true
+  },
+  {
+   "id": "N_na_fuzz_long",
+   "witness": "未解析写＝0",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "U_unattr_fuzz_long",
+   "witness": "决策点未归因＝0",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "B_base_play_l12",
+   "witness": "基线带 identities_fail 为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "C_two_points_play_l12",
+   "witness": "两决策点计数相等（I16 已内建，这里复核总数=2×半）",
+   "got": 856,
+   "same": true
+  },
+  {
+   "id": "X_pub_play_l12",
+   "witness": "本件决策点数 ≥ P5b120 已发表同带窄窗数（整带⊇窄窗）",
+   "got": 428,
+   "pub": 11,
+   "w": "0..6000",
+   "same": true
+  },
+  {
+   "id": "N_na_play_l12",
+   "witness": "未解析写＝0",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "U_unattr_play_l12",
+   "witness": "决策点未归因＝0",
+   "got": 0,
+   "same": true
+  }
+ ],
+ "checks_fail": []
+}
