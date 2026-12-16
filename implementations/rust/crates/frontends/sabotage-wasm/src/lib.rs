@@ -17,10 +17,17 @@
 //!     speed. It is not a measurement, and `step()` is a no-op: there are no
 //!     instructions to step, so a host that wants sub-frame granularity must pick a
 //!     machine backend;
-//!   * the speaker stream is structurally empty (`spkr_toggle_count()` stays `0`).
-//!     The domain records *which* frames make a sound, not where inside a frame the
-//!     `$C030` read landed; a host that needs a waveform picks a machine backend
-//!     (same honesty note as `sabotage-native --domain --wav`).
+//!   * ★【P212a】the speaker stream **counts** but does not **place**. Once
+//!     [`SabotageWasm::set_capture_spkr`] is armed, [`SabotageWasm::spkr_toggle_count`]
+//!     reports what each ridden frame actually cost on the board's speaker strobe — the
+//!     session's own **`$C030`** budget (call A **`$4138`**, the **`$628A`** rotor delay,
+//!     call B **`$4280`**), which 【P207a】pinned against a real bus strobe by strobe.
+//!     What the session does not model is *where inside a frame* a strobe lands, so all
+//!     of a frame's strobes carry one stamp: that frame's nominal boundary
+//!     (`frames_ridden * `[`DOMAIN_FRAME_CYCLES`]). **The count is a reading; the
+//!     positions are nominal, on the same clock as `cycles()`.** A host that wants real
+//!     sub-frame timing picks a machine backend (same honesty note as
+//!     `sabotage-native --domain --wav`).
 //!
 //! The API is deliberately small and pointer-based so a canvas/audio host can
 //! drive it without copying the 48K RAM or the framebuffer through JSON.
@@ -64,6 +71,15 @@ struct DomainBackend {
     remembered_high: Option<u32>,
     ram: Vec<u8>,
     fb: Vec<u8>,
+    /// ★【P212a】One entry per speaker strobe the ridden frames cost, stamped at that
+    /// frame's nominal boundary. Same shape as a machine backend's bus stream, so a host
+    /// does not branch on which core it got: read with
+    /// [`SabotageWasm::spkr_toggle_count`]/[`SabotageWasm::spkr_toggle_at`], drain with
+    /// [`SabotageWasm::clear_spkr_toggles`], arm with [`SabotageWasm::set_capture_spkr`].
+    spkr_positions: Vec<u64>,
+    /// Whether the host asked for that stream. Machine backends gate their bus tap the
+    /// same way; without the gate an unarmed domain stream would grow forever.
+    capture_spkr: bool,
 }
 
 impl DomainBackend {
@@ -71,6 +87,8 @@ impl DomainBackend {
         Self {
             desk: Session::new(),
             remembered_high: None,
+            spkr_positions: Vec::new(),
+            capture_spkr: false,
             ram: vec![0u8; RAM_IMAGE_SIZE],
             fb: vec![0u8; apple2_machine::video::W * apple2_machine::video::H * 4],
         }
@@ -83,6 +101,32 @@ impl DomainBackend {
             self.remembered_high
         };
         mark(self.desk.boot_to_title(high))
+    }
+
+    /// ★【P212a】Ride one frame, and put that frame's speaker cost on the nominal clock
+    /// **only if a frame body actually ran**.
+    ///
+    /// The `frames()` comparison is the whole point and is not decorative:
+    /// [`Session::run_frame`] answers [`Boundary::Parked`] without running a body — and
+    /// leaves the session's last reported budget sitting at the previous frame's figure —
+    /// so a tally keyed on the *call* would re-publish one frame's strobes once per
+    /// parked pass and inflate the stream on a screen that is standing still. Positions
+    /// are `frames_ridden * `[`DOMAIN_FRAME_CYCLES`], i.e. the same nominal figure
+    /// [`SabotageWasm::cycles`] reports: the session models which frames sound, not where
+    /// in a frame a strobe lands, so every strobe of a frame shares that frame's stamp and
+    /// this backend claims nothing finer than that.
+    fn ride_frame(&mut self) -> u32 {
+        let before = self.desk.frames();
+        let boundary = mark(self.desk.run_frame());
+        let ridden = self.desk.frames();
+        if self.capture_spkr && ridden > before {
+            if let Some(strobes) = self.desk.frame_spkr_reads() {
+                let stamp = ridden * DOMAIN_FRAME_CYCLES;
+                self.spkr_positions
+                    .resize(self.spkr_positions.len() + strobes, stamp);
+            }
+        }
+        boundary
     }
 
     fn render(&mut self) -> &[u8] {
@@ -180,7 +224,7 @@ impl SabotageWasm {
         match &mut self.backend {
             Backend::Rom(g) => g.run_frame(max_steps as u64) as u32,
             Backend::Semantic(g) => g.run_frame(max_steps as u64) as u32,
-            Backend::Domain(g) => mark(g.desk.run_frame()),
+            Backend::Domain(g) => g.ride_frame(),
         }
     }
 
@@ -359,33 +403,59 @@ impl SabotageWasm {
         }
     }
 
-    /// Speaker toggles recorded since the last `clear_spkr_toggles()`.
+    /// Speaker strobes recorded since the last [`SabotageWasm::clear_spkr_toggles`].
+    ///
+    /// Machine backends: the strobes their bus actually tapped. ★【P212a】Domain backend:
+    /// the strobes each ridden frame cost, once [`SabotageWasm::set_capture_spkr`] has
+    /// been armed. The number is comparable across cores; what is **not** comparable is
+    /// [`SabotageWasm::spkr_toggle_at`], which the domain answers on its nominal clock.
     pub fn spkr_toggle_count(&self) -> usize {
-        self.bus().spkr_toggles.len()
+        match &self.backend {
+            Backend::Rom(g) => g.machine.bus.spkr_toggles.len(),
+            Backend::Semantic(g) => g.bus.spkr_toggles.len(),
+            Backend::Domain(g) => g.spkr_positions.len(),
+        }
     }
 
+    /// Cycle stamp of strobe `index`.
+    ///
+    /// On a machine backend this is a bus cycle. ★【P212a】On the domain backend it is a
+    /// **nominal** boundary — `frames_ridden * `[`DOMAIN_FRAME_CYCLES`] — because the
+    /// session has no bus to tap and models sound at frame granularity: every strobe of a
+    /// frame shares its boundary, so a host hears *that the frame sounded*, not the
+    /// waveform inside it.
     pub fn spkr_toggle_at(&self, index: usize) -> f64 {
-        self.bus().spkr_toggles.get(index).copied().unwrap_or(0) as f64
+        let cycle = match &self.backend {
+            Backend::Rom(g) => g.machine.bus.spkr_toggles.get(index).copied(),
+            Backend::Semantic(g) => g.bus.spkr_toggles.get(index).copied(),
+            Backend::Domain(g) => g.spkr_positions.get(index).copied(),
+        };
+        cycle.unwrap_or(0) as f64
     }
 
+    /// Drain the stream. The domain backend drains too — 【P212a】it used to be a no-op
+    /// because there was nothing to drain, and a host that drains every pump would have
+    /// grown the stream forever.
     pub fn clear_spkr_toggles(&mut self) {
         match &mut self.backend {
             Backend::Rom(g) => g.machine.bus.spkr_toggles.clear(),
             Backend::Semantic(g) => g.bus.spkr_toggles.clear(),
-            Backend::Domain(_) => {}
+            Backend::Domain(g) => g.spkr_positions.clear(),
         }
     }
 
-    /// Ask for the speaker stream. On the domain backend there is none to capture:
-    /// the session knows **which** frames make a sound, not where in a frame the
-    /// `$C030` read landed, so [`SabotageWasm::spkr_toggle_count`] stays `0`.
+    /// Ask for the speaker stream.
+    ///
+    /// Machine backends gate their bus tap on this flag. ★【P212a】The domain backend
+    /// honours the same gate — unarmed it stays empty rather than growing without bound —
+    /// but unlike them it has something to hand over as soon as it is armed. What no
+    /// amount of arming buys on the domain backend is sub-frame timing; see
+    /// [`SabotageWasm::spkr_toggle_at`].
     pub fn set_capture_spkr(&mut self, enabled: bool) {
         match &mut self.backend {
             Backend::Rom(g) => g.machine.bus.capture_spkr = enabled,
             Backend::Semantic(g) => g.bus.capture_spkr = enabled,
-            Backend::Domain(_) => {
-                let _ = enabled;
-            }
+            Backend::Domain(g) => g.capture_spkr = enabled,
         }
     }
 }
@@ -419,18 +489,6 @@ impl SabotageWasm {
             Backend::Rom(g) => g.machine.ram(),
             Backend::Semantic(g) => g.ram(),
             Backend::Domain(g) => &g.ram,
-        }
-    }
-
-    /// The bus the speaker stream sits on. The domain backend has no bus, so it
-    /// reports an empty one through a shared static rather than pretending to own a
-    /// [`apple2_machine::Apple2Bus`].
-    fn bus(&self) -> &apple2_machine::Apple2Bus {
-        static NO_BUS: std::sync::OnceLock<apple2_machine::Apple2Bus> = std::sync::OnceLock::new();
-        match &self.backend {
-            Backend::Rom(g) => &g.machine.bus,
-            Backend::Semantic(g) => &g.bus,
-            Backend::Domain(_) => NO_BUS.get_or_init(apple2_machine::Apple2Bus::default),
         }
     }
 }

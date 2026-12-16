@@ -4,6 +4,14 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P206a（已推 `eba4b4f`）：**★裸址标准再推一格：整条炸弹记录——九个字段 `$6B49..$6B59` 加两张速度表 `$6B5B`/`$6B91` 加活弹计数 `$6CD7`——在融合层里的 46 处访问改读 `ram_map` 的名字，账本 569→523；顺带把 `domain_export` 里第二次拼写这七个地址的地方收进唯一出处；牙＝把 `BOMB_OLD_Y` 指到隔壁字段 ⇒ 22 条炸弹证人 0.43 s 全红（`sabotage-domain` 474 同数／`sabotage-semantic` 574 同数 / 37 ignored，206.2 s）**
+
+- 证了什么：**一条记录的九个字段从此只有一个出处**。`ram_map` 新增 11 枚常数 `BOMB_OLD_STATUS`/`BOMB_OLD_X_LO`/`BOMB_OLD_X_HI`/`BOMB_OLD_Y`/`BOMB_X_LO`/`BOMB_X_HI`/`BOMB_Y`/`BOMB_VELOCITY_INDEX`＋`BOMB_DX_TABLE`/`BOMB_DY_TABLE`/`ACTIVE_BOMB_COUNT`。★`domain_export::bomb` 此前**自己又把其中七枚拼了一遍**（`const BOMB_OLD_STATUS: usize = 0x6b49;` …），本批改成读 `ram_map`——投影侧与例程层不可能再对"`old_y` 是哪个偏移"各说各话；named 地板那本账 **210→212**。
+- ★**两张表被点名成表，不再是偏移**：`$6B5B`/`$6B91` 在机器里是按 `velocity_index` 索引的 `bomb_dx`/`bomb_dy`（域侧 `updates.rs` 早有这两个名字、`domain_bomb_tests` 钉过它们的字节、`domain_bomb_frame_tests` 还防着"把九个字段连写九格会踩到 `$6B5B/$6B5C`"），融合层里那三处 `adc/sbc $6B5B,Y`、`adc $6B91,Y` 从此读的是"水平/垂直速度表"。
+- 牙（跑完已回滚）：`BOMB_OLD_Y = $6B4F → $6B4D`（擦除那一遍去读隔壁的 `old_x_hi`）⇒ `domain_bomb_tests` 一族 **22 条同时红**（0.43 s），含 `bomb_update_matches_the_routine`／`bomb_active_count_matches_the_routine`／`video_contact_in_the_band_detonates_via_the_draw`。★与【P205a】那颗同族：**改名不是自洽改写**——偏移写歪会被机器侧对照当场抓住。
+- 没证什么：★**残差一分未减**（零规则改动、新增实体规则 0，完成度仍按 ≈70% 记）；`semantic_routines` 仍剩 **523** 处裸址（只降不升），下一批候选：`$5B26..$5B2C` 那组并行表、`$52E0..$52EC` 字形表、`$4370/$4371` 与 `$42F5..$42F9` 那几枚状态字节；★**老账 ★A 本批没有新证据**——`$6B06`（画遍自己的弹壳检查）仍无真实帧证人，`p166_probe_search_unfused_for_the_draw_pass_kill` 那四条整命里 `$6ADA` 摸墨跑到、`$6B01`/`$6B06` 一次没有；★`Game::tick()` 长程逐帧差分与运行时彻底去模拟器仍未做。
+- 闸门：`sabotage-domain --lib` **474 同数**（4.67 s）／`sabotage-semantic --lib` **574 passed / 37 ignored 同数**（206.2 s）／`sabotage-native` **2 同数**（3.01 s）／`cargo check -p sabotage-semantic -p sabotage-domain --all-targets` 净；账本 `("semantic_routines", 523)`、named 地板 210 守住（实测 212）；`cargo fmt` 只 `-p` 自家四 crate。
+
 ## P205a（已推 `c3422cd`）：**★用户那条标准（生产 Rust 里不留裸十六进制地址）在最大的那块债上又推进一格：飞艇记录的六个活字段 `$4348/$434A/$434B/$434C/$434D/$434E` 在融合层里的 33 处访问全部改读 `ram_map` 的名字，账本 602→569；牙＝把一枚偏移 +7 改成 +6 ⇒ 三条飞艇证人 0.01 s 内全红（`sabotage-domain` 474 同数／`sabotage-semantic` 574 同数 / 37 ignored，201.1 s）**
 
 - 证了什么：**融合层与 RAM 投影从此共用同一套字段名，一个字节只写一次**。新六枚常数 `FLIER_OLD_X_PIXEL(+3)`／`FLIER_Y(+5)`／`FLIER_X_COLUMN(+6)`／`FLIER_X_PIXEL(+7)`／`FLIER_X_VELOCITY(+8)`／`FLIER_Y_VELOCITY(+9)` 不是新造的词汇：它们逐一对上 `domain_export::flier` 从机器 RAM 投出来的 `Flier` 六字段（`entities.rs`，记录间距 `FLIER_STRIDE = 10`）——此前投影侧有名字、融合层只有数字，同一个字节在两个 crate 里叫两个名字。

@@ -22,7 +22,8 @@
 //!   question (`shows_text`) is a different question from its boundary question
 //!   (`is_parked`) — a front end that conflates them runs a frame ahead of the board.
 
-use sabotage_wasm::SabotageWasm;
+use sabotage_domain::front_end::{Boundary, Session};
+use sabotage_wasm::{SabotageWasm, DOMAIN_FRAME_CYCLES};
 
 /// The boundary a host waits on: the key loop, `$4044`.
 const KEYLOOP: u32 = 0x4044;
@@ -304,5 +305,227 @@ fn one_fire_key_holds_both_paddle_buttons_even_before_the_pots_move() {
         "cold-pots ride ({} frames, death at {death}) agrees pixel for pixel only because one \
          fire key holds both paddle buttons",
         pair.ridden
+    );
+}
+
+/// ★【P212a】What this API hands an audio host when there is no bus under the canvas.
+///
+/// 【P207a】pinned **the session's own** per-frame strobe budget against a real 6502 bus,
+/// strobe by strobe. What was never tested here is the **transport**: until 【P212a】 the
+/// domain backend answered `spkr_toggle_count() == 0` by construction, so a host listening
+/// to the emulator-free core heard nothing it was already paying for. This rides a life
+/// with the stream armed and checks the three things a host actually depends on:
+///
+/// * **nothing dropped, nothing duplicated** — the stream equals the session's own
+///   [`Session::frame_spkr_reads`] laid out frame by frame. The reference is a bare
+///   `sabotage_domain` session fed the *identical* input, so the number being checked is
+///   the session's, not the backend's;
+/// * **a parked pass is silent** — while the key loop answers, no frame body runs and the
+///   stream must not grow;
+/// * **a parked pass publishes nothing** — measured on this ride, every frame body ran is
+///   exactly the set of frames that contributed stamps. ★The ride also measured its own
+///   limit, and the log line prints it: on this engine a death frame itself costs **zero**
+///   strobes, so a parked pass can only follow a silent body, which means this check is a
+///   smoke test against the classic mistake (tallying the *call* instead of the *frame*,
+///   which republishes the last body's figure — see [`Session::frame_spkr_reads`] for why
+///   the session answers at all when no body ran) rather than a discriminator, until the
+///   day a parked pass can follow a frame that sounded;
+/// * **the clock is the one the docs name** — every stamp is a whole nominal frame and
+///   never runs ahead of [`SabotageWasm::cycles`]. The count is a reading; the positions
+///   are nominal, exactly like `cycles()`.
+#[test]
+fn the_domain_backend_streams_the_strobes_the_session_accounted_for() {
+    /// Ride bookkeeping, all of it from the **reference** session.
+    struct Ledger {
+        /// Stamps the session's per-frame counts imply, in order.
+        want: Vec<u64>,
+        /// Strobes sitting on frames the host was *told* were parked but that ran a body:
+        /// exactly what a tally keyed on the boundary value would drop.
+        on_death_frames: usize,
+        /// Frames that ran a body and closed the door (deaths).
+        death_frames: usize,
+        ridden: u32,
+    }
+
+    let mut desk = SabotageWasm::domain();
+    assert_eq!(desk.boot_to_title(0), KEYLOOP, "the title is the door");
+    desk.set_capture_spkr(true);
+
+    // The reference: the same session type the backend wraps, driven by the same calls.
+    let mut reference = Session::new();
+    reference.boot_to_title(None);
+    for (index, value) in PARK.into_iter().enumerate() {
+        desk.set_paddle(index, value);
+        reference.set_paddle(index, value);
+    }
+
+    // The title rides no frame body at all.
+    for pass in 0..8 {
+        assert_eq!(desk.run_frame(FRAME_BUDGET), KEYLOOP);
+        assert_eq!(reference.run_frame(), Boundary::Parked);
+        assert_eq!(
+            reference.frame_spkr_reads(),
+            None,
+            "parked pass {pass} had a strobe count for a body that never ran"
+        );
+        assert_eq!(
+            desk.spkr_toggle_count(),
+            0,
+            "the title produced {} strobes for frames that never ran",
+            desk.spkr_toggle_count()
+        );
+    }
+
+    let mut ledger = Ledger {
+        want: Vec::new(),
+        on_death_frames: 0,
+        death_frames: 0,
+        ridden: 0,
+    };
+    let step =
+        |desk: &mut SabotageWasm, reference: &mut Session, ledger: &mut Ledger, fire: bool| {
+            let frame = ledger.ridden;
+            desk.set_fire(fire);
+            reference.set_fire(fire);
+            let before = reference.frames();
+            let parked = desk.run_frame(FRAME_BUDGET) == KEYLOOP;
+            let parked_alone = reference.run_frame() == Boundary::Parked;
+            assert_eq!(
+            parked_alone, parked,
+            "frame {frame}: the backend said {parked} and the session said {parked_alone} about \
+             the key loop — the ride, not the claim, needs looking at"
+        );
+            let after = reference.frames();
+            if after > before {
+                let strobes = reference
+                    .frame_spkr_reads()
+                    .expect("a frame body ran, so the session owes a strobe count");
+                ledger
+                    .want
+                    .extend(std::iter::repeat_n(after * DOMAIN_FRAME_CYCLES, strobes));
+                if parked {
+                    ledger.on_death_frames += strobes;
+                    ledger.death_frames += 1;
+                }
+            } else if !parked {
+                panic!("frame {frame}: the backend ran a body the session never counted");
+            }
+            ledger.ridden += 1;
+            parked
+        };
+
+    // A life, its death, the parked passes, and a restarted tail — the same shape the
+    // canvas differential above rides.
+    desk.key_down(STEER);
+    reference.key_down(STEER);
+    step(&mut desk, &mut reference, &mut ledger, false);
+    while ledger.ridden < FRAME_CAP && ledger.death_frames == 0 {
+        let fire = Pair::fire(ledger.ridden);
+        step(&mut desk, &mut reference, &mut ledger, fire);
+    }
+    assert!(
+        ledger.death_frames >= 1,
+        "the scripted inputs never died within {FRAME_CAP} frames — the ride, not the claim, \
+         needs looking at"
+    );
+
+    // Parked passes must not add a single stamp.
+    let held = desk.spkr_toggle_count();
+    for pass in 0..PARKED_PASSES {
+        assert!(step(&mut desk, &mut reference, &mut ledger, false));
+        assert_eq!(
+            desk.spkr_toggle_count(),
+            held,
+            "parked pass {pass} published {} strobes for a frame body that did not run",
+            desk.spkr_toggle_count() - held
+        );
+    }
+
+    desk.key_down(STEER);
+    reference.key_down(STEER);
+    step(&mut desk, &mut reference, &mut ledger, false);
+    while ledger.ridden < FRAME_CAP {
+        let fire = Pair::fire(ledger.ridden);
+        if step(&mut desk, &mut reference, &mut ledger, fire) {
+            break;
+        }
+    }
+
+    let got = desk.spkr_toggle_count();
+    assert!(
+        got > 0,
+        "a ride of {} frames produced no strobes at all on the domain backend",
+        ledger.ridden
+    );
+    assert_eq!(
+        got,
+        ledger.want.len(),
+        "the browser API reported {got} strobes for a ride whose frames cost {} — the domain \
+         backend drops or duplicates the session's accounting",
+        ledger.want.len()
+    );
+    // Strobes sharing one stamp = strobes on one frame, so this is the ride's busiest
+    // frame. ★Reported, not bounded by the arithmetic that `FrameSound`'s doc invites:
+    // `nine` is what **one** `make_sounds` call costs (`$6CB8` runs `X = 9..=1`), and the
+    // frame has two of those — but the third source, the `$628A` rotor pass, reports its
+    // own plain count, and this ride measured a frame at **49**. So the only ceiling the
+    // model states is its own type (9 + 9 + a `u8`), which is not a fact worth asserting;
+    // the number printed below is the fact.
+    let busiest = ledger
+        .want
+        .chunk_by(|a, b| a == b)
+        .map(<[u64]>::len)
+        .max()
+        .unwrap_or(0);
+    let want: Vec<f64> = ledger.want.iter().map(|stamp| *stamp as f64).collect();
+    let positions: Vec<f64> = (0..got).map(|index| desk.spkr_toggle_at(index)).collect();
+    assert_eq!(
+        positions, want,
+        "the stream's stamps differ from the session's frame clock somewhere in the first \
+         {got} strobes (backend and reference agree on the count, so this is placement)"
+    );
+    let mut previous = 0.0f64;
+    for (index, stamp) in positions.iter().enumerate() {
+        assert!(
+            *stamp >= previous,
+            "strobe {index} is stamped at {stamp}, behind the previous strobe at {previous}"
+        );
+        previous = *stamp;
+        assert_eq!(
+            *stamp % DOMAIN_FRAME_CYCLES as f64,
+            0.0,
+            "strobe {index} is stamped at {stamp}, which is not a whole nominal frame — this \
+             backend has no bus cycle to spend and must not pretend otherwise"
+        );
+        assert!(
+            *stamp <= desk.cycles(),
+            "strobe {index} is stamped at {stamp}, past the backend's clock at {}",
+            desk.cycles()
+        );
+    }
+    assert!(
+        got > 1_000,
+        "the transport claim is only worth what the ride is worth: {got} strobes across {} \
+         frames is too thin to tell a drop from a coincidence",
+        ledger.ridden
+    );
+    // ★What the ride also measured, reported rather than asserted, because it changes
+    // what the parked-pass check above is worth: every death in this ride landed on a
+    // frame whose strobe budget was **zero** (`ledger.on_death_frames`), so a parked pass
+    // can only ever follow a silent body on this engine. The parked check is therefore a
+    // smoke test today — it becomes a discriminator the day a parked pass can follow a
+    // frame that sounded. Whether the board is equally quiet on the frame you die on is
+    // 【P207a】's whole-life comparison, not this ride's claim.
+    println!(
+        "domain speaker transport: {} frames · {} strobes (busiest frame cost {busiest}) · {} \
+         of them on the {} death frames \
+         (so a parked pass follows a silent body, and the parked check is a smoke test) · \
+         nominal stamps only (max {:.0} against a clock of {:.0})",
+        ledger.ridden,
+        got,
+        ledger.on_death_frames,
+        ledger.death_frames,
+        positions[got - 1],
+        desk.cycles()
     );
 }

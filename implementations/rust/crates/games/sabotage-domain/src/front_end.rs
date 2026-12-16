@@ -231,6 +231,38 @@ impl Session {
         self.frames
     }
 
+    /// ★【P212a】How many speaker strobes (**`$C030`** reads) the **last frame body this
+    /// session ran** cost — the number a front end needs before it can hand a host a
+    /// speaker stream without an emulator under it. Straight off
+    /// [`Game::frame_sound`], so it is the same figure the machine-level witness
+    /// 【P207a】compared strobe by strobe against the bus: call A (**`$4138`**), the
+    /// **`$628A`** rotor delay, call B (**`$4280`**).
+    ///
+    /// Three distinctions this exists to keep apart, because a front end calls it every
+    /// frame and will paste the answer into a counter:
+    /// * `None` means **no frame body has run yet** (a session still at the title). That
+    ///   is not the same statement as `Some(0)`, which means a body ran with all three
+    ///   sources quiet; a host that renders `None` as a zero claims a reading it never
+    ///   got;
+    /// * the answer belongs to the last **body**, not to the last [`Session::run_frame`]
+    ///   call. A parked pass runs no body and leaves this figure where it was, so a host
+    ///   that tallied per *call* would publish the same frame's strobes again; the hand
+    ///   that tells the two apart is [`Session::frames`], which moves exactly when a body
+    ///   ran (the front ends in `sabotage-wasm`/`sabotage-native` tally on that, not on
+    ///   the boundary value);
+    /// * it is a **count**, not a time. The session models which frames sound and how
+    ///   much each costs; it does not model where inside a frame a strobe lands. A front
+    ///   end that publishes cycle positions is publishing its own clock, and has to say
+    ///   so — 【P204a】's nominal-pacing honesty, applied to the speaker axis.
+    ///
+    /// [`Game::frame_sound`]: crate::game::Game::frame_sound
+    #[must_use]
+    pub fn frame_spkr_reads(&self) -> Option<usize> {
+        self.game
+            .frame_sound()
+            .map(|sound| usize::try_from(sound.spkr_reads()).unwrap_or(usize::MAX))
+    }
+
     /// The score on the printout right now.
     pub fn score(&self) -> u32 {
         self.game.snapshot().score.value() as u32
@@ -290,6 +322,38 @@ mod tests {
         assert_eq!(desk.frames(), 0, "a parked session rode frames anyway");
         assert!(desk.shows_text(), "the title should be what is drawn");
         assert_eq!(desk.high_score(), 6, "boot did not carry the high score");
+    }
+
+    /// ★【P212a】The speaker question a front end asks has **three** answers, and the
+    /// session must be able to tell them apart: no body has run (`None`), a body ran and
+    /// was quiet (`Some(0)`), a body ran and sounded (`Some(n)`). At the title only the
+    /// first is available — eight parked passes must not invent a count — and the frame
+    /// that opens a life must produce one, because that frame body really ran.
+    #[test]
+    fn the_speaker_count_distinguishes_no_body_from_a_quiet_body() {
+        let mut desk = a_cabinet();
+        for _ in 0..8 {
+            assert_eq!(desk.run_frame(), Boundary::Parked);
+            assert_eq!(
+                desk.frame_spkr_reads(),
+                None,
+                "a parked pass ran no frame body, so it owes the speaker no number"
+            );
+        }
+        open_a_life(&mut desk);
+        assert!(
+            desk.frame_spkr_reads().is_some(),
+            "the frame that opened a life ran a body and must report a count"
+        );
+        assert_eq!(
+            desk.run_frame(),
+            Boundary::Frame,
+            "the life should still be running one frame later"
+        );
+        assert!(
+            desk.frame_spkr_reads().is_some(),
+            "a ridden frame always owes a count, quiet or not"
+        );
     }
 
     /// A key the key loop does not accept is refused, and the session stays parked

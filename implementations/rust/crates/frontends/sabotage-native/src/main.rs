@@ -100,12 +100,23 @@ struct DomainEngine {
     /// Game frames the session has ridden — the pacing clock's only hand.
     ram: Vec<u8>,
     fb: Vec<u8>,
+    /// ★【P212a】One entry per speaker strobe the ridden frames cost, stamped at that
+    /// frame's **nominal** boundary (`frames_ridden * DOMAIN_FRAME_CYCLES`). Same shape as
+    /// a machine engine's bus stream, so `--wav` needs no engine branch. The stamps are not
+    /// bus cycles: the session models sound at frame granularity, so every strobe of a
+    /// frame shares one boundary and the synthesizer hears *that* a frame sounded, not the
+    /// waveform inside it.
+    spkr: Vec<u64>,
+    /// Gate for that stream — the same gate `--wav` pulls on the machine engines.
+    capture_spkr: bool,
 }
 
 impl DomainEngine {
     fn new() -> Self {
         Self {
             session: Session::new(),
+            spkr: Vec::new(),
+            capture_spkr: false,
             ram: vec![0u8; RAM_IMAGE_SIZE],
             fb: vec![0u8; apple2_machine::video::W * apple2_machine::video::H * 4],
         }
@@ -115,8 +126,24 @@ impl DomainEngine {
         mark(self.session.boot_to_title(high))
     }
 
+    /// ★【P212a】Ride one frame, and when a frame body actually ran, publish its speaker
+    /// cost on the nominal clock.
+    ///
+    /// Counting on `frames()` rather than on this call's return is the load-bearing part:
+    /// a parked pass runs no body and leaves `Session::frame_spkr_reads` answering with the
+    /// **previous** frame's figure, so a tally keyed on the call would republish one
+    /// frame's strobes for every pass the key loop answers.
     fn run_frame(&mut self) -> u16 {
-        mark(self.session.run_frame())
+        let before = self.session.frames();
+        let boundary = mark(self.session.run_frame());
+        let ridden = self.session.frames();
+        if self.capture_spkr && ridden > before {
+            if let Some(strobes) = self.session.frame_spkr_reads() {
+                let stamp = ridden * DOMAIN_FRAME_CYCLES;
+                self.spkr.resize(self.spkr.len() + strobes, stamp);
+            }
+        }
+        boundary
     }
 
     fn key_down(&mut self, ascii: u8) {
@@ -234,17 +261,18 @@ impl Game {
         match self {
             Game::Rom(g) => g.machine.bus.capture_spkr = enabled,
             Game::Semantic(g) => g.bus.capture_spkr = enabled,
-            // The domain engine models which frames sound, not where inside a
-            // frame the $C030 read lands; there is no cycle stream to tap, so
-            // --wav stays silent on this engine (the run warns once up front).
-            Game::Domain(_) => {}
+            // ★【P212a】The domain engine has a stream to hand over — each ridden
+            // frame's strobe count — but no bus to tap, so the stamps are nominal
+            // frame boundaries. --wav therefore records rhythm, not timbre (the run
+            // warns once up front).
+            Game::Domain(g) => g.capture_spkr = enabled,
         }
     }
     fn spkr_toggles(&self) -> &[u64] {
         match self {
             Game::Rom(g) => &g.machine.bus.spkr_toggles,
             Game::Semantic(g) => &g.bus.spkr_toggles,
-            Game::Domain(_) => &[],
+            Game::Domain(g) => &g.spkr,
         }
     }
     fn pc(&self) -> u16 {
@@ -344,7 +372,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("--domain and --rom are mutually exclusive".into());
     }
     if domain_engine && wav_path.is_some() {
-        eprintln!("warning: --wav records nothing on --domain (no cycle-stamped speaker stream); the file will be silent");
+        eprintln!(
+            "warning: --wav on --domain places every strobe of a frame at that frame's nominal boundary ({} cycles): the count is the session's reading, the timing is not the board's",
+            DOMAIN_FRAME_CYCLES
+        );
     }
     let rom = match rom_path.as_deref() {
         Some(path) => Some(fs::read(path).map_err(|e| format!("cannot read ROM {}: {}", path, e))?),

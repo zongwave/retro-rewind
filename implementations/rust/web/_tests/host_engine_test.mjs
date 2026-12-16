@@ -216,7 +216,11 @@ async function armDomain() {
   const titleLit = litPixels(dom.painted);
   const titleHash = dom.painted.hash;
   assert.ok(titleLit > 0, "★the title text page must reach the canvas on the domain core too");
-  assert.equal(s().spkr, 0, "the domain speaker is structurally empty");
+  // ★【P212a】Zero here is a statement about the **title**, not about the core: the title
+  // rides no frame body, so there is nothing to count. The old witness read the same zero
+  // as proof that the domain core "is structurally empty"; the core has had a stream since
+  // 【P212a】, and the arm below is what proves it.
+  assert.equal(s().spkr, 0, "a title that rides no frame body owes no strobe count");
 
   press(dom, "y");
   release(dom, "y");
@@ -228,7 +232,30 @@ async function armDomain() {
   const hiResLit = litPixels(dom.painted);
   assert.ok(hiResLit > 0, "★the domain's own HIRES page must reach the canvas");
   assert.notEqual(dom.painted.hash, titleHash, "playing must not still be showing the title picture");
-  assert.equal(s().spkr, 0, "still silent: the host must not stall on an empty stream");
+  // ★【P212a】The point of this arm: with no emulator under the canvas the host still hears
+  // the core. `spkr` is the count `main.js` accumulates from `spkr_toggle_count()` across
+  // its pumps, so a non-zero number here means the whole chain works — session → backend →
+  // browser API → host. It also means `pumpAudio` did not stall on a stream whose positions
+  // are nominal frame boundaries instead of bus cycles (it drains every pump, so a stream
+  // the host could not consume would show up as a number that never stops growing while the
+  // audio buffer stayed empty). Tooth: drop the tally in `DomainBackend::ride_frame` and
+  // this goes back to zero.
+  const strobes = s().spkr;
+  assert.ok(
+    strobes > 0,
+    "★the domain core must hand the host the strobe counts its frames cost (heard " +
+      `${strobes} across ${cycles / 47700} ridden frames)`,
+  );
+  // Runaway check, and the ceiling is the model's own type rather than a pretty number:
+  // `FrameSound` adds two `make_sounds` calls (nine reads each, $6CB8 runs X = 9..=1) to one
+  // u8 rotor count, so a frame can cost at most 273. Measured reality is far quieter — the
+  // Rust witness's busiest frame cost 49 — which is exactly why this catches a host that
+  // republished the same frame over and over instead of pretending to know the average.
+  assert.ok(
+    strobes <= (cycles / 47700) * 273,
+    `${strobes} strobes over ${cycles / 47700} ridden frames is past what the model can cost ` +
+      "(2 x 9 reads + a u8 rotor count per frame) — the same frame is being counted again",
+  );
   assert.match(dom.els.hud.textContent, /score \d+ · high \d+/, dom.els.hud.textContent);
 
   press(dom, "r");
@@ -237,7 +264,8 @@ async function armDomain() {
   assert.equal(s().waiting, true, "R goes back to the title");
   assert.ok(litPixels(dom.painted) > 0, "the rebuilt title must draw again");
   console.log(
-    `  arm domain         : domain · title lit ${titleLit} · rode ${cycles / 47700} frames · hires lit ${hiResLit}`,
+    `  arm domain         : domain · title lit ${titleLit} · rode ${cycles / 47700} frames · ` +
+      `hires lit ${hiResLit} · heard ${strobes} strobes`,
   );
 }
 

@@ -37,7 +37,8 @@ export const DOMAIN = "domain";
 export const NOTICE = {
   domain:
     "domain core · sabotage_domain::Game plays itself (no 6502, no bus, no cycle " +
-    "count): cycles() is nominal pacing and the speaker stays silent",
+    "count): cycles() is nominal pacing, and so are the speaker positions — the count " +
+    "is what each frame cost, the timing is per frame",
   domainUnsupported:
     "?engine=domain asked, but this pkg has no SabotageWasm.domain — fell back to " +
     "the zero-ROM semantic core (rebuild pkg/ to get the domain core)",

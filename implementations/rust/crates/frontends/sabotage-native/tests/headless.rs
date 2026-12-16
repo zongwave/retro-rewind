@@ -6,6 +6,31 @@
 use std::fs;
 use std::process::Command;
 
+/// ★【P212a】How often the synthesised wave crosses zero, read straight off the WAV's
+/// 16-bit samples.
+///
+/// This replaced a check that could not fail. The old one asked whether any sample byte was
+/// non-zero and called a "no" *silence*; but
+/// [`apple2_machine::audio::synthesize`] writes `-AMPLITUDE` while the speaker latch is low,
+/// so a file with **no toggles at all** is 100% non-zero bytes (`-AMPLITUDE` sampled at
+/// 48 kHz is `-32767`, not `0`) and the old assertion passed on a dead stream. What a stream
+/// actually is, is *transitions* — one every time the latch is read — so this counts those.
+/// A silent file scores 0; the machine engine's 30 frames and the domain engine's 600 both
+/// score in the hundreds.
+fn sign_flips(wav: &[u8]) -> usize {
+    let mut flips = 0usize;
+    let mut previous: Option<bool> = None;
+    let (samples, _) = wav[44..].as_chunks::<2>();
+    for pair in samples {
+        let high = i16::from_le_bytes([pair[0], pair[1]]) >= 0;
+        if previous == Some(!high) {
+            flips += 1;
+        }
+        previous = Some(high);
+    }
+    flips
+}
+
 #[test]
 fn headless_wav_capture() {
     let exe = env!("CARGO_BIN_EXE_sabotage-native");
@@ -26,9 +51,13 @@ fn headless_wav_capture() {
     assert_eq!(&bytes[0..4], b"RIFF");
     assert_eq!(&bytes[8..12], b"WAVE");
     assert!(bytes.len() > 44, "wav has no sample data");
+    // ★【P212a】The transition count, for the reason on `sign_flips`: the byte-level check
+    // this replaces could not fail, because the synthesiser holds a negative level between
+    // strobes rather than zero.
+    let flips = sign_flips(&bytes);
     assert!(
-        bytes[44..].iter().any(|&b| b != 0),
-        "speaker stream produced silence"
+        flips > 20,
+        "30 headless frames on the machine engine produced {flips} zero crossings — a bus          stream with 288 strobes in it cannot be quieter than that"
     );
 
     let _ = fs::remove_file(&wav);
@@ -103,4 +132,53 @@ fn headless_domain_engine_plays_without_a_machine() {
         title_lit > 0,
         "the domain title screen rendered nothing: {first}"
     );
+}
+
+/// ★【P212a】`--domain --wav` no longer records silence.
+///
+/// Until 【P212a】 the domain engine had no speaker stream at all: `--wav` warned that the
+/// file "will be silent", and it was right. The engine now publishes each ridden frame's
+/// strobe cost (`Session::frame_spkr_reads`) at that frame's **nominal** boundary, so the
+/// same flag that arms a machine engine's bus tap arms this one too.
+///
+/// What this witness claims is deliberately narrow, and its limit is the point: a WAV from
+/// `--domain` proves the engine **has** a stream and that the latch actually flips — it does
+/// not prove the waveform sounds like the board, because every strobe of a frame shares one
+/// boundary (the run says so on stderr). Real sub-frame timing stays a machine-engine
+/// reading. ★Tooth measured: with the tally in `DomainEngine::run_frame` forced to zero this
+/// witness goes red on the transition count (the file is one flat 27-second level), so what
+/// it holds is the stream's existence, not its shape.
+#[test]
+fn headless_domain_wav_is_not_silent() {
+    let exe = env!("CARGO_BIN_EXE_sabotage-native");
+    let dir = std::env::temp_dir();
+    let pid = std::process::id();
+    let wav = dir.join(format!("sabotage-domain-wav-{pid}.wav"));
+    let high = dir.join(format!("sabotage-domain-wav-{pid}.high"));
+
+    let out = Command::new(exe)
+        .args(["--domain", "--headless", "--frames", "600", "--wav"])
+        .arg(&wav)
+        .env("SABOTAGE_HIGH_SCORE", &high)
+        .status()
+        .expect("run sabotage-native --domain --wav");
+    assert!(out.success(), "domain --wav run failed: {out}");
+
+    let bytes = fs::read(&wav).expect("read wav");
+    assert_eq!(&bytes[0..4], b"RIFF");
+    assert_eq!(&bytes[8..12], b"WAVE");
+    assert!(bytes.len() > 44, "the domain engine wrote no sample data");
+    // Transitions, not bytes: see `sign_flips`. This is the assertion that makes the
+    // witness bite — with the tally in `DomainEngine::run_frame` disabled the stream is
+    // empty, the synthesiser holds one level for 27 seconds, and this counts zero.
+    let flips = sign_flips(&bytes);
+    assert!(
+        flips > 20,
+        "600 domain frames reached the synthesiser as {flips} zero crossings: the nominal \
+         strobe stream is not being written, which is exactly the silence --domain used to \
+         promise"
+    );
+
+    let _ = fs::remove_file(&wav);
+    let _ = fs::remove_file(&high);
 }

@@ -2975,3 +2975,11 @@ call A–转子–call B 在写轴上同序、页面每笔改动都有署名画�
 - **牙（一颗，硬）**：`PARWALK_Y = $5B2B → $5B2A`（擦画那一遍读隔壁的 x 低位）⇒ **10 条证人 2.33 s 内同时红**：`the_deep_phase_page_closes_when_the_walker_draws`（整页）、`domain_walk_draw_tests` 三条、八种子那族 `the_saboteur_*_walk_*` 三条、`the_ground_band_writer_is_the_walking_trooper_drawer`、`the_difficulty_ladder_walks_to_its_ceiling_on_the_board`。★比【P205a】/【P206a】那两颗更硬：这次**例程层与投影读同一枚错字节**，状态账因此自洽，先红的是**页面**（人画在错行上）⇒ 改名标准的守门人是逐帧页面差分。跑完已回滚，四份文件 sha1 与推前快照逐字节 SAME。
 - **本批不证明**：★**残差一分未动**（零规则改动、新增实体规则 0 ⇒ 完成度仍按 ≈70% 记）；`semantic_routines` 仍剩 **487** 处裸址（只降不升）；★`$5B2D`（与 `$5B26` 成对那枚）**没有**立名字——融合层 0 处站点，只有文档注释写了"成对"这一句；★`Game::tick()` 长程逐帧差分与运行时彻底去模拟器仍未做。
 - **闸门口径**：`sabotage-semantic --lib` **578 passed / 39 ignored 同数**（198.24 s；本批不加证人，同数即"没顺手改行为"的凭证）／`sabotage-domain --lib` **477 同数**（4.82 s）／`sabotage-native` **2 同数**（2.98 s）／`sabotage-wasm` **3 同数**（20.96 s）／`cargo check -p sabotage-semantic -p sabotage-domain --all-targets` 两条目标干净／`cargo fmt --check` 四 crate 净。账本 `("semantic_routines", 487)`（文档段落与 `BUDGET` 同批改口径）、named 地板 210 守住（实测 212）。
+
+**——P212a 落地（本批自指不写 SHA，用 `git log --oneline --grep='P212a'` 找：域核心第一次把自己每一帧的喇叭预算交给前端——`Session::frame_spkr_reads()` 加 wasm/native 两条"帧→名义帧边界"的流）——**
+
+- **这一步在整张图里的位置**：这不是取证批，是**运行时能力**批。【P203a】/【P204a】把"屏幕上跑的是域自己"这扇门开起来的时候，欠了两块表面：`cycles()` 是名义配速（仍挂着），以及**喇叭流结构性为空**——`spkr_toggle_count()` 恒 0，`--domain --wav` 写静音文件，浏览器上 `?engine=domain` 那条 arm 甚至把"听不到"钉成了一条断言。本批把后一块关掉：域侧的每帧 `$C030` 预算（`Game::frame_sound`，【P207a】已经逐笔对过真总线）**本批不重复证明**，只是第一次把它送到前端。
+- **口径**：`count` 现在是**读数**（那一帧真的花了几笔 `$C030`）；`positions` 是**名义的**（一帧的笔全落在该帧 `frames × 47,700` 的边界上，与 `cycles()` 同一把尺）。这条界线同时写在 wasm 模块头、native 的 `--wav` 警告、`NOTICE.domain` 文案与三处 doc 里——文案批改动一并被 JS 证人钉住（不再允许说 "stays silent"）。
+- **机器级测量（报告，不当断言）**：① 1,741 帧的 wasm 骑法里前端累计 **38,053 笔**，逐笔（计数＋戳）等于参照会话的逐帧自报和；② 最忙的一帧 **49** 笔 ⇒ `FrameSound` 那句"九笔"是**一次调用**的代价（`$6CB8` 跑 `X = 9..=1`），不是一帧的上界——第一版当上界写 27，被证人当场打回；③ 两次死亡所在的帧自己 **0 笔**（连同死亡前四帧也是 0）⇒ 域模型里 parked 段只能跟在一具安静的帧体之后，于是"parked 不产笔"今天只是烟测，咬不动"按调用累加"那一类错（这条限制写进证人文件头，免得下一批误以为它有用）。
+- **顺手清掉的两处假东西**：wasm 里那台给域后端冒充空总线的共享 `NO_BUS` 静态整块删除；native 旧证人那句"没有任何非零采样字节 ⇒ 静音"从来不可能失败（`synthesize` 在闩低时写 `-AMPLITUDE`＝−32767 而不是 0），换成数过零次数——空流现在给 0，真的会红。
+- **完成度口径**：**零生产规则改动、残差一分未动 ⇒ 仍按 ≈70% 记**。这块表面让"脱离模拟器自主运行"少了一个必须回退到机器后端的理由（音频轴），但帧钟仍是名义配速、`step()` 仍是 no-op、逐帧整场差分与长程独立运行那两道硬门槛一位没动。

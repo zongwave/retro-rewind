@@ -43,6 +43,16 @@ function testDomainAskedAndAvailable() {
   for (const claim of ["no 6502", "no bus", "no cycle", "nominal", "speaker"]) {
     assert.ok(pick.notice.includes(claim), `domain notice must say "${claim}": ${pick.notice}`);
   }
+  // ★【P212a】The other half of the wording: the core now *does* report a speaker stream
+  // (each ridden frame's strobe count, stamped at that frame's nominal boundary). A notice
+  // that still promises silence would be the page claiming a reading it does not have, in
+  // the direction that misleads a user with muted audio. Tooth: put "stays silent" back in
+  // `NOTICE.domain` and this is the assertion that goes red.
+  assert.ok(
+    !/silent/i.test(pick.notice),
+    `the domain core reports strobe counts now; the notice must not promise silence: ${pick.notice}`,
+  );
+  assert.ok(pick.notice.includes("positions"), `the notice must say what is nominal: ${pick.notice}`);
   assert.equal(pick.notice, NOTICE.domain);
 }
 
