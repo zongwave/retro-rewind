@@ -960,3 +960,12 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **/tmp**：本会话无自建留存 scratch；未触碰他人运行物（/tmp/sabwt.* 为 DD2 P5b83/sabotage 提交残留 worktree，mtime 12-14/12-15，非本会话）；P29 证据已入库，/tmp 原物任清理。
 - **遗留（维持 §16n/16p）**：低位生物贴脸钳位 golden 帧 e2e 执行——捕获设施+就绪配方已在 p29_facehug_1216/，需用户明确启动指令后另开会话再做；forge $09DA→$08DA 距离字段笔误待复核；未建模 ZP 字段维持 §15u。
 - **写域**：本次=evidence p29_facehug_1216/ + HANDOFF；引擎/README 双翼早已在 origin/main。本段后再提交仅 HANDOFF-Swashbuckler.md。
+
+## 16r. 遗留复核结算：forge 距离字段 $09DA→$08DA 笔误——确认成立、零渲染影响（2026-12-16 本会话）✅
+- **接入**：接 §16q 遗留清单第二项（"forge $09DA→$08DA 距离字段笔误待复核"）。纯只读一审，未跑任何新抓帧、未动引擎/证据 bin，facehug e2e 执行仍=用户门控动作。
+- **复核结论**：**笔误确认成立**。①语义错位：`$08DA`=左低位生物距离（game.js:214，r0B43 每帧 `z.$08DA=(z.$ED-z.$08D3)&0xFF` 派生）；`$09DA`=右人形停顿倒计时（$15DA，r1071 节拍：`if(z.$09DA&0x80){z.$09DA--;…}` 及 `z.$09DA=k>=0x0C?0x82:…`）——forge 注释自称"$08DA 距离快照一致"，实际 poke 落在 $09DA。②**零渲染影响**：贴脸 Golden 帧 f0011 由 poke $09CF=0x80（在场旗）+$08D3=ED-2（位置）+$09D3=0x21（姿态）驱动；$0A8F→r0B43 渲染前用位置重算 $08DA ⇒ forge 的 $09DA 写入既属错字段、又被派生覆盖，纯冗余 NOP；对 0/8192 对拍无任何作用；恢复物证定性（f0011 比 idle +34px 全在 c14-19×y112-123）不依赖此 poke，**结论不变**。trace 的 da 字段自始从 $ED-$08D3 实算（正确语义）。③处置：无需返工，可选加固=删该行。
+- **写域**：本次=evidence p29_facehug_1216/README.md（新增 §笔误复核 节 + 表格/元组/操作书三处标注）+ HANDOFF-Swashbuckler.md §16r。
+- **/tmp**：本会话零 scratch；未触碰他人运行物。
+- **回归门**：零引擎/零测试改动，无需重跑。
+- **遗留（维持 §16q）**：低位生物贴脸钳位 golden e2e 执行——捕获设施+就绪配方已在 p29_facehug_1216/README.md（含本次笔误结算），需用户明确启动指令后另开会话再做；未建模 ZP 字段维持 §15u。
+- **提交**：sab_commit.sh —— p29_facehug_1216/README.md + 本段（HANDOFF-Swashbuckler.md）。
