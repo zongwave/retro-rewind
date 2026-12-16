@@ -1,0 +1,5 @@
+# P5b113 件清单（sha256 ＋ 字节数）2026-12-16
+ad733ef64790b4bda7bc5be17e5c5b4798861496bfd9a6921f728b5c0b1d7be2  5681  tools/p113_boss_gate.js
+4264f90394a9cc8ca05c5aafd9e857f6ae4661b2db7016826787eefbbca60df7  8042  evidence/p5b113_boss_gate_ledger.md
+883331f55c521d6ddedda9275c540b37211f775df7b0511b700a7aab7f087685  164151  evidence/p5b113_arm_channel_tape_bossinj.jsonl
+0b5c55917699c99d3bca00a16d5e49cd87285cfe97e0ba81465059611d495bf7  189063  evidence/p5b113_tape_bossinj_s3.json
