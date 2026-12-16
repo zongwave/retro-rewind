@@ -2491,3 +2491,21 @@ clippy 两 crate 内仍只剩既有一条。
 **残差一分未减、零规则改动、无 `Game::tick()` 长程差分** ⇒ **整体完成度不因此提高**（仍 ≈70%，观察集扩张不抬高完成度）。
 闸门：`sabotage-domain` **435 passed**（未动）、`sabotage-semantic --lib` **560 passed / 38 ignored**（129.5 s，未动——本批一条证人也没新增，只换了既有证人的激励）、
 `cargo check -p sabotage-semantic -p sabotage-domain --all-targets` 两条目标干净、`fmt --check` 净、clippy 两 crate 内仍只剩既有一条。
+
+**——P179a 落地（`193f1ce`：最宽的那条机器对账也改由「按」驱动——两侧 `$C000` 逐字节对 10,565 次）**：**本批证明了什么**
+
+- 【P147a】起所有旗舰骑法共用的那条驱动缝 `ride_with_laws_seeded`（最宽＝seed-0 弹先打的命：**5,282 帧＋死帧那一格＝5,283 个边界**）
+  的键盘半不再吃读数：开局 `opening_from_press_seeded`（`press_key(STEER_CODE)` ＋ `Game::restart_from_press`），
+  逐帧 `Game::tick_from_hand(count, [pressed, pressed])`。★seed 轴（【P155a】）与【P156a】那条也走同一条缝，一并换了。
+- 两侧闩的比对＝**帧前＋帧后各一次**，且不变量写在**驱动内部**：`assert_eq!(latch_checks, 2 * out.boundaries - 1)`
+  （开局那一帧没有 session 可问 ⇒ −1）⇒ 旗舰 **10,565** 次；凡走这条缝的骑法一律自带这条 assert。
+- ★**账上一位没改**：36 条手柄证人全绿，死帧／带宽／涨分台阶／命中名册全部原样 ⇒ 这次换激励是**等价转录**，不是重新调参。
+  而【P178a】那条“位 7 之下 0 与裸码等价”的单元断言，如今在 **5,283 个真实边界**上被逐帧观察：整条命两侧都答裸码 `0x59`。
+- 牙：`KeyLatch::clear_strobe` 连 code 一起擦 ⇒ 第 0 帧帧后比对红（域 `0x00`／板 `0x59`）；变异已回滚，域侧与远端逐字节相同。
+
+**本批不证明**：`Game::tick(GunInput)` 的 `keyboard` 入口仍在、`device_readings` 那根形状 assert 未拆 ⇒ 账上"甲"仍剩这半句；
+**开局那一帧的帧体内侧字节仍是 caller 递进来的**（`restart_from_press` 的 `frame:` 参数仍带键盘半，本批喂的是 `quiet_input()` 的 0）；
+手柄（paddle）仍是读数驱动，`RestartInput::keyboard` 仍在；
+**残差一分未减、零规则改动、无 `Game::tick()` 长程差分** ⇒ **整体完成度不因此提高**（仍 ≈70%）。
+闸门：`sabotage-semantic --lib` **560 passed / 38 ignored**（129.8 s，与【P178a】同数——本批只改驱动，一条证人也没新增）、
+`sabotage-domain` **435 passed**、`cargo check --all-targets` 两条目标干净、`fmt --check` 净、clippy 两 crate 内仍只剩既有一条。
