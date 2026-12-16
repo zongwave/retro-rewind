@@ -4,6 +4,16 @@
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P189a（已推 `a50359e`）：**★真正在玩游戏的那条政策搬进领域——volley 的 cadence／爆炸倒数让手／盲扫三角成为可调用律（`sabotage-domain` 440→444／`sabotage-semantic` 565−36 同数）**
+
+- 证了什么：**领域第一次有"玩法形状"，不只是两条瞄准律**。`player_policy` 从前只交得出 `aim_at_nearest_threat`／`lead_nearest_threat`／`shoot_bombs_first`，而**真正骑过所有长跑的那条律一直住在测试 crate 里**（`domain_survival_bot_tests::decide`）：冷却算术、爆炸倒数那一帧两只手都抬开、以及盲扫三角。本批把律与常数一起搬进 `sabotage-domain`：新增 `FIRE_KEY`/`ANGLE_RAISE_KEY`/`ANGLE_LOWER_KEY`/`VOLLEY_COOLDOWN_FRAMES`/`SWEEP_QUARTER_FRAMES`、`VolleySight`（只读 `$42E8` 那一位）、`VolleyMemory`、`DomainSnapshot::volley_sight`、`next_volley_key`（shipped 形状）与 `next_cadence_only_key`（tuning-ledger row 0 的喷子形状）。前端从此跑得动"**有测量记录的玩法**"，不必先编一个自己的玩家。
+- ★**harness 只剩换算与帧钟**：`decide` 与 `BotPolicy::Spray` 现在只做 `history.fire_cooldown` ⇄ `VolleyMemory` 的进出换算再调域侧律；五枚常数（`KEY_RAISE`/`KEY_LOWER`/`SHELL_KEY`/`FIRE_COOLDOWN`/`SWEEP_QUARTER`）改成域侧常量的**别名**，同一个数不许在两侧各写一遍。
+- ★**4 条新证人把形状钉成律**（`player_policy::volley_tests`）：① volley 一发一转向地交替；② 倒数帧**丢手不丢 cadence**——先减再判，所以倒数帧照样烧冷却，第一帧能瞄就补上那一发；③ 盲扫**两刻钟才换手**且一个整周期把枪口交回它离开的那一侧（三角是闭合的）；④ 喷子形状从不转向，且因为它**先判再减**，`cooldown = 2` 下是每**三**帧一发（比 shipped 稀一帧）——这一条是写完第一条证人后**实测出来**的，不是我原来的猜想：文档与期望值都按实测改正了。
+- ★**转录证据**：所有骑法钉数（death=2426/7729/12144）、`SPRAY_SHAPE`、`SPEAKER_SHAPE`/`TEXT_PREDICTED_SHAPE`/`PRINTOUT_CLAIM_SHAPE` 一位没动 ⇒ 搬的是律，不是重新调出来的形状。`the_policy_variant_sweep` 的 p=16/24/28/32/40 表与控制组**故意留在 harness**：那是调参表，不是 shipped law，搬它会把尺子当成产品。
+- 牙：`VOLLEY_COOLDOWN_FRAMES` 2→3（火力稀一帧）⇒ 刚进闸的终验收证人 16.4 s 红在 `seed 0x8ace: a death at frame 9032 is below the floor 10000`；改回 2 复跑绿（152.3 s）⇒ 域侧那条律**承重**，且钉数没钝。
+- 没证：★**帧钟仍在 caller**——`issued` 是参数不是字段（latch 的已发帧数），扫相位按【P121a】留在携带它的那一侧，律只是 `(memory, sight, clock)` 的函数；★无机器回放仍吃**记录下来的**输入流（`replay_the_stream` 读 `recorder.frames[i].tick`），"域自己决定输入流"没做——那是下一批把方向升级成自主的那一步；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 4。
+- 闸门：`sabotage-domain --lib` **444 passed**（4.84 s，440→444）／`sabotage-semantic --lib` **565 passed / 36 ignored**（160.7 s，同数）／`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净／`cargo fmt` 两 crate 已跑／clippy 两 crate 内仍只剩既有那一条（行号随本批挪到 `domain_standalone_replay_tests.rs:369`）。★改动 3 个文件；入库基底为自己的 P188b `707cf8c`（无人插队），推完 173 个 sabotage 路径逐文件比 blob 全 SAME。
+
 ## P188a（已推 `e433f86`）：**★终验收那两条长跑不再"记得人才跑"——五条种子 × 三条命的无机器回放（68,381 个边界逐个比整页 8,192 字节）与第二种策略骑法一起进普通闸门（`sabotage-semantic` 563−38 → 565−36，闸门 130 s → 156–159 s）**
 
 - 证了什么：**把"最终验收口径所在的那两条证人"从 `#[ignore]` 搬进普通闸门**。`domain_standalone_replay_tests::the_four_life_ride_replays_with_no_machine`（`0x8ACE/0x1234/0x0001/0x291B/0xA5A5` 五种子各三条命：机器在场骑完 → **此后一帧机器都不再步进**地重放 **68,381** 个帧边界，每边界比整页 8,192 字节＋喇叭轴，960 格文本由会话自己的打印声明**派生**）与 `a_second_policy_rides_the_contract_and_replays_with_no_machine`（第二种策略／喷子形状，2,870 边界）。⇒ "会话脱离板子自己活一条命"从此每次 `cargo test -p sabotage-semantic --lib` 都要过，不再依赖有人记得跑 `--ignored`。
