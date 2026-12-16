@@ -614,6 +614,33 @@ impl Game {
         self.page.gate_read_positions()
     }
 
+    /// Ask the page to fold the `$4C8E` para gates' readings
+    /// ([`Screen::para_gate_probe`]) for the frames that follow. Folding writes no page
+    /// byte and no state field, so the session stays byte-identical with the machine
+    /// either way; it costs one page digest per reading, four per para pass. 【P172a】
+    pub fn arm_para_gate_probe(&mut self) {
+        self.page.arm_para_gate_probe();
+    }
+
+    /// Stop folding the para gates' readings; see [`Screen::disarm_para_gate_probe`].
+    pub fn disarm_para_gate_probe(&mut self) {
+        self.page.disarm_para_gate_probe();
+    }
+
+    /// Zero the para gate's stream while leaving it armed, so a witness can read one
+    /// frame's fold at a time. Not cleared by [`Screen::begin_frame`] — unlike
+    /// [`Game::para_read_positions`], which is.
+    pub fn reset_para_gate_probe(&mut self) {
+        self.page.reset_para_gate_probe();
+    }
+
+    /// This frame's `$4C8E` para reading positions, as the page saw them
+    /// ([`Screen::para_read_positions`]).
+    #[must_use]
+    pub fn para_read_positions(&self) -> crate::ParaReadPositions {
+        self.page.para_read_positions()
+    }
+
     /// Ask the page to record the bomb drawer's merge passes
     /// ([`Screen::bomb_draw_log`]) for the frames that follow. Recording writes
     /// no page byte and no state field, so a session stays byte-identical with

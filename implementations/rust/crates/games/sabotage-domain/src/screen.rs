@@ -274,6 +274,11 @@ pub struct Screen {
     /// so a witness can never read the shell's positions as the gate's; same opt-in
     /// ([`Screen::arm_gate_probe`]), same exclusion, cleared by [`Screen::begin_frame`].
     gate_reads: GateReadPositions,
+    /// 【P172a】Where in the frame each `$4C8E` para reading was taken — four per record
+    /// whose draw leg reached the page, since the readings interleave with that pass's
+    /// own stores. Third window of the same kind, same opt-in
+    /// ([`Screen::arm_para_gate_probe`]), same exclusion, same per-frame clear.
+    para_reads: ParaReadPositions,
     /// 【P116a】Observability again: **who last wrote each page byte**, stamped by
     /// the two primitives that can change a byte ([`Screen::xor_draw`] for every
     /// `eor`/`sta` sprite leg, [`Screen::store_byte`] for the init passes' plain
@@ -527,6 +532,46 @@ pub fn para_gate_fold(prev: u32, addr: u16, opened: bool, page_digest: u32) -> u
         (page_digest >> 16) as u8,
         (page_digest >> 8) as u8,
         page_digest as u8,
+    ];
+    let mut hash = prev;
+    let mut index = 0;
+    while index < fields.len() {
+        hash ^= u32::from(fields[index]);
+        hash = hash.wrapping_mul(FNV_PRIME);
+        index += 1;
+    }
+    hash
+}
+
+/// One `$4C8E` para reading's **place in its frame's write stream**, folded in (【P172a】).
+///
+/// The companion to [`para_gate_fold`], and needed for the same reason the shell's
+/// [`shell_probe_position_fold`] and the gate's [`gate_probe_position_fold`] are: a
+/// para pass is pure `eor`, `eor` commutes, and each of the four tail readings is
+/// taken *between* two of the pass's own stores — so a side that painted the frame in
+/// another order can end on the identical page while its readings sit between entirely
+/// different writes. Equal position folds therefore mean each reading was taken
+/// **between the same two page changes of the frame**.
+///
+/// `writes_before_read` is [`Screen::page_changes`]`().len()` at the instant of the
+/// reading, which for this stream is taken *before* the store that reading gates — so
+/// the head rows of the same pass are already counted and the pass's own earlier tail
+/// stores are too. That interleaving is the whole content of the stream: a para's
+/// readings are not one moment in the frame but four.
+///
+/// The tag byte is `'B'`, which no other fold in this file uses, so a para position
+/// stream can never look equal to the para reading stream (`'P'`) it pairs with, nor to
+/// a shell position stream (`'@'`). Like the others this is a pointer, not a checksum.
+#[must_use]
+pub fn para_probe_position_fold(prev: u32, addr: u16, writes_before_read: u32) -> u32 {
+    let fields = [
+        b'B',
+        (addr >> 8) as u8,
+        addr as u8,
+        (writes_before_read >> 24) as u8,
+        (writes_before_read >> 16) as u8,
+        (writes_before_read >> 8) as u8,
+        writes_before_read as u8,
     ];
     let mut hash = prev;
     let mut index = 0;
@@ -890,6 +935,16 @@ pub struct ParaGateProbe {
     pub off_page: u32,
     /// The order-sensitive fold over every reading, per [`para_gate_fold`].
     pub fold: u32,
+    /// 【P172a】The order-sensitive fold over every reading's **position in this frame's
+    /// write stream**, per [`para_probe_position_fold`].
+    ///
+    /// The count it folds is the frame's own page-change count, so this says nothing
+    /// unless the page-change log is armed too ([`Screen::arm_page_change_log`]) —
+    /// unarmed that count stays zero and this fold is a constant. Unlike
+    /// [`GateProbe::position_fold`], which describes one read-only call per slot, this
+    /// one is taken before each reading's own store, so a single para pass contributes
+    /// four *different* positions to the stream.
+    pub position_fold: u32,
 }
 
 impl ParaGateProbe {
@@ -900,6 +955,7 @@ impl ParaGateProbe {
         opened: 0,
         off_page: 0,
         fold: 0,
+        position_fold: 0,
     };
 }
 
@@ -1453,11 +1509,12 @@ impl SpriteContacts {
 }
 
 /// How many readings one frame's [`ReadPositions`] window holds — the same window type
-/// carries the shell's `$5F70` stream and the `$5460` gate's stream. The shell segment
-/// asks once per step of every live record, which the rides measured at well under a
-/// hundred readings; the gate is asked at most once per slot scan, so its headroom is
-/// much larger. Either way anything past the capacity counts into
-/// [`ReadPositions::overflow`] instead of being dropped silently.
+/// carries the shell's `$5F70` stream, the `$5460` gate's stream, and the `$4C8E` para
+/// stream. The shell segment asks once per step of every live record, which the rides
+/// measured at well under a hundred readings; the gate is asked at most once per slot
+/// scan, so its headroom is much larger; a para pass contributes four readings per
+/// record whose draw leg reached the page. Either way anything past the capacity counts
+/// into [`ReadPositions::overflow`] instead of being dropped silently.
 pub const READ_LOG_CAPACITY: usize = 192;
 
 /// Where in one frame's write stream each `$5F70` reading fell — the reading-level
@@ -1476,7 +1533,8 @@ pub const READ_LOG_CAPACITY: usize = 192;
 /// 【P171a】the gate reuses this window rather than getting a twin: both streams are
 /// "how many page changes had this side taken when the reading was taken", and a second
 /// near-identical type would only double the chance of reading one and resetting the
-/// other. The two streams are kept in two separate windows, so they never mix.
+/// other. 【P172a】the para stream joins for the same reason. The three streams are kept
+/// in three separate windows, so they never mix.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ReadPositions {
     positions: [u32; READ_LOG_CAPACITY],
@@ -1521,6 +1579,8 @@ impl ReadPositions {
 pub type ShellReadPositions = ReadPositions;
 /// Where in the frame each `$5460` gate call fell (【P171a】).
 pub type GateReadPositions = ReadPositions;
+/// Where in the frame each `$4C8E` para reading fell (【P172a】).
+pub type ParaReadPositions = ReadPositions;
 
 /// What one [`Screen`] was asked at the shell probe's `$5F70` gates, and what it
 /// answered.
@@ -1585,6 +1645,7 @@ impl Screen {
             shell_probe: ShellProbe::EMPTY,
             shell_reads: ShellReadPositions::EMPTY,
             gate_reads: GateReadPositions::EMPTY,
+            para_reads: ParaReadPositions::EMPTY,
             last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
             painter: PageWriter::Untagged,
             page_changes: Vec::new(),
@@ -1608,6 +1669,7 @@ impl Screen {
             shell_probe: ShellProbe::EMPTY,
             shell_reads: ShellReadPositions::EMPTY,
             gate_reads: GateReadPositions::EMPTY,
+            para_reads: ParaReadPositions::EMPTY,
             // An adopted page arrives with no history: the Screen did not paint
             // these bytes, so it must not claim it knows who did.
             last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
@@ -1632,6 +1694,7 @@ impl Screen {
         self.page_changes.clear();
         self.shell_reads = ShellReadPositions::EMPTY;
         self.gate_reads = GateReadPositions::EMPTY;
+        self.para_reads = ParaReadPositions::EMPTY;
     }
 
     /// 【P167a】Start recording **this frame's** page changes
@@ -1873,18 +1936,38 @@ impl Screen {
         self.para_gate_probe.armed = true;
     }
 
-    /// Zero the counters and the fold, staying armed — the per-ride reset.
+    /// Stop folding para readings; see [`Screen::disarm_shell_probe`] for why this
+    /// exists — each folded reading costs a page digest, so a sweep that samples one
+    /// frame in several disarms between the frames it compares. 【P172a】
+    pub fn disarm_para_gate_probe(&mut self) {
+        self.para_gate_probe.armed = false;
+    }
+
+    /// Zero the counters and both folds, staying armed — the per-ride reset.
+    ///
+    /// ★Every field of [`ParaGateProbe`] is zeroed here on purpose; see
+    /// [`Screen::reset_gate_probe`] for the twenty fake divergences a missed field
+    /// manufactured once already.
     pub fn reset_para_gate_probe(&mut self) {
         self.para_gate_probe.calls = 0;
         self.para_gate_probe.opened = 0;
         self.para_gate_probe.off_page = 0;
         self.para_gate_probe.fold = 0;
+        self.para_gate_probe.position_fold = 0;
     }
 
     /// What has been folded so far. See [`ParaGateProbe`].
     #[must_use]
     pub fn para_gate_probe(&self) -> ParaGateProbe {
         self.para_gate_probe
+    }
+
+    /// This frame's `$4C8E` para positions ([`ReadPositions`]) — empty until
+    /// [`Screen::arm_para_gate_probe`], and cleared every frame by
+    /// [`Screen::begin_frame`]. 【P172a】
+    #[must_use]
+    pub fn para_read_positions(&self) -> ParaReadPositions {
+        self.para_reads
     }
 
     /// The recorder's one write, from inside the para merge — the only place the
@@ -1902,6 +1985,13 @@ impl Screen {
         }
         self.para_gate_probe.fold =
             para_gate_fold(self.para_gate_probe.fold, addr, opened, self.page_digest());
+        // 【P172a】Taken before the caller's store: this reading's place in the frame is
+        // the number of page changes this frame had already taken, its own pass's head
+        // rows and earlier tail stores included.
+        let changes_taken = self.page_changes.len() as u32;
+        self.para_gate_probe.position_fold =
+            para_probe_position_fold(self.para_gate_probe.position_fold, addr, changes_taken);
+        self.para_reads.push(changes_taken);
     }
 
     /// Start folding this page's `$5F70` shell-probe stream. Changes no byte and no
@@ -4437,6 +4527,185 @@ mod tests {
         assert_eq!(
             watched.gate_read_positions().positions(),
             &[0, 0],
+            "the window fills with zeroes for the same reason"
+        );
+    }
+
+    /// 【P172a】The para gate's **position** recorder, pinned without a machine — and the
+    /// reason this stream is the interesting one of the three.
+    ///
+    /// The `$5460` gate is read-only, so one call is one moment. A para pass is not:
+    /// `para_merge` takes each of its four tail readings **immediately before the store
+    /// that reading gates**, so one pass over a dark page is `head rows` stores and then
+    /// (read, store) × 4 — four different moments inside one merge, each with the pass's
+    /// own earlier stores behind it. A recorder that only counted passes would report one
+    /// position per record and still match a boundary feed; this pins the interleaving.
+    #[test]
+    fn the_para_gate_probe_records_how_many_page_changes_preceded_each_reading() {
+        // The rows a chute pass paints before its first gated store begins.
+        let head_rows = PARA_CHUTE_MASKS.len() - PARA_PROBE_STORES;
+        let (row, column) = (100u8, 10u8);
+        let row_addr =
+            |index: usize| line_address_raw(row + u8::try_from(index).unwrap()) + u16::from(column);
+        let expected_fold = |prev: u32, positions: &[u32]| -> u32 {
+            let mut fold = prev;
+            for (index, &position) in positions.iter().enumerate() {
+                fold = para_probe_position_fold(
+                    fold,
+                    row_addr(PARA_CHUTE_MASKS.len() - PARA_PROBE_STORES + index),
+                    position,
+                );
+            }
+            fold
+        };
+
+        // Unarmed, a probed pass is the ordinary pass: silence, not evidence.
+        let mut quiet = Screen::new();
+        assert!(
+            quiet
+                .para_sprite_pass_probed(0x7f, row, column)
+                .reached_page
+        );
+        assert_eq!(quiet.para_gate_probe(), ParaGateProbe::EMPTY);
+        assert!(quiet.para_read_positions().positions().is_empty());
+
+        let mut watched = Screen::new();
+        watched.arm_para_gate_probe();
+        watched.arm_page_change_log();
+        let pass = watched.para_sprite_pass_probed(0x7f, row, column);
+        let first_frame = watched.para_read_positions();
+        assert_eq!(
+            pass.gates, [false; PARA_PROBE_STORES],
+            "a dark page opens nothing"
+        );
+        assert_eq!(
+            first_frame.positions(),
+            (head_rows..head_rows + PARA_PROBE_STORES)
+                .map(u32::try_from)
+                .collect::<Result<Vec<u32>, _>>()
+                .unwrap(),
+            "each reading counts the head rows above it plus this pass's own earlier tail stores"
+        );
+        assert_eq!(first_frame.overflow(), 0);
+        assert_eq!(
+            watched.para_gate_probe().position_fold,
+            expected_fold(0, first_frame.positions()),
+            "the fold must be the window's own positions, in order, or the two records disagree"
+        );
+
+        // The page now holds the sprite, so the same pass running again in a **new**
+        // frame answers four lit bytes at the very same positions: a position is a place
+        // in the frame, not a property of what is painted there.
+        watched.begin_frame();
+        assert!(
+            watched.para_read_positions().positions().is_empty(),
+            "the boundary clears the window like the other two"
+        );
+        let again = watched.para_sprite_pass_probed(0x7f, row, column);
+        assert_eq!(
+            again.gates, [true; PARA_PROBE_STORES],
+            "the page is lit now"
+        );
+        assert_eq!(
+            watched.para_read_positions().positions(),
+            first_frame.positions(),
+            "the second frame places its readings in the same spots"
+        );
+
+        // Reset zeroes both folds but keeps the probe armed, so a per-frame witness can
+        // read one frame at a time — the field 【P170a】's lesson says must be here.
+        let running = watched.para_gate_probe().position_fold;
+        watched.reset_para_gate_probe();
+        let cleared = watched.para_gate_probe();
+        assert!(cleared.armed, "reset does not disarm");
+        assert_eq!(cleared.calls, 0);
+        assert_eq!(cleared.fold, 0);
+        assert_eq!(
+            cleared.position_fold, 0,
+            "the position fold is part of the stream a reset must erase"
+        );
+        watched.begin_frame();
+        watched.para_sprite_pass_probed(0x7f, row, column);
+        assert_eq!(
+            watched.para_gate_probe().position_fold,
+            expected_fold(0, watched.para_read_positions().positions()),
+            "and after a reset the ride's fold starts from zero again: {running:#x} was the old one"
+        );
+
+        // Three windows, three streams: the para window may not be joined by the other
+        // two readers that share its frame.
+        let mut windowed = Screen::new();
+        windowed.arm_para_gate_probe();
+        windowed.arm_gate_probe();
+        windowed.arm_shell_probe();
+        windowed.arm_page_change_log();
+        windowed.para_sprite_pass_probed(0x7f, row, column);
+        let bits = [0u8; 10];
+        windowed.shrapnel_gate(30, 3, &bits);
+        windowed.shell_probe_pixel(12, 77);
+        assert_eq!(
+            windowed.para_read_positions().positions().len(),
+            PARA_PROBE_STORES,
+            "the para window holds the para pass and nothing else"
+        );
+        let painted = u32::try_from(windowed.page_changes().len()).unwrap();
+        assert_eq!(
+            windowed.gate_read_positions().positions(),
+            &[painted],
+            "the gate counts the same frame's writes into its own window"
+        );
+        assert_eq!(
+            windowed.shell_read_positions().positions(),
+            &[painted],
+            "and so does the shell: three windows, one write stream behind them"
+        );
+
+        // Disarming stops the stream, which is what makes a per-frame witness cheap.
+        windowed.begin_frame();
+        windowed.disarm_para_gate_probe();
+        windowed.para_sprite_pass_probed(0x7f, row, column);
+        assert!(
+            !windowed.para_gate_probe().armed,
+            "disarming says so out loud"
+        );
+        assert_eq!(
+            windowed.para_read_positions().positions(),
+            &[] as &[u32],
+            "a disarmed para gate folds nothing and records nothing"
+        );
+    }
+
+    /// 【P172a】The same coupling as [`a_gate_position_fold_without_the_page_change_log_says_nothing`],
+    /// for the para stream: probe armed, page-change log unarmed ⇒ every reading reports
+    /// position zero. Documented in [`ParaGateProbe::position_fold`]; this is what keeps
+    /// that limitation from rotting into a silent lie.
+    #[test]
+    fn a_para_position_fold_without_the_page_change_log_says_nothing() {
+        let (row, column) = (100u8, 10u8);
+        let mut watched = Screen::new();
+        watched.arm_para_gate_probe();
+        watched.para_sprite_pass_probed(0x7f, row, column);
+        let probe = watched.para_gate_probe();
+        assert_eq!(
+            probe.calls,
+            u32::try_from(PARA_PROBE_STORES).unwrap(),
+            "the readings themselves were still folded"
+        );
+        assert!(watched.page_changes().is_empty(), "and still unlogged");
+        assert_eq!(
+            probe.position_fold,
+            (0..PARA_PROBE_STORES).fold(0, |fold, index| para_probe_position_fold(
+                fold,
+                line_address_raw(
+                    row + u8::try_from(PARA_CHUTE_MASKS.len() - PARA_PROBE_STORES + index).unwrap()
+                ) + u16::from(column),
+                0,
+            )),
+            "every position read zero, which is why a witness arms both or reads nothing"
+        );
+        assert_eq!(
+            watched.para_read_positions().positions(),
+            &[0; PARA_PROBE_STORES],
             "the window fills with zeroes for the same reason"
         );
     }

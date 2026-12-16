@@ -9157,6 +9157,22 @@ struct P169FrameVerdict {
     first_gate_gap: Option<(usize, u32, u32)>,
     /// 【P171a】Live calls the domain's per-frame window had no room for.
     domain_gate_overflow: u32,
+    /// 【P172a】How many `$4C8E` para readings the board took in this frame — one per
+    /// gated store of every draw leg that ran, whether or not the byte read back lit.
+    para_reads: usize,
+    /// Of those, how many were taken **after this frame's last page change**.
+    para_reads_after_the_last_write: usize,
+    /// The board's fold over the para readings' places in this frame's write stream.
+    machine_para_fold: u32,
+    /// Readings the domain's own para draw leg folded for this frame.
+    domain_para_calls: u32,
+    /// The domain's fold of the same position stream, taken inside its own merge.
+    domain_para_fold: u32,
+    /// 【P172a】The first reading whose **place** differs: `(which reading, the board's
+    /// position, the domain's)`, once both sides counted the same number of readings.
+    first_para_gap: Option<(usize, u32, u32)>,
+    /// 【P172a】Readings the domain's per-frame para window had no room for.
+    domain_para_overflow: u32,
 }
 
 impl P169FrameVerdict {
@@ -9204,6 +9220,26 @@ impl P169FrameVerdict {
         self.gate_live_calls - self.gate_live_after_the_last_write
     }
 
+    /// 【P172a】True when both sides counted the same para readings and placed every one
+    /// of them between the same two page changes of the frame.
+    ///
+    /// Trivial for a frame that drew no paratrooper, so the witnesses that use it also
+    /// require a reading count. Unlike the gate's stream, this one needs no live/dead
+    /// split: the domain folds a position for every gated reading exactly as the machine
+    /// takes it.
+    fn paras_in_place(&self) -> bool {
+        self.para_reads == self.domain_para_calls as usize
+            && self.machine_para_fold == self.domain_para_fold
+            && self.first_para_gap.is_none()
+    }
+
+    /// How many of this frame's para readings were taken while the page was still being
+    /// painted — including the ones painted **by their own pass**, which is what makes
+    /// this stream different from the two read-only ones.
+    fn paras_inside_the_writes(&self) -> usize {
+        self.para_reads - self.para_reads_after_the_last_write
+    }
+
     /// The probe's table row.
     fn describe(&self) -> String {
         let tail = match &self.first_divergence {
@@ -9237,6 +9273,14 @@ impl P169FrameVerdict {
             if self.gates_in_place() { "同" } else { "异" },
         ) + &self.first_gate_gap.map_or(String::new(), |(i, b, d)| {
             format!("  闸首异@{i}: 板上 {b} / 域 {d}")
+        }) + &format!(
+            "  伞 {}/{}  画中有伞 {:>3}  伞位 {}",
+            self.domain_para_calls,
+            self.para_reads,
+            self.paras_inside_the_writes(),
+            if self.paras_in_place() { "同" } else { "异" },
+        ) + &self.first_para_gap.map_or(String::new(), |(i, b, d)| {
+            format!("  伞首异@{i}: 板上 {b} / 域 {d}")
         })
     }
 }
@@ -9261,10 +9305,28 @@ impl P169FrameVerdict {
 /// [`sabotage_domain::Screen::shell_probe_pixel`] reproduces, and therefore the moment
 /// this frame's page readings are taken.
 const SHELL_PROBE_AND_PC: u16 = 0x5F70;
-/// `$76:$77`, the zero-page pointer that instruction resolves through.
-const SHELL_PROBE_POINTER_LO: usize = 0x0076;
+/// `$76:$77`, the zero-page pointer the page-reading instructions resolve through — the
+/// shell probe's `and ($76),Y` and the para drawer's `lda ($76),Y` share it, so the two
+/// position streams resolve their addresses the same way.
+const SCREEN_POINTER_ZP_LO: usize = 0x0076;
 /// The high half of the same pointer.
-const SHELL_PROBE_POINTER_HI: usize = 0x0077;
+const SCREEN_POINTER_ZP_HI: usize = 0x0077;
+
+/// `$4C98`/`$4CAE`/`$4CC4`/`$4CDA`: the four `LDA ($76),Y` inside
+/// `DrawParaBody_DrawAndCheck` (`$4C8E`), the para drawer's **draw** leg — the moments
+/// 【P172a】's para position stream is taken at.
+///
+/// ★Not the `$4C9C`/`$4CB2`/`$4CC8`/`$4CDE` `jsr $4CE6` that follows each of them: that
+/// call is guarded by `BEQ` and runs only when the byte read back lit (【P91a】: two
+/// openings in 26,016 readings), while the domain folds a position for **every** gated
+/// reading. Sampling the `jsr` would compare one stream against another stream — the same
+/// class of mistake 【P171a】 recorded for the shrapnel gate's return address, this time
+/// one instruction earlier.
+///
+/// ★Also not the erase leg's four `LDA ($76),Y` (`$4C54`/`$4C65`/`$4C76`/`$4C87`): the
+/// machine reads the page there too, but `$4C4A` never compares the answer, and
+/// [`sabotage_domain::Screen::para_sprite_pass`] (the erase entry) folds nothing.
+const PARA_DRAW_LEG_READ_PCS: [u16; 4] = [0x4C98, 0x4CAE, 0x4CC4, 0x4CDA];
 
 /// The board's fold of 【P170a】's read-position stream, in the order the readings were
 /// taken: each entry is `(page changes this frame had already taken, page address)`.
@@ -9306,6 +9368,17 @@ fn p171_machine_gate_fold(calls: &[(u32, u8, u8, bool)]) -> u32 {
         if live {
             fold = sabotage_domain::gate_probe_position_fold(fold, row, col, writes_before_read);
         }
+    }
+    fold
+}
+
+/// The board's fold of 【P172a】's para-position stream: `(place in the frame, page
+/// address)`, in the order the draw legs read. Every gated reading is folded, lit or
+/// dark, because that is what the domain's own merge folds.
+fn p172_machine_para_fold(reads: &[(u32, u16)]) -> u32 {
+    let mut fold = 0u32;
+    for &(writes_before_read, addr) in reads {
+        fold = sabotage_domain::para_probe_position_fold(fold, addr, writes_before_read);
     }
     fold
 }
@@ -9372,6 +9445,9 @@ fn p169_ride_tracing_frames(
         // 【P171a】This frame's `$5460` gate calls as `(page changes taken before the
         // call, row, column, live)`, in the order the board made them.
         let mut gate_calls: Vec<(u32, u8, u8, bool)> = Vec::new();
+        // 【P172a】This frame's `$4C8E` para readings as `(page changes taken before the
+        // reading, page address read)`, in the order the board took them.
+        let mut para_reads: Vec<(u32, u16)> = Vec::new();
         let pc = if trace {
             previous.copy_from_slice(&m.ram()[page_window.clone()]);
             let mut steps = 0u64;
@@ -9414,14 +9490,28 @@ fn p169_ride_tracing_frames(
                         status >= SHRAPNEL_LIVE_STATUS_FLOOR,
                     ));
                 }
+                if PARA_DRAW_LEG_READ_PCS.contains(&step_pc) {
+                    // The reading is over and its store has not run yet — the `LDA` is
+                    // the first of the draw leg's three-instruction sequence, so `Y` and
+                    // `$76:$77` still hold the byte's address and the page diff above
+                    // has counted exactly the writes that came before this reading,
+                    // including the earlier stores of the same pass.
+                    let ram = m.ram();
+                    let pointer = u16::from(ram[SCREEN_POINTER_ZP_LO])
+                        | (u16::from(ram[SCREEN_POINTER_ZP_HI]) << 8);
+                    para_reads.push((
+                        machine.len() as u32,
+                        pointer.wrapping_add(u16::from(m.cpu.y)),
+                    ));
+                }
                 if step_pc == SHELL_PROBE_AND_PC {
                     // The reading is over: `Y` and `$76:$77` still hold what the `AND`
                     // resolved, and the diff above has already counted every page change
                     // this step made — so the vector's length *is* the reading's place in
                     // the frame.
                     let ram = m.ram();
-                    let pointer = u16::from(ram[SHELL_PROBE_POINTER_LO])
-                        | (u16::from(ram[SHELL_PROBE_POINTER_HI]) << 8);
+                    let pointer = u16::from(ram[SCREEN_POINTER_ZP_LO])
+                        | (u16::from(ram[SCREEN_POINTER_ZP_HI]) << 8);
                     probe_reads.push((
                         machine.len() as u32,
                         pointer.wrapping_add(u16::from(m.cpu.y)),
@@ -9470,6 +9560,10 @@ fn p169_ride_tracing_frames(
                 // page-change window is what both position streams count against.
                 game.arm_gate_probe();
                 game.reset_gate_probe();
+                // 【P172a】and the para leg rides them too: its readings interleave with
+                // its own pass's stores, so they need the same per-frame write window.
+                game.arm_para_gate_probe();
+                game.reset_para_gate_probe();
             }
             game.tick(input);
         }
@@ -9512,6 +9606,19 @@ fn p169_ride_tracing_frames(
             } else {
                 None
             };
+            let para = game.page().para_gate_probe();
+            let para_window = game.para_read_positions();
+            let para_positions: Vec<u32> = para_reads.iter().map(|&(seen, _)| seen).collect();
+            let first_para_gap = if para_positions.len() == para_window.positions().len() {
+                para_positions
+                    .iter()
+                    .zip(para_window.positions())
+                    .enumerate()
+                    .find(|(_, (&board, &here))| board != here)
+                    .map(|(index, (&board, &here))| (index, board, here))
+            } else {
+                None
+            };
             let first_read_gap = if board_positions.len() == reads.positions().len() {
                 board_positions
                     .iter()
@@ -9541,6 +9648,16 @@ fn p169_ride_tracing_frames(
                 domain_gate_fold: gate.position_fold,
                 first_gate_gap,
                 domain_gate_overflow: gate_window.overflow(),
+                para_reads: para_reads.len(),
+                para_reads_after_the_last_write: para_reads
+                    .iter()
+                    .filter(|&&(seen, _)| seen == writes)
+                    .count(),
+                machine_para_fold: p172_machine_para_fold(&para_reads),
+                domain_para_calls: para.calls,
+                domain_para_fold: para.position_fold,
+                first_para_gap,
+                domain_para_overflow: para_window.overflow(),
                 frame,
                 machine: hit.machine,
                 domain: hit.domain,
@@ -9555,6 +9672,7 @@ fn p169_ride_tracing_frames(
             // never miss a reading.
             game.disarm_shell_probe();
             game.disarm_gate_probe();
+            game.disarm_para_gate_probe();
         }
         let census = board.shells.iter().filter(|s| s.active != 0).count();
         view = TriggerView {
@@ -9799,6 +9917,89 @@ fn sampled_frames_place_their_gate_calls_between_the_same_page_writes() {
     }
 }
 
+/// 【P172a】The para axis of the same sweep: each frame's `$4C8E` readings are taken
+/// **between the same page writes on both sides** — the third and last of the frame's
+/// page-reading axes, and the only one whose readings are not a single moment.
+///
+/// 【P91a】settled *which page* these gates read, by digesting the machine's RAM at each
+/// gated store and comparing that stream against what the domain folded inside
+/// [`sabotage_domain::Screen::para_sprite_pass_probed`]. As with the shell (【P170a】) and
+/// the shrapnel gate (【P171a】), equal folds there still cannot say **where in the frame**
+/// each reading was taken: a para pass is pure `eor`, `eor` commutes, and the four
+/// readings interleave with that same pass's stores.
+///
+/// This closes that gap, and it is a stronger claim than the two earlier axes made: a
+/// para reading is taken **between two stores of its own merge** — after the pass's head
+/// rows, after this record's earlier tail stores, and immediately before the store it
+/// gates. So every reading is interior by construction, and the sample below shows it.
+///
+/// ★The sample is thin on this life, and that is measured rather than hidden: paras are
+/// drawn rarely on seed 0's ride, so 21 sampled frames hold **8** readings in 2 frames.
+/// The population is measured by [`p169_probe_every_frame_sweep_of_one_life`], which
+/// prints the para totals for all 5,281 frames of the life.
+#[test]
+fn sampled_frames_place_their_para_readings_between_the_same_page_writes() {
+    /// One frame in this many gets the unfused trace and the para timeline.
+    const TRACE_EVERY: u32 = 250;
+    /// 【P154a】V4 / 【P164a】seed 0: the same life 【P169a】swept.
+    const DEATH_FRAME: u32 = 5_282;
+    /// Para readings across the sampled frames: 【P172a】 measured 8 (two frames that
+    /// drew a paratrooper, four readings each). Zero would mean the sampling had stopped
+    /// reaching the para segment at all.
+    const PARA_READ_FLOOR: usize = 8;
+    /// One gated pass of one record: four readings, and this batch's whole claim is that
+    /// the four land in four different spots of the frame.
+    const PARA_GATED_STORES: usize = sabotage_domain::PARA_PROBE_STORES;
+    let (death, verdicts) = p169_ride_tracing_frames(
+        0,
+        TRACE_EVERY,
+        20_000,
+        p156_bombs_first_hand,
+        p156_dense_trigger,
+    );
+    assert_eq!(death, DEATH_FRAME, "the para sweep must ride the same life");
+    let reads: usize = verdicts.iter().map(|v| v.para_reads).sum();
+    let inside: usize = verdicts.iter().map(|v| v.paras_inside_the_writes()).sum();
+    let frames_with_paras = verdicts.iter().filter(|v| v.para_reads > 0).count();
+    println!(
+        "伞位扫命：追踪 {} 帧｜其中 {} 帧画过伞兵｜伞读 {} 笔｜画中读 {} 笔",
+        verdicts.len(),
+        frames_with_paras,
+        reads,
+        inside
+    );
+    assert!(
+        reads >= PARA_READ_FLOOR,
+        "anti-vacuity floor: 【P172a】 counted {PARA_READ_FLOOR} para readings in this \
+         sample, got {reads}"
+    );
+    assert!(
+        verdicts.iter().any(|v| v.para_reads == PARA_GATED_STORES),
+        "at least one sampled frame drew a whole para record whose pass contributed {PARA_GATED_STORES} positions — otherwise this witness never saw a merge interleave"
+    );
+    assert_eq!(
+        inside, reads,
+        "every para reading was taken before the frame's last page change — the store it \
+         gates always follows it; a reading after the last write means its own store landed \
+         off the page or the sampling moved"
+    );
+    for verdict in &verdicts {
+        assert_eq!(
+            verdict.domain_para_overflow, 0,
+            "frame {}: the domain's per-frame para window overflowed, so its stream is \
+             truncated and the comparison below is partial",
+            verdict.frame
+        );
+        assert!(
+            verdict.paras_in_place(),
+            "frame {}: a para reading was taken from a page the board had not painted that \
+             far yet, or had painted further: {}",
+            verdict.frame,
+            verdict.describe()
+        );
+    }
+}
+
 /// 【P169a】probe: the same sweep with **no** sampling — every frame of the life compared.
 ///
 /// Cost is the point of the constant below, so it is printed rather than guessed at.
@@ -9810,6 +10011,12 @@ fn p169_probe_every_frame_sweep_of_one_life() {
         p169_ride_tracing_frames(0, 1, 20_000, p156_bombs_first_hand, p156_dense_trigger);
     let bad: Vec<&P169FrameVerdict> = verdicts.iter().filter(|v| !v.fully_ordered()).collect();
     let total: usize = verdicts.iter().map(|v| v.machine).sum();
+    // 【P172a】the same sweep is the population this batch's thin CI sample is drawn
+    // from: how many para readings the life really takes, and how many of them are in
+    // place. The CI witness samples one frame in 250 and sees a handful.
+    let para_reads: usize = verdicts.iter().map(|v| v.para_reads).sum();
+    let para_in_place: usize = verdicts.iter().filter(|v| v.paras_in_place()).count();
+    let para_frames = verdicts.iter().filter(|v| v.para_reads > 0).count();
     let busiest = verdicts
         .iter()
         .max_by_key(|v| v.machine)
@@ -9819,6 +10026,10 @@ fn p169_probe_every_frame_sweep_of_one_life() {
         verdicts.len(),
         bad.len(),
         started.elapsed().as_secs_f64()
+    );
+    println!(
+        "伞读总体：{para_frames} 帧画过伞兵｜读 {para_reads} 笔｜伞位同的帧 {para_in_place}/{}",
+        verdicts.len()
     );
     println!("最忙的一帧：{busiest}");
     for v in bad.iter().take(12) {
