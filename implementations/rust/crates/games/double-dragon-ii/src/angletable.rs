@@ -330,6 +330,10 @@ pub struct WriteRow {
     pub cell: u16,
     /// Instruction start address of the writer.
     pub ip: String,
+    /// The disassembly the recorder booked at [`WriteRow::ip`] — the mnemonic is
+    /// what [`write_form`] classifies. Kept verbatim: the classification is a
+    /// reading of this field, never of an assumption about the station.
+    pub txt: String,
     /// Byte before.
     pub pre: u8,
     /// Byte after: what any later read of that address sees.
@@ -432,6 +436,16 @@ impl BindChannel {
         })
     }
 
+    /// The bus writes inside the angle window, in order. Three families share
+    /// these seven bytes, so this is deliberately a stream over byte addresses
+    /// and not over slots.
+    pub fn writes(&self) -> impl Iterator<Item = &WriteRow> {
+        self.events.iter().filter_map(|e| match e {
+            BindEvent::Write(r) => Some(r),
+            _ => None,
+        })
+    }
+
     /// Count of each event kind, as `(writes, loads, kernels, transforms)`.
     #[must_use]
     pub fn counts(&self) -> (u32, u32, u32, u32) {
@@ -514,6 +528,7 @@ pub fn read_bind_channel<P: AsRef<std::path::Path>>(path: P) -> BindChannel {
                 frame,
                 cell: num(&v["cell"], "cell", &where_) as u16,
                 ip: v["ip"].as_str().unwrap_or_default().to_string(),
+                txt: v["txt"].as_str().unwrap_or_default().to_string(),
                 pre: byte_of(&v["pre"], "pre", &where_),
                 post: byte_of(&v["post"], "post", &where_),
             }),
@@ -834,4 +849,151 @@ pub fn value_leg_report(channel: &BindChannel) -> ValueLegReport {
     report.kernels_by_slot = slots.into_iter().collect();
     report.kernels_from_load_station_by_slot = attributed.into_iter().collect();
     report
+}
+
+// ---------------------------------------------------------------------------
+// The *form* of a write — which is what decides what `pre == post` means
+// ---------------------------------------------------------------------------
+
+/// How the instruction behind a recorded write touches the byte it writes.
+///
+/// The reason this is its own enum rather than a comment: a channel row whose
+/// `pre == post` has **two** possible mechanisms in this machine, and they mean
+/// opposite things. A [`WriteForm::Store`] that puts back the value already held
+/// is an *equal rewrite* — the bus saw a write, the byte did not change, and the
+/// count of stores is still the count of executions. A
+/// [`WriteForm::ReadModifyWrite`] execution puts **two** bus writes on the wire
+/// and the first one is the read-back of the old value, so an equal row is not a
+/// rewrite at all but the mechanical shadow of a single instruction. Mixing the
+/// two turns "how many times was this byte written" into an unanswerable
+/// question, which is why the census below keeps them apart instead of reporting
+/// one `pre == post` count.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum WriteForm {
+    /// A store: the byte is written as an operand, one bus write per execution.
+    /// `sta`/`stx`/`sty` in any addressing mode, including the zero-page
+    /// indirect form (`sta ($4),Y`) the boot-time page fill uses.
+    Store,
+    /// Read-modify-write: `inc`/`dec` and the four shift/rotate forms. Two bus
+    /// writes per execution on this machine, the first an equal read-back —
+    /// measured, not assumed: see the `$E0` rows of
+    /// [`crate::golden_audit::E0_WRITE_FORM_ROWS`], whose producer books the
+    /// pairing as `W - Wfinal == Wdummy == rolFinal`.
+    ReadModifyWrite,
+    /// No mnemonic recorded, or a mnemonic this crate does not classify. Kept as
+    /// its own count so an unexpected form shows up as a number rather than
+    /// being absorbed into [`WriteForm::Store`].
+    Other,
+}
+
+/// Classify the instruction text the recorder booked for a write.
+///
+/// Reads the first whitespace-delimited token and nothing else on purpose: the
+/// operand is what separates `sta $e0` from `sta ($4),Y`, and both are one bus
+/// write, while `rol $e0` and `rol $81,y` are both two. A classification that
+/// consulted the operand would be re-deriving the addressing mode from a string
+/// the recorder already decoded, which is a second chance to be wrong.
+#[must_use]
+pub fn write_form(txt: &str) -> WriteForm {
+    let head = txt
+        .split_whitespace()
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    match head.as_str() {
+        "sta" | "stx" | "sty" => WriteForm::Store,
+        "inc" | "dec" | "asl" | "lsr" | "rol" | "ror" => WriteForm::ReadModifyWrite,
+        _ => WriteForm::Other,
+    }
+}
+
+/// The minimum a write stream has to carry for [`census_forms`] to read it: the
+/// text the recorder booked and the two bytes either side of the write. Both
+/// this channel's [`WriteRow`] and the forensic line's `$E0` flip rows implement
+/// it, so one classifier serves both and a change to it cannot help one stream
+/// while escaping the other.
+pub trait BusWrite {
+    /// Recorded instruction text.
+    fn txt(&self) -> &str;
+    /// Byte before the write.
+    fn pre(&self) -> u8;
+    /// Byte after the write.
+    fn post(&self) -> u8;
+}
+
+impl BusWrite for WriteRow {
+    fn txt(&self) -> &str {
+        &self.txt
+    }
+    fn pre(&self) -> u8 {
+        self.pre
+    }
+    fn post(&self) -> u8 {
+        self.post
+    }
+}
+
+/// A stream's census of write forms, with `pre == post` split by form.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FormCensus {
+    /// Rows counted.
+    pub rows: u64,
+    /// Rows whose form is [`WriteForm::Store`].
+    pub store: u64,
+    /// Rows whose form is [`WriteForm::ReadModifyWrite`].
+    pub read_modify_write: u64,
+    /// Rows that classified as neither, so an unfamiliar mnemonic is visible as
+    /// a count instead of a silent zero.
+    pub other: u64,
+    /// Rows where the write put back the value the byte already held.
+    pub equal_value: u64,
+    /// How much of [`FormCensus::equal_value`] is a read-modify-write read-back.
+    /// Zero means every equal row is a genuine equal store.
+    pub equal_from_read_modify_write: u64,
+    /// Mnemonic histogram, sorted by count descending then by name, so two runs
+    /// over the same bytes render identically.
+    pub mnemonics: Vec<(String, u64)>,
+}
+
+impl FormCensus {
+    /// Whether the stream holds one write form only. A census that answers
+    /// `true` for a byte whose writers were never looked at is the toothless
+    /// reading this whole block exists to prevent, so the tests pair this with a
+    /// stream where the same classifier answers `false`.
+    #[must_use]
+    pub fn is_single_form(&self) -> bool {
+        self.rows > 0 && self.store == self.rows
+    }
+}
+
+/// Census a stream of bus-write rows.
+#[must_use]
+pub fn census_forms<'a, T: BusWrite + 'a>(rows: impl Iterator<Item = &'a T>) -> FormCensus {
+    let mut out = FormCensus::default();
+    let mut hist: std::collections::BTreeMap<String, u64> = std::collections::BTreeMap::new();
+    for row in rows {
+        out.rows += 1;
+        match write_form(row.txt()) {
+            WriteForm::Store => out.store += 1,
+            WriteForm::ReadModifyWrite => out.read_modify_write += 1,
+            WriteForm::Other => out.other += 1,
+        }
+        let head = row
+            .txt()
+            .split_whitespace()
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        *hist.entry(head).or_insert(0) += 1;
+        if row.pre() == row.post() {
+            out.equal_value += 1;
+            if write_form(row.txt()) == WriteForm::ReadModifyWrite {
+                out.equal_from_read_modify_write += 1;
+            }
+        }
+    }
+    out.mnemonics = hist.into_iter().collect();
+    out.mnemonics
+        .sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    out
 }

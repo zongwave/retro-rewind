@@ -220,10 +220,14 @@ pub struct Channel {
 }
 
 /// Every golden reader this crate has. Enumerated from the readers, not from a
-/// directory listing: `dd2_nest_grid_v1` and `dd2_rowhandler_live_v1` share a
-/// file across two channels, so 29 helpers cover 28 distinct files. Twenty-five of
-/// them sit in an audited directory; the three theta-binding channels do not,
-/// and [`EXTRA_AUDITED_FILES`] says what that costs.
+/// directory listing. Two channels share one file (`dd2_nest_grid_v1` and
+/// `dd2_rowhandler_live_v1`), so the helper count sits one above the number of
+/// distinct files. Most of those files live in an audited directory; the rest are
+/// individual files outside it, allow-listed one by one by
+/// [`EXTRA_AUDITED_FILES`], which says what that costs.
+///
+/// No size is quoted in this comment on purpose: the set grows almost every
+/// batch, a stale number reads like a fact, and `tests/golden_audit.rs` bounds it.
 pub const CHANNELS: &[Channel] = &[
     Channel {
         helper: "trace::default_trace_path",
@@ -334,6 +338,21 @@ pub const CHANNELS: &[Channel] = &[
         helper: "bf_branch::default_cmpbr_fuzz_long_path",
         file: "p107_cmpbr_channel_tape_fuzz_long.jsonl",
         reader: "tests/bf_branch_audit.rs",
+    },
+    Channel {
+        helper: "e0_channel::default_e0_channel_play1_path",
+        file: "p111_e0_channel_tape_play1.jsonl",
+        reader: "tests/write_form_audit.rs",
+    },
+    Channel {
+        helper: "e0_channel::default_e0_channel_advl4_path",
+        file: "p111_e0_channel_tape_advL4.jsonl",
+        reader: "tests/write_form_audit.rs",
+    },
+    Channel {
+        helper: "e0_channel::default_e0_channel_fuzz_long_path",
+        file: "p111_e0_channel_tape_fuzz_long.jsonl",
+        reader: "tests/write_form_audit.rs",
     },
     Channel {
         helper: "kernel_grid::default_kernel_grid_path",
@@ -493,6 +512,9 @@ pub const OVERRIDE_ENV_VARS: &[&str] = &[
     "DD2_THETA_BIND_ADVL4",
     "DD2_THETA_BIND_PLAY_L12",
     "DD2_THETA_BIND_2P",
+    "DD2_E0_CHANNEL_PLAY1",
+    "DD2_E0_CHANNEL_ADVL4",
+    "DD2_E0_CHANNEL_FUZZ_LONG",
 ];
 
 /// Extensions this crate's readers open. Everything else in an audited
@@ -505,7 +527,7 @@ pub const AUDITED_EXTENSIONS: &[&str] = &["jsonl"];
 /// treats as a finding rather than a silent skip.
 pub fn resolve(helper: &str) -> Option<PathBuf> {
     use crate::{
-        advtail_grid, angletable, bf_branch, dispatch_channel, gate_grid, hitgate_grid,
+        advtail_grid, angletable, bf_branch, dispatch_channel, e0_channel, gate_grid, hitgate_grid,
         kernel_callers, kernel_grid, nest_grid, postgate_grid, predicate_grid, prgimage,
         record_grid, rowhandler_grid, rowinterp_grid, state_pred_grid, trace,
     };
@@ -553,6 +575,11 @@ pub fn resolve(helper: &str) -> Option<PathBuf> {
             angletable::default_theta_bind_play_l12_path()
         }
         "angletable::default_theta_bind_2p_path" => angletable::default_theta_bind_2p_path(),
+        "e0_channel::default_e0_channel_play1_path" => e0_channel::default_e0_channel_play1_path(),
+        "e0_channel::default_e0_channel_advl4_path" => e0_channel::default_e0_channel_advl4_path(),
+        "e0_channel::default_e0_channel_fuzz_long_path" => {
+            e0_channel::default_e0_channel_fuzz_long_path()
+        }
         "dispatch_channel::default_dispatch_channel_play1_path" => {
             dispatch_channel::default_dispatch_channel_play1_path()
         }
@@ -662,6 +689,9 @@ pub const EXTRA_AUDITED_FILES: &[&str] = &[
     "implementations/js/games/doubledragon_js/workshop/evidence/p107_cmpbr_channel_tape_play1.jsonl",
     "implementations/js/games/doubledragon_js/workshop/evidence/p107_cmpbr_channel_tape_advL4.jsonl",
     "implementations/js/games/doubledragon_js/workshop/evidence/p107_cmpbr_channel_tape_fuzz_long.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p111_e0_channel_tape_play1.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p111_e0_channel_tape_advL4.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p111_e0_channel_tape_fuzz_long.jsonl",
 ];
 
 /// Whether a repository-relative path is allow-listed outside the audited
@@ -10464,9 +10494,14 @@ pub const ROM_VIEWPORT_ROWS: &[LifecycleRow] = &[
                    records as `romMd5`), whose `Mmc3` constructor/reset sets the fixed pair to \
                    `((prg8k.length/2)-1)*2` = 14/15 (`:835-847`) and whose `newMachine()` in \
                    `advtail_grid.js:150` overrides only slots 0/1. The byte counts are this crate's \
-                   own measurement (`tests/prg_mapping.rs`). The forensic line's own uncertainty in \
-                   the same address region is P5b109 §2's remark that its eight pairing mismatches \
-                   are all `$E000+` shim names",
+                   own measurement (`tests/prg_mapping.rs`). Nothing external corroborates the row, \
+                   and that is now asked and answered rather than assumed: the forensic line says its \
+                   instruments read ROM bytes only through `rom_image.js`'s restored view (md5-pinned, \
+                   the same identity) plus a runtime `physOf`, never through these two `raw` windows \
+                   (their P5b110 reply, P5b111 §6). So the `$E000+` mention in their P5b109 §2 is a \
+                   coordinate-name collision, not a shared dependency: see \
+                   [`crate::prgimage`] for the three coordinate systems in play and why two of them \
+                   both call something `bank 7`",
         status: RowStatus::Unmodelled {
             why_not: "this is a machine-layer fact about a golden, not a domain behaviour, and the \
                       fix is not this crate's to invent: substituting banks 14/15 under `$C000`/`$E000` \
@@ -11114,5 +11149,189 @@ pub const ANGLE_LAW_ROWS: &[LifecycleRow] = &[
                                          station-level read of `$042C,x` at the load instant",
             ),
         },
+    },
+];
+
+// ---------------------------------------------------------------------------
+// P5c55: the *form* of a write is what decides what an equal row means
+// ---------------------------------------------------------------------------
+
+/// One band's census of the **form** of every bus write recorded inside the angle
+/// window `$030F..$0315`.
+///
+/// A reading, not a rule: the census counts recorded rows and classifies the
+/// instruction text the producer booked with them. No station name from it crosses
+/// into the model, and no phase of [`crate::Game::tick`] consumes any of it.
+#[derive(Clone, Copy, Debug)]
+pub struct AngleWindowWriteFormRow {
+    /// Band the census ran on.
+    pub tape: &'static str,
+    /// Write rows recorded for this band.
+    pub rows: u64,
+    /// Rows whose instruction is a store (`sta`/`stx`/`sty`).
+    pub store: u64,
+    /// Rows whose instruction is a read-modify-write (`inc`/`dec`/shift/rotate).
+    pub read_modify_write: u64,
+    /// Rows the classifier could not place, kept so an unfamiliar writer shows up
+    /// as a number rather than as a reassuring zero.
+    pub other: u64,
+    /// Rows where the byte held the same value before and after.
+    pub equal_value: u64,
+    /// How much of [`AngleWindowWriteFormRow::equal_value`] is the read-back half
+    /// of a read-modify-write execution. Zero on every band, which is the point of
+    /// the table: an equal row in this window is an equal **store**.
+    pub equal_from_read_back: u64,
+    /// The mnemonics seen, most frequent first.
+    pub mnemonics: &'static [&'static str],
+    /// What the row does not say.
+    pub note: &'static str,
+}
+
+/// The angle window has one write form on three bands, so the bus-write count in
+/// `tests/model_vs_trace.rs` (the L3 leg) and a changed-value count differ **only**
+/// by genuine equal rewrites — not by read-backs, which this window never has.
+///
+/// Scope, and it is the whole reach of these numbers: three bands
+/// (`tape_advL4` / `tape_play_l12` / `tape_2p`), the whole band rather than a
+/// frame window, the union of the three writer families the channel distinguishes
+/// (the census does not read that split, so a store-only census of the union is
+/// stronger than a census of one family), and byte addresses — no slot is claimed,
+/// and the forensic line's own ban on reading `cell - $030F` as a slot stands.
+/// Outside these three bands a read-modify-write writer to `$030F..$0315` is not
+/// excluded by anything here.
+pub const ANGLE_WINDOW_WRITE_FORM_ROWS: &[AngleWindowWriteFormRow] = &[
+    AngleWindowWriteFormRow {
+        tape: "tape_advL4",
+        rows: 3_550,
+        store: 3_550,
+        read_modify_write: 0,
+        other: 0,
+        equal_value: 2_804,
+        equal_from_read_back: 0,
+        mnemonics: &["sta"],
+        note: "79.0% of the writes put the byte back as it was; all of them stores",
+    },
+    AngleWindowWriteFormRow {
+        tape: "tape_play_l12",
+        rows: 3_710,
+        store: 3_710,
+        read_modify_write: 0,
+        other: 0,
+        equal_value: 3_124,
+        equal_from_read_back: 0,
+        mnemonics: &["sta"],
+        note: "84.2% equal, the highest share of the three bands, still all stores",
+    },
+    AngleWindowWriteFormRow {
+        tape: "tape_2p",
+        rows: 2_742,
+        store: 2_742,
+        read_modify_write: 0,
+        other: 0,
+        equal_value: 2_292,
+        equal_from_read_back: 0,
+        mnemonics: &["sta"],
+        note: "83.6% equal; this band is the one whose window also holds the second \
+               index family, and the census still sees one form",
+    },
+];
+
+/// One band of the counterparty reading: the same question asked of a byte that
+/// **does** have a read-modify-write writer, `$E0` (forensic line P5b111).
+///
+/// Kept as a reading of their counters, never as an input: the input phase of
+/// [`crate::Game::tick`] does not read any of it, and [`crate::domain::PadLatch`]
+/// keeps its own documented meaning.
+#[derive(Clone, Copy, Debug)]
+pub struct E0WriteFormRow {
+    /// Band the reading ran on.
+    pub tape: &'static str,
+    /// Frame budget of the recording.
+    pub frames: u64,
+    /// `W`: bus writes to the byte.
+    pub bus_writes: u64,
+    /// `Wfinal`: bus writes carrying a value.
+    pub value_carrying: u64,
+    /// `Wdummy`: the read-backs, one per read-modify-write execution.
+    pub read_backs: u64,
+    /// `rolFinal`: executions of the loader's rotate.
+    pub rotate_executions: u64,
+    /// Latch windows recorded (the `win` lines, counted).
+    pub windows: u64,
+    /// Rows the channel wrote for this band, which are **bit-4 movers** and not
+    /// the byte's write census.
+    pub bit4_rows: u64,
+    /// Of those rows, the ones a store wrote.
+    pub bit4_rows_store: u64,
+    /// Of those rows, the ones a read-modify-write execution wrote: strictly
+    /// positive here, which is what makes the angle-window zero above a measurement
+    /// rather than a blind classifier.
+    pub bit4_rows_read_back_capable: u64,
+    /// Frames where the byte differed from the previous frame at **frame end**,
+    /// measured from this crate's own `dd2-trace/v2` golden. Only the band that has
+    /// such a golden can answer; `None` is a missing instrument, not a zero.
+    pub frame_end_visible: Option<u64>,
+    /// What the row does not say.
+    pub note: &'static str,
+}
+
+/// One byte, one tape, five counts that are not interchangeable. Published on
+/// three bands, of which one (`tape_play1`) is also a golden band here.
+///
+/// The identities the tests check are the producer's own, re-derived from the
+/// counters rather than quoted: `W - Wfinal == Wdummy`, and that same number again
+/// as `R1`, `R2` and `rolFinal`, and `rolFinal == windows * 8` — one equal write per
+/// rotate, eight rotates per window. Their sum is why a `pre == post` row has to be
+/// read together with a form: 44% of this byte's bus writes are equal and **none**
+/// of them is a rewrite.
+pub const E0_WRITE_FORM_ROWS: &[E0WriteFormRow] = &[
+    E0WriteFormRow {
+        tape: "tape_play1",
+        frames: 6_000,
+        bus_writes: 79_831,
+        value_carrying: 44_351,
+        read_backs: 35_480,
+        rotate_executions: 35_480,
+        windows: 4_435,
+        bit4_rows: 161,
+        bit4_rows_store: 19,
+        bit4_rows_read_back_capable: 142,
+        frame_end_visible: Some(74),
+        note: "the only band with a golden on this side, so it is the only band where \
+               the frame-end count is measurable rather than absent: 74 frame \
+               boundaries at which the byte differed from the frame before, out of \
+               5,999 comparisons and 79,831 bus writes",
+    },
+    E0WriteFormRow {
+        tape: "tape_advL4",
+        frames: 4_200,
+        bus_writes: 57_205,
+        value_carrying: 31_781,
+        read_backs: 25_424,
+        rotate_executions: 25_424,
+        windows: 3_178,
+        bit4_rows: 669,
+        bit4_rows_store: 7,
+        bit4_rows_read_back_capable: 662,
+        frame_end_visible: None,
+        note: "no `dd2-trace` golden on this band: the frame-end column is an absent \
+               instrument here, and no comparison against our own sampling is possible",
+    },
+    E0WriteFormRow {
+        tape: "tape_fuzz_long",
+        frames: 2_600,
+        bus_writes: 23_455,
+        value_carrying: 13_031,
+        read_backs: 10_424,
+        rotate_executions: 10_424,
+        windows: 1_303,
+        bit4_rows: 2_221,
+        bit4_rows_store: 352,
+        bit4_rows_read_back_capable: 1_869,
+        frame_end_visible: None,
+        note: "the band where the debounce ring actually works (351 of its 1,303 \
+               windows moved bit 4, against 18 of 4,435 on play1): the store share of \
+               the bit-4 rows is the reading that changes between bands, not the \
+               read-back mechanism",
     },
 ];

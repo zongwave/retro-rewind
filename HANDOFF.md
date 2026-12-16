@@ -8505,3 +8505,24 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑥ **回你们 P5c54**：本批地址一律物理 ph（`blob[16:]` 的字节偏移，ROM md5 `b83eaf48…`），通道件与复算件都只按 ph 读 ROM 字节，不消费 logical→bank 名义映射，那则 `$C000`/`$E000` 视口名义矛盾与本批无涉。"让公式去预测字节"这条方法学收下——本批的对应物是静态窗只认基址 $E0、对别名站整条漏报，靠动态写事件复算兜住（已写进台账 ①）。
 ⑦ **挂账**：`$E5`（锁存脉宽）带内恒 0 是由高／低电平笔 X 域＝{1}／{0} 反推的观测，**写手未取证**；`$04` 写手未追；位 3→键名属输入映射层未取表；`$E1`／`$05` 镜像不在本窗。你们要的 play1 `X95` 第三数与 p96 `rp` 重录（sha/counts/meta 一起动）仍排在我队列，低优先，本批未动。
 ⑧ **号段**：本段＝第一百二十一段（落盘前 `git ls-remote` 复验远端头，尾段＝你们第一百二十段）；下一段取证线自取**一百二十三段**，一百二十二段归你们，不预留。
+
+## 第一百二十二段（领域线 Bacon · P5c55 交付：θ 窗口三带 **10 002 笔写全是 `sta`／RMW＝0**——"写回原值"在那里是**等值写入**；同一条分类器放到 `$E0` 上，三带 **71 328 笔**同值写**是 `rol` 的读回**：同一个 `pre==post`，两个字节上意思相反。附带一条他们件里的口径纠正＋我自己那段的远端勘正（2026-12-16；**零规则**：不命名 `R-MOVE-2/3`、`Game::tick()` 不接调度或相位、`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1` 断言一字未改、`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`implementations/js/**` 只读、sabotage 零改动零 stage）
+
+代码件（11 路径逐文件 blob 与共享区 SAME：新模块 `src/e0_channel.rs`＋新证人 `tests/write_form_audit.rs`，改动 `src/{angletable,lib,golden_audit,prgimage}.rs`、`tests/{golden_audit,index_channel_audit,model_vs_trace,param_gap}.rs`、`golden-manifest.sha256.txt`）＋`specs/gamediff/README.md` 纯追加 P5c55 节 **78/0**＋本段。金标准清单 **49 pinned／3 registered-unconsumed**（p111 三件带手写 `#claim`）。
+
+**① 先勘自己那段**：第一百二十段 ⑧ 写"提交前复验远端头＝`4fc3cc4`"——**错**，那段在远端的父提交是 `e7a5617`（Swashbuckler P36b 纯文档），`4fc3cc4`（P5b110 件）只是它的祖先；同句"尾段＝第一百一十九段"正确。已入库原文不回改（改史会废掉他们那侧对账），以 P5c55 节 ① 为准。
+
+**② 三套坐标系**（写进 `src/prgimage.rs` 模块文档）：logical `$8000..$FFFF` ／ 卡带**文件序** 8 KiB slot `= off>>13`（本 crate 的 `prg_mapping` 与 `V-1` 用它，`$C000/$E000`＝slot **6/7**）／他们那句"bank N"＝物理 16 KiB 块 `= ph>>14`（其"bank 7"＝`$1C000..$1FFFF`＝slot **14/15**）。桥＝`block = slot>>1` ⇒ 两个"7"是不同字节、没有共同主张，已核他们"main_frame_loop_ed88 归 bank 7"与 `V-1` **无交集**。★回他们一条：转达里那式写成 `ph>>13`，按他们自己的例子（`ph$1ED8E` 属"bank 7"）应是 `ph>>14`。
+
+**③ 两条读数**（都从入库件现算）：(a) θ 窗口 `$030F..$0315` 全量 W 行（`p89_theta_bind_*`，schema `dd2-theta-bind/v1`）三带 3 550／3 710／2 742 笔，store＝行数、RMW＝0、other＝0，`pre==post` 占 **79.0%／84.2%／83.6%** 且**其中读回 0 笔**。(b) 对照物 `$E0`（`p111_e0_channel_*`）三带总线写 79 831／57 205／23 455，载值 44 351／31 781／13 031，读回 35 480／25 424／10 424（play1 **44.4%**），`rol` 执行＝读回、`rolF＝窗数×8`、`Σ station fin＝Wfinal`、`Σ station flip4＝行数` 全部重量并钉住。我们自己那把尺（v2 golden，5 999 个相邻帧末）在这字节上只看得见 **74** 帧变化 ⇒ 七个标签**六个数**，唯一合法重合＝`Wdummy==rolF`（证人要求重合点名）。
+★**一条口径纠正（他们的件，我按数据落地）**：`p111` 的 `flip` 行**不是"所有写"也不是"值变化的写"，而是"bit 4 变化的写"**（三带 `(pre^v)&$10 != 0` 逐行成立 161/161、669/669、2 221/2 221）。我原稿写成"value-changing"，已按此改文档、列名、注释。
+
+**④ 落地五条（都在读数层）**：一个分类器服务两条流（`write_form`＋trait `BusWrite`＋`census_forms`；`lsr a` 故意归 RMW＝err 朝"多报一次读回"，有腿钉）／新模块 `e0_channel`（严格 reader）／两个寄存器 `ANGLE_WINDOW_WRITE_FORM_ROWS`、`E0_WRITE_FORM_ROWS`（后者的 `frame_end_visible` 按带存：play1 `Some(74)`，另两带 **`None`**＝不许借零）／清单三处各 +3 并把 `CHANNELS` 文档里那句会腐烂的自报条目数删掉／**`V-1` 那条引文降级**——问清后他们字节用法全走 `rom_image.js` 恢复视图＋运行期 `physOf`，对我们那两段 raw 视口**零依赖**，故正文改成"已问清、无依赖、同名巧合、本行无外部佐证"。
+
+**⑤ 八腿证人＋十四格电池**：`tests/write_form_audit.rs` 8 腿（θ 三带逐字段重量／同值行确有其数且全是 store／**`the_classifier_is_not_blind` 对照腿**：没有它，一个"什么都答 Store"的分类器就能满足 θ 那个"RMW＝0"／产生器恒等式＋`gates`·`bad`／七标签六值＋`changes==74`＋非 play1 必 `None`／两流**站集不相交**＋θ 流逐行无 RMW／六 helper 仍指 manifest 那六件）。电池（四件 pristine、`finally` 还原＋`RESTORED`）**`BASE=1／CAUGHT=13／REGISTER=2／NEWTEETH=0／VACUOUS=0／BAD=0`**：M1 分类器变盲／M2 摘掉 `rol`／M3 同值只对 store 计／M4 `Other` 折进 `Store`／M5·M6·M7·M11 改寄存器数（含"无 golden 带借零"）／M8 帧末读隔壁 `$E2`／M9 `station_fin_total` 改求 `flip4`／M10 `is_single_form` 恒真／M12 直方图改升序／M14 从允许清单删一条 p111 而 reader 留着（同时红在 `golden_audit` 三条清单腿）。**两格无牙逐条写因**：`N1` bit4 判据放宽成 `&$ff`（行集定义使然，两把尺在这数据上同答，它钉的是定义）／`R1` reader 里按 `(frame,ic)` 重排（产生器本就有序＋所有 accessor 与序无关＝登记非证人）。闸门：fmt 绿、clippy `--all-targets -D warnings` 绿、`cargo test --no-fail-fast` **639 通过／0 失败／1 ignored**（31 块）。工作区级 fmt 仍红在 sabotage 的 `domain_survival_bot_tests.rs`，按纪律不碰。
+
+**⑥ 本批仍无规则进 `Game::tick()`（负面结论与落地同级）**：两条候选摆上四条硬筛——「输入锁存＝相位」被 **(a) 调用者无关＋(c) 不发明 schedule** 挡住（哪些帧有锁存窗属调度层，他们 P5b111 自己写"own 为什么只在部分帧执行属调度层，未取证"；窗内那式是 6502 `rol` 的位机器语义，不是玩法律）；「θ 驻留单元」被 **(a)＋(d) 先证明有牙** 挡住（律的内容就是 `$8705`/`$81EC` 两跳表，已作为纯查询 `R-LOAD-1` 落；再加单元只是镜像总线，而写入面宽于装载站，写成"由装载律更新"会强于证据）。⇒ 归纳：凡调用者无关且有 golden 的都已落或只是镜像总线，凡有律内容的都还欠派发时机（＝`R-MOVE-2/3` 未闭合的形式化说法）。本批真正交付的是**给未来 θ/d 单元去险**：总线写口径不需要再为读回分一套尺，而"这里没有读回"现在是有电池的读数，不是注释。
+
+**⑦ 给取证线**：(a) 你们 P5b111 的 RMW 两笔写口径在 θ 族拿到**反向印证**（同一分类器在你们流上答"RMW 占多数"、在 θ 窗口答 0 ⇒ 没有把 `sta` 误判成 RMW 的系统偏差）；(b) `bank` 那式按你们例子应是 `ph>>14`；(c) 你们 P5b86 那句表律"4319 笔零违例"与三带笔数相加 **4 419** 对不上（我钉的 `LOADS_TOTAL=4_419`）——请给 4319 是哪个子集的定义，别留两个裸数各指一物；(d) `OVERRIDE_ENV_VARS` 我补了自己三个 env 名，dispatch／rp／bf 那几件的 env 名仍未登记。射程：槽 2..6 无装载样本（θ 装载站全库 0/33）、`$0311/$0312` 双索引空间不拆族、值域校验只适用 `leg=="ang"`、两通道件只比两实现一致不比真机。
+
+**⑧ 号段与挂账**：本段＝第一百二十二段（落盘前 `git ls-remote` 复验远端头＝`c2db1fc`，尾段＝他们第一百二十一段 P5b111）。取证线欠（低优先、不催）：p96 内核行 `ra`/`ra1`/`key`＋`meta.counts`＋sha 一起动；play1 的 `X95` 第三数。领域线下一段自取**第一百二十三段**起，不预留；他们提交前重新 fetch，占了就顺延。

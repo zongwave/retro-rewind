@@ -18,6 +18,29 @@
 //! constant so that a ROM image moving is a red test rather than a silent
 //! behaviour change, and one leg per rule compares the two.
 //!
+//! **Three coordinate systems name the same bytes, and two of them say `bank 7`.**
+//! Quote one without naming it and the sentence reads like a disagreement where
+//! there is none:
+//!
+//!   * the **logical CPU address** (`$8000..$FFFF`) a 6502 program executes
+//!     against; what a viewport is indexed by, and what
+//!     [`crate::advtail::ROM_UPPER_REFUSAL`] is a line through;
+//!   * the **cartridge-file-order 8 KiB slot** index (`0..16`) of the published
+//!     image, `slot = physical offset >> 13`: the counting this crate's
+//!     `tests/prg_mapping.rs` and row `V-1` of
+//!     [`crate::golden_audit::ROM_VIEWPORT_ROWS`] use, where the two viewport
+//!     windows turn out to be slots 6 and 7;
+//!   * the forensic line's **physical 16 KiB block** number, `ph >> 14` on the
+//!     same 256 KiB image (their workshop's inherited name). Their `ph$XXXXX`
+//!     label is the byte offset itself, and their "bank 7" is block 7 = the byte
+//!     range `$1C000..$1FFFF` = file-order slots **14 and 15** - the fixed pair.
+//!
+//! So "their bank 7" and "our bank 7" are `$1C000..$1FFFF` and `$0E000..$0FFFF`:
+//! different bytes, different windows, no shared claim. The bridge is arithmetic,
+//! `block = slot >> 1`, and the reason it is written down here is that this crate
+//! was told about a "bank 7 main_frame_loop" and had to check whether it touched
+//! row `V-1` before repeating it. It does not.
+//!
 //! Not a rule: no phase, no state, nothing in [`crate::Game::tick`]. This is
 //! evidence plumbing, in the same family as [`crate::golden_audit`].
 

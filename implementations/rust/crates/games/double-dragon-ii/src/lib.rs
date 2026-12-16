@@ -274,6 +274,7 @@ pub mod bf_branch;
 pub mod dispatch_channel;
 pub mod distcell;
 pub mod domain;
+pub mod e0_channel;
 pub mod game;
 pub mod gate;
 pub mod gate_grid;

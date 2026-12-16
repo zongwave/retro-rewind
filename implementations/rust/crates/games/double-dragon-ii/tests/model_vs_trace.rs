@@ -885,7 +885,15 @@ fn model_projects_handler_writes_onto_the_motion_layer() {
 /// rewrites — the same 144 the live head books as `sameEscape`. Counting an equal
 /// store as "no write" would move the triple pinned below from (649, 358, 17) to
 /// (571, 419, 34), so this is a bus-write count and is not comparable with a
-/// changed-value count.
+/// changed-value count. It is a bus-write count **of a particular kind**, and that
+/// is now measured rather than assumed: `tests/write_form_audit.rs` reads the whole
+/// write stream of the same three bands and finds no read-modify-write writer to
+/// `$030F..$0315` at all, so none of the equal rows here is the read-back half of a
+/// read-modify-write execution. That matters because the other possibility is real
+/// in this machine: on the input byte `$E0`, 35,480 of 79,831 bus writes on the same
+/// tape are read-backs of a rotate, and an equal row there is not a rewrite at all.
+/// Reading a `pre == post` count without its write form is how those two bytes get
+/// compared to each other by mistake.
 ///
 /// The same ledger says what the 358 mostly are **not**: the last store before a
 /// judged value comes from five routines, 282 of the 358 (78.8%) from one table

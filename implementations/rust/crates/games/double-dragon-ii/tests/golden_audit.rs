@@ -960,6 +960,7 @@ const SOURCE_SNAPSHOT: &[(&str, &str)] = &[
     ),
     ("distcell", include_str!("../src/distcell.rs")),
     ("domain", include_str!("../src/domain.rs")),
+    ("e0_channel", include_str!("../src/e0_channel.rs")),
     ("game", include_str!("../src/game.rs")),
     ("gate", include_str!("../src/gate.rs")),
     ("gate_grid", include_str!("../src/gate_grid.rs")),
