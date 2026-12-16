@@ -948,3 +948,15 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   回归门=_smoke(a779d9c3)+_flowsim+_fx+_tone。细节全在 p29_facehug_1216/README.md。
 - **门控**：本会话未跑新 golden 抓帧、未写 comparator、零引擎改动；"贴脸 e2e 执行"仍=用户明确启动指令后另开会话。
 - **提交**：sab_commit.sh —— p29_facehug_1216/ 全件 + 本段（HANDOFF-Swashbuckler.md）。
+
+## 16q. P29 归档落地推送 + 本会话复核：D-move 310 判定、P27/P28、README 双翼全绿，写域==origin/main（2026-12-16 本会话）✅
+- **接入（新起不 resume）**：接 §16p 承接指令——其"提交：sab_commit.sh —— p29_facehug_1216/ 全件 + §16p HANDOFF 段"本会话正式落地（上一会话移交时仅 dry 未 go）；P29 证据已安全推送，见下。
+- **自证**：pwd=/home/ft/wzong/workspace/retro-rewind；`git log --oneline -5 -- swashbuckler_js/` 本地 HEAD=680a1c1（P24 既存落后，禁 pull/rebase/reset/stash/merge），P25-P29 已在远端历史；写域限 swashbuckler_js 子树 + HANDOFF-Swashbuckler.md（README 拼图属用户明令本任务）。
+- **P29 提交推送（sab_commit.sh go）**：清单 13 件（HANDOFF-Swashbuckler.md + p29_facehug_1216/ 12 件）基于 origin/main 临时 worktree 提交并 `push origin HEAD:main` ⇒ **`d6390db` 已上远端，13/13 SAME**；worktree 已 remove/prune；此后 fetch 后磁盘与 origin/main 全量核实 FULL-SYNC（git hash-object 逐件 0 失配/0 缺失，含 16p 段已上线）。
+- **§15o 分叉复核（p25_recount.js 复跑 exit 0）**：RAW diff=310（310 实像素/0 空洞）→ 按非线性 HGR 映射 `(y&7)*0x400+((y>>3)&7)*0x80+(y>>6)*0x28+col` 重清实体列后**背景差异=0/8192**（旧 bg_chk.js 线性掩列实际未清任何字节）→ 310 全在 y64-127 实体带 c17-23(玩家 134)+c32-37(右敌 176)、idle 侧有值/D 侧 0x00 计 310 反向 0、c9-15 左人形差异=0 ⇒ **310=进实战首帧 f0 空带 vs f1 已画精灵的帧位伪影（跨 run 采集差），非渲染 bug、非左人形**（与 §16o/16p 判定逐字一致）。
+- **p27_compare.js（exit 0）**：D-move renderHires **0/8192**（df1..df10 九断言+稳定帧 df11..13==f11）+ idle 28/28（$09C8/$09C9 残值 0xD2/0x01 对齐）；golden sha 全命中（f0=70a14c2e/f1=e6f65360/f3=b42f7ba1/f5=f11=a85f6d67）。
+- **README 双翼（用户任务：右帧=左右两侧敌人进攻）**：scan_wing.js 复跑 **704 候选 exit 0**——top 40 全部双活（$00E9/$09CD &0xC0==0x80）、f=2262 score=0 首选（ed20 rr28 ll12 dR8=dL8 sym=0 全对称、rp0x11 lp0x19 pp0x08、双距 8=8、无特效/无死亡定格/无低位生物，备选 f=2265/2807/3043…）；`ascii2262.js` 文本预览确认右帧实为玩家居中+左敌人+右敌人同带夹击（非旧"仅单翼防守"画面）；右帧 png 磁盘 blob==origin/main（8cc6a215…），home_shot.js FRAME=2263 / 注释 FRAME=2262 在位。
+- **回归门**：本会话零引擎改动、四脚本只读无写盘；本段仅追加 HANDOFF。
+- **/tmp**：本会话无自建留存 scratch；未触碰他人运行物（/tmp/sabwt.* 为 DD2 P5b83/sabotage 提交残留 worktree，mtime 12-14/12-15，非本会话）；P29 证据已入库，/tmp 原物任清理。
+- **遗留（维持 §16n/16p）**：低位生物贴脸钳位 golden 帧 e2e 执行——捕获设施+就绪配方已在 p29_facehug_1216/，需用户明确启动指令后另开会话再做；forge $09DA→$08DA 距离字段笔误待复核；未建模 ZP 字段维持 §15u。
+- **写域**：本次=evidence p29_facehug_1216/ + HANDOFF；引擎/README 双翼早已在 origin/main。本段后再提交仅 HANDOFF-Swashbuckler.md。
