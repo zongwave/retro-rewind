@@ -2217,6 +2217,117 @@ fn the_survival_bot_rides_three_lives() {
     );
 }
 
+/// P209a: the **second game** under the firing bot, ridden to **its own** game over.
+///
+/// The gate crossed one boundary ([`the_survival_bot_rides_through_a_restart`]) and then
+/// rode the game after it for 800 frames without ever letting it *end*; the three-life
+/// ledger ride crosses twice but is a measurement, not a gate, and leaves both exit
+/// frames unpinned. What is new on the gate here: game two, played by the same policy
+/// with the same latch and the same full per-frame contract, ends on **its own pinned
+/// frame** through the same key-loop exit, and the **second** crossing — the parked
+/// passes, the steer key, the `$40DD` law, the restart frame, the field and page
+/// equalities — holds again, so the game three that follows rides clean.
+///
+/// Both exit frames are pinned to measured values, and those pins are the tooth:
+/// [`FIRE_COOLDOWN`] `2→3` moves the volley cadence, which moves every death of this
+/// seed, which moves the pinned exits — a trajectory drift across the first boundary
+/// cannot pass this test quietly.
+#[test]
+fn the_firing_bot_rides_the_second_game_to_its_own_game_over() {
+    const SEED: u16 = 0x8ACE;
+    /// Game one's exit, the frame P98a recorded for this seed and re-measured here;
+    /// game two's exit is measured at this harness and pinned by this test.
+    const GAME_ONE_EXIT: u32 = 2_426;
+    const GAME_TWO_EXIT: u32 = 7_729;
+    /// Frames of game three ridden after the second crossing: enough that the
+    /// twice-restarted session is proven to ride, the contract being per-frame in
+    /// [`bot_ride_frame`].
+    const GAME_THREE_FRAMES: u32 = 120;
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(SEED);
+    let (exit_one, frame) = bot_life_to_death(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut history,
+        &mut state,
+        0,
+        SEED,
+        GAME_ONE_EXIT,
+        12_000,
+        &mut NoTap,
+    );
+    assert_eq!(
+        exit_one, GAME_ONE_EXIT,
+        "game one left MAIN at frame {exit_one}, not the pinned {GAME_ONE_EXIT}"
+    );
+    let frame = cross_the_boundary(
+        &mut m, &mut game, &mut latch, &mut state, frame, SEED, &mut NoTap,
+    );
+    let (exit_two, frame) = bot_life_to_death(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut history,
+        &mut state,
+        frame,
+        SEED,
+        GAME_TWO_EXIT,
+        40_000,
+        &mut NoTap,
+    );
+    assert_eq!(
+        exit_two, GAME_TWO_EXIT,
+        "game two left MAIN at frame {exit_two}, not the pinned {GAME_TWO_EXIT} — the second \
+         game's trajectory moved"
+    );
+    let mut frame = cross_the_boundary(
+        &mut m, &mut game, &mut latch, &mut state, frame, SEED, &mut NoTap,
+    );
+    let mut third_exit: Option<(u32, u16)> = None;
+    for _ in 0..GAME_THREE_FRAMES {
+        if let Some(pc) = bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+            &mut NoTap,
+        ) {
+            third_exit = Some((frame, pc));
+            break;
+        }
+        frame += 1;
+    }
+    assert!(
+        third_exit.is_none(),
+        "game three left MAIN at {third_exit:?} after {} frames — the second crossing put the \
+         session somewhere this policy does not expect",
+        frame - exit_two - 3,
+    );
+    assert!(
+        !game.snapshot().restart_pending,
+        "the twice-restarted session still waits"
+    );
+    assert!(
+        state.touched > 100_000,
+        "two whole games touched only {} page bytes — the ride would certify too little to mean",
+        state.touched
+    );
+    println!(
+        "seed {SEED:#06x}: game one rode {exit_one} frames, game two rode {} frames to its own \
+         game over, game three rode {} frames past the second crossing; touched {} page bytes, \
+         net axis over {} boundaries — {net_changed} bytes the board's images differ by, \
+         {net_marked} marked as stored",
+        exit_two - exit_one - 3,
+        frame - exit_two - 3,
+        state.touched,
+        state.net_boundaries,
+        net_changed = state.net_changed_bytes,
+        net_marked = state.net_marked_bytes,
+    );
+}
+
 /// P106a: the 64 bytes of `$0400-$07FF` that no row of `$71A3` covers are
 /// **boot residue, not world state** — measured, not assumed.
 ///
