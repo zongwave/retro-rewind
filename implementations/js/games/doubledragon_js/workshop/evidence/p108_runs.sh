@@ -40,7 +40,7 @@ done
 for f in "$REC" "$BATT" "$GEN"; do python3 -c 'import ast,sys;ast.parse(open(sys.argv[1],encoding="utf-8").read())' "$f" || fail "$f 语法不过"; done
 for tb in $BANDS; do
   grep -q "\"$tb\":'" "$TL" || fail "① 通道答案钉缺 $tb"
-  grep -q "\"$tb\":{" "$REC" || fail "① 复算答案钉缺 $tb"
+  grep -Eq "\"$tb\": *\{" "$REC" || fail "① 复算答案钉缺 $tb"
   [ -s "evidence/p105_bf_downstream_$tb.jsonl" ] || fail "① p105 入库件读不到：$tb"
   [ -s "evidence/p107_cmpbr_channel_$tb.jsonl" ] || fail "① p107 入库件读不到：$tb"
   [ -s "evidence/p108_cmpup_channel_$tb.jsonl" ] || fail "① p108 入库件读不到：$tb"

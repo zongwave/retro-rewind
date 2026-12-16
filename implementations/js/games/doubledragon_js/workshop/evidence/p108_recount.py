@@ -15,9 +15,9 @@ import argparse, hashlib, json, os, subprocess, tempfile
 HERE=os.path.dirname(os.path.abspath(__file__)); WS=os.path.abspath(os.path.join(HERE,".."))
 BANDS=["tape_fuzz_long","tape_advL4","tape_play1"]; ROMMD5="b83eaf48d6047101ad604c830ba44e3a"
 PINS={  # ⑦ 答案钉（首跑 --pinprint 现算回填；此后必须逐字命中）
-  "tape_fuzz_long":{"badmap": 0, "below8k": 1979, "csHash": "83e91e8ab8d8e108", "ev": 11612, "evSha": "a26a7fa8978412e7", "iowin": 0, "jsr": 7030, "mapmis": 0, "nSt": 26, "nomap": 0, "notjsr": 0, "shimMis": 1127, "shimOk": 651, "stkwin": 825, "tgtEnc": 0, "tgtNarrow": 1812, "tgtNoRout": 5074, "tgtOther": 144, "undec": 0, "wrap": 1778},
-  "tape_advL4":{"badmap": 0, "below8k": 1475, "csHash": "95b684ef5a896da2", "ev": 16085, "evSha": "3615a94a8f3025a9", "iowin": 0, "jsr": 10508, "mapmis": 0, "nSt": 28, "nomap": 0, "notjsr": 0, "shimMis": 1922, "shimOk": 936, "stkwin": 1244, "tgtEnc": 0, "tgtNarrow": 2519, "tgtNoRout": 7807, "tgtOther": 182, "undec": 0, "wrap": 2858},
-  "tape_play1":{"badmap": 0, "below8k": 3243, "csHash": "c5506f6544907807", "ev": 20829, "evSha": "308fcf4f9e82d621", "iowin": 0, "jsr": 12978, "mapmis": 0, "nSt": 23, "nomap": 0, "notjsr": 0, "shimMis": 2145, "shimOk": 887, "stkwin": 1576, "tgtEnc": 0, "tgtNarrow": 2961, "tgtNoRout": 10001, "tgtOther": 16, "undec": 0, "wrap": 3032},
+  "tape_fuzz_long": {"badmap": 0, "below8k": 1979, "csHash": "77ffce2013b5b7f7", "ev": 11612, "evSha": "a26a7fa8978412e7", "iowin": 0, "jsr": 7030, "mapmis": 0, "nSt": 26, "nomap": 0, "notjsr": 0, "shimMis": 1127, "shimOk": 651, "stkwin": 825, "tgtEnc": 0, "tgtNarrow": 6874, "tgtNoRout": 0, "tgtOther": 156, "undec": 0, "wrap": 1778},
+  "tape_advL4": {"badmap": 0, "below8k": 1475, "csHash": "59f79043cb05312f", "ev": 16085, "evSha": "3615a94a8f3025a9", "iowin": 0, "jsr": 10508, "mapmis": 0, "nSt": 28, "nomap": 0, "notjsr": 0, "shimMis": 1922, "shimOk": 936, "stkwin": 1244, "tgtEnc": 0, "tgtNarrow": 10319, "tgtNoRout": 0, "tgtOther": 189, "undec": 0, "wrap": 2858},
+  "tape_play1": {"badmap": 0, "below8k": 3243, "csHash": "42d4460cc271344e", "ev": 20829, "evSha": "308fcf4f9e82d621", "iowin": 0, "jsr": 12978, "mapmis": 0, "nSt": 23, "nomap": 0, "notjsr": 0, "shimMis": 2145, "shimOk": 887, "stkwin": 1576, "tgtEnc": 0, "tgtNarrow": 12957, "tgtNoRout": 0, "tgtOther": 21, "undec": 0, "wrap": 3032},
 }
 ap=argparse.ArgumentParser(); ap.add_argument("--dir",default="/tmp/p108_acc")
 ap.add_argument("--pinprint",action="store_true")
@@ -44,9 +44,8 @@ def dec(ip):
             "tgt":(ip+2+(((o^0x80)-0x80)&0xffff)) if md=="r" else None}
 def hx(n,w=5): return "ph$"+format(n,"0"+str(w)+"x")
 def spans_of(name): return [tuple(x) for n,e,sp in RT if n==name for x in sp]
-def tgt_phys(r1p,tgt):
-    bank=(r1p>>14)&3; par=1 if (tgt&0x2000) else 0
-    return ((bank*2+par)<<13)|(tgt&0x1fff)
+def tgt_phys(r1p,tgt):  # P5b109 勘正：16KB 窗口基址；旧式 &3 在块号≥8 时高位回绕
+    return ((r1p>>14)<<14)+(tgt-0x8000)
 def p2log(ph): return (0xA000+(ph&0x1FFF)) if ((ph>>13)&1) else (0x8000+(ph&0x1FFF))
 tot_all={}
 for tb in BANDS:

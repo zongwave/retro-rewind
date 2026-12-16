@@ -6,7 +6,7 @@
                ② 改工具副本（判据位／答案钉）。
   正对照（"两边都对得上"的证人须配成正对照）：
     CTL-off  第 0 层解码位从 r1p-2 退回 r1p-3 ⇒ jsr 类必须塌光（本批勘正的偏移在承重）；
-    CTL-bank JSR 目标的 bank 不取快照 bank（写死 0）⇒ 窄段命中必须归零（同 bank 前提在承重）；
+    CTL-bank 往 tgtPhys 注入 P5b108 旧块回绕式 ⇒ 必须逐字复现旧表读数（P5b109 勘正在承重）；
     CTL-wrap wrap 归属位从 r1p-2 挪到 r1p+40 ⇒ wrap 类必须掉进 wrap-unowned（段表位在承重）。
   stdout 遮罩跑批目录。
 用法: python3 evidence/p108_battery.py [--dir=/tmp/p108_batt] [--stream <A.play1 流>]
@@ -95,8 +95,8 @@ DEPIN=[('"tape_play1":', '"tape_play1_off":', 1)]   # 摘掉答案钉，让正�
 ctl("CTL-off","第 0 层解码位退回 r1p-3 ⇒ jsr 类必须塌光",[("decAt(e.r1p-2)","decAt(e.r1p-3)",1)]+DEPIN,
     lambda o:(clsrow(o,"jsr")==0 and any(str(k).startswith("notjsr") for k,_ in sumrow(o)["clsTot"]),
               "jsr=%d，notjsr 出现=%s"%(clsrow(o,"jsr"),any(str(k).startswith("notjsr") for k,_ in sumrow(o)["clsTot"]))))
-ctl("CTL-bank","目标 bank 写死 0 ⇒ 窄段命中必须归零",[("const bank=(r1p>>14)&3","const bank=0",1)]+DEPIN,
-    lambda o:(sumrow(o)["tg"]["narrow"]==0,"目标四类="+json.dumps(sumrow(o)["tg"])))
+ctl("CTL-bank","注入旧块回绕式 ⇒ 逐字复现旧表读数（2961/0/16/10001）",[("const tgtPhys=(r1p,tgt)=>(((r1p>>>14)<<14)+(tgt-0x8000));","const tgtPhys=(r1p,tgt)=>{const bank=(r1p>>14)&3, par=(tgt&0x2000)?1:0; return ((bank*2+par)<<13)|(tgt&0x1fff);};",1)]+DEPIN,
+    lambda o:(sumrow(o)["tg"]=={"narrow":2961,"enc":0,"other":16,"norout":10001},"目标四类="+json.dumps(sumrow(o)["tg"])))
 ctl("CTL-wrap","wrap 归属位挪到 r1p+40 ⇒ wrap 类必须掉",[("ownerOf(e.r1p-2)","ownerOf(e.r1p+40)",1)]+DEPIN,
     lambda o:(_wrapset(o)!={"wrap:far_wrap_bank2_8000","wrap:far_wrap_bank6_abb0"} and sum(
                 v for k,v in sumrow(o)["clsTot"] if str(k).startswith("wrap"))>0,

@@ -40,7 +40,9 @@ const hex5=(n)=>"ph$"+n.toString(16).padStart(5,"0");
 const hex4=(n)=>"$"+(n&0xffff).toString(16).padStart(4,"0");
 const r1pblk7=(ph)=>((ph>>13)&7)===7;
 /* 快照 bank 下的目标物理址：窗口奇偶由目标逻辑址定，bank 高位由 r1p 定（同 bank 前提＝mapOk 腿已核） */
-const tgtPhys=(r1p,tgt)=>{const bank=(r1p>>14)&3, par=(tgt&0x2000)?1:0; return ((bank*2+par)<<13)|(tgt&0x1fff);};
+/* P5b109 勘正：旧式 (r1p>>14)&3 在 phys≥$10000（块号≥8）时高位回绕，把目标块算低 8 块；
+   16KB 窗口基址＝(r1p>>>14)<<14，目标 logical-$8000 即窗内偏移（与 p2log 奇偶配对一致）。 */
+const tgtPhys=(r1p,tgt)=>(((r1p>>>14)<<14)+(tgt-0x8000));
 const spanHas=(spans,ph)=>spans.some(([lo,hi])=>ph>=lo&&ph<hi);
 const p2log=(ph)=>{const b=ph>>13,o=ph&0x1FFF;return (b&1)?0xA000+o:0x8000+o;};
 function decAt(ph){ if(ph<0||ph>=P.length) return {mn:null,md:null}; const op=P[ph],md=MD[op];
@@ -55,9 +57,9 @@ function idiomSha(){ const d=path.join(W,"..","idiom");
   return h.digest("hex"); }
 const hv=(mp)=>[...mp.entries()].sort((a,b)=>(b[1]-a[1])||(a[0]<b[0]?-1:1)).slice(0,12);
 const PINS={
-  "tape_fuzz_long":'[26,11612,11612,{"narrow":1812,"enc":0,"other":144,"norout":5074},651,1127,"a26a7fa8978412e7"]',
-  "tape_advL4":'[28,16085,16085,{"narrow":2519,"enc":0,"other":182,"norout":7807},936,1922,"3615a94a8f3025a9"]',
-  "tape_play1":'[23,20829,20829,{"narrow":2961,"enc":0,"other":16,"norout":10001},887,2145,"308fcf4f9e82d621"]',
+  "tape_fuzz_long":'[26,11612,11612,{"narrow":6874,"enc":0,"other":156,"norout":0},651,1127,"a26a7fa8978412e7"]',
+  "tape_advL4":'[28,16085,16085,{"narrow":10319,"enc":0,"other":189,"norout":0},936,1922,"3615a94a8f3025a9"]',
+  "tape_play1":'[23,20829,20829,{"narrow":12957,"enc":0,"other":21,"norout":0},887,2145,"308fcf4f9e82d621"]',
 };
 if(HAS("--selfcheck")){
   for(const tb of ["tape_fuzz_long","tape_advL4","tape_play1"]){

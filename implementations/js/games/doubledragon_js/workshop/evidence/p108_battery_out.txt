@@ -14,7 +14,7 @@ M13      meta.srcSha 改零（带子 sha）                                 期�
 M14      站行的例程归属字段改成假名（⇄段表现算）                                   期望 G2     | G2
 M7       工具副本答案钉改一字（play1 evSha 尾字段）                            期望 G7     | G7
 CTL-off  第 0 层解码位退回 r1p-3 ⇒ jsr 类必须塌光                           期望 CTL    | jsr=0，notjsr 出现=True
-CTL-bank 目标 bank 写死 0 ⇒ 窄段命中必须归零                                期望 CTL    | 目标四类={"narrow": 0, "enc": 0, "other": 0, "norout": 12978}
+CTL-bank 注入旧块回绕式 ⇒ 逐字复现旧表读数（2961/0/16/10001）                    期望 CTL    | 目标四类={"narrow": 2961, "enc": 0, "other": 16, "norout": 10001}
 CTL-wrap wrap 归属位挪到 r1p+40 ⇒ wrap 类必须掉                          期望 CTL    | wrap 类身份集=wrap:e8_bit20_clear_fce3,wrap:far_wrap_bank2_8003
 电池格=18 BASE=1 CAUGHT=17 VACUOUS=0 BAD=0
 PASS 电池：基准过／全部落在指定闸（含 3 格正对照）
