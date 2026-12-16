@@ -183,6 +183,8 @@ T34  GDDGEGGGGGGEGGGD   ┘
 - **旧待办状态**：#5（找原始 .nib/.dsk）**达成**；#1/#3/#4（IFCC/apple2.net/8bitlogiches/关键词）**被替代**——provenance 已由 Asimov 归档 + 4am 记录直接给出；#2（archive.org）仍被封锁但**对 provenance 已非必需**。
 - **路由 (c) 惯性下移**：`.nib` 与 `(clean rip).dsk` 现可作为 Apple II 仿真挂载候选（apple2js 动态取证栈，P8 已用），若在可用仿真会话中可引导，即可产出真机 golden 帧、为字节级对拍铺路。**本环境未做 boot 评估**（新大块工作/另会话），此处只钉住"材料可及 + 精确 URL/哈希"。
 
+- **路由 (c) boot 评估达成（2026-12-16 P35，勘正上句）**：上句"本环境未做 boot 评估"已被本会话勘破——apple2js 动态取证栈（`implementations/js/machines/apple2-golden`）离线跑通，`(clean rip).dsk`（fmt=do）与原始 `Swashbuckler.nib`（fmt=nib 原生 nibble 直解 232,960B）**双双引导进实战**；按 `$0A8F` 帧界抓帧，D-move 带 12 帧与已入库破解盘 golden **逐字节 0/8192**（f00=70a14c2e→f01/02=e6f65360→f03/04=b42f7ba1→f05+=a85f6d67 全序列），clean-rip==nib 同帧也逐字节互等 ⇒ **路由 (c) 的 golden oracle 已可从原始派生态盘独立复现**。停驻伪影：本盘系引导在 `$1B49/$1B4C` 同段 `BIT $C000/BPL` 等待循环，相位比破解盘偏 4 cycles，粗步进 100% 落 `$1B4C` ⇒ 旧 `swash_record.ts` 必判超时（纯 harness 口径，非盘差异）；新 `p35_boot_capture.ts` 双相位停驻即跑通。复现：`workshop/evidence/p35_boot_eval_1216/`（3 件）；盘本体 `/tmp/a2fetch/` 不入库。引擎零改动（hash a779d9c3 不变）。
+
 ---
 
 
