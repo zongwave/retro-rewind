@@ -15,14 +15,16 @@ use crate::generated;
 use crate::ram_map::{
     ACTIVE_BOMBER_COUNT, ACTIVE_BOMB_COUNT, BOMBER_MODE, BOMB_DROP_COUNTER, BOMB_DX_TABLE,
     BOMB_DY_TABLE, BOMB_OLD_STATUS, BOMB_OLD_X_HI, BOMB_OLD_X_LO, BOMB_OLD_Y, BOMB_STATUS,
-    BOMB_VELOCITY_INDEX, BOMB_X_HI, BOMB_X_LO, BOMB_Y, BUTTON_FIRE_COUNTER, CURRENT_GUN_ANGLE,
-    DELAY_COUNTER, DESIRED_GUN_ANGLE, DIFFICULTY, FLIER_BASE, FLIER_CREATE_RAMP,
-    FLIER_CREATE_THRESHOLD, FLIER_OLD_X_COLUMN, FLIER_OLD_X_PIXEL, FLIER_OLD_Y, FLIER_ROWS_TABLE,
-    FLIER_STATUS, FLIER_X_COLUMN, FLIER_X_PIXEL, FLIER_X_VELOCITY, FLIER_Y, FLIER_Y_VELOCITY,
-    GROUND_BASE, GROUND_CENTREWARD_LEFT_BASE, GROUND_CENTREWARD_RIGHT_BASE,
-    GROUND_CENTRE_LEFT_COLUMN, GROUND_CENTRE_RIGHT_COLUMN, GROUND_CREST_BASE, GROUND_CREST_COLUMNS,
-    GROUND_INIT_LAST_COLUMN, GROUND_TWIN_BASE, GUN_BASE_ONCE_FLAG, GUN_DESTROY_TIMER, HELI_COUNT,
-    HIGH_BYTE_MASK, HIRES_ROW_HIGH_TABLE, HIRES_ROW_LOW_TABLE, LOW_BYTE_MASK, PADDLE_NUM,
+    BOMB_VELOCITY_INDEX, BOMB_X_HI, BOMB_X_LO, BOMB_Y, BUTTON_FIRE_COUNTER, CP_CHECK_COUNTER,
+    CURRENT_GUN_ANGLE, DELAY_COUNTER, DESIRED_GUN_ANGLE, DIFFICULTY, DROP_EVENT_COUNTER,
+    FLIER_BASE, FLIER_CREATE_COUNTER, FLIER_CREATE_RAMP, FLIER_CREATE_THRESHOLD,
+    FLIER_OLD_X_COLUMN, FLIER_OLD_X_PIXEL, FLIER_OLD_Y, FLIER_ROWS_TABLE, FLIER_STATUS,
+    FLIER_X_COLUMN, FLIER_X_PIXEL, FLIER_X_VELOCITY, FLIER_Y, FLIER_Y_VELOCITY, GROUND_BASE,
+    GROUND_CENTREWARD_LEFT_BASE, GROUND_CENTREWARD_RIGHT_BASE, GROUND_CENTRE_LEFT_COLUMN,
+    GROUND_CENTRE_RIGHT_COLUMN, GROUND_CREST_BASE, GROUND_CREST_COLUMNS, GROUND_INIT_LAST_COLUMN,
+    GROUND_TWIN_BASE, GUN_BASE_ONCE_FLAG, GUN_DESTROY_TIMER, HELI_COUNT, HELI_MODE_COUNTER,
+    HELI_MODE_WRAP_COUNT, HIGH_BYTE_MASK, HIGH_SCORE_HI, HIGH_SCORE_LO, HIRES_ROW_HIGH_TABLE,
+    HIRES_ROW_LOW_TABLE, LOW_BYTE_MASK, OLD_GUN_ANGLE, PADDLE_NUM, PADDLE_PREV_BASE,
     PADDLE_SEL_FLAG, PARA_BASE, PARA_COLLATERAL_SCORE_RETURN, PARA_DRAW_BODY_RETURN,
     PARA_DRAW_CHUTE_RETURN, PARA_DRAW_PASS, PARA_DROP_RAMP, PARA_DROP_THRESHOLD,
     PARA_ERASE_BODY_RETURN, PARA_ERASE_CHUTE_RETURN, PARA_ERASE_PASS, PARA_EXPLOSION_ARM,
@@ -30,9 +32,9 @@ use crate::ram_map::{
     PARA_NEXT_RECORD, PARA_OLD_STATUS, PARA_OLD_Y, PARA_ROW_STORE_JOIN, PARA_ROW_TABLE,
     PARA_SPRAY_RETURN, PARA_X, PARA_Y, PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y, RNG_WORD_HI,
     RNG_WORD_LO, SABOTAGE_SIDE, SABO_ANIM_MODE, SCORE_DELTA_HI, SCORE_DELTA_LO, SCORE_HI, SCORE_LO,
-    SCORE_SHIFT_HI, SCORE_SHIFT_LO, SCORE_SIGNIFICANT, SHELL_ACTIVE, SHELL_DX_HI, SHELL_DX_LO,
-    SHELL_DY_HI, SHELL_DY_LO, SHELL_PRE_BYTE, SHELL_X_HI, SHELL_X_LO, SHELL_Y_HI, SHELL_Y_LO,
-    SHRAPNEL_COLOR, SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS, SHRAPNEL_OLD_X_COLUMN,
+    SCORE_SHIFT_HI, SCORE_SHIFT_LO, SCORE_SIGNIFICANT, SET_TO_ONE, SHELL_ACTIVE, SHELL_DX_HI,
+    SHELL_DX_LO, SHELL_DY_HI, SHELL_DY_LO, SHELL_PRE_BYTE, SHELL_X_HI, SHELL_X_LO, SHELL_Y_HI,
+    SHELL_Y_LO, SHRAPNEL_COLOR, SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS, SHRAPNEL_OLD_X_COLUMN,
     SHRAPNEL_OLD_X_PIXEL_X8, SHRAPNEL_OLD_Y, SHRAPNEL_SPAWN_COLOR, SHRAPNEL_SPAWN_COLOR_REROLLS,
     SHRAPNEL_SPAWN_COLOR_SET, SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET, SHRAPNEL_SPAWN_COL_HI,
     SHRAPNEL_SPAWN_COL_LO, SHRAPNEL_SPAWN_COUNT_TABLE, SHRAPNEL_SPAWN_ENTRY_X,
@@ -43,8 +45,9 @@ use crate::ram_map::{
     SHRAPNEL_SPAWN_Y_VELOCITY_BIAS, SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN, SHRAPNEL_X_PIXEL_X8,
     SHRAPNEL_X_VELOCITY, SHRAPNEL_Y, SHRAPNEL_Y_VELOCITY, SIDE_PICK_INNER_LEFT,
     SIDE_PICK_INNER_RIGHT, SIDE_PICK_OUTER_LEFT, SIDE_PICK_OUTER_RIGHT, SIDE_PICK_WINDOW_ADDS,
-    SOUND_EFFECT, SOUND_STEP, STACK_PAGE, WALK_IN_PROGRESS, WAVE_COUNTER, XC_TO_BYTE_TABLE,
-    XC_TO_PIXEL_TABLE,
+    SOUND_EFFECT, SOUND_STEP, STACK_PAGE, UPDATES_BUTTON_RETURN, UPDATES_FLIERS_RETURN,
+    UPDATES_SHRAPNEL_RETURN, UPDATES_SOUND_RETURN, WALK_IN_PROGRESS, WAVE_COUNTER,
+    XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
 };
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
@@ -169,8 +172,8 @@ fn cold_init<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_imm(c, bus, 0x00);
     sta_abs(c, bus, SCORE_LO);
     sta_abs(c, bus, SCORE_HI);
-    sta_abs(c, bus, 0x42E6);
-    sta_abs(c, bus, 0x42E7);
+    sta_abs(c, bus, HIGH_SCORE_LO);
+    sta_abs(c, bus, HIGH_SCORE_HI);
 }
 
 /// `$400E-$4044`: promote the current score to the high score when it wins,
@@ -178,12 +181,12 @@ fn cold_init<B: Bus>(c: &mut Cpu, bus: &mut B) {
 /// `$4039` DEX/BNE pause loop stays in the generated stream.
 fn warm_init<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_abs(c, bus, SCORE_HI);
-    cmp_abs(c, bus, 0x42E7);
+    cmp_abs(c, bus, HIGH_SCORE_HI);
     let mut new_high = false;
     if !branch_rel(c, bus, 0x90, 0x16, !c.c, 0xD0) {
         if !branch_rel(c, bus, 0xD0, 0x08, !c.z, 0xAD) {
             lda_abs(c, bus, SCORE_LO);
-            cmp_abs(c, bus, 0x42E6);
+            cmp_abs(c, bus, HIGH_SCORE_LO);
             if !branch_rel(c, bus, 0x90, 0x0C, !c.c, 0xAD) {
                 new_high = true;
             }
@@ -193,9 +196,9 @@ fn warm_init<B: Bus>(c: &mut Cpu, bus: &mut B) {
     }
     if new_high {
         lda_abs(c, bus, SCORE_HI);
-        sta_abs(c, bus, 0x42E7);
+        sta_abs(c, bus, HIGH_SCORE_HI);
         lda_abs(c, bus, SCORE_LO);
-        sta_abs(c, bus, 0x42E6);
+        sta_abs(c, bus, HIGH_SCORE_LO);
     }
     jsr_push(c, bus, 0x8C, 0x6D);
     print_title(c, bus);
@@ -689,7 +692,7 @@ fn ind_y_write<B: Bus>(c: &mut Cpu, bus: &mut B, zp: u8, v: u8) {
 /// new angle. 12 rows x 4 bytes, each row XORed into HIRES at offsets $11-$14.
 fn redraw_gun<B: Bus>(c: &mut Cpu, bus: &mut B) {
     let _ = fetch_const(c, bus, 0xAE);
-    let v = abs_read(c, bus, 0x42E9);
+    let v = abs_read(c, bus, OLD_GUN_ANGLE);
     c.x = v;
     c.nz(v);
     edge(c);
@@ -868,7 +871,7 @@ fn redraw_gun<B: Bus>(c: &mut Cpu, bus: &mut B) {
     c.nz(v);
     edge(c);
     let _ = fetch_const(c, bus, 0x8D);
-    abs_write(c, bus, 0x42E9, c.a);
+    abs_write(c, bus, OLD_GUN_ANGLE, c.a);
     edge(c);
     do_rts(c, bus, 0x60, 0x00);
 }
@@ -1720,9 +1723,9 @@ fn print_title<B: Bus>(c: &mut Cpu, bus: &mut B) {
     ldy_imm(c, bus, 0x03);
     call_print_string(c, bus);
 
-    lda_abs(c, bus, 0x42E7);
+    lda_abs(c, bus, HIGH_SCORE_HI);
     sta_zp(c, bus, 0x7D);
-    lda_abs(c, bus, 0x42E6);
+    lda_abs(c, bus, HIGH_SCORE_LO);
     sta_zp(c, bus, 0x7C);
     call_print_dec16(c, bus);
 
@@ -5412,7 +5415,7 @@ fn init_game<B: Bus>(c: &mut Cpu, bus: &mut B) {
 
     lda_imm(c, bus, 0x00);
     for base in [
-        0x42E8u16,
+        GUN_DESTROY_TIMER,
         SABOTAGE_SIDE,
         WALK_IN_PROGRESS,
         GUN_BASE_ONCE_FLAG,
@@ -5567,19 +5570,19 @@ fn jsr_to<B: Bus>(c: &mut Cpu, bus: &mut B, lo: u8, hi: u8, ret: u16) -> bool {
 /// check every 256th frame.
 fn do_updates<B: Bus>(c: &mut Cpu, bus: &mut B) {
     jsr_push(c, bus, 0x8A, 0x62);
-    run_to(c, bus, 0x427D);
+    run_to(c, bus, UPDATES_FLIERS_RETURN);
 
     jsr_push(c, bus, 0x3F, 0x42);
-    run_to(c, bus, 0x4280);
+    run_to(c, bus, UPDATES_BUTTON_RETURN);
 
     jsr_push(c, bus, 0x5C, 0x6C);
-    run_to(c, bus, 0x4283);
+    run_to(c, bus, UPDATES_SOUND_RETURN);
 
     jsr_push(c, bus, 0xEE, 0x52);
-    run_to(c, bus, 0x4286);
+    run_to(c, bus, UPDATES_SHRAPNEL_RETURN);
 
     let _ = fetch_const(c, bus, 0xEE);
-    abs_inc(c, bus, 0x42BB);
+    abs_inc(c, bus, CP_CHECK_COUNTER);
     edge(c);
 
     let _ = fetch_const(c, bus, 0xD0);
@@ -5887,16 +5890,16 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_abs_x(c, bus, FLIER_CREATE_RAMP);
     sta_abs(c, bus, FLIER_CREATE_THRESHOLD);
 
-    inc_abs(c, bus, 0x42E2);
+    inc_abs(c, bus, HELI_MODE_COUNTER);
     let taken = !c.z;
     if !branch_rel(c, bus, 0xD0, 0x35, taken, 0xEE) {
-        inc_abs(c, bus, 0x42E3);
-        lda_abs(c, bus, 0x42E3);
+        inc_abs(c, bus, HELI_MODE_WRAP_COUNT);
+        lda_abs(c, bus, HELI_MODE_WRAP_COUNT);
         cmp_imm(c, bus, 0x03);
         let taken = !c.c;
         if !branch_rel(c, bus, 0x90, 0x2B, taken, 0xA9) {
             lda_imm(c, bus, 0x00);
-            sta_abs(c, bus, 0x42E3);
+            sta_abs(c, bus, HELI_MODE_WRAP_COUNT);
             lda_imm(c, bus, 0x06);
             sta_abs(c, bus, DELAY_COUNTER);
             inc_abs(c, bus, WAVE_COUNTER);
@@ -5923,7 +5926,7 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
         }
     }
 
-    lda_abs(c, bus, 0x4263);
+    lda_abs(c, bus, SET_TO_ONE);
     let taken = c.z;
     if !branch_rel(c, bus, 0xF0, 0x22, taken, 0x20) {
         if !jsr_to(c, bus, 0xF8, 0x58, 0x4132) {
@@ -5944,11 +5947,11 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
         if !jsr_to(c, bus, 0xD6, 0x69, 0x4141) {
             return;
         }
-        dec_abs(c, bus, 0x42D6);
+        dec_abs(c, bus, DROP_EVENT_COUNTER);
         let taken = !c.z;
         if !branch_rel(c, bus, 0xD0, 0x0B, taken, 0xA9) {
             lda_imm(c, bus, 0x15);
-            sta_abs(c, bus, 0x42D6);
+            sta_abs(c, bus, DROP_EVENT_COUNTER);
             if !jsr_to(c, bus, 0x1C, 0x44, 0x414E) {
                 return;
             }
@@ -5969,11 +5972,11 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
     if !jsr_to(c, bus, 0x3F, 0x42, 0x415F) {
         return;
     }
-    dec_abs(c, bus, 0x42D7);
+    dec_abs(c, bus, FLIER_CREATE_COUNTER);
     let taken = !c.z;
     if !branch_rel(c, bus, 0xD0, 0x08, taken, 0xA9) {
         lda_imm(c, bus, 0x0A);
-        sta_abs(c, bus, 0x42D7);
+        sta_abs(c, bus, FLIER_CREATE_COUNTER);
         if !jsr_to(c, bus, 0x9A, 0x61, 0x416C) {
             return;
         }
@@ -6043,7 +6046,7 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
     let _ = read_const(bus, c.pc, 0xFD);
     c.c = true;
     edge(c);
-    sbc_abs_x(c, bus, 0x42DC);
+    sbc_abs_x(c, bus, PADDLE_PREV_BASE);
     cmp_imm(c, bus, 0xFF);
     let taken = c.c;
     if !branch_rel(c, bus, 0xB0, 0x10, taken, 0xC9) {
@@ -6051,7 +6054,7 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
         let taken = !c.c;
         if !branch_rel(c, bus, 0x90, 0x0C, taken, 0x98) {
             tya(c, bus, 0x9D);
-            sta_abs_x(c, bus, 0x42DC);
+            sta_abs_x(c, bus, PADDLE_PREV_BASE);
             sta_abs(c, bus, DESIRED_GUN_ANGLE);
             lda_imm(c, bus, 0x01);
             sta_abs(c, bus, PADDLE_SEL_FLAG);

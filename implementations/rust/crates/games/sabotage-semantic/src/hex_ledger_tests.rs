@@ -343,6 +343,19 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// [`crate::domain_para_pass_naming_tests`] (the ROM's own bytes at `$4D4A`, and the tracked
 /// disassembly `sabotage_js/docs/DISASSEMBLY.md` for the code addresses — the backend erases
 /// its code ranges to `$FF`, so those bytes are not on the machine to read).
+/// ★【P231a】 named the **`$42xx` game-state family the frame body counts on** — the two event
+/// counters that decide whether this frame drops or creates (`$42D6`/`$42D7`, with the
+/// finding that the data listing lays each pair out as one `.byte $00,$00` row while the
+/// **code** drains them with different reload values), the heli-mode pair and the wave tally it
+/// drives (`$42E2`/`$42E3`), the copy-protection counter (`$42BB`), the last-paddle-reading base
+/// (`$42DC`), the high-score BCD pair (`$42E6`/`$42E7`), the angle the turret sprite is painted
+/// at (`$42E9`), the flag that opens the update block at all (`$4263`), and the four `JSR`
+/// return points of `do_updates`' fan-out (`$427D`/`$4280`/`$4283`/`$4286`) —
+/// which removed **27** sites and set 277). The same batch folded **18** duplicate spellings in
+/// [`crate::domain_export`] onto that one registry, which is why the *named* total moved from
+/// 236 to **230** while no provenance was lost: a fold onto a name that already exists removes a
+/// spelling and adds none. ★That is the asymmetry to remember before touching the floor below —
+/// naming always raises `named`, folding always lowers it, and only `bare` ratchets upward.
 /// Lowering a number is the intended edit; raising one needs a sentence about why an
 /// address could not be named in [`crate::ram_map`].
 const BUDGET: [(&str, usize); 6] = [
@@ -351,7 +364,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 304),
+    ("semantic_routines", 277),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to
@@ -417,6 +430,12 @@ fn production_bare_addresses_stay_under_budget() {
     // by deleting them. Measured the same way after 【P187a】: 210 named sites across the six
     // production files — 【P165a】's 198 (23 of them the registry it introduced) plus the 12 state
     // bytes 【P187a】 added to [`crate::ram_map`].
+    //
+    // ★【P231a】 reads **230**, and deliberately does not raise this floor to meet it: 18 of
+    // those sites moved out of `domain_export` by *folding* duplicates onto a name the registry
+    // already had, which lowers the count without losing a byte of provenance. A floor pinned at
+    // the current reading would turn the next honest fold into a red gate, so the floor stays at
+    // the number that means "the provenance is still there" (210) and `bare` carries the ratchet.
     assert!(
         named_total >= 210,
         "only {named_total} hex literals sit in named definitions across {} production files: \

@@ -1,8 +1,17 @@
 # HANDOFF 归档 — Sabotage (Apple II, 1981) 语义重建
 
 从 `HANDOFF.md` 分层搬出的历史批次块，** newest 在上 **，内容逐字未改（append-only 台账，只搬地方）。
-最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`（P227a 落账那天把 P221a…P214a 七块搬了下来，块数 7→14；P230a 落账那天再搬 P225a 一块，17→18）。
+最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`（P227a 落账那天把 P221a…P214a 七块搬了下来，块数 7→14；P231a 落账那天再搬 P226b 一块，18→19）。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
+
+## P226b（本批自指不写 SHA，用 `git log --oneline --grep='P226b'` 找）：**★口径审计批：把我复述了两轮的"两道硬门槛还没过／完成度 ≈70%"逐条拿去问证据——两条都已过，口径改成 ≈80%（区间 78–82%），并把 `lifecycle_tests.rs` 文件头那条 P87a 时代的旧文就地更正**
+
+- ★**门槛一已过（`Game::tick()` 长程逐帧差分）**：`domain_survival_bot_tests::the_board_ride_holds_through_the_whole_game` ＝ `for frame in 0..=GAME_OVER_FRAME { game.tick(…); m.run_frame(…); 比整页 8,192 字节＋每个导出字段＋文本轴＋喇叭 }`，**每帧由域的 `Game::tick()` 驱动**，跑到 game over（f5,128）。本批实测复跑 **9.05 s 绿**，打印 `5128 boundaries clean through game over, page_bytes_touched=420439`，★**不在 `#[ignore]` 里**。同族：五颗外来开机词、会开枪的骑法跑到自己的 game over、四次重启五条骑法、68,366 个边界的无机器重放。⇒ 先前那句"还没看到自主运行并通过长程逐帧对账的 Rust 游戏"**作废**。
+- ★**门槛二结构上已过（运行时去模拟器）**：`sabotage-domain` 的 `[dependencies]` **空**；`front_end::Session` 无 6502／无总线／无周期，两个前端都有这条后端（`--engine=domain`／`SabotageWasm::domain`），`sabotage-wasm/tests/domain.rs` 逐帧比两条后端 framebuffer（1,400 帧＋一死＋一重启，配对 fire 键后 **0 字节差**）；`lifecycle_tests::six_board_free_lives_print_the_score_they_died_with` **无板子**骑 **6,000 帧／六条命／六次重启**（死帧 1050/2109/2670/3479/4572/5301、写页帧 5,571、亮飞艇帧 4,088、24 种声音逐格钉）。⇒ 剩下的不是"能不能自主运行"，而是**默认后端仍是模拟器**（`--engine=domain` 是 opt-in——那是产品口径决定，不是证据缺口）。
+- ★**就地更正旧文**：`lifecycle_tests.rs` 文件头"the long-run verdict against the machine is still open"写于 P87a、P114a 起已失效；已改为"本模块按设计房间里没有板子，机器逐帧对账在 semantic 侧、最长到一局 game over（`the_board_ride_holds_through_the_whole_game`）"。
+- ★**修正后的口径 ≈80%（78–82%）**，上调只因上面两条存在性被证；没更高，因为剩下三条都能点名：**① 裸址标准未完成**（本批实测尺子：`216 named，bare = semantic_routines 343`，其余五个生产文件 0；【P227a 更新】现为 `222 named，bare = 334`，六个命名族，其余五个生产文件仍 0）；**② 域的"合法性"仍欠**——合法棋盘能让域 `assert`／panic（【P225a】的表沿 assert；`PARA_STOP_ROW[dug]`、`anim_mode` 表下标同族），会 panic 的规则不能当产品内核 ⇒ 队首 **P226a** 不变【P227a 更新：可达性与落点已量清、命名已入账；建模半边改名排队 **P227b**＝具名 decline＋帧事件】；**③ 已证规则之外还有洞**——`$6B06` 无真实帧证人、难度 ≥2 无玩家证人、`$4B73` 回填支数值未测、`$4B01..$4BB4` 未开族、无机器那条 6,000 帧骑法**不是**机器验证过的长度（机器逐帧对账最长到一局 5,128 帧）。
+- 没证什么：**本批零规则、零残差、零行为改动**，测试数一字未动（domain 478／semantic 591−39）；★完成度这个数字本身仍是**工程判断**不是尺子读数——上面三条才是可复核的读数。
+- 闸门：`sabotage-domain --lib` **478**／`sabotage-semantic --lib` **591 passed／39 ignored**（复跑，同数）／`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 干净／`cargo fmt --all --check` 净／clippy 两 crate 内仍只剩既有那一条。改动 3 个文件：`lifecycle_tests.rs`（只改文件头注释）＋两份台账。
 
 ## P225a（本批自指不写 SHA，用 `git log --oneline --grep='P225a'` 找）：**★`$5972` 那圈扫描的停止律是**高度比较**（`SEC`/`SBC`/`BCC`：借了就一直扫），不是"非零就停"⇒ `init_game` 自己涂出来的合法城市（肩 3／冠 4）就让扫描**走出地面表外**：左半 `X` 回绕挖 `$44E4`、右半挖表尾外那一格 `$440D`（难度爬坡表），而 40 列的地面表**一位未动**；四颗牙里有两颗先咬掉了本批证人自己两处**空转的断言**）
 

@@ -151,6 +151,8 @@ mod domain_side_effect_tests;
 #[cfg(test)]
 mod domain_standalone_replay_tests;
 #[cfg(test)]
+mod domain_state_family_naming_tests;
+#[cfg(test)]
 mod domain_store_stream_tests;
 #[cfg(test)]
 mod domain_survival_bot_tests;

@@ -893,3 +893,98 @@ pub(crate) const FLIER_ROWS_TABLE: u16 = 0x6277;
 /// the create path decrements. Attested as `domain_saboteur_tests::HELI_COUNT` and
 /// `domain_export::HELICOPTER_COUNT`; 【P155a】 showed dice move *this*, not the wave clock.
 pub(crate) const HELI_COUNT: u16 = 0x6429;
+
+// ——————————————————————————————————————————————————————————————
+// 【P231a】the `$42xx` game-state family the frame body counts on, named.
+//
+// These are the bytes the frame body keeps between frames: the two event counters that
+// decide whether this frame tries a drop or creates a flier, the heli-mode pair, the
+// copy-protection counter, the last paddle reading, the high-score pair, the angle the
+// turret sprite was last painted at, and the one flag that opens the update block at all.
+// The fused layer was the only place still writing these digits.
+//
+// ★Where the ROM carries a symbol the name reuses it (dropping the ROM's `_ctr` shorthand
+// for the word it abbreviates); where it carries none the name says what the counter
+// *gates*, and [`crate::domain_state_family_naming_tests`] records that absence instead of
+// hiding it. The witness ties every row to `sabotage_js/docs/DISASSEMBLY.md`, so a wrong
+// digit here goes red there rather than becoming a silently wrong emulation.
+// ——————————————————————————————————————————————————————————————
+
+/// `$4263` — ROM symbol `set_to_one`: nonzero lets the frame body run its whole update
+/// block, zero skips the shell/bomb/para updates for that frame (`$412A LDA $4263` /
+/// `BEQ LateEntry_SkipMost`). The listing carries exactly one writer besides that read —
+/// the `INC` at the tail of the boot-time `FillHoles` copy loop (`$1D78`) — which is why
+/// the ROM calls a flag that nothing ever clears by a name that reads like an assignment.
+/// Named by 【P231a】; attested by `domain_state_family_naming_tests`.
+pub(crate) const SET_TO_ONE: u16 = 0x4263;
+
+/// `$42BB` — ROM symbol `cp_check_ctr`: the copy-protection hole-check counter. `do_updates`
+/// increments it once per frame at `$4286` and branches straight to `DoUpdates_Return`
+/// while it is non-zero, so the hole-check loop at `DoUpdates_HolesLoop` runs on the one
+/// frame in 256 where the byte wraps.
+pub(crate) const CP_CHECK_COUNTER: u16 = 0x42bb;
+
+/// `$427D`: the return point of `$427A JSR $628A` (`update_fliers`) — the first of the four
+/// fan-out stages inside `do_updates`. ROM-unlabelled; named 【P231a】 the way 【P228a】 named
+/// the para loop's return points, and tied to the `JSR` its name names by
+/// `domain_state_family_naming_tests`.
+pub(crate) const UPDATES_FLIERS_RETURN: u16 = 0x427d;
+/// `$4280`: the return point of `$427D JSR $423F` (`check_button`) — the button poll sits
+/// between the flier sweep and the sound player.
+pub(crate) const UPDATES_BUTTON_RETURN: u16 = 0x4280;
+/// `$4283`: the return point of `$4280 JSR $6C5C` (`make_sounds`) — the sound player runs
+/// before the shrapnel pass, which is what the frame's speaker axis is ordered by.
+pub(crate) const UPDATES_SOUND_RETURN: u16 = 0x4283;
+/// `$4286`: the return point of `$4283 JSR $52EE` (`update_shrapnel`); the next instruction
+/// is [`CP_CHECK_COUNTER`]'s `INC`, so this is also the last stage of the fan-out.
+pub(crate) const UPDATES_SHRAPNEL_RETURN: u16 = 0x4286;
+
+/// `$42D6` — ROM symbol `drop_event_ctr`: the drop-event countdown. `init_game` arms it with
+/// `$1E`, the frame body decrements it every frame at `$4141`, and on the frame it reaches
+/// zero it is rearmed with `$15` and that frame calls `try_drop_para` then `try_drop_bomb`.
+/// Attested as `domain_export::DROP_EVENT_COUNTER`.
+pub(crate) const DROP_EVENT_COUNTER: u16 = 0x42d6;
+
+/// `$42D7`: the flier-create countdown — the byte the frame body decrements at `$415F`,
+/// rearms with `$0A` (not the `$15` its neighbour uses), and on zero calls
+/// `try_create_flier`. ★The ROM leaves it unlabelled, and the data listing renders
+/// `$42D6:$42D7` as one `.byte $00,$00` row; the **code** treats them as two independent
+/// one-byte counters with different reload values, so they get two names. Attested as
+/// `domain_export::FLIER_CREATE_COUNTER`; the gating call is witnessed in
+/// `domain_state_family_naming_tests`.
+pub(crate) const FLIER_CREATE_COUNTER: u16 = 0x42d7;
+
+/// `$42E2` — ROM symbol `heli_mode_ctr`: the helicopter-mode countdown, armed with 0 by
+/// `init_game` and incremented once a frame; the frame body only looks further on the frame
+/// where it wraps to zero. Attested as `domain_export::HELI_MODE_COUNTER`.
+pub(crate) const HELI_MODE_COUNTER: u16 = 0x42e2;
+
+/// `$42E3`: how many times [`HELI_MODE_COUNTER`] has wrapped. Only the wrap path increments
+/// it (`$40F3 BNE` skips past otherwise); at `$03` the frame body clears it, arms
+/// [`DELAY_COUNTER`] with `$06`, and advances [`WAVE_COUNTER`] — so the wave clock is driven
+/// by this tally, which is what 【P155a】 meant by "the wave clock does not run on the boot
+/// dice". ★ROM-unlabelled, and the same `.byte $00,$00` layout row as its neighbour.
+pub(crate) const HELI_MODE_WRAP_COUNT: u16 = 0x42e3;
+
+/// `$42DC`: the base of the last-reading pair, read **indexed** by [`PADDLE_NUM`]
+/// (`SBC $42DC,X` at `$41A6`, `STA $42DC,X` at `$41B2`) — one byte per paddle, so the pair is
+/// `$42DC`/`$42DD`. The `SBC` is the delta the paddle must clear before a new reading moves
+/// the turret at all. ROM symbol `paddle0_prev`; attested as `domain_export::PADDLE_PREV`.
+pub(crate) const PADDLE_PREV_BASE: u16 = 0x42dc;
+
+/// `$42E6` — ROM symbol `high_score`: the low (units) byte of the two-byte BCD high score
+/// the data listing documents as `最高分（BCD，2 字节）`. ★The literal stays in
+/// [`crate::HIGH_LO`], the machine's own BCD projection, and this row only names it for the
+/// routine layer, so the projection and the emulation cannot drift apart.
+pub(crate) const HIGH_SCORE_LO: u16 = crate::HIGH_LO;
+/// `$42E7`: the high (hundreds) byte of [`HIGH_SCORE_LO`]'s BCD pair — the ROM leaves this
+/// byte unlabelled but reads and writes it beside `high_score` on every one of the four
+/// sites, and the frame body compares it **first** (`$4011 CMP $42E7`). Attested as
+/// [`crate::HIGH_HI`] and `domain_export::HIGH_SCORE`.
+pub(crate) const HIGH_SCORE_HI: u16 = crate::HIGH_HI;
+
+/// `$42E9` — ROM symbol `old_gun_angle`: the angle the turret sprite is currently painted
+/// at, which is what `redraw_gun` erases before drawing [`CURRENT_GUN_ANGLE`] and what it
+/// stores back at its tail (`$4624 LDX $42E9` / `$4699 STA $42E9`). Attested as
+/// `domain_export::OLD_GUN_ANGLE`.
+pub(crate) const OLD_GUN_ANGLE: u16 = 0x42e9;

@@ -9,17 +9,17 @@ use sabotage_domain::{
     Bcd16, Bomb, DomainSnapshot, Fixed8x8, Flier, Para, SaboteurWalk, Shell, Shrapnel,
 };
 
-const CUR_SCORE: usize = 0x42eb;
-const HIGH_SCORE: usize = 0x42e6;
+const CUR_SCORE: usize = crate::ram_map::SCORE_LO as usize;
+const HIGH_SCORE: usize = crate::ram_map::HIGH_SCORE_LO as usize;
 
 const ACTIVE_BOMBER_COUNT: usize = crate::ram_map::ACTIVE_BOMBER_COUNT as usize;
-const DROP_EVENT_COUNTER: usize = 0x42d6;
-const FLIER_CREATE_COUNTER: usize = 0x42d7;
-const BUTTON_FIRE_COUNTER: usize = 0x42d8;
+const DROP_EVENT_COUNTER: usize = crate::ram_map::DROP_EVENT_COUNTER as usize;
+const FLIER_CREATE_COUNTER: usize = crate::ram_map::FLIER_CREATE_COUNTER as usize;
+const BUTTON_FIRE_COUNTER: usize = crate::ram_map::BUTTON_FIRE_COUNTER as usize;
 const DELAY_COUNTER: usize = crate::ram_map::DELAY_COUNTER as usize;
-const BOMBER_MODE: usize = 0x42da;
-const BOMB_DROP_COUNTER: usize = 0x42db;
-const SABOTAGE_SIDE: usize = 0x5b28;
+const BOMBER_MODE: usize = crate::ram_map::BOMBER_MODE as usize;
+const BOMB_DROP_COUNTER: usize = crate::ram_map::BOMB_DROP_COUNTER as usize;
+const SABOTAGE_SIDE: usize = crate::ram_map::SABOTAGE_SIDE as usize;
 /// The `$5B26-$5B2D` saboteur walk block (minus `$5B28`).
 const PARA_HORIZ_MVMT: usize = crate::ram_map::PARA_HORIZ_MVMT as usize;
 const WALK_IN_PROGRESS: usize = crate::ram_map::WALK_IN_PROGRESS as usize;
@@ -30,7 +30,7 @@ const SABO_ANIM_MODE: usize = crate::ram_map::SABO_ANIM_MODE as usize;
 const PARA_EXTRA_DROP: usize = crate::ram_map::PARA_EXTRA_DROP as usize;
 /// `$6429`: helicopter count — `$58F8` defers the saboteur walk while it is
 /// nonzero, so it belongs to the domain contract (see `FlierFrame`).
-const HELICOPTER_COUNT: usize = 0x6429;
+const HELICOPTER_COUNT: usize = crate::ram_map::HELI_COUNT as usize;
 /// `$6CD7`: the sound mute gate — the live bomb count `$69D6` republishes
 /// every frame. Nonzero mutes every effect but effect `6` in the player `$6C5C`.
 const ACTIVE_BOMB_COUNT: usize = crate::ram_map::ACTIVE_BOMB_COUNT as usize;
@@ -38,22 +38,22 @@ const ACTIVE_BOMB_COUNT: usize = crate::ram_map::ACTIVE_BOMB_COUNT as usize;
 /// [`sabotage_domain::advance_sound`] for the player's three exits.
 const SOUND_EFFECT: usize = crate::ram_map::SOUND_EFFECT as usize;
 const SOUND_STEP: usize = crate::ram_map::SOUND_STEP as usize;
-const DIFFICULTY: usize = 0x42e0;
-const DESIRED_GUN_ANGLE: usize = 0x42e1;
+const DIFFICULTY: usize = crate::ram_map::DIFFICULTY as usize;
+const DESIRED_GUN_ANGLE: usize = crate::ram_map::DESIRED_GUN_ANGLE as usize;
 /// `$42DC`/`$42DD`: the last paddle reading per paddle, indexed by
 /// `$42DE` (the machine's `SBC $42DC,X`).
-const PADDLE_PREV: usize = 0x42dc;
-const PADDLE_NUM: usize = 0x42de;
-const PADDLE_SEL_FLAG: usize = 0x42df;
-const HELI_MODE_COUNTER: usize = 0x42e2;
+const PADDLE_PREV: usize = crate::ram_map::PADDLE_PREV_BASE as usize;
+const PADDLE_NUM: usize = crate::ram_map::PADDLE_NUM as usize;
+const PADDLE_SEL_FLAG: usize = crate::ram_map::PADDLE_SEL_FLAG as usize;
+const HELI_MODE_COUNTER: usize = crate::ram_map::HELI_MODE_COUNTER as usize;
 const RNG_STATE: usize = crate::ram_map::RNG_WORD_LO as usize;
 const EXPLODING_GUN_COUNTER: usize = crate::ram_map::GUN_DESTROY_TIMER as usize;
-const OLD_GUN_ANGLE: usize = 0x42e9;
+const OLD_GUN_ANGLE: usize = crate::ram_map::OLD_GUN_ANGLE as usize;
 const CURRENT_GUN_ANGLE: usize = crate::ram_map::CURRENT_GUN_ANGLE as usize;
 /// `$60AD`: shell guidance mode (stored launch vector vs live gun angle).
 const IS_STEERABLE: usize = 0x60ad;
-const PARA_DROP_THRESHOLD: usize = 0x42ed;
-const FLIER_CREATE_THRESHOLD: usize = 0x42ee;
+const PARA_DROP_THRESHOLD: usize = crate::ram_map::PARA_DROP_THRESHOLD as usize;
+const FLIER_CREATE_THRESHOLD: usize = crate::ram_map::FLIER_CREATE_THRESHOLD as usize;
 const WAVE_COUNTER: usize = crate::ram_map::WAVE_COUNTER as usize;
 
 const SHELL_BASE: usize = 0x42f5;
