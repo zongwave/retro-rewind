@@ -48,8 +48,8 @@ use crate::domain_paddle_band_tests::{
 };
 use crate::domain_state_family_naming_tests::listing;
 use crate::domain_survival_bot_tests::{
-    aim_at_the_lowest_bomb, bot_ride_frame, decide, start_a_bot_ride, BotHistory, BotView, Latch,
-    NoTap,
+    aim_at_the_lowest_bomb, aim_at_the_lowest_bomb_and_fire_only_when_aimed, bot_ride_frame,
+    decide, start_a_bot_ride, BotHistory, BotLaw, BotView, Latch, NoTap,
 };
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
@@ -3036,6 +3036,10 @@ struct P262Joint {
     row_col_green: u32,
     /// 三闸同帧全绿（行＝列＝掩码相交）的样本：`(帧, 地址, 槽, 这一格的墨亮不亮)`
     geometry_green: Vec<(u32, u16, usize, bool)>,
+    /// 【P263a】行列两闸同帧绿的**全部**现场（至多 16 条，掩码亮不亮都记）：
+    /// `(帧, 地址, 槽, 掩码亮不亮, 墨亮不亮)`——【P262a】只记掩码也相交的那些，于是
+    /// 「对上了但掩码没相交」那一类在现场账里是空的，换词之后恰好需要它。
+    at_row_col: Vec<(u32, u16, usize, bool, bool)>,
     /// 行闸绿的那些视图里**最贴近的列差**（绝对值）——「行对了列还差几列」
     closest_col_at_row: Option<u32>,
     /// 列闸绿的那些视图里**最贴近的行差**（绝对值）——「列对了行还差几行」
@@ -3100,6 +3104,12 @@ struct P259bReport {
     cases: Vec<(u32, u16, PageWriter, bool, bool)>,
 }
 
+/// 【P263a】下面那趟骑乘的 **seed-0 特例**：开机词 `$0000` ＋ 送墨表第 **21** 行 ＋
+/// [`P259B_CAP`] 帧上限。【P259b】/【P261a】/【P262a】三批钉下的每一位读数都骑在这一趟上。
+fn p259b_ride_ink_over_the_board() -> P259bReport {
+    p263_ride_joint(0, aim_at_the_lowest_bomb, P259B_CAP)
+}
+
 /// 骑【P259a】那条「先打最低那枚炸弹」的对账命，逐 merge 字节问两件事：
 /// 这一格的墨是不是**别的画手**（多半是弹壳）送的；是的话，机器这一帧的入口闸（
 /// [`P251_DARK_ENTRY_PC`] 的那次 `cmp`）放行没有，放行之后八格窗口又走了几道闸。
@@ -3112,9 +3122,12 @@ struct P259bReport {
 ///   首跑证明了这个选择的必要性：tick 后的页会被本帧擦遍/画遍改过，拿它当 merge 时刻的字节
 ///   在 f4,817 就把「暗」读成了「亮 240」；
 /// * 死亡帧取「第一次离开 MAIN」那一次迭代，与 `bot_life_to_death` 返回的 `frame` 同口径。
-fn p259b_ride_ink_over_the_board() -> P259bReport {
-    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(0);
-    state.law = Some(aim_at_the_lowest_bomb);
+///
+/// 【P263a】把三个从没动过的自由度（**开机词／律／帧上限**）摊开成参数：★除此之外函数体
+/// 逐字未动，故 `seed = 0` 这一趟的读数必须与【P262a】钉下的每一位相同（第一颗牙就在这条上）。
+fn p263_ride_joint(seed: u16, law: BotLaw, cap: u32) -> P259bReport {
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
+    state.law = Some(law);
     game.arm_page_change_log();
     let mut report = P259bReport::default();
     // 【P261a】待跟进的入口：(报告下标, 炸弹槽, row_off, side, sprite)
@@ -3243,6 +3256,12 @@ fn p259b_ride_ink_over_the_board() -> P259bReport {
                             }
                             if row_gap == 0 && col_gap == 0 {
                                 report.joint.row_col_green += 1;
+                                if report.joint.at_row_col.len() < 16 {
+                                    report
+                                        .joint
+                                        .at_row_col
+                                        .push((frame, addr, view_slot, mask_lit, alive));
+                                }
                                 if mask_lit && report.joint.geometry_green.len() < 16 {
                                     report
                                         .joint
@@ -3362,7 +3381,7 @@ fn p259b_ride_ink_over_the_board() -> P259bReport {
             }
             None => {
                 frame += 1;
-                assert!(frame < P259B_CAP, "这条命在 {P259B_CAP} 帧内没死");
+                assert!(frame < cap, "这条命在 {cap} 帧内没死");
             }
         }
     }
@@ -3956,5 +3975,323 @@ fn p262a_the_three_gates_never_open_together_on_any_drawn_cell() {
         j.at_col_green.len(),
         24,
         "列闸绿的样本被 24 条上限截断的口径变了"
+    );
+}
+
+/// 【P263a】第二颗开机词（【P155a】四颗词里的 `$291B`）——CI 证人骑的这一颗。
+const P263A_WORD: u16 = 0x291B;
+/// 【P263a】这颗词上这条律的死亡帧（实测）——与 seed 0 的 5,491 不同，正是 seed 接上了的证据。
+const P263A_DEATH_FRAME: u32 = 5_149;
+/// 【P259a】那条 seed-0 对账命的死亡帧，换个名字好让这颗词的证人能引用它做对照。
+const P263B_DEATH_FRAME_SEED_ZERO: u32 = P259B_DEATH_FRAME;
+/// 【P263a】同一颗词上换律（行 22）那条长命的死亡帧——与【P259a】那条 ignored 探针同数。
+const P263A_LONG_DEATH_FRAME: u32 = 10_210;
+/// 【P263a】四词探针的帧上限：行 22 那条律在 seed 0 上纯域内跑 10,210 帧，换词后没有理由
+/// 更短，故把【P259b】的 12,000 抬到 16,000。★超上限不算吞掉——它会红在那句 cap 断言上，
+/// 「这条命比 16,000 帧还长」本身就是要抄进台账的读数。
+const P263A_PROBE_CAP: u32 = 16_000;
+
+/// 【P263a】把【P262a】那台三闸联合漏斗搬到**另一颗开机词**上：门槛①此前所有负读数都出自
+/// 同一颗词 `$0000`，那还只是「**这条**命不交汇」；换成 `$291B` 才第一次问「换一条命会不会
+/// 交汇」——那是「任何合法激励都不行」这句话里唯一还没被机器问过的那一半。
+#[test]
+fn p263a_a_second_word_never_brings_the_three_gates_together() {
+    let r = p263_ride_joint(P263A_WORD, aim_at_the_lowest_bomb, P259B_CAP);
+    let j = &r.joint;
+    println!(
+        "P263a 词 {P263A_WORD:#06x} 死亡 {} | 落笔格 {} | 视图 {} | 活槽视图 {} | 行闸绿 {} \
+         | 列闸绿 {} | 行绿时最近列差 {:?} @ {:?} | 列绿时最近行差 {:?} @ {:?}",
+        r.death,
+        j.cells,
+        j.views,
+        j.status_live,
+        j.row_green,
+        j.col_green,
+        j.closest_col_at_row,
+        j.closest_col_at_row_at,
+        j.closest_row_at_col,
+        j.closest_row_at_col_at
+    );
+    println!(
+        "P263a 行闸绿样本 (帧,槽,列差,掩码,墨) = {:?}",
+        j.at_row_green
+    );
+    println!("P263a 列闸绿样本（前 24 条）= {:?}", j.at_col_green);
+    println!(
+        "P263a 三闸同帧全绿 (帧,地址,槽,墨) = {:?}",
+        j.geometry_green
+    );
+    println!(
+        "P263a 送墨：事件 {} | 活到落笔 {} | 过闸 {} | 未配上写流 {}",
+        r.ink_events, r.ink_alive, r.inked.scan_entries, r.unmatched
+    );
+    // ① seed 真的接进了骑乘：这条命的死亡帧必须与 seed 0 那条不同（相同＝参数没落地）
+    assert_eq!(
+        r.death, P263A_DEATH_FRAME,
+        "这颗词的死亡帧变了，下面的联合漏斗读数要重说"
+    );
+    assert_ne!(
+        r.death, P263B_DEATH_FRAME_SEED_ZERO,
+        "两颗词跑出一模一样的死亡帧——start_a_bot_ride 的 seed 没接上，本批什么都没量"
+    );
+    // ② 口径不变：视图必须仍是每格八槽
+    assert_eq!(j.views, j.cells * 8, "视图不是每格八槽——扫描体的走法要重看");
+    assert!(j.status_live <= j.views, "活槽视图比总视图还多");
+    // ③ ★换一条命，两把闸仍然从没在同一帧对上；三闸同帧全绿更是一次没有
+    assert_eq!(
+        j.row_col_green, 0,
+        "第二颗词上行、列两闸同帧绿过——『两把闸从没在同一帧对上』要改成『只在某些词上』：{:?}",
+        j.geometry_green
+    );
+    assert!(
+        j.geometry_green.is_empty(),
+        "第二颗词上出现三闸同帧全绿 {:?}——门槛①的自然证人找到了，P262a/P263a 的结论都要改",
+        j.geometry_green
+    );
+    // ④ 口径三尺（这颗词的命比 seed 0 短 342 帧，落笔格自然也更少）
+    assert_eq!(
+        (j.cells, j.views, j.status_live),
+        (952, 7_616, 6_144),
+        "第二颗词的联合漏斗口径变了"
+    );
+    // ⑤ 两把闸各自绿过的次数：行闸比 seed 0 多绿 12 次，列闸基本持平
+    assert_eq!(
+        (j.row_green, j.col_green),
+        (22, 160),
+        "第二颗词上两把闸各自绿过的次数变了"
+    );
+    // ⑥ ★绿的时候另一把闸差多少：行闸绿时列差最近 1 列（与 seed 0 同贴，但那格掩码**不亮**），
+    //    列闸绿时行差最近 **4** 行——比 seed 0 的 14 行近了十倍，可仍然没对上过一帧
+    assert_eq!(
+        (j.closest_col_at_row, j.closest_col_at_row_at),
+        (Some(1), Some((4_850, 2, false))),
+        "行闸绿时列差最近的那一次变了：{:?} @ {:?}",
+        j.closest_col_at_row,
+        j.closest_col_at_row_at
+    );
+    assert_eq!(
+        (j.closest_row_at_col, j.closest_row_at_col_at),
+        (Some(4), Some((4_821, 6, false))),
+        "列闸绿时行差最近的那一次变了——这颗词把最近行差从 14 行拉到 4 行，再近就要重看门槛①：{:?} @ {:?}",
+        j.closest_row_at_col,
+        j.closest_row_at_col_at
+    );
+    // ⑦ 行闸绿的 22 个视图逐条钉死：★与 seed 0 同一条形状——**全在暗格上**（第五位全 false）
+    let at_row: &[(u32, usize, i32, bool, bool)] = &j.at_row_green;
+    assert_eq!(
+        at_row,
+        &[
+            (4817, 6, 16, false, false),
+            (4817, 6, 15, false, false),
+            (4839, 2, 13, false, false),
+            (4839, 2, 12, false, false),
+            (4839, 0, -2, false, false),
+            (4839, 0, -3, false, false),
+            (4850, 2, 2, false, false),
+            (4850, 2, 1, false, false),
+            (4854, 0, -1, false, false),
+            (4854, 0, -2, false, false),
+            (4854, 7, -16, false, false),
+            (4854, 7, -17, true, false),
+            (4953, 0, 8, false, false),
+            (4953, 0, 7, false, false),
+            (4969, 0, 2, false, false),
+            (4969, 0, 1, false, false),
+            (5017, 0, -4, false, false),
+            (5017, 0, -5, true, false),
+            (5033, 2, -5, false, false),
+            (5033, 2, -6, true, false),
+            (5037, 7, -15, false, false),
+            (5037, 7, -16, true, false),
+        ][..],
+        "行闸绿的样本表变了——『换一颗词仍然全在暗格、最贴仍差一列』这条要重说"
+    );
+    assert!(
+        at_row.iter().all(|&(_, _, _, _, ink_lit)| !ink_lit),
+        "行闸绿的视图出现了**亮格**：那一格机器会真开窗扫描，门槛①要重量：{at_row:?}"
+    );
+    assert!(
+        j.at_col_green.iter().all(|&(_, _, _, _, ink_lit)| !ink_lit),
+        "列闸绿的视图出现了亮格：门槛①要重量：{:?}",
+        j.at_col_green
+    );
+    // ⑧ 送墨这条轴：这颗词上别的画手只送过 3 笔，活到落笔 2 笔、过入口闸 2 笔
+    assert_eq!(
+        (r.ink_events, r.ink_alive, r.inked.scan_entries, r.unmatched),
+        (3, 2, 2, 0),
+        "送墨这条轴的读数变了——『这颗词只有 3 笔别的画手的墨』要重说"
+    );
+}
+
+/// 【P263a】四颗开机词 × 两条律（送墨表行 21／行 22）的联合漏斗全表。★不进闸门：八条命逐帧
+/// 对账 ≈ 2.5 分钟。这一张表才是「任何合法激励都不交汇」目前能拿出的全部证据面。
+#[test]
+#[ignore = "P263a 探针：四词 × 两律 = 八条命逐帧对账（每条约 12~25 s），成本高于一条 CI 证人"]
+fn p263a_joint_funnel_over_four_words() {
+    for seed in [0x0000u16, 0x291B, 0x8ACE, 0xFFFF] {
+        for (name, law) in [
+            ("行21", aim_at_the_lowest_bomb as BotLaw),
+            (
+                "行22",
+                aim_at_the_lowest_bomb_and_fire_only_when_aimed as BotLaw,
+            ),
+        ] {
+            let r = p263_ride_joint(seed, law, P263A_PROBE_CAP);
+            let j = &r.joint;
+            println!(
+                "P263a 词 {seed:#06x} {name}：死亡 {} | 落笔格 {} | 视图 {} | 活槽 {} \
+                 | 行闸绿 {} | 列闸绿 {} | 行列同帧 {} | 三闸同帧 {:?} \
+                 | 行绿最近列差 {:?} @ {:?} | 列绿最近行差 {:?} @ {:?}",
+                r.death,
+                j.cells,
+                j.views,
+                j.status_live,
+                j.row_green,
+                j.col_green,
+                j.row_col_green,
+                j.geometry_green,
+                j.closest_col_at_row,
+                j.closest_col_at_row_at,
+                j.closest_row_at_col,
+                j.closest_row_at_col_at
+            );
+            println!(
+                "P263a 词 {seed:#06x} {name}：行列同帧现场 (帧,地址,槽,掩码,墨) = {:?}",
+                j.at_row_col
+            );
+            println!(
+                "P263a 词 {seed:#06x} {name}：送墨 {} | 活到落笔 {} | 过闸 {} | 未配上写流 {}",
+                r.ink_events, r.ink_alive, r.inked.scan_entries, r.unmatched
+            );
+            assert_eq!(
+                j.views,
+                j.cells * 8,
+                "词 {seed:#06x} {name} 的视图口径不是八槽"
+            );
+        }
+    }
+}
+
+/// 【P263a】★同一颗词 `$0000`、换一条**更长的命**——送墨表行 **22**（多一道开火闸，纯域内
+/// 10,210 帧＝seed 0 那条对账命的近两倍）。★这一趟把【P262a】那句「行、列两闸从没在同一帧
+/// 对上过」**推翻在另一条命上**：这条命对上了 3 次，其中 1 次连掩码也相交。
+///
+/// 可那一次三闸同帧全绿的格，在 merge 时刻**是暗的**（机器的入口闸根本不开窗），而且对上的
+/// 窗口槽是 **2**——按【P261a】只有槽 **0** 才是真弹壳记录，槽 2 是另一条记录的镜像字节。
+/// ⇒ 门槛①的缺口从此换成更具体的一句：几何**能**交汇，缺的是「交汇那格此刻有墨」**且**
+/// 「对上的是真弹壳记录」。
+#[test]
+fn p263a_the_longer_life_meets_all_three_gates_once_on_a_dark_mirror_cell() {
+    let r = p263_ride_joint(
+        0,
+        aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+        P259B_CAP,
+    );
+    let j = &r.joint;
+    println!(
+        "P263a 长命 死亡 {} | 落笔格 {} | 视图 {} | 活槽 {} | 行闸绿 {} | 列闸绿 {} \
+         | 行列同帧 {} | 三闸同帧 {:?} | 行绿最近列差 {:?} @ {:?} | 列绿最近行差 {:?} @ {:?}",
+        r.death,
+        j.cells,
+        j.views,
+        j.status_live,
+        j.row_green,
+        j.col_green,
+        j.row_col_green,
+        j.geometry_green,
+        j.closest_col_at_row,
+        j.closest_col_at_row_at,
+        j.closest_row_at_col,
+        j.closest_row_at_col_at
+    );
+    println!(
+        "P263a 长命 行列同帧现场 (帧,地址,槽,掩码,墨) = {:?}",
+        j.at_row_col
+    );
+    println!(
+        "P263a 长命 送墨 {} | 活到落笔 {} | 过闸 {} | 未配上写流 {}",
+        r.ink_events, r.ink_alive, r.inked.scan_entries, r.unmatched
+    );
+    // ① 这条命本身：行 22 那条律在 seed 0 上机器逐帧对账的死亡帧（与【P259a】探针同数）
+    assert_eq!(
+        r.death, P263A_LONG_DEATH_FRAME,
+        "这条长命变了，下面的交汇读数要重说"
+    );
+    // ② ★行列两闸同帧绿过（推翻「从没对上」在这个语料上的普适性）
+    assert!(
+        j.row_col_green > 0,
+        "长命上行列两闸一次都没对上——那本现场账（at_row_col）与【P262a】的读数要重量"
+    );
+    // ③ ★三闸同帧全绿的那一次：墨是暗的 ⇒ 机器入口闸不会为它开窗；槽不是 0 ⇒ 不是真弹壳记录
+    assert_eq!(
+        j.geometry_green.len(),
+        1,
+        "三闸同帧全绿的次数变了：{:?}",
+        j.geometry_green
+    );
+    // ④ 口径三尺：这条命比 seed 0 短 185 帧的落笔活动？不——落笔格反而更多（命长一倍）
+    assert_eq!(
+        (j.cells, j.views, j.status_live),
+        (1_600, 12_800, 9_680),
+        "长命的联合漏斗口径变了"
+    );
+    assert_eq!(
+        (j.row_green, j.col_green),
+        (28, 228),
+        "长命上两把闸各自绿过的次数变了"
+    );
+    assert_eq!(j.row_col_green, 3, "行列两闸同帧绿的次数变了");
+    // ⑤ ★三次交汇的现场逐条钉死：★其中**两次对上的正是窗口槽 0＝真弹壳记录**（f4,829 与
+    //    f5,122），只是那一格的掩码没相交、且 merge 时刻是暗的
+    let at_row_col: &[(u32, u16, usize, bool, bool)] = &j.at_row_col;
+    assert_eq!(
+        at_row_col,
+        &[
+            (4_829, 16_062, 0, false, false),
+            (4_909, 15_804, 2, true, false),
+            (5_122, 11_964, 0, false, false),
+        ][..],
+        "行列同帧的现场变了——门槛①缺的那一格要按这份账重说：{at_row_col:?}"
+    );
+    assert!(
+        at_row_col.iter().any(|&(_, _, slot, _, _)| slot == 0),
+        "三次交汇里没有一次落在窗口槽 0＝真弹壳记录上：那【P261a】的口径债要重量 {at_row_col:?}"
+    );
+    assert!(
+        at_row_col.iter().all(|&(_, _, _, _, ink_lit)| !ink_lit),
+        "交汇的那一格出现了**亮格**：机器会为它开窗，门槛①要重量：{at_row_col:?}"
+    );
+    // ⑥ 两把闸各自绿时另一把闸差多少：★这条命已经把两个方向都拉到 **0**（f4,829 槽 0）——
+    //    合起来就是上一条的交汇，只是掩码与墨两闸还关着
+    assert_eq!(
+        (j.closest_col_at_row, j.closest_col_at_row_at),
+        (Some(0), Some((4_829, 0, false))),
+        "行闸绿时列差最近的一次不再是 0 列：{:?} @ {:?}",
+        j.closest_col_at_row,
+        j.closest_col_at_row_at
+    );
+    assert_eq!(
+        (j.closest_row_at_col, j.closest_row_at_col_at),
+        (Some(0), Some((4_829, 0, false))),
+        "列闸绿时行差最近的一次不再是 0 行：{:?} @ {:?}",
+        j.closest_row_at_col,
+        j.closest_row_at_col_at
+    );
+    // ⑦ 送墨这条轴：命长一倍 ⇒ 别的画手送墨 9 笔（seed 0 短命是 5 笔）、活到落笔 4、过闸 4
+    assert_eq!(
+        (r.ink_events, r.ink_alive, r.inked.scan_entries, r.unmatched),
+        (9, 4, 4, 0),
+        "长命的送墨轴变了"
+    );
+    let (frame, _addr, slot, ink_lit) = j.geometry_green[0];
+    assert!(
+        !ink_lit,
+        "交汇那一格此刻有墨（帧 {frame}）——机器会为它开窗，门槛①的自然证人就近了一大步：{:?}",
+        j.geometry_green
+    );
+    assert_ne!(
+        slot, 0,
+        "交汇对上的是窗口槽 0＝真弹壳记录（帧 {frame}）——门槛①要按这条重量：{:?}",
+        j.geometry_green
     );
 }

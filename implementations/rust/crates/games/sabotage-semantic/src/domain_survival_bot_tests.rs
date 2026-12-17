@@ -951,7 +951,7 @@ pub(crate) fn aim_at_the_lowest_bomb(
 /// 【P259a】送墨表第 **22** 行：同一目标、同一扫瞄回退，只多一道开火闸（已坐在 ask 上才扣扳机）。
 /// ★这两行是「同一条命的两种玩家」——纯域内读数分别是 5,491 帧与 **10,210** 帧（【P258a】），
 /// 而这里要问的是机器跟不跟得上。
-fn aim_at_the_lowest_bomb_and_fire_only_when_aimed(
+pub(crate) fn aim_at_the_lowest_bomb_and_fire_only_when_aimed(
     view: &BotView,
     history: &mut BotHistory,
     frame: u32,
