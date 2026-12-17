@@ -1,0 +1,120 @@
+{
+ "schema": "dd2-p5b134-w422-reset-trace/v1",
+ "tape": "p5b113_tape_bossinj_s3.json",
+ "tape_abs": "evidence/p5b113_tape_bossinj_s3.json",
+ "srcSha": "0b5c55917699c99d3bca00a16d5e49cd87285cfe97e0ba81465059611d495bf7",
+ "from": 34014,
+ "frames": 700,
+ "mode": "idle",
+ "boots": 2,
+ "resets": [
+  34214
+ ],
+ "hist": [
+  {
+   "reset": 34214,
+   "boot": 2
+  }
+ ],
+ "siteCensus": [
+  {
+   "ph": "ph$1fd7d",
+   "n": 2,
+   "same": 0,
+   "from": [
+    "ff"
+   ],
+   "to": [
+    "00"
+   ],
+   "rout": "page4_fill_shift"
+  },
+  {
+   "ph": "ph$1ed66",
+   "n": 2,
+   "same": 2,
+   "from": [
+    "00"
+   ],
+   "to": [
+    "00"
+   ],
+   "rout": "main_init_ed0d"
+  },
+  {
+   "ph": "ph$1ee36",
+   "n": 1,
+   "same": 1,
+   "from": [
+    "00"
+   ],
+   "to": [
+    "00"
+   ],
+   "rout": "attract_screen_init_ee28"
+  }
+ ],
+ "rows": [
+  {
+   "f": 4,
+   "boot": 1,
+   "ph": "ph$1fd7d",
+   "pc": "$fd7d",
+   "pre": "ff",
+   "post": "00",
+   "same": false,
+   "a": "00",
+   "x": "fd",
+   "y": "22"
+  },
+  {
+   "f": 4,
+   "boot": 1,
+   "ph": "ph$1ed66",
+   "pc": "$ed66",
+   "pre": "00",
+   "post": "00",
+   "same": true,
+   "a": "00",
+   "x": "02",
+   "y": "01"
+  },
+  {
+   "f": 2514,
+   "boot": 1,
+   "ph": "ph$1ee36",
+   "pc": "$ee36",
+   "pre": "00",
+   "post": "00",
+   "same": true,
+   "a": "00",
+   "x": "00",
+   "y": "00"
+  },
+  {
+   "f": 34218,
+   "boot": 2,
+   "ph": "ph$1fd7d",
+   "pc": "$fd7d",
+   "pre": "ff",
+   "post": "00",
+   "same": false,
+   "a": "00",
+   "x": "fd",
+   "y": "22"
+  },
+  {
+   "f": 34218,
+   "boot": 2,
+   "ph": "ph$1ed66",
+   "pc": "$ed66",
+   "pre": "00",
+   "post": "00",
+   "same": true,
+   "a": "00",
+   "x": "02",
+   "y": "01"
+  }
+ ],
+ "rowsTotal": 5
+}

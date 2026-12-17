@@ -1,0 +1,851 @@
+{
+ "schema": "dd2-p134-compiletable-class3/v1",
+ "tableSharedAcrossBoots": true,
+ "boots": 2,
+ "framesPerBoot": 200,
+ "baseline": {
+  "file": "evidence/p5b133_compiletable_class2.json",
+  "baselineTags": 34,
+  "diff": []
+ },
+ "boot1_types": {
+  "p128:gate0422": "function",
+  "p129:E0": "function",
+  "p129:E1": "function",
+  "p129:W1": "function",
+  "p129:W2": "function",
+  "p129:T1": "function",
+  "p129:R0": "function",
+  "p129:AD": "function",
+  "p130:TAIL": "function",
+  "p130:JMPF9": "function",
+  "p130:WALK": "function",
+  "p130:C20F": "function",
+  "p130:EARLY": "function",
+  "p130:E0": null,
+  "p130:J1": "function",
+  "p130:J2": "function",
+  "p130:RT": "function",
+  "p130:CLC": "function",
+  "p130:SEC": "function",
+  "p130:T1": null,
+  "p131:GATE0435": "function",
+  "p131:TAIL": null,
+  "p131:JSRW": null,
+  "p131:A20F": null,
+  "p131:FAM": "function",
+  "p131:FAMJSR": null,
+  "p131:FAMBCS": "function",
+  "misc:kern9E38": "function",
+  "misc:entry0800e": "function",
+  "misc:scan08058": "function",
+  "misc:entry08000": "function",
+  "misc:pf34": "function",
+  "misc:tb43": "function",
+  "misc:handoff080AD": "function",
+  "p114:8c50": "function",
+  "p114:8c5b": "function",
+  "p114:8c60": "function",
+  "p114:8c64": "function",
+  "p114:8c6b": "function",
+  "p114:8c70": "function",
+  "p114:8c91": "function",
+  "p114:8c9b": "function",
+  "p114:8cac": "function",
+  "p114:8cbd": "function",
+  "p114:8cb9": "function",
+  "p114:8ccb": "function",
+  "p114:8ce4": "function",
+  "p114:bbac": "function",
+  "p114:bbb7": "function",
+  "p114:bbbd": "function",
+  "p114:bbd2": "function",
+  "p114:bbd4": "function",
+  "p114:bbde": "function",
+  "p114:bc08": "function",
+  "p114:bc0d": "function",
+  "p120:80c3": "function",
+  "p120:82f0": "function",
+  "p120:8307": "function",
+  "p120:8315": "function",
+  "p120:8318": "function",
+  "p120:8330": "function",
+  "p120:8332": "function",
+  "p120:8339": "function",
+  "p120:833b": "function",
+  "p120:8395": "function",
+  "p120:8398": "function",
+  "p120:89b3": "function",
+  "p122d:head": null,
+  "p122d:fine": null,
+  "p122e:head": null,
+  "p122e:fine": null,
+  "p126b:head": null,
+  "p126b:fine": null,
+  "domain:kern9E38": null,
+  "domain:Xplus": "function",
+  "domain:XplusRTS": "function",
+  "domain:Yplus": "function",
+  "domain:YplusRTS": "function",
+  "domain:Xminus": "function",
+  "domain:XminusRTS": "function",
+  "domain:Yminus": "function",
+  "domain:YminusRTS": "function",
+  "domain:rd080c7": "function"
+ },
+ "boot2_class": {
+  "p128:gate0422": "orig",
+  "p129:E0": "own",
+  "p129:E1": "own",
+  "p129:W1": "own",
+  "p129:W2": "own",
+  "p129:T1": "own",
+  "p129:R0": "own",
+  "p129:AD": "own",
+  "p130:TAIL": "own",
+  "p130:JMPF9": "own",
+  "p130:WALK": "orig",
+  "p130:C20F": "orig",
+  "p130:EARLY": "own",
+  "p130:E0": null,
+  "p130:J1": "own",
+  "p130:J2": "own",
+  "p130:RT": "orig",
+  "p130:CLC": "own",
+  "p130:SEC": "own",
+  "p130:T1": null,
+  "p131:GATE0435": "orig",
+  "p131:TAIL": null,
+  "p131:JSRW": null,
+  "p131:A20F": null,
+  "p131:FAM": "orig",
+  "p131:FAMJSR": null,
+  "p131:FAMBCS": "own",
+  "misc:kern9E38": "orig",
+  "misc:entry0800e": "orig",
+  "misc:scan08058": "orig",
+  "misc:entry08000": "orig",
+  "misc:pf34": "orig",
+  "misc:tb43": "orig",
+  "misc:handoff080AD": "orig",
+  "p114:8c50": "orig",
+  "p114:8c5b": "orig",
+  "p114:8c60": "own",
+  "p114:8c64": "own",
+  "p114:8c6b": "own",
+  "p114:8c70": "own",
+  "p114:8c91": "own",
+  "p114:8c9b": "own",
+  "p114:8cac": "own",
+  "p114:8cbd": "own",
+  "p114:8cb9": "own",
+  "p114:8ccb": "own",
+  "p114:8ce4": "orig",
+  "p114:bbac": "orig",
+  "p114:bbb7": "own",
+  "p114:bbbd": "own",
+  "p114:bbd2": "own",
+  "p114:bbd4": "own",
+  "p114:bbde": "own",
+  "p114:bc08": "own",
+  "p114:bc0d": "own",
+  "p120:80c3": "own",
+  "p120:82f0": "own",
+  "p120:8307": "own",
+  "p120:8315": "own",
+  "p120:8318": "orig",
+  "p120:8330": "own",
+  "p120:8332": "own",
+  "p120:8339": "own",
+  "p120:833b": "own",
+  "p120:8395": "orig",
+  "p120:8398": "own",
+  "p120:89b3": "orig",
+  "p122d:head": null,
+  "p122d:fine": null,
+  "p122e:head": null,
+  "p122e:fine": null,
+  "p126b:head": null,
+  "p126b:fine": null,
+  "domain:kern9E38": null,
+  "domain:Xplus": "orig",
+  "domain:XplusRTS": "orig",
+  "domain:Yplus": "orig",
+  "domain:YplusRTS": "orig",
+  "domain:Xminus": "orig",
+  "domain:XminusRTS": "orig",
+  "domain:Yminus": "orig",
+  "domain:YminusRTS": "orig",
+  "domain:rd080c7": "own"
+ },
+ "tallyExtra": {
+  "orig": 15,
+  "own": 27
+ },
+ "sites": [
+  {
+   "tag": "p128:gate0422",
+   "ph": "ph$10507",
+   "phNum": 66823,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": true
+  },
+  {
+   "tag": "p129:E0",
+   "ph": "ph$a101",
+   "phNum": 41217,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p129:E1",
+   "ph": "ph$a129",
+   "phNum": 41257,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p129:W1",
+   "ph": "ph$a14f",
+   "phNum": 41295,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p129:W2",
+   "ph": "ph$a152",
+   "phNum": 41298,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p129:T1",
+   "ph": "ph$a156",
+   "phNum": 41302,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p129:R0",
+   "ph": "ph$a121",
+   "phNum": 41249,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p129:AD",
+   "ph": "ph$a112",
+   "phNum": 41234,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p130:TAIL",
+   "ph": "ph$a0e1",
+   "phNum": 41185,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p130:JMPF9",
+   "ph": "ph$a0de",
+   "phNum": 41182,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p130:WALK",
+   "ph": "ph$a0e8",
+   "phNum": 41192,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": true
+  },
+  {
+   "tag": "p130:C20F",
+   "ph": "ph$a20f",
+   "phNum": 41487,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": true
+  },
+  {
+   "tag": "p130:EARLY",
+   "ph": "ph$a0eb",
+   "phNum": 41195,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p130:E0",
+   "ph": "ph$a101",
+   "phNum": 41217,
+   "class": null,
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p130:J1",
+   "ph": "ph$a12b",
+   "phNum": 41259,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p130:J2",
+   "ph": "ph$a200",
+   "phNum": 41472,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p130:RT",
+   "ph": "ph$a1a3",
+   "phNum": 41379,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": true
+  },
+  {
+   "tag": "p130:CLC",
+   "ph": "ph$a1c3",
+   "phNum": 41411,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p130:SEC",
+   "ph": "ph$a1c5",
+   "phNum": 41413,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p130:T1",
+   "ph": "ph$a156",
+   "phNum": 41302,
+   "class": null,
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p131:GATE0435",
+   "ph": "ph$a0d7",
+   "phNum": 41175,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": true
+  },
+  {
+   "tag": "p131:TAIL",
+   "ph": "ph$a0e1",
+   "phNum": 41185,
+   "class": null,
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p131:JSRW",
+   "ph": "ph$a0e8",
+   "phNum": 41192,
+   "class": null,
+   "classResolved": "orig",
+   "inBaseline": true
+  },
+  {
+   "tag": "p131:A20F",
+   "ph": "ph$a20f",
+   "phNum": 41487,
+   "class": null,
+   "classResolved": "orig",
+   "inBaseline": true
+  },
+  {
+   "tag": "p131:FAM",
+   "ph": "ph$a1f9",
+   "phNum": 41465,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": true
+  },
+  {
+   "tag": "p131:FAMJSR",
+   "ph": "ph$a200",
+   "phNum": 41472,
+   "class": null,
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "p131:FAMBCS",
+   "ph": "ph$a1fe",
+   "phNum": 41470,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": true
+  },
+  {
+   "tag": "misc:kern9E38",
+   "ph": "ph$9e38",
+   "phNum": 40504,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": true
+  },
+  {
+   "tag": "misc:entry0800e",
+   "ph": "ph$800e",
+   "phNum": 32782,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": true
+  },
+  {
+   "tag": "misc:scan08058",
+   "ph": "ph$8058",
+   "phNum": 32856,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": true
+  },
+  {
+   "tag": "misc:entry08000",
+   "ph": "ph$8000",
+   "phNum": 32768,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": true
+  },
+  {
+   "tag": "misc:pf34",
+   "ph": "ph$1fc34",
+   "phNum": 130100,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": true
+  },
+  {
+   "tag": "misc:tb43",
+   "ph": "ph$1fc43",
+   "phNum": 130115,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": true
+  },
+  {
+   "tag": "misc:handoff080AD",
+   "ph": "ph$80ad",
+   "phNum": 32941,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": true
+  },
+  {
+   "tag": "p114:8c50",
+   "ph": "ph$18c50",
+   "phNum": 101456,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:8c5b",
+   "ph": "ph$18c5b",
+   "phNum": 101467,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:8c60",
+   "ph": "ph$18c60",
+   "phNum": 101472,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:8c64",
+   "ph": "ph$18c64",
+   "phNum": 101476,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:8c6b",
+   "ph": "ph$18c6b",
+   "phNum": 101483,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:8c70",
+   "ph": "ph$18c70",
+   "phNum": 101488,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:8c91",
+   "ph": "ph$18c91",
+   "phNum": 101521,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:8c9b",
+   "ph": "ph$18c9e",
+   "phNum": 101534,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:8cac",
+   "ph": "ph$18cac",
+   "phNum": 101548,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:8cbd",
+   "ph": "ph$18cbd",
+   "phNum": 101565,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:8cb9",
+   "ph": "ph$18cb9",
+   "phNum": 101561,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:8ccb",
+   "ph": "ph$18ccb",
+   "phNum": 101579,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:8ce4",
+   "ph": "ph$18ce4",
+   "phNum": 101604,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:bbac",
+   "ph": "ph$1bbac",
+   "phNum": 113580,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:bbb7",
+   "ph": "ph$1bbb7",
+   "phNum": 113591,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:bbbd",
+   "ph": "ph$1bbbd",
+   "phNum": 113597,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:bbd2",
+   "ph": "ph$1bbd2",
+   "phNum": 113618,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:bbd4",
+   "ph": "ph$1bbd4",
+   "phNum": 113620,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:bbde",
+   "ph": "ph$1bbde",
+   "phNum": 113630,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:bc08",
+   "ph": "ph$1bc08",
+   "phNum": 113672,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p114:bc0d",
+   "ph": "ph$1bc0d",
+   "phNum": 113677,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p120:80c3",
+   "ph": "ph$100c3",
+   "phNum": 65731,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p120:82f0",
+   "ph": "ph$102f0",
+   "phNum": 66288,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p120:8307",
+   "ph": "ph$10307",
+   "phNum": 66311,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p120:8315",
+   "ph": "ph$10315",
+   "phNum": 66325,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p120:8318",
+   "ph": "ph$10318",
+   "phNum": 66328,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "p120:8330",
+   "ph": "ph$10330",
+   "phNum": 66352,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p120:8332",
+   "ph": "ph$10332",
+   "phNum": 66354,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p120:8339",
+   "ph": "ph$10339",
+   "phNum": 66361,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p120:833b",
+   "ph": "ph$1033b",
+   "phNum": 66363,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p120:8395",
+   "ph": "ph$10395",
+   "phNum": 66453,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "p120:8398",
+   "ph": "ph$10398",
+   "phNum": 66456,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p120:89b3",
+   "ph": "ph$109b3",
+   "phNum": 68019,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "p122d:head",
+   "ph": "ph$10318",
+   "phNum": 66328,
+   "class": null,
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "p122d:fine",
+   "ph": "ph$10332",
+   "phNum": 66354,
+   "class": null,
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p122e:head",
+   "ph": "ph$10318",
+   "phNum": 66328,
+   "class": null,
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "p122e:fine",
+   "ph": "ph$10332",
+   "phNum": 66354,
+   "class": null,
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "p126b:head",
+   "ph": "ph$10318",
+   "phNum": 66328,
+   "class": null,
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "p126b:fine",
+   "ph": "ph$10332",
+   "phNum": 66354,
+   "class": null,
+   "classResolved": "own",
+   "inBaseline": false
+  },
+  {
+   "tag": "domain:kern9E38",
+   "ph": "ph$9e38",
+   "phNum": 40504,
+   "class": null,
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "domain:Xplus",
+   "ph": "ph$9f30",
+   "phNum": 40752,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "domain:XplusRTS",
+   "ph": "ph$9f49",
+   "phNum": 40777,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "domain:Yplus",
+   "ph": "ph$9f4a",
+   "phNum": 40778,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "domain:YplusRTS",
+   "ph": "ph$9f63",
+   "phNum": 40803,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "domain:Xminus",
+   "ph": "ph$9f64",
+   "phNum": 40804,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "domain:XminusRTS",
+   "ph": "ph$9f7d",
+   "phNum": 40829,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "domain:Yminus",
+   "ph": "ph$9f7e",
+   "phNum": 40830,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "domain:YminusRTS",
+   "ph": "ph$9f97",
+   "phNum": 40855,
+   "class": "orig",
+   "classResolved": "orig",
+   "inBaseline": false
+  },
+  {
+   "tag": "domain:rd080c7",
+   "ph": "ph$80c7",
+   "phNum": 32967,
+   "class": "own",
+   "classResolved": "own",
+   "inBaseline": false
+  }
+ ]
+}
