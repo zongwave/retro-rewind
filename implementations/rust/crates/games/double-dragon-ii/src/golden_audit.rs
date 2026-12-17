@@ -639,6 +639,41 @@ pub const CHANNELS: &[Channel] = &[
         file: "mos6502.js",
         reader: "src/idiomshell.rs, tests/idiomshell.rs",
     },
+    Channel {
+        helper: "bandprovenance::default_tape_play1_path",
+        file: "tape_play1.json",
+        reader: "src/bandprovenance.rs, tests/band_provenance.rs",
+    },
+    Channel {
+        helper: "bandprovenance::default_tape_advl4_path",
+        file: "tape_advL4.json",
+        reader: "src/bandprovenance.rs, tests/band_provenance.rs",
+    },
+    Channel {
+        helper: "bandprovenance::default_tape_fuzz_long_path",
+        file: "tape_fuzz_long.json",
+        reader: "src/bandprovenance.rs, tests/band_provenance.rs",
+    },
+    Channel {
+        helper: "bandprovenance::default_tape_2p_path",
+        file: "tape_2p.json",
+        reader: "src/bandprovenance.rs, tests/band_provenance.rs",
+    },
+    Channel {
+        helper: "bandprovenance::default_tape_play_l12_path",
+        file: "tape_play_l12.json",
+        reader: "src/bandprovenance.rs, tests/band_provenance.rs",
+    },
+    Channel {
+        helper: "bandprovenance::default_tape_l06_path",
+        file: "tape_L06.json",
+        reader: "src/bandprovenance.rs, tests/band_provenance.rs",
+    },
+    Channel {
+        helper: "bandprovenance::default_tape_bossinj_path",
+        file: "p5b113_tape_bossinj_s3.json",
+        reader: "src/bandprovenance.rs, tests/band_provenance.rs",
+    },
 ];
 
 /// Prefix every path-helper override is named with.
@@ -721,24 +756,44 @@ pub const OVERRIDE_ENV_VARS: &[&str] = &[
     "DD2_DOMAIN_TRACE",
     "DD2_P122_RUNS",
     "DD2_P122_PROBE",
+    "DD2_TAPE_DIR",
 ];
 
 /// Extensions this crate's readers open. Everything else in an audited
-/// directory (`.json` input tapes, `.bin` images, `.gate.txt` producer notes,
-/// subdirectories) is outside this audit; a new extension means a new reader
-/// and belongs to whichever batch adds it.
+/// directory (`.bin` images, `.gate.txt` producer notes, subdirectories) is
+/// outside this audit; a new extension means a new reader and belongs to
+/// whichever batch adds it.
+///
+/// P5c70 added a reader for the `.json` input tapes and deliberately did **not** widen
+/// this list, because widening it would put every `.json` file in `workshop/tapes/`
+/// into the audit at once — a producer-boundary change. The cost of that choice is
+/// measured, not assumed: the seven tapes those readers open are pinned by identity
+/// while remaining invisible to directory discovery, since discovery only matches the
+/// extensions below. Read [`EXTRA_AUDITED_FILES`]' P5c70 entry for the same point on
+/// the one tape kept outside this directory.
 pub const AUDITED_EXTENSIONS: &[&str] = &["jsonl"];
 
 /// Call the real helper. `None` for an unknown name, which the inventory test
 /// treats as a finding rather than a silent skip.
 pub fn resolve(helper: &str) -> Option<PathBuf> {
     use crate::{
-        advtail_grid, angletable, bf_branch, dispatch_channel, e0_channel, gate_grid, hitgate_grid,
-        hookzero, idiomshell, kernel_callers, kernel_grid, nest_grid, postgate_grid,
-        predicate_grid, prgimage, record_grid, rowhandler_grid, rowinterp_grid, state_pred_grid,
-        trace,
+        advtail_grid, angletable, bandprovenance, bf_branch, dispatch_channel, e0_channel,
+        gate_grid, hitgate_grid, hookzero, idiomshell, kernel_callers, kernel_grid, nest_grid,
+        postgate_grid, predicate_grid, prgimage, record_grid, rowhandler_grid, rowinterp_grid,
+        state_pred_grid, trace,
     };
     Some(match helper {
+        "bandprovenance::default_tape_play1_path" => bandprovenance::default_tape_play1_path(),
+        "bandprovenance::default_tape_advl4_path" => bandprovenance::default_tape_advl4_path(),
+        "bandprovenance::default_tape_fuzz_long_path" => {
+            bandprovenance::default_tape_fuzz_long_path()
+        }
+        "bandprovenance::default_tape_2p_path" => bandprovenance::default_tape_2p_path(),
+        "bandprovenance::default_tape_play_l12_path" => {
+            bandprovenance::default_tape_play_l12_path()
+        }
+        "bandprovenance::default_tape_l06_path" => bandprovenance::default_tape_l06_path(),
+        "bandprovenance::default_tape_bossinj_path" => bandprovenance::default_tape_bossinj_path(),
         "trace::default_trace_path" => trace::default_trace_path(),
         "trace::default_trace_v2_path" => trace::default_trace_v2_path(),
         "trace::default_trace_v3_path" => trace::default_trace_v3_path(),
@@ -882,7 +937,8 @@ pub fn audited_dirs() -> Vec<PathBuf> {
     vec![tapes_dir()]
 }
 
-/// Individual files **outside** the audited directories that readers here open
+/// Individual files **outside** the audited directories — or inside one, at an
+/// extension [`AUDITED_EXTENSIONS`] does not look for — that readers here open
 /// anyway, by repository-relative path.
 ///
 /// This is a deliberate, and deliberately small, downgrade of the audit, so the
@@ -981,6 +1037,25 @@ pub const EXTRA_AUDITED_FILES: &[&str] = &[
     // sequence emits neither of the two edges a retiring step emits.
     "implementations/js/games/doubledragon_js/workshop/evidence/p5b126_runs.json",
     "implementations/js/machines/cpu/mos6502/mos6502.js",
+    // P5c70: the seven **input tapes** — the button/poke/reset recordings the forensic
+    // line replays to produce every channel file this crate reads. They are pinned for
+    // a reason upstream of every channel pin: a channel's `meta.srcSha` names a tape,
+    // and the zeros this crate quotes (`$23` unobserved, `M` band-relative, slots 2..6
+    // uncovered, no natural `mode == 6` in six bands) are zeros on the bytes recorded
+    // here, not on the channel's own digest. Six sit inside the audited directory and
+    // are listed anyway, because directory discovery filters on [`AUDITED_EXTENSIONS`]
+    // and a `.json` never matches it: the entry buys the pin, and costs the same thing
+    // it buys for every other entry here — a new tape appearing next to these is not
+    // reported. That cost is the reason `.json` was not simply added to the extension
+    // list, which would have swept every `.json` in the producer's golden folder into
+    // the audit at once.
+    "implementations/js/games/doubledragon_js/workshop/tapes/tape_play1.json",
+    "implementations/js/games/doubledragon_js/workshop/tapes/tape_advL4.json",
+    "implementations/js/games/doubledragon_js/workshop/tapes/tape_fuzz_long.json",
+    "implementations/js/games/doubledragon_js/workshop/tapes/tape_2p.json",
+    "implementations/js/games/doubledragon_js/workshop/tapes/tape_play_l12.json",
+    "implementations/js/games/doubledragon_js/workshop/tapes/tape_L06.json",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p5b113_tape_bossinj_s3.json",
 ];
 
 /// Whether a repository-relative path is allow-listed outside the audited

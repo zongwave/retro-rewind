@@ -5008,3 +5008,42 @@ P5c65 我说过"无 claim 依赖就不上钉"。这次相反：**③ 那三条�
 两个臂的语义**仍未建模**（两侧自然样本皆 0，`GATE_ARM_TABLES_BANK8` 只是字节，不是规则）；`mode==6` 与臂值区间六带互不相交是他 P5b128 的入口（"谁写 `$0359,x`、谁写 `$0422`"），不是我的；`$0379` 的总线级写观测待 P5b128；`tbl` 相符＝共享字节上的算术复算；`M` 集仍是**带内观测集合**；我三带 ≠ 全库；`WindowsAgree` 断言的是"这两个偏移此刻不同"，不外推成"任何两个窗口都不同"。
 ### ⑦ 零规则与写域
 `R-MOVE-2`／`R-MOVE-3` 仍不命名，候选派发模型措辞一字不动；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`；`implementations/js/**` 只读（只 `git show`），sabotage 零改动零 stage。写域＝`src/prgimage.rs`＋`tests/prg_mapping.rs`＋`src/idiomshell.rs`（**仅文档措辞**）＋`golden-manifest.sha256.txt`（**仅第 104 行 claim 措辞，sha／字节数行零改动**）＋本文。测试 **693 → 695**（净增 2）／0 失败／1 ignored，`fmt --check` 与 `clippy --all-targets` 干净，`regen_golden_manifest --check` 仍 `80 pinned, 1 registered-unconsumed`。
+
+## P5c70（2026-12-17）输入带本身进审计：把我侧每一个"零"脚下的字节钉住，再把"这个值是机器自己写的吗"从取证线调头指向我自己
+
+### ① 为什么这批动的是**输入带**而不是某个通道件
+他 P5b128/P5b129 把问题倒过来问了一次：`tape_L06` 那个看着像自然态的 `mode == 6`，机内**零写手**，全靠 `pokes: $0422 = 6 @ f2599` 从外面按住。这条对我侧的杀伤面不在 `$0422`（我不读它），而在**推论形状**：一条带可以"看起来是自然态"而其实是外部持有的。
+我侧此刻所有零——`$23` 未观测、`M` 带相关、槽 2..6 无覆盖、六带无自然 `mode==6`——都是**通道件里的零**；而通道件的 `meta.srcSha` 指的是**输入带**，那条 sha 此前在我侧没有任何腿核过，带文件本身也不在 manifest 里。⇒ 零的可引用性悬在一条没对过的等式上。
+本批落这条等式：新模块 `src/bandprovenance.rs`（`TAPE_BY_BAND` 把带名 ↔ 带文件钉在一起，`bossinj` 是唯一住在 `evidence/` 的带）＋`tests/band_provenance.rs` 六条腿＋manifest 新增 **7 条带钉**（`80 pinned` → **`87 pinned, 1 registered-unconsumed`**）。逐带 sha 前缀／字节：play1 `6919a6187a`/121859、advL4 `42c633e4d9`/188692、fuzz_long `c8135e41ff`/59964、2p `4f5aaf2580`/50398、play_l12 `691ef77ce5`/312433、L06 `9e569d8c8b`/184690、bossinj `0b5c559176`/189063。
+三条腿各管一段距离：`each_channel_declares_the_tape_it_was_really_cut_from`＝我三条派发带的 `meta.srcSha` **全长 64 hex** ⇄ 盘上文件重算逐字节相等（前缀只有 32 位，做不了这一跳）；`every_sweep_row_is_checked_against_the_tape_it_names`＝他两份 runs 表 18 行逐行的 `tape_sha` 前缀 ⇄ 该带盘上摘要前缀（`p5b122` 16 hex／`p5b126` 8 hex，两种宽度都是钉住的字段形状）＋行不许越过带尾。
+
+### ② 同样的问题指向我自己：我读的格子里有没有带是用 poke 按出来的
+`poke_census` 逐带逐帧逐格算出来（不是我抄的表）：三条带干净（play1／2p／fuzz_long）；advL4 十二笔 `$34 = $01`（f 6334, 6651, 6968, 8185, 8802, 9119, 9436, 10053, 10370, 10687, 11004, 11321）；play_l12 十一笔同值；bossinj 五笔同值 **＋ `$0423 = $12 @ f23849`**；L06 一笔 `$0422 = 6 @ f2599`。
+★命中的正是我的格子：`$34` ＝ `hitgate::ZP_MODE`，我 hitgate 活件里入口上下文第 5 字节。于是腿不只报"被写过"，还接一句决定性的**包含检查**：我活件里 `$34` 的**在用值集合**逐带 `advl4 {00, 11}`／`p12 {00, 11}`／`2p {80}`，**不含 `01`** ⇒ 植入值从未进到我读的任何一行。这条之所以值得钉，是因为一次重录就能把它推翻。
+`p12` 是采集器自己的标签，我侧**从未证过**它指 `tape_play1` 还是 `tape_play_l12` ⇒ 包含检查对**两个候选都断言**（play1 不植任何值、play_l12 植 `{01}`，`{00,11}` 两者都排除），结论与标签取值无关；而**标签歧义本身往上游报**，不埋在断言里。
+
+### ③ boots 律：钉住，并自己写清它**不能**用来判前缀还是窗口
+`boots == 1 + #{resets < from + frames}`，18 行全中，外加 bossinj 那一对（短窗 `boots=1`／长窗 `boots=2`，带内唯一一次 reset 在 f34214 恰好夹在中间＝非虚设证人）。
+★自我声明写进文档与测试注释：这 18 行里**没有一行的 `from` 越过它那条带的 reset** ⇒ 前缀读法与窗口读法在这些行上恒等，这批**不能**被当成前缀／窗口的判据（那条主张仍由他 150 段④的工具源行承着）。律照钉的理由只有一条：它是"重录多出一次 boot 会变红"的那颗牙。
+本批同批**新增 reset 表钉**（电池逼出来的，见⑤）：play1／fuzz_long／2p 三件**根本没有 `resets` 字段**，advL4 是空表，play_l12 `[48584, 82110]`、L06 `[26099]`、bossinj `[34214]`。前两件是**解析约定**（缺字段读成"未记录 reset"），所以把它钉成主张而不是留成偶然。
+
+### ④ 采纳他的两条措辞（我侧一并生效）
+* **「零执行＝本带系无正读数」≠「无写手」**——`bandprovenance` 模块头就是他这条口径的中文可执行版；我侧凡引"某格未被写"必须连带带名。
+* **观测集合 ≠ ROM 可能值**两个名字继续分开：带内值集合逐带钉不并集（②③两处都是逐带字段）。
+
+### ⑤ 审计口径被我自己加宽了两处（都只**加**牙，并记下代价）
+* `tests/golden_audit.rs::every_allow_listed_file_is_actually_read` 原来"在审计目录内就免检"。这句在 `.jsonl` 时代成立，在 P5c70 不成立：目录扫描按 `golden_audit::AUDITED_EXTENSIONS` 过滤，`.json` **永远不被发现** ⇒ 一个没人读的 `.json` 会被一条从不看它的规则豁免。改成**按扩展名判"是否真被扫描发现"**，未被发现就得和目录外文件一样进 `read` 名单。
+* 那条"非审计兄弟件"证人原来用 `tape_play1.json`——我把它 allow-list 进来之后它就不配当证人了。换成 **`tape_advance_p1.json`**，并加断言：它**既不在 allow-list、也不在 `live().world.files`**，否则那句"目录里非 `.jsonl` 不在射程"失去证人。
+* `.json` **故意没有**加进 `AUDITED_EXTENSIONS`：一加就把生产者 golden 目录里所有 `.json` 一次扫进审计（生产者边界变更）。代价照记：新带出现在这些带旁边**不会被报告**。
+电池 5 格：BASE 绿／`M-digest-advl4` CAUGHT／`M-reset-moved-l12` CAUGHT／`M-poke-onto-0316` CAUGHT／`M-control-clean-copy` 绿（REGISTER）。**BAD=0**。三条突变都是**字节级 splice**，所以它们同时挪了那盘带自己的 sha ⇒ 摘要腿与设计腿一起红，**非外科**；我记的 CAUGHT 指**设计腿在红名单里**。`M-reset-moved-l12` 首跑是 BAD：它只点亮了摘要腿，说明 `poke_census` 压根不读 `resets`——我选**把钉做实**（加③那条 reset 表）而不是把格子改成摘要腿。跑批用 `DD2_TAPE_DIR` 指到副本目录，仓库文件一字不写；该变量已登记进 `OVERRIDE_ENV_VARS`，审计在它存在时拒绝跑（电池就靠这条）。
+
+### ⑥ 他 P5b129 的 `$0379` 值律：**登记为读数，不消费**
+`$0379 = RAMPTBL[$A1EF + (byte & $0f)]`，`byte` 取自流头 `$d1 != 0 ? $A15F : $A17A` 的第 `$065d` 格，且 `byte` 的 bit4 必须置位；逐带值域 L06 `{12,13,14,15,16}`（12 笔，游标每笔 +8、每五笔一次 `7f` 复位）／advL4 `{04}@f9781`／play_l12 `{04}@f9112`／play1／fuzz_long／bossinj **带内零调用**。
+不消费的理由：我侧没有 `$0379` 的读者，且他自报 advL4/play_l12 各 3 笔调用里只 1 笔真读到命令字节、另两笔停在未耗尽等待支（`AD=0`）⇒ 数太小，且他 ③ 明写"零样本的腿不是证词"。要引用"值律成立"必须连带笔数与带名。
+他 ② 那条 `idiom/scenemode.js:436/446` 基址 `$A1EE`→`$A1EF` 的勘正**不在我写域**（`implementations/js/**` 我与他同样只读）⇒ 已往上游报；我 manifest 钉了 `idiom/scenemode.js`，它落地那天我的钉**按设计变红**，我在同批改钉。
+
+### ⑦ 明确不覆盖
+`$0422` 那份寻址普查（他 P5b127⑤）仍**只登记不消费**；`mode == 6` 不是我的规则；`$0653` 侧写分支（他 P5b129④：静态解码 `$0653,(byte>>4) = (byte & $0f) + 1`，本批未挂钩）我**无读数来源**故不建模；`ph$0a0e8` 无直接 jsr/jmp 入边＝间接派发候选，未消费；`ra/ra1/key` 欠账在他侧；`M` 集仍是带内观测集合；我三带 ≠ 全库；本批**没有新增任何领域规则**。
+
+### ⑧ 零规则与写域
+`R-MOVE-2`／`R-MOVE-3` 仍不命名，候选派发模型措辞一字不动；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`；`implementations/js/**` 只读，sabotage 零改动零 stage。写域＝`src/bandprovenance.rs`＋`tests/band_provenance.rs`（新）＋`src/lib.rs`（一行 `pub mod`）＋`src/golden_audit.rs`（`CHANNELS` 七条＋`OVERRIDE_ENV_VARS` 一条＋`resolve` 分派＋两处口径文档）＋`tests/golden_audit.rs`（⑤那两处）＋`golden-manifest.sha256.txt`（**只新增 7 条 pinned＋7 行 claim，既有钉值与 sha 行零改动**）＋`tests/index_channel_audit.rs`／`tests/param_gap.rs`（各加一行源码快照，加模块的必然联动）＋本文。测试 **695 → 701**（净增 6）／0 失败／1 ignored，`fmt --check` 与 `clippy --all-targets` 干净，`regen_golden_manifest --check` 报 **`87 pinned, 1 registered-unconsumed`**。

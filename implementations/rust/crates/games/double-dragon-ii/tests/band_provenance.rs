@@ -1,0 +1,425 @@
+//! Does the tape under a quoted band say what this crate says it says?
+//!
+//! Three legs, all of them computed from files rather than from a quoted table:
+//! the producer's rows are checked against the tape bytes they name and against that
+//! tape's reset list; this crate's own channels are checked against the input tape
+//! they were cut from; and every external write (`pokes`) on every band is checked
+//! against the cells this crate reads.
+//!
+//! Forensic context: their P5b128 (`af5cf54a`) reported that `tape_L06`'s `mode == 6`
+//! is planted by a poke at frame 2599 with no in-machine writer behind it. That is the
+//! shape of claim this file exists to catch on this side of the line.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use double_dragon_ii::bandprovenance::{
+    audit_channel_source, audit_pokes, audit_row, boots_predicted, carrying_rule, poke_census,
+    read_input_tape, read_runs_rows, tape_path, ProvenanceFinding, CARRYING_CELLS, TAPE_BY_BAND,
+};
+use double_dragon_ii::dispatch_channel::{
+    default_dispatch_channel_advl4_path, default_dispatch_channel_fuzz_long_path,
+    default_dispatch_channel_play1_path, read_dispatch_channel,
+};
+use double_dragon_ii::golden_audit::repo_root;
+use double_dragon_ii::hitgate_grid::{default_hitgate_live_path, read_hitgate_live};
+
+fn evidence(name: &str) -> std::path::PathBuf {
+    repo_root().join(format!(
+        "implementations/js/games/doubledragon_js/workshop/evidence/{name}"
+    ))
+}
+
+fn tape(band: &str) -> double_dragon_ii::bandprovenance::InputTape {
+    read_input_tape(tape_path(band))
+}
+
+fn no_findings(label: &str, findings: &[ProvenanceFinding]) {
+    assert!(
+        findings.is_empty(),
+        "{label}: {}",
+        findings
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join(" / ")
+    );
+}
+
+/// Every row of both pinned sweep files names the tape bytes it ran on, replays no
+/// further than that tape holds, and reports the boot count its tape's reset list
+/// predicts for the prefix it actually covered.
+///
+/// ★ The boot law is **not** a test of prefix-versus-window (that is P5c69's claim,
+/// carried by the producers' source lines): it would be `1 + resets in [from,
+/// from+frames)` under a window reading and the two formulas agree on all eighteen
+/// rows, because no row's `from` sits past a reset its tape records. The law is
+/// pinned anyway - it is what makes a re-recorded band with an extra reset a red
+/// test - but reading it as evidence about windows would over-read it.
+#[test]
+fn every_sweep_row_is_checked_against_the_tape_it_names() {
+    let mut rows = Vec::new();
+    for (file, expected_rows, sha_hex) in [
+        ("p5b122_runs.json", 12usize, 16usize),
+        ("p5b126_runs.json", 6, 8),
+    ] {
+        let parsed = read_runs_rows(evidence(file));
+        assert_eq!(parsed.len(), expected_rows, "{file}: row count moved");
+        for row in &parsed {
+            assert_eq!(
+                row.tape_sha.len(),
+                sha_hex,
+                "{file} row {}: recorded tape_sha is {} hex, not {sha_hex}",
+                row.tag.clone().unwrap_or_else(|| row.band.clone()),
+                row.tape_sha.len()
+            );
+        }
+        rows.extend(parsed);
+    }
+    assert_eq!(rows.len(), 18, "the two files together hold 18 rows");
+
+    let cache: BTreeMap<String, _> = TAPE_BY_BAND
+        .iter()
+        .map(|(band, _)| ((*band).to_string(), tape(band)))
+        .collect();
+    for row in &rows {
+        let source = cache
+            .get(&row.band)
+            .unwrap_or_else(|| panic!("band {:?} is not in TAPE_BY_BAND", row.band));
+        no_findings(&row.band, &audit_row(row, source));
+    }
+
+    // Non-vacuity of the boot law: it is only meaningful because some tape has a
+    // reset at all, and one row's prefix ends before it while another's runs past it.
+    let short = rows
+        .iter()
+        .find(|r| r.band == "bossinj" && r.tag.as_deref() == Some("n_bossinj"))
+        .expect("the short bossinj row");
+    let long = rows
+        .iter()
+        .find(|r| r.band == "bossinj" && r.tag.as_deref() == Some("w_bossinj"))
+        .expect("the long bossinj row");
+    let source = cache.get("bossinj").expect("bossinj tape");
+    assert_eq!(
+        source.resets,
+        vec![34_214],
+        "the bossinj tape's reset moved, so this pair is no longer the witness"
+    );
+    assert_eq!((short.boots, long.boots), (1, 2), "the pair's boots moved");
+    assert_eq!(boots_predicted(source, short.from + short.frames), 1);
+    assert_eq!(boots_predicted(source, long.from + long.frames), 2);
+}
+
+/// Each of this crate's three dispatch bands declares the full digest of the tape it
+/// was cut from, and that digest is the file on disk — not a sibling, not a later
+/// re-record. This is the hop a `tape_sha` prefix cannot make (a prefix is 32 bits) and
+/// the reason the input tapes are now pinned in the manifest: the zeros this crate
+/// quotes about `$23`, about `M`, about slot coverage, are all zeros *on these bytes*.
+#[test]
+fn each_channel_declares_the_tape_it_was_really_cut_from() {
+    for (band, path) in [
+        ("play1", default_dispatch_channel_play1_path()),
+        ("advL4", default_dispatch_channel_advl4_path()),
+        ("fuzz_long", default_dispatch_channel_fuzz_long_path()),
+    ] {
+        let channel = read_dispatch_channel(&path);
+        let shown = path.display().to_string();
+        no_findings(
+            band,
+            &audit_channel_source(band, &channel.meta.src_sha, &tape(band)),
+        );
+        assert_eq!(
+            channel.meta.tape,
+            format!("tape_{}", if band == "play1" { "play1" } else { band }),
+            "{shown}: the channel's own tape name changed"
+        );
+    }
+}
+
+/// The external interventions on every band, pinned frame by frame: both kinds.
+///
+/// Read this table as the answer to "what in these recordings did the machine not
+/// write itself": three bands are clean, two poke this crate's own `$34`, `bossinj`
+/// also plants `$0423` at the very frame its window starts, and `L06` plants the
+/// gate's operand. `bossinj`'s `$423` and `L06`'s `$0422` are *not* cells this crate
+/// reads today, which is why the leg reports nothing for them - see the test below for
+/// what that non-report is and is not worth.
+///
+/// The second kind is the reset table below. A reset is the most external write a
+/// recording can carry - whoever produced the band booted the machine from outside -
+/// and this crate's boot law counts exactly those frames, so without this table
+/// [`boots_predicted`] is arithmetic over an unpinned input. Three tapes carry no
+/// `resets` field at all, and [`read_input_tape`] reads that absence as "no reset
+/// recorded": pinning it here means that reading is a claim about these bytes, not a
+/// parsing accident.
+#[test]
+fn every_bands_external_writes_are_pinned() {
+    let empty: BTreeMap<(u16, u8), Vec<u64>> = BTreeMap::new();
+    let census: BTreeMap<_, _> = TAPE_BY_BAND
+        .iter()
+        .map(|(band, _)| ((*band).to_string(), poke_census(&tape(band))))
+        .collect();
+    for clean in ["play1", "2p", "fuzz_long"] {
+        assert_eq!(census[clean], empty, "{clean}: this band was clean");
+    }
+    assert_eq!(
+        census["advL4"],
+        BTreeMap::from([(
+            (0x0034, 0x01),
+            vec![6334, 6651, 6968, 8185, 8802, 9119, 9436, 10053, 10370, 10687, 11004, 11321]
+        )]),
+        "advL4's poke census moved"
+    );
+    assert_eq!(
+        census["play_l12"],
+        BTreeMap::from([(
+            (0x0034, 0x01),
+            vec![5800, 5820, 6472, 7737, 8387, 8407, 9058, 9120, 9346, 9366, 9386]
+        )]),
+        "play_l12's poke census moved"
+    );
+    assert_eq!(
+        census["bossinj"],
+        BTreeMap::from([
+            ((0x0034, 0x01), vec![5800, 5820, 6472, 7737, 8387]),
+            ((0x0423, 0x12), vec![23849]),
+        ]),
+        "bossinj's poke census moved"
+    );
+    assert_eq!(
+        census["L06"],
+        BTreeMap::from([((0x0422, 0x06), vec![2599])]),
+        "L06's poke census moved: this is the write their P5b128 says stands behind \
+         the band's mode == 6"
+    );
+
+    // The other kind of write from outside: resets. Pinned per band, in file order,
+    // because the boot law the sweep rows are checked against counts precisely these
+    // frames - and because `boots` is the one column of the producers' table that is a
+    // *derived* quantity, so it is the column a stale assumption moves silently.
+    let resets: BTreeMap<_, Vec<u64>> = TAPE_BY_BAND
+        .iter()
+        .map(|(band, _)| ((*band).to_string(), tape(band).resets.clone()))
+        .collect();
+    assert_eq!(
+        resets,
+        BTreeMap::from([
+            ("play1".to_string(), Vec::new()),
+            ("advL4".to_string(), Vec::new()),
+            ("fuzz_long".to_string(), Vec::new()),
+            ("2p".to_string(), Vec::new()),
+            ("play_l12".to_string(), vec![48_584, 82_110]),
+            ("L06".to_string(), vec![26_099]),
+            ("bossinj".to_string(), vec![34_214]),
+        ]),
+        "a band's reset table moved: every boot count for that band is now stale, and          the boot law stops being a witness for the rows that straddle the moved frame"
+    );
+
+    // The frame the bossinj rows start at *is* the frame of its `$0423` write: their
+    // `--mode=idle` feed starts there too, so the band's opening state is planted rather
+    // than replayed. Checking that against the rows themselves (rather than that the file
+    // exists) is what makes the sentence above falsifiable - a re-record that replays from
+    // frame 0 leaves the pins intact and this leg red.
+    let plant_frame = census["bossinj"]
+        .get(&(0x0423, 0x12))
+        .and_then(|frames| frames.first())
+        .copied()
+        .expect("bossinj plants $0423 somewhere");
+    for file in ["p5b122_runs.json", "p5b126_runs.json"] {
+        for row in read_runs_rows(evidence(file)) {
+            if row.band == "bossinj" {
+                assert_eq!(
+                    row.from,
+                    plant_frame,
+                    "{file} row {:?} starts at frame {}, which is not the frame bossinj's \
+                     tape plants $0423 ({plant_frame}): the opening state of that window is \
+                     no longer the planted one",
+                    row.tag.clone().unwrap_or_else(|| row.band.clone()),
+                    plant_frame
+                );
+            }
+        }
+    }
+}
+
+/// `$34` is the one cell where the two lines meet: it is what the P5b35 collector
+/// carries as the hit gate's entry-context byte five ([`double_dragon_ii::hitgate::ZP_MODE`]),
+/// and it is what `tape_advL4` and `tape_play_l12` poke. So the leg fires on real data,
+/// on this crate's own bands, and reports what it is: a label about provenance.
+///
+/// The follow-up question is the one that decides whether any claim of ours is
+/// affected - did the planted value ever reach a row this crate reads? It did not: the
+/// live `$34` domain on the affected bands is `{00, 11}` (and `{80}` on the clean `2p`),
+/// which excludes `$01`. Pinned, because a re-record can change it.
+///
+/// ★ `L06`'s write to `$0422` produces **no** finding, because nothing here reads that
+/// cell yet. That silence is exactly as cheap to lose as it is useful: if a future rule
+/// starts carrying the gate's operand, the same leg starts reporting that band - which
+/// is why the range table is asserted below rather than trusted.
+#[test]
+fn a_planted_value_on_a_carried_cell_is_reported_and_then_counted() {
+    let mut reported = BTreeMap::new();
+    for (band, _) in TAPE_BY_BAND {
+        let findings = audit_pokes(band, &tape(band));
+        if !findings.is_empty() {
+            reported.insert(*band, findings.len());
+        }
+    }
+    assert_eq!(
+        reported,
+        BTreeMap::from([("advL4", 12usize), ("bossinj", 5), ("play_l12", 11)]),
+        "the set of bands whose pokes land on a cell this crate reads changed"
+    );
+
+    // Containment: per live band, the $34 values this crate actually holds, against
+    // the values its tape plants.
+    let live = read_hitgate_live(default_hitgate_live_path());
+    let mut domains: BTreeMap<&str, BTreeSet<u8>> = BTreeMap::new();
+    for row in &live.rows {
+        domains
+            .entry(&row.tape)
+            .or_default()
+            .insert(row.key[5]) // ("m34", 5) - the slot plant_and_readback fills.
+            ;
+    }
+    assert_eq!(
+        domains,
+        BTreeMap::from([
+            ("advl4", BTreeSet::from([0x00, 0x11])),
+            ("p12", BTreeSet::from([0x00, 0x11])),
+            ("2p", BTreeSet::from([0x80])),
+        ]),
+        "the live $34 domain moved; re-read the containment claim below"
+    );
+
+    // advl4 <-> advL4 joins cleanly. `p12` is the collector's own label and this crate
+    // has never established whether it means tape_play1 or tape_play_l12, so the
+    // containment is asserted against **both** candidates: play1 plants nothing,
+    // play_l12 plants {01}, and `{00, 11}` excludes both. The conclusion holds whichever
+    // way the label resolves - and the ambiguity itself is reported upstream, not buried.
+    for (live_band, candidates) in [
+        ("advl4", &["advL4"][..]),
+        ("p12", &["play1", "play_l12"][..]),
+    ] {
+        let seen = &domains[live_band];
+        assert!(!seen.is_empty(), "live band {live_band} has no rows");
+        for candidate in candidates {
+            let planted: BTreeSet<u8> = poke_census(&tape(candidate))
+                .into_iter()
+                .filter(|((address, _), _)| *address == 0x0034)
+                .map(|((_, value), _)| value)
+                .collect();
+            let overlap: Vec<u8> = seen.intersection(&planted).copied().collect();
+            assert!(
+                overlap.is_empty(),
+                "live band {live_band} (= {candidate}) holds ${overlap:02x?} at $34, \
+                 which that tape plants from outside: the value in these rows is no \
+                 longer distinguishable from a poked one"
+            );
+        }
+    }
+}
+
+/// The range table is the whole authority of this file for "does a poke matter to us",
+/// so its own shape is checked: sorted, non-overlapping (an overlapping range would
+/// silently shadow a cell behind the first match), and answering for the two cells this
+/// batch is actually about.
+#[test]
+fn the_carrying_table_cannot_shadow_a_cell() {
+    for pair in CARRYING_CELLS.windows(2) {
+        assert!(
+            pair[0].0 <= pair[0].1 && pair[0].1 < pair[1].0,
+            "ranges {:?} and {:?} are out of order or overlap",
+            pair[0],
+            pair[1]
+        );
+    }
+    assert_eq!(
+        carrying_rule(0x0034),
+        Some("hitgate::ZP_MODE (live entry-context byte 5)"),
+        "$34 stopped being carried"
+    );
+    assert_eq!(
+        carrying_rule(0x0422),
+        None,
+        "$0422 is now carried: L06's planted mode becomes a finding, and that is a \
+         claim about a rule, not a table edit"
+    );
+}
+
+/// Everything above can only report what these files happen to contain, so the same
+/// legs are shown firing on built fixtures - including the control, which is what stops
+/// "fires" from meaning "runs".
+#[test]
+fn the_legs_fire_when_the_tape_moves_underneath_a_row() {
+    let honest = || double_dragon_ii::bandprovenance::InputTape {
+        digest: "ab".repeat(32),
+        frame_count: 1_000,
+        pokes: vec![double_dragon_ii::bandprovenance::Poke {
+            frame: 10,
+            writes: vec![(0x0020, 1)],
+        }],
+        resets: vec![500],
+        softlock_at: None,
+    };
+    let row = || double_dragon_ii::bandprovenance::RunsRow {
+        tag: Some("t".to_string()),
+        band: "fixture".to_string(),
+        from: 0,
+        frames: 800,
+        boots: 2,
+        tape_sha: "abababab".to_string(),
+    };
+
+    let base = honest();
+    no_findings("control", &audit_row(&row(), &base));
+    no_findings("control pokes", &audit_pokes("fixture", &base));
+
+    let mut moved = honest();
+    moved.resets = vec![900];
+    assert_eq!(
+        audit_row(&row(), &moved),
+        vec![ProvenanceFinding::BootsLawViolated {
+            band: "fixture".to_string(),
+            tag: Some("t".to_string()),
+            prefix_end: 800,
+            recorded: 2,
+            predicted: 1,
+        }],
+        "a reset moved across the prefix boundary and the boot count went unreported"
+    );
+
+    let mut rehashed = honest();
+    rehashed.digest = "ff".repeat(32);
+    let findings = audit_row(&row(), &rehashed);
+    assert!(
+        matches!(findings[0], ProvenanceFinding::TapeDigestMismatch { .. }),
+        "a re-recorded tape went unreported: {findings:?}"
+    );
+
+    let mut short = honest();
+    short.frame_count = 500;
+    assert!(
+        matches!(
+            audit_row(&row(), &short)[0],
+            ProvenanceFinding::TapeTooShort { .. }
+        ),
+        "a row replaying past the end of its tape went unreported"
+    );
+
+    let mut planted = honest();
+    planted.pokes = vec![double_dragon_ii::bandprovenance::Poke {
+        frame: 42,
+        writes: vec![(0x0316, 4)],
+    }];
+    assert_eq!(
+        audit_pokes("fixture", &planted),
+        vec![ProvenanceFinding::PokeOnCarriedCell {
+            band: "fixture".to_string(),
+            frame: 42,
+            address: 0x0316,
+            value: 4,
+            rule: "mlayer::DISTANCE_BASE ($0316,x; R-MOVE-1's d)",
+        }],
+        "a poke onto the distance parameter went unreported"
+    );
+}

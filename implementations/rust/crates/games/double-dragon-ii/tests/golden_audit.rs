@@ -432,10 +432,21 @@ fn the_audit_scope_is_what_the_readers_open() {
              nor an allow-listed file named by a reader"
         );
     }
-    let non_audited_sibling = Path::new(&tapes_dir()).join("tape_play1.json");
+    // The witness that "non-`.jsonl` files in the audited directory are out of scope"
+    // is still worth having, so it names a file this crate does **not** read: P5c70 put
+    // the seven bands' input tapes inside the audit by allow-list, which would have made
+    // `tape_play1.json` a poor example. This one is still a plain `.json` sibling that
+    // neither the scan nor any reader reaches.
+    let non_audited_sibling = Path::new(&tapes_dir()).join("tape_advance_p1.json");
     assert!(
         non_audited_sibling.is_file(),
         "if the input tapes moved, the scope statement above is stale"
+    );
+    let sibling_rel = repo_relative(&non_audited_sibling);
+    assert!(
+        !is_extra_audited(&sibling_rel) && !live().world.files.contains_key(&sibling_rel),
+        "{sibling_rel} was supposed to stay outside the audit; if it came in, the scope \
+         statement above no longer has a witness"
     );
 }
 
@@ -671,7 +682,15 @@ fn every_allow_listed_file_is_actually_read() {
     for channel in CHANNELS {
         if let Some(path) = resolve(channel.helper) {
             let rel = repo_relative(&path);
-            if !rel.starts_with(&tapes_rel()) {
+            // "Inside the audited directory" only excuses an allow-list entry when the
+            // directory scan would actually have found the file — and that scan filters
+            // on extension. A `.json` reader sitting in `workshop/tapes/` (the seven
+            // input tapes, P5c70) is discovered by nothing, so it needs the allow-list
+            // just as an outside file does. Skipping by directory alone would let an
+            // unread `.json` sit there exempted by a rule that never looks at it.
+            let discovered_by_scan = rel.starts_with(&tapes_rel())
+                && AUDITED_EXTENSIONS.iter().any(|e| rel.ends_with(e));
+            if !discovered_by_scan {
                 read.push(rel);
             }
         }
@@ -967,6 +986,7 @@ const SOURCE_SNAPSHOT: &[(&str, &str)] = &[
     ("advtail", include_str!("../src/advtail.rs")),
     ("advtail_grid", include_str!("../src/advtail_grid.rs")),
     ("angletable", include_str!("../src/angletable.rs")),
+    ("bandprovenance", include_str!("../src/bandprovenance.rs")),
     ("bf_branch", include_str!("../src/bf_branch.rs")),
     (
         "dispatch_channel",
