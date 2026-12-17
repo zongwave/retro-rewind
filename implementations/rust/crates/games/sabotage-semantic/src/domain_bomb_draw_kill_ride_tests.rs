@@ -3021,6 +3021,10 @@ struct P259bReport {
     inked: P251Funnel,
     /// 落笔在帧写流里找不到那笔 XOR 合并的笔数——【P256a】的 `unmatched` 同口径，证人钉 0
     unmatched: u32,
+    /// 【P260a】**每次进闸**一行：该行 8 格里活着的那些记录的 `record.row − row_after`，
+    /// **带符号**（行闸 `$6AEA cpy $77` 要的是 0）。负＝记录还挂在落笔格上方（弹壳没落下来），
+    /// 正＝记录已经穿到下一行下面。4 行 × 每行若干格——17 那一格之外还有什么，全在这。
+    signed_row_gaps: Vec<Vec<i32>>,
     /// (帧, 地址, 送墨者, 墨是否活到落笔, 这笔是否过了入口闸)
     cases: Vec<(u32, u16, PageWriter, bool, bool)>,
 }
@@ -3135,6 +3139,15 @@ fn p259b_ride_ink_over_the_board() -> P259bReport {
                                     frame,
                                     &mut report.inked,
                                 );
+                                // 【P260a】同一次进闸，把 8 格活着的那几格的**带符号**行差抄下来
+                                report.signed_row_gaps.push(
+                                    window
+                                        .slots
+                                        .iter()
+                                        .filter(|record| record.status != 0)
+                                        .map(|record| i32::from(record.row) - i32::from(row_after))
+                                        .collect(),
+                                );
                             }
                             if report.cases.len() < 16 {
                                 report.cases.push((frame, addr, inker, alive, alive));
@@ -3173,6 +3186,11 @@ fn p259b_probe_ink_over_the_board() {
     println!("{r:?}");
     for (f, a, w, alive, gated) in &r.cases {
         println!("f{f}  ${a:04X}  写者 {w:?}  活到落笔={alive}  过闸={gated}");
+    }
+    let entries: Vec<(u32, u16)> = r.cases.iter().filter(|c| c.4).map(|c| (c.0, c.1)).collect();
+    for (i, gaps) in r.signed_row_gaps.iter().enumerate() {
+        let (f, a) = entries.get(i).copied().unwrap_or((0, 0));
+        println!("进闸 #{i}  f{f}  ${a:04X}  带符号行差（record.row − row_after）：{gaps:?}");
     }
     println!("用时 {:.1}s", started.elapsed().as_secs_f64());
 }
@@ -3260,5 +3278,64 @@ fn p259b_the_inked_cells_really_enter_the_scan_on_the_reconciled_life() {
         report.ink_events,
         "送墨写者不再全是 ShellPixel：{cases:?}",
         cases = report.cases
+    );
+}
+
+/// 【P260a】把【P259b】那句「最近差 17 行」摊开成逐格带符号分布：门槛①剩下的缺口是
+/// **距离**，不是方向、也不是行号口径。
+///
+/// 证了什么（4 次进闸 × 每行活着的记录，共 26 格，逐格 `record.row − row_after`）：
+/// * **没有一格落在 ±16 以内**——行闸要 0，最小也差 17 ⇒ 这不是【P210a】那种 off-by-one
+///   的口径债（若模型行号差一格，这批里会冒出一格 −1/0/1，全表没有）；
+/// * 方向两向都有：负（记录在落笔格上方）最多 **−141**，正（穿到下面）最多 **+213**，
+///   26 格里 15 负 11 正 ⇒ 「弹壳都还在天上」这句也被否证——近的那枚（+17）就在脚下
+///   17 行**下面**，可 17 行不是 1 行；
+/// * 逐格的带符号全表钉死（排序后），任何一侧的行号/窗口/几何挪动都会先在这里红，
+///   再轮到【P259b】那条聚合证人。
+///
+/// 没证什么：仍没证「任何合法激励能把某枚弹壳送到 row_after 上」——这把尺只说缺口是
+/// 距离；`status_live 26` 里有多少格会属于**同一枚弹壳的 stride-5 镜像**没逐格点名。
+#[test]
+fn p260a_the_row_gap_is_distance_not_a_row_convention() {
+    let report = p259b_ride_ink_over_the_board();
+    assert_eq!(
+        report.signed_row_gaps.len() as u32,
+        report.inked.scan_entries,
+        "每次进闸该留一行带符号分布：{report:?}"
+    );
+    let all: Vec<i32> = report.signed_row_gaps.iter().flatten().copied().collect();
+    assert_eq!(
+        all.len() as u32,
+        report.inked.status_live,
+        "带符号表要正好覆盖活着的格：{report:?}"
+    );
+    let mut sorted = all.clone();
+    sorted.sort_unstable();
+    assert_eq!(
+        sorted,
+        [
+            -141, -117, -116, -111, -110, -87, -83, -81, -61, -55, -54, -45, -42, -31, -27, 17, 34,
+            59, 65, 83, 87, 113, 118, 134, 172, 213
+        ],
+        "逐格带符号行差整表变了——门槛①缺口的形状不再是我量过的那个：{report:?}"
+    );
+    let below = all.iter().filter(|g| (**g).abs() <= 16).count();
+    assert_eq!(
+        below, 0,
+        "出现了 ±16 以内的行差——若它是 ±1，那是行号口径债回潮，先重跑【P210a】：{report:?}"
+    );
+    let (neg, pos) = (
+        all.iter().filter(|g| **g < 0).count() as u32,
+        all.iter().filter(|g| **g > 0).count() as u32,
+    );
+    assert_eq!(
+        (
+            neg,
+            pos,
+            *all.iter().min().unwrap(),
+            *all.iter().max().unwrap()
+        ),
+        (15, 11, -141, 213),
+        "方向不再是双向都有——「弹壳都在天上」这条解释若要复活，这里会先红：{report:?}"
     );
 }
