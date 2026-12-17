@@ -402,6 +402,18 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// really prints — otherwise “no label here” would pass for the wrong reason.
 /// ★A routine that is never called is indistinguishable from one that is, which is why an entry
 /// name is not done until a witness reads the ROM's own `JSR` into it.
+/// ★【P237a】 named **the inside of that same pass**: `UPDATE_BOMBS_DRAW_RETURN`(`$6A12`, where the
+/// draw pass comes back from `draw_bomb` and only then raises the active-bomb count) and
+/// `UPDATE_BOMBS_SHRAPNEL_RETURN`(`$6A77`, back from `add_bomb_shrapnel`, before the gun-destroy
+/// timer gets armed) — the two return points 【P236a】 left bare because they belong to the *other*
+/// two passes; `UPDATE_BOMBS_NO_OVFL`(`$6A4E`, the disassembler's `UpdateBombs_NoOvfl:`, where the
+/// left and right page-edge fix-ups rejoin); and the collision triple `DRAW_BOMB_CHECK_COLL1`
+/// (`$6AC9`)/`DRAW_BOMB_CHECK_COLL2`(`$6ACF`)/`DRAW_BOMB_CHECK_COMM`(`$6AD2`), which the fused layer
+/// does not run as a routine but hands to its own `check_bomb_coll` as a **which caller** tag —
+/// ★the digit is the only thing saying which of the two image rows a contact came from. **9** sites
+/// under **6** names, setting 216; four of the six are the listing's own symbols and two are
+/// label-less return points, so [`crate::domain_bomb_draw_naming_tests`] keeps the two kinds apart
+/// the way 【P236a】 did.
 /// ★That is the asymmetry to remember before touching the floor below — naming always raises
 /// `named`, folding always lowers it, and only `bare` ratchets upward.
 const BUDGET: [(&str, usize); 6] = [
@@ -410,7 +422,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 225),
+    ("semantic_routines", 216),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to

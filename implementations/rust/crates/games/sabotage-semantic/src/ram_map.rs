@@ -1258,3 +1258,54 @@ pub(crate) const UPDATE_BOMBS_LOOP: u16 = 0x69DD;
 /// the byte `UpdateBombs_Loop` parked it in. ★No label here in the listing, so this name is
 /// ours and claims only which call returns here.
 pub(crate) const UPDATE_BOMBS_ERASE_RETURN: u16 = 0x69F7;
+
+// ——————————————————————————————————————————————————————————————
+// 【P237a】the **inside** of the bomb pass: the two places the record walk comes back
+// from a callee, the point where the two horizontal wrap-around fix-ups rejoin, and the
+// three addresses the sprite drawer uses for its collision test. ★Three of the six names
+// are the disassembler's own symbols — `UpdateBombs_NoOvfl:` above `$6A4E`,
+// `DrawBomb_CheckColl1:` above `$6AC9`, `DrawBomb_CheckColl2:` above `$6ACF`, and
+// `DrawBomb_CheckComm:` above `$6AD2` — so those constants are held to 【P235a】's
+// word-set ruler. ★The two return points carry **no** label, so their names claim only
+// which call returns there, and (as in 【P236a】) the witnesses at
+// [`crate::domain_bomb_draw_naming_tests`] pin the absence rather than assume it.
+//
+// ★Why the collision triple is worth naming at all: the fused layer does not execute these
+// three addresses as a routine — it calls its own `check_bomb_coll` and hands it *which entry*
+// the machine would have entered (`$6AC9` or `$6ACF`), because the two entries differ in one
+// byte (which image-table row the drawn pixel came from) and the tail they share is where the
+// shell records get walked. The digit is what says which of the two callers a behaviour
+// witness is talking about.
+// ——————————————————————————————————————————————————————————————
+
+/// `$6A12`: return point of `$6A0F JSR $6A87` (`draw_bomb`) **inside the draw pass** — the call
+/// that puts the bomb's sprite on the page at its *new* coordinates. The line the CPU lands on is
+/// `INC $6CD7`, the active-bomb counter ([`ACTIVE_BOMB_COUNT`]), so the count is raised only after
+/// the sprite really went out. ★No label here in the listing, and this is a *different* return
+/// point from 【P236a】's `$69F7`: that one is the erase pass's, this one the draw pass's.
+pub(crate) const UPDATE_BOMBS_DRAW_RETURN: u16 = 0x6A12;
+/// `$6A4E` — ★**the ROM's own `UpdateBombs_NoOvfl:`**: where the two horizontal fix-ups rejoin
+/// after a bomb crossed the page edge (`INC $6B55,X` when it wrapped right, `DEC $6B55,X` when it
+/// wrapped left). The machine gets here three ways — `BCC $6A33`, `BCC`-complement `BCS $6A47`, and
+/// the `JMP $6A3A` the fused layer models — and the first thing it does is store the corrected low
+/// byte back into `bomb_x_lo`.
+pub(crate) const UPDATE_BOMBS_NO_OVFL: u16 = 0x6A4E;
+/// `$6A77`: return point of `$6A74 JSR $6B2F` (`add_bomb_shrapnel`) — the burst a bomb makes when
+/// it reaches the gun. The lines it lands on are `LDA #$FF` / `STA $42E8`, arming the gun-destroy
+/// timer ([`GUN_DESTROY_TIMER`]), so the timer starts *after* the shrapnel was handed out. ★No
+/// label here: the listing's `UpdateBombs_HitGun:` sits four bytes earlier, above `$6A6D`.
+pub(crate) const UPDATE_BOMBS_SHRAPNEL_RETURN: u16 = 0x6A77;
+/// `$6AC9` — ★**the ROM's own `DrawBomb_CheckColl1:`**, called from `$6AAC JSR $6AC9` when the
+/// first image row's `EOR`/`STA` left a pixel that differs from the bitmap (something was already
+/// on the page there). It reloads that row's byte from `bomb_images` (`$6BCE,X`) and jumps to the
+/// shared tail. The fused layer's `check_bomb_coll` takes this digit as its *which caller* tag.
+pub(crate) const DRAW_BOMB_CHECK_COLL1: u16 = 0x6AC9;
+/// `$6ACF` — ★**the ROM's own `DrawBomb_CheckColl2:`**, called from `$6ABC JSR $6ACF` for the
+/// **second** image row: it reloads that row's byte from `bomb_images` (`$6BCF,X`, one byte above
+/// the `$6BCE,X` row 【`DRAW_BOMB_CHECK_COLL1`】 reloads) and jumps to the same shared tail.
+pub(crate) const DRAW_BOMB_CHECK_COLL2: u16 = 0x6ACF;
+/// `$6AD2` — ★**the ROM's own `DrawBomb_CheckComm:`**, the tail both check entries jump to
+/// (`$6ACC JMP $6AD2`). It parks the redrawn byte in `$7C`, leaves at once when no bomb is on the
+/// page (`$7F`), sets `[$0081] ← 1` — the flag `update_bombs` reads back at `$6A65 LDY $81` to kill
+/// the bomb and the gun — and only then walks the shell records for a mid-air shell at that pixel.
+pub(crate) const DRAW_BOMB_CHECK_COMM: u16 = 0x6AD2;

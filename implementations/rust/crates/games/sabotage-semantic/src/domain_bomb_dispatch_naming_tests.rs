@@ -87,13 +87,13 @@ fn range_of(row: &str) -> (u16, u16) {
     (addrs[0], addrs[1])
 }
 
-fn fused_layer() -> String {
+pub(crate) fn fused_layer() -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/semantic_routines.rs");
     std::fs::read_to_string(&path).expect("the fused layer reads")
 }
 
 /// The fused layer without its `ram_map` import block, so a name count counts uses.
-fn fused_uses() -> String {
+pub(crate) fn fused_uses() -> String {
     let text = fused_layer();
     let start = text
         .find("use crate::ram_map::{")
@@ -108,14 +108,14 @@ fn fused_uses() -> String {
     out
 }
 
-fn registry() -> String {
+pub(crate) fn registry() -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ram_map.rs");
     std::fs::read_to_string(&path).expect("the registry reads")
 }
 
 /// The listing as raw text, for the claims the address-indexed reader drops: the routine table's
 /// range rows and the `── $6A87  draw_bomb  [bomb] ──` section headers.
-fn listing_text() -> String {
+pub(crate) fn listing_text() -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../../js/games/sabotage_js/docs/DISASSEMBLY.md");
     std::fs::read_to_string(&path).expect("the tracked listing reads")
@@ -123,7 +123,7 @@ fn listing_text() -> String {
 
 /// The `///` lines above a constant, flattened to one line so a phrase split across doc lines
 /// still matches.
-fn doc_of(text: &str, name: &str) -> String {
+pub(crate) fn doc_of(text: &str, name: &str) -> String {
     let needle = format!("pub(crate) const {name}: u16 = ");
     let mut lines: Vec<&str> = Vec::new();
     let at = text
