@@ -1355,3 +1355,43 @@ pub(crate) const DO_DRAW_SCORE_ENTRY: u16 = 0x5C12;
 /// is an entry point with a label but no `JSR` of its own. ★Naming it is what lets the fused
 /// layer's `jmp_abs` say which two-instruction block it lands in.
 pub(crate) const DRAW_SCORE_TRAMPOLINE: u16 = 0x5BDC;
+// ——————————————————————————————————————————————————————————————
+// 【P240a】the `sound` group's three entries plus the three return points inside one of them.
+// ★Same shape as the two entries above (a range-table row, a lowercase label, a section header, and
+// every ROM `JSR` repeating the word), and one shape this module had before: three label-less
+// **return points** inside `explode_gun`. The listing labels `$6C1B` (`ExplodeGun_SkipBaseErase:`)
+// but prints no label at `$6C0E`/`$6C16`/`$6C30`, so those three names are ours and claim only
+// *which call returns here* — which is exactly what [`crate::domain_jsr_callee_naming_tests`]'s
+// return-point ruler checks, landing byte included.
+// ——————————————————————————————————————————————————————————————
+
+/// `$6C06` — entry of `explode_gun`: zero the gun angle, redraw the gun, erase the base **once**,
+/// then push six shrapnel parameters and spawn the burst. ★Labelled `explode_gun:`; table row
+/// `| \`$6C06\` | \`$6C31\` | sound | \`explode_gun\` |`, section header
+/// `── $6C06  explode_gun  [sound] ──`, and the ROM calls it from **1** place — `$41F4`, in
+/// `late_entry`.
+pub(crate) const EXPLODE_GUN_ENTRY: u16 = 0x6C06;
+/// `$6C31` — entry of `draw_gun_base`: XOR the static gun-base bitmap (draw it, and XOR again to
+/// erase it). ★Labelled `draw_gun_base:`; table row
+/// `| \`$6C31\` | \`$6C5B\` | sound | \`draw_gun_base\` |`, section header
+/// `── $6C31  draw_gun_base  [sound] ──`, and the ROM calls it from **2** places — `$5DDB`
+/// (`init_game`) and `$6C13` (inside `explode_gun`, behind the once-flag).
+pub(crate) const DRAW_GUN_BASE_ENTRY: u16 = 0x6C31;
+/// `$6C5C` — entry of `make_sounds`: advance the sound event, pick its per-event delay, and toggle
+/// the speaker. ★Labelled `make_sounds:`; table row
+/// `| \`$6C5C\` | \`$6CD5\` | sound | \`make_sounds\` |`, section header
+/// `── $6C5C  make_sounds  [sound] ──`, and the ROM calls it from **2** places — `$4138` and
+/// `$4280`, the two frame-body call sites 【P174a】 put on the sound axis.
+pub(crate) const MAKE_SOUNDS_ENTRY: u16 = 0x6C5C;
+/// `$6C0E` — the return of `$6C0B JSR $4624 redraw_gun`, inside `explode_gun`. ★The listing prints
+/// **no label** here, so this name claims only that call; the landing byte is
+/// `AD 5B 6C LDA $6C5B` — the once-flag read that decides whether the base gets erased.
+pub(crate) const EXPLODE_GUN_REDRAW_RETURN: u16 = 0x6C0E;
+/// `$6C16` — the return of `$6C13 JSR $6C31 draw_gun_base`, inside `explode_gun`. ★No label here
+/// either (the nearest is `ExplodeGun_SkipBaseErase:` at `$6C1B`); the landing byte is
+/// `A9 01 LDA #$01`, the value that arms that once-flag so a second explosion never erases again.
+pub(crate) const EXPLODE_GUN_BASE_RETURN: u16 = 0x6C16;
+/// `$6C30` — the return of `$6C2D JSR $510E add_shrapnel`, the last byte of `explode_gun`. ★No
+/// label; the landing byte is `60 RTS` itself — ★the routine returns **through** this return point,
+/// so a name here also says where the six pushed parameters end.
+pub(crate) const EXPLODE_GUN_SHRAPNEL_RETURN: u16 = 0x6C30;

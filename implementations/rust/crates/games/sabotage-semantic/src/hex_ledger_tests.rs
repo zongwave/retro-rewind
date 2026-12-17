@@ -504,6 +504,11 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// under **6** names, setting 216; four of the six are the listing's own symbols and two are
 /// label-less return points, so [`crate::domain_bomb_draw_naming_tests`] keeps the two kinds apart
 /// the way 【P236a】 did.
+/// ★**【P240a】 moved it again, by three: 215 → 212.** Same shape as 【P239a】, bigger: the three
+/// four-digit sites were the `ret` arguments of `explode_gun`'s three internal calls
+/// (`$6C0E`/`$6C16`/`$6C30`), and 【P232a】's ruler already says how to hold a label-less return
+/// point — JSR / opcode `$20` / three bytes / `addr == call_site + 3` / the landing byte verbatim /
+/// **no** label there — so naming them removes bare addresses without inventing a machine word.
 /// ★**【P239a】 moved the floor by one: 216 → 215.** Not a fold and not a rename of a callee —
 /// `jmp_abs(c, bus, 0x5BDC)` was the one four-digit site in this class that had a listing symbol
 /// of its own (`DrawScore:`), so naming it removes a bare address instead of moving one into the
@@ -523,7 +528,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 215),
+    ("semantic_routines", 212),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to
@@ -794,7 +799,10 @@ fn the_registry_spells_no_address_twice() {
 /// Reading at the start of 【P238a】: `semantic_routines` held **86** split callees; the 17
 /// calls that now go through [`crate::semantic_routines::jsr_abs`] left **69**.
 /// ★【P239a】 took the score family next — `jsr_abs(c, bus, DO_DRAW_SCORE_ENTRY)` ×5 and
-/// `jsr_to_abs(c, bus, REDUCE_SCORE_ENTRY, …)` ×1 — and the reading is **63**. The two callees are
+/// `jsr_to_abs(c, bus, REDUCE_SCORE_ENTRY, …)` ×1 left **63**, and 【P240a】's `sound` group —
+/// `DRAW_GUN_BASE_ENTRY` ×2, `MAKE_SOUNDS_ENTRY` ×2, `EXPLODE_GUN_ENTRY` ×1 — leaves **58**. ★Each
+/// batch's own count is measured against the ROM's `JSR` rows for that routine, never against
+/// whatever the source happens to say. The two callees are
 /// the last two entries of the `score` group, so the ROM's three score routines
 /// (`increase_score`/`reduce_score`/`do_draw_score`) are now all called by name.
 const SPLIT_BUDGET: [(&str, usize); 6] = [
@@ -803,7 +811,7 @@ const SPLIT_BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 63),
+    ("semantic_routines", 58),
 ];
 
 /// Every production file is inside its split-callee budget.

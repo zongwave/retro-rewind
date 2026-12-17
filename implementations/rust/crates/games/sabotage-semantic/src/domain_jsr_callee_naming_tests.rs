@@ -32,8 +32,9 @@ use crate::domain_bomb_dispatch_naming_tests::{
 use crate::domain_flier_shot_scratch_naming_tests::words;
 use crate::domain_state_family_naming_tests::listing;
 use crate::ram_map::{
-    ADD_SHRAPNEL_ENTRY, DO_DRAW_SCORE_ENTRY, DRAW_SCORE_TRAMPOLINE, INCREASE_SCORE_ENTRY,
-    REDUCE_SCORE_ENTRY,
+    ADD_SHRAPNEL_ENTRY, DO_DRAW_SCORE_ENTRY, DRAW_GUN_BASE_ENTRY, DRAW_SCORE_TRAMPOLINE,
+    EXPLODE_GUN_BASE_RETURN, EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN,
+    EXPLODE_GUN_SHRAPNEL_RETURN, INCREASE_SCORE_ENTRY, MAKE_SOUNDS_ENTRY, REDUCE_SCORE_ENTRY,
 };
 
 /// A callee the fused layer now calls by name: our constant, the address, the routine word the
@@ -54,7 +55,7 @@ struct Callee {
     tail_note: &'static str,
 }
 
-const CALLEES: [Callee; 4] = [
+const CALLEES: [Callee; 7] = [
     Callee {
         name: "ADD_SHRAPNEL_ENTRY",
         addr: ADD_SHRAPNEL_ENTRY,
@@ -94,6 +95,81 @@ const CALLEES: [Callee; 4] = [
         rom_calls: 4,
         fused_calls: 5,
         tail_note: "one call per `JMP $5BDC`, the `DrawScore` trampoline this crate inlines",
+    },
+    Callee {
+        name: "EXPLODE_GUN_ENTRY",
+        addr: EXPLODE_GUN_ENTRY,
+        routine: "explode_gun",
+        group: "sound",
+        table_row: "| `$6C06` | `$6C31` | sound | `explode_gun` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "DRAW_GUN_BASE_ENTRY",
+        addr: DRAW_GUN_BASE_ENTRY,
+        routine: "draw_gun_base",
+        group: "sound",
+        table_row: "| `$6C31` | `$6C5B` | sound | `draw_gun_base` |",
+        rom_calls: 2,
+        fused_calls: 2,
+        tail_note: "",
+    },
+    Callee {
+        name: "MAKE_SOUNDS_ENTRY",
+        addr: MAKE_SOUNDS_ENTRY,
+        routine: "make_sounds",
+        group: "sound",
+        table_row: "| `$6C5C` | `$6CD5` | sound | `make_sounds` |",
+        rom_calls: 2,
+        fused_calls: 2,
+        tail_note: "",
+    },
+];
+
+/// A label-less **return point** inside `explode_gun` (【P240a】): the byte the machine lands on
+/// after one of that routine's own three `JSR`s. ★None of the three carries a listing label, so the
+/// name is ours and claims only which call returns here — which is why the ruler asks the ROM four
+/// things (three-byte `JSR`, opcode `$20`, operand = the callee, `addr == call_site + 3`) and the
+/// landing byte one thing of its own, and then asks the listing for the **absence** of a label.
+struct ReturnPoint {
+    name: &'static str,
+    addr: u16,
+    call_site: u16,
+    callee: &'static str,
+    callee_addr: u16,
+    landing: (&'static str, &'static str),
+    needle: &'static str,
+}
+
+const RETURNS: [ReturnPoint; 3] = [
+    ReturnPoint {
+        name: "EXPLODE_GUN_REDRAW_RETURN",
+        addr: EXPLODE_GUN_REDRAW_RETURN,
+        call_site: 0x6C0B,
+        callee: "redraw_gun",
+        callee_addr: 0x4624,
+        landing: ("LDA", "$6C5B"),
+        needle: "jsr_to(c, bus, 0x24, 0x46, EXPLODE_GUN_REDRAW_RETURN)",
+    },
+    ReturnPoint {
+        name: "EXPLODE_GUN_BASE_RETURN",
+        addr: EXPLODE_GUN_BASE_RETURN,
+        call_site: 0x6C13,
+        callee: "draw_gun_base",
+        callee_addr: 0x6C31,
+        landing: ("LDA", "#$01"),
+        needle: "jsr_to_abs(c, bus, DRAW_GUN_BASE_ENTRY, EXPLODE_GUN_BASE_RETURN)",
+    },
+    ReturnPoint {
+        name: "EXPLODE_GUN_SHRAPNEL_RETURN",
+        addr: EXPLODE_GUN_SHRAPNEL_RETURN,
+        call_site: 0x6C2D,
+        callee: "add_shrapnel",
+        callee_addr: 0x510E,
+        landing: ("RTS", ""),
+        needle: "jsr_to_abs(c, bus, ADD_SHRAPNEL_ENTRY, EXPLODE_GUN_SHRAPNEL_RETURN)",
     },
 ];
 
@@ -529,4 +605,153 @@ fn the_draw_score_trampoline_explains_the_fifth_call() {
         "the trampoline is two instructions and a return: naming the jump means nothing unless the \
          block it lands in is the named callee's call and the RTS that hands back to it"
     );
+}
+
+/// ★**Three return points on 【P232a】's ruler** (【P240a】): each of `explode_gun`'s own three
+/// calls leaves a landing byte, none of which the listing labels. The ruler is the same one
+/// 【P236a】/【P237a】 used — three-byte `JSR`, opcode `$20`, operand equal to the callee the section
+/// header names, `addr == call_site + 3`, and the landing byte verbatim — and the last assertion is
+/// the one that keeps the name honest: **no label here**, so the name claims only the call.
+#[test]
+fn each_explode_gun_return_point_sits_where_the_jsr_leaves_it() {
+    let l = listing();
+    let text = listing_text();
+    for point in RETURNS.iter() {
+        let call = l.at(point.call_site, point.name);
+        assert_eq!(
+            call.bytes.first(),
+            Some(&0x20),
+            "{}: ${:04X} must be a JSR (opcode $20) for a return point to exist there: {:?}",
+            point.name,
+            point.call_site,
+            call.bytes
+        );
+        assert_eq!(
+            call.bytes.len(),
+            3,
+            "{}: a JSR is three bytes; a wider instruction at ${:04X} moves the return",
+            point.name,
+            point.call_site
+        );
+        assert!(
+            call.is("JSR", &format!("${:04X}", point.callee_addr)),
+            "{}: ${:04X} should call ${:04X} (`{}`), got `{} {}`",
+            point.name,
+            point.call_site,
+            point.callee_addr,
+            point.callee,
+            call.mnemonic,
+            call.operand
+        );
+        assert_eq!(
+            point.call_site + 3,
+            point.addr,
+            "{}: the return point of a three-byte JSR is the address + 3",
+            point.name
+        );
+        assert!(
+            text.contains(&format!(
+                "── ${:04X}  {}  [",
+                point.callee_addr, point.callee
+            )),
+            "{}: the callee ${:04X} should still be opened by a section header naming `{}` — \
+             without that word this return point would name a routine nobody can look up",
+            point.name,
+            point.callee_addr,
+            point.callee
+        );
+        let land = l.at(point.addr, point.name);
+        assert!(
+            land.is(point.landing.0, point.landing.1),
+            "{}: ${:04X} should be `{} {}`, got `{} {}` — the landing byte is what says which \
+             branch of `explode_gun` this return belongs to",
+            point.name,
+            point.addr,
+            point.landing.0,
+            point.landing.1,
+            land.mnemonic,
+            land.operand
+        );
+        assert!(
+            !l.labels.contains_key(&point.addr),
+            "the listing now labels ${:04X} with {:?} — this name is ours and claims only which \
+             call returns here, so switch it to the listing's word instead of leaving the two apart",
+            point.addr,
+            l.labels.get(&point.addr)
+        );
+    }
+}
+
+/// The guard that keeps the assertion above about the listing rather than about the reader: the
+/// window these three bytes live in must still print its own two labels. ★Without this, a reader
+/// that stopped collecting labels would make "no label at `$6C0E`/`$6C16`/`$6C30`" pass for free.
+#[test]
+fn the_explode_gun_window_still_prints_its_labels() {
+    let l = listing();
+    let mut kept: Vec<String> = l
+        .labels
+        .iter()
+        .filter(|(addr, _)| (0x6C06..=0x6C30).contains(*addr))
+        .flat_map(|(_, seen)| seen.iter().cloned())
+        .collect();
+    kept.sort();
+    kept.dedup();
+    for label in ["explode_gun", "ExplodeGun_SkipBaseErase"] {
+        assert!(
+            kept.iter().any(|seen| seen == label),
+            "the window $6C06-$6C30 should still print the label `{label}` — it prints {kept:?}, \
+             and if the reader lost labels then the three label-less return points above are a \
+             statement about this file, not about the listing"
+        );
+    }
+}
+
+/// Provenance and use, together: the fused layer must hand each of these names to **the** call the
+/// ROM shows (never to another), no byte pair may survive where the return used to be spelled, and
+/// the registry doc above the constant must cite the call site, the landing instruction, and the
+/// callee — because that doc is the only thing a future reader has.
+#[test]
+fn the_fused_layer_hands_each_return_point_to_the_call_it_belongs_to() {
+    let fused = fused_uses();
+    let reg = registry();
+    for point in RETURNS.iter() {
+        assert_eq!(
+            fused.matches(point.name).count(),
+            1,
+            "{}: the fused layer should use this name exactly once, on the call that returns here",
+            point.name
+        );
+        assert!(
+            fused.contains(point.needle),
+            "{}: the fused call should read `{}`",
+            point.name,
+            point.needle
+        );
+        let spelled = format!("0x{:04X}", point.addr);
+        assert!(
+            !fused.contains(&spelled),
+            "{}: ${:04X} should now travel as this name, still spelled as `{spelled}` somewhere \
+             above",
+            point.name,
+            point.addr
+        );
+        let doc = doc_of(&reg, point.name);
+        assert!(
+            doc.contains(&format!("${:04X}", point.call_site)),
+            "{}: the doc should cite the JSR at ${:04X} this name returns from: {doc}",
+            point.name,
+            point.call_site
+        );
+        assert!(
+            doc.contains(point.callee),
+            "{}: the doc should name the callee `{}` whose call this returns from: {doc}",
+            point.name,
+            point.callee
+        );
+        assert!(
+            doc.contains(&format!("${:04X}", point.addr)),
+            "{}: the doc should print the byte itself: {doc}",
+            point.name
+        );
+    }
 }
