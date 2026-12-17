@@ -5085,3 +5085,39 @@ P5c70 我按两候选断言（play1 不植值、play_l12 植 `{01}`，`{00,11}` 
 
 ### ⑦ 零规则与写域
 `R-MOVE-2`／`R-MOVE-3` 仍不命名，候选派发模型措辞一字不动；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`；`implementations/js/**` 只读（只 `git show`/读盘），sabotage／swashbuckler 零改动零 stage。写域＝`src/bandprovenance.rs`＋`tests/band_provenance.rs`＋`src/golden_audit.rs`（CHANNELS／`resolve`／`OVERRIDE_ENV_VARS`／`EXTRA_AUDITED_FILES`）＋`golden-manifest.sha256.txt`（**只新增第 88 条 pinned＋claim，既有钉值与 sha 行零改动**）＋`src/e0_channel.rs`（**仅文档**）＋本文。测试 **701 → 702**（净增 1）／0 失败／1 ignored，`golden_audit` 46/46，`fmt --check` 与 `clippy --all-targets` 干净，`regen_golden_manifest --check` 报 **`88 pinned, 1 registered-unconsumed`**。
+
+## P5c72（2026-12-17）他 ④ 给的三条量具机理，只有一条真咬得到我：把「我引用的每个计数都落在同一次 boot 内」做成会红的腿
+
+### ① 三条机理，逐条对我侧的射程（先分诊，再动手）
+- **(A) `cpu.compiled[entry]`＝外壳、`mod.gen[entry]`＝入口指令，六带 `gate_shellcall==gate_lda` 逐带相等 ⇒ 他上一批「一次外壳携带多次入口执行」作废。** 对我只是措辞，不撤任何 caveat：我从来没把外壳侧计数当「入口执行了几次」的条数用，K/T 我仍读作**外部派发到达**（下界），因为逐格实测在他自己那份 p124c 里（play1 `k$9e38` bypass `76/31490`）不是恒等。这条读数我登记为「**观测带内未观测到外壳↔入口之差**」，不写成「两者相等」。
+- **(B) boot 作用域挂钩叠层**（`cpu.compiled` 是 `require(DD2_PRG_GEN)` 的跨 Machine 共享表，钩登记若在 `boot()` 作用域内，第二次 boot 会把旧钩当原件再包一层 ⇒ 编译表钩计数随带内复位次数虚增；他的指纹 `L06 +14243`／`bossinj +115`／`play_l12 +26556`，0 复位带 `+0`）——**这条真在我的射程里**：凡我以 `cpu.compiled` 为挂钩点取到的计数都在，条件是「那条窗内发生过 reset」。②③ 就是把它钉成零。
+- **(C) 编译模式下 `cpu.step` 包装在 idiom 区失明**（`mos6502.js:154-167` 直派发后 `return`）——对我**无消费者**：我引用的通道件产器 13 个（`p89_theta_bind`／`p96_*`／`p97_*`／`p98_*`／`p101_*`／`p104_*`／`p106_*`／`p107_cmp_branch_stream`／`p111_e0_channel`／`domain_trace`）逐个 grep，`cpu.step` 命中 **0**（只见 `cpu.compiled[`／`bus.read`／`bus.write`），所以取指连续性类读数我一条都没引，也没有需要勘正的读数。
+
+### ② 我本来只有半颗牙，这批改的是那颗牙本身
+`INSTRUMENTS` 早钉 `new Machine(`＝1。★但这颗牙对**多 boot 工具无效**：`p122_eq5_window.js`／`p125_zp19_writes.js` 同样只构造一次 Machine，它们的 `k` 来自 `RESETS.has(f)` 命中时再入自己的 `boot()` 并在 `boot()` 里重装钩。⇒ 新增第二把尺 `idiomshell::reset_feed_sites`（数 `RESETS.has(`），`Instrument` 加字段 `reset_feeds`，两件产器（`domain_trace.js`／`p81_hislot_intervene.js`）都钉 **0**。⇒ 「`k=1`」现在是两句：构造一次 **且** 不在窗内再入 boot。
+
+### ③ 新的那半：`bandprovenance::CITED_CHANNELS`（30 行）＋`audit_cited_channels`
+窗从**件自己的 meta** 读，reset 从**带**读，两边都不是我抄进来的常数；键名逐件登记（各家拼法不同，循环一律是前缀 `for(;frame<budget;frame++)`）：
+
+| 件族 | 行数 | 窗字段／实际前缀 |
+| --- | --- | --- |
+| `p89_theta_bind` | 3 | `frames`：advL4 11200／play_l12 13200／2p 11000 |
+| `p96_dispatch_channel`＋`p98_dist7_rp_channel` | 6 | `budget`：play1 6000／advL4 4200／fuzz_long 2600 |
+| `p101_bf_channel` | 3 | `framesRun`（同上三值） |
+| `p104_bf_read_channel`＋`p106_c1_identity` | 6 | `srcFrames`（同上三值） |
+| `p111_e0_channel` | 3 | `frames`（同上三值） |
+| `p107_cmpbr_channel` | 3 | **名册无逐帧行**＝`Window::NotNeeded` |
+| `trace_play1{,_v2.._v6}` | 6 | `Window::FrameRows`＝末行 `f`+1＝6000 |
+
+⇒ `Skew::StackOvercount` 对我引用的任何计数**不可达**；`Skew::ShellUndercount` 只剩「span 内重入」一条成因（观测带内零正读数）。**唯一被这条腿真正判的行＝`p89` 的 play_l12**：该带 reset 在 48584／82110，窗 `[0,13200)` ⇒ 单 boot；`play1`／`advL4`／`fuzz_long`／`2p` 四盘带**全程 0 reset**（这条也钉在腿里，不是背景知识）。
+★`Window::NotNeeded` 不是「放行」：它的唯一立足点是「这条带里没有可跨越的东西」，带一旦记下任何一个 reset，这行立刻失去依据——这条不是我推出来的，是电池那一格（下面 `M-roster-on-resetting-band`）跑红教我的。
+
+### ④ 电池 10 格：**CAUGHT=4／REGISTER=4／BAD=0**（`/tmp/p5c72/battery72.py`）
+BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）／`M-tape-reset-inside-window`（play1 加 `resets:[3000]`）红／`M-roster-on-resetting-band`（play1 加 `resets:[9000]`，**所有窗都在它之前**）红／`R-reset-past-deciding-window`（play_l12 改 `resets:[20000]`）绿——跨越才是条件，带长不是／`M-window-past-reset`（p89 `frames`→60000）红／`R-window-shrunk`（→9000）绿／`M-instrument-reset-feed`（`domain_trace.js` 副本加一处 `RESETS.has(`）红／`R-instrument-clean-copy` 绿；另「四条拒收各有牙」那条腿常绿。
+★腿本身还有第二条牙齿来源：`the_boot_leg_refuses_each_of_its_four_conditions` 用**就地造的带**逐条命中四种拒收（窗内 reset／带会 reset 而件无窗／窗超出带长／reset 在窗后必须空），所以即便不动文件也能证明这条腿不是「什么都不打印的遍历」。
+
+### ⑤ 不覆盖／不消费
+他 `p122_runs`／`p126_runs` 两 sweeps **不进** `CITED_CHANNELS`：它们的多 boot 行正是 skew 表的证人本身，那里由 boots 律（`audit_row`）钉「报的 boot 数＝该前缀内 reset 数＋1」，而不是被强按成单 boot。他 157 段其余读数（`$0435` 门值六带只 `$01`、`$A1F9` 家族零执行、`$A20F visits==via_jsr`、尾 `$A0E1` 唯一入边＝`BNE@$A0DC`、abs 名册 12 站、`$0379` 只两读两写＝**直接寻址形式**已证而索引/间址候选待总线级）——我侧无消费者，一律只登记带件名与他给的限定。他撤回的那份「15 站 11 目标」名单我从未引用。
+
+### ⑥ 零规则与写域
+`R-MOVE-2`／`R-MOVE-3` 仍不命名，候选派发模型措辞一字不动；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`；`implementations/js/**` 只读（只 `git show`/读盘/读盘上件），sabotage／swashbuckler 零改动零 stage。写域＝`src/bandprovenance.rs`＋`src/idiomshell.rs`（新增 `reset_feed_sites`／`Instrument::reset_feeds`／`Finding::ResetFeedDrift` 与文档）＋`tests/band_provenance.rs`＋`tests/idiomshell.rs`＋本文；**`golden-manifest.sha256.txt` 一字未动**（本批无新来路文件，仍 88 pinned）；测试 **702 → 704**（净增 2）／0 失败，`golden_audit` 46/46，`fmt --check` 与 `clippy --all-targets` 干净。

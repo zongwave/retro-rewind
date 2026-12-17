@@ -13,9 +13,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use double_dragon_ii::bandprovenance::{
-    audit_channel_source, audit_pokes, audit_row, boots_predicted, carrying_rule,
-    default_hitgate_recipe_path, poke_census, read_input_tape, read_runs_rows,
-    recipe_label_bindings, tape_path, ProvenanceFinding, CARRYING_CELLS, TAPE_BY_BAND,
+    audit_channel_source, audit_cited_channels, audit_pokes, audit_prefix_against_tape, audit_row,
+    boots_predicted, carrying_rule, default_hitgate_recipe_path, poke_census, read_input_tape,
+    read_runs_rows, recipe_label_bindings, tape_path, BootFinding, InputTape, ProvenanceFinding,
+    Window, CARRYING_CELLS, CITED_CHANNELS, TAPE_BY_BAND,
 };
 use double_dragon_ii::dispatch_channel::{
     default_dispatch_channel_advl4_path, default_dispatch_channel_fuzz_long_path,
@@ -501,5 +502,154 @@ fn the_legs_fire_when_the_tape_moves_underneath_a_row() {
             rule: "mlayer::DISTANCE_BASE ($0316,x; R-MOVE-1's d)",
         }],
         "a poke onto the distance parameter went unreported"
+    );
+}
+
+/// Every channel file this crate quotes counts from was cut from a tape that does not
+/// reset inside the frames it covered, so neither direction of the compiled-table
+/// distortion can reach those counts: no second boot means no stale wrapper left
+/// counting each arrival twice, and no fresh shell installed over a hook this crate's
+/// numbers were taken through.
+///
+/// Forensic context: their P5b131 reported the fingerprint of the first direction
+/// (`+14243` on `L06`, `+115` on `bossinj`, `+26556` on `play_l12`, `+0` on the bands
+/// that never reset) and asked which cited readings sit in that range. None do, and
+/// the reason is read out of the files: the window from the channel's own `meta`, the
+/// reset list from the tape's.
+#[test]
+fn every_cited_channel_count_lives_inside_one_boot() {
+    let findings = audit_cited_channels();
+    assert!(
+        findings.is_empty(),
+        "quoted channel counts straddle a boot: {}",
+        findings
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join(" / ")
+    );
+
+    // The registry's own shape: unique files, registered bands, and a window for
+    // everything except the rosters, which are admitted on the tape side instead.
+    let files: BTreeSet<&str> = CITED_CHANNELS.iter().map(|c| c.file).collect();
+    assert_eq!(files.len(), CITED_CHANNELS.len(), "duplicate registry row");
+    for cited in CITED_CHANNELS {
+        assert!(
+            TAPE_BY_BAND.iter().any(|(name, _)| *name == cited.band),
+            "{}: band {:?} unregistered",
+            cited.file,
+            cited.band
+        );
+    }
+    assert_eq!(
+        CITED_CHANNELS
+            .iter()
+            .filter(|c| c.window == Window::FrameRows)
+            .count(),
+        6,
+        "the six frame-row trace goldens are the only row-counted channels"
+    );
+    assert_eq!(
+        CITED_CHANNELS
+            .iter()
+            .filter(|c| c.window == Window::NotNeeded)
+            .count(),
+        3,
+        "three station rosters, one per reset-free band"
+    );
+
+    // Which rows the leg is actually deciding rather than waving through: only a band
+    // with a reset can fail, so the set of such rows is the leg's whole subject.
+    let resetful: Vec<&str> = CITED_CHANNELS
+        .iter()
+        .filter(|c| !tape(c.band).resets.is_empty())
+        .map(|c| c.file)
+        .collect();
+    assert_eq!(
+        resetful,
+        vec!["p89_theta_bind_tape_play_l12.jsonl"],
+        "the deciding row set moved: {resetful:?}"
+    );
+    for band in ["play1", "advL4", "fuzz_long", "2p"] {
+        assert!(
+            tape(band).resets.is_empty(),
+            "band {band} gained a reset, which moves the reset-free half of this leg onto windows"
+        );
+    }
+}
+
+/// Each condition the leg can refuse on, aimed at a tape built in place. Without these
+/// the single-boot claim would be a walk that prints nothing whatever the bytes say.
+#[test]
+fn the_boot_leg_refuses_each_of_its_four_conditions() {
+    let at = |resets: Vec<u64>, frames: usize, end: Option<u64>| {
+        let tape = InputTape {
+            digest: "0".repeat(64),
+            frame_count: frames,
+            pokes: Vec::new(),
+            resets,
+            softlock_at: None,
+        };
+        audit_prefix_against_tape("synthetic.jsonl", "play1", end, &tape)
+    };
+
+    // A reset inside the window is the distortion's precondition.
+    let inside = at(vec![3000, 9000], 60_000, Some(6000));
+    assert_eq!(
+        inside,
+        vec![BootFinding::ResetInsideWindow {
+            file: "synthetic.jsonl".to_string(),
+            band: "play1".to_string(),
+            prefix_end: 6000,
+            reset_frame: 3000,
+        }],
+        "a reset inside the window must be refused: {inside:?}"
+    );
+
+    // The same reset beyond the window is nothing at all: the leg is about straddling,
+    // not about tape length.
+    assert!(
+        at(vec![9000], 60_000, Some(6000)).is_empty(),
+        "a reset past the end of the window is not a finding"
+    );
+
+    // A roster on a band that does reset cannot be waved through.
+    let unknowable = at(vec![26099], 60_000, None);
+    assert_eq!(
+        unknowable,
+        vec![BootFinding::WindowUnknowable {
+            file: "synthetic.jsonl".to_string(),
+            band: "play1".to_string(),
+            first_reset: 26099,
+        }],
+        "no window plus a resetting band is a refusal, not a pass: {unknowable:?}"
+    );
+
+    // A window longer than the tape is refused even when nothing resets.
+    let beyond = at(vec![], 60_000, Some(60_001));
+    assert_eq!(
+        beyond,
+        vec![BootFinding::WindowBeyondTape {
+            file: "synthetic.jsonl".to_string(),
+            band: "play1".to_string(),
+            prefix_end: 60_001,
+            frame_count: 60_000,
+        }],
+        "a window past the tape's end must be refused: {beyond:?}"
+    );
+
+    // The live case for the only deciding row: play_l12 resets twice, both past the
+    // 13,200 frames that channel covered.
+    let l12 = tape("play_l12");
+    assert_eq!(l12.resets, vec![48584, 82110], "play_l12 reset list moved");
+    assert!(
+        audit_prefix_against_tape(
+            "p89_theta_bind_tape_play_l12.jsonl",
+            "play_l12",
+            Some(13200),
+            &l12
+        )
+        .is_empty(),
+        "the deciding row's own numbers stopped passing"
     );
 }

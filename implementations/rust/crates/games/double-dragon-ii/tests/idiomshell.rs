@@ -40,8 +40,9 @@
 use double_dragon_ii::bf_branch::{self, BfReadChannel, CmpBrChannel};
 use double_dragon_ii::idiomshell::{
     self, audit, audit_passage, audit_probe, boot_sites, flag_stations, parse_boot_split,
-    parse_entries, parse_passage_rows, read_entries, registry_modules, shell_bypass_count, skew,
-    BootSplit, CITED_STATIONS, IDIOM_MODULES, INSTRUMENTS, SHELL_BYPASS_EXPECT, TRACE_HOOKS,
+    parse_entries, parse_passage_rows, read_entries, registry_modules, reset_feed_sites,
+    shell_bypass_count, skew, BootSplit, CITED_STATIONS, IDIOM_MODULES, INSTRUMENTS,
+    SHELL_BYPASS_EXPECT, TRACE_HOOKS,
 };
 use std::collections::BTreeSet;
 
@@ -413,8 +414,15 @@ fn only_dispatch_layer_counts_on_a_shell_cell_become_lower_bounds() {
 }
 
 /// The table a wrapper is installed into is the module cache, so it outlives the
-/// Machine that installed it — and both instruments this crate quotes counts from
-/// boot exactly once per process, which is what keeps `k` at 1.
+/// Machine that installed it — and both instruments this crate quotes counts from boot
+/// exactly once per process and never re-enter their own boot from a tape reset, which
+/// is what keeps `k` at 1.
+///
+/// ★ The two witnesses are not redundant: the multi-boot tools of the forensic line
+/// (`p122_eq5_window.js`, `p125_zp19_writes.js`) also construct one Machine, and their
+/// `k` comes from calling `boot()` again on a `RESETS.has(f)` frame while re-installing
+/// hooks inside it. A `new Machine(` count alone would call those single-boot tools,
+/// which is exactly the mistake their P5b131 fingerprint exposes.
 #[test]
 fn the_compiled_table_is_shared_and_both_instruments_boot_once() {
     let (_, _, machine, trace, hislot) = texts();
@@ -436,7 +444,20 @@ fn the_compiled_table_is_shared_and_both_instruments_boot_once() {
             &hislot
         });
         assert_eq!(found, instrument.boots, "{}", instrument.file);
+        let feeds = reset_feed_sites(if instrument.file == idiomshell::TRACE_TOOL_FILE {
+            &trace
+        } else {
+            &hislot
+        });
+        assert_eq!(
+            feeds, instrument.reset_feeds,
+            "{}: mid-run re-boots re-stack the table",
+            instrument.file
+        );
     }
+    // The same witness on the tools that do re-boot reads non-zero, which is what
+    // makes it a witness rather than a constant: zero here is a claim about bytes.
+    assert_eq!(reset_feed_sites("if(RESETS.has(f)){ boot(); }"), 1);
 }
 
 /// The third axis is not declared anywhere: it is what the register's two axes

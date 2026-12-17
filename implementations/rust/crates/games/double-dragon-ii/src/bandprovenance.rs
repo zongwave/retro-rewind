@@ -651,3 +651,532 @@ pub fn audit_pokes(band: &str, tape: &InputTape) -> Vec<ProvenanceFinding> {
     }
     findings
 }
+
+// ---------------------------------------------------------------------------
+// The boot axis: no count this crate quotes may straddle a re-boot
+// ---------------------------------------------------------------------------
+
+/// Two distortions the forensic line's P5b131 reported live in the *instrument*
+/// rather than in the machine, and both are keyed on how many times one process booted
+/// the same CPU:
+///
+///   * a wrapper left on `cpu.compiled[ph]` for a cell no idiom shell owns is not
+///     rebuilt by the next boot, so a process that boots `k` times counts each arrival
+///     `k` times — their own fingerprint is `+14243` on `L06`, `+115` on `bossinj`,
+///     `+26556` on `play_l12` and `+0` on the bands that never reset;
+///   * a wrapper on a cell an idiom shell *does* own is thrown away when the next boot
+///     installs its fresh shell, so the same window silently loses counts at each
+///     reset instead.
+///
+/// [`crate::idiomshell::Skew`] names both directions. Neither needs a leg of its own,
+/// because both are unreachable for a window that never crosses a reset — and a reset
+/// is written down in the tape, not in the instrument. So the leg below asks one
+/// question of every channel this crate quotes counts from: **is there a reset inside
+/// the frames it covered?** The window is read from the channel's own bytes and the
+/// reset list from the tape's, so keeping the answer green cannot be done by editing a
+/// number in this file.
+///
+/// The two sweep files (`p5b122_runs.json`, `p5b126_runs.json`) are deliberately *not*
+/// in [`CITED_CHANNELS`]: their multi-boot rows are the evidence the skew table is made
+/// of, so they are audited the other way round — [`audit_row`] pins their reported boot
+/// count to the tape's reset list instead of forcing them into one boot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Window {
+    /// A key of the file's `meta` line holding how many frames from frame `0` were
+    /// replayed. The producers spell this differently by generation (`frames`,
+    /// `budget`, `framesRun`, `srcFrames`) and the loop is always a prefix
+    /// (`for (; frame < budget; frame++)` in `p96_dispatch_stream.js:157`), so the key
+    /// name is registered per file rather than guessed at.
+    Meta(&'static str),
+    /// One row per frame: the window is the last row's `f` plus one, read from the file.
+    FrameRows,
+    /// The file declares no window because it is not a per-frame stream at all (a
+    /// station roster). Admissible only while the band's tape records no reset
+    /// anywhere: with none to straddle, the window does not have to be known.
+    NotNeeded,
+}
+
+/// One channel file whose counts this crate quotes, and the band whose tape it was cut
+/// from. Both fields are cross-checked against the file: the band against its own
+/// `tape` field, so a registry row cannot quietly outlive the bytes it describes.
+#[derive(Clone, Copy, Debug)]
+pub struct CitedChannel {
+    /// File name.
+    pub file: &'static str,
+    /// Band label, indexing [`TAPE_BY_BAND`].
+    pub band: &'static str,
+    /// How the file declares the frames it covered.
+    pub window: Window,
+    /// `true` when the file lives under `workshop/tapes/` instead of `evidence/`.
+    pub under_tapes: bool,
+}
+
+/// Every pinned channel whose numbers appear in this crate's claims. Written as a
+/// registry so the leg extends by registration: a new channel quoted without a row
+/// here is not covered, and a row whose file no longer says what it says goes red.
+pub const CITED_CHANNELS: &[CitedChannel] = &[
+    // Theta-binding streams: K/T rows with the load station in front of them.
+    CitedChannel {
+        file: "p89_theta_bind_tape_advL4.jsonl",
+        band: "advL4",
+        window: Window::Meta("frames"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p89_theta_bind_tape_play_l12.jsonl",
+        band: "play_l12",
+        window: Window::Meta("frames"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p89_theta_bind_tape_2p.jsonl",
+        band: "2p",
+        window: Window::Meta("frames"),
+        under_tapes: false,
+    },
+    // The dispatch-decision channel and the distance-write channel it joins to.
+    CitedChannel {
+        file: "p96_dispatch_channel_tape_advL4.jsonl",
+        band: "advL4",
+        window: Window::Meta("budget"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p96_dispatch_channel_tape_fuzz_long.jsonl",
+        band: "fuzz_long",
+        window: Window::Meta("budget"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p96_dispatch_channel_tape_play1.jsonl",
+        band: "play1",
+        window: Window::Meta("budget"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p98_dist7_rp_channel_tape_advL4.jsonl",
+        band: "advL4",
+        window: Window::Meta("budget"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p98_dist7_rp_channel_tape_fuzz_long.jsonl",
+        band: "fuzz_long",
+        window: Window::Meta("budget"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p98_dist7_rp_channel_tape_play1.jsonl",
+        band: "play1",
+        window: Window::Meta("budget"),
+        under_tapes: false,
+    },
+    // Zero-page write/read channels and the two identity rosters cut from them.
+    CitedChannel {
+        file: "p101_bf_channel_tape_advL4.jsonl",
+        band: "advL4",
+        window: Window::Meta("framesRun"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p101_bf_channel_tape_fuzz_long.jsonl",
+        band: "fuzz_long",
+        window: Window::Meta("framesRun"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p101_bf_channel_tape_play1.jsonl",
+        band: "play1",
+        window: Window::Meta("framesRun"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p104_bf_read_channel_tape_advL4.jsonl",
+        band: "advL4",
+        window: Window::Meta("srcFrames"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p104_bf_read_channel_tape_fuzz_long.jsonl",
+        band: "fuzz_long",
+        window: Window::Meta("srcFrames"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p104_bf_read_channel_tape_play1.jsonl",
+        band: "play1",
+        window: Window::Meta("srcFrames"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p106_c1_identity_tape_advL4.jsonl",
+        band: "advL4",
+        window: Window::Meta("srcFrames"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p106_c1_identity_tape_fuzz_long.jsonl",
+        band: "fuzz_long",
+        window: Window::Meta("srcFrames"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p106_c1_identity_tape_play1.jsonl",
+        band: "play1",
+        window: Window::Meta("srcFrames"),
+        under_tapes: false,
+    },
+    // Station rosters: no per-frame rows, admitted on the strength of their tapes
+    // carrying no reset at all.
+    CitedChannel {
+        file: "p107_cmpbr_channel_tape_advL4.jsonl",
+        band: "advL4",
+        window: Window::NotNeeded,
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p107_cmpbr_channel_tape_fuzz_long.jsonl",
+        band: "fuzz_long",
+        window: Window::NotNeeded,
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p107_cmpbr_channel_tape_play1.jsonl",
+        band: "play1",
+        window: Window::NotNeeded,
+        under_tapes: false,
+    },
+    // The $E0 pad channel and the six frame-row trace goldens.
+    CitedChannel {
+        file: "p111_e0_channel_tape_advL4.jsonl",
+        band: "advL4",
+        window: Window::Meta("frames"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p111_e0_channel_tape_fuzz_long.jsonl",
+        band: "fuzz_long",
+        window: Window::Meta("frames"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "p111_e0_channel_tape_play1.jsonl",
+        band: "play1",
+        window: Window::Meta("frames"),
+        under_tapes: false,
+    },
+    CitedChannel {
+        file: "trace_play1.jsonl",
+        band: "play1",
+        window: Window::FrameRows,
+        under_tapes: true,
+    },
+    CitedChannel {
+        file: "trace_play1_v2.jsonl",
+        band: "play1",
+        window: Window::FrameRows,
+        under_tapes: true,
+    },
+    CitedChannel {
+        file: "trace_play1_v3.jsonl",
+        band: "play1",
+        window: Window::FrameRows,
+        under_tapes: true,
+    },
+    CitedChannel {
+        file: "trace_play1_v4.jsonl",
+        band: "play1",
+        window: Window::FrameRows,
+        under_tapes: true,
+    },
+    CitedChannel {
+        file: "trace_play1_v5.jsonl",
+        band: "play1",
+        window: Window::FrameRows,
+        under_tapes: true,
+    },
+    CitedChannel {
+        file: "trace_play1_v6.jsonl",
+        band: "play1",
+        window: Window::FrameRows,
+        under_tapes: true,
+    },
+];
+
+/// Where the boot leg refused a channel.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BootFinding {
+    /// The channel file could not be opened or its first/last line is not json.
+    SourceUnreadable {
+        /// File name.
+        file: String,
+        /// What went wrong.
+        reason: String,
+    },
+    /// The file's `meta` names a different tape than the registry's band, so the row
+    /// and the bytes disagree about which band the count came from.
+    TapeFieldMismatch {
+        /// File name.
+        file: String,
+        /// Registry band.
+        band: String,
+        /// `tape` field inside the file.
+        declared: String,
+        /// Tape name the registry band resolves to.
+        expected: String,
+    },
+    /// The band's tape does reset somewhere and the file declares no window, so the
+    /// leg cannot say the count sits inside one boot.
+    WindowUnknowable {
+        /// File name.
+        file: String,
+        /// Band label.
+        band: String,
+        /// First reset the tape records.
+        first_reset: u64,
+    },
+    /// The declared window runs past the end of the tape it names.
+    WindowBeyondTape {
+        /// File name.
+        file: String,
+        /// Band label.
+        band: String,
+        /// End frame of the declared prefix.
+        prefix_end: u64,
+        /// Frames the tape holds.
+        frame_count: u64,
+    },
+    /// A reset falls inside the declared window: a compiled-table hook in that run can
+    /// be stacked or discarded from that frame on, so the count is not single-boot.
+    ResetInsideWindow {
+        /// File name.
+        file: String,
+        /// Band label.
+        band: String,
+        /// End frame of the declared prefix.
+        prefix_end: u64,
+        /// The reset that fell inside.
+        reset_frame: u64,
+    },
+}
+
+impl std::fmt::Display for BootFinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::SourceUnreadable { file, reason } => {
+                write!(f, "{file}: cannot read the window out of it: {reason}")
+            }
+            Self::TapeFieldMismatch {
+                file,
+                band,
+                declared,
+                expected,
+            } => write!(
+                f,
+                "{file}: registry band {band} resolves to tape {expected}, the file's own `tape` field says {declared}"
+            ),
+            Self::WindowUnknowable {
+                file,
+                band,
+                first_reset,
+            } => write!(
+                f,
+                "{file}: band {band} resets at frame {first_reset} and the file declares no window,                  so this count cannot be called single-boot"
+            ),
+            Self::WindowBeyondTape {
+                file,
+                band,
+                prefix_end,
+                frame_count,
+            } => write!(
+                f,
+                "{file}: window runs to frame {prefix_end}, tape {band} only holds {frame_count} frames"
+            ),
+            Self::ResetInsideWindow {
+                file,
+                band,
+                prefix_end,
+                reset_frame,
+            } => write!(
+                f,
+                "{file}: band {band} resets at frame {reset_frame}, inside the window ending at {prefix_end}                  — every compiled-table count in that run is stacked or lost from there on"
+            ),
+        }
+    }
+}
+
+/// The pure half: given what a file declares and what its tape records, does the count
+/// sit inside one boot? Kept free of paths and `io` so the teeth can be aimed at each
+/// condition without writing a file.
+#[must_use]
+pub fn audit_prefix_against_tape(
+    file: &str,
+    band: &str,
+    prefix_end: Option<u64>,
+    tape: &InputTape,
+) -> Vec<BootFinding> {
+    let mut out = Vec::new();
+    let frame_count = u64::try_from(tape.frame_count).unwrap_or(u64::MAX);
+    let first_reset = tape.resets.first().copied();
+    let Some(prefix_end) = prefix_end else {
+        if let Some(reset) = first_reset {
+            out.push(BootFinding::WindowUnknowable {
+                file: file.to_string(),
+                band: band.to_string(),
+                first_reset: reset,
+            });
+        }
+        return out;
+    };
+    if prefix_end > frame_count {
+        out.push(BootFinding::WindowBeyondTape {
+            file: file.to_string(),
+            band: band.to_string(),
+            prefix_end,
+            frame_count,
+        });
+    }
+    if let Some(reset) = first_reset {
+        if reset < prefix_end {
+            out.push(BootFinding::ResetInsideWindow {
+                file: file.to_string(),
+                band: band.to_string(),
+                prefix_end,
+                reset_frame: reset,
+            });
+        }
+    }
+    out
+}
+
+/// Directory a channel file lives in. `DD2_TAPE_DIR`, the knob [`tape_path`] already
+/// honours, is a **flat stand-in directory of file names**, and this follows the same
+/// convention so a mutated channel and a mutated tape can be audited from one copy:
+/// the pinned tree keeps the two directories apart, the stand-in need not, because no
+/// channel and no tape share a name.
+fn channel_dir(under_tapes: bool) -> PathBuf {
+    if let Ok(dir) = std::env::var("DD2_TAPE_DIR") {
+        let _ = under_tapes;
+        return PathBuf::from(dir);
+    }
+    repo_root().join(if under_tapes {
+        "implementations/js/games/doubledragon_js/workshop/tapes"
+    } else {
+        "implementations/js/games/doubledragon_js/workshop/evidence"
+    })
+}
+
+/// The declared end frame of one channel's window, read out of the file itself.
+fn channel_window(cited: &CitedChannel) -> Result<Option<u64>, String> {
+    let path = channel_dir(cited.under_tapes).join(cited.file);
+    let text =
+        std::fs::read_to_string(&path).map_err(|e| format!("{}: cannot read: {e}", cited.file))?;
+    match cited.window {
+        Window::NotNeeded => Ok(None),
+        Window::Meta(key) => {
+            let line = text
+                .lines()
+                .next()
+                .ok_or_else(|| format!("{}: empty file", cited.file))?;
+            let meta: Value = serde_json::from_str(line)
+                .map_err(|e| format!("{}: first line is not json: {e}", cited.file))?;
+            meta.get(key)
+                .and_then(Value::as_u64)
+                .map(Some)
+                .ok_or_else(|| format!("{}: meta has no integer `{key}`", cited.file))
+        }
+        Window::FrameRows => {
+            let last = text
+                .lines()
+                .rev()
+                .find(|l| !l.trim().is_empty())
+                .ok_or_else(|| format!("{}: no rows", cited.file))?;
+            let row: Value = serde_json::from_str(last)
+                .map_err(|e| format!("{}: last line is not json: {e}", cited.file))?;
+            let f = row
+                .get("f")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| format!("{}: last row has no `f`", cited.file))?;
+            Ok(Some(f + 1))
+        }
+    }
+}
+
+/// The tape name a channel's own `meta` declares, when it declares one.
+fn channel_declared_tape(cited: &CitedChannel) -> Result<Option<String>, String> {
+    if cited.under_tapes {
+        // The trace goldens have no meta line: their band is the registry's word.
+        return Ok(None);
+    }
+    let path = channel_dir(false).join(cited.file);
+    let text =
+        std::fs::read_to_string(&path).map_err(|e| format!("{}: cannot read: {e}", cited.file))?;
+    let line = text
+        .lines()
+        .next()
+        .ok_or_else(|| format!("{}: empty file", cited.file))?;
+    let meta: Value = serde_json::from_str(line)
+        .map_err(|e| format!("{}: first line is not json: {e}", cited.file))?;
+    Ok(meta
+        .get("tape")
+        .and_then(Value::as_str)
+        .map(std::string::ToString::to_string))
+}
+
+/// Tape name a band resolves to, as the channel files spell it (`tape_play1`).
+fn tape_name(band: &str) -> String {
+    let relative = TAPE_BY_BAND
+        .iter()
+        .find(|(name, _)| *name == band)
+        .unwrap_or_else(|| panic!("no tape registered for band {band:?}"))
+        .1;
+    Path::new(relative)
+        .file_stem()
+        .unwrap_or_else(|| panic!("{relative}: no stem"))
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// Walk [`CITED_CHANNELS`]: one tape read per band, one finding per refusal. An empty
+/// vector is the statement that every count this crate quotes from a channel was taken
+/// inside a single boot, which is what keeps [`crate::idiomshell::Skew::StackOvercount`]
+/// and the shell-rebuild half of [`crate::idiomshell::Skew::ShellUndercount`] out of
+/// reach of this crate's numbers.
+#[must_use]
+pub fn audit_cited_channels() -> Vec<BootFinding> {
+    let mut out = Vec::new();
+    let mut tapes: BTreeMap<&'static str, InputTape> = BTreeMap::new();
+    for cited in CITED_CHANNELS {
+        if !TAPE_BY_BAND.iter().any(|(name, _)| *name == cited.band) {
+            panic!(
+                "{}: band {:?} is not registered in TAPE_BY_BAND",
+                cited.file, cited.band
+            );
+        }
+        let tape = tapes
+            .entry(cited.band)
+            .or_insert_with(|| read_input_tape(tape_path(cited.band)));
+        if let Ok(Some(declared)) = channel_declared_tape(cited) {
+            let expected = tape_name(cited.band);
+            if declared != expected {
+                out.push(BootFinding::TapeFieldMismatch {
+                    file: cited.file.to_string(),
+                    band: cited.band.to_string(),
+                    declared,
+                    expected,
+                });
+                continue;
+            }
+        }
+        match channel_window(cited) {
+            Ok(prefix_end) => out.extend(audit_prefix_against_tape(
+                cited.file, cited.band, prefix_end, tape,
+            )),
+            Err(reason) => out.push(BootFinding::SourceUnreadable {
+                file: cited.file.to_string(),
+                reason,
+            }),
+        }
+    }
+    out
+}

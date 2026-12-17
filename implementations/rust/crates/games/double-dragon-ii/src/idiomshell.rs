@@ -789,6 +789,19 @@ pub enum Finding {
         /// Sites the register states.
         expected: usize,
     },
+    /// An instrument's bytes gained (or lost) a mid-run re-boot: a tape reset that
+    /// re-enters `boot()` re-installs hooks over the wrappers the previous boot left
+    /// on the shared compiled table, and from that frame on every arrival at a cell
+    /// nothing rebuilds counts twice. Pinned at zero because no count this crate
+    /// quotes may depend on a window that crosses a boot.
+    ResetFeedDrift {
+        /// Instrument file in question.
+        file: &'static str,
+        /// `RESETS.has(` sites actually found.
+        found: usize,
+        /// Sites the register states.
+        expected: usize,
+    },
     /// A pinned p122 row put a passage count into a column that has been empty in
     /// every band measured so far. That is the shell bypass being *seen*, which
     /// turns "externally dispatched, magnitude unknown" into a number.
@@ -916,6 +929,14 @@ impl fmt::Display for Finding {
             } => write!(
                 f,
                 "{file} boots {found} time(s), register states {expected}: a second boot in one                  process counts every stale-wrapper cell k times"
+            ),
+            Finding::ResetFeedDrift {
+                file,
+                found,
+                expected,
+            } => write!(
+                f,
+                "{file} re-enters boot() at {found} reset feed site(s), register states {expected}:                  a window that crosses a re-boot stacks the instrument's own wrappers"
             ),
             Finding::BypassRead {
                 tag,
@@ -1100,6 +1121,14 @@ pub fn audit(
                 expected: instrument.boots,
             });
         }
+        let feeds = reset_feed_sites(text);
+        if feeds != instrument.reset_feeds {
+            out.push(Finding::ResetFeedDrift {
+                file: instrument.file,
+                found: feeds,
+                expected: instrument.reset_feeds,
+            });
+        }
     }
     out
 }
@@ -1126,6 +1155,21 @@ pub fn boot_sites(text: &str) -> usize {
     text.matches("new Machine(").count()
 }
 
+/// How many times a tool re-enters its own `boot()` inside the frame loop: the feed
+/// test `RESETS.has(` is where a tape's reset frame becomes a second boot
+/// (`p122_eq5_window.js:315` builds the set from `doc.resets`,
+/// `p125_zp19_writes.js:223` tests it per frame and calls `boot()` again). A
+/// `new Machine(` count of one does **not** say this — the multi-boot tools construct
+/// one Machine and then re-enter `boot()`, which is exactly how the forensic line's
+/// P5b131 fingerprint (`+14243` on `L06`, `+115` on `bossinj`, `+26556` on `play_l12`,
+/// `+0` on the bands that never reset) gets large without a second construction site.
+/// Zero feed sites is the precondition [`skew`]'s over-counting arm needs to be
+/// unreachable: with no re-boot there is no second wrapper to stack.
+#[must_use]
+pub fn reset_feed_sites(text: &str) -> usize {
+    text.matches("RESETS.has(").count()
+}
+
 /// One instrument this crate quotes counts from, and the boot budget its bytes
 /// must keep. Two instruments, two opposite exposures: a hook on an entry cell
 /// can miss a re-entry ([`skew`] says [`Skew::ShellUndercount`]), a hook on a cell
@@ -1139,6 +1183,10 @@ pub struct Instrument {
     pub feeds: &'static str,
     /// `new Machine(` sites its bytes must contain.
     pub boots: usize,
+    /// `RESETS.has(` sites its bytes must contain: mid-run re-boots. See
+    /// [`reset_feed_sites`] for why this is a second witness and not a restatement
+    /// of [`Instrument::boots`].
+    pub reset_feeds: usize,
 }
 
 /// The two instruments whose counts this crate quotes, both pinned.
@@ -1147,11 +1195,13 @@ pub const INSTRUMENTS: &[Instrument] = &[
         file: "domain_trace.js",
         feeds: "trace_play1*.jsonl: the mev K/T keys and the rd key",
         boots: 1,
+        reset_feeds: 0,
     },
     Instrument {
         file: "p81_hislot_intervene.js",
         feeds: "p81_pin_witness.json: the high-slot zeros HIGHSLOT_PROBES reads",
         boots: 1,
+        reset_feeds: 0,
     },
 ];
 
@@ -1184,6 +1234,13 @@ pub enum Skew {
     /// Non-entry cell hooked at dispatch level: no re-boot rebuilds it, so a
     /// wrapper left on the table by an earlier boot keeps counting; a process
     /// that boots `k` times reads each arrival `k` times.
+    ///
+    /// Unreachable for every count this crate quotes, by two legs that together
+    /// cover the instruments and the channels: [`Instrument`]'s rows pin zero
+    /// `RESETS.has(` sites for the two tools this crate taps directly, and
+    /// [`crate::bandprovenance::CITED_CHANNELS`] pins that no reset falls inside the
+    /// frames the channel files covered — which is the same condition seen from the
+    /// tape side, and the one that holds even for producers this crate never reads.
     StackOvercount,
     /// Counted on the bus (or at frame end): neither distortion reaches it.
     BusClean,
