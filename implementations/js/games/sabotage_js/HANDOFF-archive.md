@@ -1,8 +1,19 @@
 # HANDOFF 归档 — Sabotage (Apple II, 1981) 语义重建
 
 从 `HANDOFF.md` 分层搬出的历史批次块，** newest 在上 **，内容逐字未改（append-only 台账，只搬地方）。
-最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`（P227a 落账那天把 P221a…P214a 七块搬了下来，块数 7→14；P231a 落账那天再搬 P226b 一块，18→19）。
+最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`（P227a 落账那天把 P221a…P214a 七块搬了下来；P231a 落账那天再搬 P226b 一块；P232a 落账那天再搬 P227a 一块）。★**计数口径按实测**：块数一律用 `grep -c '^## P' HANDOFF-archive.md` 现采（本批搬完 P227a 之后为 **138**）——此前本行写「18→19」、`HANDOFF.md` 分层句写「当前 124 块」，两处都与当时的实测 137 不符，别再传抄。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
+
+## P227a（本批自指不写 SHA，用 `git log --oneline --grep='P227a'` 找）：**★“走出地面城外”那一次的落点被逐字节量出来了，而且被挖那一格是**开局要读的活状态**：右半越表挖 `$440D`——它一身两名（地面表的后继 `GROUND_PAST_END`／难度爬坡表 `PARA_DROP_RAMP` 的 entry 0），而开局那条路径正是从 entry 0 读门限 ⇒ 越表不随这条 walk 一起死，它**跨局漏出去**；左半回绕挖／抬落在**程序自己的镜像**里（`$44E4`/`$44E5`）；账 **343→334**（named 216→**222**）**
+
+- 证了什么（全在机器侧＋命名，**域一字未动**）：
+  - ★机器证人 `domain_ground_band_tests::a_reseat_scan_that_leaves_the_fresh_city_digs_the_ramp_and_falls_through_the_floor`（0.05 s）：**右半越表**＝抬落在校内 39 列、挖落在 `$440D`（`50→4F`）；walk 以裸 X=40 重播种、又被同帧那一步带回列 39（`x_lo=6`／列 39／`mvmt=6`／行 50），行来自 `PARA_STOP_ROW[79]`（`$4D4A+79=$4D99`＝**47**，越过 16 项表 63 字节），`mode=2`、`extra_drop=134=(0x50-2)*5 mod 256`——**先走出城、再坠过城**。**左半回绕**（X=`$FF`）＝地面表**一字未动**，挖／抬落在 `$44E4` `FF→FE`／`$44E5` `FF→00`，列 `$FF`、行 130（`$4D4A+$FF=$4E48`＝`$80`）、`mode=0`、`extra=0`。两半 `$42E8` 均为 0 ⇒ 都不装枪毁计时器，这一帧照旧进画手。
+  - ★被挖那格是**活状态**（本批最值钱的一条）：`$40AF LDX #$FF` → `$40DD INX` → `STX $42E0`／`LDA $440D,X→$42ED`／`LDA $4413,X→$42EE`。实测从标题开局 `$42ED=$50`、`$42EE=$40` 各等于两条斜坡的头字节；停在标题时两者仍 0。`$40D6 LDX $42E0 / CPX #$05 / BEQ $412A` 让常规升难度只读 entry 1..5 ⇒ **右半一次越表会把下一局的 para-drop 门限调低一格**。
+  - ★可达性只给边界、不给证明：`domain_survival_bot_tests::the_whole_game_keeps_every_reseat_scan_inside_the_city`（25.7 s，进闸门）——seed `0x8ACE` 骑三条命跨两次重启共 **12,144 帧**、walker 在板上 **9,970 帧**、列最远 29，而 `$440D` 与 `$44E4` **一帧未动** ⇒ 扫描几百次从没踏出表外；非空洞闸门 `walk_frames>5000`／`game_over>10000`。
+  - 命名（六族八枚）：`GROUND_PAST_END` 与 `PARA_DROP_RAMP`（$440D 一身两名）、`FLIER_CREATE_RAMP`($4413)、`DIFFICULTY`($42E0)、`PARA_DROP_THRESHOLD`($42ED)、`FLIER_CREATE_THRESHOLD`($42EE)、`GROUND_WRAPPED_DIG`/`GROUND_WRAPPED_RAISE`($44E4/$44E5)。后四枚只被证人读 ⇒ 挂 `#[allow(dead_code)]` 并写明原因（否则生产 `cargo check` 报 `never used`）。
+- 牙两颗（跑完回滚＋`touch`＋`cmp`）：**T1** 右半那例 `SABOTAGE_SIDE` 2→1 ⇒ 红在“只有 39 列动过”；**T2** 长跑改读 `GROUND_PAST_END - 1`（列 39）⇒ 红在 `ramp head moved to 0x00 from its loaded 0x50`，顺带证出骑法确实一直把 39 列挖到 0。
+- 没证什么：**域仍会在表沿 panic**——`sabo_scan_left/right` 那两条 `assert` 一位未动，上面两半是**机器的行为**，不是域的行为；★建模半边本批**改判**为“具名 decline ＋帧事件”，不是复现：忠实模型不可得——`walk_y` 要 `PARA_STOP_ROW[裸X]`，而索引由**可变的表外字节**决定（0..255 ⇒ 要 ROM 里最多 240 字节后继），左半那两枚又落在**程序镜像**里（域按设计不该拥有）⇒ 排队 **P227b**＝扫描返回 `Claimed / ReachedGun / LeftTheCity{raw_column}`，decline 只做**表内**那一笔（右半抬 39 列／左半表不动）、**不重播种**（重播种成列 40／`$FF` 会把 `walker_draw_pass` 推向页外＝换一个 panic）、走**不画的出口**，并记 `Game::last_city_edge`（走 `last_sound` 那条“报告帧而不携带它”的先例，★**不**塞进 `DomainSnapshot`——它是逐字段对账的导出状态）。另：`$4D4A` 在 semantic 侧仍无名（只有本地 `const STOP_ROW_TABLE`）；“可达”只有一种子一政策一条 12,144 帧（机器逐帧对账长度上限仍是一局 **5,128** 帧）；残差一分未减 ⇒ 完成度口径不变（**≈80%**，见 P226b 审计）；新增证人 2、新增行为 0。
+- 闸门：`sabotage-domain --lib` **478**（4.94 s，同数）／`sabotage-semantic --lib` **593 passed／39 ignored**（197.62 s，591→593）／`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 干净／`cargo fmt --all --check` 净／clippy 两 crate 内只剩既有 `domain_standalone_replay_tests.rs:443`。改动 6 个文件：`ram_map.rs`／`semantic_routines.rs`／`hex_ledger_tests.rs`／`domain_ground_band_tests.rs`／`domain_survival_bot_tests.rs`＋评估文档。
 
 ## P226b（本批自指不写 SHA，用 `git log --oneline --grep='P226b'` 找）：**★口径审计批：把我复述了两轮的"两道硬门槛还没过／完成度 ≈70%"逐条拿去问证据——两条都已过，口径改成 ≈80%（区间 78–82%），并把 `lifecycle_tests.rs` 文件头那条 P87a 时代的旧文就地更正**
 

@@ -21,6 +21,11 @@
 //! routines, so code bytes read off the machine would prove nothing. These are all addresses
 //! inside code, or data bytes whose *meaning* lives in the code around them.
 //!
+//! ★【P232a】: this file also hosts the listing reader, published `pub(crate)` so that
+//! [`crate::domain_frame_stage_naming_tests`] — which witnesses the `$41xx` frame-stage family
+//! the same way — can share it. Two parsers of the same listing would drift apart (【P229a】's
+//! rule about keeping one copy of a reading), so there is one.
+//!
 //! Not proven here: that the fused layer executes the same routine the listing shows — that
 //! is what the frame-boundary goldens pin. These witnesses tie names to addresses, no more.
 
@@ -35,37 +40,53 @@ use std::path::Path;
 
 /// One instruction line of `DISASSEMBLY.md`.
 #[derive(Debug, Clone)]
-struct Line {
+pub(crate) struct Line {
     /// The machine code the line lists, in order.
-    bytes: Vec<u8>,
-    mnemonic: String,
-    operand: String,
+    pub(crate) bytes: Vec<u8>,
+    pub(crate) mnemonic: String,
+    pub(crate) operand: String,
     /// The `; ...` annotation the disassembler wrote (callee symbol, branch symbol, or the
     /// `[symbol $addr]` expansion of an operand).
-    note: String,
+    pub(crate) note: String,
     /// A data row (`.byte ...`), which is not an instruction.
-    data: bool,
+    pub(crate) data: bool,
 }
 
 impl Line {
     /// Does this line's annotation carry the ROM symbol `symbol` expanded for `addr`?
     /// The disassembler writes operands as `[high_score $42E6]` and indexed ones as
     /// `[paddle0_prev $42DC+X]`, so the needle stops before the `+`.
-    fn expands(&self, symbol: &str, addr: u16) -> bool {
+    pub(crate) fn expands(&self, symbol: &str, addr: u16) -> bool {
         self.note.contains(&format!("[{symbol} ${addr:04X}"))
     }
 
-    fn is(&self, mnemonic: &str, operand: &str) -> bool {
+    pub(crate) fn is(&self, mnemonic: &str, operand: &str) -> bool {
         self.mnemonic == mnemonic && self.operand == operand
     }
 }
 
 /// The tracked listing, indexed by address.
-struct Listing {
-    rows: HashMap<u16, Line>,
+pub(crate) struct Listing {
+    pub(crate) rows: HashMap<u16, Line>,
     /// Every instruction line that names this address in its operand, excluding the line
     /// *at* that address.
-    mentions: HashMap<u16, Vec<(u16, Line)>>,
+    pub(crate) mentions: HashMap<u16, Vec<(u16, Line)>>,
+    /// ★【P232a】: the labels the listing prints **above** an instruction line, keyed by the
+    /// address of that line — `LateEntry_SkipMost:` above `$4151` lands here. The ROM's own
+    /// name for a stage is the strongest evidence a stage name can have, so the reader keeps
+    /// them rather than throwing away every line without an address.
+    pub(crate) labels: HashMap<u16, Vec<String>>,
+}
+
+impl Listing {
+    /// The line at `addr`, cloned. `asked_by` names the witness so a missing line says who
+    /// is missing it.
+    pub(crate) fn at(&self, addr: u16, asked_by: &str) -> Line {
+        self.rows
+            .get(&addr)
+            .unwrap_or_else(|| panic!("{asked_by}: the listing has no line at ${addr:04X}"))
+            .clone()
+    }
 }
 
 fn hex_pair(token: &str) -> Option<u8> {
@@ -80,13 +101,22 @@ fn hex_pair(token: &str) -> Option<u8> {
 }
 
 /// Load the tracked disassembly. A missing file is a broken checkout, not a reason to skip.
-fn listing() -> Listing {
+pub(crate) fn listing() -> Listing {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../../js/games/sabotage_js/docs/DISASSEMBLY.md");
     let text = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("{} is tracked in git and must read: {e}", path.display()));
     let mut rows: HashMap<u16, Line> = HashMap::new();
+    let mut labels: HashMap<u16, Vec<String>> = HashMap::new();
+    let mut pending: Vec<String> = Vec::new();
     for raw in text.lines() {
+        // A label line is a bare identifier followed by a colon and nothing else; it belongs
+        // to the next instruction line the reader finds.
+        let bare = raw.trim();
+        if bare.ends_with(':') && !bare.contains(' ') && !bare.contains('$') {
+            pending.push(bare.trim_end_matches(':').to_string());
+            continue;
+        }
         let mut fields = raw.split_whitespace();
         let Some(head) = fields.next() else { continue };
         let Some(hex) = head.strip_prefix('$') else {
@@ -143,6 +173,9 @@ fn listing() -> Listing {
                 data,
             },
         );
+        if !pending.is_empty() {
+            labels.insert(addr, std::mem::take(&mut pending));
+        }
     }
     // Second pass: which instruction lines name which addresses in their operand.
     let mut mentions: HashMap<u16, Vec<(u16, Line)>> = HashMap::new();
@@ -168,7 +201,11 @@ fn listing() -> Listing {
             }
         }
     }
-    Listing { rows, mentions }
+    Listing {
+        rows,
+        mentions,
+        labels,
+    }
 }
 
 /// Every `$42xx` byte 【P231a】 named that the ROM itself puts a symbol on, paired with it.

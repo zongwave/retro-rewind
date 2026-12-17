@@ -69,6 +69,8 @@ mod domain_flier_tests;
 #[cfg(test)]
 mod domain_frame_head_tests;
 #[cfg(test)]
+mod domain_frame_stage_naming_tests;
+#[cfg(test)]
 mod domain_game_restart_tests;
 #[cfg(test)]
 mod domain_game_tick_tests;

@@ -24,30 +24,34 @@ use crate::ram_map::{
     GROUND_CENTRE_RIGHT_COLUMN, GROUND_CREST_BASE, GROUND_CREST_COLUMNS, GROUND_INIT_LAST_COLUMN,
     GROUND_TWIN_BASE, GUN_BASE_ONCE_FLAG, GUN_DESTROY_TIMER, HELI_COUNT, HELI_MODE_COUNTER,
     HELI_MODE_WRAP_COUNT, HIGH_BYTE_MASK, HIGH_SCORE_HI, HIGH_SCORE_LO, HIRES_ROW_HIGH_TABLE,
-    HIRES_ROW_LOW_TABLE, LOW_BYTE_MASK, OLD_GUN_ANGLE, PADDLE_NUM, PADDLE_PREV_BASE,
-    PADDLE_SEL_FLAG, PARA_BASE, PARA_COLLATERAL_SCORE_RETURN, PARA_DRAW_BODY_RETURN,
-    PARA_DRAW_CHUTE_RETURN, PARA_DRAW_PASS, PARA_DROP_RAMP, PARA_DROP_THRESHOLD,
-    PARA_ERASE_BODY_RETURN, PARA_ERASE_CHUTE_RETURN, PARA_ERASE_PASS, PARA_EXPLOSION_ARM,
-    PARA_EXPLOSION_RECORD_RETURN, PARA_EXPLOSION_SCORE_RETURN, PARA_EXTRA_DROP, PARA_HORIZ_MVMT,
-    PARA_NEXT_RECORD, PARA_OLD_STATUS, PARA_OLD_Y, PARA_ROW_STORE_JOIN, PARA_ROW_TABLE,
-    PARA_SPRAY_RETURN, PARA_X, PARA_Y, PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y, RNG_WORD_HI,
-    RNG_WORD_LO, SABOTAGE_SIDE, SABO_ANIM_MODE, SCORE_DELTA_HI, SCORE_DELTA_LO, SCORE_HI, SCORE_LO,
-    SCORE_SHIFT_HI, SCORE_SHIFT_LO, SCORE_SIGNIFICANT, SET_TO_ONE, SHELL_ACTIVE, SHELL_DX_HI,
-    SHELL_DX_LO, SHELL_DY_HI, SHELL_DY_LO, SHELL_PRE_BYTE, SHELL_X_HI, SHELL_X_LO, SHELL_Y_HI,
-    SHELL_Y_LO, SHRAPNEL_COLOR, SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS, SHRAPNEL_OLD_X_COLUMN,
-    SHRAPNEL_OLD_X_PIXEL_X8, SHRAPNEL_OLD_Y, SHRAPNEL_SPAWN_COLOR, SHRAPNEL_SPAWN_COLOR_REROLLS,
-    SHRAPNEL_SPAWN_COLOR_SET, SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET, SHRAPNEL_SPAWN_COL_HI,
-    SHRAPNEL_SPAWN_COL_LO, SHRAPNEL_SPAWN_COUNT_TABLE, SHRAPNEL_SPAWN_ENTRY_X,
-    SHRAPNEL_SPAWN_ENTRY_Y, SHRAPNEL_SPAWN_FRAGMENTS_LEFT, SHRAPNEL_SPAWN_FRAGMENT_TABLE,
-    SHRAPNEL_SPAWN_KIND, SHRAPNEL_SPAWN_ROW, SHRAPNEL_SPAWN_SCAN_CURSOR,
-    SHRAPNEL_SPAWN_VELOCITY_MASK, SHRAPNEL_SPAWN_XPOS_HALF, SHRAPNEL_SPAWN_XPOS_MASK,
-    SHRAPNEL_SPAWN_X_VELOCITY_BIAS, SHRAPNEL_SPAWN_YPOS_HALF, SHRAPNEL_SPAWN_YPOS_MASK,
-    SHRAPNEL_SPAWN_Y_VELOCITY_BIAS, SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN, SHRAPNEL_X_PIXEL_X8,
-    SHRAPNEL_X_VELOCITY, SHRAPNEL_Y, SHRAPNEL_Y_VELOCITY, SIDE_PICK_INNER_LEFT,
-    SIDE_PICK_INNER_RIGHT, SIDE_PICK_OUTER_LEFT, SIDE_PICK_OUTER_RIGHT, SIDE_PICK_WINDOW_ADDS,
-    SOUND_EFFECT, SOUND_STEP, STACK_PAGE, UPDATES_BUTTON_RETURN, UPDATES_FLIERS_RETURN,
-    UPDATES_SHRAPNEL_RETURN, UPDATES_SOUND_RETURN, WALK_IN_PROGRESS, WAVE_COUNTER,
-    XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
+    HIRES_ROW_LOW_TABLE, LATE_CHECK_BUTTON_AGAIN_RETURN, LATE_CHECK_BUTTON_RETURN,
+    LATE_CHECK_SABOTAGE_RETURN, LATE_DO_UPDATES_RETURN, LATE_DROP_PARA_RETURN,
+    LATE_EXPLODE_GUN_RETURN, LATE_MAKE_SOUNDS_RETURN, LATE_NO_KEY_HIT, LATE_READ_KEYBOARD,
+    LATE_READ_PADDLE_RETURN, LATE_SKIP_DRAW, LATE_SKIP_MOST, LATE_UPDATE_BOMBS_RETURN,
+    LATE_UPDATE_GAME, LATE_UPDATE_PARAS_RETURN, LATE_UPDATE_SHELLS_RETURN, LOW_BYTE_MASK,
+    OLD_GUN_ANGLE, PADDLE_NUM, PADDLE_PREV_BASE, PADDLE_SEL_FLAG, PARA_BASE,
+    PARA_COLLATERAL_SCORE_RETURN, PARA_DRAW_BODY_RETURN, PARA_DRAW_CHUTE_RETURN, PARA_DRAW_PASS,
+    PARA_DROP_RAMP, PARA_DROP_THRESHOLD, PARA_ERASE_BODY_RETURN, PARA_ERASE_CHUTE_RETURN,
+    PARA_ERASE_PASS, PARA_EXPLOSION_ARM, PARA_EXPLOSION_RECORD_RETURN, PARA_EXPLOSION_SCORE_RETURN,
+    PARA_EXTRA_DROP, PARA_HORIZ_MVMT, PARA_NEXT_RECORD, PARA_OLD_STATUS, PARA_OLD_Y,
+    PARA_ROW_STORE_JOIN, PARA_ROW_TABLE, PARA_SPRAY_RETURN, PARA_X, PARA_Y, PARWALK_X_HI,
+    PARWALK_X_LO, PARWALK_Y, RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE, SABO_ANIM_MODE,
+    SCORE_DELTA_HI, SCORE_DELTA_LO, SCORE_HI, SCORE_LO, SCORE_SHIFT_HI, SCORE_SHIFT_LO,
+    SCORE_SIGNIFICANT, SET_TO_ONE, SHELL_ACTIVE, SHELL_DX_HI, SHELL_DX_LO, SHELL_DY_HI,
+    SHELL_DY_LO, SHELL_PRE_BYTE, SHELL_X_HI, SHELL_X_LO, SHELL_Y_HI, SHELL_Y_LO, SHRAPNEL_COLOR,
+    SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS, SHRAPNEL_OLD_X_COLUMN, SHRAPNEL_OLD_X_PIXEL_X8,
+    SHRAPNEL_OLD_Y, SHRAPNEL_SPAWN_COLOR, SHRAPNEL_SPAWN_COLOR_REROLLS, SHRAPNEL_SPAWN_COLOR_SET,
+    SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET, SHRAPNEL_SPAWN_COL_HI, SHRAPNEL_SPAWN_COL_LO,
+    SHRAPNEL_SPAWN_COUNT_TABLE, SHRAPNEL_SPAWN_ENTRY_X, SHRAPNEL_SPAWN_ENTRY_Y,
+    SHRAPNEL_SPAWN_FRAGMENTS_LEFT, SHRAPNEL_SPAWN_FRAGMENT_TABLE, SHRAPNEL_SPAWN_KIND,
+    SHRAPNEL_SPAWN_ROW, SHRAPNEL_SPAWN_SCAN_CURSOR, SHRAPNEL_SPAWN_VELOCITY_MASK,
+    SHRAPNEL_SPAWN_XPOS_HALF, SHRAPNEL_SPAWN_XPOS_MASK, SHRAPNEL_SPAWN_X_VELOCITY_BIAS,
+    SHRAPNEL_SPAWN_YPOS_HALF, SHRAPNEL_SPAWN_YPOS_MASK, SHRAPNEL_SPAWN_Y_VELOCITY_BIAS,
+    SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN, SHRAPNEL_X_PIXEL_X8, SHRAPNEL_X_VELOCITY, SHRAPNEL_Y,
+    SHRAPNEL_Y_VELOCITY, SIDE_PICK_INNER_LEFT, SIDE_PICK_INNER_RIGHT, SIDE_PICK_OUTER_LEFT,
+    SIDE_PICK_OUTER_RIGHT, SIDE_PICK_WINDOW_ADDS, SOUND_EFFECT, SOUND_STEP, STACK_PAGE,
+    UPDATES_BUTTON_RETURN, UPDATES_FLIERS_RETURN, UPDATES_SHRAPNEL_RETURN, UPDATES_SOUND_RETURN,
+    WALK_IN_PROGRESS, WAVE_COUNTER, XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
 };
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
@@ -5849,7 +5853,7 @@ fn main_loop<B: Bus>(c: &mut Cpu, bus: &mut B) {
     let taken = c.z;
     if !branch_rel(c, bus, 0xF0, 0x06, taken, 0xCE) {
         dec_abs(c, bus, DELAY_COUNTER);
-        jmp_abs(c, bus, 0x412A);
+        jmp_abs(c, bus, LATE_UPDATE_GAME);
         return;
     }
 
@@ -5877,6 +5881,12 @@ fn main_loop<B: Bus>(c: &mut Cpu, bus: &mut B) {
 }
 
 /// `$40DD-$4206`: per-frame game update reached from `main_loop`.
+///
+/// ★【P232a】: every stage of this body is addressed by a `LATE_*` constant, so the routine
+/// reads in the order the world is updated in instead of in sixteen numbers. Each name says
+/// which call returns here (or which ROM label lives here) — see [`crate::ram_map`] for the
+/// rows and [`crate::domain_frame_stage_naming_tests`] for the witness that ties them to the
+/// tracked listing.
 fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
     let _ = fetch_const(c, bus, 0xE8);
     let _ = read_const(bus, c.pc, 0x8E);
@@ -5929,22 +5939,22 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_abs(c, bus, SET_TO_ONE);
     let taken = c.z;
     if !branch_rel(c, bus, 0xF0, 0x22, taken, 0x20) {
-        if !jsr_to(c, bus, 0xF8, 0x58, 0x4132) {
+        if !jsr_to(c, bus, 0xF8, 0x58, LATE_CHECK_SABOTAGE_RETURN) {
             return;
         }
-        if !jsr_to(c, bus, 0xBE, 0x4A, 0x4135) {
+        if !jsr_to(c, bus, 0xBE, 0x4A, LATE_UPDATE_PARAS_RETURN) {
             return;
         }
-        if !jsr_to(c, bus, 0x3F, 0x42, 0x4138) {
+        if !jsr_to(c, bus, 0x3F, 0x42, LATE_CHECK_BUTTON_RETURN) {
             return;
         }
-        if !jsr_to(c, bus, 0x5C, 0x6C, 0x413B) {
+        if !jsr_to(c, bus, 0x5C, 0x6C, LATE_MAKE_SOUNDS_RETURN) {
             return;
         }
-        if !jsr_to(c, bus, 0xAC, 0x5E, 0x413E) {
+        if !jsr_to(c, bus, 0xAC, 0x5E, LATE_UPDATE_SHELLS_RETURN) {
             return;
         }
-        if !jsr_to(c, bus, 0xD6, 0x69, 0x4141) {
+        if !jsr_to(c, bus, 0xD6, 0x69, LATE_UPDATE_BOMBS_RETURN) {
             return;
         }
         dec_abs(c, bus, DROP_EVENT_COUNTER);
@@ -5952,24 +5962,24 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
         if !branch_rel(c, bus, 0xD0, 0x0B, taken, 0xA9) {
             lda_imm(c, bus, 0x15);
             sta_abs(c, bus, DROP_EVENT_COUNTER);
-            if !jsr_to(c, bus, 0x1C, 0x44, 0x414E) {
+            if !jsr_to(c, bus, 0x1C, 0x44, LATE_DROP_PARA_RETURN) {
                 return;
             }
-            if !jsr_to(c, bus, 0x28, 0x69, 0x4151) {
+            if !jsr_to(c, bus, 0x28, 0x69, LATE_SKIP_MOST) {
                 return;
             }
         }
     }
 
-    if !jsr_to(c, bus, 0x7A, 0x42, 0x4154) {
+    if !jsr_to(c, bus, 0x7A, 0x42, LATE_DO_UPDATES_RETURN) {
         return;
     }
     lda_abs(c, bus, GUN_DESTROY_TIMER);
     let taken = !c.z;
-    if !branch_rel(c, bus, 0xD0, 0x03, taken, 0x20) && !jsr_to(c, bus, 0x24, 0x46, 0x415C) {
+    if !branch_rel(c, bus, 0xD0, 0x03, taken, 0x20) && !jsr_to(c, bus, 0x24, 0x46, LATE_SKIP_DRAW) {
         return;
     }
-    if !jsr_to(c, bus, 0x3F, 0x42, 0x415F) {
+    if !jsr_to(c, bus, 0x3F, 0x42, LATE_CHECK_BUTTON_AGAIN_RETURN) {
         return;
     }
     dec_abs(c, bus, FLIER_CREATE_COUNTER);
@@ -5977,7 +5987,7 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
     if !branch_rel(c, bus, 0xD0, 0x08, taken, 0xA9) {
         lda_imm(c, bus, 0x0A);
         sta_abs(c, bus, FLIER_CREATE_COUNTER);
-        if !jsr_to(c, bus, 0x9A, 0x61, 0x416C) {
+        if !jsr_to(c, bus, 0x9A, 0x61, LATE_READ_KEYBOARD) {
             return;
         }
     }
@@ -6032,13 +6042,13 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
         }
         if set_new {
             sta_abs(c, bus, DESIRED_GUN_ANGLE);
-            jmp_abs(c, bus, 0x41A1);
-        } else if !jsr_to(c, bus, 0xEA, 0x5D, 0x41A1) {
+            jmp_abs(c, bus, LATE_NO_KEY_HIT);
+        } else if !jsr_to(c, bus, 0xEA, 0x5D, LATE_NO_KEY_HIT) {
             return;
         }
     }
 
-    if !jsr_to(c, bus, 0x12, 0x42, 0x41A4) {
+    if !jsr_to(c, bus, 0x12, 0x42, LATE_READ_PADDLE_RETURN) {
         return;
     }
     tay(c, bus, 0x38);
@@ -6114,7 +6124,7 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
     cmp_imm(c, bus, 0xFF);
     let taken = !c.z;
     if !branch_rel(c, bus, 0xD0, 0x08, taken, 0x20) {
-        if !jsr_to(c, bus, 0x06, 0x6C, 0x41F7) {
+        if !jsr_to(c, bus, 0x06, 0x6C, LATE_EXPLODE_GUN_RETURN) {
             return;
         }
         lda_imm(c, bus, 0x64);

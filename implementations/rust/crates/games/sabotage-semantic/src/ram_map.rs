@@ -988,3 +988,80 @@ pub(crate) const HIGH_SCORE_HI: u16 = crate::HIGH_HI;
 /// stores back at its tail (`$4624 LDX $42E9` / `$4699 STA $42E9`). Attested as
 /// `domain_export::OLD_GUN_ANGLE`.
 pub(crate) const OLD_GUN_ANGLE: u16 = 0x42e9;
+
+// ——————————————————————————————————————————————————————————————
+// 【P232a】the `$41xx` stage family of the frame body, named.
+//
+// `late_entry` (`$40DD..$4206`) is the per-frame game update: one straight stretch of code
+// that calls the world's updaters **in order** and lets each call fall through into the next
+// stage. The fifteen `JSR` return points of that stretch plus the entry the dispatcher lands
+// on are the sixteen addresses below, so reading the routine top to bottom now reads as the
+// frame's order: sabotage check → paras → button → sounds → shells → bombs → (one frame in
+// `$15`) a para drop and a bomb drop → `do_updates` → gun redraw → button again → flier
+// creation → keyboard → paddle → and, if the turret is burning, the explosion.
+//
+// ★Two of these carry more than one fact and the docs say so instead of picking one silently:
+// `$41A1` is both `fire_shell`'s return point **and** the target of the `JMP $41A1` that skips
+// the shot, and four of the five `LATE_*` names without a `_RETURN` suffix are the ROM's own
+// labels sitting exactly where the previous call returns. Attested by
+// [`crate::domain_frame_stage_naming_tests`]: each return point must be three bytes after a
+// `JSR` to the callee its doc names, and each label name must be the label line the tracked
+// listing prints above that address.
+// ——————————————————————————————————————————————————————————————
+
+/// `$412A` — ROM label `LateEntry_UpdateGame`: the stage the per-frame dispatcher lands on
+/// when [`DELAY_COUNTER`] reaches zero (`$4111 BCC $412A`, and `main_loop` jumps here on the
+/// same arm). Not a return point — the head of the frame body's update stretch.
+pub(crate) const LATE_UPDATE_GAME: u16 = 0x412a;
+/// `$4132`: return point of `$412F JSR $58F8` (`check_sabotage`) — the first stage of the
+/// frame body's fan-out. ROM-unlabelled; named 【P232a】 the way 【P231a】 named `do_updates`'
+/// four fan-out returns.
+pub(crate) const LATE_CHECK_SABOTAGE_RETURN: u16 = 0x4132;
+/// `$4135`: return point of `$4132 JSR $4ABE` (`update_paras`) — the para loop that
+/// 【P228a】 named the interior of.
+pub(crate) const LATE_UPDATE_PARAS_RETURN: u16 = 0x4135;
+/// `$4138`: return point of `$4135 JSR $423F` (`check_button`) — the **first** of the frame
+/// body's two `check_button` calls. ★This same address is the instruction `JSR $6C5C`, i.e.
+/// the moment 【P174a】 used as the frame body's sound branch `call A`.
+pub(crate) const LATE_CHECK_BUTTON_RETURN: u16 = 0x4138;
+/// `$413B`: return point of `$4138 JSR $6C5C` (`make_sounds`) — the frame's sound drain.
+pub(crate) const LATE_MAKE_SOUNDS_RETURN: u16 = 0x413b;
+/// `$413E`: return point of `$413B JSR $5EAC` (`update_shells`) — the shell whose hit branch
+/// 【P156a】 caught at pc `$6010`.
+pub(crate) const LATE_UPDATE_SHELLS_RETURN: u16 = 0x413e;
+/// `$4141`: return point of `$413E JSR $69D6` (`update_bombs`) — the stage right before the
+/// frame body drains [`DROP_EVENT_COUNTER`].
+pub(crate) const LATE_UPDATE_BOMBS_RETURN: u16 = 0x4141;
+/// `$414E`: return point of `$414B JSR $441C` (`try_drop_para`) — inside the one-frame-in-`$15`
+/// drop block, so named rather than labelled because the ROM has no label here.
+pub(crate) const LATE_DROP_PARA_RETURN: u16 = 0x414e;
+/// `$4151` — ROM label `LateEntry_SkipMost`: the stage the frame body arrives at when
+/// [`DROP_EVENT_COUNTER`] has not run down, and also the return point of
+/// `$414E JSR $6928` (`try_drop_bomb`). Both arms of `$4144 BNE $4151` and the fall-through
+/// land here, which is why the ROM calls it *SkipMost*.
+pub(crate) const LATE_SKIP_MOST: u16 = 0x4151;
+/// `$4154`: return point of `$4151 JSR $427A` (`do_updates`) — the whole fan-out of 【P231a】's
+/// four `UPDATES_*_RETURN` stages hangs off this one return.
+pub(crate) const LATE_DO_UPDATES_RETURN: u16 = 0x4154;
+/// `$415C` — ROM label `LateEntry_SkipDraw`: reached by `$4157 BNE $415C` while
+/// [`GUN_DESTROY_TIMER`] is non-zero, and the return point of `$4159 JSR $4624`
+/// (`redraw_gun`) — the turret is only repainted while it is not burning.
+pub(crate) const LATE_SKIP_DRAW: u16 = 0x415c;
+/// `$415F`: return point of `$415C JSR $423F` (`check_button`) — the **second** of the two
+/// calls, and the instruction that drains [`FLIER_CREATE_COUNTER`].
+pub(crate) const LATE_CHECK_BUTTON_AGAIN_RETURN: u16 = 0x415f;
+/// `$416C` — ROM label `LateEntry_ReadKeyboard`: the stage where the frame body first touches
+/// `$C000`, and the return point of `$4169 JSR $619A` (`try_create_flier`) from the
+/// one-frame-in-`$0A` creation block.
+pub(crate) const LATE_READ_KEYBOARD: u16 = 0x416c;
+/// `$41A1` — ROM label `LateEntry_NoKeyHit`: the stage the frame body reaches when no key was
+/// strobed. ★Two ways in: `$419B JMP $41A1` skips `fire_shell` after a recognised left/right
+/// key, and `$419E JSR $5DEA` (`fire_shell`) returns here after an unrecognised one.
+pub(crate) const LATE_NO_KEY_HIT: u16 = 0x41a1;
+/// `$41A4`: return point of `$41A1 JSR $4212` (`read_paddle`) — the call whose result is
+/// compared against [`PADDLE_PREV_BASE`], indexed by [`PADDLE_NUM`].
+pub(crate) const LATE_READ_PADDLE_RETURN: u16 = 0x41a4;
+/// `$41F7`: return point of `$41F4 JSR $6C06` (`explode_gun`) — the stage that rearms
+/// [`GUN_DESTROY_TIMER`] with `$64`, which is what 【P187a】's `GUN_DESTROY_TIMER` sites count
+/// down afterwards.
+pub(crate) const LATE_EXPLODE_GUN_RETURN: u16 = 0x41f7;
