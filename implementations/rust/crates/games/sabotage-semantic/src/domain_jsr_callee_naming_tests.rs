@@ -33,10 +33,10 @@ use crate::domain_flier_shot_scratch_naming_tests::words;
 use crate::domain_state_family_naming_tests::listing;
 use crate::ram_map::{
     ADD_SHRAPNEL_ENTRY, DELAY_168_ENTRY, DO_DRAW_SCORE_ENTRY, DRAW_GUN_BASE_ENTRY,
-    DRAW_PARA_CHUTE_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE,
+    DRAW_PARA_BODY_ENTRY, DRAW_PARA_CHUTE_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE,
     EXPLODE_GUN_BASE_RETURN, EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN,
     EXPLODE_GUN_SHRAPNEL_RETURN, EXPLODE_PARA_ENTRY, INCREASE_SCORE_ENTRY, MAKE_SOUNDS_ENTRY,
-    REDUCE_SCORE_ENTRY,
+    REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY,
 };
 
 /// A callee the fused layer now calls by name: our constant, the address, the routine word the
@@ -57,7 +57,7 @@ struct Callee {
     tail_note: &'static str,
 }
 
-const CALLEES: [Callee; 10] = [
+const CALLEES: [Callee; 11] = [
     Callee {
         name: "ADD_SHRAPNEL_ENTRY",
         addr: ADD_SHRAPNEL_ENTRY,
@@ -159,6 +159,17 @@ const CALLEES: [Callee; 10] = [
         fused_calls: 3,
         tail_note: "",
     },
+    // 【P242a】the gun's own redraw, reached from `late_entry` and from inside `explode_gun`.
+    Callee {
+        name: "REDRAW_GUN_ENTRY",
+        addr: REDRAW_GUN_ENTRY,
+        routine: "redraw_gun",
+        group: "gun",
+        table_row: "| `$4624` | `$469D` | gun | `redraw_gun` |",
+        rom_calls: 2,
+        fused_calls: 2,
+        tail_note: "",
+    },
 ];
 
 /// A label-less **return point** inside `explode_gun` (【P240a】): the byte the machine lands on
@@ -184,7 +195,8 @@ const RETURNS: [ReturnPoint; 3] = [
         callee: "redraw_gun",
         callee_addr: 0x4624,
         landing: ("LDA", "$6C5B"),
-        needle: "jsr_to(c, bus, 0x24, 0x46, EXPLODE_GUN_REDRAW_RETURN)",
+        // 【P242a】the callee of this call is named now, so the needle moved with it.
+        needle: "jsr_to_abs(c, bus, REDRAW_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN)",
     },
     ReturnPoint {
         name: "EXPLODE_GUN_BASE_RETURN",
@@ -922,6 +934,125 @@ fn the_para_sprite_routines_second_entry_is_named_by_role() {
             doc.contains(cite),
             "the registry doc should cite {cite} — the synthetic label and the routine the entry \
              belongs to are the only way a later reader can re-find this: {doc}"
+        );
+    }
+}
+
+/// ★**A routine whose only way in is a tail jump** (【P242a】). `$4C32 draw_para_body` has a label,
+/// a routine-table row, and a section header — everything 【P233a】's ruler needs — but the `JSR`
+/// ruler of 【P238a】 cannot speak about it, because ★the ROM never `JSR`s into it: its entire
+/// incoming traffic is `$4BDD JMP $4C32`, the last instruction of `draw_para_no_chute`. That has two
+/// consequences this witness turns into assertions: there is **no return point** to name here (a
+/// tail jump leaves none, so 【P240a】's ruler must not be reached for), and the fused layer owes
+/// exactly one `jmp_abs`, sitting where the ROM's jump sits — at the tail of the modelled
+/// `draw_para_no_chute`, not in the middle of it.
+#[test]
+fn the_tail_jump_entry_is_named_from_the_jump_that_is_its_only_way_in() {
+    let l = listing();
+    let text = listing_text();
+    let fused = fused_layer();
+    let uses = fused_uses();
+    let name = "DRAW_PARA_BODY_ENTRY";
+    assert_eq!(
+        DRAW_PARA_BODY_ENTRY, 0x4C32,
+        "every address below is written out by hand, so the constant this witness is about has to be          the address they were read against"
+    );
+
+    // the routine's own three printings, same as any entry.
+    assert!(
+        text.contains("| `$4C32` | `$4CE6` | para | `draw_para_body` |"),
+        "the routine table should still book `$4C32`–`$4CE6` as `draw_para_body`"
+    );
+    assert!(
+        text.contains("── $4C32  draw_para_body  [para] ──"),
+        "the section header for `draw_para_body` should still be printed"
+    );
+    let labels = l.labels.get(&0x4C32).cloned().unwrap_or_default();
+    assert!(
+        labels.iter().any(|seen| seen == "draw_para_body"),
+        "the listing should label `$4C32` with its routine name; it prints {labels:?}"
+    );
+    let mut ours = words(name);
+    let mut theirs = words("draw_para_body");
+    ours.sort_unstable();
+    ours.dedup();
+    theirs.sort_unstable();
+    theirs.dedup();
+    let extra: Vec<&str> = ours
+        .iter()
+        .filter(|word| !theirs.contains(word))
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        extra,
+        ["entry"],
+        "this name may add the role word `entry` and nothing else to the listing's own words"
+    );
+
+    // ★the machine's whole incoming traffic: one JMP, from the tail of the routine that owns $4BDD.
+    let mut inbound: Vec<(u16, String)> = l
+        .mentions
+        .get(&0x4C32)
+        .map(|rows| {
+            rows.iter()
+                .map(|(from, line)| (*from, line.mnemonic.clone()))
+                .collect()
+        })
+        .unwrap_or_default();
+    inbound.sort_unstable();
+    assert_eq!(
+        inbound,
+        vec![(0x4BDD, "JMP".to_string())],
+        "★`$4C32` should be reachable in the listing by exactly one row — the tail `JMP` at `$4BDD`; \
+         any extra row (a `JSR`, or a second jump) changes what this name is allowed to claim"
+    );
+    let jump = l.at(0x4BDD, name);
+    assert!(
+        jump.is("JMP", "$4C32"),
+        "`$4BDD` should be `JMP $4C32`, got `{} {}`",
+        jump.mnemonic,
+        jump.operand
+    );
+    assert!(
+        jump.note.contains("draw_para_body"),
+        "the jump row should still name where it jumps: {jump:?}"
+    );
+
+    // our side: one jmp_abs, and it is the last thing the modelled body entry does.
+    assert_eq!(
+        uses.matches(name).count(),
+        1,
+        "the fused layer should mirror the ROM's single tail jump exactly once"
+    );
+    assert!(
+        fused.contains("jmp_abs(c, bus, DRAW_PARA_BODY_ENTRY);"),
+        "the fused layer should reach this entry through the name"
+    );
+    assert!(
+        !fused.contains("0x32, 0x4C") && !fused.contains("0x32, 0x4c"),
+        "`$4C32` should not come back as an operand-byte pair"
+    );
+    let body = body_of(&fused, "fn draw_para_no_chute");
+    let tail = body
+        .lines()
+        .rev()
+        .find(|line| !line.trim().is_empty() && line.trim() != "}")
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    assert_eq!(
+        tail,
+        "jmp_abs(c, bus, DRAW_PARA_BODY_ENTRY);",
+        "★the jump should sit where the ROM's does — at the **tail** of `draw_para_no_chute`, since \
+         that is what makes it a tail jump into another routine rather than a call site"
+    );
+
+    let doc = doc_of(&registry(), name);
+    for cite in ["$4C32", "draw_para_body", "$4BDD JMP $4C32"] {
+        assert!(
+            doc.contains(cite),
+            "the registry doc should cite {cite} — for a tail-jump entry the jump row is the only \
+             provenance a later reader has: {doc}"
         );
     }
 }

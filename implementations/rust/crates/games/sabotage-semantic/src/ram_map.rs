@@ -1435,3 +1435,30 @@ pub(crate) const DRAW_PARA_CHUTE_ENTRY: u16 = 0x4BE0;
 /// [`PARA_EXPLOSION_ARM`]), `$4B5A` (return [`PARA_EXPLOSION_RECORD_RETURN`]), and `$4D24` inside
 /// `check_fall_hit`.
 pub(crate) const EXPLODE_PARA_ENTRY: u16 = 0x4D36;
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 【P242a】two entries the previous batches left behind, one per ruler. [`REDRAW_GUN_ENTRY`] is the
+// first **double-bare** line this ledger has cashed: its callee was spelled as two operand bytes
+// *and* the call was already handing 【P240a】 a named return, so the callee half sat on the second
+// ruler only. [`DRAW_PARA_BODY_ENTRY`] is the other shape: the routine's **only** way in is a `JMP`
+// from inside another routine — no `JSR` anywhere in the ROM reaches it — so it can never have a
+// return point, and its name has to lean on the jump row that is its whole existence.
+// ──────────────────────────────────────────────────────────────────────────────
+
+/// `$4624` — entry of `redraw_gun`: XOR-erase the gun at the angle still on the page, then draw it
+/// at the new one. ★Labelled `redraw_gun:`; table row `| \`$4624\` | \`$469D\` | gun |
+/// \`redraw_gun\` |`, section header `── $4624  redraw_gun  [gun] ──`, and the ROM calls it from
+/// **2** places — `$4159` (in `late_entry`, return [`LATE_SKIP_DRAW`]) and `$6C0B` (inside
+/// [`EXPLODE_GUN_ENTRY`], return [`EXPLODE_GUN_REDRAW_RETURN`]). ★Both of those returns were named
+/// in 【P240a】, so this callee was the last double-bare line of that pair: naming it moves the
+/// second ruler by two and the four-digit ruler not at all.
+pub(crate) const REDRAW_GUN_ENTRY: u16 = 0x4624;
+/// `$4C32` — entry of `draw_para_body`: store the XORed byte the caller just produced, then walk
+/// the four body quadrants. ★Labelled `draw_para_body:`; table row
+/// `| \`$4C32\` | \`$4CE6\` | para | \`draw_para_body\` |`, section header
+/// `── $4C32  draw_para_body  [para] ──`. ★The ROM never `JSR`s here: its **only** way in is
+/// `$4BDD JMP $4C32 ; 跳转 draw_para_body`, the tail of [`DRAW_PARA_NO_CHUTE_ENTRY`] — a tail jump,
+/// so there is no return point to name and no `JSR` count to match. The fused layer mirrors that
+/// jump with one `jmp_abs`, which is the shape 【P239a】 had to explain for `do_draw_score`; here it
+/// is the whole of the routine's incoming traffic.
+pub(crate) const DRAW_PARA_BODY_ENTRY: u16 = 0x4C32;

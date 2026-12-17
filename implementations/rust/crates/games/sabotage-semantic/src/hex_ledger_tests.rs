@@ -528,7 +528,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 212),
+    ("semantic_routines", 211),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to
@@ -811,7 +811,7 @@ const SPLIT_BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 48),
+    ("semantic_routines", 46),
 ];
 
 /// Every production file is inside its split-callee budget.
