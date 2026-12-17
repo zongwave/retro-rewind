@@ -1,8 +1,18 @@
 # HANDOFF 归档 — Sabotage (Apple II, 1981) 语义重建
 
 从 `HANDOFF.md` 分层搬出的历史批次块，** newest 在上 **，内容逐字未改（append-only 台账，只搬地方）。
-最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`（P227a 落账那天把 P221a…P214a 七块搬了下来；P231a 落账那天再搬 P226b 一块；P232a 落账那天再搬 P227a 一块；P233a 落账那天再搬 P227b 一块——注意 newest 在上，P227b 晚于 P227a，所以放在 P227a 之上而不是 P226b 之前）。★**计数口径按实测**：块数一律用 `grep -c '^## P' HANDOFF-archive.md` 现采（本批搬完 P227a 之后为 **138**；★P234a 落账那天再搬 P228a 一块、P235a 落账那天再搬 P229a 一块，现采一律以 `grep -c '^## P' HANDOFF-archive.md` 为准＝**141**；★P234a 那次自纠照留：搬块前先 `cp` 一份到 `/tmp`，别在共享目录里用 `perl -0777 -i` 原地重写整本归档）——此前本行写「18→19」、`HANDOFF.md` 分层句写「当前 124 块」，两处都与当时的实测 137 不符，别再传抄。
+最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`（P227a 落账那天把 P221a…P214a 七块搬了下来；P231a 落账那天再搬 P226b 一块；P232a 落账那天再搬 P227a 一块；P233a 落账那天再搬 P227b 一块——注意 newest 在上，P227b 晚于 P227a，所以放在 P227a 之上而不是 P226b 之前）。★**计数口径按实测**：块数一律用 `grep -c '^## P' HANDOFF-archive.md` 现采（本批搬完 P227a 之后为 **138**；★P234a 落账那天再搬 P228a 一块、P235a 落账那天再搬 P229a 一块，现采一律以 `grep -c '^## P' HANDOFF-archive.md` 为准＝**142**（P236a 落账那天再搬 P230a 一块）；★P234a 那次自纠照留：搬块前先 `cp` 一份到 `/tmp`，别在共享目录里用 `perl -0777 -i` 原地重写整本归档）——此前本行写「18→19」、`HANDOFF.md` 分层句写「当前 124 块」，两处都与当时的实测 137 不符，别再传抄。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
+
+## P230a（本批自指不写 SHA，用 `git log --oneline --grep='P230a'` 找）：**★`$4D4A` 停止行表的天花板被逐帧量出来了：机器最长那一局（5,128 帧）与域自己最长的无板骑法（6,000 帧）同为「高度 4／帧 0／列 17」＝`init_game` 的冠 ⇒ 城市从不比出生时更高，16 格表留 12 格余量；★表尾外那一读也记成了数字（`$4D5A=$10,$20,$40,$80`，再往后是 `hires_addr_hi`）**
+
+- 证了什么（**为什么先量再修**）：【P226b】点名的第②条缺口是"合法棋盘能让域 panic"。`PARA_STOP_ROW` 的两个读者按地面高度下标（`$4B0A` 落地判据／`$59F0` walker 重坐），域侧各挂 `assert!(height < 16)`，而这条界此前**只是注释**。要判断它是活风险还是形式手续，先得有距离——本批给的就是距离。
+- ★**测量口径**：在机器逐帧对账那一圈里加一条轴——每帧读板子 RAM 的 40 列 `$43E5..$440C`（`ram_map::GROUND_BASE`），**同一瞬间**与 `game.snapshot().ground` 逐字节比（"两个读者读的是同一张表"），并推进高水位 `(高度, 帧, 列)`。域侧无板那条骑法同样加一条 `ground_high_water`（3 个帧边界站点全覆盖）。⇒ 两种被验证过的运行方式各得一个钉数，而它们**相同**。
+- ★**读数**：`(4, 0, 17)` 两边一致。抬（`INC $43E5,X` 安全落地／walker 重坐抬城心邻列）与挖（`DEC $43E5,X` 落地挖掘）落在同一列上，所以这一局高度单调不升；表的深半不是被"证明安全"，是**根本没被自然玩法走到**。
+- ★**表尾外的字面**（进 `updates.rs` 的 `PARA_STOP_ROW` doc）：`$4D5A` 四枚 `$10,$20,$40,$80` ⇒ 高度 16..=19 停在行 16/32/64/128；`$4D5E` 起是 HIRES 行地址高字节表 ⇒ 高度 ≥20 读到 `$20,$24,$28,…`。"不建模"从此有内容。
+- ★牙两枚（`cp -a` 还原＋`cmp` 相同）：T1 高水位 `> mark.0 + 1` ⇒ 记录退化成 `(3, 0, 16)`、钉红；T2 读表基址 +1 ⇒ "同一张表"比对**帧 0 即红**。
+- 没证什么：★深半张表（高度 5..=15）**无自然玩法证人**——要么自然玩法永不产生它，要么得播种才能见；★表尾外那一读**仍不建模**（域仍 `assert`）；★零行为改动、页面残差一分未动 ⇒ 完成度仍 **≈80%**。
+- 闸门：`sabotage-domain --lib` **479 passed**（9.44 s，同数）／`sabotage-semantic --lib` **597 passed／39 ignored**（206.90 s，同数）／`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净／`cargo fmt --check` 净／clippy 两 crate 内仍只剩既有那条 crates/games/sabotage-semantic/src/domain_standalone_replay_tests.rs:443:5。
 
 ## P229a（本批自指不写 SHA，用 `git log --oneline --grep='P229a'` 找）：**★`restart_pending`→`awaits_key`（110 处／21 文件，零行为改动）＋★改名把 `lifecycle_tests` 四个绝对帧钉全顶掉之后，按【P112a】先例把被顶掉的数留成**活桥**：把历史字段名放回 `Debug` 文本 ⇒ P228a 两个终值逐字节复现、两个 distinct 计数同数 5,982**
 

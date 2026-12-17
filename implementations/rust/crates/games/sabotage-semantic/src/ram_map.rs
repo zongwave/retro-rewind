@@ -1216,3 +1216,45 @@ pub(crate) const TEST_FLIER_SHOT_SHRAPNEL_RETURN: u16 = 0x6912;
 /// shell test does: pay for the kill, then `CLC`/`RTS` back into the record walk. Same
 /// drawer 【P192a】 counted as the frame's score side effect.
 pub(crate) const TEST_FLIER_SHOT_SCORE_RETURN: u16 = 0x6921;
+
+// ——————————————————————————————————————————————————————————————
+// 【P236a】the rest of the **bomb routine family**: how the frame body gets into
+// `try_drop_bomb` and `update_bombs`, how `update_bombs` closes its own record loop, and where
+// the loop lands when the erase pass calls the sprite drawer. ★Two of these four are the ROM's
+// own words and two are ours, and the witnesses [`crate::domain_bomb_dispatch_naming_tests`]
+// keep those two kinds apart: `$6928`/`$69D6` are labelled by the listing with the routine's own
+// lowercase name (so the constant, the label, and the Rust routine must be one word three ways),
+// `$69DD` carries the disassembler's symbol `UpdateBombs_Loop:` above its instruction (so the
+// constant's words must equal that symbol's words), and `$69F7` carries **no** label — that name
+// only claims which call returns there, and the witness pins the absence of a label so a role
+// name cannot later be read as a word the disk printed.
+//
+// ★Why a loop address is worth naming: the machine reaches `$69DD` two ways — falling through
+// from the loop prelude and via `$6A83 JMP $69DD`, which is how a bomb record hands the loop to
+// the next record after a hit ends one. The fused layer writes that second way as a literal
+// jump back to the top of its own `loop`, so the digit is the *only* thing saying which loop
+// that jump belongs to.
+// ——————————————————————————————————————————————————————————————
+
+/// `$6928` — entry of `try_drop_bomb`: pick a bomber lane, and if the lane is free and the drop
+/// counters allow it, plant a bomb record. ★The listing labels the address `try_drop_bomb:`, the
+/// routine table prints the row `| \`$6928\` | \`$69D6\` | bomb | \`try_drop_bomb\` |`, and the
+/// frame body calls it from one place: `$414E JSR $6928`.
+pub(crate) const TRY_DROP_BOMB_ENTRY: u16 = 0x6928;
+/// `$69D6` — entry of `update_bombs`: the per-frame pass over the two bomb records — erase the
+/// old sprite, mirror `status` into `old_status`, draw the live sprite, integrate velocity,
+/// retire what reached the ground or the gun. ★Labelled `update_bombs:`; the frame body calls it
+/// from `$413E JSR $69D6`, and its range runs to `$6A87`, where `draw_bomb` begins.
+pub(crate) const UPDATE_BOMBS_ENTRY: u16 = 0x69D6;
+/// `$69DD` — ★**the ROM's own `UpdateBombs_Loop:`**: top of the per-record loop, and the first
+/// thing it does is park the record index in `$76` because the erase pass below walks `X` through
+/// the sprite's four rows and calls `draw_bomb`, both of which destroy `X`. The machine jumps
+/// back here from `$6A83 JMP $69DD` to hand the loop to the next record; the fused layer models
+/// that jump as a jump to the top of its own `loop`.
+pub(crate) const UPDATE_BOMBS_LOOP: u16 = 0x69DD;
+/// `$69F7`: return point of `$69F4 JSR $6A87` (`draw_bomb`) **inside the erase pass** — the
+/// call that redraws the sprite at its *old* coordinates, which is how the previous frame's bomb
+/// gets wiped. The line the CPU lands on is `LDX $76`, which takes the record index back from
+/// the byte `UpdateBombs_Loop` parked it in. ★No label here in the listing, so this name is
+/// ours and claims only which call returns here.
+pub(crate) const UPDATE_BOMBS_ERASE_RETURN: u16 = 0x69F7;

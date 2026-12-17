@@ -191,7 +191,7 @@ fn doc_of(text: &str, name: &str) -> String {
 
 /// Split a name into words at `_`, punctuation, and each lower→upper camel boundary, then
 /// lowercase. Used to compare `TEST_FLIER_SHOT_C_PIXEL` with `TestFlierShot_flier_c_pixel`.
-fn words(name: &str) -> Vec<String> {
+pub(crate) fn words(name: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut current = String::new();
     let mut previous_was_lower = false;

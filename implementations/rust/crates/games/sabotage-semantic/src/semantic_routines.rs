@@ -54,9 +54,10 @@ use crate::ram_map::{
     SIDE_PICK_WINDOW_ADDS, SOUND_EFFECT, SOUND_STEP, SPKR_TOGGLE, STACK_PAGE,
     TEST_FLIER_SHOT_C_IDX, TEST_FLIER_SHOT_C_OFF, TEST_FLIER_SHOT_C_PIXEL, TEST_FLIER_SHOT_C_X_HI,
     TEST_FLIER_SHOT_C_Y, TEST_FLIER_SHOT_SCORE_RETURN, TEST_FLIER_SHOT_SHRAPNEL_RETURN,
-    TXTPAGE1_READ, TXTSET_READ, UPDATES_BUTTON_RETURN, UPDATES_FLIERS_RETURN,
-    UPDATES_SHRAPNEL_RETURN, UPDATES_SOUND_RETURN, WALK_IN_PROGRESS, WARM_INIT_ENTRY,
-    WARM_TITLE_RETURN, WAVE_COUNTER, XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
+    TRY_DROP_BOMB_ENTRY, TXTPAGE1_READ, TXTSET_READ, UPDATES_BUTTON_RETURN, UPDATES_FLIERS_RETURN,
+    UPDATES_SHRAPNEL_RETURN, UPDATES_SOUND_RETURN, UPDATE_BOMBS_ENTRY, UPDATE_BOMBS_ERASE_RETURN,
+    UPDATE_BOMBS_LOOP, WALK_IN_PROGRESS, WARM_INIT_ENTRY, WARM_TITLE_RETURN, WAVE_COUNTER,
+    XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
 };
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
@@ -90,11 +91,11 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x427a => do_updates(c, bus),
         MAIN_LOOP_ENTRY => main_loop(c, bus),
         0x441c => try_drop_para(c, bus),
-        0x6928 => try_drop_bomb(c, bus),
+        TRY_DROP_BOMB_ENTRY => try_drop_bomb(c, bus),
         0x619a => try_create_flier(c, bus),
         0x4abe => update_paras(c, bus),
         0x4bc3 => delay_168(c, bus),
-        0x69d6 => update_bombs(c, bus),
+        UPDATE_BOMBS_ENTRY => update_bombs(c, bus),
         0x628a => update_fliers(c, bus),
         0x58f8 => check_sabotage(c, bus),
         0x454d => drop_para(c, bus),
@@ -3154,8 +3155,8 @@ fn update_bombs<B: Bus>(c: &mut Cpu, bus: &mut B) {
             lda_abs_x(c, bus, BOMB_OLD_X_LO);
             tax(c, bus, 0x20);
             jsr_push(c, bus, 0x87, 0x6A);
-            run_to(c, bus, 0x69F7);
-            if c.pc != 0x69F7 {
+            run_to(c, bus, UPDATE_BOMBS_ERASE_RETURN);
+            if c.pc != UPDATE_BOMBS_ERASE_RETURN {
                 return;
             }
             ldx_zp(c, bus, 0x76);
@@ -3257,7 +3258,7 @@ fn update_bombs<B: Bus>(c: &mut Cpu, bus: &mut B) {
             do_rts(c, bus, 0x60, 0xA9);
             return;
         }
-        jmp_abs(c, bus, 0x69DD);
+        jmp_abs(c, bus, UPDATE_BOMBS_LOOP);
     }
 }
 

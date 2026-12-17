@@ -39,6 +39,8 @@ mod domain_title_screen_tests;
 mod hex_ledger_tests;
 
 #[cfg(test)]
+mod domain_bomb_dispatch_naming_tests;
+#[cfg(test)]
 mod domain_bomb_frame_tests;
 #[cfg(test)]
 mod domain_bomb_page_sweep_tests;

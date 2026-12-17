@@ -390,6 +390,18 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// question: the constant's words and the symbol's words must be the same set. That question is
 /// not decoration — while this batch was being written it caught `FPLIER` where the listing and
 /// this crate both say `FLIER`, which no amount of green behaviour tests would have noticed.
+/// ★【P236a】 named **the rest of the bomb routine family** — how the frame body gets into it
+/// and how it closes its own loop: `TRY_DROP_BOMB_ENTRY`(`$6928`) and `UPDATE_BOMBS_ENTRY`(`$69D6`)
+/// as dispatch keys, `UPDATE_BOMBS_LOOP`(`$69DD`, the disassembler's own `UpdateBombs_Loop:`) as
+/// the back-edge target, and `UPDATE_BOMBS_ERASE_RETURN`(`$69F7`), where the record loop lands when
+/// the erase pass calls the sprite drawer — **5** sites under **4** names, setting 225. ★Three of
+/// the four are words the listing prints (two lowercase routine labels, one CamelCase symbol) and
+/// the fourth is a role name with **no** label at that address, so
+/// [`crate::domain_bomb_dispatch_naming_tests`] both asks for the label where a label exists and
+/// pins the absence of one where it does not, with a guard that counts how many labels the window
+/// really prints — otherwise “no label here” would pass for the wrong reason.
+/// ★A routine that is never called is indistinguishable from one that is, which is why an entry
+/// name is not done until a witness reads the ROM's own `JSR` into it.
 /// ★That is the asymmetry to remember before touching the floor below — naming always raises
 /// `named`, folding always lowers it, and only `bare` ratchets upward.
 const BUDGET: [(&str, usize); 6] = [
@@ -398,7 +410,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 230),
+    ("semantic_routines", 225),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to
