@@ -1,0 +1,30 @@
+{
+ "schema": "dd2-p129-scenestream-writer/v1",
+ "mutate": null,
+ "tape": "tape_fuzz_long.json",
+ "srcSha": "c8135e41fff8ec13d00572d2bd6643c6a22f2d1bbe153e322cffb81356386d96",
+ "from": 0,
+ "frames": 20000,
+ "window": [
+  0,
+  20000
+ ],
+ "mode": "passthrough",
+ "boots": 1,
+ "join": {
+  "ours": 0,
+  "theirs": 0,
+  "bad": []
+ },
+ "totals": {},
+ "rows": [],
+ "hist": {
+  "call_mode": {},
+  "call_hdr": {},
+  "r0_at_cur": {},
+  "call_d1": {},
+  "e1_live_ph": {}
+ },
+ "identities_fail": [],
+ "dumps": []
+}

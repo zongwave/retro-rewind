@@ -1,0 +1,32 @@
+{
+ "schema": "dd2-p129-scenestream-writer/v1",
+ "mutate": null,
+ "tape": "p5b113_tape_bossinj_s3.json",
+ "srcSha": "0b5c55917699c99d3bca00a16d5e49cd87285cfe97e0ba81465059611d495bf7",
+ "from": 23849,
+ "frames": 36151,
+ "window": [
+  23849,
+  60000
+ ],
+ "mode": "idle",
+ "boots": 2,
+ "join": {
+  "ours": 0,
+  "theirs": 0,
+  "bad": []
+ },
+ "totals": {
+  "boots_in_window": 1
+ },
+ "rows": [],
+ "hist": {
+  "call_mode": {},
+  "call_hdr": {},
+  "r0_at_cur": {},
+  "call_d1": {},
+  "e1_live_ph": {}
+ },
+ "identities_fail": [],
+ "dumps": []
+}

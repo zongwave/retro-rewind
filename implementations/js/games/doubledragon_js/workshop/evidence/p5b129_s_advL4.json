@@ -1,0 +1,60 @@
+{
+ "schema": "dd2-p129-scenestream-writer/v1",
+ "mutate": null,
+ "tape": "tape_advL4.json",
+ "srcSha": "42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831",
+ "from": 0,
+ "frames": 60000,
+ "window": [
+  0,
+  60000
+ ],
+ "mode": "passthrough",
+ "boots": 1,
+ "join": {
+  "ours": 1,
+  "theirs": 1,
+  "bad": []
+ },
+ "totals": {
+  "calls": 3,
+  "reached_byte": 1,
+  "byte_ok": 1,
+  "hdr_ok": 1,
+  "w1": 1,
+  "i1_ok": 1
+ },
+ "rows": [
+  {
+   "i": 1,
+   "f": 9781,
+   "cell": "$0379",
+   "post": "04",
+   "b19": "10",
+   "Y": "00",
+   "tbl": "04",
+   "hdr": "$a15f",
+   "cur": 0,
+   "rep": 0,
+   "mode": "06",
+   "d1": 1
+  }
+ ],
+ "hist": {
+  "call_mode": {
+   "06": 3
+  },
+  "call_hdr": {
+   "$a15f": 3
+  },
+  "r0_at_cur": {},
+  "call_d1": {
+   "d1!=0": 3
+  },
+  "e1_live_ph": {
+   "ph$a000": 1
+  }
+ },
+ "identities_fail": [],
+ "dumps": []
+}

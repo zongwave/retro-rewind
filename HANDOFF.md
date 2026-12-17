@@ -8898,3 +8898,13 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 - 电池：正对照 4 窗全绿＋突变 5/5 **单点**命中（`no_rmw_first`→I8 RMW 配对／`skip_absx`、`value_from_post_only`→I4 值链／`entry_cross_off`→I3 读侧对照／`episodes_ignore_boot`→I9 段不跨 boot）。量具自查六条入账本 §5（含：窗口把 26099 当成 ∈[2600,5600) 的位数错、`cpu.compiled[ph]` 是函数不是对象、旧 I5"开段≤1"近空转⇒改事件守恒、poke 绕总线须同步 LASTVAL 否则读侧假红、跑批中途改码⇒全量重跑＋双跑对账）。
 - 件＝`evidence/p5b128_*` 26 件（六带 `w_*`＋电池 `b_*`×4/`m_*`×5＋账本＋summary＋静态两格读数＋battery＋checksums 自对账）；工具＝`tools/p128_*` 6 件。下一批入口＝账本 §6（`ph$0a14f` 的值来源、`stage_advance_94a7` 触发条件、三个零执行直写站、`page4_fill_shift` 填零范围）。
 - 欠账照旧（低优先，挂取证线）：p96 内核行 `ra/ra1/key`＋`meta.counts`。
+
+## 第一百五十三段（取证线 · P5b129 交付：**`$0379` 的值来源闭合到一条数据链——`scenestream_walk_a0e8` 现算反汇编（含分支目标以扫描器现算为准）：流头＝`$d1!=0?$A15F:$A17A`、byte＝`ram[hdr+$065d]`、负字节＝重复等待（未耗尽 `rts`／耗尽则游标+1 且计数清零）、`#$7F`＝游标复位、byte bit4 置位才 `lda $a1ef,Y → sta $0379`；六带里 `$0379` 的值逐笔等于 ROM 现读坡道表值（I1 14/14）＋现场字节/头选择/游标转移三条独立恒等式全绿＋与 p5b128 件 `(f,post)` join 12/12·1/1·1/1；★`$FF` 支（`ph$0a156`）静态入边查明＝`ph$0a12e` 的 `bcs`（range test C=1），六带 T1 命中 0；★idiom 勘误（只报告未编辑）：坡道表基址 `scenemode.js:436/446` 写 `$A1EE`，ROM 字节 `b9 ef a1`＝`lda $a1ef,Y`，且突变"基址挪一格"使 12 笔全错**）2026-12-17；**零规则**：不命名 `R-MOVE-2/3`、`Game::tick()` 不接调度或相位、不新增 Rust 事实、`implementations/rust/**` 与 `specs/gamediff/**` 零触碰、`tapes/**`／`idiom/**`／`machines/**` 只读、sabotage／swashbuckler 零改动零 stage
+- 六带读数（`p5b129_scenestream_ledger.md` §4）：calls／读到命令字节／`$0379` 写／游标耗尽推进／7f 复位＝L06 `726/45/12/44/2`、advL4 `3/1/1/0/0`、play_l12 `3/1/1/0/0`、play1·fuzz_long·bossinj `0/0/0/0/0`；六件 `identities_fail` 全空。头选择与 `$d1` 同带互证：advL4/play_l12 三笔全 `hdr=$A15F`∧`d1!=0`，L06 726 笔全 `hdr=$A17A`∧`d1=0`。
+- L06 十二笔写行全表入账本 §5：值只在 `12 13 14 15 16` 五个坡道值上循环（byte `15..19`、Y `05..09`），游标每笔 +8、每五笔一次 `7f` 复位；advL4/play_l12 各一笔＝f9781／f9112、byte `$10`、post `$04`、流 A。
+- 射程与不承重：`calls==0` 的三带对 I1/I2/I3/I7 无样本不红（不是证词）；`$0653,($19>>4)=(byte&$0f)+1` 只静态解码未挂钩；`rows` 只记写行、未记末次调用帧 ⇒"调用止于 f4100 之后"本批无入库读数；`ph$0a0e8` 入口无 JSR/JMP 直边，只有词面 `e8 a0` 15 站（未逐站归属，间接派发候选）。
+- 电池：正对照 2 窗全绿（`L6full` 含 I5 join bad0）＋突变 5/5 **单点**命中（`tbl_off1`→I1 值律／`byte_stale`→I2 现场字节／`hdr_ign_d1`→I3 头选择／`outcome_swap`→I4 游标转移／`frame_from_boot0`→I5 跨件 join bad17）；`frame_from_boot0` 必须全窗跑（窄窗与 p128 件无交集⇒join 无样本，突变也不红）。
+- 量具教训两条入账本 §9：`readRom([])` 返回 16 字节头＋262144 PRG，phys 口径要用 `SS.P`（用错整段错位 16 字节，本批首次 hexdump 即踩并弃用该输出）；`dis_span` 对 1-byte 隐含寻址会把随后两字节当操作数打印，据此手推分支目标会整体错位一格。
+- 件＝`evidence/p5b129_*` 20 件（六带 `s_*`6＋电池 `b_*`2/`m_*`5＋battery＋账本＋checksums 19 行自对账）；工具＝`tools/p129_*` 4 件。下一批入口＝账本 §8（`$d1` 的写入者与语义、scenestream 上游闸与末次调用帧、15 站词面入边归属、range test 阈值表 `$A1C7,Y` 与 `($D1:$D0)` 来源、`$0653` 表的读者、`ph$0a200` 第二调用者）。
+- 勘误移交（写权限在领域线／不在本批写域）：`implementations/js/games/doubledragon_js/idiom/scenemode.js:436`、`:446` 的 `$A1EE,($19&0f)` 应为 `$A1EF,($19&0f)`；本批一字未改。
+- 欠账照旧（低优先，挂取证线）：p96 内核行 `ra/ra1/key`＋`meta.counts`。
