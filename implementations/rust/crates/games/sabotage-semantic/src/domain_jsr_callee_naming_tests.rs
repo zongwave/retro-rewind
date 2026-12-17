@@ -36,7 +36,9 @@ use crate::ram_map::{
     DRAW_PARA_BODY_ENTRY, DRAW_PARA_CHUTE_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE,
     EXPLODE_GUN_BASE_RETURN, EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN,
     EXPLODE_GUN_SHRAPNEL_RETURN, EXPLODE_PARA_ENTRY, INCREASE_SCORE_ENTRY, MAKE_SOUNDS_ENTRY,
-    REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY,
+    REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY, TEST_BOMB_SHOT_ENTRY, TEST_FLIER_SHOT_ENTRY,
+    TEST_PARA_SHOT_ENTRY, UPDATE_SHELLS_TEST_BOMB_RETURN, UPDATE_SHELLS_TEST_FLIER_RETURN,
+    UPDATE_SHELLS_TEST_PARA_RETURN,
 };
 
 /// A callee the fused layer now calls by name: our constant, the address, the routine word the
@@ -57,7 +59,7 @@ struct Callee {
     tail_note: &'static str,
 }
 
-const CALLEES: [Callee; 11] = [
+const CALLEES: [Callee; 14] = [
     Callee {
         name: "ADD_SHRAPNEL_ENTRY",
         addr: ADD_SHRAPNEL_ENTRY,
@@ -169,6 +171,37 @@ const CALLEES: [Callee; 11] = [
         rom_calls: 2,
         fused_calls: 2,
         tail_note: "",
+    }, // 【P244a】the three shot tests one shell runs through. ★Each is called from exactly one
+    // place — `update_shells`'s loop — so this row is the whole of the routine's incoming traffic.
+    Callee {
+        name: "TEST_PARA_SHOT_ENTRY",
+        addr: TEST_PARA_SHOT_ENTRY,
+        routine: "test_para_shot",
+        group: "shells",
+        table_row: "| `$6018` | `$60AD` | shells | `test_para_shot` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "TEST_BOMB_SHOT_ENTRY",
+        addr: TEST_BOMB_SHOT_ENTRY,
+        routine: "test_bomb_shot",
+        group: "shells",
+        table_row: "| `$5FCF` | `$6018` | shells | `test_bomb_shot` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "TEST_FLIER_SHOT_ENTRY",
+        addr: TEST_FLIER_SHOT_ENTRY,
+        routine: "test_flier_shot",
+        group: "flier",
+        table_row: "| `$688A` | `$6923` | flier | `test_flier_shot` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
     },
 ];
 
@@ -187,7 +220,7 @@ struct ReturnPoint {
     needle: &'static str,
 }
 
-const RETURNS: [ReturnPoint; 3] = [
+const RETURNS: [ReturnPoint; 6] = [
     ReturnPoint {
         name: "EXPLODE_GUN_REDRAW_RETURN",
         addr: EXPLODE_GUN_REDRAW_RETURN,
@@ -215,6 +248,35 @@ const RETURNS: [ReturnPoint; 3] = [
         callee_addr: 0x510E,
         landing: ("RTS", ""),
         needle: "jsr_to_abs(c, bus, ADD_SHRAPNEL_ENTRY, EXPLODE_GUN_SHRAPNEL_RETURN)",
+    }, // 【P244a】the three bail-outs of `update_shells`. ★All three land on the same instruction
+    // (`BCC $5FBB`, the shared disable) and differ only in the displacement and in which `JSR`
+    // reached them — which is why the ruler asks for the call site, not for a unique landing.
+    ReturnPoint {
+        name: "UPDATE_SHELLS_TEST_PARA_RETURN",
+        addr: UPDATE_SHELLS_TEST_PARA_RETURN,
+        call_site: 0x5F7A,
+        callee: "test_para_shot",
+        callee_addr: 0x6018,
+        landing: ("BCC", "$5FBB"),
+        needle: "jsr_to_abs(c, bus, TEST_PARA_SHOT_ENTRY, UPDATE_SHELLS_TEST_PARA_RETURN)",
+    },
+    ReturnPoint {
+        name: "UPDATE_SHELLS_TEST_BOMB_RETURN",
+        addr: UPDATE_SHELLS_TEST_BOMB_RETURN,
+        call_site: 0x5F7F,
+        callee: "test_bomb_shot",
+        callee_addr: 0x5FCF,
+        landing: ("BCC", "$5FBB"),
+        needle: "jsr_to_abs(c, bus, TEST_BOMB_SHOT_ENTRY, UPDATE_SHELLS_TEST_BOMB_RETURN)",
+    },
+    ReturnPoint {
+        name: "UPDATE_SHELLS_TEST_FLIER_RETURN",
+        addr: UPDATE_SHELLS_TEST_FLIER_RETURN,
+        call_site: 0x5F8E,
+        callee: "test_flier_shot",
+        callee_addr: 0x688A,
+        landing: ("BCC", "$5FBB"),
+        needle: "jsr_to_abs(c, bus, TEST_FLIER_SHOT_ENTRY, UPDATE_SHELLS_TEST_FLIER_RETURN)",
     },
 ];
 
@@ -654,13 +716,14 @@ fn the_draw_score_trampoline_explains_the_fifth_call() {
     );
 }
 
-/// ★**Three return points on 【P232a】's ruler** (【P240a】): each of `explode_gun`'s own three
-/// calls leaves a landing byte, none of which the listing labels. The ruler is the same one
+/// ★**Six return points on 【P232a】's ruler** (three from 【P240a】, three from 【P244a】): each of
+/// `explode_gun`'s and `update_shells`' own calls leaves a landing byte, none of which the listing
+/// labels. The ruler is the same one
 /// 【P236a】/【P237a】 used — three-byte `JSR`, opcode `$20`, operand equal to the callee the section
 /// header names, `addr == call_site + 3`, and the landing byte verbatim — and the last assertion is
 /// the one that keeps the name honest: **no label here**, so the name claims only the call.
 #[test]
-fn each_explode_gun_return_point_sits_where_the_jsr_leaves_it() {
+fn each_label_less_return_point_sits_where_the_jsr_leaves_it() {
     let l = listing();
     let text = listing_text();
     for point in RETURNS.iter() {
@@ -729,6 +792,30 @@ fn each_explode_gun_return_point_sits_where_the_jsr_leaves_it() {
     }
 }
 
+/// ★【P244a】's copy of the same guard for the second window: the shell loop's three return bytes
+/// sit between `UpdateShells_NoColl` and `UpdateShells_DisableShell`, and both labels must still be
+/// readable, or "no label at `$5F7D`/`$5F82`/`$5F91`" would be a statement about this reader.
+#[test]
+fn the_update_shells_window_still_prints_its_labels() {
+    let l = listing();
+    let mut kept: Vec<String> = l
+        .labels
+        .iter()
+        .filter(|(addr, _)| (0x5F60..=0x5FBB).contains(*addr))
+        .flat_map(|(_, seen)| seen.iter().cloned())
+        .collect();
+    kept.sort();
+    kept.dedup();
+    for label in ["UpdateShells_NoColl", "UpdateShells_DisableShell"] {
+        assert!(
+            kept.iter().any(|seen| seen == label),
+            "the window $5F60-$5FBB should still print the label `{label}` — it prints {kept:?}, \\
+             and if the reader lost labels then the three label-less shell returns are a statement \\
+             about this file, not about the listing"
+        );
+    }
+}
+
 /// The guard that keeps the assertion above about the listing rather than about the reader: the
 /// window these three bytes live in must still print its own two labels. ★Without this, a reader
 /// that stopped collecting labels would make "no label at `$6C0E`/`$6C16`/`$6C30`" pass for free.
@@ -768,8 +855,26 @@ fn the_fused_layer_hands_each_return_point_to_the_call_it_belongs_to() {
             "{}: the fused layer should use this name exactly once, on the call that returns here",
             point.name
         );
+        // ★【P244a】: compared with whitespace removed, because one of these calls is long enough
+        // that `cargo fmt` breaks its argument list across lines — and a formatter rewrites the
+        // spacing inside the parentheses too. The claim is about the arguments the call passes, not
+        // about where rustfmt chose to break; a false match would need the same four arguments
+        // written in the same order somewhere else, and the count above pins each name to one use.
+        // ★And one step further: a broken argument list keeps the trailing comma rustfmt adds, so
+        // `,)` is folded back to `)` — the two spellings are the same call, and the needle is
+        // written the way a single-line call reads.
+        let packed: String = fused
+            .chars()
+            .filter(|ch| !ch.is_whitespace())
+            .collect::<String>()
+            .replace(",)", ")");
+        let want: String = point
+            .needle
+            .chars()
+            .filter(|ch| !ch.is_whitespace())
+            .collect();
         assert!(
-            fused.contains(point.needle),
+            packed.contains(&want),
             "{}: the fused call should read `{}`",
             point.name,
             point.needle

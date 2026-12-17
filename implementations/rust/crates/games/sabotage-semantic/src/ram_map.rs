@@ -1462,3 +1462,50 @@ pub(crate) const REDRAW_GUN_ENTRY: u16 = 0x4624;
 /// jump with one `jmp_abs`, which is the shape 【P239a】 had to explain for `do_draw_score`; here it
 /// is the whole of the routine's incoming traffic.
 pub(crate) const DRAW_PARA_BODY_ENTRY: u16 = 0x4C32;
+
+// ── 【P244a】the three shot tests one flying shell runs through, and the three bytes each call
+// leaves behind. `update_shells` walks its record and asks the same question of every live shell:
+// did it hit a paratrooper, a bomb, a flier? The machine answers with three separate `JSR`s, and
+// each one lands back on a `BCC $5FBB` — the shared bail-out that disables the shell when the
+// carry says "miss". ★These three call sites are the second instance of 【P240a】's shape: the
+// callee bytes and the return byte were BOTH bare (`jsr_to(c, bus, 0x18, 0x60, 0x5F7D)`), so one
+// call converts into two names and lowers both rulers — the callee is a listed routine with a
+// label, a table row and a section header of its own, while the landing byte carries **no** label,
+// which is why the two names are held to two different rulers and never merged into one.
+// Note `test_flier_shot` sits in the `flier` group even though its caller is the shell loop: the
+// group column is the disassembler's own filing, and the witness quotes it rather than restating
+// what we think the routine belongs to.
+
+/// `$6018` — entry of `test_para_shot`: test a flying shell against the paratrooper's sprite
+/// masks and set the carry on a hit. ★Labelled `test_para_shot:`; table row
+/// `| `$6018` | `$60AD` | shells | `test_para_shot` |`, section header
+/// `── $6018  test_para_shot  [shells] ──`, and the ROM calls it from **1** place — `$5F7A`, the
+/// first of the three questions `update_shells` asks about one shell.
+pub(crate) const TEST_PARA_SHOT_ENTRY: u16 = 0x6018;
+/// `$5FCF` — entry of `test_bomb_shot`: test a flying shell against the two falling bombs.
+/// ★Labelled `test_bomb_shot:`; table row `| `$5FCF` | `$6018` | shells | `test_bomb_shot` |`,
+/// section header `── $5FCF  test_bomb_shot  [shells] ──`, and the ROM calls it from **1** place —
+/// `$5F7F`, the second question in the same pass. ★Its range ends exactly where `test_para_shot`
+/// begins, which is what says these are two routines and not two stages of one.
+pub(crate) const TEST_BOMB_SHOT_ENTRY: u16 = 0x5FCF;
+/// `$688A` — entry of `test_flier_shot`: test a flying shell against a flier's sprite masks.
+/// ★Labelled `test_flier_shot:`; table row `| `$688A` | `$6923` | flier | `test_flier_shot` |`,
+/// section header `── $688A  test_flier_shot  [flier] ──`, and the ROM calls it from **1** place —
+/// `$5F8E`, the third question. ★The table files this one under `flier`, not `shells`: the group
+/// column is the listing's filing, and 【P233a】's three-way check quotes it as printed.
+pub(crate) const TEST_FLIER_SHOT_ENTRY: u16 = 0x688A;
+/// `$5F7D` — the return of `$5F7A JSR $6018 test_para_shot`, inside `update_shells`. ★The listing
+/// prints **no** label here, so this name is ours and claims only which call returns here; the
+/// landing byte is `90 3C BCC $5FBB ; 若 C=0 则跳转 UpdateShells_DisableShell` — a miss hands the
+/// shell straight to the shared disable.
+pub(crate) const UPDATE_SHELLS_TEST_PARA_RETURN: u16 = 0x5F7D;
+/// `$5F82` — the return of `$5F7F JSR $5FCF test_bomb_shot`, inside `update_shells`. ★No label
+/// here either; the landing byte is `90 37 BCC $5FBB ; 若 C=0 则跳转 UpdateShells_DisableShell`.
+/// ★Same instruction, different displacement: what separates this name from
+/// [`UPDATE_SHELLS_TEST_PARA_RETURN`] is which `JSR` reached it, which is exactly the claim the
+/// witness is allowed to check.
+pub(crate) const UPDATE_SHELLS_TEST_BOMB_RETURN: u16 = 0x5F82;
+/// `$5F91` — the return of `$5F8E JSR $688A test_flier_shot`, inside `update_shells`. ★No label;
+/// the landing byte is `90 28 BCC $5FBB ; 若 C=0 则跳转 UpdateShells_DisableShell`, the third of
+/// the three bail-outs that share one target.
+pub(crate) const UPDATE_SHELLS_TEST_FLIER_RETURN: u16 = 0x5F91;

@@ -1,4 +1,4 @@
-//! 【P243a】witnesses for the **dispatch keys** — the arms of `dispatch`'s `match c.pc`, which say
+//! 【P243a】/【P244a】witnesses for the **dispatch keys** — the arms of `dispatch`'s `match c.pc`, which say
 //! "pc equals this routine's entry, so run that routine". ★Twelve of them were still spelled as
 //! four hex digits even though [`crate::ram_map`] already carried a constant for the very same
 //! address, so this batch spent **no new names** and still took 【P238a】's four-digit ruler from
@@ -16,8 +16,8 @@
 //! * the arm must sit **inside `dispatch`** and bind the key to a `fn` the fused layer actually
 //!   defines, so a key cannot be paired with a callee from a different family.
 //!
-//! ★All twelve addresses have all three, which is why one table can hold them: unlike 【P236a】's
-//! label-less return point or 【P241a】's synthetic `L_4BE0:`, none of these names is ours.
+//! ★All fifteen addresses have all three, which is why one table can hold them: unlike 【P236a】's
+//! label-less return point or 【P241a】's synthetic `L_4BE0:`, none of these fifteen words is ours.
 //!
 //! Not proven here: that a frame ever reaches any of these keys with that pc (the frame goldens and
 //! the machine-diff replays pin which arms fire), nor anything about what the routine then draws.
@@ -32,6 +32,7 @@ use crate::ram_map::{
     ADD_SHRAPNEL_ENTRY, DELAY_168_ENTRY, DO_DRAW_SCORE_ENTRY, DRAW_GUN_BASE_ENTRY,
     DRAW_PARA_BODY_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, EXPLODE_GUN_ENTRY, EXPLODE_PARA_ENTRY,
     INCREASE_SCORE_ENTRY, MAKE_SOUNDS_ENTRY, REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY,
+    TEST_BOMB_SHOT_ENTRY, TEST_FLIER_SHOT_ENTRY, TEST_PARA_SHOT_ENTRY,
 };
 
 /// A dispatch key that has a name: our constant, the address it holds, the routine word the
@@ -44,7 +45,7 @@ struct Key {
     arm: &'static str,
 }
 
-const KEYS: [Key; 12] = [
+const KEYS: [Key; 15] = [
     Key {
         name: "REDRAW_GUN_ENTRY",
         addr: REDRAW_GUN_ENTRY,
@@ -128,16 +129,40 @@ const KEYS: [Key; 12] = [
         routine: "make_sounds",
         table_row: "| `$6C5C` | `$6CD5` | sound | `make_sounds` |",
         arm: "MAKE_SOUNDS_ENTRY => make_sounds(c, bus),",
+    }, // 【P244a】three keys that gained their name in the same batch as their call site: the
+    // registry carried no constant for these entries before, so this is the shape 【P243a】's
+    // note predicted — the next twelve are not free, they need a listing check first, and these
+    // three passed it (label above the address, a range row starting there, section header).
+    Key {
+        name: "TEST_BOMB_SHOT_ENTRY",
+        addr: TEST_BOMB_SHOT_ENTRY,
+        routine: "test_bomb_shot",
+        table_row: "| `$5FCF` | `$6018` | shells | `test_bomb_shot` |",
+        arm: "TEST_BOMB_SHOT_ENTRY => test_bomb_shot(c, bus),",
+    },
+    Key {
+        name: "TEST_PARA_SHOT_ENTRY",
+        addr: TEST_PARA_SHOT_ENTRY,
+        routine: "test_para_shot",
+        table_row: "| `$6018` | `$60AD` | shells | `test_para_shot` |",
+        arm: "TEST_PARA_SHOT_ENTRY => test_para_shot(c, bus),",
+    },
+    Key {
+        name: "TEST_FLIER_SHOT_ENTRY",
+        addr: TEST_FLIER_SHOT_ENTRY,
+        routine: "test_flier_shot",
+        table_row: "| `$688A` | `$6923` | flier | `test_flier_shot` |",
+        arm: "TEST_FLIER_SHOT_ENTRY => test_flier_shot(c, bus),",
     },
 ];
 
-/// ★The arms still spelled as four hex digits, after this batch. Pinned as a number, not assumed:
+/// ★The arms still spelled as four hex digits. Pinned as a number, not assumed:
 /// "twelve keys now have names" only means something while someone can still count the ones that
 /// do not (【P236a】's anti-idle rule — a reader that silently stopped reading would pass).
-const KEYS_STILL_FOUR_DIGITS: usize = 32;
+const KEYS_STILL_FOUR_DIGITS: usize = 29;
 /// Every arm of the `match c.pc`, named or not. Together with the constant above this says the
-/// reader walked the whole table: 50 arms, 32 of them four digits, 12 in [`KEYS`], and the six
-/// below named by the batches before this one.
+/// reader walked the whole table: 50 arms, 29 of them four digits, 15 in [`KEYS`], and the six
+/// below named by the batches before 【P243a】.
 const DISPATCH_ARMS: usize = 50;
 
 /// The arms 【P233a】/【P235a】/【P236a】 had already renamed. ★Written out rather than counted

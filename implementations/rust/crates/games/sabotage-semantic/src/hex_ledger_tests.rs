@@ -536,13 +536,22 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// callees and no one thought to look for **keys**. Only `bare` moves, by one per key, and
 /// [`crate::domain_dispatch_key_naming_tests`] now holds each of the twelve arms to the listing
 /// label and the routine-table row above the address it names.
+/// ★**【P244a】 took six more off this floor (211→…→193) and three off 【P238a】's ruler at the
+/// same time (46 → 43), the first double conversion since 【P240a】.** The three sites were
+/// `jsr_to(c, bus, 0x18, 0x60, 0x5F7D)` and its two siblings: the callee was spelled as operand
+/// bytes and the return as a four-digit literal, so one call became two names — a *listed* entry
+/// (`test_para_shot`/`test_bomb_shot`/`test_flier_shot`, each with label + table row + section
+/// header) plus a **label-less** landing byte, held to two different rulers. ★Three of the entry
+/// names were also still bare dispatch keys, which is why the same batch removes 3 + 3 = 6 bare
+/// sites: 【P243a】's finding that a key is a `bare` site is what makes a freshly named entry lower
+/// `bare` twice, once in the arm and once nowhere else.
 const BUDGET: [(&str, usize); 6] = [
     ("cpu_ext", 0),
     ("data", 0),
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 199),
+    ("semantic_routines", 193),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to
@@ -825,7 +834,7 @@ const SPLIT_BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 46),
+    ("semantic_routines", 43),
 ];
 
 /// Every production file is inside its split-callee budget.

@@ -56,13 +56,14 @@ use crate::ram_map::{
     SHRAPNEL_SPAWN_Y_VELOCITY_BIAS, SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN, SHRAPNEL_X_PIXEL_X8,
     SHRAPNEL_X_VELOCITY, SHRAPNEL_Y, SHRAPNEL_Y_VELOCITY, SIDE_PICK_INNER_LEFT,
     SIDE_PICK_INNER_RIGHT, SIDE_PICK_OUTER_LEFT, SIDE_PICK_OUTER_RIGHT, SIDE_PICK_WINDOW_ADDS,
-    SOUND_EFFECT, SOUND_STEP, SPKR_TOGGLE, STACK_PAGE, TEST_FLIER_SHOT_C_IDX,
+    SOUND_EFFECT, SOUND_STEP, SPKR_TOGGLE, STACK_PAGE, TEST_BOMB_SHOT_ENTRY, TEST_FLIER_SHOT_C_IDX,
     TEST_FLIER_SHOT_C_OFF, TEST_FLIER_SHOT_C_PIXEL, TEST_FLIER_SHOT_C_X_HI, TEST_FLIER_SHOT_C_Y,
-    TEST_FLIER_SHOT_SCORE_RETURN, TEST_FLIER_SHOT_SHRAPNEL_RETURN, TRY_DROP_BOMB_ENTRY,
-    TXTPAGE1_READ, TXTSET_READ, UPDATES_BUTTON_RETURN, UPDATES_FLIERS_RETURN,
-    UPDATES_SHRAPNEL_RETURN, UPDATES_SOUND_RETURN, UPDATE_BOMBS_DRAW_RETURN, UPDATE_BOMBS_ENTRY,
-    UPDATE_BOMBS_ERASE_RETURN, UPDATE_BOMBS_LOOP, UPDATE_BOMBS_NO_OVFL,
-    UPDATE_BOMBS_SHRAPNEL_RETURN, WALK_IN_PROGRESS, WARM_INIT_ENTRY, WARM_TITLE_RETURN,
+    TEST_FLIER_SHOT_ENTRY, TEST_FLIER_SHOT_SCORE_RETURN, TEST_FLIER_SHOT_SHRAPNEL_RETURN,
+    TEST_PARA_SHOT_ENTRY, TRY_DROP_BOMB_ENTRY, TXTPAGE1_READ, TXTSET_READ, UPDATES_BUTTON_RETURN,
+    UPDATES_FLIERS_RETURN, UPDATES_SHRAPNEL_RETURN, UPDATES_SOUND_RETURN, UPDATE_BOMBS_DRAW_RETURN,
+    UPDATE_BOMBS_ENTRY, UPDATE_BOMBS_ERASE_RETURN, UPDATE_BOMBS_LOOP, UPDATE_BOMBS_NO_OVFL,
+    UPDATE_BOMBS_SHRAPNEL_RETURN, UPDATE_SHELLS_TEST_BOMB_RETURN, UPDATE_SHELLS_TEST_FLIER_RETURN,
+    UPDATE_SHELLS_TEST_PARA_RETURN, WALK_IN_PROGRESS, WARM_INIT_ENTRY, WARM_TITLE_RETURN,
     WAVE_COUNTER, XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
 };
 use apple2_machine::bus::Bus;
@@ -122,9 +123,9 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         LATE_ENTRY => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
-        0x5fcf => test_bomb_shot(c, bus),
-        0x6018 => test_para_shot(c, bus),
-        0x688a => test_flier_shot(c, bus),
+        TEST_BOMB_SHOT_ENTRY => test_bomb_shot(c, bus),
+        TEST_PARA_SHOT_ENTRY => test_para_shot(c, bus),
+        TEST_FLIER_SHOT_ENTRY => test_flier_shot(c, bus),
         _ => return false,
     }
     true
@@ -6853,7 +6854,7 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     stx_zp(c, bus, 0x85);
                     sty_zp(c, bus, 0x86);
                     ldx_zp(c, bus, 0x78);
-                    if !jsr_to(c, bus, 0x18, 0x60, 0x5F7D) {
+                    if !jsr_to_abs(c, bus, TEST_PARA_SHOT_ENTRY, UPDATE_SHELLS_TEST_PARA_RETURN) {
                         return;
                     }
                     #[cfg(test)]
@@ -6867,7 +6868,7 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
                         disable = true;
                         break;
                     }
-                    if !jsr_to(c, bus, 0xCF, 0x5F, 0x5F82) {
+                    if !jsr_to_abs(c, bus, TEST_BOMB_SHOT_ENTRY, UPDATE_SHELLS_TEST_BOMB_RETURN) {
                         return;
                     }
                     #[cfg(test)]
@@ -6883,7 +6884,12 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     ldx_abs_y(c, bus, XC_TO_BYTE_TABLE);
                     lda_abs_y(c, bus, XC_TO_PIXEL_TABLE);
                     ldy_zp(c, bus, 0x7F);
-                    if !jsr_to(c, bus, 0x8A, 0x68, 0x5F91) {
+                    if !jsr_to_abs(
+                        c,
+                        bus,
+                        TEST_FLIER_SHOT_ENTRY,
+                        UPDATE_SHELLS_TEST_FLIER_RETURN,
+                    ) {
                         return;
                     }
                     #[cfg(test)]
