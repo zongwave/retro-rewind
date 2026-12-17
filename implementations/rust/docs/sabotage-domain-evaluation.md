@@ -3068,3 +3068,29 @@ call A–转子–call B 在写轴上同序、页面每笔改动都有署名画�
   （语料分数 <256 使高字节恒零，浅，如实记）。
 - **没证什么**：零新增世界规则、页面残差一分未动；`$5BE3` 的存在不解释；增量对符号约定不重证。
 - **完成度口径**：**仍按 ≈70% 记**。
+
+**——P220a 落地（本批自指不写 SHA，用 `git log --oneline --grep='P220a'` 找）：伞兵记录行对 `$4370`/`$4371` 的融合层命名**
+- **这块地址是什么**：stride-5 伞兵记录的最后两格。`$4370` 是**当前行** `y`——运动那一遍先把它的值镜像进
+  `$4371`，随后自己下降；`$4371` 是**页面上此刻还画着的那一行** `old_y`，所以擦的一遍、以及弹壳-vs-伞兵那道
+  窗口 `$6018` 读的是它而不是 `$4370`（【P93a】那条更正，域 `rules.rs` 早就写着，只是融合层一直自己拼第二套地址）。
+- **账动了多少**：`semantic_routines` 裸点 **368→355**（13 处＝`$4370` 7／`$4371` 6）；`named` 实测 **216 一位没涨**——
+  两枚新常量都是 `PARA_BASE + 格序` 派生式，没引入一条新的十六进制字面量。
+- **记录由此闭合**：`status..old_y` 恰好等于 `domain_export::PARA_STRIDE`＝5 字节，无多余格。这条闭合是证人的
+  一条口径（`PARA_BASE + PARA_STRIDE == PARA_OLD_Y + 1`），不是注释里的说法。
+- **证人** `the_para_y_pair_ages_the_previous_row_into_old_y` 两条口径：**律**（两枚常量逐枚等于 listing 字面量、
+  落在域 `Para` 的字段序 `status, old_status, x, y, old_y` 上、闭合等式成立）；**机器内容**（真跑一遍运动入口
+  `$4ABE`：`old_y` 拿到的是**运动前**那一行、`y` 经具名格落到域预期的那一行、整条记录读回等于域跑
+  `update_paras` 的结果，世界其余字节 `assert_untouched` 未动）。
+- **牙**：T1 行对并成一格（`PARA_Y = PARA_BASE + 4`）⇒ **109 红／130.10 s**，新证人红在 `live row vs listing`；
+  T2 `old_y` 越进下一条记录的 `status`（`+5`）⇒ **130 红／38.05 s**，`para_update_matches_the_routine` 把隔壁记录
+  的 status 原样读成 `old_y: 60`——越界的形状被证人当场摆出来；T3 只把 `$6018` 那道窗口的一处改读 `PARA_Y`
+  ⇒ **57 红／55.64 s**，其中 `routine_equiv_tests::semantic_routines_match_generated_stream`（融合层↔指令流等值闸）
+  ＋ paddle_band 一族帧内时刻证人 22 条。★T3 浅在**律口径抓不到**（两枚常量本身没动），深在它证明"这一处该读
+  哪一格"是被 listing 钉住的，不是随手写的。三枚都跑完即回滚，`cmp` 逐字节证相同。
+- **自纠**：预算草稿写作 **349** 是 `368−13` 的算术写错；闸门两向都拦（`over budget`／`below budget: lower the
+  number`），以实测 **355** 为准，注释与 `BUDGET` 现已同数。
+- **没证什么**：零新增世界规则、页面残差一分未动；`$4371` 为何必须与 `$4370` 分家仍只有【P93a】那一条证据，
+  本批只命名不重证；`$436D..$436F`（状态两格与列）早有名字，本批不动。
+- **完成度口径**：**仍按 ≈70% 记**。闸门：`sabotage-domain --lib` 478 同数／`sabotage-semantic --lib` 585→**586**
+  passed／39 ignored（200.29 s）／`cargo check --all-targets` 两条目标干净／`fmt` 净／clippy 两 crate 内仍只剩
+  既有那一条／native 3／wasm 4。

@@ -338,3 +338,57 @@ fn mixed_formation_over_twenty_frames() {
     assert_eq!((slots[1].status, slots[1].y), (0xff, 120));
     assert_eq!((slots[2].status, slots[2].y), (0x7f, 124));
 }
+
+/// 【P220a】witness for the para row pair `$4370`/`$4371`. Two lenses:
+/// 1. **Law** — the constants equal the listing literals, sit at `Para`'s field
+///    order (`status, old_status, x, y, old_y`), and **close the record**:
+///    `PARA_BASE + PARA_STRIDE == PARA_OLD_Y + 1`, i.e. five bytes, no spare.
+/// 2. **Machine content** — run the motion entry once on one chuted para and
+///    read the two named bytes back: `old_y` holds the **pre-motion** row (the
+///    y→old_y mirror), `y` holds the row the domain expects, and the full
+///    record still equals the domain's — the pair is not special-cased.
+#[test]
+fn the_para_y_pair_ages_the_previous_row_into_old_y() {
+    // Lens 1.
+    assert_eq!(crate::ram_map::PARA_Y, 0x4370, "live row vs listing");
+    assert_eq!(crate::ram_map::PARA_OLD_Y, 0x4371, "shown row vs listing");
+    assert_eq!(
+        crate::ram_map::PARA_Y,
+        crate::ram_map::PARA_BASE + 3,
+        "Para field order: status, old_status, x, y, old_y"
+    );
+    assert_eq!(
+        crate::ram_map::PARA_BASE + crate::domain_export::PARA_STRIDE as u16,
+        crate::ram_map::PARA_OLD_Y + 1,
+        "a para record is exactly status..old_y — no spare byte before the next slot"
+    );
+    // Lens 2.
+    let mut slots = [Para::default(); PARA_SLOTS];
+    slots[2] = Para {
+        status: 1,
+        old_status: 1,
+        x: 0x0a,
+        y: 0x50,
+        old_y: 0x3c,
+    };
+    let mut expected = slots;
+    let mut world = MotionWorld::new();
+    update_paras(&mut expected, &mut world.para_world());
+    let mut m = SemanticMachine::new();
+    seed_paras(&mut m, &slots);
+    world.seed_machine(&mut m);
+    run_routine(&mut m, 0x4abe);
+    let off = (2 * crate::domain_export::PARA_STRIDE) as u16;
+    assert_eq!(
+        m.peek(crate::ram_map::PARA_OLD_Y + off),
+        slots[2].y,
+        "old_y ages the pre-motion row, not the stale one"
+    );
+    assert_eq!(
+        m.peek(crate::ram_map::PARA_Y + off),
+        expected[2].y,
+        "y moves through the named cell"
+    );
+    assert_eq!(read_paras(&m), expected, "whole record matches the domain");
+    world.assert_untouched(&m, "y pair witness");
+}

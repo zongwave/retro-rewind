@@ -101,6 +101,17 @@ pub(crate) const PARA_BASE: u16 = 0x436d;
 pub(crate) const PARA_OLD_STATUS: u16 = PARA_BASE + 1;
 /// `$436F`: a para record's column.
 pub(crate) const PARA_X: u16 = PARA_BASE + 2;
+/// `$4370`: a para record's **row** — the byte the motion path mirrors into
+/// [`PARA_OLD_Y`] before descending, and the row the shell/shrapnel hit tests
+/// read as the sprite's live position. Domain: [`sabotage_domain::Para`]'s `y`.
+pub(crate) const PARA_Y: u16 = PARA_BASE + 3;
+/// `$4371`: a para record's **previous row** — the sprite the page currently
+/// shows, so the erase half and the shell-versus-para window (`$6018`) read
+/// *this* byte, not [`PARA_Y`] (【P93a】's correction, `rules.rs`). Domain:
+/// [`sabotage_domain::Para`]'s `old_y`. Together with [`PARA_Y`] this closes
+/// the record: `status..old_y` is exactly [`crate::domain_export::PARA_STRIDE`]
+/// bytes with no spare.
+pub(crate) const PARA_OLD_Y: u16 = PARA_BASE + 4;
 
 /// `$43E5`: the ground band's first byte — the dug columns the saboteur walks on.
 pub(crate) const GROUND_BASE: u16 = 0x43e5;

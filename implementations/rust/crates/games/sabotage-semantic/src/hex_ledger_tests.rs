@@ -282,6 +282,10 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// `SCORE_SHIFT_LO + 1/2/4/5`, which removed **16** sites and set 368). `$5BE6` stays
 /// literal with the family: it is `reduce_score`'s entry, the dispatch key — an
 /// address of code, like `$52EE`/`$58F8`, not data whose role a name could state.
+/// ★【P220a】 named the para record's row pair `$4370`/`$4371` — the live `y` the
+/// motion ages into `old_y`, and the `old_y` the page (and the shell-versus-para
+/// window) still shows — closing the record at exactly `PARA_STRIDE` bytes, which
+/// removed **13** sites and set 355).
 /// Lowering a number is the intended edit; raising one needs a sentence about why an
 /// address could not be named in [`crate::ram_map`].
 const BUDGET: [(&str, usize); 6] = [
@@ -290,7 +294,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 368),
+    ("semantic_routines", 355),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to

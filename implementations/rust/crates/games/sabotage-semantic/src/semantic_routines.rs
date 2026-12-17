@@ -20,11 +20,11 @@ use crate::ram_map::{
     FLIER_OLD_Y, FLIER_ROWS_TABLE, FLIER_STATUS, FLIER_X_COLUMN, FLIER_X_PIXEL, FLIER_X_VELOCITY,
     FLIER_Y, FLIER_Y_VELOCITY, GROUND_BASE, GUN_BASE_ONCE_FLAG, GUN_DESTROY_TIMER, HELI_COUNT,
     HIGH_BYTE_MASK, HIRES_ROW_HIGH_TABLE, HIRES_ROW_LOW_TABLE, LOW_BYTE_MASK, PADDLE_NUM,
-    PADDLE_SEL_FLAG, PARA_BASE, PARA_EXTRA_DROP, PARA_HORIZ_MVMT, PARA_OLD_STATUS, PARA_X,
-    PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y, RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE, SABO_ANIM_MODE,
-    SCORE_DELTA_HI, SCORE_DELTA_LO, SCORE_HI, SCORE_LO, SCORE_SHIFT_HI, SCORE_SHIFT_LO,
-    SCORE_SIGNIFICANT, SHELL_ACTIVE, SHELL_DX_HI, SHELL_DX_LO, SHELL_DY_HI, SHELL_DY_LO,
-    SHELL_PRE_BYTE, SHELL_X_HI, SHELL_X_LO, SHELL_Y_HI, SHELL_Y_LO, SHRAPNEL_COLOR,
+    PADDLE_SEL_FLAG, PARA_BASE, PARA_EXTRA_DROP, PARA_HORIZ_MVMT, PARA_OLD_STATUS, PARA_OLD_Y,
+    PARA_X, PARA_Y, PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y, RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE,
+    SABO_ANIM_MODE, SCORE_DELTA_HI, SCORE_DELTA_LO, SCORE_HI, SCORE_LO, SCORE_SHIFT_HI,
+    SCORE_SHIFT_LO, SCORE_SIGNIFICANT, SHELL_ACTIVE, SHELL_DX_HI, SHELL_DX_LO, SHELL_DY_HI,
+    SHELL_DY_LO, SHELL_PRE_BYTE, SHELL_X_HI, SHELL_X_LO, SHELL_Y_HI, SHELL_Y_LO, SHRAPNEL_COLOR,
     SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS, SHRAPNEL_OLD_X_COLUMN, SHRAPNEL_OLD_X_PIXEL_X8,
     SHRAPNEL_OLD_Y, SHRAPNEL_SPAWN_COLOR, SHRAPNEL_SPAWN_COLOR_REROLLS, SHRAPNEL_SPAWN_COLOR_SET,
     SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET, SHRAPNEL_SPAWN_COL_HI, SHRAPNEL_SPAWN_COL_LO,
@@ -2895,12 +2895,12 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
         sta_zp(c, bus, 0x7A);
         lda_abs_x(c, bus, PARA_X);
         sta_zp(c, bus, 0x7B);
-        lda_abs_x(c, bus, 0x4370);
+        lda_abs_x(c, bus, PARA_Y);
         sta_zp(c, bus, 0x7D);
-        lda_abs_x(c, bus, 0x4371);
+        lda_abs_x(c, bus, PARA_OLD_Y);
         sta_zp(c, bus, 0x7C);
-        lda_abs_x(c, bus, 0x4370);
-        sta_abs_x(c, bus, 0x4371);
+        lda_abs_x(c, bus, PARA_Y);
+        sta_abs_x(c, bus, PARA_OLD_Y);
         lda_abs_x(c, bus, PARA_BASE);
         sta_zp(c, bus, 0x79);
         sta_abs_x(c, bus, PARA_OLD_STATUS);
@@ -2928,12 +2928,12 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
                 adc_imm(c, bus, 0x03);
             }
 
-            sta_abs_x(c, bus, 0x4370);
+            sta_abs_x(c, bus, PARA_Y);
             ldy_zp(c, bus, 0x7B);
             lda_abs_y(c, bus, GROUND_BASE);
             tay(c, bus, 0xB9);
             lda_abs_y(c, bus, 0x4D4A);
-            cmp_abs_x(c, bus, 0x4370);
+            cmp_abs_x(c, bus, PARA_Y);
             let erase = c.c;
             let _ = branch_rel(c, bus, 0xB0, 0x68, erase, 0x85);
             if !erase {
@@ -4194,11 +4194,11 @@ fn check_fall_hit<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     lda_zp(c, bus, 0x7D);
                     clc(c, bus, 0x69);
                     adc_imm(c, bus, 0x09);
-                    cmp_abs_x(c, bus, 0x4370);
+                    cmp_abs_x(c, bus, PARA_Y);
                     let carry = c.c;
                     let _ = branch_rel(c, bus, 0x90, 0x1B, !carry, 0xBD);
                     if carry {
-                        lda_abs_x(c, bus, 0x4370);
+                        lda_abs_x(c, bus, PARA_Y);
                         clc(c, bus, 0x69);
                         adc_imm(c, bus, 0x04);
                         cmp_zp(c, bus, 0x7D);
@@ -4248,7 +4248,7 @@ fn explode_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
     pha(c, bus, 0xA9);
     lda_imm(c, bus, 0x00);
     pha(c, bus, 0xBD);
-    lda_abs_x(c, bus, 0x4370);
+    lda_abs_x(c, bus, PARA_Y);
     pha(c, bus, 0xA9);
     lda_imm(c, bus, 0x00);
     pha(c, bus, 0x48);
@@ -4863,7 +4863,7 @@ fn test_shrp_hit_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
         sta_zp(c, bus, 0x87);
         lda_zp(c, bus, 0x84);
         sec(c, bus, 0xFD);
-        sbc_abs_x(c, bus, 0x4371);
+        sbc_abs_x(c, bus, PARA_OLD_Y);
         cpy_imm(c, bus, 0x00);
         let has_chute = !c.n;
         if branch_rel(c, bus, 0x10, 0x06, has_chute, 0xC9) {
@@ -4983,7 +4983,7 @@ fn test_shrp_hit_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
         pha(c, bus, 0xA9);
         lda_imm(c, bus, 0x00);
         pha(c, bus, 0xBD);
-        lda_abs_x(c, bus, 0x4371);
+        lda_abs_x(c, bus, PARA_OLD_Y);
         pha(c, bus, 0xA9);
         lda_imm(c, bus, 0x00);
         pha(c, bus, 0xA9);
@@ -6982,7 +6982,7 @@ fn test_para_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
             }
             lda_zp(c, bus, 0x7F);
             sec(c, bus, 0xFD);
-            sbc_abs_x(c, bus, 0x4371);
+            sbc_abs_x(c, bus, PARA_OLD_Y);
             let skip = c.n;
             if branch_rel(c, bus, 0x30, 0x1A, skip, 0xC9) {
                 break 'scan;
@@ -7038,7 +7038,7 @@ fn test_para_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
             pha(c, bus, 0xA9);
             lda_imm(c, bus, 0x00);
             pha(c, bus, 0xBD);
-            lda_abs_x(c, bus, 0x4371);
+            lda_abs_x(c, bus, PARA_OLD_Y);
             pha(c, bus, 0xA9);
             lda_imm(c, bus, 0x00);
             pha(c, bus, 0xA9);
