@@ -51,9 +51,9 @@ use crate::domain_survival_bot_tests::{decide, BotHistory, BotView, Latch};
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    add_score, read_paddle_count_in_window, x_pixel_mask, x_pixel_to_column, Bcd16, BombScanWindow,
-    DomainSnapshot, Fixed8x8, Game, GunInput, Screen, Shell, Sighting, BOMB_CONTACT_FLOOR,
-    GUN_ANGLE_MIN, SHELL_DELTA_TABLE,
+    add_score, hires_line, is_hires_address, read_paddle_count_in_window, x_pixel_mask,
+    x_pixel_to_column, Bcd16, BombScanWindow, DomainSnapshot, Fixed8x8, Game, GunInput, PageWriter,
+    Screen, Shell, Sighting, BOMB_CONTACT_FLOOR, GUN_ANGLE_MIN, SHELL_DELTA_TABLE,
 };
 
 /// The nine bytes of shell slot 0 at `$42F5`: active, then `x`/`y`/`dx`/`dy` as lo/hi pairs.
@@ -1226,4 +1226,264 @@ fn p251a_the_scan_entry_is_a_branch_on_the_merge_in_the_listing() {
     // and the call target really is the scan, whose first job is to publish $7C
     assert!(l.at(0x6AC9, asked).is("LDA", "$6BCE,X"));
     assert!(l.at(0x6AD2, asked).is("STA", "$7C"));
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 【P252a】谁在一颗下落炸弹底下的字节上留过墨
+// ──────────────────────────────────────────────────────────────────────────────
+
+/// [`PageWriter`] 的格数——两本账数组的长度，也是【P240a】那本写入者名册的格数。
+const PAGE_WRITER_SLOTS: usize = PageWriter::ALL.len();
+
+/// 把一枚 [`PageWriter`] 折成数组下标；名册里没有的写者直接响，不静默落格。
+fn p252_slot(writer: PageWriter) -> usize {
+    PageWriter::ALL
+        .iter()
+        .position(|&named| named == writer)
+        .expect("every drawer is in PageWriter::ALL")
+}
+
+/// 【P252a】把【P251a】那条读数往下游追一句：608 个 merge 字节里只有 1 个是亮的 ——
+/// 那 608 个字节（以及击杀真正要读的、每个 merge 字节**正下方**那一行的同列字节）
+/// 在页面自己的写入者账 [`Screen::last_writer_at`] 上分别是谁的墨。
+///
+/// 三本账各自只回答一个问题：
+///
+/// * [`Self::inked_by`] —— armed 绘制遍**准备落笔**的那些字节，帧首页面上「上一个写这个字节的腿」是谁；
+/// * [`Self::inked_below`] —— `$6AEA cpy $77` 真正比的那一行（`row_after` ＝ 刚 merge 的那行 +1）
+///   的同列字节：击杀要成立，墨必须落在**这里**，落在炸弹自己的轮廓里没用；
+/// * [`Self::lit_events`] —— 【P251a】入口闸真正放行过的那些字节（`lit_before != 0`），整条不聚合，
+///   逐条留 (帧号, 帧首账上的主人)。
+///
+/// 口径边界（写在字段名之外，因为它是三本账共同的边界）：账读在**帧首**，不是 merge 那一刻；
+/// 同一帧内 erase 遍先跑、slot 0 的遍先跑，那些帧内改写在帧首都看不见。所以
+/// [`Self::self_inked`] 是「这帧之前的主人是炸弹自己两遍之一」，不等于「这一笔墨是炸弹自己刚上的」。
+/// 账也从 `Screen::from_page` 起步，开局前就已在页上的墨一律是 [`PageWriter::Untagged`]。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct P252Ink {
+    frames: u32,
+    /// armed 绘制遍准备画的非零 sprite 字节数（【P251a】的 `merge_bytes` 同一口径）
+    merge_bytes: u32,
+    /// 这些字节的帧首写入者分布，按 [`PageWriter::ALL`] 顺序
+    inked_by: [u32; PAGE_WRITER_SLOTS],
+    /// 帧首主人是 `BombErase`/`BombDraw` 的 merge 字节数
+    self_inked: u32,
+    /// 帧首主人是**别的腿**的 merge 字节数 —— 击杀唯一可能的墨源
+    foreign_inked: u32,
+    /// 这些 merge 字节里**帧首**就是亮的（`byte_at(addr) != 0`）
+    merge_lit: u32,
+    /// 【P251a】入口闸放行的字节数（`lit_before != 0`）—— 即 merge **那一刻**还亮着的
+    lit_bytes: u32,
+    /// 那些亮字节，逐条：(帧号, 帧首账上的主人)
+    lit_events: Vec<(u32, PageWriter)>,
+    /// 数过的主人落在页外的 merge 字节数（应为 0；不为 0 就说明这套几何自己越了页）
+    off_page: u32,
+    /// `row_after` 那一行、同一列的字节数（扫描真正读的地址）
+    below_bytes: u32,
+    /// 其中在帧首就是亮的
+    below_lit: u32,
+    /// 那些「下方字节」的帧首写入者分布
+    inked_below: [u32; PAGE_WRITER_SLOTS],
+    /// 下方字节里主人是别的腿的（＝真正的击杀墨源）
+    below_foreign: u32,
+}
+
+/// 骑【P213a】那只手，只记账不打桩：每个活炸弹帧、每条 armed 绘制遍的每个非零 sprite 字节，
+/// 都去页面自己的写入者账上问一次「这字节上一个被谁写过」，以及「它正下方那一行的同列字节被谁写过」。
+/// 与【P251a】同一只种子、同一条命、同一套 merge 几何（[`p251_merge_time_bytes`] 保留壳 0 的墨）。
+fn p252_ink_seeded(rng_seed: u32) -> P252Ink {
+    let mut m = boot_quiet_game(rng_seed);
+    let snapshot = domain_export::snapshot(&m.bus);
+    let page = Screen::from_page(&page_of(&m)).expect("the board's page is a page");
+    let mut game = Game::new(snapshot, page);
+    let mut latch = Latch::new(0x59);
+    let mut history = BotHistory::default();
+    let mut ink = P252Ink::default();
+    loop {
+        let view = BotView::from_snapshot(game.snapshot());
+        let key = decide(&view, &mut history, latch.frame);
+        if let Some(key) = key {
+            m.key_down(key);
+            latch.issue(key);
+            game.press_key(key);
+        }
+        let buttons = [m.bus.button[0], m.bus.button[1]];
+        let before = game.snapshot().clone();
+        let frame = ink.frames;
+
+        let live: Vec<usize> = (0..before.bombs.len())
+            .filter(|&s| before.bombs[s].status != 0 && before.bombs[s].y < BOMB_CONTACT_FLOOR)
+            .collect();
+        for slot in &live {
+            let bomb = before.bombs[*slot];
+            for entry in p251_merge_time_bytes(&m, &before, *slot) {
+                // 地址算法抄【P199e】的 Screen::bomb_pass_byte：hires_line(row + row_off) + (col + side)
+                let column = bomb.x_hi.wrapping_add(entry.side);
+                let row = bomb.y.wrapping_add(entry.row_off);
+                ink.merge_bytes += 1;
+                let addr = hires_line(row).wrapping_add(u16::from(column));
+                if !is_hires_address(addr) {
+                    ink.off_page += 1;
+                    continue;
+                }
+                let owner = game.page().last_writer_at(addr);
+                ink.inked_by[p252_slot(owner)] += 1;
+                if matches!(owner, PageWriter::BombErase | PageWriter::BombDraw) {
+                    ink.self_inked += 1;
+                } else {
+                    ink.foreign_inked += 1;
+                }
+                if game.page().byte_at(addr) != 0 {
+                    ink.merge_lit += 1;
+                }
+                if entry.lit_before != 0 {
+                    ink.lit_bytes += 1;
+                    ink.lit_events.push((frame, owner));
+                }
+                // $6AEA cpy $77 读的是刚 merge 那行的**下一行**：击杀的墨必须在那一行
+                let below = hires_line(row.wrapping_add(1)).wrapping_add(u16::from(column));
+                if !is_hires_address(below) {
+                    continue;
+                }
+                ink.below_bytes += 1;
+                if game.page().byte_at(below) != 0 {
+                    ink.below_lit += 1;
+                }
+                let below_owner = game.page().last_writer_at(below);
+                ink.inked_below[p252_slot(below_owner)] += 1;
+                if !matches!(below_owner, PageWriter::BombErase | PageWriter::BombDraw) {
+                    ink.below_foreign += 1;
+                }
+            }
+        }
+
+        let _ = game.tick(0, buttons);
+        latch.advance();
+        let pc = m.run_frame(400_000);
+        m.key_up();
+        if pc != MAIN {
+            assert_eq!(pc, KEYLOOP, "frame {frame}: left MAIN to {pc:#06X}");
+            break;
+        }
+        assert_eq!(
+            game.page().page().as_slice(),
+            page_of(&m).as_slice(),
+            "frame {frame}: the page drifted — the ledger below would no longer be the board's"
+        );
+        ink.frames += 1;
+    }
+    ink
+}
+
+/// 把一本写入者账打印成「腿名 → 次数」，只列非零格，供 P252A_TRACE 与 ignored 探针用。
+fn p252_census_lines(census: &[u32; PAGE_WRITER_SLOTS]) -> Vec<String> {
+    PageWriter::ALL
+        .iter()
+        .zip(census.iter())
+        .filter(|(_, &count)| count != 0)
+        .map(|(writer, count)| format!("{writer:?}={count}"))
+        .collect()
+}
+
+/// 【P252a】击杀扫描一辈子只进 1 次（【P251a】），那这一批问的是**谁有资格是那 1 次**：
+/// 一条下落炸弹的 608 个 merge 字节，在页面自己的写入者账上全是谁的墨。
+///
+/// 这条证人钉住的读数是【P253a】的选题依据，不是结论：
+/// * merge 字节这一族：`self_inked`／`foreign_inked` —— 如果**别的腿一次都没**在炸弹轮廓上留过墨，
+///   那「等别人来点炸弹底下」这条激励就不是难，而是这条命里根本没有这个来源；
+/// * `row_after` 那一行（扫描真正读的地址）这一族：`below_foreign` —— 击杀需要的墨必须落在这里，
+///   如果这里有别人的墨而 `lit_before` 依旧全暗，缺的就是**时序**（墨在帧内被擦掉），不是墨源；
+/// * `lit_events` 逐条留名：那唯一一次亮的字节，帧首账上是谁持有它。
+///
+/// ★`merge_lit` 与 `lit_bytes` 的**差**是本批最要紧的一格：**帧首 176 个亮的 merge 字节，到
+/// `$6AA5 sta ($7D),Y` 落笔那一刻只剩 1 个**。墨不是没有 —— 175 处墨被排在这条腿前面的擦除遍
+/// 吃掉了（`$69D6` 之前跑的东西很多：炸弹自己上一帧那个位置的 erase 遍就盖住四行里的三行，
+/// 破片与飞艇各自的擦除遍、弹壳的 entry-erase 也都在前面）。于是【P251a】那句「炸弹底下没墨」
+/// 被本批改写成一句更硬的话：**炸弹底下有墨（608 格里 436 格是别的腿的墨，帧首 176 格是亮的），
+/// 但帧内顺序把它擦在扫描之前**。这就是【P253a】要问的那一问：那 175 处各自是谁擦的。
+///
+/// **没证什么**：一枚种子一条 bot 律；账读在帧首而非 merge 那一刻（帧内 erase 先跑这件事看不见）；
+/// 开局前就在页上的墨一律记作 `Untagged`；本批零生产码改动 ⇒ 六道硬门槛一点没动。
+#[test]
+fn p252a_whose_ink_sits_under_a_falling_bomb() {
+    let ink = p252_ink_seeded(0x8ACE);
+    if std::env::var("P252A_TRACE").is_ok() {
+        println!("merge  {}", p252_census_lines(&ink.inked_by).join(" "));
+        println!("below  {}", p252_census_lines(&ink.inked_below).join(" "));
+        println!("{ink:?}");
+    }
+    assert_eq!(ink.frames, 5_128, "the firing life changed shape");
+    assert_eq!(ink.off_page, 0, "the merge geometry walked off the page");
+    // 墨源这一族：别的腿在炸弹轮廓下留过墨，而且留得不算少
+    assert_eq!(ink.merge_bytes, 608, "【P251a】's merge population changed");
+    assert_eq!(
+        (ink.self_inked, ink.foreign_inked),
+        (172, 436),
+        "the bomb's own two passes no longer hold a quarter of the bytes it is about to paint"
+    );
+    assert_eq!(
+        p252_census_lines(&ink.inked_by),
+        [
+            "Untagged=11",
+            "BombDraw=172",
+            "Shrapnel=293",
+            "Para=6",
+            "Flier=73",
+            "ShellPixel=53",
+        ],
+        "whoever inked the bytes under a falling bomb, in ledger order"
+    );
+    // 扫描真正读的那一行：531/608 是别的腿的墨，78 格帧首是亮的
+    assert_eq!(
+        p252_census_lines(&ink.inked_below),
+        [
+            "Untagged=10",
+            "BombDraw=77",
+            "Shrapnel=340",
+            "Para=5",
+            "Flier=106",
+            "ShellPixel=70",
+        ],
+        "whoever inked the row the scan actually reads"
+    );
+    assert_eq!(
+        (ink.below_bytes, ink.below_lit, ink.below_foreign),
+        (608, 78, 531),
+        "the row below the sprite lost either its population or its ink"
+    );
+    // ★整局唯一一次进扫描：那一个亮字节，帧首账上是弹壳的像素
+    assert_eq!(
+        ink.lit_events,
+        vec![(4_974, PageWriter::ShellPixel)],
+        "the single entry gate pass is no longer the shell pixel's"
+    );
+    // ★帧首亮 vs merge 时亮：**176 → 1**。差的那 175 处不是没墨，是被排在这条腿前面的
+    // 擦除遍吃掉了——这才是【P251a】那句「炸弹底下没墨」的真正形状。
+    assert_eq!(
+        (ink.merge_lit, ink.lit_bytes),
+        (176, 1),
+        "the frame no longer eats the ink it starts with"
+    );
+}
+
+/// 【P252a】同本账换几枚种子看形状（每枚 ~5 s，故 ignored）。
+#[test]
+#[ignore]
+fn p252a_probe_ink_across_seeds() {
+    for seed in [0x8ACE_u32, 0x59, 0x1F2E, 0xBEEF] {
+        let ink = p252_ink_seeded(seed);
+        println!(
+            "{seed:#06X} frames={} merge={} self={} foreign={} lit={:?} below={}/{} foreign_below={}",
+            ink.frames,
+            ink.merge_bytes,
+            ink.self_inked,
+            ink.foreign_inked,
+            ink.lit_events,
+            ink.below_lit,
+            ink.below_bytes,
+            ink.below_foreign,
+        );
+        println!("  merge {}", p252_census_lines(&ink.inked_by).join(" "));
+        println!("  below {}", p252_census_lines(&ink.inked_below).join(" "));
+    }
 }
