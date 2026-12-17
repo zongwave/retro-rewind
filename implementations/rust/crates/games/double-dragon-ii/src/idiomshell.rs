@@ -896,6 +896,20 @@ pub enum Finding {
         /// Sites the register states.
         expected: usize,
     },
+    /// An instrument's bytes feed their tape's external writes in a shape other than
+    /// the one the register states. `Dropped` is the loaded one: reading the
+    /// `[[addr,value],…]` pairs as `w.addr`/`w.value` yields `undefined`, so the poke
+    /// never reaches the machine and the run that produced this instrument's channel
+    /// is not the band this crate cites. A finding here invalidates *every* number in
+    /// that channel for a poked band, not just one count.
+    PokeFeedShape {
+        /// Instrument file in question.
+        file: &'static str,
+        /// Shape of each feed site actually found, in file order.
+        found: Vec<PokeShape>,
+        /// Shapes the register states, in the same order.
+        expected: Vec<PokeShape>,
+    },
     /// A pinned p122 row put a passage count into a column that has been empty in
     /// every band measured so far. That is the shell bypass being *seen*, which
     /// turns "externally dispatched, magnitude unknown" into a number.
@@ -1047,6 +1061,24 @@ impl fmt::Display for Finding {
                 f,
                 "{file} re-enters boot() at {found} reset feed site(s), register states {expected}:                  a window that crosses a re-boot stacks the instrument's own wrappers"
             ),
+            Finding::PokeFeedShape {
+                file,
+                found,
+                expected,
+            } => {
+                let shown = |v: &Vec<PokeShape>| {
+                    v.iter()
+                        .map(|s| s.to_string())
+                        .collect::<Vec<_>>()
+                        .join("+")
+                };
+                write!(
+                    f,
+                    "{file} feeds its tape's pokes as [{}], register states [{}]: a `dropped` site                      leaves the machine with none of the band's external writes, so that run is a                  different trajectory than the band cited",
+                    shown(found),
+                    shown(expected)
+                )
+            }
             Finding::BypassRead {
                 tag,
                 column,
@@ -1184,8 +1216,7 @@ pub fn audit(
     registry: &str,
     shell: &str,
     machine: &str,
-    trace_tool: &str,
-    hislot_tool: &str,
+    handed: &[Handed<'_>],
 ) -> Vec<Finding> {
     let mut out = Vec::new();
     let found = shell_bypass_count(shell);
@@ -1220,19 +1251,30 @@ pub fn audit(
             });
         }
     }
-    for hook in TRACE_HOOKS {
-        if !trace_tool.contains(hook.lit) {
-            out.push(Finding::TraceHookLiteralGone {
-                cell: hook.cell,
-                lit: hook.lit,
-            });
-        }
-        if let Some(row) = CITED_STATIONS.iter().find(|r| r.ph == hook.cell) {
-            if row.layer != Layer::CompiledHook {
-                out.push(Finding::HookLayerMislabelled { cell: hook.cell });
+    // The hook literals are strings inside one instrument's bytes, so that instrument
+    // is looked up by name rather than taken by position: three tools of the same
+    // language, no compiler to catch a swapped argument.
+    match handed.iter().find(|h| h.file == TRACE_TOOL_FILE) {
+        None => out.push(Finding::ArtifactUnreadable {
+            file: TRACE_TOOL_FILE,
+            why: "the trace hook literals are strings in this instrument's bytes".to_string(),
+        }),
+        Some(h) => {
+            for hook in TRACE_HOOKS {
+                if !h.text.contains(hook.lit) {
+                    out.push(Finding::TraceHookLiteralGone {
+                        cell: hook.cell,
+                        lit: hook.lit,
+                    });
+                }
+                if let Some(row) = CITED_STATIONS.iter().find(|r| r.ph == hook.cell) {
+                    if row.layer != Layer::CompiledHook {
+                        out.push(Finding::HookLayerMislabelled { cell: hook.cell });
+                    }
+                } else {
+                    out.push(Finding::TraceHookUncited { cell: hook.cell });
+                }
             }
-        } else {
-            out.push(Finding::TraceHookUncited { cell: hook.cell });
         }
     }
     for module in IDIOM_MODULES {
@@ -1256,33 +1298,59 @@ pub fn audit(
         out.push(Finding::ShareNoteGone);
     }
     for instrument in INSTRUMENTS {
-        let text = if instrument.file == TRACE_TOOL_FILE {
-            trace_tool
-        } else if instrument.file == HISLOT_TOOL_FILE {
-            hislot_tool
-        } else {
-            out.push(Finding::ArtifactUnreadable {
+        match handed.iter().find(|h| h.file == instrument.file) {
+            Some(h) => out.extend(audit_instrument(instrument, h.text)),
+            None => out.push(Finding::ArtifactUnreadable {
                 file: instrument.file,
                 why: "the audit was not handed this instrument's bytes".to_string(),
-            });
-            continue;
-        };
-        let found = boot_sites(text);
-        if found != instrument.boots {
-            out.push(Finding::BootSitesDrift {
-                file: instrument.file,
-                found,
-                expected: instrument.boots,
-            });
+            }),
         }
-        let feeds = reset_feed_sites(text);
-        if feeds != instrument.reset_feeds {
-            out.push(Finding::ResetFeedDrift {
-                file: instrument.file,
-                found: feeds,
-                expected: instrument.reset_feeds,
-            });
-        }
+    }
+    out
+}
+
+/// An instrument's bytes, handed to [`audit`] by file name. Named rather than
+/// positional on purpose: the register has three rows now and grows one more each
+/// time this crate starts quoting a new instrument, and a positional argument list
+/// lets a test pass the wrong tool into the right slot — which reads as a clean
+/// board, not as a mistake.
+#[derive(Debug, Clone, Copy)]
+pub struct Handed<'a> {
+    /// Must equal an [`Instrument::file`] for the row to be checked at all.
+    pub file: &'static str,
+    /// The instrument's bytes.
+    pub text: &'a str,
+}
+
+/// One instrument row against the bytes it names. Split out of [`audit`] so a battery
+/// cell can point a single row at a single mutated file without rebuilding the whole
+/// premise board.
+#[must_use]
+pub fn audit_instrument(instrument: &Instrument, text: &str) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let found = boot_sites(text);
+    if found != instrument.boots {
+        out.push(Finding::BootSitesDrift {
+            file: instrument.file,
+            found,
+            expected: instrument.boots,
+        });
+    }
+    let feeds = reset_feed_sites(text);
+    if feeds != instrument.reset_feeds {
+        out.push(Finding::ResetFeedDrift {
+            file: instrument.file,
+            found: feeds,
+            expected: instrument.reset_feeds,
+        });
+    }
+    let shapes = poke_feed_shapes(text);
+    if shapes != instrument.poke_feeds {
+        out.push(Finding::PokeFeedShape {
+            file: instrument.file,
+            found: shapes.clone(),
+            expected: instrument.poke_feeds.to_vec(),
+        });
     }
     out
 }
@@ -1324,6 +1392,75 @@ pub fn reset_feed_sites(text: &str) -> usize {
     text.matches("RESETS.has(").count()
 }
 
+/// How a tool's bytes put its tape's external writes (`doc.pokes`) into the machine.
+///
+/// ★ The *shape* is the finding, not a style preference. A dd2 tape's poke entries are
+/// `{"frame":F,"writes":[[addr,value],…]}` — each write is a **two-element array**,
+/// never an `{addr,value}` object. This crate refuses any other shape at parse time
+/// ([`crate::bandprovenance::read_input_tape`]), and the forensic line registers the
+/// same fact in its own words (`tools/band_survey_pad2007.js:310`, which lists two of
+/// its own tools as still reading the wrong shape). A feed site written
+/// `w.addr`/`w.value` therefore reads `undefined` for every write: the poke is
+/// silently **dropped**, and the tool's whole run is a trajectory the tape never had.
+/// No error is raised anywhere, because `undefined` is a value like any other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PokeShape {
+    /// Takes the pair by position (`for (const [a,v] of …)`, or indexing `kv[0]`):
+    /// the write lands where the tape says.
+    Positional,
+    /// Takes `.addr` / `.value` off the pair: nothing lands. Worse than a no-op —
+    /// with `&`-coercion (`ram[w.addr&0xffff]=w.value&0xff`) it also writes `0` into
+    /// `$0000` once per poke frame, polluting a zero-page cell the tool never meant
+    /// to touch.
+    Dropped,
+    /// A feed site this register has no shape on record for. Treated as a finding,
+    /// not as a pass: the failure it would hide is a replay with no external writes,
+    /// and nothing else in this crate can see that.
+    Unregistered,
+}
+
+impl std::fmt::Display for PokeShape {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            PokeShape::Positional => "positional",
+            PokeShape::Dropped => "dropped",
+            PokeShape::Unregistered => "unregistered",
+        })
+    }
+}
+
+/// Classify every poke feed site in a tool's bytes, in file order.
+///
+/// A feed site is any line that reads the poke table — `pokes.get(` in any case,
+/// because `tools/p134_w422_reset_trace.js:49` spells the map `POKES.get(` and a
+/// case-sensitive search would score that tool as having no feed at all (it has one,
+/// and it is the defective one). Their house style keeps a whole feed on one line,
+/// which is what makes the shape decidable from the same line as the lookup; a site
+/// that spreads across lines comes back [`PokeShape::Unregistered`] rather than being
+/// guessed at.
+///
+/// Zero sites is a legitimate reading with its own meaning: the tool ignores pokes.
+/// That is harmless on a band carrying none (`tape_play1`, `tape_fuzz_long`) and a
+/// trajectory change on one that carries them, which is why the register below states
+/// the expected shape *per instrument* instead of demanding a universal answer.
+#[must_use]
+pub fn poke_feed_shapes(text: &str) -> Vec<PokeShape> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        if !line.to_ascii_lowercase().contains("pokes.get(") {
+            continue;
+        }
+        out.push(if line.contains(".addr") || line.contains(".value") {
+            PokeShape::Dropped
+        } else if line.contains("[0]") || line.contains("for(const [") {
+            PokeShape::Positional
+        } else {
+            PokeShape::Unregistered
+        });
+    }
+    out
+}
+
 /// One instrument this crate quotes counts from, and the boot budget its bytes
 /// must keep. Two instruments, two opposite exposures: a hook on an entry cell
 /// can miss a re-entry ([`skew`] says [`Skew::ShellUndercount`]), a hook on a cell
@@ -1341,6 +1478,12 @@ pub struct Instrument {
     /// [`reset_feed_sites`] for why this is a second witness and not a restatement
     /// of [`Instrument::boots`].
     pub reset_feeds: usize,
+    /// One entry per poke feed site its bytes must keep, in file order. A `Dropped`
+    /// site does not merely lose a count: the replay that produced this instrument's
+    /// numbers never received the tape's external writes, so *every* reading it took
+    /// is about a different trajectory than the band this crate cites it for. See
+    /// [`poke_feed_shapes`] for what the two shapes are made of.
+    pub poke_feeds: &'static [PokeShape],
 }
 
 /// The two instruments whose counts this crate quotes, both pinned.
@@ -1350,12 +1493,28 @@ pub const INSTRUMENTS: &[Instrument] = &[
         feeds: "trace_play1*.jsonl: the mev K/T keys and the rd key",
         boots: 1,
         reset_feeds: 0,
+        poke_feeds: &[PokeShape::Positional],
     },
     Instrument {
         file: "p81_hislot_intervene.js",
         feeds: "p81_pin_witness.json: the high-slot zeros HIGHSLOT_PROBES reads",
         boots: 1,
         reset_feeds: 0,
+        poke_feeds: &[PokeShape::Positional],
+    },
+    // The third row is not a hook instrument at all: it is the producer of the
+    // `$BF..$C5` write channel behind `A-7`'s value-domain leg
+    // ([`crate::bf_branch`]). Its numbers are not arrival counts that could be
+    // inflated by a re-boot; they are "the only bytes that ever entered those seven
+    // cells", which is only a statement about the recorded band if the run that
+    // recorded it actually applied the band's pokes — and `tape_advL4` carries twelve
+    // of them, at `$34`, which is what decides whether a level advances.
+    Instrument {
+        file: BF_STREAM_TOOL_FILE,
+        feeds: "p101_bf_channel_tape_{play1,advL4,fuzz_long}.jsonl: the write domain A-7's                 `0x0f`-is-absent leg is computed from",
+        boots: 1,
+        reset_feeds: 0,
+        poke_feeds: &[PokeShape::Positional],
     },
 ];
 
@@ -1365,6 +1524,24 @@ pub const HISLOT_TOOL_FILE: &str = "p81_hislot_intervene.js";
 /// Override knob, shared with [`crate::hookzero::default_tool_path`] on purpose:
 /// one knob moves the witness and the audit together, never one without the other.
 pub const DD2_HISLOT_TOOL_ENV: &str = "DD2_P81_TOOL";
+
+/// Producer of the `$BF` write channel [`crate::bf_branch`] reads, and therefore the
+/// tool whose poke feed decides which trajectory that domain was recorded on.
+pub const BF_STREAM_TOOL_FILE: &str = "p101_bf_stream.js";
+/// Override knob for that tool, following [`DD2_HISLOT_TOOL_ENV`]'s rule: one knob
+/// moves the witness and its audit together.
+pub const DD2_BF_TOOL_ENV: &str = "DD2_BF_TOOL";
+
+/// Path of `tools/p101_bf_stream.js`.
+#[must_use]
+pub fn default_bf_stream_tool_path() -> PathBuf {
+    overridden(
+        DD2_BF_TOOL_ENV,
+        repo_root()
+            .join("implementations/js/games/doubledragon_js/workshop/tools")
+            .join(BF_STREAM_TOOL_FILE),
+    )
+}
 
 /// Path of `tools/p81_hislot_intervene.js`.
 pub fn default_hislot_tool_path() -> PathBuf {

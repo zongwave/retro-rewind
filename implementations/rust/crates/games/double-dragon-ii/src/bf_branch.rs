@@ -24,6 +24,18 @@
 //!   observed by `bus.write` over `$00BF..$00C5`, and **`pokes` do not pass through
 //!   this channel**. So this is a statement about baseline recordings; an intervention
 //!   run is outside its scope by construction.
+//!
+//! ★ Third boundary, and the one this batch had to learn the hard way. "Which bytes
+//! ever entered those cells" is a claim about a *trajectory*, and a recording run is
+//! only the band's trajectory if the producer applied the tape's external writes. A
+//! tape's `pokes` are `[[addr,value],…]`; read as `w.addr`/`w.value` they evaluate to
+//! `undefined` and every write is silently dropped — no error, no shorter channel, a
+//! different run. [`crate::idiomshell::poke_feed_shapes`] reads the producer's bytes
+//! for that shape and [`crate::idiomshell::INSTRUMENTS`] registers what it must be,
+//! because nothing inside a channel can reveal it: a channel produced from an
+//! un-poked replay is internally consistent. It matters on this band set rather than
+//! in principle — `tape_advL4` carries twelve pokes at `$34`, and their absence is
+//! what stops a level from advancing at all.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;

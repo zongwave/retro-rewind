@@ -44,10 +44,10 @@
 
 use double_dragon_ii::bf_branch::{self, BfReadChannel, CmpBrChannel};
 use double_dragon_ii::idiomshell::{
-    self, audit, audit_passage, audit_probe, boot_sites, flag_stations, parse_boot_split,
-    parse_entries, parse_installs, parse_passage_rows, read_entries, registry_modules,
-    reset_feed_sites, shell_bypass_count, skew, BootSplit, CITED_STATIONS, IDIOM_MODULES,
-    INSTRUMENTS, SHELL_BYPASS_EXPECT, TRACE_HOOKS,
+    self, audit, audit_instrument, audit_passage, audit_probe, boot_sites, flag_stations,
+    parse_boot_split, parse_entries, parse_installs, parse_passage_rows, poke_feed_shapes,
+    read_entries, read_text, registry_modules, reset_feed_sites, shell_bypass_count, skew,
+    BootSplit, CITED_STATIONS, IDIOM_MODULES, INSTRUMENTS, SHELL_BYPASS_EXPECT, TRACE_HOOKS,
 };
 use std::collections::BTreeSet;
 
@@ -55,7 +55,7 @@ fn entries() -> idiomshell::Entries {
     read_entries().expect("the idiom roster must be readable; a missing module is a finding")
 }
 
-fn texts() -> (String, String, String, String, String) {
+fn texts() -> (String, String, String, String, String, String) {
     (
         idiomshell::read_text(&idiomshell::default_index_path())
             .expect("idiom/index.js is a registered channel"),
@@ -67,7 +67,28 @@ fn texts() -> (String, String, String, String, String) {
             .expect("tools/domain_trace.js is a registered channel"),
         idiomshell::read_text(&idiomshell::default_hislot_tool_path())
             .expect("tools/p81_hislot_intervene.js is a registered channel"),
+        read_text(&idiomshell::default_bf_stream_tool_path())
+            .expect("tools/p101_bf_stream.js is a registered channel"),
     )
+}
+
+/// The register's rows, each paired with the bytes it names. Named pairing, not
+/// positional: three tools of the same language with no compiler behind them.
+fn handed(t: &(String, String, String, String, String, String)) -> [idiomshell::Handed<'_>; 3] {
+    [
+        idiomshell::Handed {
+            file: idiomshell::TRACE_TOOL_FILE,
+            text: &t.3,
+        },
+        idiomshell::Handed {
+            file: idiomshell::HISLOT_TOOL_FILE,
+            text: &t.4,
+        },
+        idiomshell::Handed {
+            file: idiomshell::BF_STREAM_TOOL_FILE,
+            text: &t.5,
+        },
+    ]
 }
 
 /// The roster is the shape the audit assumes, and the two counts that differ by
@@ -100,7 +121,7 @@ fn the_roster_declares_919_entries_over_918_cells_with_one_shared() {
 /// every "no shell sits here" this crate states.
 #[test]
 fn the_registry_and_the_registered_module_list_are_the_same_set() {
-    let (index, _, _, _, _) = texts();
+    let (index, _, _, _, _, _) = texts();
     let reg: BTreeSet<String> = registry_modules(&index).into_iter().collect();
     assert_eq!(reg.len(), 19, "the registry names 19 modules");
     let mine: BTreeSet<String> = IDIOM_MODULES.iter().map(|s| (*s).to_string()).collect();
@@ -116,19 +137,17 @@ fn the_registry_and_the_registered_module_list_are_the_same_set() {
 #[test]
 fn the_bypass_and_the_install_are_still_where_the_labels_say_they_are() {
     let e = entries();
-    let (index, shell, machine, tool, hislot) = texts();
+    let t = texts();
+    let (index, shell, machine) = (&t.0, &t.1, &t.2);
+    assert_eq!(audit(&e, index, shell, machine, &handed(&t)), Vec::new());
     assert_eq!(
-        audit(&e, &index, &shell, &machine, &tool, &hislot),
-        Vec::new()
-    );
-    assert_eq!(
-        shell_bypass_count(&shell),
+        shell_bypass_count(shell),
         SHELL_BYPASS_EXPECT,
         "one occurrence per shell shape"
     );
     assert!(shell.contains(idiomshell::SHELL_MARK));
     assert_eq!(
-        idiomshell::install_site_lines(&machine),
+        idiomshell::install_site_lines(machine),
         1,
         "exactly one line assigns the shell, unconditionally"
     );
@@ -215,15 +234,9 @@ fn an_entry_cell_is_installed_as_well_as_declared() {
         !union.contains(&0x080c7),
         "the dispatch-instant cell is installed by no module, so it is the plain one"
     );
+    let t = texts();
     assert_eq!(
-        audit(
-            &e,
-            &texts().0,
-            &texts().1,
-            &texts().2,
-            &texts().3,
-            &texts().4
-        ),
+        audit(&e, &t.0, &t.1, &t.2, &handed(&t)),
         Vec::new(),
         "the install comparison is part of the premise audit"
     );
@@ -339,7 +352,7 @@ fn the_arm_stations_are_off_the_shell_and_the_kernel_stations_are_on_it() {
 #[test]
 fn nine_of_the_ten_trace_instrument_hook_cells_carry_a_shell() {
     let e = entries();
-    let (_, _, _, tool, _) = texts();
+    let (_, _, _, tool, _, _) = texts();
     let cells: BTreeSet<u32> = TRACE_HOOKS.iter().map(|h| h.cell).collect();
     assert_eq!(cells.len(), 10, "one K cell, one rd cell, four arm pairs");
     let prone: Vec<u32> = cells.iter().copied().filter(|c| e.is_entry(*c)).collect();
@@ -530,8 +543,9 @@ fn only_dispatch_layer_counts_on_a_shell_cell_become_lower_bounds() {
 /// hooks inside it. A `new Machine(` count alone would call those single-boot tools,
 /// which is exactly the mistake their P5b131 fingerprint exposes.
 #[test]
-fn the_compiled_table_is_shared_and_both_instruments_boot_once() {
-    let (_, _, machine, trace, hislot) = texts();
+fn the_compiled_table_is_shared_and_all_three_instruments_boot_once() {
+    let t = texts();
+    let (machine, trace, hislot) = (&t.2, &t.3, &t.4);
     assert!(
         machine.contains(idiomshell::COMPILED_TABLE_SHARE),
         "the compiled table must still arrive through require"
@@ -540,24 +554,36 @@ fn the_compiled_table_is_shared_and_both_instruments_boot_once() {
         machine.contains(idiomshell::COMPILED_TABLE_SHARE_NOTE),
         "machine.js must still say in its own words that the table is module-cache shared"
     );
-    assert_eq!(INSTRUMENTS.len(), 2);
-    assert_eq!(boot_sites(&trace), 1, "domain_trace.js boots once");
-    assert_eq!(boot_sites(&hislot), 1, "p81_hislot_intervene.js boots once");
+    assert_eq!(
+        INSTRUMENTS.len(),
+        3,
+        "two hook instruments plus the producer whose channel A-7's domain leg reads"
+    );
+    assert_eq!(boot_sites(trace), 1, "domain_trace.js boots once");
+    assert_eq!(boot_sites(hislot), 1, "p81_hislot_intervene.js boots once");
+    let rows = handed(&t);
     for instrument in INSTRUMENTS {
-        let found = boot_sites(if instrument.file == idiomshell::TRACE_TOOL_FILE {
-            &trace
-        } else {
-            &hislot
-        });
-        assert_eq!(found, instrument.boots, "{}", instrument.file);
-        let feeds = reset_feed_sites(if instrument.file == idiomshell::TRACE_TOOL_FILE {
-            &trace
-        } else {
-            &hislot
-        });
+        let text = &rows
+            .iter()
+            .find(|row| row.file == instrument.file)
+            .unwrap_or_else(|| panic!("{} is not handed to the test", instrument.file))
+            .text;
         assert_eq!(
-            feeds, instrument.reset_feeds,
+            boot_sites(text),
+            instrument.boots,
+            "{}: boot site count",
+            instrument.file
+        );
+        assert_eq!(
+            reset_feed_sites(text),
+            instrument.reset_feeds,
             "{}: mid-run re-boots re-stack the table",
+            instrument.file
+        );
+        assert_eq!(
+            poke_feed_shapes(text),
+            instrument.poke_feeds,
+            "{}: this run applied its tape's pokes in the registered shape",
             instrument.file
         );
     }
@@ -891,4 +917,104 @@ fn head_side_rows() -> Vec<idiomshell::HeadSideRow> {
     let path = idiomshell::default_p126_runs_path();
     let text = idiomshell::read_text(&path).expect("p5b126_runs.json is a registered channel");
     idiomshell::parse_head_side_rows(&text).expect("the head-side sweep must parse")
+}
+
+/// The shape test on strings, so the register's meaning survives without a file.
+///
+/// A tape's pokes are `[[addr,value],…]`. Reading that pair as `w.addr`/`w.value`
+/// yields `undefined` and the machine keeps the value it already had: no error, no
+/// shorter channel, and a run that is not the band. The `Dropped` literal below is
+/// transcribed from `tools/p134_w422_reset_trace.js:49`, whose author's own ledger
+/// (`tools/band_survey_pad2007.js:310`) already registers this failure mode and names
+/// two earlier tools as still caught in it.
+#[test]
+fn a_poke_pair_read_by_name_leaves_the_run_without_the_bands_writes() {
+    let positional = "  const pk=pokes.get(frame); if(pk) for(const [a,v] of pk) m[a]=v;";
+    assert_eq!(
+        poke_feed_shapes(positional),
+        vec![idiomshell::PokeShape::Positional],
+        "the shape p101_bf_stream.js:103 uses"
+    );
+    // The other spelling that also lands, so the classifier is not an exact-match
+    // on one house style.
+    assert_eq!(
+        poke_feed_shapes("  const pk=pokes.get(f); if(pk){ for(const kv of pk) m[kv[0]]=kv[1]; }"),
+        vec![idiomshell::PokeShape::Positional],
+        "the shape p81_hislot_intervene.js:522 uses"
+    );
+    assert_eq!(
+        poke_feed_shapes(
+            "  if(POKES.has(f)) for(const w of POKES.get(f)) ram[w.addr&0xffff]=w.value&0xff;"
+        ),
+        vec![idiomshell::PokeShape::Dropped],
+        "the map is spelled POKES here, so the lookup must be found case-insensitively \
+         before the shape can be called"
+    );
+    assert_eq!(
+        poke_feed_shapes("  const pk=pokes.get(f); if(pk) applyPokes(machine, pk);"),
+        vec![idiomshell::PokeShape::Unregistered],
+        "a feed this register has no shape for is a finding, not a pass"
+    );
+    assert!(
+        poke_feed_shapes("const pokes=new Map(); // never fed").is_empty(),
+        "a tool that builds the map and never reads it has no feed site to classify"
+    );
+}
+
+/// The leg on disk: the producer of the `$BF..$C5` channel feeds its pokes by
+/// position, and the same row goes red when only the shape changes.
+///
+/// ★ Why this row exists. `crate::bf_branch` turns that channel into a statement about
+/// values — the seven cells only ever hold `0/1/2/3/30`, and `0x0f`, the one value the
+/// branch compares against, is not among them. That is a claim about *the recorded
+/// band*, and `tape_advL4` carries twelve pokes at `$34`. Poking is not a detail of
+/// that band: replaying it without those writes is a different trajectory (the
+/// forensic line's own `INC $0422` chain, which advances a level, only fires when the
+/// `$34` write lands), so the domain would have been measured on a band nobody
+/// recorded. Nothing else in this crate can see that: the channel is internally
+/// consistent either way.
+#[test]
+fn the_bf_producer_applies_its_bands_pokes_and_says_so_in_the_registered_shape() {
+    let t = texts();
+    let row = INSTRUMENTS
+        .iter()
+        .find(|row| row.file == idiomshell::BF_STREAM_TOOL_FILE)
+        .expect("the $BF producer is registered");
+    let found = poke_feed_shapes(&t.5);
+    assert_eq!(found, row.poke_feeds, "one feed site, taken by position");
+    assert_eq!(audit_instrument(row, &t.5), Vec::new());
+
+    // The loaded failure, on bytes this test owns rather than on the producer's exact
+    // spelling: transcribed from `tools/p134_w422_reset_trace.js:49`, with the boot and
+    // reset counts left exactly as registered so only the shape arm can fire.
+    let named = "const m=new Machine();\n\
+  const pokes=new Map();\n\
+  const pk=pokes.get(frame); if(pk) for(const w of pk) ram[w.addr&0xffff]=w.value&0xff;\n";
+    assert_eq!(
+        audit_instrument(row, named),
+        vec![idiomshell::Finding::PokeFeedShape {
+            file: idiomshell::BF_STREAM_TOOL_FILE,
+            found: vec![idiomshell::PokeShape::Dropped],
+            expected: row.poke_feeds.to_vec(),
+        }],
+        "reading the pair by name must be a finding while every other count holds"
+    );
+
+    // And a feed that disappears is the same finding, with nothing left to classify:
+    // such a run simply never receives the band's writes.
+    let gone = named.replace("pokes.get(frame)", "pokes.at(frame)");
+    assert_eq!(
+        poke_feed_shapes(&gone),
+        vec![],
+        "the lookup is gone, so there is no site left to classify"
+    );
+    assert_eq!(
+        audit_instrument(row, &gone),
+        vec![idiomshell::Finding::PokeFeedShape {
+            file: idiomshell::BF_STREAM_TOOL_FILE,
+            found: vec![],
+            expected: row.poke_feeds.to_vec(),
+        }],
+        "a producer that feeds nothing is the same finding"
+    );
 }

@@ -620,6 +620,11 @@ pub const CHANNELS: &[Channel] = &[
         reader: "src/idiomshell.rs, tests/idiomshell.rs",
     },
     Channel {
+        helper: "idiomshell::default_bf_stream_tool_path",
+        file: "p101_bf_stream.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
         helper: "idiomshell::default_p122_runs_path",
         file: "p5b122_runs.json",
         reader: "src/idiomshell.rs, tests/idiomshell.rs",
@@ -755,6 +760,7 @@ pub const OVERRIDE_ENV_VARS: &[&str] = &[
     "DD2_RP_CHANNEL_PLAY1",
     "DD2_PIN_WITNESS",
     "DD2_P81_TOOL",
+    "DD2_BF_TOOL",
     "DD2_IDIOM_DIR",
     "DD2_IDIOM_SHELL",
     "DD2_IDIOM_MACHINE",
@@ -913,6 +919,7 @@ pub fn resolve(helper: &str) -> Option<PathBuf> {
         "idiomshell::default_machine_path" => idiomshell::default_machine_path(),
         "idiomshell::default_trace_tool_path" => idiomshell::default_trace_tool_path(),
         "idiomshell::default_hislot_tool_path" => idiomshell::default_hislot_tool_path(),
+        "idiomshell::default_bf_stream_tool_path" => idiomshell::default_bf_stream_tool_path(),
         "idiomshell::default_p122_runs_path" => idiomshell::default_p122_runs_path(),
         "idiomshell::default_p122_probe_path" => idiomshell::default_p122_probe_path(),
         "idiomshell::default_p126_runs_path" => idiomshell::default_p126_runs_path(),
@@ -1032,6 +1039,12 @@ pub const EXTRA_AUDITED_FILES: &[&str] = &[
     "implementations/js/games/doubledragon_js/idiom/shell.js",
     "implementations/js/games/doubledragon_js/workshop/boards/dd2/machine.js",
     "implementations/js/games/doubledragon_js/workshop/tools/domain_trace.js",
+    // P5c75: the producer of the `$BF..$C5` write channel behind A-7's value-domain leg.
+    // Audited because that leg's claim ("these seven cells only ever hold 0/1/2/3/30")
+    // is a claim about a *recorded trajectory*, and a tool that reads a tape's
+    // `[[addr,value],…]` pokes as `w.addr`/`w.value` silently replays the band without
+    // any of its external writes. `tape_advL4` carries twelve of them at `$34`.
+    "implementations/js/games/doubledragon_js/workshop/tools/p101_bf_stream.js",
     // P5c63: the sweep that measured "was there ever a retirement the hook did not
     // see" across six bands and two windows, and the per-boot readout that says how
     // many times each boot counted. Both are claims about the *instrument* — they are

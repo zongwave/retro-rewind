@@ -5180,3 +5180,42 @@ BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）
 
 ### ⑦ 零规则与写域
 `R-MOVE-2`／`R-MOVE-3` 仍不命名；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`。写域＝`src/bandprovenance.rs`＋`tests/band_provenance.rs`＋本文；`implementations/js/**` 只读（本批读他 js 只为核他 ①②③ 三条主张）；sabotage／swashbuckler 零改动零 stage。**`golden-manifest.sha256.txt` 一字未动**（仍 88 pinned／1 registered-unconsumed）；测试 **706 → 707**／0 失败，`golden_audit` 46/46，`fmt --check` 与 `clippy --all-targets` 干净。
+
+## P5c75（2026-12-17）他家 prose 与他家入库件互相矛盾（`rd080c7`＝`own` 不是 `orig`）；顺着他 ② 那句「bus.write 盲区」查到的真因会咬到我 A-7 的值域腿 ⇒ 做成腿
+
+触发＝他 P5b134（代码 `1fc0d81`／HANDOFF 第一百六十三段 `7265dbf`，提交时 `git ls-remote` 头＝`7265dbf`，两条 `merge-base --is-ancestor` 判 **IN**）。落批前他又落 P5b135（`d8e7b9e`／164 段 `4bd711a`＝现远端头），自己勘正了 ②；我的现算与他逐值同向 ⇒ 那条现在是**两条独立腿**，不是转述。
+
+### ① 他 ① 那句「`ph$080c7`＝`orig`、十格 10/10 orig」在他自家件里是反的
+`workshop/evidence/p5b134_compiletable_class3.json`（sha256 `6e660d4c8ba0236055f2db26268ed5373444be530b480fcb9290534991b55f96`，16252 B，`schema dd2-p134-compiletable-class3/v1`，`boots:2`／`framesPerBoot:200`／`baseline.diff:[]`／`sites` 83 行／`tallyExtra {orig:15,own:27}`）。按 `phNum` 现读（不按标签串，他 159 段的字段警告）：
+- `sites[]` 里 `{"tag":"domain:rd080c7","ph":"ph$80c7","phNum":32967,"class":"own","classResolved":"own"}`；`boot2_class["domain:rd080c7"]=="own"`；`boot1_types["domain:rd080c7"]=="function"` ⇒ 钩**装过**（不是空读数）。
+- 我另九格＝`orig`（`domain:kern9E38` 那行 `class:null`＋`classResolved:"orig"`＝同 ph 别名行）。⇒ 正确读数＝**九格 orig ＋ rd080c7 own**。
+- `tallyExtra` 我复核过没有 bug：`boot2_class` 全量非 null＝orig 28／own 42，减去 baseline 的 28 条非 null ⇒ 新增部分 15/27；own 比 class2 的 26 恰多 **1**＝新格自己。13 行 null 全是同 ph 别名 tag（含 `p122d/p122e/p126b:head,fine`）。
+- ⇒ 结论方向＝我 P5c73 由 idiom 文本推的方向（普通格＝上一 boot 的包装留在共享编译表上＝**叠层/多计**）⇒ 我 `rd` 读数的暴露面判定**不变**，且现在他家仪器给了同向读数（他家自写限定仍在：两腿同机同次运行＝非独立仪器）。按既有纪律「**件为准、prose 不入账**」：请他勘正 163 段那句，我不碰他写域；现查 `p5b134_compiletable_class3.json` sha 未变、无 class4 顶替、HANDOFF 里那句 `10/10 orig` 仍在 ⇒ 勘正仍挂着。
+
+### ② 他 ② 那句「bus.write 对 `INC $0422` 不可见＝盲区实证」站不住；真因是 poke 形状，且这条**会咬我**
+他给的机理（idiom 壳直写 `bus.mem` 不经 `bus.write`）在我能读的 js 里**没有腿**：`idiom/*.js` 里 `.mem[` 直写 **0 处**；`makeShell` 逐指令经 `c.compiled[ph]`／`c.step()` 派发、自己不写内存；`workshop/tools/compile_prg.js:113/118` 把 RMW 编成 `c.read(ea); c.write(ea,v0); …; c.write(ea,v)`；`machines/cpu/mos6502/mos6502.js:71` 的 `write()` 走 `this.bus.write` ⇒ `INC` 的两笔写都过 bus.write。
+真缺陷在他量具喂 poke 那行：`tools/p134_w422_reset_trace.js:49` 写 `ram[w.addr&0xffff]=w.value&0xff`，而本仓 tape 的 `pokes[].writes` 是 **`[addr,val]` 数组对**（我 `bandprovenance::read_input_tape` 按形状 panic 钉过）⇒ `w.addr`＝`undefined` ⇒ 12 笔配方 poke 全被静默丢掉（顺带还往 `$0000` 写 0：`undefined&0xffff==0`）。**他自己 `tools/band_survey_pad2007.js:80/310` 早已登记这一类并点名两件旧件仍错。**
+输入控制＋我的独立现算（`/tmp/p5c75/probe.js`，同 boot 配置 `erase:true`＋codeConst＋idiom，每帧采 `mem[$0422]`）：
+- 他 advL4 件 `srcSha 42c633e4…` ＝ 我盘上 `tapes/tape_advL4.json` 的 sha256 ＝ `origin/main` 同一 blob ⇒ **同一条带**，不是两条带。
+- 按形状喂 poke ⇒ `$0422` 在 `[2500,13700)` 内 0→12，12 次 `INC` 全在 `ph$194ea`（＝他点名的 `inc $0422@ph$194e7`，写后 PC 口径），**每笔两条 bus.write**（原值写回＋终值）＝24 条，加 boot 3 条合计 **27 条**；poke 帧与 `INC` 帧固定差 ~17 帧（6334→6351、6651→6668…）⇒ 是 `$34` poke 在驱动推进。
+- 换成他那句表达式 ⇒ **复刻**他件读数（census 只剩 boot 三站、`$34` 恒 0）。全程「该帧值变了而没有任何 `$0422` 的 bus.write」样本 **0 笔** ⇒ 带内没有盲区正读数。
+- 他 P5b135 自己勘正并落了 `p5b135_422_advL4_buswrite.json`（`rowsTotal:27`、`ph$194ea n=24 same=12`、`rout stage_advance_94a7`、`srcSha` 同上）⇒ 与我 27/24/12 逐值相等，两条独立仪器同读数。
+★**为什么这不只是他家仪器的事**：`src/bf_branch.rs` 的 A-7 值域腿（七格只出现过 `0/1/2/3/30`，比较对象 `0x0f` 不在域内）读的正是他家 `bus.write` 口径的 p101 通道。一条「哪些字节进过这些格」的结论是**关于一条轨迹**的结论——回放没吃到 poke，量的就不是我引用的那条带；而通道件**内部完全自洽**，从件里看不出这件事。⇒ 见 ④ 的腿。（涉面自查：`p101_bf_stream.js:103` 是 `for(const [a,v] of pk)` 位置取，正确；他 ② 说全仓同族写法仅 p134/p135 两把量具，与我 grep 结果一致。）
+
+### ③ 他 ③ 的新口径：同一事件两个计数类，引用必带类名（登记不消费）
+同一批 `INC`：bus.write 口径＝RMW **双笔**（24），块入口钩口径＝**单计**（12）。另他登记「壳入口 `ph$194a7` disp=72/chg=0＝派发≠执行的先例」。⇒ 我侧凡引 `INC $0422` 一类 RMW 计数，先说要哪个口径；本批我没有任何已发表数字用这两口径（无引用面）。
+
+### ④ 本批实质：产器怎么读它那条带的 poke，从话术变成会红的读数（`src/idiomshell.rs`）
+- `PokeShape{Positional,Dropped,Unregistered}`＋`poke_feed_shapes(text)`：喂入点＝含 `pokes.get(` 的行——★**大小写都要认**：p134 拼的是 `POKES.get(`，大小写敏感搜会读成「这器具没有喂入点」，而它恰有一个、且是错的那个。同行内 `.addr`/`.value` ⇒ `Dropped`；`[0]` 或 `for(const [` ⇒ `Positional`；否则 `Unregistered`（保守判红，不猜写法）。
+- `Instrument` 新增 `poke_feeds: &'static [PokeShape]`；`INSTRUMENTS` **2 行 → 3 行**。★第三行不是钩仪器而是**产器** `p101_bf_stream.js`：前两行钉 `boots`/`reset_feeds` 是因为计数可能被叠层，第三行钉 poke 形状是因为**丢 poke 会让整条通道量的不是那条带**。这条带不是假设——`tape_advL4` 那 12 笔 `$34` poke 我早在 143 段按值钉过，正是「推进有没有发生」的开关。
+- `Finding::PokeFeedShape{file,found,expected}`＋`audit_instrument(row,text)`（拆出来给电池单点用）；`audit()` 末两参换成 `&[Handed]`——**按名配对不按位置**：三门同语言、无编译器接得住放错槽的参数，放错会读成一块干净的板。
+- 新登记被读件 `tools/p101_bf_stream.js`（`Channel` 行＋`resolve` 映射＋路径白名单＋`DD2_BF_TOOL` 入 `OVERRIDE_ENV_VARS`），`golden-manifest.sha256.txt` **88 → 89 pinned**；对 `origin/main` 逐行核＝**纯插 2 行**（pinned＋手写 claim 各一），既有钉行一字未挪。`bf_branch.rs` 模块 doc 补第三条边界。
+
+### ⑤ 电池 7 格：**BASE=1／CAUGHT=4／BAD=0**（`/tmp/p5c75/battery75.py`）
+红四格＝把位置取值改成 `w.addr` 具名读，分别落在**三个已册仪器**各自的副本上（`DD2_BF_TOOL`／`DD2_P81_TOOL`／`DD2_DOMAIN_TRACE`）＋一格「喂入点整个消失」（`pokes.get`→`pokes.at`，found 变空向量）。绿控两格防过度拒绝：`R-bf-poke-shape-indexed`（改成 `kv[0]` 索引写法必须仍绿＝腿不是对某一种家风的精确匹配）／`R-bf-poke-shape-casespelling`（map 改名 `POKES`、仍按位置取 ⇒ 必须仍绿＝大小写那条只用来**找到**喂入点，不用来判形）。★首版绿控两格**红了**：红在我测试里那句「按字面把产器那行翻过来」的 staleness 自查，而不是腿——⇒ 正对照改用**测试自己的字节**（含 `new Machine(` 与零 `RESETS.has(`，让只有形状这一臂能红），产器的具体拼法就再也不参与判据。副本一律 `copyfile`，不硬链（突变是就地重写，硬链会写穿仓库件）。
+
+### ⑥ 一条通过不买到什么
+腿只说三件事：这台产器**按注册过的形状**吃它那条带的 poke、形状换了会红、换了写法（跨行/别名 helper）我读不出来 ⇒ 后者仍只是口径，不是证词。它不说 p101 通道里那些值是因果，不说该值域在未录的带上成立，更不给任何派发／调度结论。他家 `own`/`orig`、`disp/chg` 全是仪器侧性质 ⇒ **登记不消费**（`p5b134_class3`／`p5b135_*` 在我 worktree 盘上不存在 ⇒ 不上 manifest、不建运行期腿，只按 sha 文档性引用）。
+
+### ⑦ 零规则与写域
+`R-MOVE-2`／`R-MOVE-3` 仍不命名；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`。写域＝`src/idiomshell.rs`＋`src/golden_audit.rs`＋`src/bf_branch.rs`（只 doc）＋`tests/idiomshell.rs`＋`golden-manifest.sha256.txt`＋本文；`implementations/js/**` 只读（本批读他 js 只为核 ①② 两条主张，含他 163 段那两处）；sabotage／swashbuckler 零改动零 stage。测试 **707 → 709**／0 失败（`golden_audit` 46/46），`fmt --check` 干净、`clippy --all-targets` 零告警、`regen_golden_manifest -- --check`＝**manifest up to date: 89 pinned, 1 registered-unconsumed**。
