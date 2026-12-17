@@ -44,8 +44,17 @@
 //! What this module does **not** prove: that any of it matches the Apple II.
 //! That is what the `sabotage-semantic` rides are for, and they pin the same
 //! rules frame by frame against the board. A board-free run can only be checked
-//! against a replay of itself and against the invariants it cannot violate; the
-//! long-run verdict against the machine is still open.
+//! against a replay of itself and against the invariants it cannot violate.
+//!
+//! ★【P226b】correcting this file's own P87a-era closing line ("the long-run verdict
+//! against the machine is still open"): as a global statement that went stale with
+//! P114a and nobody amended it. The board-cross-checked ride
+//! `domain_survival_bot_tests::the_board_ride_holds_through_the_whole_game` runs a
+//! **whole game** — [`Game::tick`] driving every frame, page bytes, every exported
+//! field, the text axis and the speaker compared at all 5,128 boundaries up to game
+//! over. What stays open is *this module's own* claim to length: 6,000 frames and six
+//! lives, pinned to the frame, but never machine-verified at that length, because no
+//! board is in the room here by design.
 
 use crate::game::{Game, OpeningInput};
 use crate::input::{
