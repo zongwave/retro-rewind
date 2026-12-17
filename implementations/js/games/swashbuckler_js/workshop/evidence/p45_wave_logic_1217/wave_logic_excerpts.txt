@@ -1,0 +1,174 @@
+===== 击杀里程碑→动物入场 $19CF/$19D5→$1A68/$1A6E→$1A36/$1A22 =====
+$19CF  4c 68 1a  jmp $1A68
+$19D2  4c 6e 1a  jmp $1A6E
+$19D5  ad c5 09  lda $09C5
+$19D8  c9 05  cmp $05
+$19DA  f0 f3  beq $F3
+$19DC  c9 0d  cmp $0D
+$19DE  f0 ef  beq $EF
+$19E0  c9 16  cmp $16
+$19E2  f0 eb  beq $EB
+$19E4  ad d5 09  lda $09D5
+$19E7  c9 06  cmp $06
+$19E9  f0 e7  beq $E7
+$19EB  c9 0b  cmp $0B
+$19ED  f0 e3  beq $E3
+$19EF  c9 13  cmp $13
+$19F1  f0 df  beq $DF
+$19F3  c9 17  cmp $17
+$19F5  f0 db  beq $DB
+$19F7  ad c0 09  lda $09C0
+$19FA  c9 13  cmp $13
+$19FC  90 49  bcc $49
+$19FE  29 01  and $01
+$1A00  d0 45  bne $45
+$1A02  a9 0c  lda $0C
+$1A04  8d dd 09  sta $09DD
+$1A07  a4 4e  ldy $4E
+$1A09  b9 00 1d  lda $1D00
+$1A0C  cd dd 09  cmp $09DD
+$1A0F  d0 03  bne $03
+$1A11  4c 22 1a  jmp $1A22
+$1A14  c9 27  cmp $27
+$1A16  d0 03  bne $03
+$1A18  4c 36 1a  jmp $1A36
+$1A1B  c9 54  cmp $54
+$1A1D  d0 28  bne $28
+$1A1F  4c 36 1a  jmp $1A36
+$1A22  a9 80  lda $80
+$1A24  8d ce 09  sta $09CE
+$1A27  a9 21  lda $21
+$1A29  8d d2 08  sta $08D2
+$1A2C  a2 6e  ldx $6E
+$1A2E  86 50  stx $50
+$1A30  20 03 03  jsr $0303
+$1A33  4c 47 1a  jmp $1A47
+$1A36  a9 80  lda $80
+$1A38  8d cf 09  sta $09CF
+$1A3B  a9 00  lda $00
+$1A3D  8d d3 08  sta $08D3
+$1A40  a2 b4  ldx $B4
+$1A42  86 50  stx $50
+$1A44  20 03 03  jsr $0303
+
+===== 右人形节拍档位 $15DA(杀<2→$86 <12→$84 <32→$82 ≥32旁路) =====
+$15DA  2c da 09  bit $09DA
+$15DD  30 27  bmi $27
+$15DF  ad c5 09  lda $09C5
+$15E2  c9 20  cmp $20
+$15E4  b0 2f  bcs $2F
+$15E6  c9 0c  cmp $0C
+$15E8  b0 14  bcs $14
+$15EA  c9 02  cmp $02
+$15EC  b0 08  bcs $08
+$15EE  a9 86  lda $86
+$15F0  8d da 09  sta $09DA
+$15F3  4c 18 16  jmp $1618
+$15F6  a9 84  lda $84
+$15F8  8d da 09  sta $09DA
+$15FB  4c 18 16  jmp $1618
+$15FE  a9 82  lda $82
+$1600  8d da 09  sta $09DA
+$1603  4c 18 16  jmp $1618
+$1606  ce da 09  dec $09DA
+$1609  a9 80  lda $80
+$160B  cd da 09  cmp $09DA
+$160E  d0 08  bne $08
+$1610  a9 00  lda $00
+$1612  8d da 09  sta $09DA
+$1615  4c 71 10  jmp $1071
+$1618  4c de 10  jmp $10DE
+$161B  60  rts 
+
+===== 左人形节拍档位 $161C(杀<2→$86 <8→$82 <25→$84 ≥25旁路) =====
+$161C  2c db 09  bit $09DB
+$161F  30 27  bmi $27
+$1621  ad d5 09  lda $09D5
+$1624  c9 19  cmp $19
+$1626  b0 2f  bcs $2F
+$1628  c9 08  cmp $08
+$162A  b0 0c  bcs $0C
+$162C  c9 02  cmp $02
+$162E  b0 10  bcs $10
+$1630  a9 86  lda $86
+$1632  8d db 09  sta $09DB
+$1635  4c 5a 16  jmp $165A
+$1638  a9 84  lda $84
+$163A  8d db 09  sta $09DB
+$163D  4c 5a 16  jmp $165A
+$1640  a9 82  lda $82
+$1642  8d db 09  sta $09DB
+$1645  4c 5a 16  jmp $165A
+$1648  ce db 09  dec $09DB
+$164B  a9 80  lda $80
+$164D  cd db 09  cmp $09DB
+$1650  d0 08  bne $08
+$1652  a9 00  lda $00
+$1654  8d db 09  sta $09DB
+$1657  4c 66 14  jmp $1466
+$165A  4c a1 14  jmp $14A1
+
+===== 出生点外推分档 $1A78(阈值 5/8/12/16/20！) =====
+$1A78  ad c5 09  lda $09C5
+$1A7B  c9 05  cmp $05
+$1A7D  90 3a  bcc $3A
+$1A7F  c9 08  cmp $08
+$1A81  90 0f  bcc $0F
+$1A83  c9 0c  cmp $0C
+$1A85  90 11  bcc $11
+$1A87  c9 10  cmp $10
+$1A89  90 13  bcc $13
+$1A8B  c9 14  cmp $14
+$1A8D  90 15  bcc $15
+$1A8F  4c aa 1a  jmp $1AAA
+$1A92  ee d0 08  inc $08D0
+$1A95  ce d1 08  dec $08D1
+$1A98  ee d0 08  inc $08D0
+$1A9B  ce d1 08  dec $08D1
+$1A9E  ee d0 08  inc $08D0
+$1AA1  ce d1 08  dec $08D1
+$1AA4  ee d0 08  inc $08D0
+$1AA7  ce d1 08  dec $08D1
+$1AAA  ee d0 08  inc $08D0
+$1AAD  ce d1 08  dec $08D1
+$1AB0  ee d0 08  inc $08D0
+$1AB3  ce d1 08  dec $08D1
+$1AB6  4c bc 1a  jmp $1ABC
+$1AB9  4c b3 18  jmp $18B3
+
+===== 人形姿表索引 右$10AE→$1E00+(x&7) 左$146E→$1E00+(x&7|8) =====
+$10AE  a4 4e  ldy $4E
+$10B0  b9 00 1d  lda $1D00
+$10B3  85 eb  sta $EB
+$10B5  29 07  and $07
+$10B7  a8  tay 
+$10B8  b9 00 1e  lda $1E00
+$10BB  8d de 08  sta $08DE
+$10BE  a5 eb  lda $EB
+$10C0  c9 e6  cmp $E6
+$10C2  b0 07  bcs $07
+$10C4  c9 64  cmp $64
+$10C6  90 0e  bcc $0E
+$10C8  4c de 10  jmp $10DE
+$10CB  ee d0 08  inc $08D0
+$10CE  a9 11  lda $11
+$10D0  8d de 08  sta $08DE
+$10D3  4c de 10  jmp $10DE
+$10D6  ce d0 08  dec $08D0
+$10D9  a9 11  lda $11
+$10DB  8d de 08  sta $08DE
+$10DE  20 8f 0a  jsr $0A8F
+$10E1  60  rts 
+$146E  a4 4e  ldy $4E
+$1470  b9 00 1d  lda $1D00
+$1473  85 eb  sta $EB
+$1475  29 07  and $07
+$1477  09 08  ora $08
+$1479  a8  tay 
+$147A  b9 00 1e  lda $1E00
+$147D  8d d1 09  sta $09D1
+
+===== 姿表与间距表字节 \$1E00-\$1E4F =====
+1E00: 11 12 13 14 15 11 12 11 | 18 19 1a 1b 18 1a 19 1b   (前8=右人形姿17-21按(x&7)；后8=左人形姿24-27按(x&7|8))
+1E10: 1f 1e 1f 1e 1f 1e 1f 1e | 1d 1e 1f 1e 1f 1e 1f 1e
+1E40: 07 0f 17 1f 27 2f 07 1f | 37 3f 47 4f 57 5f 37 3f   (\$1E48 半表供 \$15D3 槽位→出生列)

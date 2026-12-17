@@ -1,0 +1,2 @@
+8e743cc4df61489ca4f468fd7ac90fd4983fdce7ac24717f0b081acaae7b74dd  p45_wave_logic_1217/wave_logic_excerpts.txt
+00b006f9e55b863f3e7161cacdf73320197691b912e1dab9ba6242d47e23fecf  p45_wave_logic_1217/README.md
