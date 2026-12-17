@@ -961,6 +961,56 @@ fn a_poke_pair_read_by_name_leaves_the_run_without_the_bands_writes() {
     );
 }
 
+/// Spaces and a table-building line are not shapes, so a correctly fed run cannot be
+/// scored as a finding because of how it is written.
+///
+/// Trigger for this test: the forensic line predicted that scanning its newest tool
+/// (`tools/p136_paramlife_band.js`, sha256 `2fc7ea49484ea34e471fd16ba38a359545515a708668e79ce676cbbe4c128053`
+/// as recorded here — the file is not in this worktree, so nothing at run time reads
+/// it) would come back `Positional`, because it normalises the two spellings of a
+/// write on one line and feeds positionally on another. Running the shipped
+/// classifier over those bytes gave exactly one site and `Positional`, confirming the
+/// prediction — and the same run showed the *conventional* spelling of a correct feed,
+/// `for (const [a, v] of pk)` (the space after `for` that a formatter adds), coming
+/// back `Unregistered`: a finding raised against a tool that feeds its band correctly.
+/// Their tools are compact today, so nothing had gone red yet; the next tool in
+/// `/tmp` style would have been the first red that was not a defect.
+#[test]
+fn a_poke_feed_spared_by_shape_is_not_scored_on_how_it_is_written() {
+    use idiomshell::PokeShape;
+    assert_eq!(
+        poke_feed_shapes("  const pk = pokes.get(f); if (pk) for (const [a, v] of pk) m[a] = v;"),
+        vec![PokeShape::Positional],
+        "the spaced spelling of the same correct feed must score the same"
+    );
+    assert_eq!(
+        poke_feed_shapes(
+            "  const pk = pokes.get(f); if (pk) for (const kv of pk) m[ kv[0] ] = kv[1];"
+        ),
+        vec![PokeShape::Positional],
+        "spaced indexing lands just the same"
+    );
+    // A table builder that reads `.addr` for writes it has already normalised is not a
+    // second feed site. Transcribed from p136:29 (the builder) and p136:114 (the feed).
+    let normalise_then_feed = "const pokes=new Map((tapeDoc.pokes||[]).map(p=>[p.frame,(p.writes||[]).map(w=>Array.isArray(w)?[w[0]&0xffff,w[1]&0xff]:[w.addr&0xffff,w.value&0xff])]));\n  const pk=pokes.get(f); if(pk) for(const [a,v] of pk) m[a]=v;\n";
+    assert_eq!(
+        poke_feed_shapes(normalise_then_feed),
+        vec![PokeShape::Positional],
+        "one site, the feed: a builder that names its fields has already read the pair          by position for the array spelling the tape actually uses"
+    );
+    // Precedence is unchanged by whitespace: spaced *and* read by name is still the bug.
+    assert_eq!(
+        poke_feed_shapes("  const pk = pokes.get(f); if (pk) for (const w of pk) ram[w.addr & 0xffff] = w.value & 0xff;"),
+        vec![PokeShape::Dropped],
+        "the named read is checked first, spaces or not"
+    );
+    assert_eq!(
+        poke_feed_shapes("  const pk = pokes.get(f); if (pk) { applyWrites(m, pk); }"),
+        vec![PokeShape::Unregistered],
+        "undecidable still means undecidable, not merely unfamiliar"
+    );
+}
+
 /// The leg on disk: the producer of the `$BF..$C5` channel feeds its pokes by
 /// position, and the same row goes red when only the shape changes.
 ///

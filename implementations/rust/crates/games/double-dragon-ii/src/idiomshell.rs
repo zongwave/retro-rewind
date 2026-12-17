@@ -1439,6 +1439,31 @@ impl std::fmt::Display for PokeShape {
 /// that spreads across lines comes back [`PokeShape::Unregistered`] rather than being
 /// guessed at.
 ///
+/// ★ Spaces are stripped before the positional test, so `for (const [a, v] of pk)`
+/// scores exactly what the compact `for(const [a,v] of pk)` scores. Without that the
+/// leg would score the ordinary JavaScript spelling of a *correct* feed as
+/// [`PokeShape::Unregistered`] — a finding about formatting, which is not what that
+/// variant means. `Unregistered` stays reserved for sites whose shape this function
+/// genuinely cannot decide (a helper call, a feed spread over lines). The named-read
+/// test runs first and reads the raw line, because `.addr`/`.value` cannot be spaced
+/// apart: a conventionally spaced feed that still reads by name stays
+/// [`PokeShape::Dropped`].
+///
+/// A line that only *builds* the poke table is not a feed site even when it reads
+/// `.addr`: `tools/p136_paramlife_band.js:29` normalises both spellings of a write
+/// (`Array.isArray(w) ? [w[0],w[1]] : [w.addr,w.value]`) on its way into the map, and
+/// the feed is a separate line (`:114`, positional). Scoring the normaliser as a
+/// second site would report a dropped poke where the tool has none.
+///
+/// The one spelling this leg will call wrong *in the loud direction*: a line that
+/// looks the table up and normalises in the same statement —
+/// `pokes.get(f).map(w => Array.isArray(w) ? … : [w.addr, w.value])` — scores
+/// [`PokeShape::Dropped`] even though its array branch lands the writes. Deliberate.
+/// `Array.isArray` present is not enough to decide (the same guard written as
+/// `if (!Array.isArray(w)) ram[w.addr] = w.value;` reads the pair by name and drops
+/// it), and this leg exists because a silently unfed replay looks exactly like a fed
+/// one; a red that costs one look is cheaper than guessing the other way.
+///
 /// Zero sites is a legitimate reading with its own meaning: the tool ignores pokes.
 /// That is harmless on a band carrying none (`tape_play1`, `tape_fuzz_long`) and a
 /// trajectory change on one that carries them, which is why the register below states
@@ -1452,10 +1477,13 @@ pub fn poke_feed_shapes(text: &str) -> Vec<PokeShape> {
         }
         out.push(if line.contains(".addr") || line.contains(".value") {
             PokeShape::Dropped
-        } else if line.contains("[0]") || line.contains("for(const [") {
-            PokeShape::Positional
         } else {
-            PokeShape::Unregistered
+            let tight: String = line.chars().filter(|c| *c != ' ' && *c != '\t').collect();
+            if tight.contains("[0]") || tight.contains("for(const[") {
+                PokeShape::Positional
+            } else {
+                PokeShape::Unregistered
+            }
         });
     }
     out

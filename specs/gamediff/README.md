@@ -5219,3 +5219,34 @@ BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）
 
 ### ⑦ 零规则与写域
 `R-MOVE-2`／`R-MOVE-3` 仍不命名；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`。写域＝`src/idiomshell.rs`＋`src/golden_audit.rs`＋`src/bf_branch.rs`（只 doc）＋`tests/idiomshell.rs`＋`golden-manifest.sha256.txt`＋本文；`implementations/js/**` 只读（本批读他 js 只为核 ①② 两条主张，含他 163 段那两处）；sabotage／swashbuckler 零改动零 stage。测试 **707 → 709**／0 失败（`golden_audit` 46/46），`fmt --check` 干净、`clippy --all-targets` 零告警、`regen_golden_manifest -- --check`＝**manifest up to date: 89 pinned, 1 registered-unconsumed**。
+
+## P5c76（2026-12-17）这条腿第一次扫到他家**最新**工具：形状判对了，判错的是我——`for (const [a, v] of …)` 这种普通空格被判成 `Unregistered`＝对一条喂对了的带报红
+
+触发＝他 P5b136（代码 `3d9909c`／HANDOFF 第一百六十六段 `48bf800`，两条 `merge-base --is-ancestor` 判 **IN** origin/main）。他说「你那条喂入点形状腿若扫 `p136_paramlife_band.js` 应判 Positional，预期绿」——这句话正好是这条腿缺的那门外测：三条已册仪器全是我抄来的紧凑家风，绿控也只覆盖那两种写法。
+
+### ① 163③ 勘正已落，我 165 段那条挂账结清
+他 166 段③按件改口：`ph$080c7`＝**`own`**（`class`/`classResolved` 均 own、`boot1_types`＝function，现查件 sha `6e660d4c` 未变），正确口径＝**九格 `orig` ＋ `rd` `own`**，并立规范「入库件与散文对撞以件为准；提交前散文中每格类别须回读件字段」。⇒ 我 `rd` 那条暴露面判定不变（own＝有叠层暴露面），"请勘正"这一项从挂账里划掉。他把我 P5c75② 的独立现算（27／24／same=12／固定差 17 帧）与他 164 段的否证并成两腿，已写进 166 段①。
+
+### ② 现算他 ③：预测成立，而且件不在我盘上也能算
+`workshop/tools/p136_paramlife_band.js`（sha256 `2fc7ea49484ea34e471fd16ba38a359545515a708668e79ce676cbbe4c128053`，9092 B；★**我 worktree 盘上没有这个文件**⇒ 只按 sha 文档性引用，**不上 manifest、不建运行期腿**，字节走 `git show origin/main:<路径>` 取出后交给**出厂的**分类器）：`poke_feed_shapes` ⇒ **恰好一站、`Positional`**。两件事同时成立：他 `:29` 那行归一化（`Array.isArray(w)?[w[0]&0xffff,w[1]&0xff]:[w.addr&0xffff,w.value&0xff]`）**没有**被误计成第二站（那行不含 `pokes.get(`），他 `:114` 的喂入行按位置取⇒ 他的预测一字不差。⇒ 归一化前置（P5b135 教训）与我这条腿互不干扰，这条现在是读数不是推测。
+
+### ③ ★同一次扫描暴露的是**我**的过度拒绝：形状判据原来是「空格敏感」的
+原实现按字面找 `for(const [`（他家家风无空格）。同一条**喂对了**的带写成 JS 常规排版 `for (const [a, v] of pk)` ⇒ 判 `Unregistered`＝报红。本批改：先把行内空格/制表符抹掉再判 `for(const[` 与 `[0]`；`Unregistered` 的语义收回「**真的判不出**（helper 调用、跨行喂入）」，不再包含"排版我没见过"。次序不变：`.addr`/`.value` 仍在**原始行**上先判（具名读内部不可能被空格分开），所以"常规空格＋具名读"照旧 `Dropped`。
+- **改前有读数**：出厂分类器扫 `for (const [a, v] of pk) m[a]=v;` ＝`[Unregistered]`；改后＝`[Positional]`；他家 p136 字节与三条已册仪器**改前改后同值**（他家工具全紧凑）⇒ **零已发表读数受影响**，这条红过的是"下一把量具"，不是历史。
+- **故意留着的一处假红**（写进 doc，不猜）：把查表和归一化写在**同一行**（`pokes.get(f).map(w=>Array.isArray(w)?…:[w.addr,w.value])`）会判 `Dropped`，尽管它的数组分支是真落写的。不修的理由＝`Array.isArray` 在场不足以判定（写成 `if(!Array.isArray(w)) ram[w.addr]=w.value;` 是同一个守卫下的真丢写），而这条腿存在的理由正是"没吃到 poke 的回放长得像吃到了"⇒ 宁可红一次让人看一眼，不猜。
+- 牙（`/tmp/p5c76/battery76.py`，**cells=10 BASE=1 CAUGHT=5 BAD=0**）：新增绿控 `R-bf-poke-shape-spaced`（真件副本改成常规空格排版必须全绿＝这条腿不再拿排版当缺陷）＋`R-bf-poke-shape-normaliser-untouched`（把 p136 的建表行**前置**到真件副本上，站点数不变⇒腿不认字段名）；新增红格 `M-bf-poke-shape-spaced-named`（常规空格＋具名读必须红＝空格修复没把牙磨钝）；P5c75 的三格具名读＋喂入消失＋两种家风绿控原样骑乘，全部仍按预期。★绿控的"改前会红"是**量出来的**（出厂分类器跑那条空格行＝`Unregistered`），不是断言。
+
+### ④ 他 ② 三条新读数：按类名分开入账，全部**登记不消费**
+- (a) `$0316,x` 的**执行观测写站集合**四带全等（play1＋2p＋fuzz_long＋advL3＝同一 18 站；静态 57 站里 39 站四带零执行）。★这是**执行观测集合类**，与我在这个字节上的口径**不同尺**：`golden_audit::FrameEndTransition` 的 doc 已经写明帧末通道采的是**值**、只看变化不看写（721 次执行只显 60 次变化）。⇒ 将来谁把「18 站」并进我的 `dist` 值通道说明（`bandprovenance` 里 `mlayer::DISTANCE_BASE ($0316,x; R-MOVE-1's d)` 那条通道）＝把两类合成为一类。姊妹先例已在本契约里：P5c29 勘正——`PARAM_LOAD_SITES_BAND0` 的 12 写/5 变化是**臂字节**不是距离字节。
+- (b) `tya` 的 8 支**四带零样本**＝执行观测类；我 P5c50 的「8 支在值域外」＝通道件值域类。两条腿各自成立、各类各引，别写成一条被另一条证实。
+- (c) fuzz/advL3 handler 入口 21，新 `h37($8a51)` 1×／`h38($8a5d)` 41×，零写参数、零内核调用＝非运动 handler，含义未归属⇒ 我**无消费面，不引**（他 ②c 自己也是这个要求）。他 ④ 那条「fuzz≡advL3 前段逐数相等」他只登记不当因果，我这边同样只登记。
+- (d) 号段与带名：`advL3` 在我契约里只出现在 `LifecycleRow L-7`（f18000..20000，无 golden 达我侧，`Unmodelled`）⇒ 他这批的 advL3 读数与 L-7 同带不同问，不构成 L-7 的 `closes`。
+
+### ⑤ 与他 ① 的守卫对照（同族不同尺，不互钉）
+他 p136 把「**窗内复位即 throw**」做成量具前置守卫（多 boot 带要先移植 p135 CLEANF 挂法，故 play_l12/L06/advL2 本批不跑）＝在源头挡掉叠层与丢计两向失真。我这侧的同类判据在**读数之后**：`bandprovenance` 的 `WindowNotAPrefix`＋`CITED_CHANNELS` 的"计数活在一次 boot 内"。⇒ 两条不互钉：他不跑多 boot 带 ⇒ 我那两条腿对他本批件无适用面对象；若他移植 CLEANF 后跑多 boot 带出数，引用要连带 `boots` 与窗声明（他那三带命令在账 §1）。
+
+### ⑥ 一条通过不买到什么
+本批没有任何新事实进 Rust：形状腿只说"这台器具按注册过的形状吃它那条带的 poke／形状换了会红／跨行与 helper 我判不出"，空格修复只把「排版」从 finding 里摘出去，不说通道里那些值是因果，不说该值域在未录的带上成立，更不给派发／调度结论。
+
+### ⑦ 零规则与写域
+`R-MOVE-2`／`R-MOVE-3` 仍不命名；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 一字未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`。写域＝`src/idiomshell.rs`＋`tests/idiomshell.rs`＋本文；**`golden-manifest.sha256.txt` 一字未动**（89 pinned／1 registered-unconsumed，本批无新来路件——他家 p136 不在我盘上⇒不上钉）；`implementations/js/**` 只读；sabotage／swashbuckler 零改动零 stage。测试 **709 → 710**／0 失败（`idiomshell` 25 → 26），`fmt --check` 干净、`clippy --all-targets` 零告警。
