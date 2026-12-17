@@ -674,6 +674,11 @@ pub const CHANNELS: &[Channel] = &[
         file: "p5b113_tape_bossinj_s3.json",
         reader: "src/bandprovenance.rs, tests/band_provenance.rs",
     },
+    Channel {
+        helper: "bandprovenance::default_hitgate_recipe_path",
+        file: "p5c9_hitgate_grid.md",
+        reader: "src/bandprovenance.rs, tests/band_provenance.rs",
+    },
 ];
 
 /// Prefix every path-helper override is named with.
@@ -757,6 +762,7 @@ pub const OVERRIDE_ENV_VARS: &[&str] = &[
     "DD2_P122_RUNS",
     "DD2_P122_PROBE",
     "DD2_TAPE_DIR",
+    "DD2_HITGATE_RECIPE",
 ];
 
 /// Extensions this crate's readers open. Everything else in an audited
@@ -794,6 +800,9 @@ pub fn resolve(helper: &str) -> Option<PathBuf> {
         }
         "bandprovenance::default_tape_l06_path" => bandprovenance::default_tape_l06_path(),
         "bandprovenance::default_tape_bossinj_path" => bandprovenance::default_tape_bossinj_path(),
+        "bandprovenance::default_hitgate_recipe_path" => {
+            bandprovenance::default_hitgate_recipe_path()
+        }
         "trace::default_trace_path" => trace::default_trace_path(),
         "trace::default_trace_v2_path" => trace::default_trace_v2_path(),
         "trace::default_trace_v3_path" => trace::default_trace_v3_path(),
@@ -1056,6 +1065,12 @@ pub const EXTRA_AUDITED_FILES: &[&str] = &[
     "implementations/js/games/doubledragon_js/workshop/tapes/tape_play_l12.json",
     "implementations/js/games/doubledragon_js/workshop/tapes/tape_L06.json",
     "implementations/js/games/doubledragon_js/workshop/evidence/p5b113_tape_bossinj_s3.json",
+    // P5c71: the producer's reproduce recipe for the hit-gate live fixture. Read because
+    // the fixture's `tape` field is a *filename stem*, not a tape name — see
+    // `bandprovenance::recipe_label_bindings`. Costs the same as every entry here: an edit
+    // to this document that keeps the three collection lines is invisible to discovery, so
+    // only the pin and the parsed lines notice.
+    "implementations/js/games/doubledragon_js/workshop/evidence/p5c9_hitgate_grid.md",
 ];
 
 /// Whether a repository-relative path is allow-listed outside the audited

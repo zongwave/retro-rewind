@@ -141,6 +141,100 @@ pub fn default_tape_bossinj_path() -> PathBuf {
     tape_helper("bossinj")
 }
 
+/// The producer's own reproduce recipe for the hit-gate live fixture, whose rows carry
+/// a band label this crate reads (the `tape` field of a `hitgate_grid` live row).
+pub const HITGATE_RECIPE_FILE: &str = "p5c9_hitgate_grid.md";
+/// Override knob for that recipe, so a mutated copy can be audited.
+pub const DD2_HITGATE_RECIPE_ENV: &str = "DD2_HITGATE_RECIPE";
+
+/// Path of `evidence/p5c9_hitgate_grid.md`.
+#[must_use]
+pub fn default_hitgate_recipe_path() -> PathBuf {
+    if let Ok(p) = std::env::var(DD2_HITGATE_RECIPE_ENV) {
+        return PathBuf::from(p);
+    }
+    repo_root()
+        .join("implementations/js/games/doubledragon_js/workshop/evidence")
+        .join(HITGATE_RECIPE_FILE)
+}
+
+/// One line of that recipe: which tape a live-fixture band label came from, and how
+/// many frames were replayed to produce it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecipeBinding {
+    /// The label the fixture rows carry (`p12`). Derived, never typed: it is the
+    /// collector's own rule — the `--json` basename with `hg_` and `.jsonl` removed.
+    pub label: String,
+    /// The tape that line replays, as this crate names bands (`play_l12`).
+    pub band: String,
+    /// `--frames`: how far into that tape the rows were cut from.
+    pub frames: u64,
+}
+
+/// Parse the collection lines out of the producer's reproduce section.
+///
+/// Why this file rather than the producer's word: the live fixture's `tape` field is
+/// **not** a tape name. `hitgate_grid.js` derives it from the input file's basename
+/// (`tape: name` where `name` is the `--json` stem with `hg_`/`.jsonl` stripped), so
+/// `p12` is whatever tape happened to be dumped into `hg_p12.jsonl`. The forensic line
+/// answered "which one" in prose — `p12` = `play_l12` — but the answer its letter gave
+/// (`play1` carries no pokes, `play_l12` carries eleven) does not discriminate: a band
+/// with no plants is not the source of a label, it is merely consistent with it. The
+/// recipe line is the authority, and it is landed bytes:
+///
+/// ```text
+/// node tools/hitgate.js --tape tape_play_l12 --frames 13200 --win 0-13200 --json /tmp/p5c9/hg_p12.jsonl
+/// ```
+///
+/// Re-parsing it at test time, instead of copying the answer into a constant, is what
+/// makes the label a live claim: if a re-cut points `hg_p12.jsonl` at another tape, the
+/// containment leg below follows the tape rather than silently quoting the old one.
+#[must_use]
+pub fn recipe_label_bindings<P: AsRef<Path>>(path: P) -> Vec<RecipeBinding> {
+    let shown = path.as_ref().display().to_string();
+    let text = std::fs::read_to_string(path.as_ref())
+        .unwrap_or_else(|e| panic!("cannot read the hitgate recipe {shown}: {e}"));
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if !line.contains("tools/hitgate.js") || !line.contains("--tape") {
+            continue;
+        }
+        let args: Vec<&str> = line.split_whitespace().collect();
+        let want = |flag: &str| -> String {
+            args.iter()
+                .position(|a| *a == flag)
+                .and_then(|i| args.get(i + 1))
+                .copied()
+                .unwrap_or_else(|| panic!("{shown}: a hitgate.js line lacks {flag}: {line}"))
+                .to_string()
+        };
+        let tape = want("--tape");
+        let frames: u64 = want("--frames")
+            .parse()
+            .unwrap_or_else(|e| panic!("{shown}: --frames is not a number in {line}: {e}"));
+        let json = want("--json");
+        let stem = json
+            .rsplit('/')
+            .next()
+            .and_then(|b| b.strip_suffix(".jsonl"))
+            .and_then(|b| b.strip_prefix("hg_"))
+            .unwrap_or_else(|| {
+                panic!("{shown}: --json {json} is not of the form .../hg_<label>.jsonl")
+            });
+        out.push(RecipeBinding {
+            label: stem.to_string(),
+            band: tape.strip_prefix("tape_").unwrap_or(&tape).to_string(),
+            frames,
+        });
+    }
+    assert!(
+        !out.is_empty(),
+        "{shown}: no `tools/hitgate.js --tape` collection line found — the reproduce          section moved, so this parser is reading a document that no longer states how          the live fixture was cut"
+    );
+    out
+}
+
 /// One external write from a tape's `pokes` array.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Poke {

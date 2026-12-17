@@ -133,6 +133,13 @@ pub struct FlipRow {
     /// The producer's own model label for this writer.
     pub model: String,
     /// `X` at the write, when the station is an indexed one.
+    ///
+    /// ★ Carrying this into a claim needs their P5b130 caveat: inside a compiled
+    /// fast-forward block the recorder's `cpu.x` **lags**, so a `zp,X` station's `X` is a
+    /// second-class reading — their own tooling attributes such stations with a
+    /// `strict + ?(zX)` two-key and only trusts the second level when the pc edge makes
+    /// the memory station unique. Nothing in this crate reads this field today; whoever
+    /// starts must not read it as "the index this write used" on its own.
     pub x: Option<u8>,
 }
 

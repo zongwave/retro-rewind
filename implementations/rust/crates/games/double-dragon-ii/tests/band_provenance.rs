@@ -13,8 +13,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use double_dragon_ii::bandprovenance::{
-    audit_channel_source, audit_pokes, audit_row, boots_predicted, carrying_rule, poke_census,
-    read_input_tape, read_runs_rows, tape_path, ProvenanceFinding, CARRYING_CELLS, TAPE_BY_BAND,
+    audit_channel_source, audit_pokes, audit_row, boots_predicted, carrying_rule,
+    default_hitgate_recipe_path, poke_census, read_input_tape, read_runs_rows,
+    recipe_label_bindings, tape_path, ProvenanceFinding, CARRYING_CELLS, TAPE_BY_BAND,
 };
 use double_dragon_ii::dispatch_channel::{
     default_dispatch_channel_advl4_path, default_dispatch_channel_fuzz_long_path,
@@ -291,31 +292,110 @@ fn a_planted_value_on_a_carried_cell_is_reported_and_then_counted() {
         "the live $34 domain moved; re-read the containment claim below"
     );
 
-    // advl4 <-> advL4 joins cleanly. `p12` is the collector's own label and this crate
-    // has never established whether it means tape_play1 or tape_play_l12, so the
-    // containment is asserted against **both** candidates: play1 plants nothing,
-    // play_l12 plants {01}, and `{00, 11}` excludes both. The conclusion holds whichever
-    // way the label resolves - and the ambiguity itself is reported upstream, not buried.
-    for (live_band, candidates) in [
-        ("advl4", &["advL4"][..]),
-        ("p12", &["play1", "play_l12"][..]),
-    ] {
+    // Containment against **one** tape per live band. The labels are resolved through
+    // the producer's own recipe (see `the_live_fixture_names_its_tape_through_the_producers_recipe`),
+    // so `p12` is `play_l12` because the recipe line says that dump came from
+    // `--tape tape_play_l12`, not because a letter said so. P5c70 asserted both
+    // candidates while the label was open; the witness exists, so the claim narrows.
+    for (live_band, band) in [("advl4", "advL4"), ("p12", "play_l12"), ("2p", "2p")] {
         let seen = &domains[live_band];
         assert!(!seen.is_empty(), "live band {live_band} has no rows");
-        for candidate in candidates {
-            let planted: BTreeSet<u8> = poke_census(&tape(candidate))
-                .into_iter()
-                .filter(|((address, _), _)| *address == 0x0034)
-                .map(|((_, value), _)| value)
-                .collect();
-            let overlap: Vec<u8> = seen.intersection(&planted).copied().collect();
-            assert!(
-                overlap.is_empty(),
-                "live band {live_band} (= {candidate}) holds ${overlap:02x?} at $34, \
-                 which that tape plants from outside: the value in these rows is no \
-                 longer distinguishable from a poked one"
-            );
-        }
+        let planted: BTreeSet<u8> = poke_census(&tape(band))
+            .into_iter()
+            .filter(|((address, _), _)| *address == 0x0034)
+            .map(|((_, value), _)| value)
+            .collect();
+        let overlap: Vec<u8> = seen.intersection(&planted).copied().collect();
+        assert!(
+            overlap.is_empty(),
+            "live band {live_band} (= {band}) holds ${overlap:02x?} at $34, which that \
+             tape plants from outside: the value in these rows is no longer \
+             distinguishable from a poked one"
+        );
+    }
+
+    // The stronger half, and the reason the check above is not an accident of where the
+    // rows were cut from: **the plants sit inside the very window those rows came from.**
+    // `advl4` was cut from frames [0, 11200) of a 60,000-frame tape and eleven of its
+    // twelve `$34` plants fall in that stretch (only f11321 is past it); `p12` was cut
+    // from [0, 13200) and all eleven of its plants fall inside. So the machine was being
+    // poked all through the span this crate's live rows were sampled from, and none of
+    // those rows carries the planted byte.
+    let mut inside: BTreeMap<String, usize> = BTreeMap::new();
+    for binding in &recipe_label_bindings(default_hitgate_recipe_path()) {
+        let count = poke_census(&tape(&binding.band))
+            .into_iter()
+            .filter(|((address, _), _)| *address == 0x0034)
+            .map(|(_, frames)| frames.iter().filter(|f| **f < binding.frames).count())
+            .sum();
+        inside.insert(binding.label.clone(), count);
+    }
+    assert_eq!(
+        inside,
+        BTreeMap::from([
+            ("advl4".to_string(), 11usize),
+            ("p12".to_string(), 11),
+            ("2p".to_string(), 0),
+        ]),
+        "the number of $34 plants falling inside the window the live rows were cut from \
+         moved: either the recipe moved or the tape did, and with it the reach of the \
+         containment claim above"
+    );
+}
+
+/// Which tape is behind a live-fixture band label - resolved from the producer's own
+/// reproduce section, not from prose.
+///
+/// The fixture rows carry a `tape` field that is **not a tape name**: `hitgate_grid.js`
+/// sets it to the `--json` basename it was fed, minus `hg_` and `.jsonl`. So `p12` names
+/// an output file, and which tape was dumped into that file is stated in exactly one
+/// landed place. Two facts fall out that this crate had been unable to state before:
+/// every live band is cut from a span that never reaches its tape's first reset (so the
+/// hit-gate grid carries no boot-boundary caveat), and the `$34` windows are much shorter
+/// than the tapes themselves (11,200 of 60,000 and 13,200 of 100,000) - which is what the
+/// containment claim in the test above has to be read against.
+#[test]
+fn the_live_fixture_names_its_tape_through_the_producers_recipe() {
+    let bindings = recipe_label_bindings(default_hitgate_recipe_path());
+    let resolved: BTreeMap<&str, (&str, u64)> = bindings
+        .iter()
+        .map(|b| (b.label.as_str(), (b.band.as_str(), b.frames)))
+        .collect();
+    assert_eq!(
+        resolved,
+        BTreeMap::from([
+            ("2p", ("2p", 11_000)),
+            ("advl4", ("advL4", 11_200)),
+            ("p12", ("play_l12", 13_200)),
+        ]),
+        "a live-fixture label is no longer bound to this tape and frame count: the \
+         containment claim in the test above is now quoting a span that was never cut"
+    );
+
+    // Every label the fixture actually carries is bound, and nothing is bound that the
+    // fixture does not carry - the join has no orphan on either side.
+    let live = read_hitgate_live(default_hitgate_live_path());
+    let live_labels: BTreeSet<&str> = live.rows.iter().map(|r| r.tape.as_str()).collect();
+    assert_eq!(
+        live_labels,
+        BTreeSet::from(["2p", "advl4", "p12"]),
+        "the live fixture's band labels moved"
+    );
+    for binding in &bindings {
+        assert!(
+            TAPE_BY_BAND.iter().any(|(name, _)| *name == binding.band),
+            "the recipe names band {:?}, which this crate pins no tape for",
+            binding.band
+        );
+        // Scope fact, free of charge: none of these windows reaches its tape's first
+        // reset, so no live row straddles a boot.
+        assert_eq!(
+            boots_predicted(&tape(&binding.band), binding.frames),
+            1,
+            "band {} was replayed across a boot inside its live-window, so the hit-gate \
+             grid is no longer single-boot evidence",
+            binding.band
+        );
     }
 }
 

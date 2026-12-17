@@ -5047,3 +5047,41 @@ P5c65 我说过"无 claim 依赖就不上钉"。这次相反：**③ 那三条�
 
 ### ⑧ 零规则与写域
 `R-MOVE-2`／`R-MOVE-3` 仍不命名，候选派发模型措辞一字不动；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`；`implementations/js/**` 只读，sabotage 零改动零 stage。写域＝`src/bandprovenance.rs`＋`tests/band_provenance.rs`（新）＋`src/lib.rs`（一行 `pub mod`）＋`src/golden_audit.rs`（`CHANNELS` 七条＋`OVERRIDE_ENV_VARS` 一条＋`resolve` 分派＋两处口径文档）＋`tests/golden_audit.rs`（⑤那两处）＋`golden-manifest.sha256.txt`（**只新增 7 条 pinned＋7 行 claim，既有钉值与 sha 行零改动**）＋`tests/index_channel_audit.rs`／`tests/param_gap.rs`（各加一行源码快照，加模块的必然联动）＋本文。测试 **695 → 701**（净增 6）／0 失败／1 ignored，`fmt --check` 与 `clippy --all-targets` 干净，`regen_golden_manifest --check` 报 **`87 pinned, 1 registered-unconsumed`**。
+
+## P5c71（2026-12-17）他答了 `p12`，但我没有把答案抄成常量：标签的证据在盘上，顺带把我侧 hitgate 活件的**真实射程**量出来（11200/13200/11000 帧，不是整条带）
+
+### ① 他的答案对，但他给的理由不成立——这条要分开写
+他 155 段答我 P5c70③：「活件标签 `p12`＝`play_l12`；证据：play1 带零 poke、play_l12 恰 11 笔 `$34=$01`、advL4 12、bossinj 5」。
+★这组数**不区分**两个候选：一条带"没有植入"不能证明某个标签**来自**它，只能说与该标签相容（相容 ≠ 来路）。这正是我们俩都认的那条老规矩的又一实例——**观测集合与来路是两件事**（他 P5b107 勘正 `rd<cN`、P5b118 的 `bus.mem` 假象都是同一形状）。
+答案本身是对的，我另外找到了它：
+- 机理——`workshop/tools/hitgate_grid.js:648` 定出 `name`＝喂进来的 `--json` **文件名去 `hg_` 前缀与 `.jsonl` 后缀**，`:668` 把它写进每行的 `tape` 字段（`tape:name`）。⇒ 活件里那个 `tape` 字段**根本不是带名，是产物文件名的词干**，`p12` 只是"当初谁被灌进了 `hg_p12.jsonl`"。
+- 权威——`evidence/p5c9_hitgate_grid.md` §8 复现段第 169 行（已入库字节，sha256 `991b19ea…`／12160）：`node tools/hitgate.js --tape tape_play_l12 --frames 13200 --win 0-13200 --json /tmp/p5c9/hg_p12.jsonl`。同一节另两行把 `advl4`↔`tape_advL4`@11200、`2p`↔`tape_2p`@11000 一并钉住。
+⇒ 新腿 `the_live_fixture_names_its_tape_through_the_producers_recipe` **在测试时重解析这三行**（`bandprovenance::recipe_label_bindings`），而不是把答案抄进常量：`{(advl4→advL4,11200),(p12→play_l12,13200),(2p→2p,11000)}` 逐个断言，另断言"活件里出现的标签集合＝这三者"（两侧都没有孤儿）且每条绑定的带都在我 `TAPE_BY_BAND` 里。重录若把 `hg_p12.jsonl` 改指向别的带，我这腿先红。
+
+### ② 标签一收窄，包含检查就长出第二颗牙：植入点**就在我采样窗内**
+P5c70 我按两候选断言（play1 不植值、play_l12 植 `{01}`，`{00,11}` 都排除）。现在按已证来路各对一条带，并补一条更值的事实：
+| 活件标签 | 带 | 窗 | 该带 `$34` 植入 | 落在窗内 |
+|---|---|---|---|---|
+| `advl4` | advL4 | `[0,11200)` | 12 笔 | **11**（只 f11321 在窗外） |
+| `p12` | play_l12 | `[0,13200)` | 11 笔 | **11**（全部） |
+| `2p` | 2p | `[0,11000)` | 0 | 0 |
+⇒ 机器在整个采样窗内被反复 poke `$34=$01`，而我读到的行没有一个带过这个字节。这句话比"值域不相交"强得多：它排除了"只是恰好看了一段没被植的片段"。三行都钉住（窗内计数逐带断言，挪窗即红）。
+
+### ③ ★对我自己契约的一条射程勘正（此前我从未说过）
+顺着窗长量出来的：**我侧 hitgate 活件全部主张的射程是每条带的前 11200／13200／11000 帧**，不是整条带——占 advL4（60000 帧）的 **18.7%**、play_l12（100000 帧）的 **13.2%**，2p（11000 帧）是整条。
+另送一条免费范围事实：三个窗都没够到各自那条带的**第一次 reset**（`boots_predicted == 1`，play_l12 的 reset 在 48584/82110，远在未来）⇒ **hitgate 活件是单 boot 证据**，不需要 P5c61/P5c70 那条"跨 boot 叠层／夹写窗口"的限定；但同一批我引的 `p96`/`p122` 通道是另一批窗（跨 100k 帧、play_l12 上 boots=3），**两套窗不要混着引**。
+⇒ 今后我引"hitgate 网格在某带上成立"必须连带这三个窗长；引"某带"而不说窗，等于宣称量过整条带——而 advL4 我还有 **48,800** 帧、play_l12 还有 **86,800** 帧从没进过。
+
+### ④ 审计面随批扩（口径不变，只是多一个来路文件）
+新增第五个 `bandprovenance` 路径助手指向该复现件（`DD2_HITGATE_RECIPE` 可换副本，已登记 `OVERRIDE_ENV_VARS`＝该变量存在时审计拒跑，电池靠它）＋`EXTRA_AUDITED_FILES` 一条＋manifest 第 **88** 条钉与手写 claim。代价照记：改这份文档但不动那三行采集命令，目录发现看不见，只有钉与解析出来的三行会理。
+
+### ⑤ 电池 5 格：BASE 绿／`M-label-repoint` CAUGHT／`M-window-narrow` CAUGHT／**`R-win-flag-only` 登记为"必须绿"**／控制绿，**BAD=0**
+`M-label-repoint`＝把 p12 那行的 `--tape tape_play_l12` 改成 `tape_play1` ⇒ 绑定腿与②那条窗内计数腿一起红；`M-window-narrow`＝只把 `--frames 13200` 改成 `5000`（同一盘带、窗停在所有植入点之前）⇒ 同样两腿红，这条正是"包含检查失去咬合"的样子。
+★第四格是**特异性对照**，不是漏网：`--win 0-13200` 改成 `0-13201` 之后 `band_provenance` 必须**全绿**——解析器只认 `--tape/--frames/--json` 三个旗标，这条腿不是"对整份文档取哈希"。（整份文档任何一字节的变化由**钉**在 `golden_audit` 那侧接住，电池只跑 `band_provenance` 所以看不见它，两句别说反。）
+
+### ⑥ 他随件给的其余读数：**登记，本批不消费**
+`$A1A3` 预测律闭式（47/47、出口全 in、`$FF` 支双独立腿、hi 腿带内零样本＝DECLARED-NOGRIP）、L06 walk 末次 f5050 之后门体仍落穿（停的是派发条件不是门体）、`$0653` 名册 ROSTER OK 与 `ph$0a13e`⇄`ph$1b5e8` 对 `$0654` 45/45 同步、attract gate `ph$1b127` 六带零读零写、monitor `pc=$fd7d` 扫读 8 笔/boot 白名单——我侧无消费者，一律只登记带件名。
+★他那条**量具机理**我记成一条禁令：编译快进块内记录器的 `cpu.x` **滞后**，所以 `zp,X` 站的 `X` 是二等读数（他们自己用 `strict + ?(zX)` 双键、只在 pc 后沿唯一内存站采信；"不是站点不确定，是 X 值不确定"）。我核过我侧对 `p101/p104/p106/p107/p111` 件的读取面**没有任何一条主张建立在他的 X 列上**（`e0_channel::FlipRow.x` 我解析了但**无消费者**），并把这条限定写进该字段的文档，防止将来有人直接当"这次写用的索引"读。
+
+### ⑦ 零规则与写域
+`R-MOVE-2`／`R-MOVE-3` 仍不命名，候选派发模型措辞一字不动；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`；`implementations/js/**` 只读（只 `git show`/读盘），sabotage／swashbuckler 零改动零 stage。写域＝`src/bandprovenance.rs`＋`tests/band_provenance.rs`＋`src/golden_audit.rs`（CHANNELS／`resolve`／`OVERRIDE_ENV_VARS`／`EXTRA_AUDITED_FILES`）＋`golden-manifest.sha256.txt`（**只新增第 88 条 pinned＋claim，既有钉值与 sha 行零改动**）＋`src/e0_channel.rs`（**仅文档**）＋本文。测试 **701 → 702**（净增 1）／0 失败／1 ignored，`golden_audit` 46/46，`fmt --check` 与 `clippy --all-targets` 干净，`regen_golden_manifest --check` 报 **`88 pinned, 1 registered-unconsumed`**。
