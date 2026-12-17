@@ -42,6 +42,7 @@ use crate::domain_export;
 use crate::domain_field_face_tests::exported_fields;
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::booted_machine_seeded;
+use crate::domain_opening_tests::domain_opening_seeded;
 use crate::domain_paddle_band_tests::{
     p156_bombs_first_hand, p156_dense_trigger, p156_ride_to_boundary, p156_trace_from,
     p159_watched_bytes, ride_life_frame_fused, steer_zigzag_port, HandView, P156Write, TriggerView,
@@ -57,7 +58,8 @@ use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
     add_score, hires_line, is_hires_address, read_paddle_count_in_window, x_pixel_mask,
     x_pixel_to_column, Bcd16, BombScanWindow, DomainSnapshot, Fixed8x8, Game, GunInput, PageWriter,
-    Screen, Shell, Sighting, BOMB_CONTACT_FLOOR, GUN_ANGLE_MIN, HIRES_PAGE_BASE, SHELL_DELTA_TABLE,
+    Screen, Shell, Sighting, BOMB_CONTACT_FLOOR, GROUND_COLUMNS, GUN_ANGLE_MIN, HIRES_PAGE_BASE,
+    SHELL_DELTA_TABLE,
 };
 use std::collections::BTreeMap;
 
@@ -4426,6 +4428,288 @@ fn p266a_a_life_nobody_plays_walks_the_saboteur_into_the_frame_diff() {
         );
     }
     println!("P266a 交叉口径 OK：{walked:?} vs 开枪命 {}", shooting.death);
+}
+
+/// 【P267a】`$5B26` para_horiz_mvmt 的起点：一列走七步（`7..=1`，`0` 那帧交给下一列）。
+const WALK_FRAMES_PER_COLUMN: u8 = 7;
+/// 【P267a】`$5993` ExplodeGun 的两条到位列：side 1 从左逼近第 **16** 列，side 2 从右逼近第 **21** 列。
+const GUN_COLUMN_LEFT: u8 = 16;
+/// [`GUN_COLUMN_LEFT`] 的另一半（side 2）。
+const GUN_COLUMN_RIGHT: u8 = 21;
+/// 【P267a】`$41F7-$41F9` 给炮上弦 `$64`，同帧 `$41FC` 立刻 DEC ⇒ 快照能看见的**第一个**读数。
+const GUN_TIMER_FIRST_READING: u8 = 99;
+/// 【P267a】上弦之后到离开 MAIN 的帧数（`$41FC` 的 DEC 跑到 0 那一帧交 `warm_init`）。
+const GUN_TIMER_FRAMES: u32 = 99;
+
+/// 【P267a】一条 hands-off 命里**会走的人的形状**（纯域内读数；【P259a】已把「纯域内尺子量的是
+/// 同一样东西」钉到对账层面，本批用它找形状，死亡帧那枚再拿【P266a】的机器命对一次口径）。
+#[derive(Clone, Debug, Default)]
+struct WalkShape {
+    /// 离开 MAIN 那一帧（`awaits_key` 起来）
+    death: u32,
+    /// `exploding_gun_counter` 第一次离开 0 的那一帧＝`$5993` ExplodeGun
+    arrival: u32,
+    /// `$5B27` 旗子举着的帧数（到位之后那 99 帧计时器里它一直举着）
+    present_frames: u32,
+    /// `$5B26-$5B2D` 整块**变过**的帧数
+    changed_frames: u32,
+    /// 按列分组的相位：`(列, 起始帧, 帧数)`——同一列被反复占（reseat 每次重扫）就分多段
+    phases: Vec<(u8, u32, u32)>,
+    /// 每一步的现场 `(帧, 边, 列, 行, 水平步)`
+    steps: Vec<(u32, u8, u8, u8, u8)>,
+    /// 地面每一格的每一次升降 `(帧, 列, 前, 后)`
+    ground_events: Vec<(u32, usize, u8, u8)>,
+    /// 到位那一帧**前一帧**与**当帧**的武装门三枚读数（飞艇数／直升机数／`status|old_status`
+    /// 非零的伞兵槽数——★不是「活伞兵数」，本批按 `$5949` 那圈 OR 的写法读）
+    gate_before_arrival: (u8, u8, u32),
+    gate_at_arrival: (u8, u8, u32),
+}
+
+/// 【P267a】纯域内 hands-off 骑一条命（一个键都不按），逐帧收 [`WalkShape`]。
+fn walk_shape_hands_off(seed: u16) -> WalkShape {
+    // ★三枚要按**门自己的写法**读：`$5949` 那一圈 OR 读的是 `status | old_status`，不是
+    // 「活伞兵」——一具早就落地的伞兵靠 `old_status` 也能把武装门按住（本批量到的就是这条）。
+    let gate_reads = |snapshot: &DomainSnapshot| {
+        let latched = u32::try_from(
+            snapshot
+                .paras
+                .iter()
+                .filter(|para| para.status | para.old_status != 0)
+                .count(),
+        )
+        .expect("para slots fit a u32");
+        (
+            snapshot.active_bomber_count,
+            snapshot.helicopter_count,
+            latched,
+        )
+    };
+    let mut game = domain_opening_seeded(Bcd16::new(0x34, 0x12), seed);
+    let mut prev = game.snapshot().clone();
+    let mut shape = WalkShape::default();
+    let mut frame = 0_u32;
+    loop {
+        game.tick(0, [false, false]);
+        frame += 1;
+        let now = game.snapshot().clone();
+        if now.saboteur.walk_in_progress != 0 {
+            shape.present_frames += 1;
+        }
+        if now.saboteur != prev.saboteur {
+            shape.changed_frames += 1;
+            shape.steps.push((
+                frame,
+                now.sabotage_side,
+                now.saboteur.walk_x_hi,
+                now.saboteur.walk_y,
+                now.saboteur.horizontal_mvmt,
+            ));
+            let last = shape.phases.last_mut();
+            match last {
+                Some(phase) if phase.0 == now.saboteur.walk_x_hi => phase.2 += 1,
+                _ => shape.phases.push((now.saboteur.walk_x_hi, frame, 1)),
+            };
+        }
+        for column in 0..GROUND_COLUMNS {
+            if now.ground[column] != prev.ground[column] {
+                shape
+                    .ground_events
+                    .push((frame, column, prev.ground[column], now.ground[column]));
+            }
+        }
+        if now.gun_exploding() && shape.arrival == 0 {
+            shape.arrival = frame;
+            shape.gate_at_arrival = gate_reads(&now);
+            shape.gate_before_arrival = gate_reads(&prev);
+        }
+        if now.awaits_key {
+            shape.death = frame;
+            break;
+        }
+        if frame >= 6_000 {
+            panic!("词 {seed:#06x}: hands-off 这条命跑到 {frame} 帧还没死");
+        }
+        prev = now;
+    }
+    shape
+}
+
+/// 【P267a】★把【P266a】那条「没人玩的命」里会走的人**钉成形状**：三条命、五件事。
+///
+/// ① **到位即死亡计时**：六条命（探针）全部满足 `death == arrival + 99`（`$41F7` 上弦 `$64` ＋
+/// 同帧 DEC ⇒ 快照第一个读数 **99**，之后 98 次 DEC 跑到 0 交 `warm_init`）。
+/// ② ★**两条完全不同的到位形状**：词 `$0000`／`$ffff`／`$0000`×22 这一族里 `$5B27` 举旗与
+/// ExplodeGun **在同一帧**（整块 `$5B26-$5B2D` 全零、一步没走）——缺口早就在炮跟前（`$0000` 的
+/// 第 **16** 列在 f526 就被抬到 4，`sabo_detect` 的 `ground[16] >= 4` 从那一帧起就一直成立），
+/// 缺的是**武装门**——`$5949` 那一圈 OR 读的是每一枚伞兵槽的 `status | old_status` ＋ 两枚飞艇计数，
+/// 于是缺口在炮跟前**白站了 95 帧**（f526 → f621）；词 `$291B`／`$8ACE`／`$1234` 那一族才真走路。
+/// ③ **一列七帧**（`$5B26` 从 6 数到 0）＋**每一列收尾做一对地面读写**：把**向炮那一侧的邻列抬 1**、
+/// 把**自己站的这列挖 1**（`$5999/$59B1` NeedMove 与 `$59B4` PrepAnim）。
+/// ④ ★**reseat 不是单调逼近**：每一列收尾时 `sabo_cycle_reseat` 重扫一遍缺口，所以会走的人
+/// **会往回跳**——`$8ACE` 在 f828 还在第 **15** 列（离炮一列），f829 重扫后跳到第 **11** 列。
+/// ⑤ ★**旗子举着的帧数 ≠ 走路的帧数**：到位之后 `$5B27` 在整段 99 帧计时器里一直为 1，
+/// 所以【P266a】那句「`saboteur` 只动 1 帧」说的是**块变过**，不是「他只走了一帧」。
+#[test]
+fn p267a_the_walker_walks_seven_frames_per_column_and_digs_what_it_stands_on() {
+    // ── 词 $291B：真走路那一族（骑机器那条命报 death 1,130；纯域内报 1,131＝【P266a】那句口径差）
+    let walk = walk_shape_hands_off(0x291B);
+    assert_eq!(
+        walk.death,
+        walk.arrival + GUN_TIMER_FRAMES,
+        "$291B：到位与死亡之间不再是 99 帧计时器"
+    );
+    assert_eq!(walk.death, 1_131, "$291B：纯域内死亡帧（机器命是 1,130）");
+    assert_eq!(walk.arrival, 1_032, "$291B：到位帧变了");
+    assert_eq!(
+        walk.gate_at_arrival,
+        (0, 0, 0),
+        "$291B：到位那一帧武装门的三枚读数竟然不是全零"
+    );
+    assert_eq!(
+        (walk.present_frames, walk.changed_frames),
+        (317, 217),
+        "$291B：举旗帧数／块变帧数变了（★两者不相等正是本批第 ⑤ 条；217 与【P266a】机器命上\n         `saboteur` 动过的帧数逐字相同）"
+    );
+    assert_eq!(
+        walk.present_frames,
+        walk.changed_frames + GUN_TIMER_FRAMES + 1,
+        "$291B：举旗的帧数不再是「走路的帧数＋整段计时器＋到位那一帧」"
+    );
+    assert_eq!(
+        walk.phases[0],
+        (25, 815, 7),
+        "$291B：第一段列相位不是 side 2 从第 25 列起走七帧"
+    );
+    assert_eq!(
+        walk.phases[..4],
+        [(25, 815, 7), (24, 822, 7), (23, 829, 7), (22, 836, 7)],
+        "$291B：一列七帧、逐列向炮逼近这条 cadence 变了"
+    );
+    assert!(
+        walk.phases
+            .iter()
+            .all(|phase| phase.2 == u32::from(WALK_FRAMES_PER_COLUMN)),
+        "$291B：有不是七帧的列相位：{:?}",
+        &walk.phases[..walk.phases.len().min(6)]
+    );
+    assert_eq!(
+        walk.ground_events[6..14],
+        [
+            (815, 25, 0, 1),
+            (815, 26, 1, 0),
+            (822, 24, 0, 1),
+            (822, 25, 1, 0),
+            (829, 23, 0, 1),
+            (829, 24, 1, 0),
+            (836, 22, 0, 1),
+            (836, 23, 1, 0),
+        ],
+        "$291B：每一列收尾那对读写（抬邻列向炮＋挖自己站的列）形状变了"
+    );
+    assert_eq!(
+        walk.steps[0],
+        (815, 2, 25, 184, WALK_FRAMES_PER_COLUMN - 1),
+        "$291B：起步现场（帧／边／列／行／水平步）变了"
+    );
+    // ── 词 $0000：到位与武装同一帧那一族（缺口在炮跟前，等的是天空一空）
+    let instant = walk_shape_hands_off(0x0000);
+    assert_eq!(
+        (instant.arrival, instant.death),
+        (621, 720),
+        "$0000：短形状变了"
+    );
+    assert_eq!(
+        instant.changed_frames, 1,
+        "$0000：会走的人竟然走了不止一帧——本批那条「同一帧到位」被否证"
+    );
+    assert_eq!(
+        instant.steps,
+        vec![(621, 1, 0, 0, 0)],
+        "$0000：那一帧的整块读数不是「旗子举着、其余全零」"
+    );
+    assert_eq!(
+        instant.present_frames,
+        GUN_TIMER_FRAMES + 1,
+        "$0000：旗子举着的帧数＝到位那一帧＋整段计时器"
+    );
+    assert_eq!(
+        instant
+            .ground_events
+            .iter()
+            .find(|event| event.1 == usize::from(GUN_COLUMN_LEFT))
+            .copied(),
+        Some((526, 16, 3, 4)),
+        "$0000：第 16 列不是 f526 被抬到 4 ⇒ `sabo_detect` 的 `ground[16] >= 4` 这一句不是本批要找的开关"
+    );
+    assert_eq!(
+        instant.arrival - 526,
+        95,
+        "$0000：缺口在炮跟前站了 95 帧才等到武装门开——「门比缺口稀缺」这条读数变了"
+    );
+    // ── 词 $8ACE：reseat 往回跳那一族
+    let jump = walk_shape_hands_off(0x8ACE);
+    assert_eq!(
+        (jump.arrival, jump.death),
+        (948, 1_047),
+        "$8ACE：到位／死亡帧变了"
+    );
+    let at = jump
+        .steps
+        .iter()
+        .position(|step| step.0 == 828)
+        .expect("$8ACE：f828 那一步没了");
+    assert_eq!(
+        (jump.steps[at].2, jump.steps[at + 1].0, jump.steps[at + 1].2),
+        (15, 829, 11),
+        "$8ACE：reseat 那一次往回跳（15 列 → 11 列）不在了——会走的人不是单调逼近炮"
+    );
+    println!(
+        "P267a OK：$291B 到位 f{} 死亡 f{}（举旗 {} 帧／块变 {} 帧／列相位 {} 段）；$0000 同一帧到位 f{}；$8ACE 回跳 f828 列15→f829 列11",
+        walk.arrival,
+        walk.death,
+        walk.present_frames,
+        walk.changed_frames,
+        walk.phases.len(),
+        instant.arrival
+    );
+}
+
+/// 【P267a】探针：六个开机词的 hands-off 命里会走的人各是什么形状（纯域内，秒级）。
+/// ★留着的原因：②「同一帧到位」那一族与③「真走路」那一族**各占一半**，再往外扩词要找的
+/// 是**第三条**分支——`SaboCycle::LeftCity`（人走出城外，`ground[39]` 抬／左半挖到程序字节 `$44E5`），
+/// 这六个词里一次没出现。
+#[test]
+#[ignore = "P267a 探针：六个开机词的 hands-off 形状（纯域内，找 LeftCity 那条分支）"]
+fn p267a_probe_how_far_the_walker_walks_and_how_it_ends() {
+    for seed in [0x0000u16, 0x291B, 0x8ACE, 0xFFFF, 0x1234, 0xBEEF] {
+        let shape = walk_shape_hands_off(seed);
+        let jumps: Vec<String> = shape
+            .phases
+            .windows(2)
+            .filter_map(|pair| {
+                (pair[0].0.abs_diff(pair[1].0) > 1)
+                    .then(|| format!("f{} 列{}→{}", pair[1].1, pair[0].0, pair[1].0))
+            })
+            .collect();
+        println!(
+            "P267a 词 {seed:#06x}：到位 f{} 死亡 f{}（＝到位＋{}）| 举旗 {} 帧 | 块变 {} 帧 | 列相位 {} 段 | 地面读写 {} 笔 | 到位时天空 {:?}（前一帧 {:?}）",
+            shape.arrival,
+            shape.death,
+            shape.death - shape.arrival,
+            shape.present_frames,
+            shape.changed_frames,
+            shape.phases.len(),
+            shape.ground_events.len(),
+            shape.gate_at_arrival,
+            shape.gate_before_arrival
+        );
+        println!(
+            "    列相位前 8 段：{:?} | 往回跳 {} 次：{}",
+            &shape.phases[..shape.phases.len().min(8)],
+            jumps.len(),
+            jumps.join(" ; ")
+        );
+    }
 }
 
 /// 【P263a】★同一颗词 `$0000`、换一条**更长的命**——送墨表行 **22**（多一道开火闸，纯域内
