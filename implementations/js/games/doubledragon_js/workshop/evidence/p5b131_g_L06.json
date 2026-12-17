@@ -1,0 +1,738 @@
+{
+ "schema": "dd2-p131-a1f9-gate/v1",
+ "mutate": null,
+ "tape": "tape_L06.json",
+ "srcSha": "9e569d8c8b5be4e66082d32b632b4475ef9f362f2f08190109e62453a874b98a",
+ "from": 2600,
+ "frames": 57400,
+ "window": [
+  2600,
+  60000
+ ],
+ "mode": "passthrough",
+ "boots": 2,
+ "pokeSync": 0,
+ "totals": {
+  "r_role_data": 37781,
+  "r_role_dummy": 9277,
+  "gate_shellcall": 23831,
+  "gate_lda": 23831,
+  "tail_hits": 23831,
+  "jsrw_shellcall": 726,
+  "jsr_a20f_site": 726,
+  "a20f_shellcall": 726,
+  "a20f_visits": 726,
+  "a20f_via_jsr": 726,
+  "r_amb": 11,
+  "r_bymark": 10580,
+  "r_role_idx": 10580,
+  "boots_in_window": 1,
+  "boots_all": 1,
+  "r_ext": 1
+ },
+ "sites": [
+  {
+   "site": "ph$1fd7b sta ($04),Y",
+   "rout": "page4_fill_shift",
+   "n": 1,
+   "same": 0,
+   "vals": {
+    "00": 1
+   }
+  },
+  {
+   "site": "ph$1ed47 sta $0435",
+   "rout": "main_init_ed0d",
+   "n": 1,
+   "same": 0,
+   "vals": {
+    "01": 1
+   }
+  },
+  {
+   "site": "ph$1ed68 sta $0435",
+   "rout": "main_init_ed0d",
+   "n": 1,
+   "same": 1,
+   "vals": {
+    "01": 1
+   }
+  }
+ ],
+ "wrows": [
+  {
+   "i": 1,
+   "f": 26103,
+   "boot": 2,
+   "cell": "$0435",
+   "pre": "ff",
+   "post": "00",
+   "same": false,
+   "ip": "ph$1fd7b",
+   "txt": "sta ($04),Y",
+   "rout": "page4_fill_shift",
+   "pc": "$fd7d"
+  },
+  {
+   "i": 2,
+   "f": 26103,
+   "boot": 2,
+   "cell": "$0435",
+   "pre": "00",
+   "post": "01",
+   "same": false,
+   "ip": "ph$1ed47",
+   "txt": "sta $0435",
+   "rout": "main_init_ed0d",
+   "pc": "$ed4a"
+  },
+  {
+   "i": 3,
+   "f": 26103,
+   "boot": 2,
+   "cell": "$0435",
+   "pre": "01",
+   "post": "01",
+   "same": true,
+   "ip": "ph$1ed68",
+   "txt": "sta $0435",
+   "rout": "main_init_ed0d",
+   "pc": "$ed6b"
+  }
+ ],
+ "rsites": [
+  {
+   "site": "ph$0a0d7 lda $0435",
+   "rout": "scenestream_modegate_a0d7",
+   "n": 23831,
+   "vals": {
+    "01": 23831
+   }
+  },
+  {
+   "site": "ph$0a9aa lda $0435",
+   "rout": "bar_value_emit_scaled",
+   "n": 11860,
+   "vals": {
+    "01": 11860
+   }
+  },
+  {
+   "site": "ph$0ac87 sta $0535,X（哑读）",
+   "rout": "copy32_record_to_table",
+   "n": 4430,
+   "vals": {
+    "01": 4430
+   }
+  },
+  {
+   "site": "ph$1f56f lda $0435",
+   "rout": "vram_slot_write2_f56e",
+   "n": 1795,
+   "vals": {
+    "01": 1795
+   }
+  },
+  {
+   "site": "ph$0ac7b sta $0535,X（哑读）",
+   "rout": "fill_y_bytes_to_d4b1",
+   "n": 1496,
+   "vals": {
+    "01": 1496
+   }
+  },
+  {
+   "site": "ph$1c68b lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 1314,
+   "vals": {
+    "01": 1314
+   }
+  },
+  {
+   "site": "ph$1c7a9 lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 1041,
+   "vals": {
+    "01": 1041
+   }
+  },
+  {
+   "site": "ph$1c78d lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 1039,
+   "vals": {
+    "01": 1039
+   }
+  },
+  {
+   "site": "ph$1c6e5 lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 1033,
+   "vals": {
+    "01": 1033
+   }
+  },
+  {
+   "site": "ph$1c7cc sbc ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 1032,
+   "vals": {
+    "01": 1032
+   }
+  },
+  {
+   "site": "ph$1c71d lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 1029,
+   "vals": {
+    "01": 1029
+   }
+  },
+  {
+   "site": "ph$1c771 lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 1029,
+   "vals": {
+    "01": 1029
+   }
+  },
+  {
+   "site": "ph$1c739 lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 1026,
+   "vals": {
+    "01": 1026
+   }
+  },
+  {
+   "site": "ph$0ac01 sta $0535,X（哑读）",
+   "rout": "record_emit_header",
+   "n": 1019,
+   "vals": {
+    "01": 1019
+   }
+  },
+  {
+   "site": "ph$1c755 lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 1019,
+   "vals": {
+    "01": 1019
+   }
+  },
+  {
+   "site": "ph$1c701 lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 1017,
+   "vals": {
+    "01": 1017
+   }
+  },
+  {
+   "site": "ph$0a963 sta $0535,X（哑读）",
+   "rout": "bar_emit_t23_y40",
+   "n": 555,
+   "vals": {
+    "01": 555
+   }
+  },
+  {
+   "site": "ph$0aab1 sta $0535,X（哑读）",
+   "rout": "bar_emit_t23_y80",
+   "n": 375,
+   "vals": {
+    "01": 375
+   }
+  },
+  {
+   "site": "ph$0ab0c sta $0535,X（哑读）",
+   "rout": "bar_nibbles_tail",
+   "n": 374,
+   "vals": {
+    "01": 374
+   }
+  },
+  {
+   "site": "ph$0a9d3 sta $0535,X（哑读）",
+   "rout": "bar_value_emit_scaled",
+   "n": 368,
+   "vals": {
+    "01": 368
+   }
+  },
+  {
+   "site": "ph$13517 lda $0435",
+   "rout": "cooldown_reload_b506",
+   "n": 266,
+   "vals": {
+    "01": 266
+   }
+  },
+  {
+   "site": "ph$0a94f sta $0535,X（哑读）",
+   "rout": "bar_emit_t23_y40",
+   "n": 186,
+   "vals": {
+    "01": 186
+   }
+  },
+  {
+   "site": "ph$0aaa3 sta $0535,X（哑读）",
+   "rout": "bar_emit_t23_y80",
+   "n": 186,
+   "vals": {
+    "01": 186
+   }
+  },
+  {
+   "site": "ph$0aa92 sta $0535,X（哑读）",
+   "rout": "bar_emit_t23_y80",
+   "n": 183,
+   "vals": {
+    "01": 183
+   }
+  },
+  {
+   "site": "ph$1c5e4 sta $0535,X（哑读）",
+   "rout": "record_emit_c596",
+   "n": 61,
+   "vals": {
+    "01": 61
+   }
+  },
+  {
+   "site": "ph$193b9 lda $0435",
+   "rout": "slot_stream_spawn_92f7",
+   "n": 19,
+   "vals": {
+    "01": 19
+   }
+  },
+  {
+   "site": "ph$1c290 sta $0535,X（哑读）",
+   "rout": "scroll_record_tail_c213",
+   "n": 18,
+   "vals": {
+    "01": 18
+   }
+  },
+  {
+   "site": "ph$1829e ldx $0435",
+   "rout": "window_state3b_8286",
+   "n": 6,
+   "vals": {
+    "01": 6
+   }
+  },
+  {
+   "site": "ph$1b5a4 sta $0535,X（哑读）",
+   "rout": "scene_mode3_service_b37f",
+   "n": 5,
+   "vals": {
+    "01": 5
+   }
+  },
+  {
+   "site": "ph$1d78c sta $0535,X（哑读）",
+   "rout": "sprite_seq_reload_d741",
+   "n": 5,
+   "vals": {
+    "01": 5
+   }
+  },
+  {
+   "site": "ph$1b58d sta $0535,X（哑读）",
+   "rout": "scene_mode3_service_b37f",
+   "n": 4,
+   "vals": {
+    "01": 4
+   }
+  },
+  {
+   "site": "ph$1d7b6 sta $0535,X（哑读）",
+   "rout": "sprite_seq_reload_d741",
+   "n": 3,
+   "vals": {
+    "01": 3
+   }
+  },
+  {
+   "site": "ph$1c248 sta $0535,X（哑读）",
+   "rout": "scroll_record_tail_c213",
+   "n": 3,
+   "vals": {
+    "01": 3
+   }
+  },
+  {
+   "site": "ph$1c5c8 sta $0535,X（哑读）",
+   "rout": "record_emit_c596",
+   "n": 3,
+   "vals": {
+    "01": 3
+   }
+  },
+  {
+   "site": "ph$1f456 ldy $0435",
+   "rout": "scene_init_seq_f3df",
+   "n": 2,
+   "vals": {
+    "01": 2
+   }
+  },
+  {
+   "site": "ph$1958a ldy $0435",
+   "rout": "dead_slot_mark_9588",
+   "n": 2,
+   "vals": {
+    "01": 2
+   }
+  },
+  {
+   "site": "ph$1d7ea sta $0535,X（哑读）",
+   "rout": "sprite_seq_reload_d741",
+   "n": 2,
+   "vals": {
+    "01": 2
+   }
+  },
+  {
+   "site": "ph$1c7b7 lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 1,
+   "vals": {
+    "01": 1
+   }
+  },
+  {
+   "site": "ph$1e2bf sta $0535,X（哑读）",
+   "rout": "record_write_tileset_e296",
+   "n": 1,
+   "vals": {
+    "01": 1
+   }
+  }
+ ],
+ "dynSites": [],
+ "aperture": {
+  "GATE=gen": 2,
+  "JMPF9=compiled": 2,
+  "TAIL=compiled": 2,
+  "JSRW=gen": 2,
+  "FAM=gen": 2,
+  "FAMBCS=compiled": 2,
+  "FAMJSR=compiled": 2,
+  "A20F=gen": 2
+ },
+ "ambClusters": [
+  {
+   "key": "ph$1c701 ph$1c702",
+   "members": [
+    {
+     "ip": "ph$1c702",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c701",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c7a9 ph$1c7aa",
+   "members": [
+    {
+     "ip": "ph$1c7aa",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c7a9",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c755 ph$1c756",
+   "members": [
+    {
+     "ip": "ph$1c756",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c755",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c71d ph$1c71e",
+   "members": [
+    {
+     "ip": "ph$1c71e",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c71d",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c68b ph$1c68c",
+   "members": [
+    {
+     "ip": "ph$1c68c",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c68b",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c7cc ph$1c7cd",
+   "members": [
+    {
+     "ip": "ph$1c7cd",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c7cc",
+     "txt": "sbc ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c6e5 ph$1c6e6",
+   "members": [
+    {
+     "ip": "ph$1c6e6",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c6e5",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c739 ph$1c73a",
+   "members": [
+    {
+     "ip": "ph$1c73a",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c739",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c771 ph$1c772",
+   "members": [
+    {
+     "ip": "ph$1c772",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c771",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c78d ph$1c78e",
+   "members": [
+    {
+     "ip": "ph$1c78e",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c78d",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c7b7 ph$1c7b8",
+   "members": [
+    {
+     "ip": "ph$1c7b8",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c7b7",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  }
+ ],
+ "markedSites": 22,
+ "hist2": {
+  "gate_logpc": {
+   "$a0d7": 23831
+  },
+  "tail_logpc": {
+   "$a0e1": 23831
+  }
+ },
+ "hist": {
+  "gate_0435": {
+   "01": 23831
+  },
+  "w_post": {
+   "01": 2,
+   "00": 1
+  },
+  "fam_065d": {}
+ },
+ "posCtl": {
+  "famEntries": 0,
+  "jmp": 0,
+  "viaFam": 0
+ },
+ "identities_fail": [],
+ "dumps": [
+  {
+   "why": "r_amb",
+   "f": 2602,
+   "boot": 1,
+   "dq": 1,
+   "addr": 1077,
+   "cluster": "ph$1c701 ph$1c702",
+   "hits": [
+    "ph$1c702 lda ?(izY)",
+    "ph$1c701 lda ?(aX)"
+   ]
+  },
+  {
+   "why": "r_amb",
+   "f": 2606,
+   "boot": 1,
+   "dq": 2,
+   "addr": 1077,
+   "cluster": "ph$1c7a9 ph$1c7aa",
+   "hits": [
+    "ph$1c7aa lda ?(izY)",
+    "ph$1c7a9 lda ?(aX)"
+   ]
+  },
+  {
+   "why": "r_amb",
+   "f": 2610,
+   "boot": 1,
+   "dq": 3,
+   "addr": 1077,
+   "cluster": "ph$1c755 ph$1c756",
+   "hits": [
+    "ph$1c756 lda ?(izY)",
+    "ph$1c755 lda ?(aX)"
+   ]
+  },
+  {
+   "why": "r_amb",
+   "f": 2620,
+   "boot": 1,
+   "dq": 4,
+   "addr": 1077,
+   "cluster": "ph$1c71d ph$1c71e",
+   "hits": [
+    "ph$1c71e lda ?(izY)",
+    "ph$1c71d lda ?(aX)"
+   ]
+  },
+  {
+   "why": "r_amb",
+   "f": 2625,
+   "boot": 1,
+   "dq": 5,
+   "addr": 1077,
+   "cluster": "ph$1c68b ph$1c68c",
+   "hits": [
+    "ph$1c68c lda ?(izY)",
+    "ph$1c68b lda ?(aX)"
+   ]
+  },
+  {
+   "why": "r_amb",
+   "f": 2625,
+   "boot": 1,
+   "dq": 6,
+   "addr": 1077,
+   "cluster": "ph$1c7cc ph$1c7cd",
+   "hits": [
+    "ph$1c7cd lda ?(izY)",
+    "ph$1c7cc sbc ?(aX)"
+   ]
+  }
+ ]
+}

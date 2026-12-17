@@ -1,0 +1,650 @@
+{
+ "schema": "dd2-p131-a1f9-gate/v1",
+ "mutate": null,
+ "tape": "p5b113_tape_bossinj_s3.json",
+ "srcSha": "0b5c55917699c99d3bca00a16d5e49cd87285cfe97e0ba81465059611d495bf7",
+ "from": 23849,
+ "frames": 36151,
+ "window": [
+  23849,
+  60000
+ ],
+ "mode": "idle",
+ "boots": 2,
+ "pokeSync": 0,
+ "totals": {
+  "gate_shellcall": 838,
+  "gate_lda": 838,
+  "r_role_data": 9757,
+  "tail_hits": 838,
+  "r_role_dummy": 334,
+  "r_amb": 10,
+  "r_bymark": 382,
+  "r_role_idx": 382,
+  "boots_in_window": 1,
+  "boots_all": 1,
+  "r_ext": 1
+ },
+ "sites": [
+  {
+   "site": "ph$1fd7b sta ($04),Y",
+   "rout": "page4_fill_shift",
+   "n": 1,
+   "same": 0,
+   "vals": {
+    "00": 1
+   }
+  },
+  {
+   "site": "ph$1ed47 sta $0435",
+   "rout": "main_init_ed0d",
+   "n": 1,
+   "same": 0,
+   "vals": {
+    "01": 1
+   }
+  },
+  {
+   "site": "ph$1ed68 sta $0435",
+   "rout": "main_init_ed0d",
+   "n": 1,
+   "same": 1,
+   "vals": {
+    "01": 1
+   }
+  }
+ ],
+ "wrows": [
+  {
+   "i": 1,
+   "f": 34218,
+   "boot": 2,
+   "cell": "$0435",
+   "pre": "ff",
+   "post": "00",
+   "same": false,
+   "ip": "ph$1fd7b",
+   "txt": "sta ($04),Y",
+   "rout": "page4_fill_shift",
+   "pc": "$fd7d"
+  },
+  {
+   "i": 2,
+   "f": 34218,
+   "boot": 2,
+   "cell": "$0435",
+   "pre": "00",
+   "post": "01",
+   "same": false,
+   "ip": "ph$1ed47",
+   "txt": "sta $0435",
+   "rout": "main_init_ed0d",
+   "pc": "$ed4a"
+  },
+  {
+   "i": 3,
+   "f": 34218,
+   "boot": 2,
+   "cell": "$0435",
+   "pre": "01",
+   "post": "01",
+   "same": true,
+   "ip": "ph$1ed68",
+   "txt": "sta $0435",
+   "rout": "main_init_ed0d",
+   "pc": "$ed6b"
+  }
+ ],
+ "rsites": [
+  {
+   "site": "ph$1f56f lda $0435",
+   "rout": "vram_slot_write2_f56e",
+   "n": 8588,
+   "vals": {
+    "01": 8588
+   }
+  },
+  {
+   "site": "ph$0a0d7 lda $0435",
+   "rout": "scenestream_modegate_a0d7",
+   "n": 838,
+   "vals": {
+    "01": 838
+   }
+  },
+  {
+   "site": "ph$0a9aa lda $0435",
+   "rout": "bar_value_emit_scaled",
+   "n": 331,
+   "vals": {
+    "01": 331
+   }
+  },
+  {
+   "site": "ph$0ac87 sta $0535,X（哑读）",
+   "rout": "copy32_record_to_table",
+   "n": 127,
+   "vals": {
+    "01": 127
+   }
+  },
+  {
+   "site": "ph$1c68b lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 57,
+   "vals": {
+    "01": 57
+   }
+  },
+  {
+   "site": "ph$1c7a9 lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 46,
+   "vals": {
+    "01": 46
+   }
+  },
+  {
+   "site": "ph$0ac7b sta $0535,X（哑读）",
+   "rout": "fill_y_bytes_to_d4b1",
+   "n": 46,
+   "vals": {
+    "01": 46
+   }
+  },
+  {
+   "site": "ph$1c755 lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 41,
+   "vals": {
+    "01": 41
+   }
+  },
+  {
+   "site": "ph$1c7cc sbc ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 41,
+   "vals": {
+    "01": 41
+   }
+  },
+  {
+   "site": "ph$1c5e4 sta $0535,X（哑读）",
+   "rout": "record_emit_c596",
+   "n": 40,
+   "vals": {
+    "01": 40
+   }
+  },
+  {
+   "site": "ph$1c78d lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 36,
+   "vals": {
+    "01": 36
+   }
+  },
+  {
+   "site": "ph$1c701 lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 34,
+   "vals": {
+    "01": 34
+   }
+  },
+  {
+   "site": "ph$1c771 lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 34,
+   "vals": {
+    "01": 34
+   }
+  },
+  {
+   "site": "ph$1c6e5 lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 33,
+   "vals": {
+    "01": 33
+   }
+  },
+  {
+   "site": "ph$1c71d lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 31,
+   "vals": {
+    "01": 31
+   }
+  },
+  {
+   "site": "ph$0ac01 sta $0535,X（哑读）",
+   "rout": "record_emit_header",
+   "n": 29,
+   "vals": {
+    "01": 29
+   }
+  },
+  {
+   "site": "ph$1c739 lda ?(aX)",
+   "rout": "ppu_stream_update",
+   "n": 29,
+   "vals": {
+    "01": 29
+   }
+  },
+  {
+   "site": "ph$0a963 sta $0535,X（哑读）",
+   "rout": "bar_emit_t23_y40",
+   "n": 22,
+   "vals": {
+    "01": 22
+   }
+  },
+  {
+   "site": "ph$1e28a sta $0535,X（哑读）",
+   "rout": "record_write_stage_e247",
+   "n": 21,
+   "vals": {
+    "01": 21
+   }
+  },
+  {
+   "site": "ph$0aab1 sta $0535,X（哑读）",
+   "rout": "bar_emit_t23_y80",
+   "n": 12,
+   "vals": {
+    "01": 12
+   }
+  },
+  {
+   "site": "ph$0aaa3 sta $0535,X（哑读）",
+   "rout": "bar_emit_t23_y80",
+   "n": 7,
+   "vals": {
+    "01": 7
+   }
+  },
+  {
+   "site": "ph$1e270 sta $0535,X（哑读）",
+   "rout": "record_write_stage_e247",
+   "n": 6,
+   "vals": {
+    "01": 6
+   }
+  },
+  {
+   "site": "ph$1c5c8 sta $0535,X（哑读）",
+   "rout": "record_emit_c596",
+   "n": 5,
+   "vals": {
+    "01": 5
+   }
+  },
+  {
+   "site": "ph$0a94f sta $0535,X（哑读）",
+   "rout": "bar_emit_t23_y40",
+   "n": 4,
+   "vals": {
+    "01": 4
+   }
+  },
+  {
+   "site": "ph$0ab0c sta $0535,X（哑读）",
+   "rout": "bar_nibbles_tail",
+   "n": 4,
+   "vals": {
+    "01": 4
+   }
+  },
+  {
+   "site": "ph$1c290 sta $0535,X（哑读）",
+   "rout": "scroll_record_tail_c213",
+   "n": 3,
+   "vals": {
+    "01": 3
+   }
+  },
+  {
+   "site": "ph$0a9d3 sta $0535,X（哑读）",
+   "rout": "bar_value_emit_scaled",
+   "n": 3,
+   "vals": {
+    "01": 3
+   }
+  },
+  {
+   "site": "ph$0aa92 sta $0535,X（哑读）",
+   "rout": "bar_emit_t23_y80",
+   "n": 2,
+   "vals": {
+    "01": 2
+   }
+  },
+  {
+   "site": "ph$1c248 sta $0535,X（哑读）",
+   "rout": "scroll_record_tail_c213",
+   "n": 1,
+   "vals": {
+    "01": 1
+   }
+  },
+  {
+   "site": "ph$1d78c sta $0535,X（哑读）",
+   "rout": "sprite_seq_reload_d741",
+   "n": 1,
+   "vals": {
+    "01": 1
+   }
+  },
+  {
+   "site": "ph$1d7b6 sta $0535,X（哑读）",
+   "rout": "sprite_seq_reload_d741",
+   "n": 1,
+   "vals": {
+    "01": 1
+   }
+  }
+ ],
+ "dynSites": [],
+ "aperture": {
+  "GATE=gen": 2,
+  "JMPF9=compiled": 2,
+  "TAIL=compiled": 2,
+  "JSRW=gen": 2,
+  "FAM=gen": 2,
+  "FAMBCS=compiled": 2,
+  "FAMJSR=compiled": 2,
+  "A20F=gen": 2
+ },
+ "ambClusters": [
+  {
+   "key": "ph$1c6e5 ph$1c6e6",
+   "members": [
+    {
+     "ip": "ph$1c6e6",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c6e5",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c771 ph$1c772",
+   "members": [
+    {
+     "ip": "ph$1c772",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c771",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c701 ph$1c702",
+   "members": [
+    {
+     "ip": "ph$1c702",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c701",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c68b ph$1c68c",
+   "members": [
+    {
+     "ip": "ph$1c68c",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c68b",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c7cc ph$1c7cd",
+   "members": [
+    {
+     "ip": "ph$1c7cd",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c7cc",
+     "txt": "sbc ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c755 ph$1c756",
+   "members": [
+    {
+     "ip": "ph$1c756",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c755",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c7a9 ph$1c7aa",
+   "members": [
+    {
+     "ip": "ph$1c7aa",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c7a9",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c739 ph$1c73a",
+   "members": [
+    {
+     "ip": "ph$1c73a",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c739",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c71d ph$1c71e",
+   "members": [
+    {
+     "ip": "ph$1c71e",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c71d",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  },
+  {
+   "key": "ph$1c78d ph$1c78e",
+   "members": [
+    {
+     "ip": "ph$1c78e",
+     "txt": "lda ?(izY)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    },
+    {
+     "ip": "ph$1c78d",
+     "txt": "lda ?(aX)",
+     "rout": "ppu_stream_update",
+     "inRoster": false
+    }
+   ],
+   "first": 1,
+   "marked": 2
+  }
+ ],
+ "markedSites": 20,
+ "hist2": {
+  "gate_logpc": {
+   "$a0d7": 838
+  },
+  "tail_logpc": {
+   "$a0e1": 838
+  }
+ },
+ "hist": {
+  "gate_0435": {
+   "01": 838
+  },
+  "w_post": {
+   "01": 2,
+   "00": 1
+  },
+  "fam_065d": {}
+ },
+ "posCtl": {
+  "famEntries": 0,
+  "jmp": 0,
+  "viaFam": 0
+ },
+ "identities_fail": [],
+ "dumps": [
+  {
+   "why": "r_amb",
+   "f": 23854,
+   "boot": 1,
+   "dq": 1,
+   "addr": 1077,
+   "cluster": "ph$1c6e5 ph$1c6e6",
+   "hits": [
+    "ph$1c6e6 lda ?(izY)",
+    "ph$1c6e5 lda ?(aX)"
+   ]
+  },
+  {
+   "why": "r_amb",
+   "f": 23858,
+   "boot": 1,
+   "dq": 2,
+   "addr": 1077,
+   "cluster": "ph$1c771 ph$1c772",
+   "hits": [
+    "ph$1c772 lda ?(izY)",
+    "ph$1c771 lda ?(aX)"
+   ]
+  },
+  {
+   "why": "r_amb",
+   "f": 23863,
+   "boot": 1,
+   "dq": 3,
+   "addr": 1077,
+   "cluster": "ph$1c701 ph$1c702",
+   "hits": [
+    "ph$1c702 lda ?(izY)",
+    "ph$1c701 lda ?(aX)"
+   ]
+  },
+  {
+   "why": "r_amb",
+   "f": 23866,
+   "boot": 1,
+   "dq": 4,
+   "addr": 1077,
+   "cluster": "ph$1c68b ph$1c68c",
+   "hits": [
+    "ph$1c68c lda ?(izY)",
+    "ph$1c68b lda ?(aX)"
+   ]
+  },
+  {
+   "why": "r_amb",
+   "f": 23867,
+   "boot": 1,
+   "dq": 5,
+   "addr": 1077,
+   "cluster": "ph$1c7cc ph$1c7cd",
+   "hits": [
+    "ph$1c7cd lda ?(izY)",
+    "ph$1c7cc sbc ?(aX)"
+   ]
+  },
+  {
+   "why": "r_amb",
+   "f": 23871,
+   "boot": 1,
+   "dq": 6,
+   "addr": 1077,
+   "cluster": "ph$1c755 ph$1c756",
+   "hits": [
+    "ph$1c756 lda ?(izY)",
+    "ph$1c755 lda ?(aX)"
+   ]
+  }
+ ]
+}

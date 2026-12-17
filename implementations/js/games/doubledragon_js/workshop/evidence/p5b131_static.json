@@ -1,0 +1,180 @@
+{
+ "schema": "dd2-p131-static/v1",
+ "prgSha": "f329de1e2653499221dc4d14d0e8b1040fee87bda4daccf6098b316a1a024fe2",
+ "mutate": null,
+ "assertions": [
+  {
+   "ph": 41175,
+   "label": "modegate_gate_a0d7",
+   "ok": true,
+   "bytes": "ad 35 04 c9 00 d0 03 4c f9 a1"
+  },
+  {
+   "ph": 41465,
+   "label": "a1f9_family",
+   "ok": true,
+   "bytes": "ad 5d 06 c9 0a 90 0e 20 a3 a1 90 09 ad 5d 06 8d 54 06 ee 5d 06 60 a5 d0 38 e9 a0 a5 d1 e9 00 90 10 a9 70 38 e5 d0 a9 01 e5 d1 90 05 a9 00 8d 5d 06 60"
+  }
+ ],
+ "family": {
+  "gate": "ph$0a0d7",
+  "jmpF9": "ph$0a0de",
+  "body": "ph$0a1f9",
+  "jsrA1A3": "ph$0a200",
+  "sharedTail": "ph$0a20f",
+  "branchTargets": {
+   "bcc_a1fe": "ph$0a20f",
+   "bcc_a203": "ph$0a20e",
+   "bcc_a218": "ph$0a22a",
+   "bcc_a223": "ph$0a22a"
+  },
+  "tailSemantics": "相机 x=($d1:$d0)：x<$A0 跳过；x>$170 ⇒ $065d=0（流游标复位）"
+ },
+ "e8a0": {
+  "n": 15,
+  "sites": [
+   {
+    "ph": "ph$0aa95",
+    "cls": "A_sta04b1x_tail",
+    "rout": "bar_emit_t23_y80"
+   },
+   {
+    "ph": "ph$0ab0f",
+    "cls": "A_sta04b1x_tail",
+    "rout": "bar_nibbles_tail"
+   },
+   {
+    "ph": "ph$122f2",
+    "cls": "B_bne_plus1",
+    "rout": "pair_records_average_a2e5"
+   },
+   {
+    "ph": "ph$1a61f",
+    "cls": "A_sta04b1x_tail",
+    "rout": "hud_attract_service_a55c"
+   },
+   {
+    "ph": "ph$1aea1",
+    "cls": "A_sta04b1x_tail",
+    "rout": "record_entries_build_ae87"
+   },
+   {
+    "ph": "ph$1b311",
+    "cls": "A_sta04b1x_tail",
+    "rout": "scene_mode9_service_b266"
+   },
+   {
+    "ph": "ph$1b4bb",
+    "cls": "A_sta04b1x_tail",
+    "rout": "scene_mode3_service_b37f"
+   },
+   {
+    "ph": "ph$1c25d",
+    "cls": "A_sta04b1x_tail",
+    "rout": "scroll_record_tail_c213"
+   },
+   {
+    "ph": "ph$1c2ed",
+    "cls": "A_sta04b1x_tail",
+    "rout": "scroll_record_tail_c213"
+   },
+   {
+    "ph": "ph$1c4e6",
+    "cls": "A_sta04b1x_tail",
+    "rout": "cam_scroll_emit_c3f4"
+   },
+   {
+    "ph": "ph$1c55d",
+    "cls": "A_sta04b1x_tail",
+    "rout": "cam_scroll_emit_c3f4"
+   },
+   {
+    "ph": "ph$1d76d",
+    "cls": "A_sta04b1x_tail",
+    "rout": "sprite_seq_reload_d741"
+   },
+   {
+    "ph": "ph$1d7cb",
+    "cls": "A_sta04b1x_tail",
+    "rout": "sprite_seq_reload_d741"
+   },
+   {
+    "ph": "ph$1e285",
+    "cls": "A_sta04b1x_tail",
+    "rout": "record_write_stage_e247"
+   },
+   {
+    "ph": "ph$1e2d4",
+    "cls": "A_sta04b1x_tail",
+    "rout": "record_write_tileset_e296"
+   }
+  ]
+ },
+ "w0435": [
+  {
+   "ph": "ph$1ed47",
+   "rout": "main_init_ed0d"
+  },
+  {
+   "ph": "ph$1ed68",
+   "rout": "main_init_ed0d"
+  },
+  {
+   "ph": "ph$1f516",
+   "rout": "scroll_dir_service_f49f"
+  }
+ ],
+ "w0435x": [],
+ "r0435": [
+  {
+   "ph": "ph$0a0d7",
+   "rout": "scenestream_modegate_a0d7"
+  },
+  {
+   "ph": "ph$0a9aa",
+   "rout": "bar_value_emit_scaled"
+  },
+  {
+   "ph": "ph$13517",
+   "rout": "cooldown_reload_b506"
+  },
+  {
+   "ph": "ph$193b9",
+   "rout": "slot_stream_spawn_92f7"
+  },
+  {
+   "ph": "ph$1abe8",
+   "rout": "pace_gate_abb0"
+  },
+  {
+   "ph": "ph$1baac",
+   "rout": "scene_gate_ba70"
+  },
+  {
+   "ph": "ph$1bb5b",
+   "rout": "pace_sched_tail_bb4f"
+  },
+  {
+   "ph": "ph$1bbbf",
+   "rout": "boss_meter_arm_bbac"
+  },
+  {
+   "ph": "ph$1bc3f",
+   "rout": "scene_gate_bc14"
+  },
+  {
+   "ph": "ph$1bda8",
+   "rout": "scene_mode9_service_bd9a"
+  },
+  {
+   "ph": "ph$1f50d",
+   "rout": "scroll_dir_service_f49f"
+  },
+  {
+   "ph": "ph$1f56f",
+   "rout": "vram_slot_write2_f56e"
+  }
+ ],
+ "tail_edges": [],
+ "identities_fail": []
+}
