@@ -3015,6 +3015,16 @@ type GateSample = (i32, i32, bool);
 /// 逐帧逐字节相等）逐帧重算同一落笔格的三闸。12 取的是弹壳子步预算（非制导 12 步）——
 /// 一帧最多走 12 个像素子步，跟进满 12 帧足够让行闸那 31/45/83 行的距离走完。
 const P261A_FOLLOW: usize = 12;
+/// 【P264a】一次「行闸＋列闸同帧绿」之后逐帧跟进的帧数（与【P261a】同一把尺，好横向比）。
+const P264A_FOLLOW: usize = 12;
+
+/// 【P264a】一次槽 0 交汇的**位级现场**（【P264a】把门槛①最后这一里量到「一个像素位」）：
+/// `(帧, 页面地址, 落笔行, 落笔列, sprite 字节, 弹壳像素, 弹壳在本字节的位序,
+/// sprite 在 0..6 里点亮的最邻近位序, 带符号位差)`——★后两位是 `Option`：sprite 可能
+/// 只带 bit7（hires 的 mode 位，一个像素都没点亮），那时位差**不存在**，不是 0。
+/// 起这个名字而不是就地写元组，是为了让 clippy 的 `type_complexity` 不再报，
+/// 也让「位差」这一位在结构上有名有姓（用户常令：裸的复合读数要具名）。
+type P264Scene = (u32, u16, u8, u8, u8, u8, u8, Option<u8>, Option<i8>);
 
 /// 【P262a】三闸的**联合**漏斗：不再只看过了入口闸的那几格，而是把这条对账命里**每一笔
 /// 真落笔的每一格**（亮与暗都算，入口闸放不放行都算）对着全部 8 个窗口槽逐帧问一遍——
@@ -3034,6 +3044,14 @@ struct P262Joint {
     col_green: u32,
     /// 行、列两闸同帧绿的视图数
     row_col_green: u32,
+    /// 【P264a】掩码闸绿（弹壳像素那一位与 sprite 在这一格点亮的位相交）的视图数
+    mask_green: u32,
+    /// 【P264a】行闸 ∧ 掩码闸同帧绿的视图数
+    row_mask_green: u32,
+    /// 【P264a】列闸 ∧ 掩码闸同帧绿的视图数
+    col_mask_green: u32,
+    /// 【P264a】★三闸同帧全绿的视图数（`geometry_green` 有 16 条上限，聚合数走这把标量尺）
+    row_col_mask_green: u32,
     /// 三闸同帧全绿（行＝列＝掩码相交）的样本：`(帧, 地址, 槽, 这一格的墨亮不亮)`
     geometry_green: Vec<(u32, u16, usize, bool)>,
     /// 【P263a】行列两闸同帧绿的**全部**现场（至多 16 条，掩码亮不亮都记）：
@@ -3100,6 +3118,12 @@ struct P259bReport {
     shell0_follow: Vec<Vec<Option<GateSample>>>,
     /// 【P262a】同一趟骑乘上的三闸联合漏斗（每一格 × 八槽，入口闸放行与否都算）
     joint: P262Joint,
+    /// 【P264a】行闸与列闸同帧绿的那些**现场**（只记窗口槽 0＝真弹壳记录）；
+    /// 逐字段口径见 [`P264Scene`]。
+    cross264: Vec<P264Scene>,
+    /// 【P264a】上面每一次交汇之后 `P264A_FOLLOW` 帧的**实测**三闸（同 [`GateSample`] 口径；
+    /// 弹壳不活跃 ⇒ `None`）——问「差的那几位像素追不追得回来、行闸还开着没有」
+    cross264_follow: Vec<Vec<Option<GateSample>>>,
     /// (帧, 地址, 送墨者, 墨是否活到落笔, 这笔是否过了入口闸)
     cases: Vec<(u32, u16, PageWriter, bool, bool)>,
 }
@@ -3132,6 +3156,8 @@ fn p263_ride_joint(seed: u16, law: BotLaw, cap: u32) -> P259bReport {
     let mut report = P259bReport::default();
     // 【P261a】待跟进的入口：(报告下标, 炸弹槽, row_off, side, sprite)
     let mut pending: Vec<(usize, usize, u8, u8, u8)> = Vec::new();
+    // 【P264a】待跟进的**交汇**（行闸＋列闸同帧绿，且只看槽 0）：同上形状
+    let mut pending264: Vec<(usize, usize, u8, u8, u8)> = Vec::new();
     let mut frame: u32 = 0;
     loop {
         let before = game.snapshot().clone();
@@ -3151,6 +3177,21 @@ fn p263_ride_joint(seed: u16, law: BotLaw, cap: u32) -> P259bReport {
             }));
         }
         pending.retain(|pend| report.shell0_follow[pend.0].len() < P261A_FOLLOW);
+        // 【P264a】交汇之后逐帧再问一遍同一格的三闸：差的那几位像素追不追得回来？
+        for pend in &mut pending264 {
+            let bomb = before.bombs[pend.1];
+            let row_after = bomb.y.wrapping_add(pend.2 + 1);
+            let column = bomb.x_hi.wrapping_add(pend.3);
+            let shell = before.shells[0];
+            report.cross264_follow[pend.0].push(shell.is_active().then(|| {
+                (
+                    i32::from(shell.y.hi) - i32::from(row_after),
+                    i32::from(x_pixel_to_column(u16::from(shell.x.hi))) - i32::from(column),
+                    x_pixel_mask(u16::from(shell.x.hi)) & pend.4 != 0,
+                )
+            }));
+        }
+        pending264.retain(|pend| report.cross264_follow[pend.0].len() < P264A_FOLLOW);
         // ★merge 时刻的页必须**在 tick 之前**抄：炸弹这一遍先擦后画，tick 之后的页早已被
         // 本帧的擦遍/画遍改过（首跑在 f4,817 抓到：merge 时暗、tick 后亮 240）。入口闸读的是
         // merge 那一刻的字节，所以和【P251a】一样拿 tick 前的快照+页跑一只一次性探测 `Game`
@@ -3216,6 +3257,15 @@ fn p263_ride_joint(seed: u16, law: BotLaw, cap: u32) -> P259bReport {
                             let col_gap = i32::from(x_pixel_to_column(u16::from(record.pixel)))
                                 - i32::from(column);
                             let mask_lit = x_pixel_mask(u16::from(record.pixel)) & sprite != 0;
+                            if mask_lit {
+                                report.joint.mask_green += 1;
+                            }
+                            if row_gap == 0 && mask_lit {
+                                report.joint.row_mask_green += 1;
+                            }
+                            if col_gap == 0 && mask_lit {
+                                report.joint.col_mask_green += 1;
+                            }
                             if row_gap == 0 {
                                 report.joint.row_green += 1;
                                 let col = col_gap.unsigned_abs();
@@ -3256,6 +3306,38 @@ fn p263_ride_joint(seed: u16, law: BotLaw, cap: u32) -> P259bReport {
                             }
                             if row_gap == 0 && col_gap == 0 {
                                 report.joint.row_col_green += 1;
+                                if mask_lit {
+                                    report.joint.row_col_mask_green += 1;
+                                }
+                                // 【P264a】槽 0＝真弹壳记录（【P261a】：其余槽是别的记录的镜像）
+                                // ⇒ 只有它值得抄位级现场并逐帧跟进。
+                                if view_slot == 0 {
+                                    let shell_bit = (u16::from(record.pixel) % 7) as u8;
+                                    // ★只数 0..6：bit7 是 hires 的 mode 位，不是像素位
+                                    let nearest =
+                                        (0..7u8).filter(|bit| sprite & (1 << bit) != 0).min_by_key(
+                                            |bit| (i16::from(*bit) - i16::from(shell_bit)).abs(),
+                                        );
+                                    report.cross264.push((
+                                        frame,
+                                        addr,
+                                        row_after,
+                                        column,
+                                        sprite,
+                                        record.pixel,
+                                        shell_bit,
+                                        nearest,
+                                        nearest.map(|bit| shell_bit as i8 - bit as i8),
+                                    ));
+                                    report.cross264_follow.push(Vec::new());
+                                    pending264.push((
+                                        report.cross264_follow.len() - 1,
+                                        slot,
+                                        row_off,
+                                        side,
+                                        sprite,
+                                    ));
+                                }
                                 if report.joint.at_row_col.len() < 16 {
                                     report
                                         .joint
@@ -4160,6 +4242,11 @@ fn p263a_joint_funnel_over_four_words() {
                 j.at_row_col
             );
             println!(
+                "P264a 词 {seed:#06x} {name}：掩码绿 {} | 行∧掩码 {} | 列∧掩码 {} \
+                 | 行列掩码全绿 {} | 槽 0 交汇位级现场 {:?}",
+                j.mask_green, j.row_mask_green, j.col_mask_green, j.row_col_mask_green, r.cross264
+            );
+            println!(
                 "P263a 词 {seed:#06x} {name}：送墨 {} | 活到落笔 {} | 过闸 {} | 未配上写流 {}",
                 r.ink_events, r.ink_alive, r.inked.scan_entries, r.unmatched
             );
@@ -4208,6 +4295,19 @@ fn p263a_the_longer_life_meets_all_three_gates_once_on_a_dark_mirror_cell() {
         "P263a 长命 行列同帧现场 (帧,地址,槽,掩码,墨) = {:?}",
         j.at_row_col
     );
+    println!(
+        "P264a 长命 三闸两两组合：掩码绿 {} | 行∧掩码 {} | 列∧掩码 {} | 行列掩码全绿 {}",
+        j.mask_green, j.row_mask_green, j.col_mask_green, j.row_col_mask_green
+    );
+    println!("P264a 长命 槽 0 交汇位级现场 = {:?}", r.cross264);
+    for (i, follow) in r.cross264_follow.iter().enumerate() {
+        println!(
+            "P264a 长命 交汇 #{} 之后 {} 帧 (行差,列差,掩码) = {:?}",
+            i,
+            follow.len(),
+            follow
+        );
+    }
     println!(
         "P263a 长命 送墨 {} | 活到落笔 {} | 过闸 {} | 未配上写流 {}",
         r.ink_events, r.ink_alive, r.inked.scan_entries, r.unmatched
@@ -4294,4 +4394,131 @@ fn p263a_the_longer_life_meets_all_three_gates_once_on_a_dark_mirror_cell() {
         "交汇对上的是窗口槽 0＝真弹壳记录（帧 {frame}）——门槛①要按这条重量：{:?}",
         j.geometry_green
     );
+}
+
+/// 【P264a】★门槛①的最后一里量到**像素位**这一层：长命（`$0000` × 行 22）上那两次
+/// 「行闸＋列闸同帧绿」（都在窗口槽 0＝真弹壳记录上）各自差多少才真的交人——
+/// **一次差一个像素位，另一次那一格的 sprite 只带 hires 的 mode 位（一个像素都没点亮）**。
+/// 配套的逐帧跟进给出另一半：**行闸是一帧宽的窗**（交汇后第一帧行差就跳到 `−4`，
+/// 十二帧里跑到 `−99`），而列闸反而慢（同帧还开着 `0`，之后才漂到 `+3`）——
+/// 所以「差的那一位」不可能靠等几帧补回来。
+#[test]
+fn p264a_the_last_mile_is_one_pixel_bit_and_the_row_gate_is_one_frame_wide() {
+    let r = p263_ride_joint(
+        0,
+        aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+        P259B_CAP,
+    );
+    let j = &r.joint;
+    println!(
+        "P264a 三闸松紧：掩码 {} | 列 {} | 行 {} | 列∧掩码 {} | 行∧掩码 {} | 行列 {} | 三闸全绿 {}",
+        j.mask_green,
+        j.col_green,
+        j.row_green,
+        j.col_mask_green,
+        j.row_mask_green,
+        j.row_col_green,
+        j.row_col_mask_green
+    );
+    println!("P264a 槽 0 交汇位级现场 = {:?}", r.cross264);
+    for (i, follow) in r.cross264_follow.iter().enumerate() {
+        println!(
+            "P264a 交汇 #{} 之后 {} 帧 (行差,列差,掩码) = {:?}",
+            i,
+            follow.len(),
+            follow
+        );
+    }
+    assert_eq!(
+        r.death, P263A_LONG_DEATH_FRAME,
+        "这条长命变了，下面的位级读数要重说"
+    );
+    // ① ★三闸的松紧次序（活槽视图 9,680 把尺子上）：掩码 ≫ 列 ≫ 行
+    assert_eq!(
+        (j.mask_green, j.col_green, j.row_green),
+        (2_690, 228, 28),
+        "三闸的松紧次序或次数变了——『掩码是最松的一把闸』要重说"
+    );
+    // ② 两两组合：掩码与谁都能同时绿，行闸却几乎从不与任何人同帧绿
+    assert_eq!(
+        (j.col_mask_green, j.row_mask_green),
+        (50, 7),
+        "两两组合的次数变了"
+    );
+    assert_eq!(
+        j.row_col_mask_green, 1,
+        "三闸同帧全绿的次数变了（那一次在镜像槽 2，见【P263a】）"
+    );
+    // ③ ★位级现场逐条钉死：只有槽 0 的那两次进账（镜像槽 2 不进，见下条）
+    let scenes: &[P264Scene] = &r.cross264;
+    assert_eq!(
+        scenes,
+        &[
+            (4_829, 16_062, 112, 22, 0x80, 151, 4, None, None),
+            (5_122, 11_964, 108, 20, 0x87, 136, 3, Some(2), Some(1)),
+        ][..],
+        "交汇的位级现场变了——『差一个像素位』这条要重说：{scenes:?}"
+    );
+    // ③′ f4,829 那一格的 sprite 只有 bit7（hires 的 mode 位）⇒ 它一个像素都没点亮，
+    //     掩码闸对**任何**弹壳像素都关着：这一格永远不可能交人，与弹壳怎么走无关。
+    assert_eq!(
+        scenes[0].4, 0x80,
+        "f4,829 那一格的 sprite 不再是只有 mode 位——那条『永关』的结论要重说"
+    );
+    assert_eq!(
+        scenes[0].7, None,
+        "那一格现在点亮了 0..6 里的像素位：位差不再是『不存在』，要重量"
+    );
+    // ③″ ★f5,122 那一格：弹壳像素位 3、sprite 点亮 0/1/2 ⇒ 带符号位差 `+1`
+    //     ——整个语料目前最近的 miss 就是**一个像素**
+    assert_eq!(
+        (scenes[1].6, scenes[1].7, scenes[1].8),
+        (3, Some(2), Some(1)),
+        "『差一个像素位』这条变了"
+    );
+    // ④ ★行闸一帧宽：交汇后第一帧行差就 `−4`，之后每帧再拉开 8~15 行，十二帧跑到 `−99`；
+    //    同帧列差还是 `0`（列闸慢）⇒ 那一位没有「等一帧就补上」的机会
+    let f0 = &r.cross264_follow[0];
+    assert_eq!(f0.len(), P264A_FOLLOW, "第一次交汇的跟进窗口不是 12 帧");
+    assert_eq!(
+        f0[0],
+        Some((-4, 0, false)),
+        "交汇后第一帧：行闸已关（行差 −4）而列闸还开着——这条『行闸一帧宽』要重说"
+    );
+    assert_eq!(
+        f0.iter()
+            .filter_map(|sample| *sample)
+            .map(|(row, _, _)| row)
+            .max()
+            .expect("跟进里一个读数都没有"),
+        -4,
+        "行差在跟进窗口里回到过 0——行闸不是一帧宽的窗，门槛①要重量：{f0:?}"
+    );
+    // ⑤ 第二次交汇之后弹壳退役（两个 `None`），换上来一枚新的从下面追：行差 44→9 在收，
+    //    可列差同窗里从 `−1` 漂到 `+6`——两条闸在十二帧内没有再对上过一次
+    let f1 = &r.cross264_follow[1];
+    assert_eq!(
+        (f1[1], f1[2]),
+        (None, None),
+        "交汇后弹壳没有退役——『换上一枚新弹壳』这条要重说：{f1:?}"
+    );
+    assert_eq!(
+        f1.iter()
+            .filter_map(|sample| *sample)
+            .map(|(_, col, _)| col)
+            .max()
+            .expect("跟进里一个读数都没有"),
+        6,
+        "列差漂移的幅度变了：{f1:?}"
+    );
+    for (i, follow) in r.cross264_follow.iter().enumerate() {
+        assert!(
+            !follow
+                .iter()
+                .filter_map(|sample| *sample)
+                .any(|(row, col, mask)| row == 0 && col == 0 && mask),
+            "交汇之后 {} 帧内三闸又同帧全绿——那是一次真的自然证人候选：#{i} {follow:?}",
+            P264A_FOLLOW
+        );
+    }
 }
