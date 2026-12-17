@@ -6019,9 +6019,19 @@ pub fn latency_within(measured: &std::collections::BTreeMap<u64, usize>, limit: 
 //    of 0 therefore does **not** prove the kernel was never entered with a wide
 //    index; it proves the tape's two tags never disagreed and never had nothing to
 //    agree with.
-//  * neither tag can distinguish "the dispatch station wrote it" from "somebody
-//    else wrote the same value earlier", so nothing here is evidence about the
-//    dispatch condition, and it is no kind of per-slot polling evidence either.
+//  * what the machine side later added, and the size of it: their P5b125
+//    (`0e51ce3`, `workshop/evidence/p5b125_zp19_ledger.md` + `p5b125_b_*.json`)
+//    counts **93 / 43 / 45 / 26** distinct writer stations for
+//    `$19 / $1A / $1B / $1C` across six bands, the largest ones being machine-layer
+//    loop families (`mirror_sort_oam_y`'s `dec $19`, `rot24_left_by_y`'s
+//    `asl $19 / rol $1a / rol $1b`). That makes the blind spot above ordinary
+//    rather than hypothetical: `$19` is multiplexed zero-page scratch, so a
+//    write-and-restore between our two samples is what that cell normally does.
+//    Their own entry leg is a **sample**: 400 kernel entries per band, 2400 rows,
+//    every one agreeing `$19 == X` at entry — out of the 144,445 entries their own
+//    probe counts over the same six windows (1.7%). Read it as "the sampled rows
+//    never disagreed", never as a sweep of kernel entries. Registered as a reading
+//    with its sha; no field of it reaches a rule, and none reaches `Game::tick`.
 // ===========================================================================
 
 /// The dispatch read one kernel call is attributed to.
