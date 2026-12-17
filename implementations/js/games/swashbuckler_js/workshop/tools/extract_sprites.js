@@ -63,7 +63,9 @@ function sprites(mem) {
     const data = [];
     for (let r = 0; r < rows; r++) {
       const line = [];
-      for (let c = 0; c < wb; c++) line.push(mem[(src + 4 + r * wb + c) & 0xffff] & 0x7f);
+      // P47（2026-12-17 golden 双页对拍实证）：hires bit7（偶行白位/奇行色位）是真字节，
+      // 旧 &0x7f 掩码致 pose1/2/3/5/6/7、24-30 共 109 字节与原盘不符——去除，原样保留。
+      for (let c = 0; c < wb; c++) line.push(mem[(src + 4 + r * wb + c) & 0xffff]);
       data.push(line);
     }
     out.push({ pose: p, src, xoff, wb, row0, row1, rows, bytes, data, top: row0, col: 0 });
@@ -147,13 +149,19 @@ if (gi > 0) {
       ",wb:" + sp.wb + ",row0:" + sp.row0 + ",rows:" + sp.rows + ",on:" + on +
       ",b64:\"" + flat.toString("base64") + "\"}";
   });
+  // P47：字形条带 $1F00（步长 8：7 像素行 + 0x00 收尾行；$19AA 分数/$1A48 命数显示用，char-0x20=索引）
+  const GLYPH_N = 27; // $20..'.'..'0'-'9'..':' 覆盖 $20-$3A
+  const gbuf = Buffer.alloc(GLYPH_N * 8);
+  for (let i = 0; i < GLYPH_N * 8; i++) gbuf[i] = mem[0x1F00 + i];
+  const gline = "  /* P47 glyph table: ROM $1F00 stride 8 x " + GLYPH_N + " (chars $20-$3A), 8 bytes/entry (7 pixel rows + $00 term row). Drawn by $1953 as 8-row vertical STORE at row $A0, col=$F9++ (score $19AA c14 5-digit zero-padded; lives $1A48 c34). */\n  glyphs: \"" + gbuf.toString("base64") + "\"";
   const head = [
     "\"use strict\";",
     "/* Swashbuckler 36-pose sprite derived asset (P10).",
     " * Build-time extract: node workshop/tools/extract_sprites.js <mem.bin> --gen gen/sprites.gen.js",
     " * Format ($0A55 self-modifying descriptor / $0A15 row loop / $0A30 OR-blit):",
     " *   sprite = 4-byte header [xoff, bytes-per-row wb, first row row0, end row row1)",
-    " *          + row-major 7-bit bitmap (bit0 = leftmost pixel), stored as base64.",
+    " *          + row-major hires bytes (bit0-6 = 7 pixels, bit0 = leftmost; bit7 kept as-is,",
+    " *            P47: original color/white bits required for page byte equality), stored as base64.",
     " *   screen: byte-col = pos - xoff  =>  x = (pos - xoff) * 7;  y = row0 (192 rows).",
     " * pose = $1700 pointer-table index = player $E8 / actor pose byte (& 0x1F).",
     " * Derived pixel bits only; no disk sectors or raw memory bytes.",
@@ -162,6 +170,6 @@ if (gi > 0) {
     "  pxPerByte: 7,",
     "  poses: [",
   ].join("\n") + "\n";
-  fs.writeFileSync(out, head + rows.join(",\n") + "\n  ]\n};\nif (typeof module !== \"undefined\" && module.exports) module.exports = SWASH_SPRITES;\n");
+  fs.writeFileSync(out, head + rows.join(",\n") + "\n  ],\n" + gline + "\n};\nif (typeof module !== \"undefined\" && module.exports) module.exports = SWASH_SPRITES;\n");
   console.log('wrote ' + out + ' (' + sps.length + ' poses, ' + total + ' bitmap bytes)');
 }

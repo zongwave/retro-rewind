@@ -58,3 +58,15 @@
   `_smoke.js` 基线 `hash=f074635e` 摘除后不变（score=46 kills=46 rounds=4）；全门 PASS（flowsim/smoke/autoplay/bot/fx/tone/browsim/p30）。
   详见 `docs/P8_DYNAMIC.md` §7.18/§7.25（含 P43 勘正叠层）。
 
+- [x] **P47 kill-run 字节级对拍收口（2026-12-17）**：首个含击杀/死亡/换回合的真机完整实战 golden（1041 迭代/1649 blit）
+  JS 全等复现——**字段域 1648/1648、双页域 1646/1646（b1/b2 各 8192B 零字节差）、tick 域 1040/1040**
+  （`workshop/evidence/p47_killrun_1217/`，终版脚本 `p47_cmp6.js` 可复跑；golden 在 /tmp 带 sha256 指纹）。
+  四大根因修复：①`extract_sprites.js` 曾 `&0x7f` 丢 hires bit7（色位/偶行白位）——**红线违规**，109 字节与原盘不符，
+  现原样保留并重验 **36 pose ROM 0 字节差**，`--gen` 同步导出 ROM `$1F00` 字形表；
+  ②原机分数/命数显示条带（$19AA 行160..167 c14..18 五位补零 + $1A48 c34，字形=ROM 原字节非手绘）JS 从未实现，
+  现 `putStripes`/`refreshDisplay` 于 blit 间隔对真双页 STORE；③$1854 双开支缺尾 blit（$1A78→$18C3→jsr $0A8F；
+  k≥5 级联尾 $1ABC jsr $0B43 已接线，flowsim 6c 断言随之勘正 $24/$20→$1E）；④blit 捕获语义= $0A8F 第一条指令
+  （$0B43 钳位**前**），`w.pageSnap` 入口快照消除假滞后。renderHires 改维护**真双页** `h.p1/h.p2`。
+  **`_smoke.js` 基线换代 `f074635e`→`hash=037d707d`（score=39 kills=39 rounds=3）**——r1854 尾 blit 等仿真级修复
+  改动了 blit 节拍→wait→bot 轨迹，属预期换代；全门复跑绿（smoke/flowsim/fx/tone[5,2]/bot27 零掉命/autoplay8/browsim/p30 0对8192）。
+  详见 `docs/P8_DYNAMIC.md` §7.26 与 `HANDOFF-Swashbuckler.md` §39。

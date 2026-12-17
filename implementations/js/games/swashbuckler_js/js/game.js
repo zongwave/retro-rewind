@@ -41,6 +41,10 @@ function spriteSheet() {
   SPR_CACHE = SPR0.poses.map(q => ({ p: q.p, xoff: q.xoff, wb: q.wb, row0: q.row0, rows: q.rows, on: q.on, bytes: b64ToBytes(q.b64) }));
   return SPR_CACHE;
 }
+// P47 字形条带（sprites.gen.js glyphs ← ROM $1F00 步长8，2026-12-17 双页 golden 对拍归因）：
+// $19AA 分数条带：$F9=$0E 起 5 位十进制补零（'0'=斜杠字形 '/'），$1A48 命数条带：$F9=$22，$09C2+0x30。
+// $1953 绘制环 = 每字符一列、行 $A0..$A7 共 8 字节 STORE（含 $00 收尾行），经 $E3 bit7 双页各画一遍。
+const GLYPHS = SPR0 && SPR0.glyphs ? b64ToBytes(SPR0.glyphs) : null;
 
 // ---------- 1. 时序模型（$0303 延时 = 双层减法循环） ----------
 const CYC_PER_TICK = 75000;                 // 一次主循环迭代 ≈ 75K cycles（$0C16 轮询点实测）
@@ -161,7 +165,8 @@ function makeZP() {
     $09D6: 0,           // 左人形脚本门（$1488/$1589）
     $09D7: 0, $09D8: 0, $09D9: 0,  // 左人形步进段（$1594/$15C5）
     $09DA: 0,           // 右人形停顿倒计时（$15DA）
-    $09DB: 0,           // 左人形停顿倒计时（$161C）
+    $09DB: 0x84,        // 左人形停顿倒计时（$161C）——P47g golden 开局真值（p47e：左人形 t6 才在场，
+                        // 在场后 t10 首步=表姿 0x1A，倒推在场首拍前残值 0x84；左在场前 r1454 冻结不递减）
     $09DD: 0,           // 低位生物出场门限（$18CA/$1A04）
     $09DF: 0,           // 左低位生物贴脸计数，满 4 = 被刺（$156A/$1351）
     $09CE: 0x00,        // 右低位生物在场旗（bit7）
@@ -196,14 +201,14 @@ function makeWorld(seed) {            // P12：真表后世界与 seed 无关（
     lowKills: { snake: 0, dog: 0 },   // P38 回归守卫：蛇/犬低位生物累计击杀（不参与玩法语义）
     fx: makeFx(),                      // P19 视觉层：命中火花/刺姿保持/倒地残影（不改模拟状态）
     drawFrames: 0,                     // $0A8F 出帧次数（原机一迭代可出多帧）
-    hires: { par: 0, p1: null },       // P30 双缓冲页模型（renderHires 的 PAGE1 缓冲 + 画页奇偶，见 renderHires）
+    hires: { par: 0, p1: null, p2: null },  // P30/P47 双缓冲页模型（PAGE1/PAGE2 真缓冲 + 画页奇偶，见 renderHires）
   };
 }
 function restart(w) {   // $16B0 → $1803：新开局（保留 best）
   if (score(w) > w.best) { w.best = score(w); writeBest(w.best); }
   w.z = makeZP(); w.cycles = 0; w.wait = 0; w.keyQueue.length = 0;
   w.speed = 0x09; w.poseHold = 0; w.hitLog = []; w.frame = 0; w.fx = makeFx(); w.drawFrames = 0;
-  w.hires = { par: 0, p1: null };      // P30：新一局清双缓冲（见 renderHires）
+  w.hires = { par: 0, p1: null, p2: null };  // P30/P47：新一局清双缓冲（见 renderHires）
   w.state = 'playing';
 }
 function score(w) { return w.z.$09C1 * 256 + w.z.$09C0; }   // $09C1:$09C0
@@ -239,8 +244,15 @@ function r0B43(w) {
   if (z.$08D3 >= 0x21) z.$08D3 = 0x21;                          // $0BFF-$0C08 左低位上限 $21
 }
 function r0A8F(w) {                // $0A8F：物理 + 双缓冲出帧 + 5 个 actor 的绘制派发
-  r0B43(w);
   w.drawFrames++;
+  refreshDisplay(w);   // P47：blit 间隔的文本写 ⇒ 入口把显示条带当前值刷到已有双页（见 putStripes 注）
+  // P47 捕获语义：真机在 $0A8F 第一条指令（sta $EF）即采样，$0B43 尚未跑 ⇒ 快照须在钳位前。
+  // 双页拷贝开销大，仅 w.snapPages=1 时做（golden 对拍 harness 开启；不参与确定性/渲染）。
+  if (w.snapPages && w.hires) {
+    const h = w.hires;
+    w.pageSnap = { i: w.drawFrames, p1: h.p1 ? h.p1.slice() : null, p2: h.p2 ? h.p2.slice() : null, fld: Object.assign({}, w.z) };
+  }
+  r0B43(w);
   // P22：可选 onFrame 旁路钩子（golden 对拍用；同 onTone 先例，不参与确定性/渲染，默认无操作）
   if (w.onFrame) w.onFrame(w, w.drawFrames);
   // 原机在此清 PAGE1/PAGE2 并把 $0C16 的键旗 $EC、RNG 熵源 $C054/$C055 走一遍；
@@ -715,7 +727,14 @@ function r1854(w) {                                // $1854 击杀后派发下�
   }
   if (z.$09C1 !== 0) { z.$09DD = 0x3C; r1A04(w); return; }        // 分数 >= 256
   if (z.$09C0 < 2) {                                                // 开局两个击杀：一次只来一个人形
-    if (z.$09C0 & 1) { z.$08D1 = 0; z.$00E9 = 0; z.$09CD = 0x80; z.$09D1 = 0x18; clearDeathGhost(w, 'L'); }
+    // P47g golden 实证（p47e ticks gd#7）：左人形【活着】时本支不改 $09D1（真机保持 0x19 继续动画），
+    // 仅当左尸在位才重置待机姿 0x18；判位必须取 $09CD 被覆盖前的 bit6。
+    if (z.$09C0 & 1) {
+      const lWasDead = (z.$09CD & 0x40) !== 0;
+      z.$08D1 = 0; z.$00E9 = 0; z.$09CD = 0x80;
+      if (lWasDead) z.$09D1 = 0x18;
+      clearDeathGhost(w, 'L');
+    }
     else { z.$08D0 = 0x20; z.$09CD = 0; z.$00E9 = 0x80; z.$08DE = APOSE.R_WIND; clearDeathGhost(w, 'R'); }
     r0A8F(w); return;
   }
@@ -724,13 +743,18 @@ function r1854(w) {                                // $1854 击杀后派发下�
   z.$00E9 = 0x80; z.$09CD = 0x80;                                  // $1898 双开
   clearDeathGhost(w, 'R'); clearDeathGhost(w, 'L');                // P19b：新敌已占位，撤掉同侧尸体残影
   r1A78(w);
+  r0A8F(w);                                                        // P47g 反汇编实证：$1A78 各支尾 $18C3/$1ABC 均汇到 $18C4 jsr $0A8F（gd#448 L08=0/R08=32 未钳位在场 ⇒ k<5 支 $1AB9→$18B3 不经 $0B43）
 }
 function r1A78(w) {                                // $1A78 双开出生间距分档（P11b 逐字节实断，旧表方向反了）
   const z = w.z, k = z.$09C5;                        // 档位 = INC $08D0 / DEC $08D1 成对数（$1A92-$1AB3 级联）
-  if (k < 5) return;                                 // $1AB9 → $18B3 保持两侧默认边位 $20/$00
+  // P47g golden 实证（p47e gd#122）：k<5 时 $1AB9→$18B3 不是"保持现状"，而是写回默认边位
+  // $08D0=$20 / $08D1=$00（双开后 L08 4→1=0 经 r0B43 下限钳位、R08 30=$20 经 $1E 上限钳位）。
+  // k≥5 分支暂未写默认位（本切片无实机证据），留作后续 golden 归因。
+  // 钳位延迟到下一次 $0A8F 入口的 $0B43（gd blit#27 现场 L08=0 未钳、gd#122 拍末已=1 实证）——JS r0A8F 入口即 r0B43，等价。
+  if (k < 5) { z.$08D0 = 0x20; z.$08D1 = 0x00; return; }
   const n = k < 8 ? 6 : k < 0x0C ? 5 : k < 0x10 ? 4 : k < 0x14 ? 3 : 2;   // 5-7→$1A92(6) 8-B→5 C-F→4 10-13→3 ≥14→$1AAA(2)
   for (let i = 0; i < n; i++) { z.$08D0++; z.$08D1--; }
-  // 原机块尾 $1ABC JSR $0B43（出帧时重算距离快照）——JS 距离在 rXXXX 内即算，等价
+  r0B43(w);   // P47g 反汇编实证：k≥5 支尾 $1ABC jsr $0B43 后才汇 $18C3 出帧（k<5 支 $1AB9→$18B3 不经钳位）
 }
 function r19D5(w) {                                // $19D5 特殊出场门（低位生物入场）
   const z = w.z;
@@ -1073,6 +1097,26 @@ function render(world, buf) {
 // ---------- 16c. P26 黄金对拍渲染：HGR page1 8192 字节（hires 布局非线性） ----------
 // off(y,c) = (y&7)*0x400 + ((y>>3)&7)*0x80 + (y>>6)*0x28 + c（40 字节/行）。
 function hiresOff(y, c) { return (y & 7) * 0x400 + ((y >> 3) & 7) * 0x80 + (y >> 6) * 0x28 + c; }
+// P47 显示条带（$19AA 分数 / $1A48 命数）：$1953 每字符一列、行 $A0..$A7 共 8 字节 STORE（含 $00 收尾行），
+// glyph 索引 = char-0x20（'0'=斜杠字形 '/'）。原机 $1989 用 $E3 bit7 在每次分值变动时把双页各重写一遍
+// ⇒ 文本 STORE 落在 blit 间隔；JS 口径 = r0A8F 入口对已有双页 putStripes（捕获时刻与原机字节一致）。
+function putStripes(buf, z) {
+  if (!GLYPHS || !buf) return;
+  const put = (col0, str) => {
+    for (let k = 0; k < str.length; k++) {
+      const g = (str.charCodeAt(k) - 0x20) * 8;
+      if (g < 0 || g + 8 > GLYPHS.length) continue;
+      for (let r = 0; r < 8; r++) buf[hiresOff(160 + r, col0 + k)] = GLYPHS[g + r];
+    }
+  };
+  put(14, String(((z.$09C1 << 8) | z.$09C0) >>> 0).padStart(5, "0"));    // $19AA：$F9=0x0E 5 位补零
+  put(34, String.fromCharCode(0x30 + ((z.$09C2 & 0x80) ? 0 : z.$09C2))); // $1A48：$F9=0x22 命数
+}
+function refreshDisplay(w) {
+  const h = w.hires; if (!h) return;
+  if (h.p1) putStripes(h.p1, w.z);
+  if (h.p2) putStripes(h.p2, w.z);
+}
 // 与 render() 同口径（同一 $0A55 精灵数据、同一在场位判定），只是改成“每字节 7 bit 的 HGR 显存”。
 // 玩家恒画（pose=$E8 pos=$ED）；actor 按在场位逐一 OR 置位（原机显存置位/无清场路径）。
 // ---- P30 双缓冲页模型（2026-12-16 实证，根因：D-move 过渡帧洞）----
@@ -1090,12 +1134,19 @@ function hiresOff(y, c) { return (y & 7) * 0x400 + ((y >> 3) & 7) * 0x80 + (y >>
 // 由此 JS dfN ↔ golden fN 变为 1:1 全量对拍（含去重“伪影”帧 f2/f4，P26 的 lag-1 口径收口）。
 function renderHires(w) {
   const z = w.z;
-  const h = w.hires || (w.hires = { par: 0, p1: null });
-  if (h.par === 1) {                       // 奇数调用：本帧画 PAGE2（不可见页）→ 返回上次 PAGE1
+  const h = w.hires || (w.hires = { par: 0, p1: null, p2: null });
+  if (h.par === 1) {                       // 奇数调用：本帧画 PAGE2（P47 起为真缓冲 h.p2）→ 返回 PAGE1
     h.par = 0;
+    h.p2 = drawPage(w);
     if (h.p1) return h.p1;
   }
-  h.par = 1;                               // 偶数调用（首帧）：本帧画 PAGE1 → 全新渲染入 h.p1
+  h.par = 1;                               // 偶数调用（首帧）：本帧画 PAGE1
+  h.p1 = drawPage(w);
+  return h.p1;
+}
+// P47：整页重绘（原 $0A8F 清页+全 actor 重画口径）；PAGE1/PAGE2 各按奇偶调用走这里
+function drawPage(w) {
+  const z = w.z;
   const buf = Uint8Array.from(HIRES_BG);   // 真拷贝（Uint8Array.from 深拷贝，防共享底层）
   const sheet = spriteSheet();
   const blit = (pose, pos) => {
@@ -1125,10 +1176,9 @@ function renderHires(w) {
   if (z.$09CD & 0x80) blit(z.$09D1, z.$08D1);              // 左人形
   if (z.$09CE & 0x80) blit(z.$09D2, z.$08D2);              // 右低位生物
   if (z.$09CF & 0x80) blit(z.$09D3, z.$08D3);              // 左低位生物
-  h.p1 = buf;
+  putStripes(buf, z);
   return buf;
 }
-
 // ---------- 17. 反射式 bot（确定性自检/演示用；口径完全按 $10E2 的射程表） ----------
 function botKey(w) {
   const z = w.z, faceR = () => (z.$E3 & 0x40) !== 0;

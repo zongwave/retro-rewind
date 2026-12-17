@@ -135,17 +135,18 @@ function distL(w, d) { w.z.$08D1 = (w.z.$ED - d) & 0xFF; }   // $08D8 = $ED - $0
   press(w, 'L');                                           // 射程 8 内击杀左人形 → $114F → $1854 双开
   assert.strictEqual(w.z.$00E9 & 0x80, 0x80, '双开：右人形旗 $00E9 置位（$1898）');
   assert.strictEqual(w.z.$09CD & 0x80, 0x80, '双开：左人形旗 $09CD 置位');
-  // P26 修正：L 起刺帧 $0A8F → $0B43 先做上限钳位 $08D0 $20→$1E，级联才从 $1E 起 +6 ⇒ $24
-  // （旧 0x26 是缺上限钳位时期产物；$0B43 反汇编 B9F-BA8 实证）
-  assert.strictEqual(w.z.$08D0, 0x24, '$09C5=7 → 6 对外推：钳位后 $1E 起 +6 = $24（$1A92 级联）');
+  // P47g 勘正（推翻 P26 口径）：$1A92 级联尾 $1AB6 jmp $1ABC → jsr $0B43 反汇编实证，
+  // $0B43 的 $08D0 上限钳位（$0B9F-$0BA8）在级联**之后**再跑一遍 ⇒ $24 被钳回 $1E。
+  // 边界登记：本分支 k≥5 在 p47e golden（K5 max=2）未触发，属"仅反汇编实证"，非 golden 覆盖。
+  assert.strictEqual(w.z.$08D0, 0x1E, '$09C5=7 → 6 对外推：$1E 起 +6=$24，级联尾 jsr $0B43 又钳回 $1E（$1ABC 实证）');
   assert.strictEqual(w.z.$08D1, (0x0B - 6) & 0xFF, '$08D1 同退 6 步（8 位回绕口径）');
   const v = live(); freeze(v); face(v, false);
   v.z.$00E9 = 0x00; v.z.$09CD = 0x80; v.z.$09D1 = 0x18;
   v.z.$09C5 = 0x15; v.z.$09C0 = 0x25;                      // ≥$14 档
   v.z.$08D0 = 0x20; distL(v, 5);
   press(v, 'L');
-  // P26 同上：起刺帧先钳 $20→$1E，2 对级联 +2 ⇒ $20
-  assert.strictEqual(v.z.$08D0, 0x20, '$09C5=0x15 → 钳位后 2 对外推 = $1E+2 = $20');
+  // P47g 同上：$1E+2=$20 再被级联尾 jsr $0B43 钳回 $1E
+  assert.strictEqual(v.z.$08D0, 0x1E, '$09C5=0x15 → 2 对外推 $20 亦被 $1ABC jsr $0B43 钳回 $1E');
 }
 // 7) 被刺（$1281 d<4 → $1340）：命 -1、L 键门禁关（$135C=$80）、$180D 重开本回合而非结束
 {
@@ -296,16 +297,20 @@ function distL(w, d) { w.z.$08D1 = (w.z.$ED - d) & 0xFF; }   // $08D8 = $ED - $0
     w.z.$08DE = 0x11; w.z.$08D0 = 0x20; w.z.$00E9 = 0x80; w.z.$09C0 = 0;     // score 0 < SPEAR_AT
     return Swash.renderHires(w);
   })();
-  let diff = 0, out = 0;
+  // P47g 口径拆分：绘制页现含显示条带（$19AA 分数行 160..167）——hi 局分数≥SPEAR_AT、lo 局 0，
+  // HUD 数字字形必生差异 ⇒ 精灵带（y<160）单列，HUD 带（y≥160）单列各自实断。
+  let diff = 0, out = 0, hud = 0;
   for (let y = 0; y < 192; y++) for (let c = 0; c < 40; c++) {
     const off = (y & 7) * 0x400 + ((y >> 3) & 7) * 0x80 + (y >> 6) * 0x28 + c;
     if (hi[off] !== lo[off]) {
+      if (y >= 160) { hud++; continue; }
       diff++;
       if (y < 80 || y > 123 || c < 32 || c > 39) out++;
     }
   }
-  assert.strictEqual(diff, 159, '长枪皮肤替换的 HGR 差异字节数');
+  assert.strictEqual(diff, 159, '长枪皮肤替换的 HGR 差异字节数（精灵带 y<160）');
   assert.strictEqual(out, 0, '差异全部落在 pose22 包围盒（rows80..123 × cols32..39）内');
+  assert.strictEqual(hud, 7, 'HUD 带差异=分数条带字形差（P47 显示条带；hi≥256 vs lo=0 数字不同）');
 }
 
 console.log('FLOWSIM PASS  boot/title/A-D-S/L 门禁/击杀/射程/对拼深浅/出生分档/被刺/送命/里程碑/低位生物/空转帧/HUD/P15 姿态衰减/P40 长枪兵皮肤(P43 蝎子已摘) 全绿');

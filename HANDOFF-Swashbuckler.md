@@ -1420,3 +1420,31 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - 边界：archive.org/异平台移植在不可达网络面，不下"全网绝无后期版"断言。
 - "忠实补完"备选（默认不做，红线豁免须用户点头）：蜘蛛＝36 姿表内既有图形仅补接线（零新素材）；
   蝎子＝需解 ALL.SRC .HS 转义。证据=`p46_image_sweep_1217/later_version_probe.txt`＋README 补充段。
+
+## 39. P47 kill-run 字节级对拍收口——四根因修复 + 真机完整实战 golden 三域全等（2026-12-17 本会话）✅
+- **接入**：续 §38。上一 P47g 会话已落 A-D 四修并到"页面 840/840 全等 + 字段 harness 映射 bug"；本 P 修映射、
+  扩窗、复跑全门、定稿证据、写文档并收口提交。**golden 带跑 ~13 分钟未重跑**（/tmp/p47e_kill* 完好，
+  sha256 指纹已登记 evidence README；崩了才按 capture_kill3.ts 命令行重采）。
+- **终态数字（`workshop/evidence/p47_killrun_1217/p47_cmp6_out.txt` 可复跑）**：
+  **字段域 1648/1648 全等（含 #0，旧"开局出生差"随根因 C/D 消失）；页面域 1646/1646 双页各 8192B 零字节差；
+  tick 域 gd[i]↔js[i-1-0] 1040/1040 无滞后全等**。覆盖从 840 扩到 gd 全域：带子（240 键）耗尽后续喂 ""
+  直至追平原机 1041 迭代（capture_kill3 的 TAIL 空闲段）。
+- **四根因（详见 docs/P8_DYNAMIC.md §7.26，js/game.js 行内注）**：
+  A=extract_sprites `&0x7f` 丢 hires bit7（红线违规，109B 与原盘不符）→原样保留+ROM 36 pose 0 字节差复验+`--gen` 导字形表；
+  B=$19AA/$1A48 分数/命数条带从未实现→putStripes/refreshDisplay 于 blit 间隔对真双页 STORE（字形=ROM $1F00 原字节，非手绘）；
+  C=$1854 双开支缺尾 blit（$18C3→jsr $0A8F；k≥5 级联尾 $1ABC jsr $0B43；k<5 $1AB9→$18B3 写默认边位 R08=$20/L08=$00）；
+  D=捕获语义=$0A8F 第一条指令（$0B43 钳位前）→pageSnap 入口快照，r0B43 移到快照后。
+- **flowsim 两处勘正（合法重钉，非迁就）**：6c $08D0 $24/$20→$1E（$1AB6→$1ABC jsr $0B43 反汇编实证，P26 口径系当时 JS 缺尾 jsr；
+  本 golden K5 max=2 未触发 k≥5 支＝仅反汇编实证，边界已登记）；17d HGR 差异按"精灵带 y<160 =159 / HUD 带 =7（分数条带字形差）"拆分实断。
+- **smoke 基线换代（重钉）**：`f074635e`（score46）→ **`037d707d`（score=39 kills=39 rounds=3，双跑稳定）**——
+  r1854 尾 blit 等仿真级修复改 blit 节拍→wait→bot 轨迹，预期内；README/P8 均已改口。
+- **回归门（本会话实跑全绿）**：_smoke PASS hash=037d707d｜_flowsim PASS｜_fx PASS｜_tone[5,2] PASS｜
+  _autoplay 8 断言 PASS｜_bot 27 跑零掉命 score==kills｜_browsim rc=0｜p30_cmp_pages 0/8192｜
+  extract_sprites --gen 重跑与入库 sprites.gen.js **逐字节 identical**。
+- **产物**：evidence 目录定稿 8 件+SHA256SUMS（旧代 p47_cmp{,3,4,5}.js 移 /tmp/p47_trash 不入库）；
+  capture_kill3.ts=键喂定版；/tmp/p47_kill*、p47b/c 产物作废不引用。
+- **写域/提交**：`js/game.js`＋`gen/sprites.gen.js`＋`workshop/tools/extract_sprites.js`＋`_tests/_flowsim.js`＋
+  `README.md`＋`docs/P8_DYNAMIC.md`＋本段＋`workshop/evidence/p47_killrun_1217/`（9 件）。镜像/golden 不入库。
+  提交前缀 `Swashbuckler`，sab_commit.sh dry→go，push 拒则重跑。
+- **下一步候选（未做）**：k≥5 双开分支的 golden 覆盖（需一局长 K5≥5 的 kill-run，重采 ~13 分钟+）；
+  spider 零新素材接线扩展（须用户点头，§38 边界）；archive.org 可达后异镜像复跑 p46 判据。
