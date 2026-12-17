@@ -111,9 +111,9 @@ use crate::updates::{
     update_bombs, update_flier_create, update_fliers, update_para_drop, update_paras,
     update_paras_with_page, update_shells, update_shells_with_page_and_tails, update_shrapnel,
     update_shrapnel_with_page_and_tails, zero_shell_twin, BombDetonationWorld, BombFrameWorld,
-    BombScanWindow, BombScreenFrame, FireWorld, FrameHeadWorld, GunTimerOutcome, GunTimerWorld,
-    ParaDropWorld, ParaWorld, ShellCollisionWorld, ShellTailReport, ShellTails, ShrapnelPageWorld,
-    ShrapnelTailReport, ShrapnelTails,
+    BombScanWindow, BombScreenFrame, CityEdgeEscape, FireWorld, FrameHeadWorld, GunTimerOutcome,
+    GunTimerWorld, ParaDropWorld, ParaWorld, ShellCollisionWorld, ShellTailReport, ShellTails,
+    ShrapnelPageWorld, ShrapnelTailReport, ShrapnelTails,
 };
 
 /// Advance the domain model by one fixed-step frame.
@@ -393,7 +393,24 @@ impl FrameSound {
     }
 }
 
-pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) -> FrameSound {
+/// What one frame body hands its caller: the speaker axis, plus the reseat
+/// scan's edge report of 【P227b】.
+///
+/// Both halves **report** the frame and carry none of it, which is why either can
+/// sit on a `Game` without moving a state fold — see `FrameSound`'s own note.
+/// `city_edge` is `None` for every frame whose `$5981`/`$599F` scan found its
+/// column inside the 40-column board, which is every frame of every corpus this
+/// workspace has measured.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameReport {
+    /// The frame's `$C030` budget.
+    pub sound: FrameSound,
+    /// The reseat scan refused to seat a walker on a column the board does not
+    /// have; see [`CityEdgeEscape`].
+    pub city_edge: Option<CityEdgeEscape>,
+}
+
+pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) -> FrameReport {
     frame_head(snapshot);
     frame_body(snapshot, None, input)
 }
@@ -438,7 +455,7 @@ pub fn tick_with_screen(
     snapshot: &mut DomainSnapshot,
     frame: &mut PageFrame<'_>,
     input: GunInput,
-) -> FrameSound {
+) -> FrameReport {
     frame_head(snapshot);
     frame_body(snapshot, Some(frame), input)
 }
@@ -472,7 +489,7 @@ fn frame_head(snapshot: &mut DomainSnapshot) {
 /// frame-level restart test in `sabotage-semantic` pins that entry against
 /// the machine (the head-vs-body split is the single `heli_mode_counter`
 /// increment the two paths differ by).
-pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) -> FrameSound {
+pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) -> FrameReport {
     frame_body(snapshot, None, input)
 }
 
@@ -484,7 +501,7 @@ pub fn update_game_with_screen(
     snapshot: &mut DomainSnapshot,
     frame: &mut PageFrame<'_>,
     input: GunInput,
-) -> FrameSound {
+) -> FrameReport {
     frame_body(snapshot, Some(frame), input)
 }
 
@@ -552,7 +569,7 @@ fn frame_body(
     snapshot: &mut DomainSnapshot,
     mut page_frame: Option<&mut PageFrame<'_>>,
     input: GunInput,
-) -> FrameSound {
+) -> FrameReport {
     // 【P116a】A frame opens with **no declared painter**: the ledger inside `Screen`
     // stamps every byte a leg merges, and a leg that forgets to declare itself lands
     // on `PageWriter::Untagged` rather than inheriting the previous leg's name.
@@ -571,7 +588,7 @@ fn frame_body(
     // draw), which is the ground band's writer, so it comes first with the page
     // as with everything else — the band it paints is the same page the para and
     // shrapnel sprites below it merge into a few microseconds later.
-    match page_frame.as_mut() {
+    let city_edge = match page_frame.as_mut() {
         Some(pf) => check_sabotage_with_screen(
             &mut snapshot.sabotage_side,
             &mut snapshot.saboteur,
@@ -591,7 +608,7 @@ fn frame_body(
             snapshot.helicopter_count,
             &mut snapshot.exploding_gun_counter,
         ),
-    }
+    };
     // `$4132` runs before the shells and bombs, exactly like the machine's
     // `$412F` group; the paratroopers see the previous frame's ground.
     //
@@ -1015,10 +1032,13 @@ fn frame_body(
         }
     }
 
-    FrameSound {
-        call_a,
-        call_b,
-        rotor_strobes: rotor,
+    FrameReport {
+        sound: FrameSound {
+            call_a,
+            call_b,
+            rotor_strobes: rotor,
+        },
+        city_edge,
     }
 }
 

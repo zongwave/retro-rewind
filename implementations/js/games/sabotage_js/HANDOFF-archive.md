@@ -1,9 +1,19 @@
 # HANDOFF 归档 — Sabotage (Apple II, 1981) 语义重建
 
 从 `HANDOFF.md` 分层搬出的历史批次块，** newest 在上 **，内容逐字未改（append-only 台账，只搬地方）。
-最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`（P227a 落账那天把 P221a…P214a 七块搬了下来，本文件块数 7→14）。
+最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`（P227a 落账那天把 P221a…P214a 七块搬了下来，块数 7→14；P227b 落账那天再搬 P222a 一块，14→15）。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
 
+## P222a（本批自指不写 SHA，用 `git log --oneline --grep='P222a'` 找）：**★裸址标准的第十个家族＝ground 表的**中段**：`$43F4..$43FB` 不是一座新岛，是城中心被 `init_game` 垫起来的六列＋`check_sabotage` 读的那对**肩**；七枚名字全按 `GROUND_BASE + 窗口算式` 派生，账本 **359→348**（9 计数＋2 戴帽一起走）**
+
+- 证了什么（**谁写**）：`init_game`（`$5CEC`）在 `$5D6A..$5D7D` 用**四笔 `LDA #$04`** 把 ground 列 17..20 垫到 4，再**两笔 `LDA #$03`** 把列 16 与列 21 垫到 3——城中心由此隆起；列 15 与列 22 由前面的清零循环留在 0。listing 全库对这一族的引用共 **11 处＝5 读（`$5908..$5929`）＋6 写（`$5D6C..$5D7D`）**，写者只有 `init_game` 这一处。
+- 证了什么（**谁读、读成什么律**）：`check_sabotage`（`$58F8`）按四级判据选边，**读的是隆起块两侧的肩，不是隆起本身**：列 16 `>=4` ⇒ 边 1；列 21 `>=4` ⇒ 边 2；列 15 `>=3` ⇒ 边 1；列 22 `>=3` ⇒ 边 2；都不中就比两个 16 列窗口的和。** crest 四列被 `0xFF` 灌满也选不出任何一边**——证人把这条"不读"钉成了口径。
+- ★**最贵的一条：窗口不是 16 列，是 15 列**。两道求和循环的 `DEX` 都在 `BNE` 之前（`$592C`/`$593B`），所以 `base+0` 那一轮从不发生：`ADC $43FA,X` 加的是 `$43FB..$4409`，`ADC $43E5,X` 加的是 `$43E6..$43F4`。⇒★**ground 列 0（`$43E5` 本身）既不测也不进和，是选边这只眼睛看不见的列**。这条是本批证人**第一次跑就把我的假设咬红**换来的（我原先按"窗口含基址"写口径，红在 `left: 0, right: 2`）。
+- ★命名全部**派生**，零新十六进制字面量 ⇒ **named 实测 216 一位没涨**：`SIDE_PICK_WINDOW_COLUMNS`＝16（`LDX #$0F` 两处）、`SIDE_PICK_WINDOW_ADDS`＝15、`SIDE_PICK_INNER_LEFT = GROUND_BASE + 16`、`SIDE_PICK_OUTER_LEFT = INNER_LEFT − 1`、`GROUND_CREST_BASE = INNER_LEFT + 1`、`GROUND_CREST_COLUMNS`＝4、`SIDE_PICK_INNER_RIGHT = CREST_BASE + 4`、`SIDE_PICK_OUTER_RIGHT = INNER_RIGHT + 1`。融合层 11 处拼写（含【P221a】刚暴露的两枚戴帽 `0x43F5u16`/`0x43F6u16`）改读名字，两个求和循环的 `0x0F` 也换成"窗口列数−1"。
+- ★新证人 `the_side_pick_reads_the_ground_flanks_around_the_crest_it_raises` 三面口径：**律**（六枚名字逐枚等于 listing 字面量＋五条窗口算式）；**init 内容**（真跑 `$5CEC`，从具名格读回 3/4/0）；**判据表**（真跑 `$58F8` 八种地面：平局不选／隆起态差一格不选／crest 灌满不选／两肩各自到栏选边／两外肩到低栏选边／四个 1 格的短列靠和选边，外加两条**基址不进和的判别式**）。
+- ★牙三枚全咬红（**子集 0.31 s**，跑完 `cp -a` 还原＋`touch`，`cmp` 证逐字节相同）：外肩内移一格 ⇒ **2 红／0.09 s**；内肩落进 crest ⇒ **2 红／0.10 s**；crest 少一列 ⇒ **2 红／0.10 s**。★每颗都是**证人＋`routine_equiv_tests::semantic_routines_match_generated_stream` 一起红**——派生名字一旦漂一格，融合层的操作数就与 ROM 指令流对不上，这条等值闸是命名类变异的深度网。
+- 没证什么：零新增世界规则、页面残差一分未动 ⇒ 完成度仍按 **≈70%** 记；**"为什么隆起在中间""为什么差一格"** 本批不解释（只知道机器这么读）；crest 四列**运行时谁还会写**没有证（listing 里除 `init_game` 无人写它们，本批不推断）；边 1＝左、边 2＝右 沿用融合层既有 `sabo_left`/`sabo_right` 口径，不重证；列 0 为何被整体无视、是不是机器自己的疏漏，**未证**。
+- 闸门：`sabotage-domain --lib` **478** 同数（5.01 s）／`sabotage-semantic --lib` 587→**588 passed／39 ignored**（207.61 s，最终字节复跑）／`cargo check --all-targets` 两条目标干净／`cargo fmt --check` 净／clippy 两 crate 内仍只剩既有那一条。
 ## P221a（本批自指不写 SHA，用 `git log --oneline --grep='P221a'` 找）：**★不是清债，是修尺子：类型后缀把裸址「洗白」——`find_sites` 只认「后面不是字母数字」，于是 `0x43F6u16` 这种戴帽写法从不进账；两把尺（`hex_ledger_tests`／`hex_budget_tests`）同一处 scanner 一起修好，同一份源码读数 355→359，预算随读数走**
 
 - 证了什么：融合层一直有 **4** 枚戴类型帽的裸址不在账上——`0x43F6u16`@5417／`0x43F5u16`@5421／`0x42E8u16`@5397／`0x6B49u16`@5335。新口径＝裸址之后跟**字母数字**才算粘着名字，但跟**类型后缀**（`INT_SUFFIXES` 十种）不算：戴不戴帽都是裸点；`const X: u16 = 0x43e5u16` 这类**具名定义**仍记 named（定义处本来有名字），被禁的是「字面量＋帽」蒙过计数这一条通道。两把尺改的是同一处逻辑，`sabotage-domain` 生产文件修完仍 **0** 裸点（域侧那几枚戴帽字面量全在 `#[cfg(test)]` 里，不进生产预算）。

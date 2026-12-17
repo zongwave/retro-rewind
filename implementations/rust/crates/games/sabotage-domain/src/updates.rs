@@ -3508,13 +3508,29 @@ pub const PARA_YMOVE_3: [i8; 7] = [2, 2, 1, 0, -1, -2, -2];
 /// - `ground` stays in `0..=15` (P22 discipline); a scan that finds no stop
 ///   column inside its span walks X past the table — the machine keeps
 ///   reading `$43E5+X` for X=$FF.. (left) or X=$40.. (right), which lands in
-///   the threshold tables and code bytes, not in ground. That state is
-///   treated as outside the contract: the domain panics instead of silently
-///   diverging, and the reachability question stays registered in the
-///   sabotage-js HANDOFF.
+///   the threshold tables and code bytes, not in ground. 【P227b】That frame is
+///   **declined, not panicked**: the routine keeps its hands off the walk (no
+///   re-seed, no dig, no mode, no stop row), draws nothing, still performs the
+///   one write that lands inside the table, and returns
+///   [`CityEdgeEscape`] so the caller can say which way the scan left. A
+///   faithful model is not on offer — the machine's next move reads bytes
+///   outside every table the domain owns, and P227a's
+///   `a_reseat_scan_that_leaves_the_fresh_city_digs_the_ramp_and_falls_through_the_floor`
+///   measured what that read does to the program's own bytes — so the domain
+///   names the divergence instead of either crashing on it or inventing it.
+///   How often it happens is measured too: a 12,144-frame ride never reached
+///   the edge (`the_whole_game_keeps_every_reseat_scan_inside_the_city`), and
+///   `sabotage-semantic`'s `bot_ride_frame` refuses a declined frame on every
+///   frame of every ride.
 /// - `exploding_gun_counter` is written `$FF` by the explode branch and read
 ///   nowhere else in the domain yet (the gun-explosion subsystem that
 ///   consumes it is a later slice).
+///
+/// The return value is the [`CityEdgeEscape`] report of 【P227b】, `None` for
+/// every frame whose scan stayed inside the city. It is the only voice that
+/// divergence has, so a caller that drops it drops the report: `Game` keeps the
+/// last one per frame (`Game::city_edge_escape`), and every ride in
+/// `sabotage-semantic` asserts it stays `None`.
 pub fn check_sabotage(
     side: &mut u8,
     walk: &mut SaboteurWalk,
@@ -3523,7 +3539,7 @@ pub fn check_sabotage(
     active_bomber_count: u8,
     helicopter_count: u8,
     exploding_gun_counter: &mut u8,
-) {
+) -> Option<CityEdgeEscape> {
     check_sabotage_inner(
         side,
         walk,
@@ -3533,7 +3549,7 @@ pub fn check_sabotage(
         helicopter_count,
         exploding_gun_counter,
         None,
-    );
+    )
 }
 
 /// [`check_sabotage`] with the HiRES page: the same state machine, and the two
@@ -3555,7 +3571,7 @@ pub fn check_sabotage_with_screen(
     helicopter_count: u8,
     exploding_gun_counter: &mut u8,
     page: &mut Screen,
-) {
+) -> Option<CityEdgeEscape> {
     check_sabotage_inner(
         side,
         walk,
@@ -3565,7 +3581,7 @@ pub fn check_sabotage_with_screen(
         helicopter_count,
         exploding_gun_counter,
         Some(page),
-    );
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3578,9 +3594,9 @@ fn check_sabotage_inner(
     helicopter_count: u8,
     exploding_gun_counter: &mut u8,
     page: Option<&mut Screen>,
-) {
+) -> Option<CityEdgeEscape> {
     if *exploding_gun_counter != 0 {
-        return;
+        return None;
     }
     if walk.walk_in_progress == 0
         && !sabo_detect(
@@ -3592,15 +3608,25 @@ fn check_sabotage_inner(
             helicopter_count,
         )
     {
-        return;
+        return None;
     }
     // SaboAnim ($5972): mid-walk frames only step; the cycle restarts when
     // both the horizontal countdown and the extra drop reach zero.
     let mid_walk = walk.extra_drop | walk.horizontal_mvmt != 0;
-    if !mid_walk && !sabo_cycle_reseat(*side, walk, ground, exploding_gun_counter) {
-        // ExplodeGun ($5993/$5998): `RTS` straight out of the routine — the
-        // frame draws **nothing**, because both JSRs sit below it.
-        return;
+    if !mid_walk {
+        match sabo_cycle_reseat(*side, walk, ground, exploding_gun_counter) {
+            // ExplodeGun ($5993/$5998): `RTS` straight out of the routine — the
+            // frame draws **nothing**, because both JSRs sit below it.
+            SaboCycle::ExplodeGun => return None,
+            // 【P227b】The scan left the city. The machine draws on this frame —
+            // P227a read both halves reaching the drawers with `$42E8` still
+            // `0` — and the domain refuses to, because the coordinates it would
+            // draw at are a column outside the board. Nothing is drawn and the
+            // caller is told, which is the whole difference between a decline
+            // and a silent divergence.
+            SaboCycle::LeftCity(escape) => return Some(escape),
+            SaboCycle::Reseat => {}
+        }
     }
     // UpdateAnim ($59F9): the erase pass, at the coordinates held at this
     // moment — which on a cycle-restart frame are the ones PrepAnim/SimpleMove
@@ -3610,6 +3636,7 @@ fn check_sabotage_inner(
     saboteur_update_anim(*side, walk);
     // CheckSabotage_DoDraw ($5A67): the draw pass at the new coordinates.
     walker_draw_pass(&mut page, walk);
+    None
 }
 
 /// One `JSR $5A6B` at the walker's current coordinates: `$5B2B` is the top row,
@@ -3693,27 +3720,49 @@ fn sabo_detect(
 /// neighbour column, dig the scanned column, and re-seed the walk (including
 /// `walk_y` from the dug column's stop row at SimpleMove).
 ///
-/// Returns whether the routine survives to `UpdateAnim`: `false` is the
-/// `ExplodeGun` exit, which sets the gun timer and returns **before** either
-/// `draw_walking_para` JSR, so a caller holding a page must not draw on it.
-/// The caller does the step (`saboteur_update_anim`) after its own erase pass,
-/// because the machine falls through SimpleMove into UpdateAnim in one flow.
+/// Returns which of the three exits the routine took; only [`SaboCycle::Reseat`]
+/// owes the caller a step and two draw passes. `ExplodeGun` sets the gun timer
+/// and returns **before** either `draw_walking_para` JSR, and 【P227b】's
+/// `LeftCity` declines for the same reason — the walker it would have drawn is
+/// standing on a column that does not exist. The caller does the step
+/// (`saboteur_update_anim`) after its own erase pass, because the machine falls
+/// through SimpleMove into UpdateAnim in one flow.
 fn sabo_cycle_reseat(
     side: u8,
     walk: &mut SaboteurWalk,
     ground: &mut [u8; GROUND_COLUMNS],
     exploding_gun_counter: &mut u8,
-) -> bool {
-    let (column, diff) = if side == 1 {
+) -> SaboCycle {
+    let (column, diff) = match if side == 1 {
         sabo_scan_left(ground)
     } else {
         sabo_scan_right(ground)
+    } {
+        SaboScan::Claimed { column, diff } => (column, diff),
+        SaboScan::LeftTheCity { raw_column } => {
+            // Of that frame's two writes exactly one lands inside the board: the
+            // raise goes to the neighbour of the stopping column, which for the
+            // right half is column 39 (P227a measured `ground[39]` rise while
+            // `$440D` was dug) and for the left half is `$44E5` — a byte of the
+            // program itself, which no table the domain owns contains. So the
+            // right half keeps its raise and the left half touches nothing.
+            // What is refused is the rest: no dig, no re-seed (seeding the walk
+            // to raw column 40 or `$FF` only moves the problem into
+            // `walker_draw_pass`, which would index the page with it), no mode,
+            // no stop row.
+            if side == 2 {
+                let last = GROUND_COLUMNS - 1;
+                ground[last] = ground[last].wrapping_add(1);
+                return SaboCycle::LeftCity(CityEdgeEscape::Right { raw_column });
+            }
+            return SaboCycle::LeftCity(CityEdgeEscape::Left { raw_column });
+        }
     };
     let column = column as usize;
     if (side == 1 && column == 16) || (side == 2 && column == 21) {
         // ExplodeGun ($5993): the walker reached the gun boundary.
         *exploding_gun_counter = 0xff;
-        return false;
+        return SaboCycle::ExplodeGun;
     }
     // NeedMove ($5999/$59B1): raise the neighbour column towards the gun.
     // The scan's A holds the pre-INC difference, so `diff` above already
@@ -3750,25 +3799,86 @@ fn sabo_cycle_reseat(
     walk.walk_y = PARA_STOP_ROW[dug as usize].wrapping_add(4);
     // UpdateAnim ($59F9) falls through from SimpleMove in the same frame: the
     // caller draws, steps and draws again.
-    true
+    SaboCycle::Reseat
+}
+
+/// What one reseat scan (`$5981`/`$599F`) handed back.
+///
+/// The two exits the machine has always had — a column it claimed, or the gun
+/// boundary (which the caller reads off the column, not off this type) — plus
+/// 【P227b】's third: the count ran off the end of the 40-column table.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SaboScan {
+    /// The scan stopped on a column of the city: the column and the pre-dig
+    /// height difference its `SBC` left in `A`.
+    Claimed { column: u8, diff: u8 },
+    /// The scan never stopped inside the city. `raw_column` is the first index
+    /// **outside** the table that the count reached — `40` to the right, `$FF`
+    /// to the left. It is a coordinate, not a law: the machine keeps testing
+    /// bytes past that point and stops wherever the same two gates happen to
+    /// pass, which for the fixture P227a measured was that very byte. The
+    /// domain reads nothing outside the table, so it refuses to name a stopping
+    /// column and stops counting at the edge instead.
+    LeftTheCity { raw_column: u8 },
+}
+
+/// 【P227b】A frame the reseat scan refused to seat a walker on.
+///
+/// Reported, never carried: this is not board state, it is the routine saying
+/// "my contract ran out here". `Game` keeps the last one for the frame
+/// (`Game::city_edge_escape`, the same shape as `Game::frame_sound`) and
+/// `sabotage-semantic`'s `bot_ride_frame` asserts every ride keeps seeing
+/// `None`, so a decline cannot slip into a long-run diff unannounced.
+///
+/// The two halves do **not** close the same way, which is why the side is part
+/// of the type rather than a field to ignore: the right half's second write is
+/// `$440D`, a difficulty-ramp byte that the very next game reads back
+/// (`$40AF`/`$40DD` load entry 0), and the left half's are `$44E4`/`$44E5`,
+/// bytes of the program's own code. Neither is ground, and the domain does not
+/// own either.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CityEdgeEscape {
+    /// `$5981-$5991` counted below column 0; `raw_column` is where it left the
+    /// table (the machine's `X` wraps to `$FF`).
+    Left { raw_column: u8 },
+    /// `$599F-$59B1` counted past column 39; `raw_column` is `40`.
+    Right { raw_column: u8 },
+}
+
+/// The three exits of [`sabo_cycle_reseat`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SaboCycle {
+    /// The walk was re-seated: the caller owes the step and both draw passes.
+    Reseat,
+    /// `ExplodeGun` (`$5993`): the gun timer is armed and nothing draws.
+    ExplodeGun,
+    /// 【P227b】The scan left the city: nothing draws, and the frame is reported.
+    LeftCity(CityEdgeEscape),
 }
 
 /// `$5981-$5991` (left) and `$599F-$59B1` (right): scan the columns towards
 /// the gun for the first column the walker may claim. Returns the stopping
 /// column plus its pre-dig height difference against the neighbour column —
-/// the difference the scan's SBC left in A and the walk setup consumes.
+/// the difference the scan's SBC left in A and the walk setup consumes — or
+/// [`SaboScan::LeftTheCity`] when the count leaves the table (the 【P227b】
+/// design note sits in `check_sabotage`'s contracts).
 ///
 /// Left: X counts 16 down, the column stops when nonzero and `ground[X] >=
 /// ground[X+1]` (the SBC borrows only when the column is strictly lower than
 /// its right neighbour). Right mirrors against the left neighbour.
-fn sabo_scan_left(ground: &[u8; GROUND_COLUMNS]) -> (u8, u8) {
+///
+/// The `SEC`/`SBC`/`BCC` stop law is a **height** comparison, so a borrow keeps
+/// the count running: P225a read the machine doing exactly that on a city
+/// `init_game` paints legitimately. Nothing here clamps or asserts it away.
+fn sabo_scan_left(ground: &[u8; GROUND_COLUMNS]) -> SaboScan {
     let mut column: i32 = 17;
     loop {
         column -= 1;
-        assert!(
-            column >= 0,
-            "saboteur left scan wrapped past column 0 — outside the contract (the machine reads $44E4 onward)"
-        );
+        if column < 0 {
+            return SaboScan::LeftTheCity {
+                raw_column: column as u8,
+            };
+        }
         let column = column as usize;
         let height = ground[column];
         if height == 0 {
@@ -3778,18 +3888,22 @@ fn sabo_scan_left(ground: &[u8; GROUND_COLUMNS]) -> (u8, u8) {
         if height < neighbour {
             continue;
         }
-        return (column as u8, height.wrapping_sub(neighbour));
+        return SaboScan::Claimed {
+            column: column as u8,
+            diff: height.wrapping_sub(neighbour),
+        };
     }
 }
 
-fn sabo_scan_right(ground: &[u8; GROUND_COLUMNS]) -> (u8, u8) {
+fn sabo_scan_right(ground: &[u8; GROUND_COLUMNS]) -> SaboScan {
     let mut column: i32 = 20;
     loop {
         column += 1;
-        assert!(
-            column <= 39,
-            "saboteur right scan wrapped past column 39 — outside the contract (the machine reads $440D onward)"
-        );
+        if column >= GROUND_COLUMNS as i32 {
+            return SaboScan::LeftTheCity {
+                raw_column: column as u8,
+            };
+        }
         let column = column as usize;
         let height = ground[column];
         if height == 0 {
@@ -3799,7 +3913,10 @@ fn sabo_scan_right(ground: &[u8; GROUND_COLUMNS]) -> (u8, u8) {
         if height < neighbour {
             continue;
         }
-        return (column as u8, height.wrapping_sub(neighbour));
+        return SaboScan::Claimed {
+            column: column as u8,
+            diff: height.wrapping_sub(neighbour),
+        };
     }
 }
 
@@ -8998,13 +9115,54 @@ mod saboteur_tests {
         assert_eq!(walk.walk_y, 0x42);
     }
 
+    /// Runs `check_sabotage` once and keeps the 【P227b】 edge report as a fifth
+    /// output, for the witnesses that are about that report rather than about the
+    /// board.
+    #[allow(clippy::too_many_arguments)]
+    fn sabo_once_reported(
+        side: u8,
+        walk: &SaboteurWalk,
+        ground: &[u8; GROUND_COLUMNS],
+        paras: &[Para; PARA_SLOTS],
+        active_bomber_count: u8,
+        helicopter_count: u8,
+        gun: u8,
+    ) -> (
+        u8,
+        SaboteurWalk,
+        [u8; GROUND_COLUMNS],
+        u8,
+        Option<CityEdgeEscape>,
+    ) {
+        let mut side = side;
+        let mut walk = *walk;
+        let mut ground = *ground;
+        let mut gun = gun;
+        let escape = check_sabotage(
+            &mut side,
+            &mut walk,
+            &mut ground,
+            paras,
+            active_bomber_count,
+            helicopter_count,
+            &mut gun,
+        );
+        (side, walk, ground, gun, escape)
+    }
+
     #[test]
-    #[should_panic(expected = "left scan wrapped past column 0")]
-    fn a_left_scan_without_a_stop_column_panics() {
-        // Armed on flat ground: the machine would keep reading $43E5+X for
-        // X=$FF.. — outside the contract, the domain panics instead.
+    fn a_left_scan_without_a_stop_column_declines_and_reports() {
+        // Armed on flat ground: the machine keeps reading $43E5+X for X=$FF.. and
+        // lands on its own program bytes — P227a measured $44E4 go FF->FE and
+        // $44E5 go FF->00 while the 40-column table stayed whole. The domain
+        // cannot read those bytes and does not pretend to: it touches nothing,
+        // leaves the walker exactly where the frame found it, and says which way
+        // the scan left. (This test replaced a `should_panic`, which was the old
+        // contract; P225a had already shown the machine reaches this state on a
+        // board `init_game` paints legitimately, so panicking was a crash the
+        // product could be handed, not a shield.)
         let walk = armed();
-        sabo_once(
+        let (side, walked, ground, gun, escape) = sabo_once_reported(
             1,
             &walk,
             &[0u8; GROUND_COLUMNS],
@@ -9013,13 +9171,21 @@ mod saboteur_tests {
             0,
             0,
         );
+        assert_eq!(escape, Some(CityEdgeEscape::Left { raw_column: 0xff }));
+        assert_eq!(ground, [0u8; GROUND_COLUMNS], "the decline writes nothing");
+        assert_eq!(walked, walk, "the decline leaves the walk unseated");
+        assert_eq!(side, 1, "an armed walk never re-runs the detector");
+        assert_eq!(gun, 0, "a decline is not the ExplodeGun exit");
     }
 
     #[test]
-    #[should_panic(expected = "right scan wrapped past column 39")]
-    fn a_right_scan_without_a_stop_column_panics() {
+    fn a_right_scan_without_a_stop_column_raises_the_last_column_and_reports() {
+        // Of that frame's two writes the raise is the one that still lands inside
+        // the board: P227a measured column 39 rise while $440D — the difficulty
+        // ramp's entry 0, which the next game loads back — was dug. The decline
+        // keeps the write it can own and refuses the one it cannot.
         let walk = armed();
-        sabo_once(
+        let (side, walked, ground, gun, escape) = sabo_once_reported(
             2,
             &walk,
             &[0u8; GROUND_COLUMNS],
@@ -9028,6 +9194,43 @@ mod saboteur_tests {
             0,
             0,
         );
+        assert_eq!(escape, Some(CityEdgeEscape::Right { raw_column: 40 }));
+        let mut expected = [0u8; GROUND_COLUMNS];
+        expected[GROUND_COLUMNS - 1] = 1;
+        assert_eq!(ground, expected, "only the in-table raise is the model's");
+        assert_eq!(walked, walk, "the decline leaves the walk unseated");
+        assert_eq!(side, 2);
+        assert_eq!(gun, 0);
+    }
+
+    #[test]
+    fn a_declined_frame_hands_the_page_to_no_one() {
+        // The machine draws on this frame — P227a read both halves reaching the
+        // drawers with `$42E8` still 0 — and the domain refuses, because the
+        // position it would draw at is a column outside the board. Refusing has to
+        // mean the page is byte for byte what it arrived as: an erase pass at the
+        // stale position would punch a hole the board never punched, which is the
+        // one thing a decline must not turn into.
+        let mut page = Screen::new();
+        let before = *page.page();
+        let mut side = 2u8;
+        let mut walk = armed();
+        let mut ground = [0u8; GROUND_COLUMNS];
+        let mut gun = 0u8;
+        let paras = [Para::default(); PARA_SLOTS];
+        let escape = check_sabotage_with_screen(
+            &mut side,
+            &mut walk,
+            &mut ground,
+            &paras,
+            0,
+            0,
+            &mut gun,
+            &mut page,
+        );
+        assert_eq!(escape, Some(CityEdgeEscape::Right { raw_column: 40 }));
+        assert_eq!(*page.page(), before, "the decline drew nothing");
+        assert_eq!(walk, armed(), "and it stepped nothing");
     }
 
     #[test]

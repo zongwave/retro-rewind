@@ -41,8 +41,8 @@ pub mod title;
 pub mod updates;
 
 pub use clock::{
-    tick, tick_with_screen, update_game, update_game_with_screen, FlierLegArt, FrameSound,
-    PageFrame,
+    tick, tick_with_screen, update_game, update_game_with_screen, FlierLegArt, FrameReport,
+    FrameSound, PageFrame,
 };
 pub use entities::{Bomb, Flier, Para, Shell, Shrapnel};
 pub use flier_art::{
@@ -132,16 +132,16 @@ pub use updates::{
     update_shells_with_tails, update_shrapnel, update_shrapnel_with_collisions,
     update_shrapnel_with_page_and_tails, update_shrapnel_with_tails, zero_shell_twin,
     BombDetonationWorld, BombFrame, BombFrameWorld, BombKill, BombScanFrame, BombScanWindow,
-    BombScreenFrame, FireWorld, FlierFrame, FrameFeed, FrameHeadWorld, GunTimerOutcome,
-    GunTimerWorld, ParaDropWorld, ParaWorld, ScanAlias, ScanRecord, ShellCollisionWorld,
-    ShellField, ShellTailEvent, ShellTailKind, ShellTailReport, ShellTails, ShrapnelCollisionWorld,
-    ShrapnelPageWorld, ShrapnelTailReport, ShrapnelTails, TwinTarget, BOMB_CONTACT_FLOOR, BOMB_DX,
-    BOMB_DY, BOMB_GUN_FLOOR, BOMB_KILLS_PER_FRAME, BOMB_SCAN_SLOTS, BOMB_SCAN_STRIDE,
-    BOMB_SCAN_TWIN_OFFSET, BOMB_VELOCITY_STEPS, FLIER_CREATE_RNG_STEP, FLIER_ROWS,
-    FLIER_TYPE_TABLE, LANE_WINDOW_HI, LANE_WINDOW_LO, PARA_FALL_DIST, PARA_STOP_ROW, PARA_YMOVE_0,
-    PARA_YMOVE_1, PARA_YMOVE_2, PARA_YMOVE_3, SHELL_DELTA_TABLE, SHELL_MUZZLE_ANGLE_TABLE,
-    SHELL_MUZZLE_SCREEN_HI_TABLE, SHELL_MUZZLE_SCREEN_LO_TABLE, SHELL_MUZZLE_X_TABLE,
-    SHELL_MUZZLE_Y_TABLE, SHELL_RECORD_STRIDE, SHRAPNEL_RNG_STEP,
+    BombScreenFrame, CityEdgeEscape, FireWorld, FlierFrame, FrameFeed, FrameHeadWorld,
+    GunTimerOutcome, GunTimerWorld, ParaDropWorld, ParaWorld, ScanAlias, ScanRecord,
+    ShellCollisionWorld, ShellField, ShellTailEvent, ShellTailKind, ShellTailReport, ShellTails,
+    ShrapnelCollisionWorld, ShrapnelPageWorld, ShrapnelTailReport, ShrapnelTails, TwinTarget,
+    BOMB_CONTACT_FLOOR, BOMB_DX, BOMB_DY, BOMB_GUN_FLOOR, BOMB_KILLS_PER_FRAME, BOMB_SCAN_SLOTS,
+    BOMB_SCAN_STRIDE, BOMB_SCAN_TWIN_OFFSET, BOMB_VELOCITY_STEPS, FLIER_CREATE_RNG_STEP,
+    FLIER_ROWS, FLIER_TYPE_TABLE, LANE_WINDOW_HI, LANE_WINDOW_LO, PARA_FALL_DIST, PARA_STOP_ROW,
+    PARA_YMOVE_0, PARA_YMOVE_1, PARA_YMOVE_2, PARA_YMOVE_3, SHELL_DELTA_TABLE,
+    SHELL_MUZZLE_ANGLE_TABLE, SHELL_MUZZLE_SCREEN_HI_TABLE, SHELL_MUZZLE_SCREEN_LO_TABLE,
+    SHELL_MUZZLE_X_TABLE, SHELL_MUZZLE_Y_TABLE, SHELL_RECORD_STRIDE, SHRAPNEL_RNG_STEP,
 };
 
 #[cfg(test)]
