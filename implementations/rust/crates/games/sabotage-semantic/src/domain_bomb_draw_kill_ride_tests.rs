@@ -4449,6 +4449,8 @@ struct WalkShape {
     death: u32,
     /// `exploding_gun_counter` 第一次离开 0 的那一帧＝`$5993` ExplodeGun
     arrival: u32,
+    /// 到位那一帧快照上的计时器读数（`$41F7` 上弦 `$64` ＋同帧 `$41FC` DEC ⇒ 应是 99）
+    timer_first_reading: u8,
     /// `$5B27` 旗子举着的帧数（到位之后那 99 帧计时器里它一直举着）
     present_frames: u32,
     /// `$5B26-$5B2D` 整块**变过**的帧数
@@ -4519,6 +4521,7 @@ fn walk_shape_hands_off(seed: u16) -> WalkShape {
         }
         if now.gun_exploding() && shape.arrival == 0 {
             shape.arrival = frame;
+            shape.timer_first_reading = now.exploding_gun_counter;
             shape.gate_at_arrival = gate_reads(&now);
             shape.gate_before_arrival = gate_reads(&prev);
         }
@@ -4553,6 +4556,16 @@ fn walk_shape_hands_off(seed: u16) -> WalkShape {
 fn p267a_the_walker_walks_seven_frames_per_column_and_digs_what_it_stands_on() {
     // ── 词 $291B：真走路那一族（骑机器那条命报 death 1,130；纯域内报 1,131＝【P266a】那句口径差）
     let walk = walk_shape_hands_off(0x291B);
+    // ★**先问不变量，再钉数字**：违反边界形状的变异要报在不变量上，别被死亡帧那一条挡住
+    // （【P267b】的牙 T4 原本先撞在死亡帧上，才把这两条挪到最前面）。
+    assert!(
+        walk.phases.iter().all(|phase| phase.0 >= GUN_COLUMN_RIGHT),
+        "$291B：side 2 的人会站到炮列左边去——两半边的扫描边界不成立了"
+    );
+    assert_eq!(
+        walk.timer_first_reading, GUN_TIMER_FIRST_READING,
+        "$291B：到位那一帧的计时器读数不是「上弦再减一」"
+    );
     assert_eq!(
         walk.death,
         walk.arrival + GUN_TIMER_FRAMES,
@@ -4642,6 +4655,10 @@ fn p267a_the_walker_walks_seven_frames_per_column_and_digs_what_it_stands_on() {
         "$0000：第 16 列不是 f526 被抬到 4 ⇒ `sabo_detect` 的 `ground[16] >= 4` 这一句不是本批要找的开关"
     );
     assert_eq!(
+        instant.timer_first_reading, GUN_TIMER_FIRST_READING,
+        "$0000：同一帧到位那一族的计时器读数也不是 99"
+    );
+    assert_eq!(
         instant.arrival - 526,
         95,
         "$0000：缺口在炮跟前站了 95 帧才等到武装门开——「门比缺口稀缺」这条读数变了"
@@ -4686,10 +4703,8 @@ fn p267a_probe_how_far_the_walker_walks_and_how_it_ends() {
         let jumps: Vec<String> = shape
             .phases
             .windows(2)
-            .filter_map(|pair| {
-                (pair[0].0.abs_diff(pair[1].0) > 1)
-                    .then(|| format!("f{} 列{}→{}", pair[1].1, pair[0].0, pair[1].0))
-            })
+            .filter(|pair| pair[0].0.abs_diff(pair[1].0) > 1)
+            .map(|pair| format!("f{} 列{}→{}", pair[1].1, pair[0].0, pair[1].0))
             .collect();
         println!(
             "P267a 词 {seed:#06x}：到位 f{} 死亡 f{}（＝到位＋{}）| 举旗 {} 帧 | 块变 {} 帧 | 列相位 {} 段 | 地面读写 {} 笔 | 到位时天空 {:?}（前一帧 {:?}）",
