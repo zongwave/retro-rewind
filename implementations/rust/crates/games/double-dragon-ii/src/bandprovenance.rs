@@ -27,6 +27,18 @@
 //! value is `$01`, the live `$34` domain is `{00, 11}` and `{80}`), which is exactly
 //! the kind of fact worth pinning because a re-record can break it.
 //!
+//! A fourth assumption sits under the single-boot half of this module and was implicit
+//! until P5c74: a declared frame count is read as a **prefix** from frame `0`. The
+//! forensic line's own tool family keeps tripping over the other shape — their P5b127
+//! reported that `--from` moved only the observation window while the hooks kept
+//! counting from frame `0` (`tools/p126_head_side_attrib.js:145`, their wording: that
+//! column is a prefix band `[0, from+frames)`, not this stretch only), and their P5b133
+//! now separates files whose window is knowable from 59 whose window is not. Read the
+//! other way — a real `[start, start+n)` window — the same reset can sit inside the
+//! rows that were replayed and outside the prefix handed to the leg, which is the one
+//! mistake that would make a straddling count look single-boot. So a channel that
+//! declares where its rows start, or whose first row is not frame `0`, is refused.
+//!
 //! Not a rule: no phase, no state, nothing in [`crate::Game::tick`]. Evidence
 //! plumbing, in the family of [`crate::prgimage`] and [`crate::golden_audit`].
 
@@ -958,6 +970,20 @@ pub enum BootFinding {
         /// The reset that fell inside.
         reset_frame: u64,
     },
+    /// The registry reads a declared frame count as a prefix from frame `0`, but the file
+    /// says its rows start somewhere else. A true `[start, start+n)` window moves every
+    /// verdict above: a reset can sit inside the rows that were really replayed and
+    /// outside the prefix this leg was handed.
+    WindowNotAPrefix {
+        /// File name.
+        file: String,
+        /// Key (or row field) that carried the start frame.
+        key: &'static str,
+        /// Frame the file says its rows start at.
+        start: u64,
+        /// Frame count declared with it, i.e. the prefix end the leg was given.
+        declared: u64,
+    },
 }
 
 impl std::fmt::Display for BootFinding {
@@ -1000,6 +1026,16 @@ impl std::fmt::Display for BootFinding {
             } => write!(
                 f,
                 "{file}: band {band} resets at frame {reset_frame}, inside the window ending at {prefix_end}                  — every compiled-table count in that run is stacked or lost from there on"
+            ),
+            Self::WindowNotAPrefix {
+                file,
+                key,
+                start,
+                declared,
+            } => write!(
+                f,
+                "{file}: rows start at frame {start} (`{key}`) beside a count of {declared}, so the covered range is [{start}, {}) and not a prefix from frame 0 — every reset verdict above would be aimed at the wrong frames",
+                start + declared
             ),
         }
     }
@@ -1066,40 +1102,107 @@ fn channel_dir(under_tapes: bool) -> PathBuf {
     })
 }
 
-/// The declared end frame of one channel's window, read out of the file itself.
-fn channel_window(cited: &CitedChannel) -> Result<Option<u64>, String> {
-    let path = channel_dir(cited.under_tapes).join(cited.file);
+/// What one channel's own bytes claim about the frames they covered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WindowClaim {
+    /// Frame one past the last frame covered, as the file declares it.
+    pub prefix_end: u64,
+    /// Frame the file says its rows *start* at, under the key that said it. `None` when
+    /// the file declares no start, which is every file in the registry today.
+    pub start: Option<(&'static str, u64)>,
+}
+
+/// The keys a producer uses to say "the rows start here, not at frame `0`". Registered
+/// rather than guessed at, in this order, for the same reason [`Window::Meta`] registers
+/// one window key per file: the producers do not agree on a spelling.
+pub const WINDOW_START_KEYS: &[&str] =
+    &["from", "f0", "start", "startFrame", "offset", "skipFrames"];
+
+/// The frame a `meta` line claims its rows start at, when it claims one.
+///
+/// Only an integer counts as a start. `p111_e0_channel_tape_*.jsonl` carries a `from`
+/// holding a *file name* (`"A.tape_play1.jsonl"` — the channel its rows were joined
+/// from), which is a provenance label, not an offset; refusing it would be the leg
+/// inventing a problem the bytes do not have.
+#[must_use]
+pub fn declared_window_start(meta: &Value) -> Option<(&'static str, u64)> {
+    WINDOW_START_KEYS
+        .iter()
+        .find_map(|key| meta.get(*key).and_then(Value::as_u64).map(|v| (*key, v)))
+}
+
+/// Where a channel file lives, resolved through [`channel_dir`] and its stand-in knob.
+#[must_use]
+pub fn cited_channel_path(cited: &CitedChannel) -> PathBuf {
+    channel_dir(cited.under_tapes).join(cited.file)
+}
+
+/// The window one channel declares, read out of the file itself: the frame count for a
+/// `meta`-counted channel, the row span for a frame-row stream, and nothing at all for a
+/// roster. The start half of the claim is the part P5c74 added: a count is only a prefix
+/// if the file does not say where its rows begin, and a row stream is only a prefix if
+/// its first row is frame `0`.
+pub fn cited_window(cited: &CitedChannel) -> Result<Option<WindowClaim>, String> {
+    let path = cited_channel_path(cited);
     let text =
         std::fs::read_to_string(&path).map_err(|e| format!("{}: cannot read: {e}", cited.file))?;
+    let of = |reason: &str| format!("{}: {reason}", cited.file);
     match cited.window {
         Window::NotNeeded => Ok(None),
         Window::Meta(key) => {
-            let line = text
-                .lines()
-                .next()
-                .ok_or_else(|| format!("{}: empty file", cited.file))?;
+            let line = text.lines().next().ok_or_else(|| of("empty file"))?;
             let meta: Value = serde_json::from_str(line)
-                .map_err(|e| format!("{}: first line is not json: {e}", cited.file))?;
-            meta.get(key)
+                .map_err(|e| of(&format!("first line is not json: {e}")))?;
+            let prefix_end = meta
+                .get(key)
                 .and_then(Value::as_u64)
-                .map(Some)
-                .ok_or_else(|| format!("{}: meta has no integer `{key}`", cited.file))
+                .ok_or_else(|| of(&format!("meta has no integer `{key}`")))?;
+            Ok(Some(WindowClaim {
+                prefix_end,
+                start: declared_window_start(&meta),
+            }))
         }
         Window::FrameRows => {
-            let last = text
+            let head_line = text
+                .lines()
+                .find(|l| !l.trim().is_empty())
+                .ok_or_else(|| of("no rows"))?;
+            let tail_line = text
                 .lines()
                 .rev()
                 .find(|l| !l.trim().is_empty())
-                .ok_or_else(|| format!("{}: no rows", cited.file))?;
-            let row: Value = serde_json::from_str(last)
-                .map_err(|e| format!("{}: last line is not json: {e}", cited.file))?;
-            let f = row
+                .ok_or_else(|| of("no rows"))?;
+            let head: Value = serde_json::from_str(head_line)
+                .map_err(|e| of(&format!("first line is not json: {e}")))?;
+            let tail: Value = serde_json::from_str(tail_line)
+                .map_err(|e| of(&format!("last line is not json: {e}")))?;
+            let first_f = head
                 .get("f")
                 .and_then(Value::as_u64)
-                .ok_or_else(|| format!("{}: last row has no `f`", cited.file))?;
-            Ok(Some(f + 1))
+                .ok_or_else(|| of("first row has no `f`"))?;
+            let last_f = tail
+                .get("f")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| of("last row has no `f`"))?;
+            Ok(Some(WindowClaim {
+                prefix_end: last_f + 1,
+                start: Some(("f", first_f)),
+            }))
         }
     }
+}
+
+/// The pure half of the prefix assumption: does this claim actually describe a run that
+/// began at frame `0`? A declared start of exactly `0` says so out loud and is admitted.
+#[must_use]
+pub fn prefix_claim_finding(cited: &CitedChannel, claim: &WindowClaim) -> Option<BootFinding> {
+    let (key, start) = claim.start?;
+    (start != 0).then(|| BootFinding::WindowNotAPrefix {
+        file: cited.file.to_string(),
+        key,
+        start,
+        declared: claim.prefix_end,
+    })
 }
 
 /// The tape name a channel's own `meta` declares, when it declares one.
@@ -1168,10 +1271,27 @@ pub fn audit_cited_channels() -> Vec<BootFinding> {
                 continue;
             }
         }
-        match channel_window(cited) {
-            Ok(prefix_end) => out.extend(audit_prefix_against_tape(
-                cited.file, cited.band, prefix_end, tape,
-            )),
+        match cited_window(cited) {
+            Ok(claim) => {
+                if let Some(claim) = claim {
+                    if let Some(finding) = prefix_claim_finding(cited, &claim) {
+                        // A window that is not a prefix makes the reset verdicts below
+                        // meaningless, so the walk reports that and stops for this file.
+                        out.push(finding);
+                        continue;
+                    }
+                    out.extend(audit_prefix_against_tape(
+                        cited.file,
+                        cited.band,
+                        Some(claim.prefix_end),
+                        tape,
+                    ));
+                } else {
+                    out.extend(audit_prefix_against_tape(
+                        cited.file, cited.band, None, tape,
+                    ));
+                }
+            }
             Err(reason) => out.push(BootFinding::SourceUnreadable {
                 file: cited.file.to_string(),
                 reason,

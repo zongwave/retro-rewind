@@ -6,6 +6,11 @@
 //! they were cut from; and every external write (`pokes`) on every band is checked
 //! against the cells this crate reads.
 //!
+//! A fourth question is quieter and was only made explicit in P5c74: the frame counts
+//! those channels declare are read as **prefixes from frame `0`**. The prefix half of the
+//! single-boot claim now has its own test, because a producer that started writing a real
+//! `[from, from+n)` window would move every reset verdict this file makes.
+//!
 //! Forensic context: their P5b128 (`af5cf54a`) reported that `tape_L06`'s `mode == 6`
 //! is planted by a poke at frame 2599 with no in-machine writer behind it. That is the
 //! shape of claim this file exists to catch on this side of the line.
@@ -14,9 +19,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use double_dragon_ii::bandprovenance::{
     audit_channel_source, audit_cited_channels, audit_pokes, audit_prefix_against_tape, audit_row,
-    boots_predicted, carrying_rule, default_hitgate_recipe_path, poke_census, read_input_tape,
-    read_runs_rows, recipe_label_bindings, tape_path, BootFinding, InputTape, ProvenanceFinding,
-    Window, CARRYING_CELLS, CITED_CHANNELS, TAPE_BY_BAND,
+    boots_predicted, carrying_rule, cited_channel_path, cited_window, declared_window_start,
+    default_hitgate_recipe_path, poke_census, prefix_claim_finding, read_input_tape,
+    read_runs_rows, recipe_label_bindings, tape_path, BootFinding, CitedChannel, InputTape,
+    ProvenanceFinding, Window, WindowClaim, CARRYING_CELLS, CITED_CHANNELS, TAPE_BY_BAND,
 };
 use double_dragon_ii::dispatch_channel::{
     default_dispatch_channel_advl4_path, default_dispatch_channel_fuzz_long_path,
@@ -574,6 +580,150 @@ fn every_cited_channel_count_lives_inside_one_boot() {
         assert!(
             tape(band).resets.is_empty(),
             "band {band} gained a reset, which moves the reset-free half of this leg onto windows"
+        );
+    }
+}
+
+/// The claim "this count was taken inside one boot" only means anything if the frames
+/// it covers really began at frame `0`. Every channel in the registry is a prefix today,
+/// and that used to be an assumption the walk never looked at; now it is read back out of
+/// the files. Two shapes are refused: a `meta` line that names a start frame, and a row
+/// stream whose first row is not frame `0`.
+///
+/// Forensic context, both from their side: their P5b127 caught their own instrument doing
+/// the mirror mistake (`tools/p126_head_side_attrib.js:145` counted from frame `0` while
+/// `--from` claimed otherwise, so their "window" column was a prefix band) and their
+/// P5b133 registered 59 files whose window cannot be read at all. Neither is a problem in
+/// the files this crate quotes — `from` appears there only as the *name of another
+/// channel* — which is exactly why the exemption is pinned rather than unnoticed.
+#[test]
+fn a_channel_that_declares_where_its_rows_start_is_refused_as_a_prefix() {
+    let meta = |text: &str| -> serde_json::Value {
+        serde_json::from_str(text).unwrap_or_else(|e| panic!("bad fixture: {e}"))
+    };
+    assert_eq!(
+        declared_window_start(&meta(r#"{"tape":"tape_play1","budget":6000}"#)),
+        None,
+        "the shape every cited channel has today must read as no start declared"
+    );
+    assert_eq!(
+        declared_window_start(&meta(
+            r#"{"tape":"tape_play_l12","frames":33526,"from":48584}"#
+        )),
+        Some(("from", 48_584)),
+        "the key their own runner uses for a true window must be caught"
+    );
+    assert_eq!(
+        declared_window_start(&meta(r#"{"frames":6000,"start":0}"#)),
+        Some(("start", 0)),
+        "an explicit prefix is still a prefix"
+    );
+    assert_eq!(
+        declared_window_start(&meta(r#"{"frames":6000,"from":"A.tape_play1.jsonl"}"#)),
+        None,
+        "a `from` holding a file name is provenance, not an offset"
+    );
+    assert_eq!(
+        declared_window_start(&meta(
+            r#"{"srcFrames":6000,"skipFrames":2600,"from":"x.jsonl"}"#
+        )),
+        Some(("skipFrames", 2_600)),
+        "a start spelled another registered way must not slip through"
+    );
+
+    let cited = CitedChannel {
+        file: "synthetic.jsonl",
+        band: "play1",
+        window: Window::Meta("frames"),
+        under_tapes: false,
+    };
+    assert_eq!(
+        prefix_claim_finding(
+            &cited,
+            &WindowClaim {
+                prefix_end: 33_526,
+                start: Some(("from", 48_584)),
+            }
+        ),
+        Some(BootFinding::WindowNotAPrefix {
+            file: "synthetic.jsonl".to_string(),
+            key: "from",
+            start: 48_584,
+            declared: 33_526,
+        }),
+        "a window handed to the leg as a prefix must be refused"
+    );
+    assert_eq!(
+        prefix_claim_finding(
+            &cited,
+            &WindowClaim {
+                prefix_end: 6000,
+                start: None
+            }
+        ),
+        None,
+        "a silent meta line stays a prefix"
+    );
+    assert_eq!(
+        prefix_claim_finding(
+            &cited,
+            &WindowClaim {
+                prefix_end: 6000,
+                start: Some(("start", 0))
+            }
+        ),
+        None,
+        "declaring frame zero out loud says prefix"
+    );
+
+    // The live side: nothing in the registry declares a start, and the three files that
+    // do carry the key carry it as a name.
+    let mut started = Vec::new();
+    let mut named: BTreeSet<String> = BTreeSet::new();
+    for entry in CITED_CHANNELS {
+        let claim = cited_window(entry).unwrap_or_else(|reason| panic!("{reason}"));
+        if let Some(claim) = claim {
+            if let Some((key, start)) = claim.start.filter(|(_, start)| *start != 0) {
+                started.push(format!("{}:{key}@{start}", entry.file));
+            }
+        }
+        if entry.under_tapes {
+            continue;
+        }
+        let text = std::fs::read_to_string(cited_channel_path(entry))
+            .unwrap_or_else(|e| panic!("{}: {e}", entry.file));
+        let line = text.lines().next().unwrap_or_default();
+        let meta: serde_json::Value =
+            serde_json::from_str(line).unwrap_or_else(|e| panic!("{}: {e}", entry.file));
+        if let Some(value) = meta.get("from") {
+            named.insert(format!("{} = {}", entry.file, value));
+        }
+    }
+    assert!(
+        started.is_empty(),
+        "a quoted channel started declaring a start frame: {started:?}"
+    );
+    let expected: BTreeSet<String> = ["advL4", "fuzz_long", "play1"]
+        .iter()
+        .map(|band| format!("p111_e0_channel_tape_{band}.jsonl = \"A.tape_{band}.jsonl\""))
+        .collect();
+    assert_eq!(
+        named, expected,
+        "the non-integer `from` exemption list moved; a numeric one must now be refused"
+    );
+
+    // And the row-stream shape is checked too: the six trace goldens start at frame 0,
+    // which is what makes "last row's f plus one" a prefix end at all.
+    for entry in CITED_CHANNELS
+        .iter()
+        .filter(|e| e.window == Window::FrameRows)
+    {
+        let claim = cited_window(entry).expect("a trace golden must parse");
+        assert_eq!(
+            claim.map(|claim| claim.start),
+            Some(Some(("f", 0))),
+            "{}: the first row is no longer frame 0",
+            entry.file
         );
     }
 }

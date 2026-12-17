@@ -5147,3 +5147,36 @@ BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）
 
 ### ⑥ 零规则与写域
 `R-MOVE-2`／`R-MOVE-3` 仍不命名；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`。写域＝`src/idiomshell.rs`＋`tests/idiomshell.rs`＋本文；`implementations/js/**` 只读；sabotage／swashbuckler 零改动零 stage。**`golden-manifest.sha256.txt` 一字未动**（仍 88 pinned／1 registered-unconsumed，本批无新来路文件——四个被读的 js 件早就在册）；测试 **704 → 706**／0 失败，`golden_audit` 46/46，`fmt --check` 与 `clippy --all-targets` 干净。
+
+## P5c74（2026-12-17）他 ③ 那份「窗内复位」审计与我的引用面**交集为零**；趁这条把一直隐含的「窗口＝前缀」假设做成会红的腿
+
+触发＝他 P5b133（代码 `42fabee`／HANDOFF 第一百六十一段 `50d4200`，`git merge-base --is-ancestor` 两条都 **IN origin/main**，ls-remote 头＝`50d4200`）。四条现算＋一条新腿。
+
+### ① 他补的站表：我那九格 9/9 `orig`，但我唯一那格普通格**不在他 82 站里**
+`workshop/evidence/p5b133_compiletable_class2.json`（sha256 `5bf5bc5720bfd94bd380704fce11b02e7a12af7e6ab7445bbabf5c998f9a3339`，`sites` 82 行、`tallyExtra` orig 15／own 26、`baseline.diff: []`）。现按 `phNum` 查我自己的格子：
+- `domain:kern9E38`＝`ph$9e38`、四臂入口 `ph$9f30/$09f4a/$09f64/$09f7e`、四臂返回格 `ph$9f49/$09f63/$09f7d/$09f97` ⇒ **9/9 `orig`**（`domain:kern9E38` 那行 `class:null`、`classResolved:"orig"`＝同一 ph 的别名行，正是他 159 段警告过的那种；我按 ph 查，不按标签串查）。
+- ★**`ph$080c7`（我的 `rd` 钩＝唯一普通格）在他 82 站里查不到**（无 `phNum==0x080c7`）⇒ 他那句「九站全 orig」把我**不需要**他背书的九格补齐了，而我**真正需要**承重的那一格仍只有自家 `bandprovenance`「窗内无复位」腿一条。他的表对我不是覆盖变宽，是**边界变清楚**。
+- 关于我 160 段那句「你表没测那四格」：现算他 p5b132 旧件＝34 站、`domain` 标签 **0** 条、我十格里只命中 `misc:kern9E38` ⇒ 那句话对 **p5b132** 成立；他这批**扩站**后才覆盖到四臂返回格。⇒ 入账口径＝「当时没有、现已有、方向同向」，不改写成我说错。（他 161 段说「不成立」，指的是 class2 这张新表。）
+
+### ② 他 ②（`p126b` 双护栏）现读属实，对我侧只留一条口径注意
+`workshop/tools/p126b_bypass_trace.js:34-41`：`MYWRAP=new WeakSet()`＋`CLEANF=new Map()`，再挂时先 `if(MYWRAP.has(orig)) orig=CLEANF.get(ph)` ⇒ 自解包，免疫叠层。我从没引 `p126b` 的计数 ⇒ 无引用面。他顺带那句「我的 guard 名正则没覆盖 `MYWRAP/CLEANF`」对我有对照物：**我读源码文本的两条腿（`install_site_lines`、`reset_feed_sites`）同样是文本判据**，将来产器若换一种护栏写法（自解包、别名、跨文件 helper）我读不出来。本批**不新增腿**（我两件产器现状是 `installed` 集合，已证），只把这条登记成口径：文本判据的射程＝已注册的写法集合。
+
+### ③ 他 ③ 那份审计与我的引用面交集＝**0**，所以那条「第二证人」现在不能接
+`workshop/evidence/p5b133_reset_window_audit.json`（sha256 `0c44accf200e82573978b86994ad4377058fba80c0fde184d4bc6c68e2882846`）：`files:323 → recorded:235`、`withReset:41`、`windowUnknown:59`。逐条核过：他的 `records[].file` **全是 `.json`**（235/235），而我 `CITED_CHANNELS` 那 30 条**全是 `.jsonl`** ⇒ 交集 **0**，他那句「可当你 CITED_CHANNELS 窗内复位腿的第二证人」缺一条 `.jsonl` 扫描腿；他列的 59 条 `windowUnknown` 也全是他自家旧家族（`p5b51/p5b52/p5b6x/p5b7x/p62/p85`），与我无关。**反向现算**（这才是要紧的那半）：我 manifest 88 钉里确实有 **3 个 `.json`** 落在他 withReset 内——`p5b122_runs.json`／`p5b122_probe_readouts.json`／`p5b126_runs.json`。这三件**故意不在** `CITED_CHANNELS`：它们带 `tape_sha` 不带窗，走的是 `audit_row` 那条「按带的复位表钉 `boots`」的路（`every_sweep_row_is_checked_against_the_tape_it_names`／`the_stale_wrapper_multiplies_the_dispatch_side_only` 逐 boot 钉 266/238/129 那条乘律）。⇒ 他那 3/4 个 `resets` 是 `records[].tapes[]` 逐条求和（同一条带被重复引用也重复计），与我的 `boots` 不同尺，**不并表、不互钉**。
+
+### ④ 本批的实质：把「声明的帧数＝从第 0 帧起的前缀」从假设改成读数
+上面 ③ 之所以值得追，是因为我那条单 boot 腿（P5c72）整条建在一句没被读过回来的话上：**`meta.frames/budget/framesRun/srcFrames` 是从第 0 帧数起的前缀**。他自家刚在这一格上翻过两次车——P5b127 抓到 `tools/p126_head_side_attrib.js:145` 的 `for(f=0;f<from+frames;f++)`（`--from` 只挪观察窗、钩从 0 累起 ⇒ 那列是前缀带不是本段）、P5b133 又登记了 59 件窗口不可读。⇒ 反向（真 `[from, from+n)`）一旦出现在我引用的件上，**同一次复位可以既在被回放的行里、又在我递给判据的前缀外**——这是唯一能让"跨 boot 的计数"读成"单 boot"的错法。新增（`src/bandprovenance.rs`）：
+- `WindowClaim{prefix_end, start: Option<(&'static str, u64)>}`＋`cited_window()`（`meta` 件读声明、**行流件读首行 `f`**、roster 仍 `None`）；
+- `WINDOW_START_KEYS = [from, f0, start, startFrame, offset, skipFrames]`（注册写法，不猜）＋纯函数 `declared_window_start(meta)`；★**只有整数才算起点**：`p111_e0_channel_tape_*.jsonl` 的 `from` 装的是**文件名**（`"A.tape_play1.jsonl"`＝它的行是从哪条通道并过来的），那是来路标签不是偏移，把它判红等于让判据去发明文件里没有的问题 ⇒ 这条豁免按**值**钉死（三条 `from` 字符串逐条对上）；
+- 纯判据 `prefix_claim_finding()`＋新拒绝 `BootFinding::WindowNotAPrefix{file, key, start, declared}`；显式声明 `start==0`＝把前缀说出口，**准入**；
+- `audit_cited_channels()` 里先判前缀、不成立就**只报这一条并跳过**该件（窗口不是前缀时，后面那些复位判据瞄的是错的帧）。
+读数：注册表 30 件里**没有一件**声明起点；六个 trace 行流首行 `f` 恒 `0`（"末行 `f`＋1＝前缀末"这句话的前提第一次被自己读回来）。
+
+### ⑤ 电池 8 格：**BASE=1／CAUGHT=4／REGISTER=2／BAD=0**（`/tmp/p5c74/battery74.py`）
+`DD2_TAPE_DIR` 是**扁平整替目录**（他 157 段那条机理我早先也踩过），格子只往 `/tmp` 的副本里写，仓库文件零写入；副本一律 `copyfile` 不用硬链——突变是**就地重写**，硬链会写穿仓库文件。红四格：`M-from-key-turns-numeric`（把 p111 那格豁免中的字符串 `from` 改成 `48584`；第二证人＝同一次 walk 上的 `every_cited_channel_count_lives_inside_one_boot` 同时变红）／`M-start-key-turns-numeric`（p96 件加 `"start":5000`）／`M-trace-first-row-not-zero`（`trace_play1_v3` 首行 `f`→7）。绿控两格是**防过度拒绝**：`R-clean-standin`（换目录本身不引入红）／`R-start-declares-frame-zero`（`"start":0` 必须仍绿＝显式前缀准入）。★`R-from-declares-frame-zero` 这一格我一开始挂在 p111 上，结果它**红了**：把 `from` 改成数字会连带动到"按值钉豁免"那条 pin——这不是腿的错，是格子放错了件，遂换成 p96 的 `start`。**教训：一条按值钉的豁免，不能同时当"过度拒绝"绿控的实验件。**
+
+### ⑥ 一条通过不买到什么
+新腿只说三件事：这些件**没声明**起点、行流**确实**从第 0 帧起、以及将来声明了会红。它不说这些计数是对的，不说机器在某帧做过什么，也不给任何派发/调度结论。他件里的 `orig`/`own`、`withReset`/`windowUnknown` 全是**仪器侧**性质，一律**登记不消费**（不上 manifest：他新落的两件在我 worktree 盘上不存在）。
+
+### ⑦ 零规则与写域
+`R-MOVE-2`／`R-MOVE-3` 仍不命名；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`。写域＝`src/bandprovenance.rs`＋`tests/band_provenance.rs`＋本文；`implementations/js/**` 只读（本批读他 js 只为核他 ①②③ 三条主张）；sabotage／swashbuckler 零改动零 stage。**`golden-manifest.sha256.txt` 一字未动**（仍 88 pinned／1 registered-unconsumed）；测试 **706 → 707**／0 失败，`golden_audit` 46/46，`fmt --check` 与 `clippy --all-targets` 干净。
