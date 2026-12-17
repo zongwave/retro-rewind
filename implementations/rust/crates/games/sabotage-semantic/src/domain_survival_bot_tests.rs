@@ -2611,6 +2611,25 @@ fn the_firing_bot_rides_the_second_game_to_its_own_game_over() {
     let frame = cross_the_boundary(
         &mut m, &mut game, &mut latch, &mut state, frame, SEED, &mut NoTap,
     );
+    // ★【P270a】难度这一枚字节**不随重开结转**：重开帧两侧都读 0。棋盘侧那个 0 是它自己的
+    // `$42E0`（逐帧 [`diff_fields`] 早就把它放在尺上），域侧那个 0 是域里「难度 ← X + 1」那条
+    // late entry 在 X = `$FF` 上的结果。★这不是「这条律从不写难度」——同一套逐帧契约下，
+    // 送墨表第 21／22 行那条会打中炸弹的律在 5,343／5,091 帧把它推到了 1
+    // （[`p270a_the_player_who_shoots_bombs_down_moves_the_difficulty_byte`]）；这里的 0 说的是
+    // 重开把这条读数**清回** 0，而扇形扫瞄这条出厂律整条命都没等到一次炸弹机重置。
+    assert_eq!(
+        game.snapshot().difficulty,
+        0,
+        "game two opened on difficulty {}, not the 0 the restart leaves — the byte would be \
+         carrying across the death boundary, which no ride in this crate has ever measured",
+        game.snapshot().difficulty
+    );
+    assert_eq!(
+        m.domain_snapshot().difficulty,
+        0,
+        "the board's own `$42E0` read {} on the restart frame while the session read 0",
+        m.domain_snapshot().difficulty
+    );
     let (exit_two, frame) = bot_life_to_death(
         &mut m,
         &mut game,
@@ -2627,6 +2646,15 @@ fn the_firing_bot_rides_the_second_game_to_its_own_game_over() {
         exit_two, GAME_TWO_EXIT,
         "game two left MAIN at frame {exit_two}, not the pinned {GAME_TWO_EXIT} — the second \
          game's trajectory moved"
+    );
+    // ★【P270a】第二局整局骑到自己的 game over，两侧读到的难度仍然是 0——出厂律到死也没等到
+    // 一次炸弹机重置（步进只发生在 `$40D9`/`$40DD` 那一遍）。
+    assert_eq!(
+        (game.snapshot().difficulty, m.domain_snapshot().difficulty),
+        (0, 0),
+        "game two ended with difficulty {:?} — this policy moved the ramp, which would move \
+         every trajectory pin in this witness",
+        (game.snapshot().difficulty, m.domain_snapshot().difficulty)
     );
     let mut frame = cross_the_boundary(
         &mut m, &mut game, &mut latch, &mut state, frame, SEED, &mut NoTap,
@@ -3314,5 +3342,228 @@ fn the_whole_game_keeps_every_reseat_scan_inside_the_city() {
     assert!(
         game_over > 10_000,
         "the ride ended after {game_over} frames, which is not a whole game"
+    );
+}
+
+/// 【P270a】难度台阶的一次观测：`(帧号, 旧值, 新值)` 加上台阶那一帧读到的三枚后果。
+///
+/// ★三枚后果不是装饰：域侧「难度自增」那一遍（`updates.rs` 的 `$40DD` late entry）在
+/// **同一帧头**里把 `$42DF`/`$42E0` 两枚阈值按新难度重载，而 `$42DB` 那枚投弹预算属于
+/// 波次翻转（`$4113`），口径不同——把它一起记下来，才看得出它跟不跟这一遍同帧。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+struct DifficultyStep {
+    frame: u32,
+    from: u8,
+    to: u8,
+    para_drop_threshold: u8,
+    flier_create_threshold: u8,
+    bomb_drop_counter: u8,
+}
+
+/// 【P270a】在每帧**开头**读一次难度：两个读数器各读各的，谁不一致就当场报，
+/// 一致则把变化记成 [`DifficultyStep`] 并返回当前值。
+///
+/// ★逐帧两侧相等本身不是这里新增的主张——[`bot_ride_frame`] 末尾的 [`diff_fields`]
+/// 已经把难度连同两枚阈值、投弹预算一起放在尺上。这里只补一个可达性读数：
+/// **这条玩家轨迹上真的出现过那个值吗**。
+fn note_difficulty(
+    m: &SemanticMachine,
+    game: &Game,
+    frame: u32,
+    steps: &mut Vec<DifficultyStep>,
+) -> u8 {
+    let board = m.domain_snapshot();
+    let session = game.snapshot();
+    assert_eq!(
+        session.difficulty, board.difficulty,
+        "frame {frame}: 难度这一枚字段两个读数器不一致——域侧 {}，棋盘侧 {}",
+        session.difficulty, board.difficulty
+    );
+    let base = steps.last().map_or(0, |step| step.to);
+    if session.difficulty != base {
+        steps.push(DifficultyStep {
+            frame,
+            from: base,
+            to: session.difficulty,
+            para_drop_threshold: session.para_drop_threshold,
+            flier_create_threshold: session.flier_create_threshold,
+            bomb_drop_counter: session.bomb_drop_counter,
+        });
+    }
+    session.difficulty
+}
+
+/// [`bot_life_to_death`] 加上 [`note_difficulty`] 的取样版：同一套 [`bot_ride_frame`]
+/// 逐帧契约，只在每帧开头多读一次难度。返回 `(死亡帧, 死亡帧 + 1)`。
+///
+/// 收 [`start_a_bot_ride`] 原样返回的五件套，不拆成五个参数——拆了就要为参数个数向
+/// clippy 讨 `allow`，而那条常令不许。
+fn ride_to_death(
+    ride: &mut (SemanticMachine, Game, Latch, BotHistory, RideState),
+    mut frame: u32,
+    seed: u16,
+    cap: u32,
+    steps: &mut Vec<DifficultyStep>,
+) -> (u32, u32) {
+    let (m, game, latch, history, state) = ride;
+    loop {
+        note_difficulty(m, game, frame, steps);
+        match bot_ride_frame(m, game, latch, history, state, frame, &mut NoTap) {
+            None => {
+                frame += 1;
+                assert!(
+                    frame < cap,
+                    "seed {seed:#06x}: the bot never died within {cap} frames"
+                );
+            }
+            Some(pc) => {
+                assert_eq!(
+                    pc, KEYLOOP,
+                    "seed {seed:#06x} frame {frame}: left MAIN to {pc:#06X}, not the key loop"
+                );
+                return (frame, frame + 1);
+            }
+        }
+    }
+}
+
+/// 【P270a】玩家证人：难度这一枚字节是**玩家自己的战果**推上去的，不是谁喂进去的。
+///
+/// ★现采形状（seed 0，送墨表第 21 行——先打最低那枚可达炸弹）：整条命 5,491 帧，两侧
+/// 逐帧对账（[`bot_ride_frame`]：两个读数器 / 设备口 / 8192 字节页面 / 39 枚导出字段 /
+/// 文本 960 格 / 净页面与 spkr 结账），难度**只动一次**：
+/// `0 → 1`，落在 **5,343** 帧，之后到死没有第二次。
+///
+/// ★台阶那一帧读到的三枚后果一并钉住，它们把「步进」和它的**前提**接在一起：
+/// * `$42DF` 伞兵阈值 = [`sabotage_domain::rules::PARA_THRESHOLDS`] 的第 1 项、
+///   `$42E0` 飞艇阈值 = [`sabotage_domain::rules::FLIER_THRESHOLDS`] 的第 1 项——★不是
+///   抄来的数，是从表按新难度取的，所以这条证人同时是「重载读的是**新**难度」的证人；
+/// * `$42DB` 投弹预算 = **0**。这正是域里那条门：预算非零就跳过重置（也就跳过步进），
+///   所以步进第一次落地的那一刻，预算必然是空的。★它属于波次翻转（`$4113`）那一遍，
+///   不由这一遍重载——把它记下来就是为了说清这一点，而不是把它当成同一帧的礼物。
+///
+/// 这条证人**没有**证明的：难度能到 2。四条玩家轨迹（出厂律两条＋送墨表 21／22 行，见
+/// [`p270a_probe_where_the_difficulty_steps`]）里难度都只进一级，而且**重开不结转**——
+/// 重开帧两侧都读回 0（已钉在
+/// [`the_firing_bot_rides_the_second_game_to_its_own_game_over`]）。要 ≥2 得先有一条活得
+/// 过两次炸弹机重置的玩家律，那是策略工的活。
+#[test]
+fn p270a_the_player_who_shoots_bombs_down_moves_the_difficulty_byte() {
+    const SEED: u16 = 0;
+    /// 这条命与 [`p259a_the_board_holds_for_the_player_that_aims_at_bombs`] 同一条轨迹；
+    /// 难度台阶落在death 前 148 帧。
+    const DEATH: u32 = 5_491;
+    const STEP_FRAME: u32 = 5_343;
+    let mut ride = start_a_bot_ride(SEED);
+    ride.4.law = Some(aim_at_the_lowest_bomb);
+    let mut steps: Vec<DifficultyStep> = Vec::new();
+    let (death, _) = ride_to_death(&mut ride, 0, SEED, 12_000, &mut steps);
+    assert_eq!(
+        death, DEATH,
+        "the aimed ride died at {death}, not the pinned {DEATH} — the trajectory this batch's \
+         difficulty pin was measured on moved"
+    );
+    assert_eq!(
+        steps,
+        [DifficultyStep {
+            frame: STEP_FRAME,
+            from: 0,
+            to: 1,
+            para_drop_threshold: sabotage_domain::rules::PARA_THRESHOLDS[1],
+            flier_create_threshold: sabotage_domain::rules::FLIER_THRESHOLDS[1],
+            bomb_drop_counter: 0,
+        }],
+        "★难度台阶不是「5,343 帧一枚 0→1 且两枚阈值按新难度重载、预算为空」那个形状：{steps:?}"
+    );
+    println!("p270a 玩家证人：death {death}｜难度台阶 {steps:?}");
+}
+
+/// 【P270a】探针：难度这条读数（`$42E0`）在玩家骑乘上**自然**走到几、在哪一帧步进。
+///
+/// 为什么先当探针不当证人：门槛③要的证人形状是「难度真的到过那个值，且那一段是玩家
+/// 在位、逐帧两侧对账的」。而现采的难度证人全是**喂桩单帧**——`domain_frame_head_tests`
+/// 直接摆 `Board{difficulty:2/3/5}` 再 `poke` 一字节对拍一帧。单帧对拍证明「给定难度时
+/// 规则对」，证不了「这条玩家轨迹上会出现那个难度」。
+///
+/// ★现采读数（本批跑出来的四条轨迹，全部逐帧两侧对账）：
+/// * 出厂律（扇形扫瞄＋定节拍）seed `0x8ACE`：death 2,426，难度**全程 0**；
+/// * 同一条命跨一次重开、第二局骑到自己的 game over（death 7,729）：重开帧读到 **0**，
+///   整个第二局仍然**全程 0**；
+/// * 送墨表第 21 行（seed 0）：death 5,491，台阶 `0 → 1`，落在 **5,343**；
+/// * 送墨表第 22 行（seed 0）：第一局 death 10,210，台阶 `0 → 1` 落在 **5,091**；跨一次
+///   重开后读到 **0**，第二局（death 15,405）里再进一次 `0 → 1`（**15,389**）。
+///
+/// ★两条结论，都不是「难度到 2」：
+/// 1. **重开不结转难度**——`RESTART_LATE_ENTRY_X` 那条「难度 ← X + 1」在重开时 X 是
+///    `$FF`，两边一起回到 0；此前台账里「每跨一次重开难度 +1」的猜测被这条轨迹否掉；
+/// 2. 四条轨迹上难度都只进**一级**——步进只发生在炸弹机重置那一遍，而玩家命里那一次
+///    重置来得很晚（5,091／5,343 帧），下一次到死都没等到。
+///
+/// 所以门槛③里「难度 ≥2 的玩家证人」按现采口径是**走不到的**，要它就得先有一条能活过
+/// 两次炸弹机重置的玩家律（那是策略工的活，不是规则缺口）。本批把「自然步进 0→1」与
+/// 「重开清零」这两条先钉成证人。
+#[test]
+#[ignore = "P270a 探针：四条骑乘的难度轨迹，成本高于一条 CI 证人"]
+fn p270a_probe_where_the_difficulty_steps() {
+    const SEED: u16 = 0x8ACE;
+    let mut steps: Vec<DifficultyStep> = Vec::new();
+
+    // ① 出厂律：一条命到死，全程逐帧记难度台阶。
+    let mut ride = start_a_bot_ride(SEED);
+    let (death_one, frame) = ride_to_death(&mut ride, 0, SEED, 12_000, &mut steps);
+    println!("p270a 出厂律：death {death_one}｜难度台阶 {steps:?}");
+
+    // ② 跨一次重开：重开帧之后难度是几（这条轨迹第一次真走到那里）。
+    let before = ride.1.snapshot().difficulty;
+    let frame = cross_the_boundary(
+        &mut ride.0,
+        &mut ride.1,
+        &mut ride.2,
+        &mut ride.4,
+        frame,
+        SEED,
+        &mut NoTap,
+    );
+    let after_restart = note_difficulty(&ride.0, &ride.1, frame, &mut steps);
+    println!("p270a 重开：{before} -> {after_restart}（重开后首帧 {frame}）");
+
+    // 第二局骑到自己的 game over，看难度还能不能再进一级。
+    let second_start = steps.len();
+    let (death_two, _) = ride_to_death(&mut ride, frame, SEED, 40_000, &mut steps);
+    let second_steps: Vec<DifficultyStep> = steps[second_start..].to_vec();
+    println!(
+        "p270a 第二局：death {death_two}｜这一局内的台阶 {second_steps:?}｜重开后立刻读到 \
+         {after_restart}"
+    );
+
+    // ③ 送墨表第 21 行（那条 5,491 帧的命）。
+    let mut aimed_ride = start_a_bot_ride(0);
+    aimed_ride.4.law = Some(aim_at_the_lowest_bomb);
+    let mut aimed: Vec<DifficultyStep> = Vec::new();
+    let (death_aimed, _) = ride_to_death(&mut aimed_ride, 0, 0, 12_000, &mut aimed);
+    println!("p270a 行 21：death {death_aimed}｜难度台阶 {aimed:?}");
+
+    // ④ 送墨表第 22 行（那条 10,210 帧的命）：一条命里进几级，跨一次重开后又读到几。
+    let mut gated = start_a_bot_ride(0);
+    gated.4.law = Some(aim_at_the_lowest_bomb_and_fire_only_when_aimed);
+    let mut gated_steps: Vec<DifficultyStep> = Vec::new();
+    let (death_gated, frame) = ride_to_death(&mut gated, 0, 0, 14_000, &mut gated_steps);
+    println!("p270a 行 22 第一局：death {death_gated}｜难度台阶 {gated_steps:?}");
+    let frame = cross_the_boundary(
+        &mut gated.0,
+        &mut gated.1,
+        &mut gated.2,
+        &mut gated.4,
+        frame,
+        0,
+        &mut NoTap,
+    );
+    let opened = note_difficulty(&gated.0, &gated.1, frame, &mut gated_steps);
+    let mark = gated_steps.len();
+    let (death_second, _) = ride_to_death(&mut gated, frame, 0, 40_000, &mut gated_steps);
+    let more: Vec<DifficultyStep> = gated_steps[mark..].to_vec();
+    println!(
+        "p270a 行 22 第二局：重开后首帧 {frame} 读到 {opened}｜death {death_second}｜局内台阶 \
+         {more:?}"
     );
 }
