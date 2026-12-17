@@ -1,0 +1,1425 @@
+{
+ "schema": "dd2-p127-runs/v1",
+ "batch": "P5b127",
+ "question": "$8507 派发门进位语义：谁被调用／现场值域／哪个出口",
+ "tool": "tools/p127_mode_gate_carry.js",
+ "bands": [
+  "L06",
+  "advL4",
+  "bossinj",
+  "fuzz_long",
+  "play1",
+  "play_l12"
+ ],
+ "rows": [
+  {
+   "band": "L06",
+   "from": 2600,
+   "frames": 57400,
+   "mode": "passthrough",
+   "boots": 2,
+   "tape_sha": "9e569d8c",
+   "forcemode": null,
+   "forcestate": null,
+   "force379": null,
+   "mutate": "",
+   "ent": 21999,
+   "jsr1": 231,
+   "jsr2": 21768,
+   "ent_mode": {
+    "00": 21287,
+    "06": 712
+   },
+   "mode_end": {
+    "00": 53675,
+    "06": 3721,
+    "ff": 4
+   },
+   "ent_v": {
+    "20": 82,
+    "00": 21288,
+    "0f": 453,
+    "0d": 92,
+    "0c": 43,
+    "0e": 41
+   },
+   "m6": 712,
+   "legB1_taken": 21287,
+   "legB1_nt": 712,
+   "leg_vlt4": 1,
+   "leg_0711": 629,
+   "leg_ge17": 82,
+   "leg_armA": 0,
+   "leg_armB": 0,
+   "leg_eq379A": 0,
+   "leg_eq379B": 0,
+   "leg_43write": 0,
+   "leg_43skip": 0,
+   "inst_lda359": 712,
+   "inst_armA": 0,
+   "inst_armB": 0,
+   "inst_fix": 0,
+   "inst_sec": 0,
+   "inst_clc": 21999,
+   "inst_rtsC1": 0,
+   "inst_rtsC0": 21999,
+   "exitC1": 0,
+   "exitC0": 21999,
+   "obsC1": 0,
+   "obsC0": 21999,
+   "pred": {
+    "mode_ne_6": 21287,
+    "v_07_11": 629,
+    "v_ge_17": 82,
+    "v_lt_4": 1
+   },
+   "armA": 0,
+   "armB": 0,
+   "sta359A": 0,
+   "sta359B": 0,
+   "sta359A_v": {},
+   "sta359A_post": {},
+   "sta359B_v": {},
+   "sta359B_post": {},
+   "sta43": 0,
+   "sta361": 0,
+   "sta361_post": {},
+   "otherph": 48716,
+   "otherph_rout": {
+    "attr_flush_four": 32571,
+    "slot_flag20_reset_8503": 6371,
+    "slot_classify_lo_84c6": 4522,
+    "slot_classify_mid_853c": 2675,
+    "slot_offset_level_8542": 2577
+   },
+   "fake": 110850,
+   "intSeq": 110850,
+   "brPreempt": 0,
+   "enterAddr": {
+    "ph$10507": 21999,
+    "ph$1050a": 11,
+    "ph$10556": 7,
+    "ph$10557": 6,
+    "ph$1050c": 3,
+    "ph$10519": 1
+   },
+   "enterOther": 28,
+   "intReturnOther": 28,
+   "preemptEdge": 40,
+   "intInSpan": 40,
+   "jsr85d3": 0,
+   "enterAt854f": 0,
+   "forcedCells": [],
+   "forcedWrites": 0,
+   "window": "[2600,60000]",
+   "second": 0,
+   "openEnd": 0,
+   "nested": 0,
+   "caller_boundary": 12,
+   "fail": []
+  },
+  {
+   "band": "advL4",
+   "from": 0,
+   "frames": 60000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "42c633e4",
+   "forcemode": null,
+   "forcestate": null,
+   "force379": null,
+   "mutate": "",
+   "ent": 22160,
+   "jsr1": 64,
+   "jsr2": 22096,
+   "ent_mode": {
+    "00": 20738,
+    "0c": 500,
+    "09": 152,
+    "0a": 150,
+    "08": 148,
+    "01": 133,
+    "05": 124,
+    "0b": 115,
+    "04": 72,
+    "07": 19,
+    "02": 3,
+    "03": 3,
+    "06": 3
+   },
+   "mode_end": {
+    "00": 50664,
+    "0c": 4345,
+    "02": 1265,
+    "03": 650,
+    "06": 650,
+    "05": 318,
+    "09": 318,
+    "01": 317,
+    "0a": 317,
+    "0b": 317,
+    "08": 311,
+    "07": 288,
+    "04": 236,
+    "ff": 4
+   },
+   "ent_v": {
+    "00": 22051,
+    "02": 84,
+    "05": 14,
+    "04": 11
+   },
+   "m6": 3,
+   "legB1_taken": 22157,
+   "legB1_nt": 3,
+   "leg_vlt4": 3,
+   "leg_0711": 0,
+   "leg_ge17": 0,
+   "leg_armA": 0,
+   "leg_armB": 0,
+   "leg_eq379A": 0,
+   "leg_eq379B": 0,
+   "leg_43write": 0,
+   "leg_43skip": 0,
+   "inst_lda359": 3,
+   "inst_armA": 0,
+   "inst_armB": 0,
+   "inst_fix": 0,
+   "inst_sec": 0,
+   "inst_clc": 22160,
+   "inst_rtsC1": 0,
+   "inst_rtsC0": 22160,
+   "exitC1": 0,
+   "exitC0": 22160,
+   "obsC1": 0,
+   "obsC0": 22160,
+   "pred": {
+    "mode_ne_6": 22157,
+    "v_lt_4": 3
+   },
+   "armA": 0,
+   "armB": 0,
+   "sta359A": 0,
+   "sta359B": 0,
+   "sta359A_v": {},
+   "sta359A_post": {},
+   "sta359B_v": {},
+   "sta359B_post": {},
+   "sta43": 0,
+   "sta361": 0,
+   "sta361_post": {},
+   "otherph": 31496,
+   "otherph_rout": {
+    "attr_flush_four": 19598,
+    "slot_classify_lo_84c6": 4872,
+    "slot_flag20_reset_8503": 3911,
+    "slot_classify_mid_853c": 2731,
+    "slot_offset_level_8542": 384
+   },
+   "fake": 112303,
+   "intSeq": 112303,
+   "brPreempt": 0,
+   "enterAddr": {
+    "ph$10507": 22160,
+    "ph$1050a": 4,
+    "ph$10556": 4,
+    "ph$10557": 3,
+    "ph$1050c": 2
+   },
+   "enterOther": 13,
+   "intReturnOther": 13,
+   "preemptEdge": 26,
+   "intInSpan": 26,
+   "jsr85d3": 0,
+   "enterAt854f": 0,
+   "forcedCells": [],
+   "forcedWrites": 0,
+   "window": "[0,60000]",
+   "second": 0,
+   "openEnd": 0,
+   "nested": 0,
+   "caller_boundary": 13,
+   "fail": []
+  },
+  {
+   "band": "bossinj",
+   "from": 23849,
+   "frames": 36151,
+   "mode": "idle",
+   "boots": 2,
+   "tape_sha": "0b5c5591",
+   "forcemode": null,
+   "forcestate": null,
+   "force379": null,
+   "mutate": "",
+   "ent": 551,
+   "jsr1": 0,
+   "jsr2": 551,
+   "ent_mode": {
+    "05": 551
+   },
+   "mode_end": {
+    "00": 25782,
+    "05": 10365,
+    "ff": 4
+   },
+   "ent_v": {
+    "00": 551
+   },
+   "m6": 0,
+   "legB1_taken": 551,
+   "legB1_nt": 0,
+   "leg_vlt4": 0,
+   "leg_0711": 0,
+   "leg_ge17": 0,
+   "leg_armA": 0,
+   "leg_armB": 0,
+   "leg_eq379A": 0,
+   "leg_eq379B": 0,
+   "leg_43write": 0,
+   "leg_43skip": 0,
+   "inst_lda359": 0,
+   "inst_armA": 0,
+   "inst_armB": 0,
+   "inst_fix": 0,
+   "inst_sec": 0,
+   "inst_clc": 551,
+   "inst_rtsC1": 0,
+   "inst_rtsC0": 551,
+   "exitC1": 0,
+   "exitC0": 551,
+   "obsC1": 0,
+   "obsC0": 551,
+   "pred": {
+    "mode_ne_6": 551
+   },
+   "armA": 0,
+   "armB": 0,
+   "sta359A": 0,
+   "sta359B": 0,
+   "sta359A_v": {},
+   "sta359A_post": {},
+   "sta359B_v": {},
+   "sta359B_post": {},
+   "sta43": 0,
+   "sta361": 0,
+   "sta361_post": {},
+   "otherph": 263,
+   "otherph_rout": {
+    "attr_flush_four": 184,
+    "slot_flag20_reset_8503": 79
+   },
+   "fake": 39031,
+   "intSeq": 39032,
+   "brPreempt": 0,
+   "enterAddr": {
+    "ph$10507": 551
+   },
+   "enterOther": 0,
+   "intReturnOther": 0,
+   "preemptEdge": 0,
+   "intInSpan": 0,
+   "jsr85d3": 0,
+   "enterAt854f": 0,
+   "forcedCells": [],
+   "forcedWrites": 0,
+   "window": "[23849,60000]",
+   "second": 0,
+   "openEnd": 1,
+   "nested": 0,
+   "caller_boundary": 0,
+   "fail": []
+  },
+  {
+   "band": "fuzz_long",
+   "from": 0,
+   "frames": 20000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "c8135e41",
+   "forcemode": null,
+   "forcestate": null,
+   "force379": null,
+   "mutate": "",
+   "ent": 3264,
+   "jsr1": 69,
+   "jsr2": 3195,
+   "ent_mode": {
+    "00": 3264
+   },
+   "mode_end": {
+    "00": 19996,
+    "ff": 4
+   },
+   "ent_v": {
+    "00": 3264
+   },
+   "m6": 0,
+   "legB1_taken": 3264,
+   "legB1_nt": 0,
+   "leg_vlt4": 0,
+   "leg_0711": 0,
+   "leg_ge17": 0,
+   "leg_armA": 0,
+   "leg_armB": 0,
+   "leg_eq379A": 0,
+   "leg_eq379B": 0,
+   "leg_43write": 0,
+   "leg_43skip": 0,
+   "inst_lda359": 0,
+   "inst_armA": 0,
+   "inst_armB": 0,
+   "inst_fix": 0,
+   "inst_sec": 0,
+   "inst_clc": 3264,
+   "inst_rtsC1": 0,
+   "inst_rtsC0": 3264,
+   "exitC1": 0,
+   "exitC0": 3264,
+   "obsC1": 0,
+   "obsC0": 3264,
+   "pred": {
+    "mode_ne_6": 3264
+   },
+   "armA": 0,
+   "armB": 0,
+   "sta359A": 0,
+   "sta359B": 0,
+   "sta359A_v": {},
+   "sta359A_post": {},
+   "sta359B_v": {},
+   "sta359B_post": {},
+   "sta43": 0,
+   "sta361": 0,
+   "sta361_post": {},
+   "otherph": 41052,
+   "otherph_rout": {
+    "attr_flush_four": 31205,
+    "slot_flag20_reset_8503": 6508,
+    "slot_classify_lo_84c6": 1666,
+    "slot_classify_mid_853c": 896,
+    "slot_offset_level_8542": 777
+   },
+   "fake": 39516,
+   "intSeq": 39517,
+   "brPreempt": 0,
+   "enterAddr": {
+    "ph$10507": 3264,
+    "ph$1050a": 2,
+    "ph$10556": 1
+   },
+   "enterOther": 3,
+   "intReturnOther": 3,
+   "preemptEdge": 6,
+   "intInSpan": 6,
+   "jsr85d3": 0,
+   "enterAt854f": 0,
+   "forcedCells": [],
+   "forcedWrites": 0,
+   "window": "[0,20000]",
+   "second": 0,
+   "openEnd": 1,
+   "nested": 0,
+   "caller_boundary": 3,
+   "fail": []
+  },
+  {
+   "band": "play1",
+   "from": 0,
+   "frames": 60000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "6919a618",
+   "forcemode": null,
+   "forcestate": null,
+   "force379": null,
+   "mutate": "",
+   "ent": 11871,
+   "jsr1": 249,
+   "jsr2": 11622,
+   "ent_mode": {
+    "00": 11871
+   },
+   "mode_end": {
+    "00": 59996,
+    "ff": 4
+   },
+   "ent_v": {
+    "00": 11871
+   },
+   "m6": 0,
+   "legB1_taken": 11871,
+   "legB1_nt": 0,
+   "leg_vlt4": 0,
+   "leg_0711": 0,
+   "leg_ge17": 0,
+   "leg_armA": 0,
+   "leg_armB": 0,
+   "leg_eq379A": 0,
+   "leg_eq379B": 0,
+   "leg_43write": 0,
+   "leg_43skip": 0,
+   "inst_lda359": 0,
+   "inst_armA": 0,
+   "inst_armB": 0,
+   "inst_fix": 0,
+   "inst_sec": 0,
+   "inst_clc": 11871,
+   "inst_rtsC1": 0,
+   "inst_rtsC0": 11871,
+   "exitC1": 0,
+   "exitC0": 11871,
+   "obsC1": 0,
+   "obsC0": 11871,
+   "pred": {
+    "mode_ne_6": 11871
+   },
+   "armA": 0,
+   "armB": 0,
+   "sta359A": 0,
+   "sta359B": 0,
+   "sta359A_v": {},
+   "sta359A_post": {},
+   "sta359B_v": {},
+   "sta359B_post": {},
+   "sta43": 0,
+   "sta361": 0,
+   "sta361_post": {},
+   "otherph": 118678,
+   "otherph_rout": {
+    "attr_flush_four": 98023,
+    "slot_flag20_reset_8503": 17219,
+    "slot_offset_level_8542": 2783,
+    "slot_classify_lo_84c6": 350,
+    "slot_classify_mid_853c": 303
+   },
+   "fake": 116248,
+   "intSeq": 116248,
+   "brPreempt": 0,
+   "enterAddr": {
+    "ph$10507": 11871,
+    "ph$1050a": 12,
+    "ph$1050c": 8,
+    "ph$10556": 8,
+    "ph$10557": 4
+   },
+   "enterOther": 32,
+   "intReturnOther": 32,
+   "preemptEdge": 45,
+   "intInSpan": 45,
+   "jsr85d3": 0,
+   "enterAt854f": 0,
+   "forcedCells": [],
+   "forcedWrites": 0,
+   "window": "[0,60000]",
+   "second": 0,
+   "openEnd": 0,
+   "nested": 0,
+   "caller_boundary": 13,
+   "fail": []
+  },
+  {
+   "band": "play_l12",
+   "from": 0,
+   "frames": 100000,
+   "mode": "passthrough",
+   "boots": 3,
+   "tape_sha": "691ef77c",
+   "forcemode": null,
+   "forcestate": null,
+   "force379": null,
+   "mutate": "",
+   "ent": 33983,
+   "jsr1": 428,
+   "jsr2": 33555,
+   "ent_mode": {
+    "00": 27135,
+    "0b": 6818,
+    "01": 3,
+    "02": 3,
+    "03": 3,
+    "04": 3,
+    "05": 3,
+    "06": 3,
+    "07": 3,
+    "08": 3,
+    "09": 3,
+    "0a": 3
+   },
+   "mode_end": {
+    "00": 77203,
+    "0b": 19206,
+    "02": 1265,
+    "01": 653,
+    "05": 653,
+    "03": 650,
+    "07": 226,
+    "06": 62,
+    "04": 18,
+    "09": 18,
+    "08": 17,
+    "0a": 17,
+    "ff": 12
+   },
+   "ent_v": {
+    "00": 33983
+   },
+   "m6": 3,
+   "legB1_taken": 33980,
+   "legB1_nt": 3,
+   "leg_vlt4": 3,
+   "leg_0711": 0,
+   "leg_ge17": 0,
+   "leg_armA": 0,
+   "leg_armB": 0,
+   "leg_eq379A": 0,
+   "leg_eq379B": 0,
+   "leg_43write": 0,
+   "leg_43skip": 0,
+   "inst_lda359": 3,
+   "inst_armA": 0,
+   "inst_armB": 0,
+   "inst_fix": 0,
+   "inst_sec": 0,
+   "inst_clc": 33983,
+   "inst_rtsC1": 0,
+   "inst_rtsC0": 33983,
+   "exitC1": 0,
+   "exitC0": 33983,
+   "obsC1": 0,
+   "obsC0": 33983,
+   "pred": {
+    "mode_ne_6": 33980,
+    "v_lt_4": 3
+   },
+   "armA": 0,
+   "armB": 0,
+   "sta359A": 0,
+   "sta359B": 0,
+   "sta359A_v": {},
+   "sta359A_post": {},
+   "sta359B_v": {},
+   "sta359B_post": {},
+   "sta43": 0,
+   "sta361": 0,
+   "sta361_post": {},
+   "otherph": 95322,
+   "otherph_rout": {
+    "attr_flush_four": 66681,
+    "slot_flag20_reset_8503": 12859,
+    "slot_classify_lo_84c6": 7824,
+    "slot_classify_mid_853c": 5847,
+    "slot_offset_level_8542": 2111
+   },
+   "fake": 187110,
+   "intSeq": 187110,
+   "brPreempt": 0,
+   "enterAddr": {
+    "ph$10507": 33983,
+    "ph$1050a": 24,
+    "ph$1050c": 14,
+    "ph$10556": 13,
+    "ph$10557": 8
+   },
+   "enterOther": 59,
+   "intReturnOther": 59,
+   "preemptEdge": 89,
+   "intInSpan": 89,
+   "jsr85d3": 0,
+   "enterAt854f": 0,
+   "forcedCells": [],
+   "forcedWrites": 0,
+   "window": "[0,100000]",
+   "second": 0,
+   "openEnd": 0,
+   "nested": 0,
+   "caller_boundary": 30,
+   "fail": []
+  }
+ ],
+ "checks": [
+  {
+   "id": "A_base_L06",
+   "witness": "量具内部恒等 I1…I17 全等（漏斗／挂钩／环／caller／假笔／chimera 同尺）",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "F_funnel_L06",
+   "witness": "每笔入口恰有一个断因：exit_c0+exit_c1 == ent（且各自 == 环侧 rts 笔数）",
+   "got": {
+    "exitSum": 21999,
+    "ent": 21999,
+    "ringC1": 0,
+    "ringC0": 21999
+   },
+   "same": true
+  },
+  {
+   "id": "K1_c1three_L06",
+   "witness": "C=1 三通道一致：挂钩出口 == 环侧 SEC 退休 == 环侧 RTS 退休 == 两个 bcc 站读到 C=1 之和",
+   "got": {
+    "hook": 0,
+    "sec": 0,
+    "rts": 0,
+    "obs": 0
+   },
+   "same": true
+  },
+  {
+   "id": "M_mode6_L06",
+   "witness": "mode==6 入口笔数 == 环侧 lda $0359,x 真退休笔数（第一判的落穿腿）",
+   "got": {
+    "m6": 712,
+    "inst": 712,
+    "nt": 712
+   },
+   "same": true
+  },
+  {
+   "id": "P_pred_vs_funnel_L06",
+   "witness": "★预测器（决策前现算）逐桶 == 环侧分支腿：v<4／[7,$12)／>=$17／臂A／臂B",
+   "got": {
+    "vlt4": [
+     1,
+     1
+    ],
+    "v0711": [
+     629,
+     629
+    ],
+    "vge17": [
+     82,
+     82
+    ],
+    "armA": [
+     0,
+     0
+    ],
+    "armB": [
+     0,
+     0
+    ]
+   },
+   "same": true
+  },
+  {
+   "id": "V_domain_L06",
+   "witness": "入口现场 $0359,x 值域逐带登记（不分 mode）；mode==6 那一支分桶完备：v<4＋[7,$12)＋>=$17＋臂A＋臂B == mode6 笔数；落臂区间（[4,7)∪[$12,$17)）笔数 == 环侧两臂腿之和",
+   "got": {
+    "domain_raw": [
+     "00",
+     "0c",
+     "0d",
+     "0e",
+     "0f",
+     "20"
+    ],
+    "m6": 712,
+    "bucketSum": 712,
+    "armsInMode6": 0,
+    "arms_ring": 0
+   },
+   "same": true
+  },
+  {
+   "id": "C_chimera_L06",
+   "witness": "同逻辑址异 phys 每一格都有例程归属（名含 ? 即未具名＝不能当作门体）",
+   "got": [],
+   "unnamed": 0,
+   "same": true
+  },
+  {
+   "id": "S_split_L06",
+   "witness": "假退休＋挤边第二声＋带尾未了 == intSeq，且分支 preempt/nested 单列不混入 taken/nt",
+   "got": {
+    "fake": 110850,
+    "second": 0,
+    "openEnd": 0,
+    "intSeq": 110850,
+    "preempt": 0,
+    "nested": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X_preempt_L06",
+   "witness": "★环侧落在非入口／非 $854f 的进入笔逐笔 == 中断回返落进 span 的真退休笔；且每声落在 span 内的中断恰有一笔假退休",
+   "got": {
+    "other": 28,
+    "returned": 28,
+    "preemptEdge": 40,
+    "intInSpan": 40
+   },
+   "same": true
+  },
+  {
+   "id": "W_window_L06",
+   "witness": "窗口＝[from,from+frames)：强制写格数 == 格数×窗口帧数（未开强制＝0，即预热段与窗外不写不误）",
+   "got": {
+    "cells": [],
+    "writes": 0,
+    "expect": 0
+   },
+   "same": true
+  },
+  {
+   "id": "Y_tail_reentry_L06",
+   "witness": "尾里 jsr $85d3 的每一次调用恰好再进入 span 一次（返回址 ph$1054f）",
+   "got": {
+    "jsr": 0,
+    "at854f": 0
+   },
+   "same": true
+  },
+  {
+   "id": "A_base_advL4",
+   "witness": "量具内部恒等 I1…I17 全等（漏斗／挂钩／环／caller／假笔／chimera 同尺）",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "F_funnel_advL4",
+   "witness": "每笔入口恰有一个断因：exit_c0+exit_c1 == ent（且各自 == 环侧 rts 笔数）",
+   "got": {
+    "exitSum": 22160,
+    "ent": 22160,
+    "ringC1": 0,
+    "ringC0": 22160
+   },
+   "same": true
+  },
+  {
+   "id": "K1_c1three_advL4",
+   "witness": "C=1 三通道一致：挂钩出口 == 环侧 SEC 退休 == 环侧 RTS 退休 == 两个 bcc 站读到 C=1 之和",
+   "got": {
+    "hook": 0,
+    "sec": 0,
+    "rts": 0,
+    "obs": 0
+   },
+   "same": true
+  },
+  {
+   "id": "M_mode6_advL4",
+   "witness": "mode==6 入口笔数 == 环侧 lda $0359,x 真退休笔数（第一判的落穿腿）",
+   "got": {
+    "m6": 3,
+    "inst": 3,
+    "nt": 3
+   },
+   "same": true
+  },
+  {
+   "id": "P_pred_vs_funnel_advL4",
+   "witness": "★预测器（决策前现算）逐桶 == 环侧分支腿：v<4／[7,$12)／>=$17／臂A／臂B",
+   "got": {
+    "vlt4": [
+     3,
+     3
+    ],
+    "v0711": [
+     0,
+     0
+    ],
+    "vge17": [
+     0,
+     0
+    ],
+    "armA": [
+     0,
+     0
+    ],
+    "armB": [
+     0,
+     0
+    ]
+   },
+   "same": true
+  },
+  {
+   "id": "V_domain_advL4",
+   "witness": "入口现场 $0359,x 值域逐带登记（不分 mode）；mode==6 那一支分桶完备：v<4＋[7,$12)＋>=$17＋臂A＋臂B == mode6 笔数；落臂区间（[4,7)∪[$12,$17)）笔数 == 环侧两臂腿之和",
+   "got": {
+    "domain_raw": [
+     "00",
+     "02",
+     "04",
+     "05"
+    ],
+    "m6": 3,
+    "bucketSum": 3,
+    "armsInMode6": 0,
+    "arms_ring": 0
+   },
+   "same": true
+  },
+  {
+   "id": "C_chimera_advL4",
+   "witness": "同逻辑址异 phys 每一格都有例程归属（名含 ? 即未具名＝不能当作门体）",
+   "got": [],
+   "unnamed": 0,
+   "same": true
+  },
+  {
+   "id": "S_split_advL4",
+   "witness": "假退休＋挤边第二声＋带尾未了 == intSeq，且分支 preempt/nested 单列不混入 taken/nt",
+   "got": {
+    "fake": 112303,
+    "second": 0,
+    "openEnd": 0,
+    "intSeq": 112303,
+    "preempt": 0,
+    "nested": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X_preempt_advL4",
+   "witness": "★环侧落在非入口／非 $854f 的进入笔逐笔 == 中断回返落进 span 的真退休笔；且每声落在 span 内的中断恰有一笔假退休",
+   "got": {
+    "other": 13,
+    "returned": 13,
+    "preemptEdge": 26,
+    "intInSpan": 26
+   },
+   "same": true
+  },
+  {
+   "id": "W_window_advL4",
+   "witness": "窗口＝[from,from+frames)：强制写格数 == 格数×窗口帧数（未开强制＝0，即预热段与窗外不写不误）",
+   "got": {
+    "cells": [],
+    "writes": 0,
+    "expect": 0
+   },
+   "same": true
+  },
+  {
+   "id": "Y_tail_reentry_advL4",
+   "witness": "尾里 jsr $85d3 的每一次调用恰好再进入 span 一次（返回址 ph$1054f）",
+   "got": {
+    "jsr": 0,
+    "at854f": 0
+   },
+   "same": true
+  },
+  {
+   "id": "A_base_bossinj",
+   "witness": "量具内部恒等 I1…I17 全等（漏斗／挂钩／环／caller／假笔／chimera 同尺）",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "F_funnel_bossinj",
+   "witness": "每笔入口恰有一个断因：exit_c0+exit_c1 == ent（且各自 == 环侧 rts 笔数）",
+   "got": {
+    "exitSum": 551,
+    "ent": 551,
+    "ringC1": 0,
+    "ringC0": 551
+   },
+   "same": true
+  },
+  {
+   "id": "K1_c1three_bossinj",
+   "witness": "C=1 三通道一致：挂钩出口 == 环侧 SEC 退休 == 环侧 RTS 退休 == 两个 bcc 站读到 C=1 之和",
+   "got": {
+    "hook": 0,
+    "sec": 0,
+    "rts": 0,
+    "obs": 0
+   },
+   "same": true
+  },
+  {
+   "id": "M_mode6_bossinj",
+   "witness": "mode==6 入口笔数 == 环侧 lda $0359,x 真退休笔数（第一判的落穿腿）",
+   "got": {
+    "m6": 0,
+    "inst": 0,
+    "nt": 0
+   },
+   "same": true
+  },
+  {
+   "id": "P_pred_vs_funnel_bossinj",
+   "witness": "★预测器（决策前现算）逐桶 == 环侧分支腿：v<4／[7,$12)／>=$17／臂A／臂B",
+   "got": {
+    "vlt4": [
+     0,
+     0
+    ],
+    "v0711": [
+     0,
+     0
+    ],
+    "vge17": [
+     0,
+     0
+    ],
+    "armA": [
+     0,
+     0
+    ],
+    "armB": [
+     0,
+     0
+    ]
+   },
+   "same": true
+  },
+  {
+   "id": "V_domain_bossinj",
+   "witness": "入口现场 $0359,x 值域逐带登记（不分 mode）；mode==6 那一支分桶完备：v<4＋[7,$12)＋>=$17＋臂A＋臂B == mode6 笔数；落臂区间（[4,7)∪[$12,$17)）笔数 == 环侧两臂腿之和",
+   "got": {
+    "domain_raw": [
+     "00"
+    ],
+    "m6": 0,
+    "bucketSum": 0,
+    "armsInMode6": 0,
+    "arms_ring": 0
+   },
+   "same": true
+  },
+  {
+   "id": "C_chimera_bossinj",
+   "witness": "同逻辑址异 phys 每一格都有例程归属（名含 ? 即未具名＝不能当作门体）",
+   "got": [],
+   "unnamed": 0,
+   "same": true
+  },
+  {
+   "id": "S_split_bossinj",
+   "witness": "假退休＋挤边第二声＋带尾未了 == intSeq，且分支 preempt/nested 单列不混入 taken/nt",
+   "got": {
+    "fake": 39031,
+    "second": 0,
+    "openEnd": 1,
+    "intSeq": 39032,
+    "preempt": 0,
+    "nested": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X_preempt_bossinj",
+   "witness": "★环侧落在非入口／非 $854f 的进入笔逐笔 == 中断回返落进 span 的真退休笔；且每声落在 span 内的中断恰有一笔假退休",
+   "got": {
+    "other": 0,
+    "returned": 0,
+    "preemptEdge": 0,
+    "intInSpan": 0
+   },
+   "same": true
+  },
+  {
+   "id": "W_window_bossinj",
+   "witness": "窗口＝[from,from+frames)：强制写格数 == 格数×窗口帧数（未开强制＝0，即预热段与窗外不写不误）",
+   "got": {
+    "cells": [],
+    "writes": 0,
+    "expect": 0
+   },
+   "same": true
+  },
+  {
+   "id": "Y_tail_reentry_bossinj",
+   "witness": "尾里 jsr $85d3 的每一次调用恰好再进入 span 一次（返回址 ph$1054f）",
+   "got": {
+    "jsr": 0,
+    "at854f": 0
+   },
+   "same": true
+  },
+  {
+   "id": "A_base_fuzz_long",
+   "witness": "量具内部恒等 I1…I17 全等（漏斗／挂钩／环／caller／假笔／chimera 同尺）",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "F_funnel_fuzz_long",
+   "witness": "每笔入口恰有一个断因：exit_c0+exit_c1 == ent（且各自 == 环侧 rts 笔数）",
+   "got": {
+    "exitSum": 3264,
+    "ent": 3264,
+    "ringC1": 0,
+    "ringC0": 3264
+   },
+   "same": true
+  },
+  {
+   "id": "K1_c1three_fuzz_long",
+   "witness": "C=1 三通道一致：挂钩出口 == 环侧 SEC 退休 == 环侧 RTS 退休 == 两个 bcc 站读到 C=1 之和",
+   "got": {
+    "hook": 0,
+    "sec": 0,
+    "rts": 0,
+    "obs": 0
+   },
+   "same": true
+  },
+  {
+   "id": "M_mode6_fuzz_long",
+   "witness": "mode==6 入口笔数 == 环侧 lda $0359,x 真退休笔数（第一判的落穿腿）",
+   "got": {
+    "m6": 0,
+    "inst": 0,
+    "nt": 0
+   },
+   "same": true
+  },
+  {
+   "id": "P_pred_vs_funnel_fuzz_long",
+   "witness": "★预测器（决策前现算）逐桶 == 环侧分支腿：v<4／[7,$12)／>=$17／臂A／臂B",
+   "got": {
+    "vlt4": [
+     0,
+     0
+    ],
+    "v0711": [
+     0,
+     0
+    ],
+    "vge17": [
+     0,
+     0
+    ],
+    "armA": [
+     0,
+     0
+    ],
+    "armB": [
+     0,
+     0
+    ]
+   },
+   "same": true
+  },
+  {
+   "id": "V_domain_fuzz_long",
+   "witness": "入口现场 $0359,x 值域逐带登记（不分 mode）；mode==6 那一支分桶完备：v<4＋[7,$12)＋>=$17＋臂A＋臂B == mode6 笔数；落臂区间（[4,7)∪[$12,$17)）笔数 == 环侧两臂腿之和",
+   "got": {
+    "domain_raw": [
+     "00"
+    ],
+    "m6": 0,
+    "bucketSum": 0,
+    "armsInMode6": 0,
+    "arms_ring": 0
+   },
+   "same": true
+  },
+  {
+   "id": "C_chimera_fuzz_long",
+   "witness": "同逻辑址异 phys 每一格都有例程归属（名含 ? 即未具名＝不能当作门体）",
+   "got": [],
+   "unnamed": 0,
+   "same": true
+  },
+  {
+   "id": "S_split_fuzz_long",
+   "witness": "假退休＋挤边第二声＋带尾未了 == intSeq，且分支 preempt/nested 单列不混入 taken/nt",
+   "got": {
+    "fake": 39516,
+    "second": 0,
+    "openEnd": 1,
+    "intSeq": 39517,
+    "preempt": 0,
+    "nested": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X_preempt_fuzz_long",
+   "witness": "★环侧落在非入口／非 $854f 的进入笔逐笔 == 中断回返落进 span 的真退休笔；且每声落在 span 内的中断恰有一笔假退休",
+   "got": {
+    "other": 3,
+    "returned": 3,
+    "preemptEdge": 6,
+    "intInSpan": 6
+   },
+   "same": true
+  },
+  {
+   "id": "W_window_fuzz_long",
+   "witness": "窗口＝[from,from+frames)：强制写格数 == 格数×窗口帧数（未开强制＝0，即预热段与窗外不写不误）",
+   "got": {
+    "cells": [],
+    "writes": 0,
+    "expect": 0
+   },
+   "same": true
+  },
+  {
+   "id": "Y_tail_reentry_fuzz_long",
+   "witness": "尾里 jsr $85d3 的每一次调用恰好再进入 span 一次（返回址 ph$1054f）",
+   "got": {
+    "jsr": 0,
+    "at854f": 0
+   },
+   "same": true
+  },
+  {
+   "id": "A_base_play1",
+   "witness": "量具内部恒等 I1…I17 全等（漏斗／挂钩／环／caller／假笔／chimera 同尺）",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "F_funnel_play1",
+   "witness": "每笔入口恰有一个断因：exit_c0+exit_c1 == ent（且各自 == 环侧 rts 笔数）",
+   "got": {
+    "exitSum": 11871,
+    "ent": 11871,
+    "ringC1": 0,
+    "ringC0": 11871
+   },
+   "same": true
+  },
+  {
+   "id": "K1_c1three_play1",
+   "witness": "C=1 三通道一致：挂钩出口 == 环侧 SEC 退休 == 环侧 RTS 退休 == 两个 bcc 站读到 C=1 之和",
+   "got": {
+    "hook": 0,
+    "sec": 0,
+    "rts": 0,
+    "obs": 0
+   },
+   "same": true
+  },
+  {
+   "id": "M_mode6_play1",
+   "witness": "mode==6 入口笔数 == 环侧 lda $0359,x 真退休笔数（第一判的落穿腿）",
+   "got": {
+    "m6": 0,
+    "inst": 0,
+    "nt": 0
+   },
+   "same": true
+  },
+  {
+   "id": "P_pred_vs_funnel_play1",
+   "witness": "★预测器（决策前现算）逐桶 == 环侧分支腿：v<4／[7,$12)／>=$17／臂A／臂B",
+   "got": {
+    "vlt4": [
+     0,
+     0
+    ],
+    "v0711": [
+     0,
+     0
+    ],
+    "vge17": [
+     0,
+     0
+    ],
+    "armA": [
+     0,
+     0
+    ],
+    "armB": [
+     0,
+     0
+    ]
+   },
+   "same": true
+  },
+  {
+   "id": "V_domain_play1",
+   "witness": "入口现场 $0359,x 值域逐带登记（不分 mode）；mode==6 那一支分桶完备：v<4＋[7,$12)＋>=$17＋臂A＋臂B == mode6 笔数；落臂区间（[4,7)∪[$12,$17)）笔数 == 环侧两臂腿之和",
+   "got": {
+    "domain_raw": [
+     "00"
+    ],
+    "m6": 0,
+    "bucketSum": 0,
+    "armsInMode6": 0,
+    "arms_ring": 0
+   },
+   "same": true
+  },
+  {
+   "id": "C_chimera_play1",
+   "witness": "同逻辑址异 phys 每一格都有例程归属（名含 ? 即未具名＝不能当作门体）",
+   "got": [],
+   "unnamed": 0,
+   "same": true
+  },
+  {
+   "id": "S_split_play1",
+   "witness": "假退休＋挤边第二声＋带尾未了 == intSeq，且分支 preempt/nested 单列不混入 taken/nt",
+   "got": {
+    "fake": 116248,
+    "second": 0,
+    "openEnd": 0,
+    "intSeq": 116248,
+    "preempt": 0,
+    "nested": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X_preempt_play1",
+   "witness": "★环侧落在非入口／非 $854f 的进入笔逐笔 == 中断回返落进 span 的真退休笔；且每声落在 span 内的中断恰有一笔假退休",
+   "got": {
+    "other": 32,
+    "returned": 32,
+    "preemptEdge": 45,
+    "intInSpan": 45
+   },
+   "same": true
+  },
+  {
+   "id": "W_window_play1",
+   "witness": "窗口＝[from,from+frames)：强制写格数 == 格数×窗口帧数（未开强制＝0，即预热段与窗外不写不误）",
+   "got": {
+    "cells": [],
+    "writes": 0,
+    "expect": 0
+   },
+   "same": true
+  },
+  {
+   "id": "Y_tail_reentry_play1",
+   "witness": "尾里 jsr $85d3 的每一次调用恰好再进入 span 一次（返回址 ph$1054f）",
+   "got": {
+    "jsr": 0,
+    "at854f": 0
+   },
+   "same": true
+  },
+  {
+   "id": "A_base_play_l12",
+   "witness": "量具内部恒等 I1…I17 全等（漏斗／挂钩／环／caller／假笔／chimera 同尺）",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "F_funnel_play_l12",
+   "witness": "每笔入口恰有一个断因：exit_c0+exit_c1 == ent（且各自 == 环侧 rts 笔数）",
+   "got": {
+    "exitSum": 33983,
+    "ent": 33983,
+    "ringC1": 0,
+    "ringC0": 33983
+   },
+   "same": true
+  },
+  {
+   "id": "K1_c1three_play_l12",
+   "witness": "C=1 三通道一致：挂钩出口 == 环侧 SEC 退休 == 环侧 RTS 退休 == 两个 bcc 站读到 C=1 之和",
+   "got": {
+    "hook": 0,
+    "sec": 0,
+    "rts": 0,
+    "obs": 0
+   },
+   "same": true
+  },
+  {
+   "id": "M_mode6_play_l12",
+   "witness": "mode==6 入口笔数 == 环侧 lda $0359,x 真退休笔数（第一判的落穿腿）",
+   "got": {
+    "m6": 3,
+    "inst": 3,
+    "nt": 3
+   },
+   "same": true
+  },
+  {
+   "id": "P_pred_vs_funnel_play_l12",
+   "witness": "★预测器（决策前现算）逐桶 == 环侧分支腿：v<4／[7,$12)／>=$17／臂A／臂B",
+   "got": {
+    "vlt4": [
+     3,
+     3
+    ],
+    "v0711": [
+     0,
+     0
+    ],
+    "vge17": [
+     0,
+     0
+    ],
+    "armA": [
+     0,
+     0
+    ],
+    "armB": [
+     0,
+     0
+    ]
+   },
+   "same": true
+  },
+  {
+   "id": "V_domain_play_l12",
+   "witness": "入口现场 $0359,x 值域逐带登记（不分 mode）；mode==6 那一支分桶完备：v<4＋[7,$12)＋>=$17＋臂A＋臂B == mode6 笔数；落臂区间（[4,7)∪[$12,$17)）笔数 == 环侧两臂腿之和",
+   "got": {
+    "domain_raw": [
+     "00"
+    ],
+    "m6": 3,
+    "bucketSum": 3,
+    "armsInMode6": 0,
+    "arms_ring": 0
+   },
+   "same": true
+  },
+  {
+   "id": "C_chimera_play_l12",
+   "witness": "同逻辑址异 phys 每一格都有例程归属（名含 ? 即未具名＝不能当作门体）",
+   "got": [],
+   "unnamed": 0,
+   "same": true
+  },
+  {
+   "id": "S_split_play_l12",
+   "witness": "假退休＋挤边第二声＋带尾未了 == intSeq，且分支 preempt/nested 单列不混入 taken/nt",
+   "got": {
+    "fake": 187110,
+    "second": 0,
+    "openEnd": 0,
+    "intSeq": 187110,
+    "preempt": 0,
+    "nested": 0
+   },
+   "same": true
+  },
+  {
+   "id": "X_preempt_play_l12",
+   "witness": "★环侧落在非入口／非 $854f 的进入笔逐笔 == 中断回返落进 span 的真退休笔；且每声落在 span 内的中断恰有一笔假退休",
+   "got": {
+    "other": 59,
+    "returned": 59,
+    "preemptEdge": 89,
+    "intInSpan": 89
+   },
+   "same": true
+  },
+  {
+   "id": "W_window_play_l12",
+   "witness": "窗口＝[from,from+frames)：强制写格数 == 格数×窗口帧数（未开强制＝0，即预热段与窗外不写不误）",
+   "got": {
+    "cells": [],
+    "writes": 0,
+    "expect": 0
+   },
+   "same": true
+  },
+  {
+   "id": "Y_tail_reentry_play_l12",
+   "witness": "尾里 jsr $85d3 的每一次调用恰好再进入 span 一次（返回址 ph$1054f）",
+   "got": {
+    "jsr": 0,
+    "at854f": 0
+   },
+   "same": true
+  }
+ ],
+ "checks_fail": []
+}
