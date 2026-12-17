@@ -1309,3 +1309,28 @@ pub(crate) const DRAW_BOMB_CHECK_COLL2: u16 = 0x6ACF;
 /// page (`$7F`), sets `[$0081] ← 1` — the flag `update_bombs` reads back at `$6A65 LDY $81` to kill
 /// the bomb and the gun — and only then walks the shell records for a mid-air shell at that pixel.
 pub(crate) const DRAW_BOMB_CHECK_COMM: u16 = 0x6AD2;
+
+// ——————————————————————————————————————————————————————————————
+// 【P238a】the **callee** side of the same debt. The ledger counts a `0x…` literal of three
+// or more digits, so a machine `JSR $addr` written as its two operand bytes —
+// `jsr_push(c, bus, 0x0E, 0x51)` — was invisible to it: the same `$510E` stood named in one
+// line (a return point's call) and anonymous in the next. [`crate::semantic_routines::jsr_abs`]
+// closes the shape; these two entries are the callees that had the most call sites and no name
+// yet. ★Both are words the listing prints three ways — a range-table row, a lowercase label
+// above the first instruction, and a `── $ADDR  name  [group] ──` section header — and every
+// ROM `JSR` into them repeats the word in its annotation, so
+// [`crate::domain_jsr_callee_naming_tests`] holds the constant to all four and additionally
+// checks that the fused layer's call count equals the ROM's `JSR` count for that routine.
+// ——————————————————————————————————————————————————————————————
+
+/// `$510E` — entry of `add_shrapnel`: allocate the fragments of one burst with velocity and
+/// colour from a burst type. ★The listing labels it `add_shrapnel:`, the routine table prints the
+/// row `| \`$510E\` | \`$526C\` | shrapnel | \`add_shrapnel\` |`, the section header is
+/// `── $510E  add_shrapnel  [shrapnel] ──`, and the ROM calls it from **7** places — which is how
+/// many `jsr_abs`/`jsr_to_abs` calls the fused layer makes with this name.
+pub(crate) const ADD_SHRAPNEL_ENTRY: u16 = 0x510E;
+/// `$5BB8` — entry of `increase_score`: add a BCD amount to the score and redraw the scoreboard.
+/// ★Labelled `increase_score:`; table row `| \`$5BB8\` | \`$5BE0\` | score | \`increase_score\` |`,
+/// section header `── $5BB8  increase_score  [score] ──`, and the ROM calls it from **6** places —
+/// the same count the fused layer must reach with this name.
+pub(crate) const INCREASE_SCORE_ENTRY: u16 = 0x5BB8;

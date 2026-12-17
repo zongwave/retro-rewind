@@ -314,26 +314,34 @@ fn the_window_still_prints_the_labels_this_batch_did_not_use() {
 }
 
 /// ★The collision digit is a **tag**, not a call: the fused layer runs its own `check_bomb_coll`
-/// and hands it which ROM entry the machine would have entered. Pin both uses of each name, and pin
-/// that the family leaves no bare four-digit `$6Axx` behind.
+/// and hands it which ROM entry the machine would have entered. Pin every use of each name, and pin
+/// that the family leaves no bare four-digit `$6Axx` behind. ★【P238a】 re-based the counts here
+/// (COLL1 2→3, COLL2 1→2): the page-edge fix-up used to `JSR` into these entries through two
+/// operand bytes, which this ruler could not see as the entry's name, and now spells the same call
+/// as the constant. The tag story is unchanged — each entry is still handed to `check_bomb_coll`
+/// exactly once.
 #[test]
 fn the_collision_entries_are_used_as_tags_not_as_calls() {
     let fused = fused_uses();
-    for (name, sites) in [
-        ("DRAW_BOMB_CHECK_COLL1", 2),
-        ("DRAW_BOMB_CHECK_COLL2", 1),
-        ("DRAW_BOMB_CHECK_COMM", 1),
+    for (name, sites, uses_note) in [
+        (
+            "DRAW_BOMB_CHECK_COLL1",
+            3,
+            "once as the tag handed to check_bomb_coll, once as the branch on that tag, and once \
+             as the JSR into the entry from the page-edge fix-up on the first row",
+        ),
+        (
+            "DRAW_BOMB_CHECK_COLL2",
+            2,
+            "once as the tag handed to check_bomb_coll and once as the JSR into the entry from the \
+             fix-up on the second row",
+        ),
+        ("DRAW_BOMB_CHECK_COMM", 1, "as the entry the fix-up jumps to"),
     ] {
-        let extra = if sites == 2 {
-            ", once as the branch on that tag"
-        } else {
-            ""
-        };
         assert_eq!(
             fused.matches(name).count(),
             sites,
-            "the fused layer should use {name} exactly {sites} time(s) — once as the tag handed to \
-             check_bomb_coll{extra}"
+            "the fused layer should use {name} exactly {sites} time(s): {uses_note}"
         );
     }
     assert_eq!(

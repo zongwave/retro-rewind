@@ -98,13 +98,19 @@ const SCRATCH: [Scratch; 5] = [
 ];
 
 /// A JSR return point inside the routine: our name, the return address, the ROM line with the
-/// `JSR`, and the callee the listing's section header names.
+/// `JSR`, and the callee the listing's section header names. ★【P238a】 changed `needle` from the
+/// two operand bytes of that `JSR` to the **named** call: the callee now has a constant, so the
+/// string the fused layer must contain spells it — the assertion below still asks the same
+/// question (this call returns here, into this named point), only the callee half is a word.
+/// `callee_const` carries the name into the byte check, which now resolves the constant in the
+/// registry instead of reading the bytes out of the needle.
 struct ReturnPoint {
     name: &'static str,
     addr: u16,
     call_site: u16,
     callee: &'static str,
     callee_addr: u16,
+    callee_const: &'static str,
     needle: &'static str,
 }
 
@@ -115,7 +121,8 @@ const RETURNS: [ReturnPoint; 2] = [
         call_site: 0x690F,
         callee: "add_shrapnel",
         callee_addr: 0x510E,
-        needle: "jsr_to(c, bus, 0x0E, 0x51, TEST_FLIER_SHOT_SHRAPNEL_RETURN)",
+        callee_const: "ADD_SHRAPNEL_ENTRY",
+        needle: "jsr_to_abs(c, bus, ADD_SHRAPNEL_ENTRY, TEST_FLIER_SHOT_SHRAPNEL_RETURN)",
     },
     ReturnPoint {
         name: "TEST_FLIER_SHOT_SCORE_RETURN",
@@ -123,7 +130,8 @@ const RETURNS: [ReturnPoint; 2] = [
         call_site: 0x691E,
         callee: "increase_score",
         callee_addr: 0x5BB8,
-        needle: "jsr_to(c, bus, 0xB8, 0x5B, TEST_FLIER_SHOT_SCORE_RETURN)",
+        callee_const: "INCREASE_SCORE_ENTRY",
+        needle: "jsr_to_abs(c, bus, INCREASE_SCORE_ENTRY, TEST_FLIER_SHOT_SCORE_RETURN)",
     },
 ];
 
@@ -187,6 +195,25 @@ fn doc_of(text: &str, name: &str) -> String {
         .map(|line| line.trim_start_matches("///").trim_start())
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// The value a registry constant resolves to, read out of `ram_map.rs` as text. ★Used by the byte
+/// checks that used to grep the operand bytes inside a spelled-out call: once the call names the
+/// callee, the bytes have to be compared through the constant instead.
+fn const_addr(text: &str, name: &str) -> u16 {
+    let needle = format!("pub(crate) const {name}: u16 = ", name = name);
+    let at = text
+        .find(&needle)
+        .unwrap_or_else(|| panic!("the registry has no {name}"));
+    let rest = &text[at + needle.len()..];
+    let end = rest
+        .find(';')
+        .unwrap_or_else(|| panic!("{name} has no value"));
+    let literal = rest[..end].trim();
+    let digits = literal
+        .strip_prefix("0x")
+        .unwrap_or_else(|| panic!("{name} is not written as a 0x literal: {literal}"));
+    u16::from_str_radix(digits, 16).unwrap_or_else(|_| panic!("{name} is not a u16 hex: {literal}"))
 }
 
 /// Split a name into words at `_`, punctuation, and each lower→upper camel boundary, then
@@ -346,8 +373,8 @@ fn the_fused_layer_saves_and_reads_in_the_shapes_the_rom_uses() {
         assert_eq!(
             uses.matches(point.needle).count(),
             1,
-            "{}: the fused layer should call through this constant, keeping the callee bytes the \
-             listing shows",
+            "{}: the fused layer should call through this constant — ★【P238a】 names the callee, \
+             so the needle spells it as a name instead of as the two bytes the listing shows",
             point.name
         );
     }
@@ -358,14 +385,15 @@ fn the_fused_layer_saves_and_reads_in_the_shapes_the_rom_uses() {
     );
 }
 
-/// ★The two returns on the 【P232a】 ruler: a three-byte `JSR`, opcode `$20`, its operand bytes
-/// equal to the bytes the fused layer baked into the call, the callee named by the listing's own
-/// section header, and the return exactly three bytes past the call.
+/// ★The two returns on the 【P232a】 ruler: a three-byte `JSR`, opcode `$20`, the callee named by the
+/// listing's own section header, a fused call that names that callee, the named constant resolving
+/// to the operand bytes the listing shows, and the return exactly three bytes past the call.
 #[test]
 fn the_two_returns_are_three_byte_jsr_targets_of_named_routines() {
     let l = listing();
     let text = listing_text();
     let uses = fused_uses();
+    let reg = registry();
     for point in RETURNS.iter() {
         let call = l.at(point.call_site, point.name);
         assert_eq!(
@@ -398,16 +426,29 @@ fn the_two_returns_are_three_byte_jsr_targets_of_named_routines() {
             "{}: the return point of a three-byte JSR is the address + 3",
             point.name
         );
-        // The bytes inside the fused call must be the callee the listing points at.
+        // The bytes inside the fused call must be the callee the listing points at. ★【P238a】
+        // spelled that callee as a constant, so its two operand bytes are no longer text inside the
+        // needle: the needle names the constant, and the constant has to resolve to those bytes.
         let lo = format!("0x{lo:02X}", lo = call.bytes[1]);
         let hi = format!("0x{hi:02X}", hi = call.bytes[2]);
         assert!(
-            point.needle.contains(&lo) && point.needle.contains(&hi),
-            "{}: the fused call should carry the operand bytes {lo}/{hi} the listing shows: {needle}",
+            point.needle.contains(point.callee_const),
+            "{}: the fused call should name its callee {callee_const}, not spell it out again: \
+             {needle}",
             point.name,
+            callee_const = point.callee_const,
+            needle = point.needle
+        );
+        assert_eq!(
+            const_addr(&reg, point.callee_const),
+            (call.bytes[2] as u16) * 256 + call.bytes[1] as u16,
+            "{}: {callee_const} no longer resolves to the operand bytes {lo}/{hi} the listing \
+             shows at ${site:04X}",
+            point.name,
+            callee_const = point.callee_const,
             lo = lo,
             hi = hi,
-            needle = point.needle
+            site = point.call_site
         );
         assert_eq!(
             (call.bytes[2] as u16) * 256 + call.bytes[1] as u16,

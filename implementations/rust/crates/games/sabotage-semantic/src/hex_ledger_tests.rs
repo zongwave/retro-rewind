@@ -112,12 +112,99 @@ fn find_sites(line: &str) -> Vec<String> {
     out
 }
 
+/// 【P238a】the **second ruler**. A callee that arrives split into two byte arguments —
+/// `jsr_push(c, bus, 0x0E, 0x51)` — spells its address with **two** hex digits, and
+/// [`find_sites`] reports three or more. ★So the ledger was blind to exactly the class of
+/// sites this batch converts: naming [`crate::ram_map::ADD_SHRAPNEL_ENTRY`] deletes two
+/// two-digit literals and adds one identifier, which moves `bare` by **zero**. Without a
+/// second ruler the gate would watch that class grow forever and call it green.
+///
+/// Reports the callee as `$HILO`, the shape the ROM listing itself prints. A call that
+/// already names its routine reports nothing — the name is what the ROM asks for, so no
+/// address is left to read. `jsr_to`'s **fifth** argument (the return point) is a
+/// four-digit literal and therefore stays in `bare`: ★the two rulers do not swallow each
+/// other, which [`the_split_ruler_reads_split_callees_only`] pins.
+fn find_split_callees(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut from = 0usize;
+    loop {
+        // Earliest needle wins, so the sites come back in column order like `bare` does.
+        let mut best: Option<(usize, usize)> = None;
+        for needle in ["jsr_push(", "jsr_to("] {
+            if let Some(at) = line[from..].find(needle) {
+                let found = from + at;
+                if best.is_none_or(|(prev, _)| found < prev) {
+                    best = Some((found, needle.len()));
+                }
+            }
+        }
+        let Some((at, len)) = best else { break };
+        // ★The paren belongs to the needle: `jsr_to(` cannot match `jsr_to_abs(`.
+        let open = at + len - 1;
+        from = open + 1;
+        let Some(args) = split_arguments(&line[open + 1..]) else {
+            continue;
+        };
+        if args.len() < 4 {
+            continue;
+        }
+        let (Some(lo), Some(hi)) = (byte_literal(args[2]), byte_literal(args[3])) else {
+            continue;
+        };
+        out.push(format!("${:04X}", (u16::from(hi) << 8) | u16::from(lo)));
+    }
+    out
+}
+
+/// The arguments of a call whose opening paren was just consumed, split on **top-level**
+/// commas. `None` when the paren does not close on this line: the ledger reads lines, and a
+/// call wrapped across lines is something neither ruler resolves.
+fn split_arguments(after_open: &str) -> Option<Vec<&str>> {
+    let mut args: Vec<&str> = Vec::new();
+    let mut depth = 1i32;
+    let mut start = 0usize;
+    for (at, c) in after_open.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    args.push(&after_open[start..at]);
+                    return Some(args);
+                }
+            }
+            ',' if depth == 1 => {
+                args.push(&after_open[start..at]);
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// `0x0E` and nothing else: `0x` plus **exactly two** hex digits, no suffix, no expression.
+/// ★Two digits is the whole point — three or more already belongs to [`find_sites`].
+fn byte_literal(arg: &str) -> Option<u8> {
+    let trimmed = arg.trim();
+    let body = trimmed
+        .strip_prefix("0x")
+        .or_else(|| trimmed.strip_prefix("0X"))?;
+    if body.len() != 2 || !body.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    u8::from_str_radix(body, 16).ok()
+}
+
 /// What one source contributes: the sites outside a named definition (the offenders) and
 /// the count inside one (the provenance the floor in [`production_bare_addresses_stay_under_budget`]
 /// guards, so meeting a budget can never be done by deleting the names).
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Scan {
     bare: Vec<(usize, String)>,
+    /// 【P238a】 callees still spelled as two byte arguments, read by
+    /// [`find_split_callees`] because [`find_sites`] cannot see two hex digits.
+    split: Vec<(usize, String)>,
     named: usize,
 }
 
@@ -207,6 +294,9 @@ fn scan(src: &str) -> Scan {
             } else {
                 out.bare.push((index + 1, site));
             }
+        }
+        for callee in find_split_callees(&line) {
+            out.split.push((index + 1, callee));
         }
         let mut bracket = 0i32;
         let mut ends_statement = false;
@@ -414,6 +504,12 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// under **6** names, setting 216; four of the six are the listing's own symbols and two are
 /// label-less return points, so [`crate::domain_bomb_draw_naming_tests`] keeps the two kinds apart
 /// the way 【P236a】 did.
+/// ★【P238a】 did not move this floor either, and for a sharper reason than 【P231a】's fold:
+/// it converted **17** calls from `jsr_push(c, bus, 0x0E, 0x51)` to
+/// `jsr_abs(c, bus, ADD_SHRAPNEL_ENTRY)`, and ★every one of those sites was already invisible
+/// to the counter above — two hex digits is below `find_sites`' three-digit floor. That is
+/// why [`SPLIT_BUDGET`] exists, and why a batch that only ever reads `bare` cannot claim to
+/// have emptied this class.
 /// ★That is the asymmetry to remember before touching the floor below — naming always raises
 /// `named`, folding always lowers it, and only `bare` ratchets upward.
 const BUDGET: [(&str, usize); 6] = [
@@ -680,5 +776,142 @@ fn the_registry_spells_no_address_twice() {
                 seen[i].0, seen[j].0
             );
         }
+    }
+}
+
+/// 【P238a】the second ruler's budget: callees still spelled as **two byte arguments**.
+///
+/// ★Same *equality* semantics as [`BUDGET`], for the same reason: over the number means a new
+/// split callee appeared, under it means a conversion happened without the number being
+/// lowered in the same commit. The two halves are the ratchet — and on this ruler they are the
+/// *only* halves, because converting a callee moves `bare` by zero.
+///
+/// Reading at the start of this batch: `semantic_routines` held **86** split callees; the 17
+/// calls that now go through [`crate::semantic_routines::jsr_abs`] leave **69**.
+const SPLIT_BUDGET: [(&str, usize); 6] = [
+    ("cpu_ext", 0),
+    ("data", 0),
+    ("domain_export", 0),
+    ("lib", 0),
+    ("ram_map", 0),
+    ("semantic_routines", 69),
+];
+
+/// Every production file is inside its split-callee budget.
+#[test]
+fn production_split_callees_stay_under_budget() {
+    let files = production_files();
+    assert!(
+        files.len() >= SPLIT_BUDGET.len(),
+        "the second ruler is reading {} production files, which is not this crate's module \
+         list: {} files are on the ledger",
+        files.len(),
+        SPLIT_BUDGET.len()
+    );
+    let mut offenders: Vec<String> = Vec::new();
+    let mut seen: Vec<(String, usize)> = Vec::new();
+    for path in &files {
+        let stem = path
+            .file_stem()
+            .expect("a stem")
+            .to_string_lossy()
+            .into_owned();
+        let text = std::fs::read_to_string(path).expect("a source file of this crate reads");
+        let found = scan(&text);
+        seen.push((stem.clone(), found.split.len()));
+        offenders.extend(
+            found
+                .split
+                .into_iter()
+                .map(|(line, callee)| format!("{stem}.rs:{line} -> {callee}")),
+        );
+    }
+    let mut reported: Vec<String> = Vec::new();
+    for (stem, split) in &seen {
+        let budget = SPLIT_BUDGET.iter().find(|(name, _)| name == stem);
+        let why = match budget {
+            None => Some("not in the ledger"),
+            Some((_, max)) if split > max => Some("over budget"),
+            Some((_, max)) if split < max => Some("below budget: lower the number"),
+            Some(_) => None,
+        };
+        if let Some(why) = why {
+            reported.push(format!("{stem}: {split} split callees, {why}"));
+        }
+    }
+    eprintln!(
+        "p238a split ledger: {} production files, callees = {:?}",
+        files.len(),
+        seen.iter()
+            .map(|(stem, split)| format!("{stem}={split}"))
+            .collect::<Vec<_>>()
+    );
+    assert!(
+        reported.is_empty(),
+        "the split ledger does not match the source: {reported:?}\n\
+         a callee spelled as two byte arguments needs a name in ram_map and a `jsr_abs` call, \
+         and a file that got cleaner should have its budget lowered in the same commit\n\
+         split callees: {offenders:?}",
+    );
+}
+
+/// ★The second ruler reads what it claims to read, and nothing else. Written in this file
+/// rather than in a witness module because `scan` lives here, and a ruler nobody can call
+/// cannot be tested — the same reason 【P165a】 put its own gate here.
+#[test]
+fn the_split_ruler_reads_split_callees_only() {
+    let split_only = scan("jsr_push(c, bus, 0x0E, 0x51);\n");
+    assert_eq!(
+        split_only.split,
+        vec![(1, "$510E".to_string())],
+        "a lo/hi pair must come back as the address the ROM listing prints"
+    );
+    assert!(
+        split_only.bare.is_empty(),
+        "★and the first ruler must still be blind to it: {got:?}",
+        got = split_only.bare
+    );
+
+    // Two rulers, no swallowing: the callee lands here, the return point stays in `bare`.
+    let both = scan("let back = jsr_to(c, bus, 0x2F, 0x6B, 0x6A77);\n");
+    assert_eq!(both.split, vec![(1, "$6B2F".to_string())]);
+    assert_eq!(
+        both.bare
+            .iter()
+            .map(|(_, site)| site.as_str())
+            .collect::<Vec<_>>(),
+        vec!["0x6A77"],
+        "jsr_to's fifth argument is a return point, not a callee"
+    );
+
+    // A named call leaves nothing for either ruler to read.
+    let named = scan("jsr_abs(c, bus, ADD_SHRAPNEL_ENTRY);\n");
+    assert!(
+        named.split.is_empty() && named.bare.is_empty(),
+        "the conversion this batch is making must actually lower the count: {named:?}"
+    );
+
+    // `jsr_to_abs` is not `jsr_to`; only its return point is a site.
+    let abs = scan("jsr_to_abs(c, bus, ADD_SHRAPNEL_ENTRY, 0x6C30);\n");
+    assert!(
+        abs.split.is_empty(),
+        "the needle carries a paren, so a named jsr_to_abs cannot read as a callee: {abs:?}"
+    );
+    assert_eq!(
+        abs.bare.len(),
+        1,
+        "its return point stays on the first ruler"
+    );
+
+    // A byte mask is not a callee, and neither is a parameter list.
+    for line in [
+        "let mask: u16 = 0xff;\n",
+        "fn jsr_push(c: &mut C, bus: &mut B, lo: u8, hi: u8) {}\n",
+    ] {
+        let read = scan(line);
+        assert!(
+            read.split.is_empty() && read.bare.is_empty(),
+            "{line:?} is not a callee: {read:?}"
+        );
     }
 }

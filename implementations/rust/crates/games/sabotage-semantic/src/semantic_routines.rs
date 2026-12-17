@@ -13,49 +13,49 @@
 use crate::cpu_ext::{edge, fetch_const, read_const};
 use crate::generated;
 use crate::ram_map::{
-    ACTIVE_BOMBER_COUNT, ACTIVE_BOMB_COUNT, BOMBER_MODE, BOMB_DROP_COUNTER, BOMB_DX_TABLE,
-    BOMB_DY_TABLE, BOMB_OLD_STATUS, BOMB_OLD_X_HI, BOMB_OLD_X_LO, BOMB_OLD_Y, BOMB_STATUS,
-    BOMB_VELOCITY_INDEX, BOMB_X_HI, BOMB_X_LO, BOMB_Y, BUTTON_FIRE_COUNTER, COLD_INIT_ENTRY,
-    CP_CHECK_COUNTER, CURRENT_GUN_ANGLE, DELAY_COUNTER, DESIRED_GUN_ANGLE, DIFFICULTY,
-    DRAW_BOMB_CHECK_COLL1, DRAW_BOMB_CHECK_COLL2, DRAW_BOMB_CHECK_COMM, DROP_EVENT_COUNTER,
-    FLIER_BASE, FLIER_CREATE_COUNTER, FLIER_CREATE_RAMP, FLIER_CREATE_THRESHOLD,
-    FLIER_OLD_X_COLUMN, FLIER_OLD_X_PIXEL, FLIER_OLD_Y, FLIER_ROWS_TABLE, FLIER_STATUS,
-    FLIER_X_COLUMN, FLIER_X_PIXEL, FLIER_X_VELOCITY, FLIER_Y, FLIER_Y_VELOCITY, GROUND_BASE,
-    GROUND_CENTREWARD_LEFT_BASE, GROUND_CENTREWARD_RIGHT_BASE, GROUND_CENTRE_LEFT_COLUMN,
-    GROUND_CENTRE_RIGHT_COLUMN, GROUND_CREST_BASE, GROUND_CREST_COLUMNS, GROUND_INIT_LAST_COLUMN,
-    GROUND_TWIN_BASE, GUN_BASE_ONCE_FLAG, GUN_DESTROY_TIMER, HELI_COUNT, HELI_MODE_COUNTER,
-    HELI_MODE_WRAP_COUNT, HIGH_BYTE_MASK, HIGH_SCORE_HI, HIGH_SCORE_LO, HIRES_ROW_HIGH_TABLE,
-    HIRES_ROW_LOW_TABLE, KBDSTRB_CLEAR, KBD_READ, LATE_CHECK_BUTTON_AGAIN_RETURN,
-    LATE_CHECK_BUTTON_RETURN, LATE_CHECK_SABOTAGE_RETURN, LATE_DO_UPDATES_RETURN,
-    LATE_DROP_PARA_RETURN, LATE_ENTRY, LATE_EXPLODE_GUN_RETURN, LATE_MAKE_SOUNDS_RETURN,
-    LATE_NO_KEY_HIT, LATE_READ_KEYBOARD, LATE_READ_PADDLE_RETURN, LATE_SKIP_DRAW, LATE_SKIP_MOST,
-    LATE_UPDATE_BOMBS_RETURN, LATE_UPDATE_GAME, LATE_UPDATE_PARAS_RETURN,
-    LATE_UPDATE_SHELLS_RETURN, LOW_BYTE_MASK, MAIN_LOOP_ENTRY, OLD_GUN_ANGLE,
-    PADDLE_BUTTON_READ_BASE, PADDLE_NUM, PADDLE_PREV_BASE, PADDLE_SEL_FLAG, PADDLE_TIMER_READ_BASE,
-    PARA_BASE, PARA_COLLATERAL_SCORE_RETURN, PARA_DRAW_BODY_RETURN, PARA_DRAW_CHUTE_RETURN,
-    PARA_DRAW_PASS, PARA_DROP_RAMP, PARA_DROP_THRESHOLD, PARA_ERASE_BODY_RETURN,
-    PARA_ERASE_CHUTE_RETURN, PARA_ERASE_PASS, PARA_EXPLOSION_ARM, PARA_EXPLOSION_RECORD_RETURN,
-    PARA_EXPLOSION_SCORE_RETURN, PARA_EXTRA_DROP, PARA_HORIZ_MVMT, PARA_NEXT_RECORD,
-    PARA_OLD_STATUS, PARA_OLD_Y, PARA_ROW_STORE_JOIN, PARA_ROW_TABLE, PARA_SPRAY_RETURN, PARA_X,
-    PARA_Y, PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y, PTRIG_READ, RNG_WORD_HI, RNG_WORD_LO,
-    SABOTAGE_SIDE, SABO_ANIM_MODE, SCORE_DELTA_HI, SCORE_DELTA_LO, SCORE_HI, SCORE_LO,
-    SCORE_SHIFT_HI, SCORE_SHIFT_LO, SCORE_SIGNIFICANT, SET_TO_ONE, SHELL_ACTIVE, SHELL_DX_HI,
-    SHELL_DX_LO, SHELL_DY_HI, SHELL_DY_LO, SHELL_PRE_BYTE, SHELL_X_HI, SHELL_X_LO, SHELL_Y_HI,
-    SHELL_Y_LO, SHRAPNEL_COLOR, SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS, SHRAPNEL_OLD_X_COLUMN,
-    SHRAPNEL_OLD_X_PIXEL_X8, SHRAPNEL_OLD_Y, SHRAPNEL_SPAWN_COLOR, SHRAPNEL_SPAWN_COLOR_REROLLS,
-    SHRAPNEL_SPAWN_COLOR_SET, SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET, SHRAPNEL_SPAWN_COL_HI,
-    SHRAPNEL_SPAWN_COL_LO, SHRAPNEL_SPAWN_COUNT_TABLE, SHRAPNEL_SPAWN_ENTRY_X,
-    SHRAPNEL_SPAWN_ENTRY_Y, SHRAPNEL_SPAWN_FRAGMENTS_LEFT, SHRAPNEL_SPAWN_FRAGMENT_TABLE,
-    SHRAPNEL_SPAWN_KIND, SHRAPNEL_SPAWN_ROW, SHRAPNEL_SPAWN_SCAN_CURSOR,
-    SHRAPNEL_SPAWN_VELOCITY_MASK, SHRAPNEL_SPAWN_XPOS_HALF, SHRAPNEL_SPAWN_XPOS_MASK,
-    SHRAPNEL_SPAWN_X_VELOCITY_BIAS, SHRAPNEL_SPAWN_YPOS_HALF, SHRAPNEL_SPAWN_YPOS_MASK,
-    SHRAPNEL_SPAWN_Y_VELOCITY_BIAS, SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN, SHRAPNEL_X_PIXEL_X8,
-    SHRAPNEL_X_VELOCITY, SHRAPNEL_Y, SHRAPNEL_Y_VELOCITY, SIDE_PICK_INNER_LEFT,
-    SIDE_PICK_INNER_RIGHT, SIDE_PICK_OUTER_LEFT, SIDE_PICK_OUTER_RIGHT, SIDE_PICK_WINDOW_ADDS,
-    SOUND_EFFECT, SOUND_STEP, SPKR_TOGGLE, STACK_PAGE, TEST_FLIER_SHOT_C_IDX,
-    TEST_FLIER_SHOT_C_OFF, TEST_FLIER_SHOT_C_PIXEL, TEST_FLIER_SHOT_C_X_HI, TEST_FLIER_SHOT_C_Y,
-    TEST_FLIER_SHOT_SCORE_RETURN, TEST_FLIER_SHOT_SHRAPNEL_RETURN, TRY_DROP_BOMB_ENTRY,
-    TXTPAGE1_READ, TXTSET_READ, UPDATES_BUTTON_RETURN, UPDATES_FLIERS_RETURN,
+    ACTIVE_BOMBER_COUNT, ACTIVE_BOMB_COUNT, ADD_SHRAPNEL_ENTRY, BOMBER_MODE, BOMB_DROP_COUNTER,
+    BOMB_DX_TABLE, BOMB_DY_TABLE, BOMB_OLD_STATUS, BOMB_OLD_X_HI, BOMB_OLD_X_LO, BOMB_OLD_Y,
+    BOMB_STATUS, BOMB_VELOCITY_INDEX, BOMB_X_HI, BOMB_X_LO, BOMB_Y, BUTTON_FIRE_COUNTER,
+    COLD_INIT_ENTRY, CP_CHECK_COUNTER, CURRENT_GUN_ANGLE, DELAY_COUNTER, DESIRED_GUN_ANGLE,
+    DIFFICULTY, DRAW_BOMB_CHECK_COLL1, DRAW_BOMB_CHECK_COLL2, DRAW_BOMB_CHECK_COMM,
+    DROP_EVENT_COUNTER, FLIER_BASE, FLIER_CREATE_COUNTER, FLIER_CREATE_RAMP,
+    FLIER_CREATE_THRESHOLD, FLIER_OLD_X_COLUMN, FLIER_OLD_X_PIXEL, FLIER_OLD_Y, FLIER_ROWS_TABLE,
+    FLIER_STATUS, FLIER_X_COLUMN, FLIER_X_PIXEL, FLIER_X_VELOCITY, FLIER_Y, FLIER_Y_VELOCITY,
+    GROUND_BASE, GROUND_CENTREWARD_LEFT_BASE, GROUND_CENTREWARD_RIGHT_BASE,
+    GROUND_CENTRE_LEFT_COLUMN, GROUND_CENTRE_RIGHT_COLUMN, GROUND_CREST_BASE, GROUND_CREST_COLUMNS,
+    GROUND_INIT_LAST_COLUMN, GROUND_TWIN_BASE, GUN_BASE_ONCE_FLAG, GUN_DESTROY_TIMER, HELI_COUNT,
+    HELI_MODE_COUNTER, HELI_MODE_WRAP_COUNT, HIGH_BYTE_MASK, HIGH_SCORE_HI, HIGH_SCORE_LO,
+    HIRES_ROW_HIGH_TABLE, HIRES_ROW_LOW_TABLE, INCREASE_SCORE_ENTRY, KBDSTRB_CLEAR, KBD_READ,
+    LATE_CHECK_BUTTON_AGAIN_RETURN, LATE_CHECK_BUTTON_RETURN, LATE_CHECK_SABOTAGE_RETURN,
+    LATE_DO_UPDATES_RETURN, LATE_DROP_PARA_RETURN, LATE_ENTRY, LATE_EXPLODE_GUN_RETURN,
+    LATE_MAKE_SOUNDS_RETURN, LATE_NO_KEY_HIT, LATE_READ_KEYBOARD, LATE_READ_PADDLE_RETURN,
+    LATE_SKIP_DRAW, LATE_SKIP_MOST, LATE_UPDATE_BOMBS_RETURN, LATE_UPDATE_GAME,
+    LATE_UPDATE_PARAS_RETURN, LATE_UPDATE_SHELLS_RETURN, LOW_BYTE_MASK, MAIN_LOOP_ENTRY,
+    OLD_GUN_ANGLE, PADDLE_BUTTON_READ_BASE, PADDLE_NUM, PADDLE_PREV_BASE, PADDLE_SEL_FLAG,
+    PADDLE_TIMER_READ_BASE, PARA_BASE, PARA_COLLATERAL_SCORE_RETURN, PARA_DRAW_BODY_RETURN,
+    PARA_DRAW_CHUTE_RETURN, PARA_DRAW_PASS, PARA_DROP_RAMP, PARA_DROP_THRESHOLD,
+    PARA_ERASE_BODY_RETURN, PARA_ERASE_CHUTE_RETURN, PARA_ERASE_PASS, PARA_EXPLOSION_ARM,
+    PARA_EXPLOSION_RECORD_RETURN, PARA_EXPLOSION_SCORE_RETURN, PARA_EXTRA_DROP, PARA_HORIZ_MVMT,
+    PARA_NEXT_RECORD, PARA_OLD_STATUS, PARA_OLD_Y, PARA_ROW_STORE_JOIN, PARA_ROW_TABLE,
+    PARA_SPRAY_RETURN, PARA_X, PARA_Y, PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y, PTRIG_READ,
+    RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE, SABO_ANIM_MODE, SCORE_DELTA_HI, SCORE_DELTA_LO,
+    SCORE_HI, SCORE_LO, SCORE_SHIFT_HI, SCORE_SHIFT_LO, SCORE_SIGNIFICANT, SET_TO_ONE,
+    SHELL_ACTIVE, SHELL_DX_HI, SHELL_DX_LO, SHELL_DY_HI, SHELL_DY_LO, SHELL_PRE_BYTE, SHELL_X_HI,
+    SHELL_X_LO, SHELL_Y_HI, SHELL_Y_LO, SHRAPNEL_COLOR, SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS,
+    SHRAPNEL_OLD_X_COLUMN, SHRAPNEL_OLD_X_PIXEL_X8, SHRAPNEL_OLD_Y, SHRAPNEL_SPAWN_COLOR,
+    SHRAPNEL_SPAWN_COLOR_REROLLS, SHRAPNEL_SPAWN_COLOR_SET, SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET,
+    SHRAPNEL_SPAWN_COL_HI, SHRAPNEL_SPAWN_COL_LO, SHRAPNEL_SPAWN_COUNT_TABLE,
+    SHRAPNEL_SPAWN_ENTRY_X, SHRAPNEL_SPAWN_ENTRY_Y, SHRAPNEL_SPAWN_FRAGMENTS_LEFT,
+    SHRAPNEL_SPAWN_FRAGMENT_TABLE, SHRAPNEL_SPAWN_KIND, SHRAPNEL_SPAWN_ROW,
+    SHRAPNEL_SPAWN_SCAN_CURSOR, SHRAPNEL_SPAWN_VELOCITY_MASK, SHRAPNEL_SPAWN_XPOS_HALF,
+    SHRAPNEL_SPAWN_XPOS_MASK, SHRAPNEL_SPAWN_X_VELOCITY_BIAS, SHRAPNEL_SPAWN_YPOS_HALF,
+    SHRAPNEL_SPAWN_YPOS_MASK, SHRAPNEL_SPAWN_Y_VELOCITY_BIAS, SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN,
+    SHRAPNEL_X_PIXEL_X8, SHRAPNEL_X_VELOCITY, SHRAPNEL_Y, SHRAPNEL_Y_VELOCITY,
+    SIDE_PICK_INNER_LEFT, SIDE_PICK_INNER_RIGHT, SIDE_PICK_OUTER_LEFT, SIDE_PICK_OUTER_RIGHT,
+    SIDE_PICK_WINDOW_ADDS, SOUND_EFFECT, SOUND_STEP, SPKR_TOGGLE, STACK_PAGE,
+    TEST_FLIER_SHOT_C_IDX, TEST_FLIER_SHOT_C_OFF, TEST_FLIER_SHOT_C_PIXEL, TEST_FLIER_SHOT_C_X_HI,
+    TEST_FLIER_SHOT_C_Y, TEST_FLIER_SHOT_SCORE_RETURN, TEST_FLIER_SHOT_SHRAPNEL_RETURN,
+    TRY_DROP_BOMB_ENTRY, TXTPAGE1_READ, TXTSET_READ, UPDATES_BUTTON_RETURN, UPDATES_FLIERS_RETURN,
     UPDATES_SHRAPNEL_RETURN, UPDATES_SOUND_RETURN, UPDATE_BOMBS_DRAW_RETURN, UPDATE_BOMBS_ENTRY,
     UPDATE_BOMBS_ERASE_RETURN, UPDATE_BOMBS_LOOP, UPDATE_BOMBS_NO_OVFL,
     UPDATE_BOMBS_SHRAPNEL_RETURN, WALK_IN_PROGRESS, WARM_INIT_ENTRY, WARM_TITLE_RETURN,
@@ -617,7 +617,8 @@ fn adc_abs<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
     edge(c);
 }
 
-/// Emulate the six bus cycles of a `JSR abs` whose callee is inlined below.
+/// Emulate the six bus cycles of a `JSR abs` whose callee is inlined below, ★or named
+/// through [`jsr_abs`] 【P238a】 when the crate already has a name for it.
 #[inline]
 fn jsr_push<B: Bus>(c: &mut Cpu, bus: &mut B, lo: u8, hi: u8) {
     let _ = fetch_const(c, bus, 0x20);
@@ -629,6 +630,24 @@ fn jsr_push<B: Bus>(c: &mut Cpu, bus: &mut B, lo: u8, hi: u8) {
     let shi = read_const(bus, c.pc, hi);
     c.pc = ((shi as u16) << 8) | slo as u16;
     edge(c);
+}
+
+/// ★【P238a】`JSR` into a callee the crate already **names**. The two operand bytes of the machine's
+/// `JSR $addr` are that address split little-endian, so spelling them by hand at every call site was
+/// a way of writing a 16-bit address that the four-digit ledger could not see: the same `$510E` was
+/// a name in one line (a dispatch key, a return point) and two anonymous bytes in the next.
+/// Byte-for-byte the same bus behaviour as [`jsr_push`] with the digits spelled out.
+fn jsr_abs<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u16) {
+    jsr_push(c, bus, addr as u8, (addr >> 8) as u8);
+}
+
+/// [`jsr_to`] for a named callee. ★It delegates rather than repeating the push-run-compare:
+/// that sequence is what 【P238a】's own tooth found when it tried to copy it here — a wrapper
+/// that re-implements `jsr_to` can lose the `run_to` and keep every behaviour test green, because
+/// the equivalence stream enters through the callee, not through the wrapper's tail. One line,
+/// one copy of the sequence.
+fn jsr_to_abs<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u16, ret: u16) -> bool {
+    jsr_to(c, bus, addr as u8, (addr >> 8) as u8, ret)
 }
 
 #[inline]
@@ -2034,7 +2053,7 @@ fn explode_gun<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_imm(c, bus, 0xFC);
     pha(c, bus, 0x20);
 
-    if !jsr_to(c, bus, 0x0E, 0x51, 0x6C30) {
+    if !jsr_to_abs(c, bus, ADD_SHRAPNEL_ENTRY, 0x6C30) {
         return;
     }
     do_rts(c, bus, 0x60, 0xA2);
@@ -3012,7 +3031,7 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
                         }
                         ldx_imm(c, bus, 0x00);
                         lda_imm(c, bus, 0x02);
-                        jsr_push(c, bus, 0xB8, 0x5B);
+                        jsr_abs(c, bus, INCREASE_SCORE_ENTRY);
                         run_to(c, bus, PARA_COLLATERAL_SCORE_RETURN);
                         if c.pc != PARA_COLLATERAL_SCORE_RETURN {
                             return;
@@ -3039,7 +3058,7 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     }
                     ldx_imm(c, bus, 0x00);
                     lda_imm(c, bus, 0x02);
-                    jsr_push(c, bus, 0xB8, 0x5B);
+                    jsr_abs(c, bus, INCREASE_SCORE_ENTRY);
                     run_to(c, bus, PARA_EXPLOSION_SCORE_RETURN);
                     if c.pc != PARA_EXPLOSION_SCORE_RETURN {
                         return;
@@ -3943,7 +3962,7 @@ fn draw_bomb<B: Bus>(c: &mut Cpu, bus: &mut B) {
         let zero = c.z;
         let _ = branch_rel(c, bus, 0xF0, 0x03, zero, 0x20);
         if !zero {
-            jsr_push(c, bus, 0xC9, 0x6A);
+            jsr_abs(c, bus, DRAW_BOMB_CHECK_COLL1);
             if !check_bomb_coll(c, bus, DRAW_BOMB_CHECK_COLL1) {
                 return;
             }
@@ -3960,7 +3979,7 @@ fn draw_bomb<B: Bus>(c: &mut Cpu, bus: &mut B) {
         let zero = c.z;
         let _ = branch_rel(c, bus, 0xF0, 0x03, zero, 0x20);
         if !zero {
-            jsr_push(c, bus, 0xCF, 0x6A);
+            jsr_abs(c, bus, DRAW_BOMB_CHECK_COLL2);
             if !check_bomb_coll(c, bus, DRAW_BOMB_CHECK_COLL2) {
                 return;
             }
@@ -4000,7 +4019,7 @@ fn add_bomb_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_imm(c, bus, 0x00);
     pha(c, bus, 0x48);
     pha(c, bus, 0x20);
-    jsr_push(c, bus, 0x0E, 0x51);
+    jsr_abs(c, bus, ADD_SHRAPNEL_ENTRY);
 }
 
 /// `$6AC9-$6B1C`: shell collision scan for one bomb bitmap byte. Called with a
@@ -4286,7 +4305,7 @@ fn explode_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_imm(c, bus, 0x00);
     pha(c, bus, 0x48);
     pha(c, bus, 0x20);
-    jsr_push(c, bus, 0x0E, 0x51);
+    jsr_abs(c, bus, ADD_SHRAPNEL_ENTRY);
 }
 
 /// `$510E-$526C`: allocate up to N shrapnel fragments of a type at a
@@ -5004,7 +5023,7 @@ fn test_shrp_hit_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
             // @SkipZ_551E
             lda_imm(c, bus, 0x02);
             ldx_imm(c, bus, 0x00);
-            if !jsr_to(c, bus, 0xB8, 0x5B, 0x5525) {
+            if !jsr_to_abs(c, bus, INCREASE_SCORE_ENTRY, 0x5525) {
                 return;
             }
             lda_imm(c, bus, 0x00);
@@ -5022,7 +5041,7 @@ fn test_shrp_hit_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
         pha(c, bus, 0xA9);
         lda_imm(c, bus, 0x01);
         pha(c, bus, 0x20);
-        if !jsr_to(c, bus, 0x0E, 0x51, 0x553E) {
+        if !jsr_to_abs(c, bus, ADD_SHRAPNEL_ENTRY, 0x553E) {
             return;
         }
         // $553E tail: re-arm $83/$86 and tail-call $5402.
@@ -5241,12 +5260,12 @@ fn test_shrp_hit_flier<B: Bus>(c: &mut Cpu, bus: &mut B) {
         pha(c, bus, 0xA9);
         lda_imm(c, bus, 0x00);
         pha(c, bus, 0x20);
-        if !jsr_to(c, bus, 0x0E, 0x51, 0x562B) {
+        if !jsr_to_abs(c, bus, ADD_SHRAPNEL_ENTRY, 0x562B) {
             return;
         }
         lda_imm(c, bus, 0x05);
         ldx_imm(c, bus, 0x00);
-        if !jsr_to(c, bus, 0xB8, 0x5B, 0x5632) {
+        if !jsr_to_abs(c, bus, INCREASE_SCORE_ENTRY, 0x5632) {
             return;
         }
         ldx_zp(c, bus, 0x85);
@@ -5962,7 +5981,7 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
         if !jsr_to(c, bus, 0xAC, 0x5E, LATE_UPDATE_SHELLS_RETURN) {
             return;
         }
-        if !jsr_to(c, bus, 0xD6, 0x69, LATE_UPDATE_BOMBS_RETURN) {
+        if !jsr_to_abs(c, bus, UPDATE_BOMBS_ENTRY, LATE_UPDATE_BOMBS_RETURN) {
             return;
         }
         dec_abs(c, bus, DROP_EVENT_COUNTER);
@@ -5973,7 +5992,7 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
             if !jsr_to(c, bus, 0x1C, 0x44, LATE_DROP_PARA_RETURN) {
                 return;
             }
-            if !jsr_to(c, bus, 0x28, 0x69, LATE_SKIP_MOST) {
+            if !jsr_to_abs(c, bus, TRY_DROP_BOMB_ENTRY, LATE_SKIP_MOST) {
                 return;
             }
         }
@@ -7085,7 +7104,7 @@ fn test_para_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
             pha(c, bus, 0xA9);
             lda_imm(c, bus, 0x02);
             pha(c, bus, 0x20);
-            if !jsr_to(c, bus, 0x0E, 0x51, 0x608C) {
+            if !jsr_to_abs(c, bus, ADD_SHRAPNEL_ENTRY, 0x608C) {
                 return;
             }
             ldx_zp(c, bus, 0x82);
@@ -7104,7 +7123,7 @@ fn test_para_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
             stx_zp(c, bus, 0x83);
             lda_imm(c, bus, 0x02);
             ldx_imm(c, bus, 0x00);
-            if !jsr_to(c, bus, 0xB8, 0x5B, 0x60A9) {
+            if !jsr_to_abs(c, bus, INCREASE_SCORE_ENTRY, 0x60A9) {
                 return;
             }
             ldx_zp(c, bus, 0x83);
@@ -7225,7 +7244,7 @@ fn test_flier_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
     pha(c, bus, 0xBD);
     lda_abs_x(c, bus, FLIER_Y_VELOCITY);
     pha(c, bus, 0x20);
-    if !jsr_to(c, bus, 0x0E, 0x51, TEST_FLIER_SHOT_SHRAPNEL_RETURN) {
+    if !jsr_to_abs(c, bus, ADD_SHRAPNEL_ENTRY, TEST_FLIER_SHOT_SHRAPNEL_RETURN) {
         return;
     }
     lda_imm(c, bus, 0x08);
@@ -7233,7 +7252,7 @@ fn test_flier_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_imm(c, bus, 0x05);
     ldx_imm(c, bus, 0x00);
     stx_abs(c, bus, SOUND_STEP);
-    if !jsr_to(c, bus, 0xB8, 0x5B, TEST_FLIER_SHOT_SCORE_RETURN) {
+    if !jsr_to_abs(c, bus, INCREASE_SCORE_ENTRY, TEST_FLIER_SHOT_SCORE_RETURN) {
         return;
     }
     clc(c, bus, 0x60);

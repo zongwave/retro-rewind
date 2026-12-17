@@ -430,10 +430,15 @@ fn the_family_leaves_no_bare_digits_and_uses_every_name() {
         + fused.matches("UPDATE_BOMBS_ENTRY").count()
         + fused.matches("UPDATE_BOMBS_LOOP").count()
         + fused.matches("UPDATE_BOMBS_ERASE_RETURN").count();
+    // ★【P238a】 turned two more uses of this family from operand bytes into names: the frame's
+    // `JSR $6928` and `JSR $69D6` now read `jsr_to_abs(c, bus, TRY_DROP_BOMB_ENTRY, …)` and the
+    // same for `UPDATE_BOMBS_ENTRY`. ★Nothing about the behaviour moved — the two sites were the
+    // invisible class (two hex digits each), which is exactly what the new `SPLIT_BUDGET` counts.
     assert_eq!(
-        sites, 5,
-        "four names should carry five uses (two dispatch keys, one back-edge, and one return point \
-         used by both the stop and the check) — got {sites}"
+        sites, 7,
+        "four names should carry seven uses (two dispatch keys, one back-edge, one return point \
+         used by both the stop and the check, and the 【P238a】 JSR pair into the two entry \
+         points) — got {sites}"
     );
 }
 
