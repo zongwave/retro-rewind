@@ -1395,3 +1395,43 @@ pub(crate) const EXPLODE_GUN_BASE_RETURN: u16 = 0x6C16;
 /// label; the landing byte is `60 RTS` itself — ★the routine returns **through** this return point,
 /// so a name here also says where the six pushed parameters end.
 pub(crate) const EXPLODE_GUN_SHRAPNEL_RETURN: u16 = 0x6C30;
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 【P241a】the `para` group's four callees: the paratrooper sprite routine's **two** entries, its
+// busy-wait, and its death. Three of them are the usual shape (a routine-table range row, a
+// lowercase label above the first instruction, a section header, and every ROM `JSR` repeating the
+// word). ★The fourth is a shape this registry has not carried: a **second entry into the same
+// routine**, which the listing marks only with the disassembler's synthetic `L_4BE0:` — a label
+// that says nothing but "a branch target lives here". That one is named by role, and
+// [`crate::domain_jsr_callee_naming_tests`]'s second-entry witness is what keeps the role honest.
+// ──────────────────────────────────────────────────────────────────────────────
+
+/// `$4BC3` — entry of `delay_168`: `LDX #$12` into a `DEX`/`INX`/`DEX`/`BNE` loop, the busy-wait the
+/// ROM burns between two para records. ★Labelled `delay_168:`; table row
+/// `| \`$4BC3\` | \`$4BCB\` | para | \`delay_168\` |`, section header
+/// `── $4BC3  delay_168  [para] ──`, and the ROM calls it from **2** places — `$4B94` (return
+/// [`PARA_DRAW_PASS`]) and `$4BB1` (return [`PARA_NEXT_RECORD`]), i.e. once per pass.
+pub(crate) const DELAY_168_ENTRY: u16 = 0x4BC3;
+/// `$4BCB` — the **body-only** entry of `draw_para_no_chute`: four `INX` first, then load the row/lo
+/// address pair for `X`, read the page byte, `EOR #$08`, and `JMP $4C32` into `draw_para_body`.
+/// ★Labelled `draw_para_no_chute:`; table row `| \`$4BCB\` | \`$4C32\` | para |
+/// \`draw_para_no_chute\` |`, section header `── $4BCB  draw_para_no_chute  [para] ──`, and the ROM
+/// calls it from **3** places — `$4B3D` (collateral spray, return [`PARA_SPRAY_RETURN`]), `$4B88`
+/// (erase pass, return [`PARA_ERASE_BODY_RETURN`]), `$4BA5` (draw pass, return
+/// [`PARA_DRAW_BODY_RETURN`]).
+pub(crate) const DRAW_PARA_NO_CHUTE_ENTRY: u16 = 0x4BCB;
+/// `$4BE0` — the **chute** entry, ★the second way into that same routine: it skips the four `INX`
+/// (the caller already left `X` on the chute's first row) and starts its page reads one row earlier,
+/// `EOR #$1C` where the body entry used `EOR #$08`. The listing prints only `L_4BE0:` here — a
+/// synthetic label, not a word — so this name is ours and says only which entry it is; the crate's
+/// own bracketing names agree, since the ROM's two calls into it return at [`PARA_ERASE_CHUTE_RETURN`]
+/// and [`PARA_DRAW_CHUTE_RETURN`]. ★It has **no** routine-table row of its own: the table books the
+/// whole routine as `$4BCB`–`$4C32`, so this address lives inside a row rather than starting one.
+/// The ROM calls it from **2** places — `$4B8E` and `$4BAB`, one per pass.
+pub(crate) const DRAW_PARA_CHUTE_ENTRY: u16 = 0x4BE0;
+/// `$4D36` — entry of `explode_para`: turn a hit paratrooper into shrapnel and score. ★Labelled
+/// `explode_para:`; table row `| \`$4D36\` | \`$4D4A\` | para | \`explode_para\` |`, section header
+/// `── $4D36  explode_para  [para] ──`, and the ROM calls it from **3** places — `$4B4B` (return
+/// [`PARA_EXPLOSION_ARM`]), `$4B5A` (return [`PARA_EXPLOSION_RECORD_RETURN`]), and `$4D24` inside
+/// `check_fall_hit`.
+pub(crate) const EXPLODE_PARA_ENTRY: u16 = 0x4D36;

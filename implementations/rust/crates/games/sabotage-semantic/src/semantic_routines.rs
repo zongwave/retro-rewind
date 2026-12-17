@@ -16,18 +16,19 @@ use crate::ram_map::{
     ACTIVE_BOMBER_COUNT, ACTIVE_BOMB_COUNT, ADD_SHRAPNEL_ENTRY, BOMBER_MODE, BOMB_DROP_COUNTER,
     BOMB_DX_TABLE, BOMB_DY_TABLE, BOMB_OLD_STATUS, BOMB_OLD_X_HI, BOMB_OLD_X_LO, BOMB_OLD_Y,
     BOMB_STATUS, BOMB_VELOCITY_INDEX, BOMB_X_HI, BOMB_X_LO, BOMB_Y, BUTTON_FIRE_COUNTER,
-    COLD_INIT_ENTRY, CP_CHECK_COUNTER, CURRENT_GUN_ANGLE, DELAY_COUNTER, DESIRED_GUN_ANGLE,
-    DIFFICULTY, DO_DRAW_SCORE_ENTRY, DRAW_BOMB_CHECK_COLL1, DRAW_BOMB_CHECK_COLL2,
-    DRAW_BOMB_CHECK_COMM, DRAW_GUN_BASE_ENTRY, DRAW_SCORE_TRAMPOLINE, DROP_EVENT_COUNTER,
-    EXPLODE_GUN_BASE_RETURN, EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN,
-    EXPLODE_GUN_SHRAPNEL_RETURN, FLIER_BASE, FLIER_CREATE_COUNTER, FLIER_CREATE_RAMP,
-    FLIER_CREATE_THRESHOLD, FLIER_OLD_X_COLUMN, FLIER_OLD_X_PIXEL, FLIER_OLD_Y, FLIER_ROWS_TABLE,
-    FLIER_STATUS, FLIER_X_COLUMN, FLIER_X_PIXEL, FLIER_X_VELOCITY, FLIER_Y, FLIER_Y_VELOCITY,
-    GROUND_BASE, GROUND_CENTREWARD_LEFT_BASE, GROUND_CENTREWARD_RIGHT_BASE,
-    GROUND_CENTRE_LEFT_COLUMN, GROUND_CENTRE_RIGHT_COLUMN, GROUND_CREST_BASE, GROUND_CREST_COLUMNS,
-    GROUND_INIT_LAST_COLUMN, GROUND_TWIN_BASE, GUN_BASE_ONCE_FLAG, GUN_DESTROY_TIMER, HELI_COUNT,
-    HELI_MODE_COUNTER, HELI_MODE_WRAP_COUNT, HIGH_BYTE_MASK, HIGH_SCORE_HI, HIGH_SCORE_LO,
-    HIRES_ROW_HIGH_TABLE, HIRES_ROW_LOW_TABLE, INCREASE_SCORE_ENTRY, KBDSTRB_CLEAR, KBD_READ,
+    COLD_INIT_ENTRY, CP_CHECK_COUNTER, CURRENT_GUN_ANGLE, DELAY_168_ENTRY, DELAY_COUNTER,
+    DESIRED_GUN_ANGLE, DIFFICULTY, DO_DRAW_SCORE_ENTRY, DRAW_BOMB_CHECK_COLL1,
+    DRAW_BOMB_CHECK_COLL2, DRAW_BOMB_CHECK_COMM, DRAW_GUN_BASE_ENTRY, DRAW_PARA_CHUTE_ENTRY,
+    DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE, DROP_EVENT_COUNTER, EXPLODE_GUN_BASE_RETURN,
+    EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN, EXPLODE_GUN_SHRAPNEL_RETURN, EXPLODE_PARA_ENTRY,
+    FLIER_BASE, FLIER_CREATE_COUNTER, FLIER_CREATE_RAMP, FLIER_CREATE_THRESHOLD,
+    FLIER_OLD_X_COLUMN, FLIER_OLD_X_PIXEL, FLIER_OLD_Y, FLIER_ROWS_TABLE, FLIER_STATUS,
+    FLIER_X_COLUMN, FLIER_X_PIXEL, FLIER_X_VELOCITY, FLIER_Y, FLIER_Y_VELOCITY, GROUND_BASE,
+    GROUND_CENTREWARD_LEFT_BASE, GROUND_CENTREWARD_RIGHT_BASE, GROUND_CENTRE_LEFT_COLUMN,
+    GROUND_CENTRE_RIGHT_COLUMN, GROUND_CREST_BASE, GROUND_CREST_COLUMNS, GROUND_INIT_LAST_COLUMN,
+    GROUND_TWIN_BASE, GUN_BASE_ONCE_FLAG, GUN_DESTROY_TIMER, HELI_COUNT, HELI_MODE_COUNTER,
+    HELI_MODE_WRAP_COUNT, HIGH_BYTE_MASK, HIGH_SCORE_HI, HIGH_SCORE_LO, HIRES_ROW_HIGH_TABLE,
+    HIRES_ROW_LOW_TABLE, INCREASE_SCORE_ENTRY, KBDSTRB_CLEAR, KBD_READ,
     LATE_CHECK_BUTTON_AGAIN_RETURN, LATE_CHECK_BUTTON_RETURN, LATE_CHECK_SABOTAGE_RETURN,
     LATE_DO_UPDATES_RETURN, LATE_DROP_PARA_RETURN, LATE_ENTRY, LATE_EXPLODE_GUN_RETURN,
     LATE_MAKE_SOUNDS_RETURN, LATE_NO_KEY_HIT, LATE_READ_KEYBOARD, LATE_READ_PADDLE_RETURN,
@@ -3026,7 +3027,7 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
                         sta_zp(c, bus, 0x7E);
                         ldx_abs_y(c, bus, PARA_ROW_TABLE);
                         ldy_zp(c, bus, 0x7B);
-                        jsr_push(c, bus, 0xCB, 0x4B);
+                        jsr_abs(c, bus, DRAW_PARA_NO_CHUTE_ENTRY);
                         run_to(c, bus, PARA_SPRAY_RETURN);
                         if c.pc != PARA_SPRAY_RETURN {
                             return;
@@ -3040,7 +3041,7 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
                         }
                         ldx_zp(c, bus, 0x78);
                         lda_imm(c, bus, 0x00);
-                        jsr_push(c, bus, 0x36, 0x4D);
+                        jsr_abs(c, bus, EXPLODE_PARA_ENTRY);
                         run_to(c, bus, PARA_EXPLOSION_ARM);
                         if c.pc != PARA_EXPLOSION_ARM {
                             return;
@@ -3053,7 +3054,7 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     ldx_zp(c, bus, 0x78);
                     lda_imm(c, bus, 0x00);
                     sta_abs(c, bus, SOUND_STEP);
-                    jsr_push(c, bus, 0x36, 0x4D);
+                    jsr_abs(c, bus, EXPLODE_PARA_ENTRY);
                     run_to(c, bus, PARA_EXPLOSION_RECORD_RETURN);
                     if c.pc != PARA_EXPLOSION_RECORD_RETURN {
                         return;
@@ -3084,13 +3085,13 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
             let has_chute = !c.n;
             let _ = branch_rel(c, bus, 0x10, 0x06, has_chute, 0x20);
             if has_chute {
-                jsr_push(c, bus, 0xE0, 0x4B);
+                jsr_abs(c, bus, DRAW_PARA_CHUTE_ENTRY);
                 run_to(c, bus, PARA_ERASE_CHUTE_RETURN);
                 if c.pc != PARA_ERASE_CHUTE_RETURN {
                     return;
                 }
             } else {
-                jsr_push(c, bus, 0xCB, 0x4B);
+                jsr_abs(c, bus, DRAW_PARA_NO_CHUTE_ENTRY);
                 run_to(c, bus, PARA_ERASE_BODY_RETURN);
                 if c.pc != PARA_ERASE_BODY_RETURN {
                     return;
@@ -3098,7 +3099,7 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
             }
             jmp_abs(c, bus, PARA_DRAW_PASS);
         } else {
-            jsr_push(c, bus, 0xC3, 0x4B);
+            jsr_abs(c, bus, DELAY_168_ENTRY);
             run_to(c, bus, PARA_DRAW_PASS);
             if c.pc != PARA_DRAW_PASS {
                 return;
@@ -3117,13 +3118,13 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
             let has_chute = !c.n;
             let _ = branch_rel(c, bus, 0x10, 0x06, has_chute, 0x20);
             if has_chute {
-                jsr_push(c, bus, 0xE0, 0x4B);
+                jsr_abs(c, bus, DRAW_PARA_CHUTE_ENTRY);
                 run_to(c, bus, PARA_DRAW_CHUTE_RETURN);
                 if c.pc != PARA_DRAW_CHUTE_RETURN {
                     return;
                 }
             } else {
-                jsr_push(c, bus, 0xCB, 0x4B);
+                jsr_abs(c, bus, DRAW_PARA_NO_CHUTE_ENTRY);
                 run_to(c, bus, PARA_DRAW_BODY_RETURN);
                 if c.pc != PARA_DRAW_BODY_RETURN {
                     return;
@@ -3131,7 +3132,7 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
             }
             jmp_abs(c, bus, PARA_NEXT_RECORD);
         } else {
-            jsr_push(c, bus, 0xC3, 0x4B);
+            jsr_abs(c, bus, DELAY_168_ENTRY);
             run_to(c, bus, PARA_NEXT_RECORD);
             if c.pc != PARA_NEXT_RECORD {
                 return;
@@ -4267,7 +4268,7 @@ fn check_fall_hit<B: Bus>(c: &mut Cpu, bus: &mut B) {
                                 lda_imm(c, bus, 0xFF);
                                 sta_abs_x(c, bus, PARA_BASE);
                                 lda_imm(c, bus, 0x01);
-                                jsr_push(c, bus, 0x36, 0x4D);
+                                jsr_abs(c, bus, EXPLODE_PARA_ENTRY);
                                 explode_para(c, bus);
                                 return;
                             }

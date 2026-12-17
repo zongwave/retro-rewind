@@ -811,7 +811,7 @@ const SPLIT_BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 58),
+    ("semantic_routines", 48),
 ];
 
 /// Every production file is inside its split-callee budget.

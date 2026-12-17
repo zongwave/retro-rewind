@@ -23,8 +23,8 @@
 //! Not proven here: that `jsr_abs` has the same bus behaviour as the spelled-out `jsr_push` — that
 //! is the equivalence stream (`routine_equiv`, which the wrapper was written to pass, and which
 //! stays the only witness for it); nor that a burst or a score change ever happens in a real frame
-//! (the page and kill goldens pin those); nor anything about the **63** callees still spelled as
-//! bytes, which now sit on the second ruler instead of outside every ruler.
+//! (the page and kill goldens pin those); nor anything about the callees still spelled as
+//! bytes (【P241a】 brought that count to **48**), which now sit on the second ruler instead of outside every ruler.
 
 use crate::domain_bomb_dispatch_naming_tests::{
     doc_of, fused_layer, fused_uses, listing_text, registry,
@@ -32,9 +32,11 @@ use crate::domain_bomb_dispatch_naming_tests::{
 use crate::domain_flier_shot_scratch_naming_tests::words;
 use crate::domain_state_family_naming_tests::listing;
 use crate::ram_map::{
-    ADD_SHRAPNEL_ENTRY, DO_DRAW_SCORE_ENTRY, DRAW_GUN_BASE_ENTRY, DRAW_SCORE_TRAMPOLINE,
+    ADD_SHRAPNEL_ENTRY, DELAY_168_ENTRY, DO_DRAW_SCORE_ENTRY, DRAW_GUN_BASE_ENTRY,
+    DRAW_PARA_CHUTE_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE,
     EXPLODE_GUN_BASE_RETURN, EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN,
-    EXPLODE_GUN_SHRAPNEL_RETURN, INCREASE_SCORE_ENTRY, MAKE_SOUNDS_ENTRY, REDUCE_SCORE_ENTRY,
+    EXPLODE_GUN_SHRAPNEL_RETURN, EXPLODE_PARA_ENTRY, INCREASE_SCORE_ENTRY, MAKE_SOUNDS_ENTRY,
+    REDUCE_SCORE_ENTRY,
 };
 
 /// A callee the fused layer now calls by name: our constant, the address, the routine word the
@@ -55,7 +57,7 @@ struct Callee {
     tail_note: &'static str,
 }
 
-const CALLEES: [Callee; 7] = [
+const CALLEES: [Callee; 10] = [
     Callee {
         name: "ADD_SHRAPNEL_ENTRY",
         addr: ADD_SHRAPNEL_ENTRY,
@@ -124,6 +126,37 @@ const CALLEES: [Callee; 7] = [
         table_row: "| `$6C5C` | `$6CD5` | sound | `make_sounds` |",
         rom_calls: 2,
         fused_calls: 2,
+        tail_note: "",
+    },
+    // 【P241a】the `para` group: the busy-wait, the body entry of the sprite routine, and its death.
+    Callee {
+        name: "DELAY_168_ENTRY",
+        addr: DELAY_168_ENTRY,
+        routine: "delay_168",
+        group: "para",
+        table_row: "| `$4BC3` | `$4BCB` | para | `delay_168` |",
+        rom_calls: 2,
+        fused_calls: 2,
+        tail_note: "",
+    },
+    Callee {
+        name: "DRAW_PARA_NO_CHUTE_ENTRY",
+        addr: DRAW_PARA_NO_CHUTE_ENTRY,
+        routine: "draw_para_no_chute",
+        group: "para",
+        table_row: "| `$4BCB` | `$4C32` | para | `draw_para_no_chute` |",
+        rom_calls: 3,
+        fused_calls: 3,
+        tail_note: "",
+    },
+    Callee {
+        name: "EXPLODE_PARA_ENTRY",
+        addr: EXPLODE_PARA_ENTRY,
+        routine: "explode_para",
+        group: "para",
+        table_row: "| `$4D36` | `$4D4A` | para | `explode_para` |",
+        rom_calls: 3,
+        fused_calls: 3,
         tail_note: "",
     },
 ];
@@ -752,6 +785,143 @@ fn the_fused_layer_hands_each_return_point_to_the_call_it_belongs_to() {
             doc.contains(&format!("${:04X}", point.addr)),
             "{}: the doc should print the byte itself: {doc}",
             point.name
+        );
+    }
+}
+
+/// ★**The second entry into one routine** (【P241a】). `$4BCB` and `$4BE0` are two ways into
+/// `draw_para_no_chute`: the body entry takes four `INX` first, loads the row/lo pair, and
+/// `EOR #$08`; the chute entry skips the four `INX`, loads the same table pair for the row its
+/// caller left `X` on, and `EOR #$1C`. ★The listing marks the second way with only `L_4BE0:` — the
+/// disassembler's synthetic "a branch target lives here", not a word — so the word ruler of
+/// 【P233a】 cannot run here. What runs instead is four machine facts, one of our own:
+/// 1. both entries load the **same** `hires_addr_hi` table with the same addressing, so the second
+///    one is an entry into that routine and not a neighbour;
+/// 2. the two first page-write masks differ (`#$08` vs `#$1C`) — ★the byte that says they draw
+///    different parts of the same sprite, which is the whole reason two entries exist;
+/// 3. the routine table books the routine as `$4BCB`–`$4C32`, so `$4BE0` starts **no** row of its
+///    own (naming it must not pretend it is a routine start);
+/// 4. the ROM's `JSR`s into it are exactly the two pass sites the table's own range covers;
+/// 5. ★our layer already names both of its return points `…_CHUTE_RETURN`, so the role word in our
+///    constant is corroborated by this crate's own oldest evidence about these two calls.
+#[test]
+fn the_para_sprite_routines_second_entry_is_named_by_role() {
+    let l = listing();
+    let text = listing_text();
+    let body_entry = 0x4BCBu16;
+    assert_eq!(
+        DRAW_PARA_CHUTE_ENTRY, 0x4BE0,
+        "every address below is written out by hand, so the constant this witness is about has to \
+         be the address they were read against"
+    );
+
+    // 1. same table, same addressing: the body entry loads it right after its four INX, the
+    //    chute entry loads it as the first thing it does.
+    for (addr, asked) in [
+        (body_entry + 4, "the body entry's row load"),
+        (0x4BE0, "the chute entry"),
+    ] {
+        let line = l.at(addr, "DRAW_PARA_CHUTE_ENTRY");
+        assert!(
+            line.mnemonic == "LDA"
+                && line.operand.contains("$4D5E")
+                && line.operand.ends_with(",X"),
+            "{asked}: expected the `hires_addr_hi` table load `LDA $4D5E,X` at ${addr:04X}, got \
+             `{} {}`",
+            line.mnemonic,
+            line.operand
+        );
+    }
+
+    // 2. the masks differ, and they are the first thing each entry writes back.
+    //    $4BDB is the body entry's first page write-back, $4BEC the chute entry's.
+    for (addr, mask) in [(0x4BDB, "#$08"), (0x4BEC, "#$1C")] {
+        let line = l.at(addr, "DRAW_PARA_CHUTE_ENTRY");
+        assert!(
+            line.is("EOR", mask),
+            "the entry's first page mask at ${addr:04X} should be `EOR {mask}` — that byte is what \
+             distinguishes the two entries, got `{} {}`",
+            line.mnemonic,
+            line.operand
+        );
+    }
+
+    // 3. no table row starts here; the routine is booked from $4BCB.
+    assert!(
+        !text.contains("| `$4BE0` |"),
+        "the routine table now books a row starting at `$4BE0` — if the listing has come to call \
+         this a routine of its own, this constant should carry its word instead of a role"
+    );
+    assert!(
+        text.contains("| `$4BCB` | `$4C32` | para | `draw_para_no_chute` |"),
+        "the row that owns `$4BE0` (the `$4BCB`–`$4C32` range) should still be printed"
+    );
+
+    // 4. the listing's only label here is synthetic, and the ROM calls in exactly twice.
+    let labels = l.labels.get(&0x4BE0).cloned().unwrap_or_default();
+    assert_eq!(
+        labels,
+        vec![format!("L_{:04X}", 0x4BE0u16)],
+        "★the only label the listing prints at `$4BE0` should be its synthetic `L_4BE0:` — this \
+         name is a role, and it stops being one the moment the listing has a word of its own here"
+    );
+    let mut calls: Vec<u16> = l
+        .mentions
+        .get(&0x4BE0)
+        .map(|rows| {
+            rows.iter()
+                .filter(|(_, line)| line.mnemonic == "JSR")
+                .map(|(from, _)| *from)
+                .collect()
+        })
+        .unwrap_or_default();
+    calls.sort_unstable();
+    assert_eq!(
+        calls,
+        vec![0x4B8E, 0x4BAB],
+        "the ROM should call `$4BE0` from the two pass sites only (one in the erase pass, one in \
+         the draw pass); it prints {calls:?}"
+    );
+
+    // 5. our layer: two named calls, both returning at a name that already says CHUTE, and no
+    // byte pair left behind.
+    let fused = fused_layer();
+    let uses = fused_uses();
+    assert_eq!(
+        uses.matches("DRAW_PARA_CHUTE_ENTRY").count(),
+        2,
+        "the fused layer should call this entry exactly as often as the ROM does"
+    );
+    assert!(
+        !fused.contains("0xE0, 0x4B") && !fused.contains("0xe0, 0x4b"),
+        "`$4BE0` should now travel as DRAW_PARA_CHUTE_ENTRY, still spelled as operand bytes above"
+    );
+    let lines: Vec<&str> = fused.lines().collect();
+    let paired: Vec<usize> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| line.trim() == "jsr_abs(c, bus, DRAW_PARA_CHUTE_ENTRY);")
+        .filter(|(i, _)| {
+            lines[(*i + 1)..]
+                .iter()
+                .take(2)
+                .any(|next| next.contains("CHUTE"))
+        })
+        .map(|(i, _)| i)
+        .collect();
+    assert_eq!(
+        paired.len(),
+        2,
+        "each named call should be followed by a `run_to` whose return point already carries the \
+         word `CHUTE` — that is this crate's own older evidence for which entry these two calls are"
+    );
+
+    let doc = doc_of(&registry(), "DRAW_PARA_CHUTE_ENTRY");
+    for cite in ["**2** place", "$4BE0", "L_4BE0", "$4BCB"] {
+        assert!(
+            doc.contains(cite),
+            "the registry doc should cite {cite} — the synthetic label and the routine the entry \
+             belongs to are the only way a later reader can re-find this: {doc}"
         );
     }
 }
