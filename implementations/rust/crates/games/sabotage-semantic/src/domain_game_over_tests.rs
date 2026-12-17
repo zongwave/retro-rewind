@@ -34,7 +34,8 @@ use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, 
 use crate::domain_title_screen_tests::displayed_of;
 use crate::{SemanticMachine, KEYLOOP, MAIN, WARM_INIT};
 use sabotage_domain::{
-    Bcd16, Game, LateEntryInput, Printout, RestartInput, RestartOutcome, Screen, TextPage,
+    promote_high_score, Bcd16, DomainSnapshot, Game, LateEntryInput, Printout, RestartInput,
+    RestartOutcome, Screen, TextPage,
 };
 
 const SCORE_LO: u16 = 0x42eb;
@@ -440,4 +441,157 @@ fn a_rebooted_ride_prints_its_own_score_and_carries_both_pages_into_the_second_l
         second_life_writes > 0,
         "the second life painted nothing, so the page checks proved nothing"
     );
+}
+
+/// 【P269a】★【P268a】那枚修法的**正面证人**：死亡边界那一版页**从状态里预测得出来**。
+///
+/// 【P268a】修完之后这一枚只在「边界帧 `diff_fields` 没报它」里被**间接**覆盖过；本条把它
+/// 单独钉住，四件事每一件都是**机器读数**，不是 listing 静态推理，也不是域的自言自语：
+///
+/// * ① 一条命挂着 `9999` 的活分数跑满一整条命，机器页读数**逐帧**仍是开机那一版
+///   `(0000, 1234)` ⇒ 【P267b】那条「命内不重印」从静态复核升格成逐帧机器读数；
+/// * ② 边界帧机器页读数换成一对**两半都换人**的：`9999 > 1234` ⇒ `$4020-$4029` 的择优
+///   真动笔（本条把「择优那一笔真的动了 `high`」单独 `assert_ne!` 出来，否则 ② 的 high
+///   那一半是空转）；
+/// * ③ 域侧这一枚由它**自己的**死亡路径给出，且等于一条**不看页**的预测
+///   `Printout { score, high_score: promote_high_score(score, high) }`——取自**边界帧之前**
+///   的快照 ⇒ 看不见那 960 格的调用者也预测得出这一页写着什么；
+/// * ④ 这一对交回领域自己的 `print_title` 重铺出的 960 格 == 机器页**逐字节**。
+///
+/// ★三枚牙的落点（读数记在台账 P269a 块里）：抹掉死亡分支的重印声明 ⇒ 咬 ③；把声明挪到
+/// 择优**之前** ⇒ 咬 ③ 的 `high_score` 那一半；把声明搬到**每一帧** ⇒ 咬 ①（命内那两条
+/// 逐帧读数当场有一条不成立）。
+#[test]
+fn p269a_the_death_boundary_prints_the_pair_the_state_predicts() {
+    let score = Bcd16::new(0x99, 0x99); // 9999 > 1234: the copy MUST fire
+    let mut m = boot_quiet_game(1_234);
+    seed_bomber_wave(&mut m);
+    m.poke(SCORE_LO, score.lo);
+    m.poke(SCORE_HI, score.hi);
+    let mut game = Game::new(
+        m.domain_snapshot(),
+        Screen::from_page(&page_of(&m)).expect("a page-sized buffer"),
+    );
+    // 开机那一版：★这一对是**读出来**的（口径 A），不是谁声明的——同一份导出的 `score`
+    // 此刻已经是 9999，页上却还写着 0000，两条读数同帧并存。
+    let boot_pair = Printout {
+        score: Bcd16::ZERO,
+        high_score: HIGH_1234,
+    };
+    assert_eq!(
+        m.domain_snapshot().printout,
+        Some(boot_pair),
+        "开机第一帧的读数就不是 boot 那一版：口径 A 找错页了"
+    );
+
+    let mut frames = 0u32;
+    loop {
+        frames += 1;
+        // 预测的输入是**这一帧之前**的快照，所以断言就在停下那一帧的现场做，
+        // 不把「边界之前」倒回去重造（那需要一个永远读不到的初值）。
+        let before = game.snapshot().clone();
+        game.tick(0, [false, false]);
+        let pc = m.run_frame(400_000);
+        if pc != MAIN {
+            assert_eq!(pc, KEYLOOP, "left the main loop at {pc:#06x}");
+            assert_death_boundary_prints_the_predicted_pair(
+                &m, &game, &before, boot_pair, score, frames,
+            );
+            break;
+        }
+        // ★命内的每一帧：机器页读数与域自己的声明都还钉在开机那一版，而活分数早已挂着
+        //   9999——这一对**同时**成立才叫「命内不重印」，只钉页会漏掉「分数其实在动」。
+        assert_eq!(
+            m.domain_snapshot().printout,
+            Some(boot_pair),
+            "life-one frame {frames}: 机器页在读数里换人了——一条还在打的命不该重印"
+        );
+        assert_eq!(
+            game.snapshot().printout,
+            Some(boot_pair),
+            "life-one frame {frames}: 域自己声明的也不是开机那一版"
+        );
+        assert_eq!(
+            m.domain_snapshot().score,
+            score,
+            "life-one frame {frames}: 活分数没挂着 9999，① 就成了空转"
+        );
+        assert!(frames < 600, "the bomber wave never ended the life");
+    }
+}
+
+/// 【P269a】死亡边界那一帧的现场断言（②③④）；① 在骑乘循环里逐帧做。
+fn assert_death_boundary_prints_the_predicted_pair(
+    m: &SemanticMachine,
+    game: &Game,
+    before: &DomainSnapshot,
+    boot_pair: Printout,
+    planted: Bcd16,
+    frames: u32,
+) {
+    let machine = m.domain_snapshot();
+    // ② 页换了人，且印的是**活分数**与**择优后的** high
+    let printed = machine
+        .printout
+        .expect("★边界帧机器页读不出来：$402C 那一版没在 RAM 里？");
+    assert_eq!(
+        printed.score, machine.score,
+        "death frame {frames}: 页上印的不是这一局的活分数（页与 `$42EB/$42EC` 分家了）"
+    );
+    assert_eq!(
+        printed.high_score, machine.high_score,
+        "death frame {frames}: 页上的 high 不是 RAM 里那个**择优之后**的 high"
+    );
+    assert_eq!(
+        machine.score, planted,
+        "death frame {frames}: 这一局死时的活分数不是 9999，本条的激励塌了"
+    );
+    assert_ne!(
+        printed, boot_pair,
+        "death frame {frames}: 边界帧的页与开机那一版**一模一样**⇒ ②③④ 全程空转"
+    );
+    assert_ne!(
+        before.high_score, machine.high_score,
+        "death frame {frames}: ★9999 > 1234 而 `high` 一动不动：择优那一笔没动笔 \
+         ⇒ ② 的 high 那一半是空转"
+    );
+
+    // ③ 域侧不需要看见页：死亡路径给出的这一枚 == 一条从**边界帧之前**快照算出的预测
+    let predicted = Printout {
+        score: before.score,
+        high_score: promote_high_score(before.score, before.high_score),
+    };
+    assert_eq!(
+        game.snapshot().printout,
+        Some(predicted),
+        "death frame {frames}: ★域的死亡路径没给出这条预测（【P268a】修法的正面断言）\
+         ：{:?} vs {predicted:?}",
+        game.snapshot().printout
+    );
+    assert_eq!(
+        game.snapshot().printout,
+        machine.printout,
+        "death frame {frames}: 域声明的这一对与机器页现读的那一对不相同"
+    );
+
+    // ④ 这一对**只**决定那一页：交回 `print_title` 重铺，960 格逐字节 == 机器页
+    let mut expected = TextPage::new();
+    expected.print_title(predicted.score, predicted.high_score);
+    assert_eq!(
+        game.text(),
+        Some(&expected),
+        "death frame {frames}: 预测出来的那一对重铺不出域自己挂着的那一页"
+    );
+    assert_eq!(
+        game.text().expect("page").displayed().to_vec(),
+        displayed_of(m).to_vec(),
+        "death frame {frames}: ★边界帧的 960 格与机器页不再逐字节相同"
+    );
+    // 顺带：这一枚之外，边界帧没有多开任何一处发散（【P268a】之前它就是唯一的那一处）
+    assert_eq!(
+        diff_fields(game.snapshot(), &machine),
+        Vec::<String>::new(),
+        "death frame {frames}: 除了这一枚还开出了别的发散"
+    );
+    println!("P269a death boundary f{frames}: boot pair {boot_pair:?} -> printed {printed:?}");
 }
