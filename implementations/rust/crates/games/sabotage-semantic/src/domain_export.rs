@@ -271,10 +271,10 @@ pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
     DomainSnapshot {
         score: Bcd16::new(ram[CUR_SCORE], ram[CUR_SCORE + 1]),
         high_score: Bcd16::new(ram[HIGH_SCORE], ram[HIGH_SCORE + 1]),
-        // ★【P214a】No RAM byte feeds this one: [`crate::machine_restart_pending`]
+        // ★【P214a】No RAM byte feeds this one: [`crate::machine_awaits_key`]
         // reads it off the program counter, and `SemanticMachine::domain_snapshot`
         // fills it in. Left false here because this export deliberately sees RAM only.
-        restart_pending: false,
+        awaits_key: false,
         // 【P90a】so is the printout claim: this export reads RAM only, and the
         // 40-column page is not RAM state this contract maps. A claim is a
         // rider's knowledge (boot pair / death pair), never an export's guess.

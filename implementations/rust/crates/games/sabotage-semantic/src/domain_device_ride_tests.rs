@@ -218,7 +218,7 @@ fn a_device_driven_ride_holds_the_page_to_the_end_of_the_life() {
             } else {
                 // 【P88a 勘正】This is no longer a lag. Since P86a `Game::tick` runs
                 // the warm-init boundary itself on the rising edge of
-                // `restart_pending`, i.e. **inside** the frame whose gun-timer `DEC`
+                // `awaits_key`, i.e. **inside** the frame whose gun-timer `DEC`
                 // reaches zero — which is where the machine is too: it leaves `MAIN`
                 // for `$400E` and parks in the key loop. So the only field that can
                 // differ at this boundary is the flag the domain has already raised

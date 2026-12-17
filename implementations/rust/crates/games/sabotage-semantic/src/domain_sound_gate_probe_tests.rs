@@ -2480,8 +2480,8 @@ fn a_parked_phase_lets_the_game_open_both_gates_itself() {
             parked_peaks.0.max(p.active_bomber_count),
             parked_peaks.1.max(p.active_bomb_count),
         );
-        if p.restart_pending {
-            death = Some((frame, c.restart_pending));
+        if p.awaits_key {
+            death = Some((frame, c.awaits_key));
             break;
         }
     }
@@ -3007,11 +3007,8 @@ fn a_parked_budget_lets_the_game_clear_its_own_wave() {
     let mut ticks = 0u32;
     let mut deaths = (false, false);
     for frame in 0..400u32 {
-        if parked.snapshot().restart_pending || control.snapshot().restart_pending {
-            deaths = (
-                parked.snapshot().restart_pending,
-                control.snapshot().restart_pending,
-            );
+        if parked.snapshot().awaits_key || control.snapshot().awaits_key {
+            deaths = (parked.snapshot().awaits_key, control.snapshot().awaits_key);
             break;
         }
         let at_zero = parked.snapshot().difficulty == 0;
@@ -3447,7 +3444,7 @@ fn the_difficulty_ceiling_holds_while_the_reset_keeps_running() {
         let mut ticks = 0u32;
         for tick in 1..=LADDER_MODEL_TICKS {
             assert!(
-                !game.snapshot().restart_pending,
+                !game.snapshot().awaits_key,
                 "seed {seed:#06x}: the ceiling world killed the player at tick {tick}, so the \
                  window below is not the one that was measured"
             );

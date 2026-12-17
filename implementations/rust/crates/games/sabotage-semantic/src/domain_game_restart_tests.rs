@@ -1287,7 +1287,7 @@ fn a_restart_needs_no_cpu_registers() {
     // died on frame 【RELEASE_WINDOW_TICKS】 — the same world, reached here twice.
     let mut ticks = 0u32;
     while ticks < DEATH_TICK_CAP {
-        if derived.snapshot().restart_pending {
+        if derived.snapshot().awaits_key {
             break;
         }
         derived.park_bomber_phase(1);
@@ -1297,7 +1297,7 @@ fn a_restart_needs_no_cpu_registers() {
         ticks += 1;
     }
     assert!(
-        derived.snapshot().restart_pending,
+        derived.snapshot().awaits_key,
         "no death inside {DEATH_TICK_CAP} machine-free ticks — the ride changed shape, so the \
          restart below is not the one this witness was written against"
     );
@@ -1308,7 +1308,7 @@ fn a_restart_needs_no_cpu_registers() {
          describe a different world"
     );
     assert!(
-        handed.snapshot().restart_pending,
+        handed.snapshot().awaits_key,
         "the two machine-free sessions diverged before either died"
     );
 
@@ -1406,7 +1406,7 @@ fn a_restart_needs_no_cpu_registers() {
     );
     let mut frames = 0u32;
     while frames < POST_RESTART_QUIET_FRAMES {
-        if derived.snapshot().restart_pending || handed.snapshot().restart_pending {
+        if derived.snapshot().awaits_key || handed.snapshot().awaits_key {
             break;
         }
         derived.tick(0, [false, false]);

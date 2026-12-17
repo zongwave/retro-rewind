@@ -214,7 +214,7 @@ impl Game {
         // the domain's agree on the boot boundary instead of needing an exemption.
         let snapshot = DomainSnapshot {
             high_score,
-            restart_pending: true,
+            awaits_key: true,
             printout: Some(Printout {
                 score: Bcd16::ZERO,
                 high_score,
@@ -258,7 +258,7 @@ impl Game {
     }
 
     /// The machine's **warm-init boundary** (`$400E`): everything it does
-    /// between the frame that raises [`DomainSnapshot::restart_pending`] and
+    /// between the frame that raises [`DomainSnapshot::awaits_key`] and
     /// the key loop at `$4044`.
     ///
     /// The disassembly is short enough to quote as the contract. `$400E-$4029`
@@ -480,7 +480,7 @@ impl Game {
     /// reprinted. A [`Game`] that stopped at the frame body would be a frame
     /// behind the board, and every caller would have to know to close the gap.
     /// The trigger is the **rising edge** of
-    /// [`DomainSnapshot::restart_pending`], so one death means exactly one
+    /// [`DomainSnapshot::awaits_key`], so one death means exactly one
     /// reprint: the key loop that follows prints nothing (P82a — `$6D8C` has one
     /// caller and it is not in a frame), and a second life's death prints again
     /// from its own score.
@@ -491,10 +491,10 @@ impl Game {
     /// `debug_assert` says so instead of drawing a frame the board never drew.
     fn tick_on(&mut self, input: GunInput) {
         debug_assert!(
-            !self.snapshot.restart_pending,
+            !self.snapshot.awaits_key,
             "the key loop has no frame body: answer a parked session with Game::restart_frame"
         );
-        let was_pending = self.snapshot.restart_pending;
+        let was_awaiting = self.snapshot.awaits_key;
         // 【P193a】close-then-anchor: one net window per frame, opened before the
         // body runs and left open for the reader (see [`Screen::close_net_window`]).
         self.page.close_net_window();
@@ -511,7 +511,7 @@ impl Game {
         // never has a strobe here to clear (its latch was never armed), which is
         // what keeps this a no-op for every ride whose hand has not pressed.
         self.keyboard.clear_strobe();
-        if !was_pending && self.snapshot.restart_pending {
+        if !was_awaiting && self.snapshot.awaits_key {
             self.warm_init();
         }
     }
@@ -1189,7 +1189,7 @@ mod warm_init_tests {
         let snapshot = DomainSnapshot {
             score: Bcd16::new(0x00, 0x05),
             high_score: Bcd16::new(0x34, 0x12),
-            restart_pending: true,
+            awaits_key: true,
             ..DomainSnapshot::default()
         };
         let mut game = Game::new(snapshot, Screen::default());
@@ -1208,7 +1208,7 @@ mod warm_init_tests {
             "0500 loses to 1234"
         );
         assert!(
-            game.snapshot().restart_pending,
+            game.snapshot().awaits_key,
             "the key loop still wants a steer key; only the restart clears the flag"
         );
         assert_eq!(
@@ -1248,7 +1248,7 @@ mod warm_init_tests {
         let snapshot = DomainSnapshot {
             score: Bcd16::new(0x12, 0x34),
             high_score: Bcd16::new(0x34, 0x12),
-            restart_pending: true,
+            awaits_key: true,
             printout: Some(Printout {
                 score: claimed,
                 high_score: Bcd16::new(0x34, 0x12),
@@ -1314,7 +1314,7 @@ mod tick_warm_init_tests {
         assert!(game.text().is_none(), "a live session has no printout");
         game.tick(0, [false, false]);
         assert!(
-            game.snapshot().restart_pending,
+            game.snapshot().awaits_key,
             "this setup was supposed to end the life"
         );
         let mut expected = TextPage::new();
@@ -1335,7 +1335,7 @@ mod tick_warm_init_tests {
         let mut game = Game::new(snapshot, Screen::default());
         game.tick(0, [false, false]);
         assert!(
-            !game.snapshot().restart_pending,
+            !game.snapshot().awaits_key,
             "this setup was supposed to keep the life"
         );
         assert!(
@@ -1345,7 +1345,7 @@ mod tick_warm_init_tests {
     }
 
     /// The reprint is **edge-triggered**, not a one-shot latch: `init_game`
-    /// clears `restart_pending` with everything else it clears, so the next
+    /// clears `awaits_key` with everything else it clears, so the next
     /// life's death prints again — from its own score, after its own copy.
     #[test]
     fn a_second_death_prints_again_from_the_new_live_score() {
@@ -1369,7 +1369,7 @@ mod tick_warm_init_tests {
             ),
             RestartOutcome::Restarted
         );
-        assert!(!game.snapshot().restart_pending, "init_game owns the latch");
+        assert!(!game.snapshot().awaits_key, "init_game owns the latch");
         assert_eq!(
             game.text(),
             Some(&after_the_first_death),

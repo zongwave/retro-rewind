@@ -444,7 +444,7 @@ pub const KEY_CODE_BITS: u8 = 0x7f;
 /// the program's own RAM holds at a boundary and is compared field for field
 /// against the machine; the latch lives in the bus, outside the 48 KiB, and the
 /// frame that dies proves the difference (the code is still `$20` at `KEYLOOP`
-/// while `restart_pending` is raised in the snapshot and cleared in the latch).
+/// while `awaits_key` is raised in the snapshot and cleared in the latch).
 /// It lives on [`crate::Game`] instead, which is where a session's non-RAM state
 /// belongs — and that placement is the whole of what P175a buys: until now only an
 /// emulator's bus could say which frame the hand pressed on.

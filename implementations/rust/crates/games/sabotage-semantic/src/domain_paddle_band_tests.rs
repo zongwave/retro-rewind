@@ -409,7 +409,7 @@
 //!   `paddle_sel_flag` stays 0 and the gun stays where the restart put it. `RestartInput` +
 //!   `GunInput` is the same seam as the opening, on a non-parked ride.
 //! * **`restart_after_death` needed no rule change**: 734 boundaries, `diff_fields` empty on
-//!   all of them and the death frame carries only the standing `restart_pending` difference.
+//!   all of them and the death frame carries only the standing `awaits_key` difference.
 //!
 //! ## 【P183a】every door in this file is a hand's door: no `RestartInput`, no byte-shaped tick
 //!
@@ -5984,7 +5984,7 @@ fn p154_probe_shoot_the_bombs() {
 ///
 /// The [`Ride`] harness contract is unchanged and applies to every boundary of this ride too:
 /// [`diff_fields`] empty and the whole 8,192-byte page byte-identical to the board, with the
-/// standing `restart_pending` difference alone on the death frame.
+/// standing `awaits_key` difference alone on the death frame.
 #[test]
 fn a_second_power_on_word_moves_the_dice_not_the_wave_clock() {
     /// The word this ride parks: 【P94b】's per-frame step used as the power-on value, so the
@@ -8088,7 +8088,7 @@ fn domain_ride_with_policy_seeded(rng_seed: u16, aim: AimLaw, trigger: TriggerLa
         }
         asked = asking;
         out.max_score = out.max_score.max(game.snapshot().score.value());
-        if game.snapshot().restart_pending {
+        if game.snapshot().awaits_key {
             out.death_frame = frame;
             break;
         }
@@ -9553,7 +9553,7 @@ impl P169FrameVerdict {
 /// The sampled frames are the **only** thing done differently: the frames in between ride exactly
 /// as the boundary witnesses ride them, and every boundary keeps its `diff_fields` assert plus
 /// its whole-page byte assert. The death frame is **not** traced — the ride stops there and the
-/// domain never ticks it (that frame's diff is legitimately non-empty: `restart_pending`), so the
+/// domain never ticks it (that frame's diff is legitimately non-empty: `awaits_key`), so the
 /// sweep covers frames below the death frame only.
 /// `and ($76),Y` at the shell probe's gate — the instruction whose answer the domain's
 /// [`sabotage_domain::Screen::shell_probe_pixel`] reproduces, and therefore the moment
@@ -10217,7 +10217,7 @@ fn p169_probe_sampled_sweep_of_one_life() {
 /// 代价：整条骑行一次跑完，只对抽中的帧解除融合层逐条追踪 —— 6.5 s，比【P168a】那两条逐帧证人
 /// （各约 10 s，每次都要重新骑到那一帧）更便宜却覆盖十倍。
 ///
-/// 没证什么：**死亡帧本身不追**（那一帧域的 diff 合法非空 —— `restart_pending`，骑行与【P147a】
+/// 没证什么：**死亡帧本身不追**（那一帧域的 diff 合法非空 —— `awaits_key`，骑行与【P147a】
 /// 起的所有骑行一样停在那里）；未抽中的那 5,260 帧的帧内顺序没有证人（全量逐帧扫的量具已备好，
 /// 见 [`p169_probe_every_frame_sweep_of_one_life`] 的代价）；其他种子、难度 1、开局之外的关卡
 /// 阶段都未测。`total >= 2_000` 是**防空转下限**而不是钉桩：它只保证这一批真的对过两千笔页面

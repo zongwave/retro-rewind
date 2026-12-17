@@ -14,7 +14,7 @@
 //!    at frame 120, and the eight parked key-loop frames stay byte-exact too. Over
 //!    138-214 frames x 8 seeds the page drifts **zero bytes**. The state family
 //!    closes too, with one exception that is not a page question: on the boundary
-//!    frame the domain has already latched `restart_pending` and the machine
+//!    frame the domain has already latched `awaits_key` and the machine
 //!    latches it one step later.
 //! 2. **the para family is closed, not merely narrowed.** Before P77l the quiet
 //!    sweep (no seeded bomb wave) broke between frame 50 and 197 on six bytes of
@@ -906,7 +906,7 @@ fn observe_same_frame_overrule() {
 /// The state ledger closes with the page, on one documented exception: the game-over
 /// boundary frame is the only frame where [`diff_fields`] says anything, and it says the
 /// one thing every other ride in this crate says there — the domain has already latched
-/// `restart_pending` and the machine latches it one step later. That is a one-machine-step
+/// `awaits_key` and the machine latches it one step later. That is a one-machine-step
 /// wide reading of the same frame, not a model gap, so this test allows it **on that one
 /// frame and nowhere else**.
 #[test]

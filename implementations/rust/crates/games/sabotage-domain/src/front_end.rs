@@ -62,7 +62,7 @@ pub enum Boundary {
 ///   RNG word's own walk, the high score, the sound latch) survives here only
 ///   because there is one session rather than a replacement;
 /// * `playing` — frame bodies run on ticks only between an opening and a death. The
-///   death is reported by [`crate::DomainSnapshot::restart_pending`] on the boundary
+///   death is reported by [`crate::DomainSnapshot::awaits_key`] on the boundary
 ///   the machine's `$41E8` countdown reaches zero, and after that the session parks
 ///   (【P175a】: the key that killed you has already spent its strobe, so a host must
 ///   press **again** to leave the loop);
@@ -157,7 +157,7 @@ impl Session {
         }
         self.game.tick_positions(self.positions, self.fire);
         self.frames += 1;
-        if self.game.snapshot().restart_pending {
+        if self.game.snapshot().awaits_key {
             self.playing = false;
             return Boundary::Parked;
         }

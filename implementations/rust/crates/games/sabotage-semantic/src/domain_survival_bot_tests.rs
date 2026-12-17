@@ -392,7 +392,7 @@ fn bot_ride(frames: u32, cap_alive: u32) -> BotRide {
             // paras to the shot only in that case
             paras_vanished += u32::try_from(vanished).unwrap_or(u32::MAX);
         }
-        if game.snapshot().restart_pending {
+        if game.snapshot().awaits_key {
             let end = game.snapshot();
             eprintln!(
                 "death@{frame} score={} side={} walk_x={} ground15/16/21/22={:?} is_steerable={} shots_live={} paras={:?}",
@@ -700,7 +700,7 @@ fn bot_ride_variant(frames: u32, variant: u8) -> u32 {
         // ★【P182a】the script presses; the session answers for itself.
         latch.advance();
         game.tick(0, [false, false]);
-        if game.snapshot().restart_pending {
+        if game.snapshot().awaits_key {
             return frame;
         }
     }
@@ -1678,7 +1678,7 @@ fn cross_a_restart(seed: u16, min_death: u32) -> (u32, usize) {
     // The snapshot of a restarted session is the fresh one, not the death state:
     // the score rode back to zero and the world opened again.
     let fresh = game.snapshot();
-    assert!(!fresh.restart_pending, "a restarted session still waits");
+    assert!(!fresh.awaits_key, "a restarted session still waits");
     assert!(
         state.touched > 50_000,
         "seed {seed:#06x}: the ride touched only {} page bytes across the boundary",
@@ -2190,7 +2190,7 @@ fn the_survival_bot_rides_three_lives() {
         frame - death2 - 3
     );
     assert!(
-        !game.snapshot().restart_pending,
+        !game.snapshot().awaits_key,
         "the thrice-opened session still waits"
     );
     assert!(
@@ -2306,7 +2306,7 @@ fn the_firing_bot_rides_the_second_game_to_its_own_game_over() {
         frame - exit_two - 3,
     );
     assert!(
-        !game.snapshot().restart_pending,
+        !game.snapshot().awaits_key,
         "the twice-restarted session still waits"
     );
     assert!(

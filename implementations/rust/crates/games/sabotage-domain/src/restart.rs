@@ -1,7 +1,7 @@
 //! The restart transition: the warm-init key loop, the `init_game` board
 //! reset and the reload tail that follows it.
 //!
-//! The gun-timer tail (`$41E8`) raises the sticky `restart_pending` flag
+//! The gun-timer tail (`$41E8`) raises the sticky `awaits_key` flag
 //! when its DEC hits zero — the machine leaves the frame for `warm_init`
 //! (`$400E`), whose prologue copies the score into the high score (the tick
 //! mirrors that copy) and then parks in the key loop (`$4044`). The tick
@@ -99,7 +99,7 @@ pub enum RestartOutcome {
 
 /// `$4044-$40B1`: one key-loop pass, then — on `$CE`/`$D9` — the
 /// `init_game` board reset and the reload tail. Consumes the sticky
-/// `restart_pending` flag the tick raises on the gun timer's restart.
+/// `awaits_key` flag the tick raises on the gun timer's restart.
 /// `$4044-$40B1` with the page in hand: the same transition, and the page
 /// writes that belong to it (`$5D8B-$5DE6`).
 ///
@@ -242,7 +242,7 @@ fn restart_inner(
     // The machine tails into late_entry (`$40DD`) with X=`$FF` and the last
     // paddle reading in A; the first-frame entry (the difficulty restack and
     // the `$42DB` ← A store) belongs to the next frame — pending slice.
-    snapshot.restart_pending = false;
+    snapshot.awaits_key = false;
     RestartOutcome::Restarted
 }
 
@@ -457,7 +457,7 @@ mod restart_tests {
         DomainSnapshot {
             score: Bcd16::new(0x34, 0x12),
             high_score: Bcd16::new(0x56, 0x78),
-            restart_pending: true,
+            awaits_key: true,
             printout: None, // the restart path authors no printout
             // Set on purpose: `$5D5A` clears this byte on the restart path, so
             // a seeded snapshot has to start lit for the clear to be a claim
@@ -544,7 +544,7 @@ mod restart_tests {
         let before = snapshot.clone();
         let outcome = restart_step(&mut snapshot, input(0xce));
         assert_eq!(outcome, RestartOutcome::Restarted);
-        assert!(!snapshot.restart_pending);
+        assert!(!snapshot.awaits_key);
         assert_eq!(snapshot.is_steerable, 0);
         // Entities: shells and fliers clear; the bombs lose their eight
         // fields but keep the velocity indexes; the paras survive whole.
@@ -652,7 +652,7 @@ mod restart_tests {
         let outcome = restart_step(&mut snapshot, input(0xd9));
         assert_eq!(outcome, RestartOutcome::Restarted);
         assert_eq!(snapshot.is_steerable, 1);
-        assert!(!snapshot.restart_pending);
+        assert!(!snapshot.awaits_key);
         assert_eq!(snapshot.shells, [Shell::default(); SHELL_SLOTS]);
         assert_eq!(snapshot.score, Bcd16::ZERO);
         assert_eq!(snapshot.current_gun_angle, 4);
@@ -742,7 +742,7 @@ mod restart_tests {
     #[test]
     fn a_stray_key_leaves_the_page_exactly_as_it_found_it() {
         let mut snapshot = seeded();
-        snapshot.restart_pending = true;
+        snapshot.awaits_key = true;
         let mut page = Screen::from_page(&[0xa5; HIRES_PAGE_SIZE]).expect("a full page");
         let before = *page.page();
         for key in [0x00u8, 0x41, 0xc1] {
@@ -760,7 +760,7 @@ mod restart_tests {
     #[test]
     fn a_restart_paints_the_pedestal_while_the_once_flag_is_still_zero() {
         let mut snapshot = seeded();
-        snapshot.restart_pending = true;
+        snapshot.awaits_key = true;
         let mut page = Screen::from_page(&[0xa5; HIRES_PAGE_SIZE]).expect("a full page");
         let outcome = restart_step_with_page(&mut snapshot, input(0xce), &mut page);
         assert_eq!(outcome, RestartOutcome::Restarted);
@@ -785,7 +785,7 @@ mod restart_tests {
         // And the pageless entry still agrees on the records, since both forms
         // share one body: a fresh snapshot from each must be identical.
         let mut pageless = seeded();
-        pageless.restart_pending = true;
+        pageless.awaits_key = true;
         assert_eq!(
             restart_step(&mut pageless, input(0xce)),
             RestartOutcome::Restarted

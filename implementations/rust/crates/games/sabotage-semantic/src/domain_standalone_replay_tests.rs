@@ -14,7 +14,7 @@
 //!   plain data — run a fresh `Game` over the recorded inputs. The machine is
 //!   never stepped again; the only oracle is the recorded truth. The domain
 //!   re-opens each life by itself: whenever its own snapshot raises
-//!   `restart_pending`, the replay calls [`sabotage_domain::Game::restart_after_death`], which
+//!   `awaits_key`, the replay calls [`sabotage_domain::Game::restart_after_death`], which
 //!   derives the `$40DD` late-entry pair from the session's own state
 //!   (【P134a】's `restart_late_entry`), and the ride's recorded stream is
 //!   expected to show a restart frame right there. ★【P135a】That deletes the last
@@ -438,7 +438,7 @@ fn four_lives_then_replay(
     );
     // Life four: a short ride, allowed to end early — a fourth latch at the
     // tail of the stream is a legal ending (the replay meets it via
-    // diff_fields on restart_pending, not via a fixed "still waiting" claim).
+    // diff_fields on awaits_key, not via a fixed "still waiting" claim).
     let mut fourth_exit: Option<u32> = None;
     for _ in 0..LIFE4_FRAMES {
         if bot_ride_frame(
@@ -1353,7 +1353,7 @@ fn replay_the_stream(
                 );
                 decisions += u32::from(answered.keyboard & KEY_STROBE_BIT != 0);
                 issued += 1;
-                if replay.snapshot().restart_pending {
+                if replay.snapshot().awaits_key {
                     pending_seen = true;
                     if recorded.page_bytes.is_some() {
                         // An ordinary frame may carry the death's partial page;
@@ -1368,7 +1368,7 @@ fn replay_the_stream(
             None => {
                 assert!(
                     pending_seen,
-                    "replay frame {index}: a restart arrived without the domain ever raising restart_pending"
+                    "replay frame {index}: a restart arrived without the domain ever raising awaits_key"
                 );
                 // ★【P190a】The crossing presses its own key on the **session**, the way
                 // the ride does (`cross_the_boundary` presses `'Y'` on the domain before it

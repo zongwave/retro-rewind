@@ -222,7 +222,7 @@ const STEER_KEY: u8 = 0xd9;
 ///
 /// and at **every** frame boundary both pages must be byte-equal to the board's
 /// and every field must agree, with exactly one exception on exactly one frame
-/// (the death frame's `restart_pending`, which the machine cannot show because
+/// (the death frame's `awaits_key`, which the machine cannot show because
 /// it is a domain latch). Three things that were inference before are pinned
 /// here:
 ///

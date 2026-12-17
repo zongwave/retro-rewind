@@ -2914,7 +2914,7 @@ pub enum GunTimerOutcome {
     /// tick has nowhere to jump, so the caller mirrors warm init's first
     /// deterministic action (the high-score copy) and raises the snapshot's
     /// restart flag (see
-    /// [`DomainSnapshot::restart_pending`](crate::state::DomainSnapshot::restart_pending)).
+    /// [`DomainSnapshot::awaits_key`](crate::state::DomainSnapshot::awaits_key)).
     Restart,
 }
 

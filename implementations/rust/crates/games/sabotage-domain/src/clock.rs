@@ -69,7 +69,7 @@
 //!   `explode_gun` shrapnel spawn, the `$64` reload) and the warm-init jump
 //!   — closed the tick after the turret step. The `redraw_gun` screen draw
 //!   and the `$6C5B` once flag stay out; the warm-init jump arrives as the
-//!   high-score copy plus the sticky `restart_pending` flag — the board
+//!   high-score copy plus the sticky `awaits_key` flag — the board
 //!   reset that consumes it is [`restart_step`](crate::restart::restart_step),
 //!   run by the caller (the tick cannot leave the frame).
 //!
@@ -210,7 +210,7 @@ use crate::updates::{
 /// and leaves for `warm_init` (`$400E`) when the DEC hits zero. The tick
 /// cannot leave the frame, so the restart arrives as warm init's first
 /// deterministic action — the high-score copy — plus the sticky
-/// `restart_pending` flag.
+/// `awaits_key` flag.
 /// The HIRES page a page-carrying frame owns, plus the page-side state the
 /// frame cannot compute for itself (P77b).
 ///
@@ -1014,7 +1014,7 @@ fn frame_body(
     // the frame — a zero result leaves the machine for `warm_init` ($400E).
     // The tick cannot leave the frame, so the restart arrives as warm init's
     // first deterministic action (the high-score copy) plus the sticky
-    // `restart_pending` flag.
+    // `awaits_key` flag.
     match gun_timer_step(&mut GunTimerWorld {
         exploding_gun_counter: &mut snapshot.exploding_gun_counter,
         current_gun_angle: &mut snapshot.current_gun_angle,
@@ -1028,7 +1028,7 @@ fn frame_body(
         GunTimerOutcome::Continued => {}
         GunTimerOutcome::Restart => {
             snapshot.high_score = promote_high_score(snapshot.score, snapshot.high_score);
-            snapshot.restart_pending = true;
+            snapshot.awaits_key = true;
         }
     }
 
@@ -1353,7 +1353,7 @@ mod tests {
         // no record wakes. The frame tail then DECs the timer to zero, so
         // the restart flag rides along (the tail slice lands below).
         assert!(snapshot.shells.iter().all(|shell| !shell.is_active()));
-        assert!(snapshot.restart_pending);
+        assert!(snapshot.awaits_key);
         assert_eq!(snapshot.exploding_gun_counter, 0);
     }
 
@@ -1376,7 +1376,7 @@ mod tests {
             .shrapnel
             .iter()
             .any(|fragment| fragment.status != 0));
-        assert!(!snapshot.restart_pending);
+        assert!(!snapshot.awaits_key);
         assert_eq!(snapshot.high_score, Bcd16::ZERO);
     }
 
@@ -1454,7 +1454,7 @@ mod tests {
             ..DomainSnapshot::default()
         };
         tick(&mut snapshot, GunInput::default());
-        assert!(snapshot.restart_pending);
+        assert!(snapshot.awaits_key);
         assert_eq!(snapshot.high_score, Bcd16::new(0x34, 0x12));
         assert_eq!(snapshot.exploding_gun_counter, 0);
         assert_eq!(snapshot.current_gun_angle, 0x20);
@@ -1474,7 +1474,7 @@ mod tests {
             ..DomainSnapshot::default()
         };
         tick(&mut snapshot, GunInput::default());
-        assert!(snapshot.restart_pending);
+        assert!(snapshot.awaits_key);
         assert_eq!(snapshot.high_score, Bcd16::new(0x00, 0x34));
     }
 

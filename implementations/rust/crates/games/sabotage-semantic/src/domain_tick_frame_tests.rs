@@ -56,7 +56,7 @@
 //! The P43 scenario rides the P42 span across its game-over boundary: the
 //! armed timer hits zero at frame 137, the machine leaves the frame for
 //! warm init and parks in the key loop, and the boundary frame's single
-//! divergence is the domain-only `restart_pending` flag (the tick mirrors
+//! divergence is the domain-only `awaits_key` flag (the tick mirrors
 //! the prologue's high-score copy). The steer key then restarts through the
 //! late-entry header and the frame body — the domain side replays it as
 //! `restart_step` + `late_entry_step` + `update_game`, the head-vs-body
@@ -160,7 +160,7 @@ pub(crate) fn diff_fields(domain: &DomainSnapshot, machine: &DomainSnapshot) -> 
     }
     cmp_scalar!(score);
     cmp_scalar!(high_score);
-    cmp_scalar!(restart_pending);
+    cmp_scalar!(awaits_key);
     cmp_scalar!(difficulty);
     cmp_scalar!(desired_gun_angle);
     cmp_scalar!(current_gun_angle);
@@ -849,7 +849,7 @@ fn tick_matches_the_machine_under_a_bomb_contact_with_registered_divergences() {
 /// P42 bomb scenario's armed timer hits zero at frame 137: the machine
 /// leaves the frame for warm init and parks in the key loop, while the
 /// tick mirrors the prologue's high-score copy and raises the sticky
-/// `restart_pending` — the boundary frame's single divergence (the flag is
+/// `awaits_key` — the boundary frame's single divergence (the flag is
 /// domain-only; the machine's export hardcodes it false). A keyless pass
 /// keeps both sides waiting without a write; the steer key then restarts:
 /// the machine tails from the reload tail into the late-entry header and
@@ -886,7 +886,7 @@ fn the_frame_diff_runs_across_the_restart_boundary() {
                 "frame {frame}: the boundary frame diverged beyond the sticky flag"
             );
             assert!(
-                snap.restart_pending,
+                snap.awaits_key,
                 "frame {frame}: the tick did not raise the sticky flag"
             );
             assert_eq!(
@@ -951,7 +951,7 @@ fn the_frame_diff_runs_across_the_restart_boundary() {
     );
     assert_eq!(outcome, RestartOutcome::Restarted);
     assert!(
-        !snap.restart_pending,
+        !snap.awaits_key,
         "the restart did not consume the sticky flag"
     );
     // The late-entry entry registers: X=$FF (the reload tail's `LDX`),
@@ -1531,7 +1531,7 @@ fn the_frame_diff_rides_the_full_bomber_cycle_through_contact_and_rearm() {
 /// detonation (`$6A79`), both modeled on both sides — and the boundary
 /// frame itself is the P43 family: the machine parks in the key loop at
 /// pc=`$4044` and the single divergence is the domain-only
-/// `restart_pending`. The span runs 900 frames; the non-boundary seeds
+/// `awaits_key`. The span runs 900 frames; the non-boundary seeds
 /// (3/4/7) must end in exact lockstep.
 #[test]
 fn the_registered_divergence_framework_holds_across_the_eight_seed_sweep() {
@@ -2287,7 +2287,7 @@ fn the_freefall_collateral_leg_holds_across_the_eight_seed_sweep() {
 ///   (`check_sabotage` returns on the nonzero timer).
 /// - f719: the timer hits zero — the machine leaves the frame for warm
 ///   init and parks in the key loop; the tick's only divergence is the
-///   domain-only sticky `restart_pending` flag (the P43 boundary contract).
+///   domain-only sticky `awaits_key` flag (the P43 boundary contract).
 ///
 /// The whole 720-frame chain is divergence-free on every seed — the
 /// machine reproduces the landing branch, the deferral, the boundary
@@ -2417,7 +2417,7 @@ fn the_saboteur_chain_holds_across_the_eight_seed_sweep() {
             "seed {seed}: the boundary frame diverged beyond the sticky flag"
         );
         assert!(
-            snap.restart_pending,
+            snap.awaits_key,
             "seed {seed}: the tick did not raise the sticky flag"
         );
         assert_eq!(
@@ -2586,7 +2586,7 @@ fn the_saboteur_dig_walk_holds_across_the_eight_seed_sweep() {
             "seed {seed}: the boundary frame diverged beyond the sticky flag"
         );
         assert!(
-            snap.restart_pending,
+            snap.awaits_key,
             "seed {seed}: the tick did not raise the sticky flag"
         );
         assert_eq!(
@@ -2717,7 +2717,7 @@ fn the_saboteur_chain_completes_across_the_restart_boundary() {
             "seed {seed}: the restart did not fire"
         );
         assert!(
-            !snap.restart_pending,
+            !snap.awaits_key,
             "seed {seed}: the restart did not consume the sticky flag"
         );
         late_entry_step(&mut snap, LateEntryInput { x: 0xff, a: 0x34 });
@@ -2945,7 +2945,7 @@ fn the_saboteur_right_scan_walk_holds_across_the_eight_seed_sweep() {
             "seed {seed}: the boundary frame diverged beyond the sticky flag"
         );
         assert!(
-            snap.restart_pending,
+            snap.awaits_key,
             "seed {seed}: the tick did not raise the sticky flag"
         );
         assert_eq!(

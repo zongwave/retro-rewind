@@ -184,13 +184,13 @@ fn diff_restart(name: &str, key: u8) {
 
     // The domain side replays the transition from the machine's own export.
     // ★【P214a】it no longer has to be told the wait is happening: this rig parks at
-    // `$4044`, and `restart_pending` now comes back out of `domain_snapshot` set,
+    // `$4044`, and `awaits_key` now comes back out of `domain_snapshot` set,
     // because the board's program counter is the byte that says so. This rig parks
     // there from a cold boot rather than from a death, which is exactly the
     // measurement 【P214a】 makes — `restart_step` is the door out of either wait.
     let mut snapshot = m.domain_snapshot();
     assert!(
-        snapshot.restart_pending,
+        snapshot.awaits_key,
         "{name}: a board parked at the key loop must answer its own wait flag"
     );
     let outcome = restart_step(
@@ -204,7 +204,7 @@ fn diff_restart(name: &str, key: u8) {
     if key & 0x80 != 0 && (key == 0xce || key == 0xd9) {
         assert_eq!(outcome, RestartOutcome::Restarted, "{name}");
         assert!(
-            !snapshot.restart_pending,
+            !snapshot.awaits_key,
             "{name}: the restart did not consume the pending flag"
         );
         m.key_down(key);
@@ -243,7 +243,7 @@ fn diff_restart(name: &str, key: u8) {
     } else {
         assert_eq!(outcome, RestartOutcome::StillWaiting, "{name}");
         assert!(
-            snapshot.restart_pending,
+            snapshot.awaits_key,
             "{name}: the still-wait pass consumed the pending flag"
         );
         // No key or a stray key: the wait loop spins; one pass suffices to
@@ -333,7 +333,7 @@ fn a_restarted_games_whole_page_comes_from_the_domain() {
     m.set_paddle(1, 0.0);
 
     let mut snapshot = m.domain_snapshot();
-    snapshot.restart_pending = true;
+    snapshot.awaits_key = true;
     let mut page = Screen::from_page(&[0xa5; HIRES_PAGE_SIZE]).expect("a full page");
     let outcome = restart_step_with_page(
         &mut snapshot,
@@ -403,7 +403,7 @@ fn the_fresh_page_is_still_the_pages_at_late_entry() {
         .collect();
 
     let mut snapshot = m.domain_snapshot();
-    snapshot.restart_pending = true;
+    snapshot.awaits_key = true;
     let mut page = Screen::from_page(&[0x5a; HIRES_PAGE_SIZE]).expect("a full page");
     let outcome = restart_step_with_page(
         &mut snapshot,
@@ -488,7 +488,7 @@ fn post_restart_sweep(span: u32) -> (Vec<DriftFrame>, Vec<(u32, Vec<String>)>) {
     m.set_paddle(1, 0.0);
 
     let mut snap = m.domain_snapshot();
-    snap.restart_pending = true;
+    snap.awaits_key = true;
     let mut page = Screen::from_page(&[0xa5; HIRES_PAGE_SIZE]).expect("a full page");
     assert_eq!(
         restart_step_with_page(

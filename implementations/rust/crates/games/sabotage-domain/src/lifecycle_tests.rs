@@ -464,6 +464,12 @@ struct Ride {
     /// (see [`frame_fingerprint_p111a`]). Its pins are what separate "the reading
     /// got longer" from "the trajectory moved".
     states_p111a: Vec<u64>,
+    /// The same readings with the wait flag's pre-【P229a】 name put back (see
+    /// [`frame_fingerprint_pre_p229a`]) — the bridge that says the rename moved a name.
+    states_pre_p229a: Vec<u64>,
+    /// The pre-P112a reading with the pre-【P229a】 name put back (see
+    /// [`frame_fingerprint_p111a_pre_p229a`]).
+    states_p111a_pre_p229a: Vec<u64>,
     /// The snapshot alone after every frame (see [`snapshot_fingerprint`]) - the
     /// part a save game built on [`Game::into_parts`] actually carries.
     snapshots: Vec<u64>,
@@ -505,17 +511,28 @@ struct Ride {
 /// The page digest is the single lossy part, folded in for size; nothing else here
 /// is a projection.
 fn frame_fingerprint(game: &Game) -> u64 {
-    let mut hash = snapshot_fingerprint(game.snapshot());
+    fold_reading(&format!("{:?}", game.snapshot()), game)
+}
+
+/// What every frame-boundary digest in this module folds, in this order: one
+/// snapshot reading, then the mounted printout, then the HIRES digest. Split out so a
+/// reading taken under an older `Debug` impl ([`frame_fingerprint_pre_p229a`]) folds
+/// through **the same** rest of the state rather than a copy that can drift.
+fn fold_reading(reading: &str, game: &Game) -> u64 {
+    let mut hash = fold(SNAPSHOT_READING_SEED, reading.as_bytes());
     if let Some(text) = game.text() {
         hash = fold(hash, &text.displayed());
     }
     fold(hash, &game.page().page_digest().to_le_bytes())
 }
 
+/// The seed every snapshot reading in this module starts from.
+const SNAPSHOT_READING_SEED: u64 = 0xcbf2_9ce4_8422_2325;
+
 /// The same reading without the printout or the page: what a save game made of
 /// [`DomainSnapshot`] plus a [`crate::Screen`] is able to carry.
 fn snapshot_fingerprint(snapshot: &DomainSnapshot) -> u64 {
-    fold(0xcbf2_9ce4_8422_2325, format!("{snapshot:?}").as_bytes())
+    fold(SNAPSHOT_READING_SEED, format!("{snapshot:?}").as_bytes())
 }
 
 /// The frame reading **as of P111a**: the same text with the byte P112a added
@@ -530,12 +547,33 @@ fn snapshot_fingerprint(snapshot: &DomainSnapshot) -> u64 {
 /// **zero**, so a board-free ride that starts at zero can never move it. The machine
 /// side of the same byte rides `sabotage-semantic`'s per-frame field census instead.
 fn frame_fingerprint_p111a(game: &Game) -> u64 {
-    let text = strip_snapshot_field(&format!("{:?}", game.snapshot()), "shell_window_tail");
-    let mut hash = fold(0xcbf2_9ce4_8422_2325, text.as_bytes());
-    if let Some(text_page) = game.text() {
-        hash = fold(hash, &text_page.displayed());
-    }
-    fold(hash, &game.page().page_digest().to_le_bytes())
+    let reading = strip_snapshot_field(&format!("{:?}", game.snapshot()), "shell_window_tail");
+    fold_reading(&reading, game)
+}
+
+/// The ride read the way it read **before 【P229a】 renamed the wait flag** — the same
+/// `Debug` text with the field's historical name put back ([`rename_snapshot_field`]).
+///
+/// A rename moves every digest in this module for exactly the reason an added byte moved
+/// them at P112a: the reading folds the `Debug` text, and that text spells the field's
+/// name. So the pre-rename pins ride on as live witnesses instead of being thrown away.
+/// Reproducing them byte for byte is the whole point: had the ride's trajectory moved
+/// along with the name, no amount of renaming would put those numbers back.
+fn frame_fingerprint_pre_p229a(game: &Game) -> u64 {
+    let stripped = rename_snapshot_field(
+        &format!("{:?}", game.snapshot()),
+        "awaits_key",
+        "restart_pending",
+    );
+    fold_reading(&stripped, game)
+}
+
+/// The same bridge on the pre-P112a reading: take the byte P112a added back out, then put
+/// the wait flag's pre-【P229a】 name back. Both older readings are reproducible at once.
+fn frame_fingerprint_p111a_pre_p229a(game: &Game) -> u64 {
+    let stripped = strip_snapshot_field(&format!("{:?}", game.snapshot()), "shell_window_tail");
+    let reading = rename_snapshot_field(&stripped, "awaits_key", "restart_pending");
+    fold_reading(&reading, game)
 }
 
 /// Take one field back out of a derived [`Debug`] rendering of a struct, byte-exact.
@@ -576,6 +614,36 @@ fn strip_snapshot_field(reading: &str, field: &str) -> String {
     stripped
 }
 
+/// Put a field's **historical name** back into a derived `Debug` rendering, byte-exact.
+///
+/// 【P229a】renamed `DomainSnapshot`'s wait flag `restart_pending` -> `awaits_key` on the
+/// strength of a measurement, and no rule. The readings here hash the `Debug` text, and
+/// that text spells the name, so the rename moves every digest while moving no state.
+/// Restoring the old token reproduces the older rendering exactly, because a rename
+/// changes nothing else in it: same declaration order, same value text. The guards are
+/// live — a field that vanished, appears twice, or already carries the historical name
+/// trips an assert instead of silently folding a different string.
+fn rename_snapshot_field(reading: &str, current: &str, historical: &str) -> String {
+    let marker = format!("{current}: ");
+    let older = format!("{historical}: ");
+    let hits = reading.matches(&marker).count();
+    assert_eq!(
+        hits, 1,
+        "{current} appeared {hits} times in the snapshot reading; the rename bridge needs updating"
+    );
+    assert_eq!(
+        reading.matches(&older).count(),
+        0,
+        "the reading already carries {historical}, so the rename bridge points the wrong way"
+    );
+    let renamed = reading.replace(&marker, &older);
+    assert_ne!(
+        renamed, *reading,
+        "putting {historical} back changed nothing"
+    );
+    renamed
+}
+
 /// FNV-1a, 64-bit.
 fn fold(mut hash: u64, bytes: &[u8]) -> u64 {
     for byte in bytes {
@@ -604,6 +672,8 @@ fn ride(game: &mut Game, frames: u32, frame0: u32, repress: Repress) -> Ride {
     let mut digests = Vec::with_capacity(frames as usize);
     let mut states = Vec::with_capacity(frames as usize);
     let mut states_p111a = Vec::with_capacity(frames as usize);
+    let mut states_pre_p229a = Vec::with_capacity(frames as usize);
+    let mut states_p111a_pre_p229a = Vec::with_capacity(frames as usize);
     let mut snapshots = Vec::with_capacity(frames as usize);
     let mut stale_prints = 0u32;
     let mut pageless_frames = 0u32;
@@ -653,7 +723,7 @@ fn ride(game: &mut Game, frames: u32, frame0: u32, repress: Repress) -> Ride {
         let before_page = game.page().page_digest();
         let before_text = game.text().map(|text| text.displayed());
 
-        if snapshot.restart_pending {
+        if snapshot.awaits_key {
             if parked < PARKED_PER_DEATH {
                 parked += 1;
                 parked_frames += 1;
@@ -678,6 +748,8 @@ fn ride(game: &mut Game, frames: u32, frame0: u32, repress: Repress) -> Ride {
                 digests.push(game.page().page_digest());
                 states.push(frame_fingerprint(game));
                 states_p111a.push(frame_fingerprint_p111a(game));
+                states_pre_p229a.push(frame_fingerprint_pre_p229a(game));
+                states_p111a_pre_p229a.push(frame_fingerprint_p111a_pre_p229a(game));
                 continue;
             }
             // The life is over and the death frame has already printed (P86a):
@@ -723,6 +795,8 @@ fn ride(game: &mut Game, frames: u32, frame0: u32, repress: Repress) -> Ride {
             digests.push(game.page().page_digest());
             states.push(frame_fingerprint(game));
             states_p111a.push(frame_fingerprint_p111a(game));
+            states_pre_p229a.push(frame_fingerprint_pre_p229a(game));
+            states_p111a_pre_p229a.push(frame_fingerprint_p111a_pre_p229a(game));
             continue;
         }
 
@@ -742,6 +816,8 @@ fn ride(game: &mut Game, frames: u32, frame0: u32, repress: Repress) -> Ride {
         digests.push(after);
         states.push(frame_fingerprint(game));
         states_p111a.push(frame_fingerprint_p111a(game));
+        states_pre_p229a.push(frame_fingerprint_pre_p229a(game));
+        states_p111a_pre_p229a.push(frame_fingerprint_p111a_pre_p229a(game));
     }
 
     Ride {
@@ -749,6 +825,8 @@ fn ride(game: &mut Game, frames: u32, frame0: u32, repress: Repress) -> Ride {
         digests,
         states,
         states_p111a,
+        states_pre_p229a,
+        states_p111a_pre_p229a,
         snapshots,
         stale_prints,
         pageless_frames,
@@ -818,7 +896,15 @@ const PIN_MODE_COUNTER: u16 = 699;
 // displaced value survives as a live pin — see [`PIN_FINAL_STATE_P111A`] — because
 // P112a moved the **frame path** as well as the reading, and the ride has to be
 // shown to have not moved.
-const PIN_FINAL_STATE: u64 = 7_318_575_651_520_553_909;
+// 【P229a】re-pinned for a **name**, not a rule: this reading folds the snapshot's
+// `Debug` text, and P229a renamed the wait flag that text spells. The displaced pair is
+// kept alive as [`PIN_FINAL_STATE_PRE_P229A`] / [`PIN_DISTINCT_STATES_PRE_P229A`] and
+// reproduces byte-for-byte out of the renamed snapshot — see the bridge in
+// [`six_board_free_lives_print_the_score_they_died_with`] — which is what licenses these
+// two to move at all. Both **counts** stayed put — a relabel renames every reading the
+// same way, so it cannot merge two of them — which is a second, independent sign that
+// only the spelling moved.
+const PIN_FINAL_STATE: u64 = 187_431_159_768_285_327;
 const PIN_DISTINCT_STATES: usize = 5_982;
 /// The ride read the way P111a read it — the same `Debug` text with the byte P112a
 /// added taken back out ([`frame_fingerprint_p111a`]) — and the count of distinct
@@ -829,8 +915,25 @@ const PIN_DISTINCT_STATES: usize = 5_982;
 /// pages, and every page digest still come out where P111a left them, i.e. wiring the
 /// `$6AE2` kill scan into the frame body moved no state on this ride. The count riding
 /// along is the witness that the stripped reading is not a degenerate one.
-const PIN_FINAL_STATE_P111A: u64 = 7_851_826_885_677_602_913;
+// 【P229a】re-pinned with the pair above, for the same reason: the older reading folds
+// the same `Debug` text, so it spells the same renamed flag. Its pre-rename values ride
+// on as [`PIN_FINAL_STATE_P111A_PRE_P229A`] / [`PIN_DISTINCT_STATES_P111A_PRE_P229A`].
+const PIN_FINAL_STATE_P111A: u64 = 12_275_570_029_000_279_931;
 const PIN_DISTINCT_STATES_P111A: usize = 5_982;
+
+/// The two readings above **as they read before 【P229a】 renamed the wait flag**, reached
+/// by putting the historical field name back into the `Debug` text
+/// ([`frame_fingerprint_pre_p229a`], [`frame_fingerprint_p111a_pre_p229a`]).
+///
+/// These are the rename's teeth. A rename is a claim about a `Debug` impl, and a claim
+/// about a `Debug` impl must be separable from a claim about the game: reproducing both
+/// pre-rename digests exactly says the six lives, the frames they end on, the score pages
+/// they print, every page digest and both full-state readings come out where P228a left
+/// them. Had the ride moved, renaming the field could not put these numbers back.
+const PIN_FINAL_STATE_PRE_P229A: u64 = 7_318_575_651_520_553_909;
+const PIN_DISTINCT_STATES_PRE_P229A: usize = 5_982;
+const PIN_FINAL_STATE_P111A_PRE_P229A: u64 = 7_851_826_885_677_602_913;
+const PIN_DISTINCT_STATES_P111A_PRE_P229A: usize = 5_982;
 /// Frame boundaries where the printout the session holds is not what the live
 /// score pair prints — i.e. the 40-column page is **stale memory**, exactly as the
 /// machine's `$0400-$07FF` is stale during play (no store into it while a game
@@ -904,6 +1007,39 @@ fn six_board_free_lives_print_the_score_they_died_with() {
         distinct_p111a.len(),
         PIN_DISTINCT_STATES_P111A,
         "the pre-P112a reading stopped discriminating the ride it was pinned on"
+    );
+    // 【P229a】's own teeth: the four pins above moved because the reading spells a field
+    // name. Put the historical name back and both older readings reproduce their
+    // pre-rename numbers exactly, which is the only thing that makes re-pinning them a
+    // measurement rather than a re-tune.
+    let mut distinct_pre = run.states_pre_p229a.clone();
+    distinct_pre.sort_unstable();
+    distinct_pre.dedup();
+    let mut distinct_pre_p111a = run.states_p111a_pre_p229a.clone();
+    distinct_pre_p111a.sort_unstable();
+    distinct_pre_p111a.dedup();
+    assert_eq!(
+        run.states_pre_p229a[run.states_pre_p229a.len() - 1],
+        PIN_FINAL_STATE_PRE_P229A,
+        "the rename bridge does not reproduce P228a's end-of-ride digest: 【P229a】 moved          the ride, not just the field's name"
+    );
+    assert_eq!(
+        distinct_pre.len(),
+        PIN_DISTINCT_STATES_PRE_P229A,
+        "the renamed reading discriminates {}/{} boundaries where P228a read {} — the          rename was not state-neutral",
+        distinct.len(),
+        run.states.len(),
+        PIN_DISTINCT_STATES_PRE_P229A
+    );
+    assert_eq!(
+        run.states_p111a_pre_p229a[run.states_p111a_pre_p229a.len() - 1],
+        PIN_FINAL_STATE_P111A_PRE_P229A,
+        "read the way P111a read it and with the pre-P229a name, the ride no longer ends          where P228a left it"
+    );
+    assert_eq!(
+        distinct_pre_p111a.len(),
+        PIN_DISTINCT_STATES_P111A_PRE_P229A,
+        "the pre-P112a + pre-P229a reading stopped discriminating the ride it was pinned on"
     );
     assert_eq!(
         run.stale_prints, PIN_STALE_PRINT_FRAMES,
@@ -1089,7 +1225,7 @@ fn a_board_free_ride_replays_itself_state_after_state() {
 /// * the only frames that **replace** it are the frames whose [`Game::tick`] runs
 ///   the warm-init boundary (【P86a】): exactly one per death, landing on the frame
 ///   *before* the ride records that death, because the frame body that dies raises
-///   [`DomainSnapshot::restart_pending`] and prints in the same frame.
+///   [`DomainSnapshot::awaits_key`] and prints in the same frame.
 ///
 /// What this does **not** prove: that the page matches the Apple II's `$0400-$07FF`.
 /// That is the `sabotage-semantic` rides' claim, and they close it cell by cell

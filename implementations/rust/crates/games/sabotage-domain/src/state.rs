@@ -121,10 +121,12 @@ pub struct DomainSnapshot {
     pub high_score: Bcd16,
     /// ★【P214a】This is **not** a domain-only latch any more: the board answers it
     /// too, and its byte is the ★**program counter** — `sabotage_semantic`'s
-    /// [`machine_restart_pending`] reads it as `pc == $4044`. What the flag means is
+    /// [`machine_awaits_key`] reads it as `pc == $4044`. What the flag means is
     /// therefore the board's own state, **the key loop at `$4044` is spinning on a
-    /// key**, and the name (`restart_pending`) predates the measurement that the same
-    /// loop also serves the boot wait: [`Game::attract`] raises it for that reason,
+    /// key**, which is what the field is named for. ★【P229a】renamed from
+    /// `restart_pending` on the strength of that measurement — the flag never promised
+    /// a restart, it reports the wait, and the same loop also serves the boot wait, so
+    /// [`Game::attract`] raises it for that reason,
     /// because the booted machine parks at the very same address (witnessed by
     /// `domain_opening_tests::p214a_one_loop_two_waits_answers_on_both_sides`). What
     /// separates the two waits is not this flag but the [`DomainSnapshot::printout`]
@@ -139,7 +141,7 @@ pub struct DomainSnapshot {
     /// 【P84a】measured: the `$400E` boundary this flag straddles clears no
     /// score, no slot and no page byte — its whole in-domain effect is
     /// [`crate::Game::warm_init`]'s reprint; the board reset is the restart's.
-    pub restart_pending: bool,
+    pub awaits_key: bool,
     /// What the 40-column page last showed, when an authoring event
     /// (boot-attract, or a death's `$400E` reprint) made it. 【P90a】
     /// `Some(pair)` means the page is exactly `print_title` of that pair —
@@ -257,7 +259,7 @@ impl Default for DomainSnapshot {
         Self {
             score: Bcd16::ZERO,
             high_score: Bcd16::ZERO,
-            restart_pending: false,
+            awaits_key: false,
             printout: None,
             difficulty: 0,
             desired_gun_angle: 0,

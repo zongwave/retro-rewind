@@ -191,7 +191,7 @@ pub const KEYLOOP: u16 = 0x4044;
 /// Warm start: prints the title and compares/updates the high score.
 pub const WARM_INIT: u16 = 0x400e;
 
-/// ★【P214a】The board's own answer to the domain's `restart_pending` latch.
+/// ★【P214a】The board's own answer to the domain's `awaits_key` latch.
 ///
 /// `$4044` is where the program sits when the gun-timer tail (`$41E8`) expires:
 /// `warm_init` (`$400E`) runs *inside* the frame that dies, and the loop at
@@ -206,7 +206,7 @@ pub const WARM_INIT: u16 = 0x400e;
 /// ambiguity on the machine; deriving this from `pc` is therefore sound at a frame
 /// boundary of a session that has been in `MAIN`, which is where every field-diff
 /// harness reads it.
-pub fn machine_restart_pending(pc: u16) -> bool {
+pub fn machine_awaits_key(pc: u16) -> bool {
     pc == KEYLOOP
 }
 
@@ -497,15 +497,15 @@ impl SemanticMachine {
     /// Read-only projection into the machine-independent domain model.
     ///
     /// This does not alter execution, bus state, or timing. ★【P214a】Exactly one
-    /// field is not a RAM read: `restart_pending` comes from
-    /// [`machine_restart_pending`], i.e. from the program counter at the moment of
+    /// field is not a RAM read: `awaits_key` comes from
+    /// [`machine_awaits_key`], i.e. from the program counter at the moment of
     /// the call — the frame-boundary observation the domain's latch models. Every
     /// other field still comes out of `domain_export::snapshot`, which reads RAM
     /// only. The address map is documented in
     /// `implementations/js/games/sabotage_js/docs/LAYOUT.md`.
     pub fn domain_snapshot(&self) -> sabotage_domain::DomainSnapshot {
         let mut snapshot = domain_export::snapshot(&self.bus);
-        snapshot.restart_pending = machine_restart_pending(self.cpu.pc);
+        snapshot.awaits_key = machine_awaits_key(self.cpu.pc);
         snapshot
     }
 

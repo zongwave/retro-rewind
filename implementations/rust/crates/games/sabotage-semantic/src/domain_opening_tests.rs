@@ -236,7 +236,7 @@ fn the_domain_attracts_where_the_booted_machine_sits() {
         // flag**. The first two are 【P90a】's — the attract page is domain state the
         // RAM export cannot show, so a default snapshot (claim: nothing) and an
         // attract snapshot (claim: 0 / restored high) differ there even at score 0.
-        // The third is new and is the point: `restart_pending` means "the board sits
+        // The third is new and is the point: `awaits_key` means "the board sits
         // at `$4044` awaiting a strobed key", the booted machine *does* sit there
         // (`boot_to_title` returns `KEYLOOP`, asserted above by the empty
         // `diffs`), so an attract snapshot raises it and a bare mid-life snapshot does
@@ -247,9 +247,9 @@ fn the_domain_attracts_where_the_booted_machine_sits() {
             .map(|entry| entry.split(':').next().unwrap_or_default())
             .collect();
         let expected_names: Vec<&str> = if score == 0 {
-            vec!["restart_pending", "printout"]
+            vec!["awaits_key", "printout"]
         } else {
-            vec!["high_score", "restart_pending", "printout"]
+            vec!["high_score", "awaits_key", "printout"]
         };
         assert_eq!(
             names, expected_names,
@@ -734,10 +734,10 @@ fn the_opening_frame_steps_the_rng_word_by_a_fixed_amount() {
 ///
 /// The board sits at `$4044` twice around a life: once before any game has been played
 /// (the attract boundary [`the_domain_attracts_where_the_booted_machine_sits`] measures)
-/// and once after the gun timer expires. `restart_pending` used to be the domain's private
+/// and once after the gun timer expires. `awaits_key` used to be the domain's private
 /// word for the second visit only, which is why every field diff in this suite carried a
 /// standing exemption on the death frame. 【P214a】reads the word off the board instead
-/// ([`crate::machine_restart_pending`]: the program counter **is** the byte), and this
+/// ([`crate::machine_awaits_key`]: the program counter **is** the byte), and this
 /// witness pins the four things that makes true or false:
 ///
 /// * the boot park answers **true on both sides** with nobody raising a flag — the machine
@@ -752,11 +752,11 @@ fn the_opening_frame_steps_the_rng_word_by_a_fixed_amount() {
 fn p214a_one_loop_two_waits_answers_on_both_sides() {
     // The law itself, on the two addresses the harness stops at.
     assert!(
-        crate::machine_restart_pending(KEYLOOP),
+        crate::machine_awaits_key(KEYLOOP),
         "the key loop is the wait"
     );
     assert!(
-        !crate::machine_restart_pending(MAIN),
+        !crate::machine_awaits_key(MAIN),
         "a frame body is not a wait"
     );
 
@@ -766,13 +766,13 @@ fn p214a_one_loop_two_waits_answers_on_both_sides() {
     assert_eq!(m.cpu.pc, KEYLOOP, "boot should rest at the key loop");
     let boot = m.domain_snapshot();
     assert!(
-        boot.restart_pending,
+        boot.awaits_key,
         "a board parked at $4044 must answer its own wait flag before any game exists"
     );
     let boot_timer = boot.exploding_gun_counter;
     let attract = Game::attract(boot.high_score);
     assert!(
-        attract.snapshot().restart_pending,
+        attract.snapshot().awaits_key,
         "the domain's attract state claims the same boundary, so it must claim the wait too"
     );
 
@@ -798,7 +798,7 @@ fn p214a_one_loop_two_waits_answers_on_both_sides() {
     }
     let park = m.domain_snapshot();
     assert!(
-        park.restart_pending,
+        park.awaits_key,
         "frame {death}: the board just left the frame body for the key loop and says so"
     );
     // Pin the ride itself, so this stays the same measurement next time someone reads it.
@@ -825,7 +825,7 @@ fn p214a_one_loop_two_waits_answers_on_both_sides() {
         Screen::from_page(&page_of(&m)).expect("a page-sized buffer"),
     );
     assert!(
-        game.snapshot().restart_pending,
+        game.snapshot().awaits_key,
         "adopting the board's boundary brought the wait with it"
     );
     game.press_key(STEER_CODE);
@@ -842,11 +842,11 @@ fn p214a_one_loop_two_waits_answers_on_both_sides() {
     );
     m.key_up();
     assert!(
-        !game.snapshot().restart_pending,
+        !game.snapshot().awaits_key,
         "the domain spent its wait on the restart"
     );
     assert!(
-        !m.domain_snapshot().restart_pending,
+        !m.domain_snapshot().awaits_key,
         "and so did the board, on the same frame"
     );
 }
