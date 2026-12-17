@@ -3005,6 +3005,17 @@ const P259B_DEATH_FRAME: u32 = 5_491;
 /// 安全上限：与【P259a】证人的 `bot_life_to_death` 同参数。
 const P259B_CAP: u32 = 12_000;
 
+/// 【P261a】一次进闸时 shell 0 的现场：`(active, x_hi, dy 原值, dx 原值, 本帧炸弹的 velocity_index)`。
+type Shell0Entry = (u8, u8, u16, u16, u8);
+/// 【P261a】跟进里一帧的三闸实测：`(行差, 列差, 掩码是否亮)`——三个分量同时 `0/0/true`
+/// 就是「三闸同帧全绿」。
+type GateSample = (i32, i32, bool);
+
+/// 【P261a】每次进闸之后**真帧**跟进的帧数：不外推、不假设两速，直接拿域快照（与机器
+/// 逐帧逐字节相等）逐帧重算同一落笔格的三闸。12 取的是弹壳子步预算（非制导 12 步）——
+/// 一帧最多走 12 个像素子步，跟进满 12 帧足够让行闸那 31/45/83 行的距离走完。
+const P261A_FOLLOW: usize = 12;
+
 /// 【P259b】一条对账命上的「送墨→入口闸」报告。
 ///
 /// 两套口径同骑一条命：[`P256Ink`] 那套数（merge 字节 / 送墨笔数 / 活到落笔的笔数）与
@@ -3024,7 +3035,31 @@ struct P259bReport {
     /// 【P260a】**每次进闸**一行：该行 8 格里活着的那些记录的 `record.row − row_after`，
     /// **带符号**（行闸 `$6AEA cpy $77` 要的是 0）。负＝记录还挂在落笔格上方（弹壳没落下来），
     /// 正＝记录已经穿到下一行下面。4 行 × 每行若干格——17 那一格之外还有什么，全在这。
-    signed_row_gaps: Vec<Vec<i32>>,
+    /// 【P261a】改成**逐槽**（8 格都留，死槽 `None`）——`+17` 到底挂在哪一号槽上，
+    /// 只有点名到槽才答得出来。
+    signed_row_gaps: Vec<Vec<Option<i32>>>,
+    /// 【P261a】**每次进闸**一行 shell 0 的现场（窗口槽 0 是 8 格里唯一「真弹壳记录」的形状：
+    /// `scan_alias` 说它的 status/pixel/row 恰是 shell 0 的 `active`/`x.hi`/`y.hi`，其余七格
+    /// 都是拿速度字节当状态读出来的镜像）。`None`＝这一次进闸时 shell 0 不活跃。
+    /// `(active, x_hi, dy 原值 Fixed8x8, dx 原值 Fixed8x8, 本帧炸弹的 velocity_index)`。
+    shell0_at_entries: Vec<Option<Shell0Entry>>,
+    /// 【P261a】**每次进闸**一行：`x_pixel_to_column(shell0.x_hi) − 落笔格列`（列闸的现场），
+    /// 以及 `x_pixel_mask(shell0.x_hi) & sprite != 0`（掩码闸）。shell 0 不活跃 ⇒ `None`。
+    shell0_gates: Vec<Option<(i32, bool)>>,
+    /// 【P261a】**每次进闸**一行：`(帧号, 域自己的 shell0.y.hi − row_after)`。域快照与机器
+    /// 逐帧相等，这一格就是「真弹壳记录」在行闸前的真实距离（窗口槽 0 的镜像读法与它同源）。
+    shell0_gap_rows: Vec<(u32, i32)>,
+    /// 【P261a】**每次进闸**一行：`(is_steerable, current_gun_angle)`——弹壳速度闸的两个活字节。
+    /// 实测这条命上 `is_steerable` 恒为 1 ⇒ 速度**每帧**从 `SHELL_DELTA_TABLE[angle*4]` 重钉，
+    /// 记录里的 `dx`/`dy` 只是上一次发射留下的旧向量——所以【P261a】第一版拿 `dx.hi`/`dy.hi`
+    /// 当每帧速度是错的（`0x00F1` 整数部分是 0，可 8 个子步定点累加下来每帧照样 ≈8 行），
+    /// 而「入口时刻两速外推」结构上不成立。shell 0 不活跃 ⇒ `None`。
+    shell0_latch: Vec<Option<(u8, u8)>>,
+    /// 【P261a】**每次进闸**一行，内层 = 该入口之后第 1~`P261A_FOLLOW` 帧的**实测**三闸：
+    /// `(行差 shell.y.hi − row_after, 列差 x_pixel_to_column(shell.x.hi) − column, 掩码是否亮)`。
+    /// 几何沿用入口那一刻的 `(slot, row_off, side, sprite)`，炸弹位置逐帧跟着域快照走；
+    /// shell 0 在跟进中退役 ⇒ 那一帧 `None`。三闸同帧全绿 = 三个分量同时是 `0/0/true`。
+    shell0_follow: Vec<Vec<Option<GateSample>>>,
     /// (帧, 地址, 送墨者, 墨是否活到落笔, 这笔是否过了入口闸)
     cases: Vec<(u32, u16, PageWriter, bool, bool)>,
 }
@@ -3046,9 +3081,27 @@ fn p259b_ride_ink_over_the_board() -> P259bReport {
     state.law = Some(aim_at_the_lowest_bomb);
     game.arm_page_change_log();
     let mut report = P259bReport::default();
+    // 【P261a】待跟进的入口：(报告下标, 炸弹槽, row_off, side, sprite)
+    let mut pending: Vec<(usize, usize, u8, u8, u8)> = Vec::new();
     let mut frame: u32 = 0;
     loop {
         let before = game.snapshot().clone();
+        // 【P261a】先把上一帧挂下的入口再量一次：行/列/掩码三闸**逐帧**重算，用的全是
+        // 本帧的域快照——这是真读数，不是两速外推。
+        for pend in &mut pending {
+            let bomb = before.bombs[pend.1];
+            let row_after = bomb.y.wrapping_add(pend.2 + 1);
+            let column = bomb.x_hi.wrapping_add(pend.3);
+            let shell = before.shells[0];
+            report.shell0_follow[pend.0].push(shell.is_active().then(|| {
+                (
+                    i32::from(shell.y.hi) - i32::from(row_after),
+                    i32::from(x_pixel_to_column(u16::from(shell.x.hi))) - i32::from(column),
+                    x_pixel_mask(u16::from(shell.x.hi)) & pend.4 != 0,
+                )
+            }));
+        }
+        pending.retain(|pend| report.shell0_follow[pend.0].len() < P261A_FOLLOW);
         // ★merge 时刻的页必须**在 tick 之前**抄：炸弹这一遍先擦后画，tick 之后的页早已被
         // 本帧的擦遍/画遍改过（首跑在 f4,817 抓到：merge 时暗、tick 后亮 240）。入口闸读的是
         // merge 那一刻的字节，所以和【P251a】一样拿 tick 前的快照+页跑一只一次性探测 `Game`
@@ -3144,10 +3197,53 @@ fn p259b_ride_ink_over_the_board() -> P259bReport {
                                     window
                                         .slots
                                         .iter()
-                                        .filter(|record| record.status != 0)
-                                        .map(|record| i32::from(record.row) - i32::from(row_after))
+                                        .map(|record| {
+                                            (record.status != 0).then(|| {
+                                                i32::from(record.row) - i32::from(row_after)
+                                            })
+                                        })
                                         .collect(),
                                 );
+                                // 【P261a】同一次进闸，抄 shell 0（窗口槽 0 的拥有者）的现场：
+                                // 它在上升（`y −= dy`）、炸弹在下坠（`BOMB_DY`）——17 行是
+                                // 收敛的还是发散的，这两组速度说了算。
+                                let shell0 = game.snapshot().shells[0];
+                                report.shell0_at_entries.push(shell0.is_active().then(|| {
+                                    (
+                                        shell0.active,
+                                        shell0.x.hi,
+                                        shell0.dy.raw(),
+                                        shell0.dx.raw(),
+                                        game.snapshot().bombs[slot].velocity_index,
+                                    )
+                                }));
+                                report.shell0_gates.push(shell0.is_active().then(|| {
+                                    (
+                                        i32::from(x_pixel_to_column(u16::from(shell0.x.hi)))
+                                            - i32::from(column),
+                                        x_pixel_mask(u16::from(shell0.x.hi)) & sprite != 0,
+                                    )
+                                }));
+                                report
+                                    .shell0_gap_rows
+                                    .push((frame, i32::from(shell0.y.hi) - i32::from(row_after)));
+                                // 【P261a】抄下弹壳**速度闸**的两个活字节（制导开着的 ⇒ 速度每帧
+                                // 按实时枪角从 `SHELL_DELTA_TABLE` 重钉），并把这一格的几何挂进
+                                // 后续 P261A_FOLLOW 帧。
+                                let snap = game.snapshot();
+                                report.shell0_latch.push(
+                                    shell0
+                                        .is_active()
+                                        .then_some((snap.is_steerable, snap.current_gun_angle)),
+                                );
+                                report.shell0_follow.push(Vec::new());
+                                pending.push((
+                                    report.shell0_follow.len() - 1,
+                                    slot,
+                                    row_off,
+                                    side,
+                                    entry.sprite,
+                                ));
                             }
                             if report.cases.len() < 16 {
                                 report.cases.push((frame, addr, inker, alive, alive));
@@ -3190,7 +3286,31 @@ fn p259b_probe_ink_over_the_board() {
     let entries: Vec<(u32, u16)> = r.cases.iter().filter(|c| c.4).map(|c| (c.0, c.1)).collect();
     for (i, gaps) in r.signed_row_gaps.iter().enumerate() {
         let (f, a) = entries.get(i).copied().unwrap_or((0, 0));
-        println!("进闸 #{i}  f{f}  ${a:04X}  带符号行差（record.row − row_after）：{gaps:?}");
+        let named: Vec<String> = gaps
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, g)| g.map(|v| format!("slot{slot}={v:+}")))
+            .collect();
+        println!("进闸 #{i}  f{f}  ${a:04X}  逐槽行差：{}", named.join(" "));
+    }
+    use sabotage_domain::BOMB_DY;
+    for (i, s) in r.shell0_at_entries.iter().enumerate() {
+        let (f, a) = entries.get(i).copied().unwrap_or((0, 0));
+        let gaps = &r.signed_row_gaps[i];
+        match s {
+            None => println!("进闸 #{i} f{f} ${a:04X}  shell0 不活跃｜行差 {gaps:?}"),
+            Some((active, x_hi, dy_raw, dx_raw, vidx)) => {
+                let bomb_dy = u16::from(BOMB_DY[usize::from(*vidx)]);
+                let rate = (*dy_raw >> 8) + bomb_dy;
+                println!(
+                    "进闸 #{i} f{f} ${a:04X}  shell0 active={active:#04X} x_hi={x_hi:#04X} \
+                     dy={dy_raw:#06X}(≈{}/帧) dx={dx_raw:#06X} 炸弹 vidx={vidx} BOMB_DY={bomb_dy} \
+                     ⇒ 会合速率≈{rate} 行/帧｜逐槽行差见上｜列/掩码 {:?}",
+                    *dy_raw >> 8,
+                    r.shell0_gates[i],
+                );
+            }
+        }
     }
     println!("用时 {:.1}s", started.elapsed().as_secs_f64());
 }
@@ -3303,7 +3423,13 @@ fn p260a_the_row_gap_is_distance_not_a_row_convention() {
         report.inked.scan_entries,
         "每次进闸该留一行带符号分布：{report:?}"
     );
-    let all: Vec<i32> = report.signed_row_gaps.iter().flatten().copied().collect();
+    let all: Vec<i32> = report
+        .signed_row_gaps
+        .iter()
+        .flatten()
+        .flatten()
+        .copied()
+        .collect();
     assert_eq!(
         all.len() as u32,
         report.inked.status_live,
@@ -3337,5 +3463,269 @@ fn p260a_the_row_gap_is_distance_not_a_row_convention() {
         ),
         (15, 11, -141, 213),
         "方向不再是双向都有——「弹壳都在天上」这条解释若要复活，这里会先红：{report:?}"
+    );
+}
+
+/// 【P261a】给【P260a】全表最近的那一格点名，并把「17 行差几帧」换成**真帧逐帧跟进**。
+///
+/// 证了什么：
+/// * **逐槽点名**：`+17` ∈ slot 6（镜像）——`scan_alias` 说那三个字节是 shell 3 的
+///   `dy.hi`/`dy.lo`/`dx.lo`，那个「行号」是拿 `dx.lo` 当 `y.hi` 读出来的；真弹壳记录
+///   （槽 0＝shell 0 的 `active`/`x.hi`/`y.hi`）这四次离行闸 `-31 / -45 / +83 / -83`，
+///   四次全不是全表最小值；
+/// * ★**弹壳是制导的**：这条命上 `is_steerable` 恒为 1 ⇒ 速度每帧从
+///   `SHELL_DELTA_TABLE[angle*4]`（8 个子步）按**实时枪角**重钉，记录里的 `dx`/`dy` 只是
+///   上一次发射留下的旧向量。⇒【P261a】第一版的「入口两速外推」就此推翻：它把 `dy = 0x00F1`
+///   读成「每帧 0 行」（整数部分是 0），实际定点 × 子步累加是每帧 ≈8 行，跟进实测正是 ≈8 行/帧。
+///   外推不只是不准，是**结构上不成立**——每一帧的速度都由玩家下一刻的枪角决定；
+/// * **真帧跟进**把门槛①的瓶颈钉成一张交叉表（4 次入口 × 之后 12 帧，几何沿用入口那一格，
+///   三闸逐帧用域快照重算）：行闸一共只绿**一帧**——入口 #2 跟进第 10 帧 `row = 0`，可那时
+///   列差还差 `−5`；列闸绿的三帧（入口 #0 第 11 帧、入口 #2 第 3/4 帧）行差还差 `−116`／
+///   `+66`／`+56` 行；4×12 帧里**三闸同帧全绿 0 笔**。⇒ 两把闸各自都单独绿过，只是从不在
+///   同一帧——门槛①的瓶颈从【P260a】的「17 行距离」正式改口成**三闸同帧的交汇**，
+///   单靠把弹壳送低没有用；
+/// * 外加 #0 那次的掩码闸当场就是关的（`x_pixel_mask(0x99) & sprite == 0`）。
+///
+/// 没证什么：跟进跟的是**记录槽 0**，不是同一颗物理弹壳——入口 #1 第 11 帧槽 0 退役、第 12
+/// 帧又活了，那是**新发射复用了这一号记录**（证人把这一格钉死，免得读成同一颗穿到了下面）；
+/// 只跟槽 0（窗口里唯一的真记录形状），其余七格是镜像；跟进只 12 帧；落笔格的 `sprite`
+/// 取入口那一刻的形状（炸弹帧形后续会换）；只跟了这条对账命（种子 0）的四次入口。
+/// 【P262a】接着做的不再是「外推」，而是把跟进窗口拉长＋覆盖别的种子与别的槽。
+#[test]
+fn p261a_the_closest_cell_is_a_mirror_and_the_real_shell_races_the_row_gate() {
+    let r = p259b_ride_ink_over_the_board();
+    let gated: Vec<(u32, u16)> = r.cases.iter().filter(|c| c.4).map(|c| (c.0, c.1)).collect();
+    assert_eq!(gated.len(), 4);
+    let fields = [
+        "Active", "XHi", "XLo", "YHi", "YLo", "DxHi", "DxLo", "DyHi", "DyLo",
+    ];
+    let alias = |slot: usize, delta: usize| {
+        let off = slot * 5 + delta;
+        (off / 9, fields[off % 9])
+    };
+    assert_eq!(
+        alias(6, 3),
+        (3, "DxLo"),
+        "槽 6 的行字节身份变了——scan_alias 的账要重对"
+    );
+    assert_eq!(
+        (alias(0, 0), alias(0, 1), alias(0, 3)),
+        ((0, "Active"), (0, "XHi"), (0, "YHi")),
+        "槽 0 不再是「真弹壳记录」的形状"
+    );
+    // ① +17 在 slot 6（镜像），不在 slot 0（真记录）
+    assert_eq!(
+        r.signed_row_gaps[2][6],
+        Some(17),
+        "全表最近的 +17 不在槽 6 了：{r:?}"
+    );
+    assert_eq!(
+        r.signed_row_gaps[2][0],
+        Some(83),
+        "f5,203 那次真弹壳记录的行差不再是 +83：{r:?}"
+    );
+    let slot0: Vec<i32> = r.signed_row_gaps.iter().map(|g| g[0].unwrap()).collect();
+    assert_eq!(slot0, vec![-31, -45, 83, -83], "slot 0 的四次行差表动了");
+    // ② 入口现场：shell0 全活跃，列/掩码现场钉死
+    let snaps: Vec<(u8, u8, u16, u16, u8)> =
+        r.shell0_at_entries.iter().map(|s| s.unwrap()).collect();
+    assert_eq!(
+        snaps,
+        vec![
+            (1, 0x99, 0x00F1, 0x0058, 38),
+            (1, 0x99, 0x00F1, 0x0058, 39),
+            (1, 0x5B, 0x00D6, 0xFF73, 9),
+            (1, 0x3E, 0x00E5, 0xFF8D, 42),
+        ],
+        "四次进闸的 shell0 现场变了：{snaps:?}"
+    );
+    let gates: Vec<(i32, bool)> = r.shell0_gates.iter().map(|g| g.unwrap()).collect();
+    assert_eq!(
+        gates,
+        vec![(1, false), (2, true), (3, true), (-8, true)],
+        "列/掩码现场变了——列闸这条新瓶颈要重量"
+    );
+    assert!(
+        gates.iter().all(|(col, _)| *col != 0),
+        "进闸时列对上了——列闸不再是当场关闭的那一闸"
+    );
+    // ③ 真帧逐帧跟进：这四次入口之后各 P261A_FOLLOW 帧，同一落笔格的三闸**实测**
+    //    （【P261a】第一版那套「入口两速外推」已推翻，理由见函数头与 ③a 的每帧位移）。
+    let follow = &r.shell0_follow;
+    assert_eq!(follow.len(), 4, "跟进表该有四次入口，实际 {follow:?}");
+    assert!(
+        follow.iter().all(|f| f.len() == P261A_FOLLOW),
+        "跟进帧数不齐：{:?}",
+        follow.iter().map(|f| f.len()).collect::<Vec<_>>()
+    );
+    // ③a ★弹壳是制导的：入口四次 `is_steerable` 全为 1 ⇒ 速度每帧按实时枪角重钉，
+    //     所以「入口两速外推」结构上不成立，只有真帧跟进能说话。
+    let latch: Vec<(u8, u8)> = r.shell0_latch.iter().map(|l| l.unwrap()).collect();
+    println!("P261a 速度闸 (is_steerable, current_gun_angle) = {latch:?}");
+    assert!(
+        latch.iter().all(|(steerable, _)| *steerable == 1),
+        "弹壳不再是制导的——『两速外推结构上不成立』这条结论要重说：{latch:?}"
+    );
+    // 枪角四次各不相同（28/24/40/40，量程 0..=52）：制导下的速度矢量每次入口都在换，
+    // 这正是「入口两速」不能往后续推的原因。
+    assert_eq!(
+        latch,
+        vec![(1u8, 28u8), (1u8, 24u8), (1u8, 40u8), (1u8, 40u8)],
+        "入口时刻的速度闸变了：{latch:?}"
+    );
+    // ③b 跟进全表打印 + 三闸同帧全绿的穷举
+    let mut green: Vec<(usize, usize)> = Vec::new();
+    let mut row_green: Vec<(usize, usize, i32, bool)> = Vec::new();
+    let mut col_green: Vec<(usize, usize, i32, bool)> = Vec::new();
+    for (i, frames) in follow.iter().enumerate() {
+        let mut line = format!("P261a 入口#{i} 跟进:");
+        for (k, sample) in frames.iter().enumerate() {
+            match sample {
+                None => line.push_str(&format!(" f{}:退役", k + 1)),
+                Some((row, col, mask)) => {
+                    line.push_str(&format!(
+                        " f{}:({row:+},{col:+},{})",
+                        k + 1,
+                        u8::from(*mask)
+                    ));
+                    if *row == 0 {
+                        row_green.push((i, k + 1, *col, *mask));
+                    }
+                    if *col == 0 {
+                        col_green.push((i, k + 1, *row, *mask));
+                    }
+                    if *row == 0 && *col == 0 && *mask {
+                        green.push((i, k));
+                    }
+                }
+            }
+        }
+        println!("{line}");
+    }
+    println!("P261a 行闸绿的帧 (入口,跟进帧,列差,掩码) = {row_green:?}");
+    println!("P261a 列闸绿的帧 (入口,跟进帧,行差,掩码) = {col_green:?}");
+    // ③c ★跟进实测表整表钉死：三闸的交叉图一旦变了，这张表第一个红
+    fn live(rows: &[(i32, i32, u8)]) -> Vec<Option<GateSample>> {
+        rows.iter()
+            .map(|&(row, col, mask)| Some((row, col, mask != 0)))
+            .collect()
+    }
+    let mut e0 = live(&[
+        (-35, 1, 0),
+        (-47, 1, 0),
+        (-55, 2, 0),
+        (-63, 2, 0),
+        (-71, 2, 0),
+        (-79, 2, 0),
+        (-86, 2, 0),
+        (-94, 2, 1),
+        (-101, 1, 0),
+        (-109, 1, 0),
+        (-116, 0, 0),
+    ]);
+    e0.push(None);
+    let mut e1 = live(&[
+        (-49, 2, 1),
+        (-57, 3, 0),
+        (-65, 3, 1),
+        (-73, 3, 1),
+        (-81, 3, 1),
+        (-88, 3, 0),
+        (-96, 3, 0),
+        (-103, 2, 1),
+        (-111, 2, 0),
+        (-118, 1, 1),
+    ]);
+    e1.push(None);
+    e1.extend(live(&[(35, -2, 0)]));
+    let e2 = live(&[
+        (81, 3, 1),
+        (74, 2, 0),
+        (66, 0, 0),
+        (56, 0, 1),
+        (47, -1, 0),
+        (38, -2, 1),
+        (29, -3, 0),
+        (20, -4, 0),
+        (10, -5, 0),
+        (0, -5, 1),
+        (-10, -6, 0),
+        (-19, -6, 1),
+    ]);
+    let e3 = live(&[
+        (-88, -8, 1),
+        (-99, -8, 0),
+        (-110, -9, 1),
+        (-123, -9, 0),
+        (-123, -9, 0),
+        (-124, -8, 0),
+        (-127, -7, 0),
+        (-132, -6, 0),
+        (-138, -5, 0),
+        (-145, -5, 1),
+        (-153, -5, 1),
+        (-161, -5, 1),
+    ]);
+    assert_eq!(
+        r.shell0_follow,
+        vec![e0, e1, e2, e3],
+        "跟进实测表变了——三闸交叉图要重画，门槛①的瓶颈结论要重量"
+    );
+    // ④ 交叉：行闸只绿过一帧、列闸只绿过三帧，两把闸从不在同一帧碰面
+    assert_eq!(
+        row_green,
+        vec![(2usize, 10usize, -5i32, true)],
+        "行闸绿的帧变了：{row_green:?}——『行绿时列还对不上』这条要重说"
+    );
+    assert_eq!(
+        col_green,
+        vec![
+            (0usize, 11usize, -116i32, false),
+            (2usize, 3usize, 66i32, false),
+            (2usize, 4usize, 56i32, true)
+        ],
+        "列闸绿的帧变了：{col_green:?}——『列绿时行还差着』这条要重说"
+    );
+    assert!(
+        row_green
+            .iter()
+            .all(|(_, _, col, _)| col.unsigned_abs() >= 5),
+        "行闸绿的帧里列差贴近到 5 列以内了——交汇只剩一点点缝：{row_green:?}"
+    );
+    assert!(
+        col_green
+            .iter()
+            .all(|(_, _, row, _)| row.unsigned_abs() >= 56),
+        "列闸绿的帧里行差贴近到 56 行以内了——交汇只剩一点点缝：{col_green:?}"
+    );
+    // 记录槽复用（不是同一颗弹壳穿到下面）：入口 #1 第 11 帧退役、第 12 帧复活
+    assert!(
+        r.shell0_follow[1][10].is_none() && r.shell0_follow[1][11].is_some(),
+        "槽 0 的『退役→新发射复用』形状变了，跟进表会被读成同一颗弹壳：{:?}",
+        r.shell0_follow[1]
+    );
+    // ⑥ 方向：行差逐帧**单调不增**（弹壳在上升、落笔格随炸弹下坠，两边同向把距离拉开）⇒
+    //    入口时行差为负的那三次（弹壳已在落笔格**上方**）追不回来；只有入口 #2 是从下面
+    //    上来的，而它穿过 0 的那一帧列差还差 5 列。
+    for (i, frames) in r.shell0_follow.iter().enumerate() {
+        let rows: Vec<i32> = frames
+            .iter()
+            .map_while(|sample| *sample)
+            .map(|sample| sample.0)
+            .collect();
+        assert!(
+            rows.windows(2).all(|w| w[1] <= w[0]),
+            "入口 #{i} 的行差不再单调不增（弹壳与落笔格的相对方向变了）：{rows:?}"
+        );
+        assert_eq!(
+            rows.contains(&0),
+            i == 2,
+            "只有入口 #2 该穿过行闸——其余三次弹壳在落笔格上方还在上升：入口 {i} rows={rows:?}"
+        );
+    }
+    // ⑤ 门槛①的直接否定证据：跟进的 4×P261A_FOLLOW 帧里三闸同帧全绿一笔都没有
+    assert!(
+        green.is_empty(),
+        "跟进里出现了三闸同帧全绿 {green:?}——门槛①该有自然证人，P261a 的结论要改成\"有交汇\""
     );
 }
