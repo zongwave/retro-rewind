@@ -1612,3 +1612,36 @@ pub(crate) const UPDATE_SHRAPNEL_TEST_PARA_RETURN: u16 = 0x535B;
 /// instruction right after itself: the ROM carries the branch, but it cannot skip anything, which is
 /// why the fused layer keeps the call and lets its result go nowhere.
 pub(crate) const UPDATE_SHRAPNEL_TEST_FLIER_RETURN: u16 = 0x5360;
+
+// ── 【P247a】 two entries whose bare copies also sat on a dispatch arm, plus their label-less landings ──
+// ★Same shape as 【P246a】, one family later: each of these two addresses was written bare in **two**
+// production places (the operand bytes of a `jsr_to` and a `match c.pc` arm), and each call left a
+// fourth-digit landing byte behind. ★Naming one entry therefore moves `bare` twice and `split` once.
+/// `$6368` — `erase_draw_flier`. Table row `| `$6368` | `$6418` | flier | `erase_draw_flier` |`,
+/// label `erase_draw_flier:`, header `── $6368  erase_draw_flier  [flier] ──`. ★XOR-erases the flier
+/// bitmap the caller left behind and draws the new one through the same zero-page pair (`$76`/`$7B`),
+/// which is why `update_fliers` reaches it once per flier per frame. The ROM calls it from **1** place
+/// (`$6301`); the fused layer calls it once. ★Its own tail `$6414 JMP $636A` re-enters this routine's
+/// **second** instruction (`EraseDrawFlier_DrawLoop`) — a loop back edge inside the routine, not a
+/// second caller, which is why the fused layer's `jmp_abs` to `$636A` does not count here.
+pub(crate) const ERASE_DRAW_FLIER_ENTRY: u16 = 0x6368;
+/// `$6B1D` — `bomb_shot_fx`. Table row `| `$6B1D` | `$6B2F` | bomb | `bomb_shot_fx` |`, label
+/// `bomb_shot_fx:`, header `── $6B1D  bomb_shot_fx  [bomb] ──`. ★The bomb's own death: `JSR $6B2F
+/// add_bomb_shrapnel`, sound event `$06`, then `$6B2C JMP $5BB8` — ★a tail jump into `increase_score`,
+/// so this routine never runs its own `RTS`; whoever called it comes back through `increase_score`.
+/// The ROM calls it from **2** places (`$6013` in `test_bomb_shot`, `$6B09` in `draw_bomb`'s shell
+/// scan); the fused layer calls it exactly twice.
+pub(crate) const BOMB_SHOT_FX_ENTRY: u16 = 0x6B1D;
+/// `$6304` — the return of `$6301 JSR $6368 erase_draw_flier`, inside `update_fliers`' flier loop
+/// (range `$628A`–`$6368`). ★No label; `UpdateFliers_NoInc_62E7` (`$62E7`) is printed before it and
+/// `UpdateFliers_Leftward` (`$631B`) after. The landing byte is `A6 7D LDX $7D ; X ← [$007D]` — ★the
+/// loop reloads the slot index at the very byte the call returns to, so the erase-and-draw cannot be
+/// hoisted out of its position without moving that reload.
+pub(crate) const UPDATE_FLIERS_ERASE_DRAW_RETURN: u16 = 0x6304;
+/// `$6B0C` — the return of `$6B09 JSR $6B1D bomb_shot_fx`, inside the shell-collision scan
+/// `check_bomb_coll` (`$6AC9`–`$6B1C`) that `draw_bomb` runs per merged bitmap byte. ★No label;
+/// `DrawBomb_Loop_6AE2` (`$6AE2`) is printed before it and `DrawBomb_NextShell` (`$6B0F`) after. The
+/// landing byte is `4C 18 6B JMP $6B18 ; 跳转 DrawBomb_Bail` — ★a bomb killed by a shell leaves the
+/// four-line scan through the bail, **not** through the next-shell edge, which is why the fused layer
+/// bails out of its loop on this byte instead of continuing.
+pub(crate) const DRAW_BOMB_BOMB_FX_RETURN: u16 = 0x6B0C;

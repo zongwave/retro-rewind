@@ -16,8 +16,10 @@
 //! * the arm must sit **inside `dispatch`** and bind the key to a `fn` the fused layer actually
 //!   defines, so a key cannot be paired with a callee from a different family.
 //!
-//! ★All fifteen addresses have all three, which is why one table can hold them: unlike 【P236a】's
-//! label-less return point or 【P241a】's synthetic `L_4BE0:`, none of these fifteen words is ours.
+//! ★Every address in this table has all three, which is why one table can hold them (fifteen when
+//! 【P244a】 wrote this sentence; ★**twenty** as of 【P247a】, and the anti-idle witness below is what
+//! keeps the sentence honest rather than this comment): unlike 【P236a】's label-less return point or
+//! 【P241a】's synthetic `L_4BE0:`, none of these words is ours.
 //!
 //! Not proven here: that a frame ever reaches any of these keys with that pc (the frame goldens and
 //! the machine-diff replays pin which arms fire), nor anything about what the routine then draws.
@@ -29,11 +31,12 @@
 use crate::domain_bomb_dispatch_naming_tests::{doc_of, fused_layer, listing_text, registry};
 use crate::domain_state_family_naming_tests::listing;
 use crate::ram_map::{
-    ADD_SHRAPNEL_ENTRY, DELAY_168_ENTRY, DO_DRAW_SCORE_ENTRY, DRAW_GUN_BASE_ENTRY,
-    DRAW_PARA_BODY_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SHRAP_FRAG_ENTRY, EXPLODE_GUN_ENTRY,
-    EXPLODE_PARA_ENTRY, INCREASE_SCORE_ENTRY, MAKE_SOUNDS_ENTRY, REDRAW_GUN_ENTRY,
-    REDUCE_SCORE_ENTRY, TEST_BOMB_SHOT_ENTRY, TEST_FLIER_SHOT_ENTRY, TEST_PARA_SHOT_ENTRY,
-    TEST_SHRP_HIT_FLIER_ENTRY, TEST_SHRP_HIT_PARA_ENTRY,
+    ADD_SHRAPNEL_ENTRY, BOMB_SHOT_FX_ENTRY, DELAY_168_ENTRY, DO_DRAW_SCORE_ENTRY,
+    DRAW_GUN_BASE_ENTRY, DRAW_PARA_BODY_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SHRAP_FRAG_ENTRY,
+    ERASE_DRAW_FLIER_ENTRY, EXPLODE_GUN_ENTRY, EXPLODE_PARA_ENTRY, INCREASE_SCORE_ENTRY,
+    MAKE_SOUNDS_ENTRY, REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY, TEST_BOMB_SHOT_ENTRY,
+    TEST_FLIER_SHOT_ENTRY, TEST_PARA_SHOT_ENTRY, TEST_SHRP_HIT_FLIER_ENTRY,
+    TEST_SHRP_HIT_PARA_ENTRY,
 };
 
 /// A dispatch key that has a name: our constant, the address it holds, the routine word the
@@ -46,7 +49,7 @@ struct Key {
     arm: &'static str,
 }
 
-const KEYS: [Key; 18] = [
+const KEYS: [Key; 20] = [
     Key {
         name: "REDRAW_GUN_ENTRY",
         addr: REDRAW_GUN_ENTRY,
@@ -178,17 +181,35 @@ const KEYS: [Key; 18] = [
         routine: "test_shrp_hit_flier",
         table_row: "| `$5552` | `$5646` | shrapnel | `test_shrp_hit_flier` |",
         arm: "TEST_SHRP_HIT_FLIER_ENTRY => test_shrp_hit_flier(c, bus),",
+    }, // 【P247a】the two keys that were **also** the operand bytes of a hand-spelled `jsr_to`,
+    // so each of these addresses was bare in two production places at once — and each arm is a
+    // *key*, not a call, which is why the callee witness counts the calls separately.
+    Key {
+        name: "ERASE_DRAW_FLIER_ENTRY",
+        addr: ERASE_DRAW_FLIER_ENTRY,
+        routine: "erase_draw_flier",
+        table_row: "| `$6368` | `$6418` | flier | `erase_draw_flier` |",
+        arm: "ERASE_DRAW_FLIER_ENTRY => erase_draw_flier(c, bus),",
+    },
+    Key {
+        name: "BOMB_SHOT_FX_ENTRY",
+        addr: BOMB_SHOT_FX_ENTRY,
+        routine: "bomb_shot_fx",
+        table_row: "| `$6B1D` | `$6B2F` | bomb | `bomb_shot_fx` |",
+        arm: "BOMB_SHOT_FX_ENTRY => bomb_shot_fx(c, bus),",
     },
 ];
 
 /// ★The arms still spelled as four hex digits. Pinned as a number, not assumed:
 /// "twelve keys now have names" only means something while someone can still count the ones that
 /// do not (【P236a】's anti-idle rule — a reader that silently stopped reading would pass).
-const KEYS_STILL_FOUR_DIGITS: usize = 26;
+const KEYS_STILL_FOUR_DIGITS: usize = 24;
 /// Every arm of the `match c.pc`, named or not. Together with the constant above this says the
 /// reader walked the whole table: 50 arms, 29 of them four digits, 15 in [`KEYS`], and the six
 /// below named by the batches before 【P243a】. ★【P246a】 moved three more of the four-digit side into
-/// [`KEYS`] (50 arms, 26 four digits, 18 here, 6 there).
+/// [`KEYS`] (50 arms, 26 four digits, 18 here, 6 there). ★【P247a】 moved two more (50 arms, ★**24**
+/// four digits, ★**20** here, 6 there) — the arm count itself has not moved since 【P243a】 filled
+/// the last of them, so 24 + 20 + 6 is the whole table read three ways.
 const DISPATCH_ARMS: usize = 50;
 
 /// The arms 【P233a】/【P235a】/【P236a】 had already renamed. ★Written out rather than counted
@@ -352,9 +373,12 @@ fn the_keys_left_as_four_digits_are_counted_so_this_witness_cannot_go_vacuous() 
     let mut named_sorted = named.clone();
     named_sorted.sort_unstable();
     expected.sort_unstable();
+    let named_here = KEYS.len();
+    let named_before = KEYS_NAMED_BEFORE_THIS_BATCH.len();
     assert_eq!(
         named_sorted, expected,
-        "the set of named dispatch arms is no longer the twelve this batch renamed plus the          six its predecessors renamed"
+        "the set of named dispatch arms is no longer the {named_here} in this table plus the \
+         {named_before} named by the batches before 【P243a】"
     );
 }
 

@@ -559,13 +559,19 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// plus the three dispatch arms of those same addresses — ★the cheapest shape on this ruler, because
 /// the listing already prints the word (`draw_shrap_frag`/`test_shrp_hit_para`/`test_shrp_hit_flier`
 /// each carry label + routine-table row + section header, so 【P233a】's three-way check ran for free).
+/// ★**【P247a】 took four more (179 → 175)**: the two entries of 【P246a】's shape that were bare in
+/// **two production places at once** — `erase_draw_flier`(`$6368`) and `bomb_shot_fx`(`$6B1D`) each
+/// sat on a `match c.pc` arm as four digits *and* in the operand bytes of a hand-spelled call. ★So
+/// this ruler moved four times for two names: two dispatch arms plus two label-less landing bytes
+/// (`$6304`/`$6B0C`); the operand bytes themselves belong to the split ruler below, which is why
+/// 4 and not 6.
 const BUDGET: [(&str, usize); 6] = [
     ("cpu_ext", 0),
     ("data", 0),
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 179),
+    ("semantic_routines", 175),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to
@@ -848,13 +854,19 @@ fn the_registry_spells_no_address_twice() {
 /// addresses were **also** bare dispatch arms, so five names moved this ruler four times and the
 /// other ruler seven. ★The two rulers move together only for that one shape: 【P245a】 proved the case
 /// where only the four-digit ruler moves.
+/// ★**【P247a】 took three more (39 → 36)**, and this is the one batch where a single routine can
+/// cost this ruler **twice**: `bomb_shot_fx` was spelled as operand bytes in *two* places (the call
+/// in `test_bomb_shot` and the call inside the `draw_bomb` shell scan, matching the ROM's two
+/// `JSR $6B1D` rows exactly), while `erase_draw_flier` was spelled once. ★One name per routine, one
+/// call per ROM `JSR` row — the equality the callee witness checks, and the reason a count of 2 here
+/// is not a duplicate but the machine's own two calls.
 const SPLIT_BUDGET: [(&str, usize); 6] = [
     ("cpu_ext", 0),
     ("data", 0),
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 39),
+    ("semantic_routines", 36),
 ];
 
 /// Every production file is inside its split-callee budget.

@@ -32,18 +32,20 @@ use crate::domain_bomb_dispatch_naming_tests::{
 use crate::domain_flier_shot_scratch_naming_tests::words;
 use crate::domain_state_family_naming_tests::listing;
 use crate::ram_map::{
-    ADD_SHRAPNEL_ENTRY, DELAY_168_ENTRY, DO_DRAW_SCORE_ENTRY, DRAW_GUN_BASE_ENTRY,
-    DRAW_PARA_BODY_ENTRY, DRAW_PARA_CHUTE_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE,
-    DRAW_SHRAP_FRAG_ENTRY, EXPLODE_GUN_BASE_RETURN, EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN,
+    ADD_SHRAPNEL_ENTRY, BOMB_SHOT_FX_ENTRY, DELAY_168_ENTRY, DO_DRAW_SCORE_ENTRY,
+    DRAW_BOMB_BOMB_FX_RETURN, DRAW_GUN_BASE_ENTRY, DRAW_PARA_BODY_ENTRY, DRAW_PARA_CHUTE_ENTRY,
+    DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE, DRAW_SHRAP_FRAG_ENTRY, ERASE_DRAW_FLIER_ENTRY,
+    EXPLODE_GUN_BASE_RETURN, EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN,
     EXPLODE_GUN_SHRAPNEL_RETURN, EXPLODE_PARA_ENTRY, FIRE_SHELL_SCORE_RETURN, INCREASE_SCORE_ENTRY,
     MAKE_SOUNDS_ENTRY, REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY, TEST_BOMB_SHOT_ENTRY,
     TEST_FLIER_SHOT_ENTRY, TEST_PARA_SHOT_ENTRY, TEST_PARA_SHOT_SCORE_RETURN,
     TEST_PARA_SHOT_SHRAPNEL_RETURN, TEST_SHRP_HIT_FLIER_ENTRY, TEST_SHRP_HIT_FLIER_SCORE_RETURN,
     TEST_SHRP_HIT_FLIER_SHRAPNEL_RETURN, TEST_SHRP_HIT_PARA_ENTRY, TEST_SHRP_HIT_PARA_SCORE_RETURN,
-    TEST_SHRP_HIT_PARA_SHRAPNEL_RETURN, UPDATE_SHELLS_TEST_BOMB_RETURN,
-    UPDATE_SHELLS_TEST_FLIER_RETURN, UPDATE_SHELLS_TEST_PARA_RETURN,
-    UPDATE_SHRAPNEL_ERASE_FRAG_RETURN, UPDATE_SHRAPNEL_NO_COLL_FRAG_RETURN,
-    UPDATE_SHRAPNEL_TEST_FLIER_RETURN, UPDATE_SHRAPNEL_TEST_PARA_RETURN,
+    TEST_SHRP_HIT_PARA_SHRAPNEL_RETURN, UPDATE_FLIERS_ERASE_DRAW_RETURN,
+    UPDATE_SHELLS_TEST_BOMB_RETURN, UPDATE_SHELLS_TEST_FLIER_RETURN,
+    UPDATE_SHELLS_TEST_PARA_RETURN, UPDATE_SHRAPNEL_ERASE_FRAG_RETURN,
+    UPDATE_SHRAPNEL_NO_COLL_FRAG_RETURN, UPDATE_SHRAPNEL_TEST_FLIER_RETURN,
+    UPDATE_SHRAPNEL_TEST_PARA_RETURN,
 };
 
 /// A callee the fused layer now calls by name: our constant, the address, the routine word the
@@ -64,7 +66,7 @@ struct Callee {
     tail_note: &'static str,
 }
 
-const CALLEES: [Callee; 17] = [
+const CALLEES: [Callee; 19] = [
     Callee {
         name: "ADD_SHRAPNEL_ENTRY",
         addr: ADD_SHRAPNEL_ENTRY,
@@ -242,6 +244,29 @@ const CALLEES: [Callee; 17] = [
         rom_calls: 1,
         fused_calls: 1,
         tail_note: "",
+    }, // 【P247a】the two entries whose bare copies also sat on a dispatch arm. ★Each was spelled
+    // twice in production (operand bytes **and** a `match c.pc` arm), so naming one moves `bare`
+    // twice — and `erase_draw_flier`'s own tail `JMP $636A` re-enters its draw loop, which is a
+    // back edge inside the routine, not a second caller.
+    Callee {
+        name: "ERASE_DRAW_FLIER_ENTRY",
+        addr: ERASE_DRAW_FLIER_ENTRY,
+        routine: "erase_draw_flier",
+        group: "flier",
+        table_row: "| `$6368` | `$6418` | flier | `erase_draw_flier` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "BOMB_SHOT_FX_ENTRY",
+        addr: BOMB_SHOT_FX_ENTRY,
+        routine: "bomb_shot_fx",
+        group: "bomb",
+        table_row: "| `$6B1D` | `$6B2F` | bomb | `bomb_shot_fx` |",
+        rom_calls: 2,
+        fused_calls: 2,
+        tail_note: "",
     },
 ];
 
@@ -260,7 +285,7 @@ struct ReturnPoint {
     needle: &'static str,
 }
 
-const RETURNS: [ReturnPoint; 17] = [
+const RETURNS: [ReturnPoint; 19] = [
     ReturnPoint {
         name: "EXPLODE_GUN_REDRAW_RETURN",
         addr: EXPLODE_GUN_REDRAW_RETURN,
@@ -427,6 +452,27 @@ const RETURNS: [ReturnPoint; 17] = [
         callee_addr: 0x5552,
         landing: ("BCC", "$5362"),
         needle: "jsr_to_abs(c, bus, TEST_SHRP_HIT_FLIER_ENTRY, UPDATE_SHRAPNEL_TEST_FLIER_RETURN)",
+    }, // 【P247a】the two landings left by the flier's erase-and-draw call and the bomb's own death.
+    // ★`$6304` reloads the slot index (`A6 7D LDX $7D`) at the very byte the call returns to;
+    // `$6B0C` leaves the four-line shell scan through `JMP $6B18` (the bail), not through the
+    // next-shell edge at `$6B0F` — the two landings are as different as the two calls were.
+    ReturnPoint {
+        name: "UPDATE_FLIERS_ERASE_DRAW_RETURN",
+        addr: UPDATE_FLIERS_ERASE_DRAW_RETURN,
+        call_site: 0x6301,
+        callee: "erase_draw_flier",
+        callee_addr: 0x6368,
+        landing: ("LDX", "$7D"),
+        needle: "jsr_to_abs(c, bus, ERASE_DRAW_FLIER_ENTRY, UPDATE_FLIERS_ERASE_DRAW_RETURN)",
+    },
+    ReturnPoint {
+        name: "DRAW_BOMB_BOMB_FX_RETURN",
+        addr: DRAW_BOMB_BOMB_FX_RETURN,
+        call_site: 0x6B09,
+        callee: "bomb_shot_fx",
+        callee_addr: 0x6B1D,
+        landing: ("JMP", "$6B18"),
+        needle: "jsr_to_abs(c, bus, BOMB_SHOT_FX_ENTRY, DRAW_BOMB_BOMB_FX_RETURN)",
     },
 ];
 
@@ -866,10 +912,11 @@ fn the_draw_score_trampoline_explains_the_fifth_call() {
     );
 }
 
-/// ★**Seventeen return points on 【P232a】's ruler** (three from 【P240a】, three from 【P244a】, seven
-/// from 【P245a】, and four from 【P246a】): the calls that `explode_gun`, `update_shells`,
-/// `update_shrapnel`, `test_shrp_hit_para`, `test_shrp_hit_flier`, `fire_shell` and
-/// `test_para_shot` make themselves each leave a landing byte, none of which the listing labels.
+/// ★**Nineteen return points on 【P232a】's ruler** (three from 【P240a】, three from 【P244a】, seven
+/// from 【P245a】, four from 【P246a】, and two from 【P247a】): the calls that `explode_gun`,
+/// `update_shells`, `update_shrapnel`, `test_shrp_hit_para`, `test_shrp_hit_flier`, `fire_shell`,
+/// `test_para_shot`, `update_fliers` and the `draw_bomb` shell scan make themselves each leave a
+/// landing byte, none of which the listing labels.
 /// The ruler is the same one
 /// 【P236a】/【P237a】 used — three-byte `JSR`, opcode `$20`, operand equal to the callee the section
 /// header names, `addr == call_site + 3`, and the landing byte verbatim — and the last assertion is
@@ -1420,5 +1467,47 @@ fn the_tail_jump_entry_is_named_from_the_jump_that_is_its_only_way_in() {
             "the registry doc should cite {cite} — for a tail-jump entry the jump row is the only \
              provenance a later reader has: {doc}"
         );
+    }
+}
+
+/// ★【P247a】's copy of the window guard, for the two listing windows the flier and bomb landings
+/// sit in. ★Each window is bounded by labels the listing really prints — `UpdateFliers_NoInc_62E7`
+/// / `UpdateFliers_Leftward` straddle `$6301`→`$6304`, `DrawBomb_Loop_6AE2` / `DrawBomb_NextShell`
+/// straddle `$6B09`→`$6B0C` — and neither landing byte carries a label of its own. The point is
+/// again only that the reader still prints words *around* the byte, so "no label at `$6304`/`$6B0C`"
+/// stays a statement about the listing rather than about this file.
+#[test]
+fn the_p247a_flier_and_bomb_windows_still_print_their_labels() {
+    let l = listing();
+    let cases: [(u16, u16, &[&str]); 2] = [
+        (
+            0x62E7,
+            0x631B,
+            &["UpdateFliers_NoInc_62E7", "UpdateFliers_Leftward"],
+        ),
+        (
+            0x6AE2,
+            0x6B0F,
+            &["DrawBomb_Loop_6AE2", "DrawBomb_NextShell"],
+        ),
+    ];
+    for (lo, hi, wanted) in cases {
+        let range = lo..=hi;
+        let mut kept: Vec<String> = l
+            .labels
+            .iter()
+            .filter(|(addr, _)| range.contains(*addr))
+            .flat_map(|(_, seen)| seen.iter().cloned())
+            .collect();
+        kept.sort();
+        kept.dedup();
+        for label in wanted.iter().copied() {
+            assert!(
+                kept.iter().any(|seen| seen == label),
+                "the window ${lo:04X}-${hi:04X} should still print the label `{label}` — it prints \
+                 {kept:?}, and if the reader lost its labels then the two label-less flier/bomb \
+                 returns of 【P247a】 are a statement about this file, not about the listing"
+            );
+        }
     }
 }
