@@ -4948,3 +4948,25 @@ P5c65 我说过"无 claim 依赖就不上钉"。这次相反：**③ 那三条�
 * `M-d` 从名册里删掉这件的 `pinned` 行 ⇒ 红在名册/触发面腿，证明这条钉真承重而不是摆设。
 ### ⑨ 零规则与写域
 不命名 `R-MOVE-2`／`R-MOVE-3`；`Game::tick()` 不接调度或相位（本批没有任何 tick 侧改动）；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 一字未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`；`implementations/js/**` 只读（只 `git show` 读件）、sabotage 零改动零 stage。写域＝`src/idiomshell.rs`＋`tests/idiomshell.rs`＋`golden-manifest.sha256.txt`＋`src/golden_audit.rs`（名册两处）＋本文。
+
+## P5c68（2026-12-17）取证线 P5b127 自纠回执落地：给「能不能被派发」那个字节上带内值域钉，并把「观测集合 ≠ 静态字节」这条写成会红的断言（不消费未入库的那批）
+
+### ① 先接住他自纠的那句——不接就等于我已经把它当口径用了
+来信原句「`$43,x=#$23` ⇒ 非运动尾 handler」**作废**；他现查后的正确表述是：`mode_gate_8507` 的 C=1 支把槽改派到 `pose7_clear_89e0`，而**该例程体内就有运动内核调用**（`JSR $9DE5`@`ph$89FC`／`JSR $9E38`@`ph$89FF`／`JSR $9DFD`@`ph$8A02`）；它不在 P5b9 那 7 个 M 集 handler 里是因为**四带零观测**，不是因为缺运动尾。
+我侧对**已钉的 PRG 影像**（`workshop/tapes/dd2_source_domain_v1.jsonl`，manifest 第 163 行 `58e92c90…`）独立复算两半（算术复算口径，不是第二台仪器）：
+* 页 6 路由向量表 `TBL-$80CA`（×2 小端）：idx0→`$81CA`、1→`$81F2`、2→`$825C`、8→`$83AD`、26→`$87BF`、27→`$8803`、**35→`$89E0`**、56→`$8E4C`，逐条与他相符；
+* span `[ph$89E0, ph$8A06)` 内 `JSR` 站点＝`ph$89E4/$89E7/$89EA/$89FC/$89FF/$8A02`，后三条操作数 `$9DE5/$9E38/$9DFD`。
+⇒ 两半都成立，所以两名必须分开：`M` 是**带内观测集合**，`体内有 JSR $9E38` 是**静态字节**。这与我侧一贯的「观测值集合／ROM 可能值域」是两个格子这条完全同形，只是这次踩点踩在"哪个 handler 算运动尾"上。
+
+### ② 本批真正落地的东西：路由索引字节的**带内值域**
+`$43,x`（通道列 `raw`）是派发层交给间接跳的那个字节 ⇒ **它的值域就是"什么可被派发"的值域**。三带三套，逐带钉、不并集：`tape_fuzz_long` 41 个／`tape_advL4` 53 个／`tape_play1` 40 个不同值（`ROUTING_RAW_DOMAIN_*`）。同时把两处从"借用生产者的字段名"改成**被检查**：恒等 `ix == raw & $7F`（`HANDLER_INDEX_MASK`）与"有 index 的行 ⇔ 门放行 `p==1`"。
+派发笔数我用**数行**得到（不读他的 `meta.counts`）：1483／2197／2479，与他 P5b96 发布的 gatePass 三数逐带相等 ⇒ 我这台的裁剪口径与他一致，这才是能拿值域说话的前提。
+### ③ `$23` 三带皆未观测＝**这台仪器的签名**，不是"不可能"
+他那支 C=1 若真跑起来，第一次出现在**我这台**里的形式就是某行 `raw == $23`。值域钉把这件事变成红灯（`CarryBranchObserved`），而不是让域静静变宽。
+射程写死：他两带零样本＋我三带零样本是**两台不同采集器各自量到的零**，两者都不是不可能性证明；他 P5b127 的 `TBL8558=[07,06,07]`／`TBL855B=[0e,0f,0f,0d,14]`、两臂零样本、以及「`$0379` 全 ROM 只有 `ph$10523`/`ph$10535` 两个读者」这条新静态证据，**都随 P5b127 一起尚未入库**，本批一律不写进契约，只记为"待盘上核验"。
+### ④ 牙（先证有牙再说落地）
+库内负样例五格（都不碰他的字节，改的是解析出来的行／影像副本）：注入一行 `raw=$23` ⇒ 同刻报 `CarryBranchObserved` **且** `DomainDrifted(extra=[$23], missing=被顶掉的原值)`；给一个未放行行配上 index ⇒ `IndexWithoutPass`；把 `ix` 抬出低七位 ⇒ `MaskNotLowSevenBits`；把影像里那条 `JSR $9E38` 的操作数挪一位 ⇒ `CallSiteMoved`；三带值域两两不等且各有独有字节这条被写成断言 ⇒ 谁把三带并成一张表就红。另把「三带 `m_set` 都不含 35」写成断言：将来真观测到 35，红的是"never observed"那半句，逼人来重写而不是悄悄改口径。
+### ⑤ 明确不覆盖
+三带 ≠ 全库；带内值域不是 ROM 可能值域；**未观测 ≠ 不可能**；`meta.vecN=128` 之外的条目语义没有任何主张；通道的 `handler`／`hn` 名字串仍然只读不解释；「`$23` 会不会被写进 `$43,x`」在机器层是否**可达**本批无主张（他那边 C=1 出口存在性也还没入库）。
+### ⑥ 零规则与写域
+`R-MOVE-2`／`R-MOVE-3` 仍不命名，候选派发模型措辞一字不动；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`；`implementations/js/**` 只读（只 `git show`/读件），sabotage 零改动零 stage。写域＝`src/dispatch_channel.rs`＋`tests/dispatch_channel_audit.rs`＋本文。**无新上钉**（p96 三件早在 manifest 第 115/117/119 行、PRG 影像在第 163 行）⇒ `golden-manifest.sha256.txt` 与 `rust.yml` 零改动。测试 **686 → 693**（净增 7）／0 失败／1 ignored，`fmt --check` 与 `clippy --all-targets` 干净。

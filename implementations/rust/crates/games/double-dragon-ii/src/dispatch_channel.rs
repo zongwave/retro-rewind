@@ -234,6 +234,416 @@ impl DispatchChannel {
         }
         out
     }
+
+    /// The domain as this band's channel recorded it.
+    #[must_use]
+    pub fn routing_domain(&self) -> RoutingDomain {
+        let mut raws = std::collections::BTreeSet::new();
+        let mut sevens = std::collections::BTreeSet::new();
+        let mut out = RoutingDomain {
+            band: self.meta.tape.clone(),
+            rows: self.rows.len(),
+            passed: 0,
+            with_index: 0,
+            raw_domain: Vec::new(),
+            index7_domain: Vec::new(),
+            mask_violations: 0,
+            index_without_pass: 0,
+            pass_without_index: 0,
+            carry_branch_rows: 0,
+        };
+        for row in &self.rows {
+            if row.passed {
+                out.passed += 1;
+            }
+            let Some(raw) = row.index_raw else {
+                if row.passed {
+                    out.pass_without_index += 1;
+                }
+                continue;
+            };
+            out.with_index += 1;
+            if !row.passed {
+                out.index_without_pass += 1;
+            }
+            if raw == ROUTING_INDEX_CARRY_BRANCH {
+                out.carry_branch_rows += 1;
+            }
+            raws.insert(raw);
+            if let Some(seven) = row.index7 {
+                if seven != raw & HANDLER_INDEX_MASK {
+                    out.mask_violations += 1;
+                }
+                sevens.insert(seven);
+            }
+        }
+        out.raw_domain = raws.into_iter().collect();
+        out.index7_domain = sevens.into_iter().collect();
+        out
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The routing-index byte's value domain, per band
+// ---------------------------------------------------------------------------
+
+/// ★ `$43,x` — recorded here as `raw` — is the byte the dispatch layer hands the
+/// indirect jump, so **its value domain is the domain of what can be dispatched at
+/// all**. Three bands give three different domains (40 / 53 / 41 distinct bytes),
+/// so these arrays are per-band readings and are never unioned or averaged: the
+/// forensic line's own rule, applied to this crate's constants, is that a band's
+/// observed value set is neither a ROM value set nor a promise about the next band.
+///
+/// Why pin the sets rather than count them: their P5b127 found the only carry-out
+/// exit of `mode_gate_8507` ending in `sta $43,x,#$23` — a write into this very
+/// byte. So if that branch ever runs, the first signature *in this instrument* is a
+/// routing index of `$23` in the stream. Pinning the domains makes that a red test
+/// instead of a quietly wider domain. Their own two bands saw zero samples of that
+/// branch; this crate's three bands are a second, differently-collected "zero", and
+/// neither is a proof of impossibility.
+pub const ROUTING_INDEX_CARRY_BRANCH: u8 = 0x23;
+
+/// Mask from the routing index to the table index. Verified, not assumed —
+/// [`RoutingDomain::mask_violations`] counts rows where the channel's own `ix`
+/// column disagrees with `raw & MASK`.
+pub const HANDLER_INDEX_MASK: u8 = 0x7f;
+
+pub const ROUTING_RAW_DOMAIN_PLAY1: [u8; 40] = [
+    0x00, 0x01, 0x02, 0x08, 0x0d, 0x12, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x2d, 0x33,
+    0x38, 0x3d, 0x4b, 0x59, 0x80, 0x81, 0x82, 0x88, 0x8d, 0x92, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99,
+    0x9a, 0x9b, 0xad, 0xb3, 0xb8, 0xbd, 0xcb, 0xd9,
+];
+
+pub const ROUTING_RAW_DOMAIN_ADVL4: [u8; 53] = [
+    0x00, 0x01, 0x02, 0x12, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1e, 0x1f, 0x26, 0x2d,
+    0x2f, 0x31, 0x33, 0x38, 0x3d, 0x4e, 0x4f, 0x50, 0x57, 0x59, 0x7f, 0x80, 0x81, 0x82, 0x92, 0x94,
+    0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0x9b, 0x9e, 0x9f, 0xa6, 0xad, 0xaf, 0xb1, 0xb3, 0xb8, 0xbd,
+    0xce, 0xcf, 0xd0, 0xd7, 0xd9,
+];
+
+pub const ROUTING_RAW_DOMAIN_FUZZ_LONG: [u8; 41] = [
+    0x00, 0x01, 0x02, 0x06, 0x08, 0x0d, 0x12, 0x13, 0x14, 0x15, 0x19, 0x1b, 0x22, 0x26, 0x2d, 0x33,
+    0x35, 0x39, 0x3b, 0x4b, 0x59, 0x80, 0x81, 0x82, 0x86, 0x88, 0x8d, 0x92, 0x93, 0x94, 0x95, 0x9b,
+    0xa2, 0xa6, 0xad, 0xb3, 0xb5, 0xb9, 0xbb, 0xcb, 0xd9,
+];
+
+/// One band's observed routing-index domain.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoutingDomain {
+    /// Band name, from `meta.tape`.
+    pub band: String,
+    /// Gate-read rows on this band.
+    pub rows: usize,
+    /// Rows the scan let through (`p == 1`).
+    pub passed: usize,
+    /// Rows carrying a routing index (the producer records one exactly for a
+    /// passed row, which [`audit_routing_domain`] verifies rather than assumes).
+    pub with_index: usize,
+    /// Distinct `raw` bytes, ascending.
+    pub raw_domain: Vec<u8>,
+    /// Distinct `ix` bytes, ascending.
+    pub index7_domain: Vec<u8>,
+    /// Rows where `ix != raw & 0x7f`.
+    pub mask_violations: u64,
+    /// Rows with an index but `p == 0`.
+    pub index_without_pass: u64,
+    /// Rows with `p == 1` but no index.
+    pub pass_without_index: u64,
+    /// Rows carrying [`ROUTING_INDEX_CARRY_BRANCH`].
+    pub carry_branch_rows: u64,
+}
+
+/// One way the routing-index readings can disagree with what is pinned here.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum RoutingDomainFinding {
+    /// A band's domain moved: a byte appeared or vanished.
+    DomainDrifted {
+        /// Band.
+        band: String,
+        /// Bytes only in the pinned domain.
+        missing: Vec<u8>,
+        /// Bytes only in the recording.
+        extra: Vec<u8>,
+    },
+    /// The carry-branch byte turned up on a band.
+    CarryBranchObserved {
+        /// Band.
+        band: String,
+        /// How many rows.
+        rows: u64,
+    },
+    /// `ix` is not `raw & 0x7f` somewhere: the two chains stopped sharing a byte.
+    MaskNotLowSevenBits {
+        /// Band.
+        band: String,
+        /// Rows.
+        rows: u64,
+    },
+    /// A row carries an index although the scan did not let it through.
+    IndexWithoutPass {
+        /// Band.
+        band: String,
+        /// Rows.
+        rows: u64,
+    },
+    /// The scan let a row through but no index was recorded, so the domain is a
+    /// count of a smaller set than the dispatches.
+    PassWithoutIndex {
+        /// Band,
+        band: String,
+        /// Rows.
+        rows: u64,
+    },
+    /// A band this module has no pinned domain for.
+    UnknownBand {
+        /// Band.
+        band: String,
+    },
+}
+
+impl std::fmt::Display for RoutingDomainFinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        fn hexs(v: &[u8]) -> String {
+            v.iter()
+                .map(|b| format!("${b:02x}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        }
+        match self {
+            Self::DomainDrifted {
+                band,
+                missing,
+                extra,
+            } => write!(
+                f,
+                "`{band}`: routing-index domain drifted — gone [{}] / new [{}]",
+                hexs(missing),
+                hexs(extra)
+            ),
+            Self::CarryBranchObserved { band, rows } => write!(
+                f,
+                "`{band}`: routing index ${ROUTING_INDEX_CARRY_BRANCH:02x} observed on {rows} row(s) — the byte the forensic line's carry branch writes is now in the record, so this module's \u{201c}never observed here\u{201d} reading has to be re-stated, not widened"
+            ),
+            Self::MaskNotLowSevenBits { band, rows } => write!(
+                f,
+                "`{band}`: {rows} row(s) where the table index is not the routing index & ${HANDLER_INDEX_MASK:02x}: the two chains no longer read one byte"
+            ),
+            Self::IndexWithoutPass { band, rows } => write!(
+                f,
+                "`{band}`: {rows} row(s) carry a routing index without the gate passing — the domain is no longer a domain of dispatched rows only"
+            ),
+            Self::PassWithoutIndex { band, rows } => write!(
+                f,
+                "`{band}`: {rows} row(s) passed the gate with no routing index recorded — the domain silently counts fewer rows than were dispatched"
+            ),
+            Self::UnknownBand { band } => write!(
+                f,
+                "band `{band}` has no pinned routing-index domain: pin one from its own recording instead of borrowing another band's"
+            ),
+        }
+    }
+}
+
+/// The pinned domain for a band, or `None` if this module has no reading for it.
+#[must_use]
+pub fn published_routing_domain(band: &str) -> Option<&'static [u8]> {
+    match band {
+        BAND_PLAY1 => Some(&ROUTING_RAW_DOMAIN_PLAY1),
+        BAND_ADVL4 => Some(&ROUTING_RAW_DOMAIN_ADVL4),
+        BAND_FUZZ_LONG => Some(&ROUTING_RAW_DOMAIN_FUZZ_LONG),
+        _ => None,
+    }
+}
+
+/// Check one band's channel against this module's pinned domain.
+///
+/// Silent means four things hold at once on that band: the recorded domain equals
+/// the pinned one, no row carries [`ROUTING_INDEX_CARRY_BRANCH`], `ix` is always
+/// `raw & 0x7f`, and an index is recorded for a row exactly when the gate passed.
+#[must_use]
+pub fn audit_routing_domain(channel: &DispatchChannel) -> Vec<RoutingDomainFinding> {
+    let domain = channel.routing_domain();
+    let mut findings = Vec::new();
+    if domain.mask_violations > 0 {
+        findings.push(RoutingDomainFinding::MaskNotLowSevenBits {
+            band: domain.band.clone(),
+            rows: domain.mask_violations,
+        });
+    }
+    if domain.index_without_pass > 0 {
+        findings.push(RoutingDomainFinding::IndexWithoutPass {
+            band: domain.band.clone(),
+            rows: domain.index_without_pass,
+        });
+    }
+    if domain.pass_without_index > 0 {
+        findings.push(RoutingDomainFinding::PassWithoutIndex {
+            band: domain.band.clone(),
+            rows: domain.pass_without_index,
+        });
+    }
+    if domain.carry_branch_rows > 0 {
+        findings.push(RoutingDomainFinding::CarryBranchObserved {
+            band: domain.band.clone(),
+            rows: domain.carry_branch_rows,
+        });
+    }
+    let Some(pinned) = published_routing_domain(&domain.band) else {
+        findings.push(RoutingDomainFinding::UnknownBand { band: domain.band });
+        return findings;
+    };
+    let missing: Vec<u8> = pinned
+        .iter()
+        .copied()
+        .filter(|b| !domain.raw_domain.contains(b))
+        .collect();
+    let extra: Vec<u8> = domain
+        .raw_domain
+        .iter()
+        .copied()
+        .filter(|b| !pinned.contains(b))
+        .collect();
+    if !missing.is_empty() || !extra.is_empty() {
+        findings.push(RoutingDomainFinding::DomainDrifted {
+            band: domain.band,
+            missing,
+            extra,
+        });
+    }
+    findings
+}
+
+// ---------------------------------------------------------------------------
+// The static side of the same byte: what a routing index resolves to
+// ---------------------------------------------------------------------------
+
+/// Physical PRG offset of the page-6 routing vector table (logical `$80CA`; the
+/// low slot sits at the same offset). Each entry is two bytes little-endian and the
+/// dispatch adds the index's bit 7 back only when choosing the chain, which is why
+/// [`HANDLER_INDEX_MASK`] exists.
+pub const ROUTING_VECTOR_TABLE_PHYS: u32 = 0x0_80ca;
+
+/// Entries in that table (`meta.vecN`).
+pub const ROUTING_VECTOR_TABLE_ENTRIES: usize = 128;
+
+/// Resolve a routing index the way the indirect jump does.
+#[must_use]
+pub fn routing_target(image: &crate::prgimage::PrgImage, index: u8) -> u16 {
+    let slot = usize::from(index) % ROUTING_VECTOR_TABLE_ENTRIES;
+    let pair: [u8; 2] = image.window(ROUTING_VECTOR_TABLE_PHYS + 2 * slot as u32);
+    u16::from_le_bytes(pair)
+}
+
+/// Where index 35 — the byte the carry branch writes — sends a slot. Recomputed
+/// from the pinned image by [`audit_carry_branch_target`] and kept as a constant so
+/// a moving ROM is a red test rather than a silently different sentence.
+pub const CARRY_BRANCH_HANDLER: u16 = 0x89e0;
+
+/// That handler's span as the forensic line's idiom roster bounds it. A
+/// **their-side** boundary: this module only reads inside it and never claims the
+/// span is what the CPU executes.
+pub const CARRY_BRANCH_HANDLER_SPAN: (u32, u32) = (0x0_89e0, 0x0_8a06);
+
+/// `JSR` sites inside that span, as `(phys, target)`. The middle one is the motion
+/// kernel entry this crate's own instrument hooks.
+///
+/// ★ The reason this list is here at all: their P5b127 correction. That handler is
+/// **absent from the band-observed `M` set of every published band** and it is
+/// **statically full of kernel calls** — both readings are correct because they are
+/// different instruments (`M` is "observed on this band", this list is "present in
+/// these bytes"). Any sentence of the form "`$23` dispatches to something with no
+/// motion tail" is unsupported in both directions and is the exact confusion
+/// [`crate::golden_audit`] keeps separate as observed-set versus possible-value.
+pub const CARRY_BRANCH_KERNEL_CALLS: [(u32, u16); 3] =
+    [(0x0_89fc, 0x9de5), (0x0_89ff, 0x9e38), (0x0_8a02, 0x9dfd)];
+
+/// One way the static side can disagree with the constants above.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum CarryBranchFinding {
+    /// The table entry for index 35 is not [`CARRY_BRANCH_HANDLER`].
+    TargetDrifted {
+        /// What the image holds.
+        rom: u16,
+        /// What this module pins.
+        code: u16,
+    },
+    /// A pinned `JSR` site is not a `JSR` to the pinned target any more.
+    CallSiteMoved {
+        /// Physical offset read.
+        phys: u32,
+        /// Opcode found there.
+        opcode: u8,
+        /// Operand found there.
+        operand: u16,
+        /// What this module pins.
+        expected: u16,
+    },
+    /// The pinned span runs past the image.
+    SpanOutsideImage {
+        /// Pinned span.
+        span: (u32, u32),
+        /// Image length.
+        len: usize,
+    },
+}
+
+impl std::fmt::Display for CarryBranchFinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::TargetDrifted { rom, code } => write!(
+                f,
+                "routing vector table entry 35 reads ${rom:04x}, this module cites ${code:04x}: the ROM image or the coordinate system moved"
+            ),
+            Self::CallSiteMoved {
+                phys,
+                opcode,
+                operand,
+                expected,
+            } => write!(
+                f,
+                "phys ${phys:05x} reads {:02x} {:04x}, expected a JSR to ${expected:04x}: the static \u{201c}this handler calls the kernel\u{201d} leg needs re-reading",
+                opcode, operand
+            ),
+            Self::SpanOutsideImage { span, len } => write!(
+                f,
+                "pinned span ${:05x}..${:05x} runs past the {}-byte image",
+                span.0, span.1, len
+            ),
+        }
+    }
+}
+
+/// Read the static side out of the image the repository already carries.
+#[must_use]
+pub fn audit_carry_branch_target(image: &crate::prgimage::PrgImage) -> Vec<CarryBranchFinding> {
+    let mut findings = Vec::new();
+    let target = routing_target(image, ROUTING_INDEX_CARRY_BRANCH);
+    if target != CARRY_BRANCH_HANDLER {
+        findings.push(CarryBranchFinding::TargetDrifted {
+            rom: target,
+            code: CARRY_BRANCH_HANDLER,
+        });
+    }
+    if CARRY_BRANCH_HANDLER_SPAN.1 as usize > image.bytes.len() {
+        findings.push(CarryBranchFinding::SpanOutsideImage {
+            span: CARRY_BRANCH_HANDLER_SPAN,
+            len: image.bytes.len(),
+        });
+        return findings;
+    }
+    for (phys, expected) in CARRY_BRANCH_KERNEL_CALLS {
+        let bytes: [u8; 3] = image.window(phys);
+        let operand = u16::from_le_bytes([bytes[1], bytes[2]]);
+        if bytes[0] != 0x20 || operand != expected {
+            findings.push(CarryBranchFinding::CallSiteMoved {
+                phys,
+                opcode: bytes[0],
+                operand,
+                expected,
+            });
+        }
+    }
+    findings
 }
 
 fn boolean(value: &serde_json::Value, field: &str, where_: &str) -> bool {

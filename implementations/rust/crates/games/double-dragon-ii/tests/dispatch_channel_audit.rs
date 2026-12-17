@@ -31,14 +31,18 @@
 //!   — see `specs/gamediff`, P5c44 §③.
 
 use double_dragon_ii::dispatch_channel::{
-    default_dispatch_channel_advl4_path, default_dispatch_channel_fuzz_long_path,
-    default_dispatch_channel_play1_path, read_dispatch_channel, DispatchChannel, BAND_ADVL4,
-    BAND_FUZZ_LONG, BAND_PLAY1, CHANNEL_SCHEMA,
+    audit_carry_branch_target, audit_routing_domain, default_dispatch_channel_advl4_path,
+    default_dispatch_channel_fuzz_long_path, default_dispatch_channel_play1_path,
+    published_routing_domain, read_dispatch_channel, routing_target, CarryBranchFinding,
+    DispatchChannel, RoutingDomainFinding, BAND_ADVL4, BAND_FUZZ_LONG, BAND_PLAY1,
+    CARRY_BRANCH_HANDLER, CARRY_BRANCH_KERNEL_CALLS, CHANNEL_SCHEMA, HANDLER_INDEX_MASK,
+    ROUTING_INDEX_CARRY_BRANCH,
 };
 use double_dragon_ii::golden_audit::{
     kernel_channel_findings, kernel_channel_join, ChannelJoinFinding, KernelChannelJoin,
 };
 use double_dragon_ii::param::HandlerBlock;
+use double_dragon_ii::prgimage::{default_prg_image_path, read_prg_image};
 use double_dragon_ii::trace::{
     default_trace_v6_path, read_flow_trace, read_index_channel, FlowTrace, IndexChannel,
 };
@@ -612,4 +616,244 @@ fn a_row_line_short_of_the_meta_count_stops_the_reader() {
     let path = scratch.path("one-row.jsonl");
     std::fs::write(&path, format!("{meta}\n{row}\n")).expect("write fixture");
     let _ = read_dispatch_channel(&path);
+}
+
+// ---------------------------------------------------------------------------
+// P5c68: the routing-index byte's own domain, and the static side of index $23
+// ---------------------------------------------------------------------------
+
+/// Every published band closes its own pinned routing-index domain: no byte added,
+/// none dropped, no row carrying the byte the forensic line's carry branch writes
+/// (`sta $43,x,#$23` in `mode_gate_8507`'s C=1 exit), `ix` always `raw & $7F`, and an
+/// index recorded exactly for the rows the gate let through.
+///
+/// The four `passed` counts below are also the cross-tool leg: they are the same
+/// gate-pass numbers their P5b96 channel published (1483 / 2197 / 2479), reached
+/// here by counting rows instead of reading their `counts` block.
+#[test]
+fn every_band_closes_its_own_routing_index_domain() {
+    let expected: [(&str, usize, usize, usize); 3] = [
+        (BAND_FUZZ_LONG, 1483, 1483, 41),
+        (BAND_ADVL4, 2197, 2197, 53),
+        (BAND_PLAY1, 2479, 2479, 40),
+    ];
+    for (band, passed, with_index, domain) in expected {
+        let channel = band_channel(band);
+        let found = channel.routing_domain();
+        assert_eq!(
+            audit_routing_domain(&channel),
+            Vec::new(),
+            "band {band}: routing-domain findings"
+        );
+        assert_eq!(found.passed, passed, "band {band}: gate-passed rows");
+        assert_eq!(
+            found.with_index, with_index,
+            "band {band}: rows with an index"
+        );
+        assert_eq!(
+            found.raw_domain.len(),
+            domain,
+            "band {band}: distinct routing indices"
+        );
+        assert_eq!(
+            found.carry_branch_rows, 0,
+            "band {band}: the carry-branch byte is unobserved on this band"
+        );
+        assert_eq!(
+            published_routing_domain(band).map(<[u8]>::len),
+            Some(domain),
+            "band {band}: pinned domain length must match the recording"
+        );
+    }
+}
+
+/// The three domains are three different sets, so no band may stand in for another
+/// and nobody may quote a union: `41 / 53 / 40` bytes with bytes unique to each.
+#[test]
+fn the_three_domains_are_not_one_domain_repeated() {
+    let domains: Vec<(String, Vec<u8>)> = [BAND_FUZZ_LONG, BAND_ADVL4, BAND_PLAY1]
+        .into_iter()
+        .map(|b| {
+            let d = band_channel(b).routing_domain();
+            (d.band, d.raw_domain)
+        })
+        .collect();
+    for (a, b) in [(0, 1), (0, 2), (1, 2)] {
+        assert_ne!(
+            domains[a].1, domains[b].1,
+            "{} and {} would share one domain",
+            domains[a].0, domains[b].0
+        );
+        let only_a: Vec<u8> = domains[a]
+            .1
+            .iter()
+            .copied()
+            .filter(|x| !domains[b].1.contains(x))
+            .collect();
+        assert!(
+            !only_a.is_empty(),
+            "{} has no byte that {} lacks: the sets are not band-local",
+            domains[a].0,
+            domains[b].0
+        );
+    }
+    let shared: Vec<u8> = domains[0]
+        .1
+        .iter()
+        .copied()
+        .filter(|x| domains[1].1.contains(x) && domains[2].1.contains(x))
+        .collect();
+    assert!(
+        !shared.contains(&ROUTING_INDEX_CARRY_BRANCH),
+        "the carry-branch byte is in the shared part: the reading it falsifies is gone"
+    );
+}
+
+/// The domain leg has teeth: the first row that carries `$23` is refused rather than
+/// absorbed, and it is refused twice — once as the byte the reading was about, once
+/// as a domain that moved.
+#[test]
+fn the_first_carry_branch_row_is_refused_rather_than_absorbed() {
+    let mut channel = band_channel(BAND_PLAY1);
+    let rows_before = channel.routing_domain().carry_branch_rows;
+    assert_eq!(rows_before, 0);
+    let victim = channel
+        .rows
+        .iter_mut()
+        .find(|row| row.index_raw.is_some())
+        .expect("play1 has dispatched rows");
+    let lost = victim.index_raw.expect("checked above");
+    victim.index_raw = Some(ROUTING_INDEX_CARRY_BRANCH);
+    victim.index7 = Some(ROUTING_INDEX_CARRY_BRANCH & 0x7f);
+    let findings = audit_routing_domain(&channel);
+    assert!(
+        findings.iter().any(
+            |f| matches!(f, RoutingDomainFinding::CarryBranchObserved { rows, .. } if *rows == 1)
+        ),
+        "a $23 row did not raise the carry-branch finding: {findings:?}"
+    );
+    assert!(
+        findings.iter().any(
+            |f| matches!(f, RoutingDomainFinding::DomainDrifted { extra, missing, .. }
+            if extra == &vec![ROUTING_INDEX_CARRY_BRANCH] && missing.contains(&lost))
+        ),
+        "the same row did not move the domain: {findings:?}"
+    );
+}
+
+/// `ix == raw & $7F` is a checked equality, not an assumption borrowed from the
+/// producer's field names.
+#[test]
+fn a_table_index_outside_the_low_seven_bits_is_refused() {
+    let mut channel = band_channel(BAND_ADVL4);
+    assert_eq!(audit_routing_domain(&channel), Vec::new());
+    let victim = channel
+        .rows
+        .iter_mut()
+        .find(|row| row.index7.is_some())
+        .expect("advL4 has dispatched rows");
+    victim.index7 = Some(victim.index7.expect("checked above") | 0x80);
+    assert!(
+        audit_routing_domain(&channel)
+            .iter()
+            .any(|f| matches!(f, RoutingDomainFinding::MaskNotLowSevenBits { .. })),
+        "an ix with bit 7 set did not raise the mask finding"
+    );
+}
+
+/// An index recorded on a row the gate did not let through stops the domain from
+/// being "the domain of dispatched rows", which is what every sentence about it
+/// claims.
+#[test]
+fn an_index_on_an_unpassed_row_stops_being_a_dispatch_domain() {
+    let mut channel = band_channel(BAND_FUZZ_LONG);
+    let victim = channel
+        .rows
+        .iter_mut()
+        .find(|row| !row.passed)
+        .expect("fuzz_long has unpassed gate reads");
+    victim.index_raw = Some(0x12);
+    victim.index7 = Some(0x12);
+    assert!(
+        audit_routing_domain(&channel)
+            .iter()
+            .any(|f| matches!(f, RoutingDomainFinding::IndexWithoutPass { .. })),
+        "an index without a gate pass went unremarked"
+    );
+}
+
+/// The static side, recomputed from the image this repository carries: index `$23`
+/// resolves to `$89E0`, and that handler's own span contains three `JSR` sites, one
+/// of which is the motion kernel entry.
+///
+/// ★ Both halves of the sentence are load-bearing. Their P5b127 correction is that
+/// this handler is **absent from every band's observed `M` set** while being
+/// **statically full of kernel calls** — so "`$23` dispatches to something with no
+/// motion tail" is unsupported, and the reason it never produced a kernel event in
+/// the published bands is that it was never observed there at all. Observed-set and
+/// possible-value stay two names; this test is where the two are held side by side.
+#[test]
+fn the_carry_branch_target_statics_a_kernel_call_it_was_never_observed_running() {
+    let image = read_prg_image(default_prg_image_path());
+    assert_eq!(
+        audit_carry_branch_target(&image),
+        Vec::new(),
+        "static leg findings"
+    );
+    assert_eq!(
+        routing_target(&image, ROUTING_INDEX_CARRY_BRANCH),
+        CARRY_BRANCH_HANDLER
+    );
+    assert!(
+        CARRY_BRANCH_KERNEL_CALLS
+            .iter()
+            .any(|(_, target)| *target == 0x9e38),
+        "the pinned call sites no longer include the kernel entry this crate hooks"
+    );
+    for band in [BAND_FUZZ_LONG, BAND_ADVL4, BAND_PLAY1] {
+        let m = band_channel(band).meta.m_set;
+        let index = ROUTING_INDEX_CARRY_BRANCH & HANDLER_INDEX_MASK;
+        assert_eq!(index, 35);
+        assert!(
+            !m.contains(&index),
+            "band {band}: the handler is now inside the observed set, so the \
+             \u{201c}never observed\u{201d} half of this sentence needs re-reading"
+        );
+    }
+    // Their corrected table row, verified rather than copied.
+    for (index, target) in [
+        (0u8, 0x81cau16),
+        (1, 0x81f2),
+        (2, 0x825c),
+        (8, 0x83ad),
+        (26, 0x87bf),
+        (27, 0x8803),
+        (35, 0x89e0),
+        (56, 0x8e4c),
+    ] {
+        assert_eq!(
+            routing_target(&image, index),
+            target,
+            "routing vector table entry {index}"
+        );
+    }
+}
+
+/// ... and that static leg can go red: moving the kernel `JSR` inside the handler is
+/// caught, which is what makes the sentence above a reading rather than a comment.
+#[test]
+fn a_moved_kernel_call_inside_that_handler_is_caught() {
+    let mut image = read_prg_image(default_prg_image_path());
+    let (phys, _) = CARRY_BRANCH_KERNEL_CALLS
+        .iter()
+        .find(|(_, target)| *target == 0x9e38)
+        .expect("kernel call site pinned");
+    let at = *phys as usize;
+    image.bytes[at + 1] ^= 0xff;
+    assert!(
+        audit_carry_branch_target(&image)
+            .iter()
+            .any(|f| matches!(f, CarryBranchFinding::CallSiteMoved { phys: p, expected: 0x9e38, .. } if *p == *phys)),
+        "a moved JSR $9E38 went unremarked"
+    );
 }
