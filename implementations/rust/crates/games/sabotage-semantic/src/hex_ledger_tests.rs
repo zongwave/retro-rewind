@@ -315,8 +315,9 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// **359**. Fixing [`find_sites`] (see [`a_type_suffix_does_not_launder_a_site`]) made those
 /// four visible in the same commit that raised the budget — **no source line moved** between
 /// the two readings. This is the one place the ratchet runs "upwards": it corrects what the
-/// ruler could see, not what the code had been cleaned to. The four now sit with the
-/// `$43F4..$43FB` block they belong to, named in the next batch (queue head 【P220a】①).
+/// ruler could see, not what the code had been cleaned to. ★【P222a】 named that whole
+/// block — the ground columns around the centre `init_game` raises — so all four typed
+/// sites and the nine counted ones left together, 359→348.
 /// Lowering a number is the intended edit; raising one needs a sentence about why an
 /// address could not be named in [`crate::ram_map`].
 const BUDGET: [(&str, usize); 6] = [
@@ -325,7 +326,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 359),
+    ("semantic_routines", 348),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to

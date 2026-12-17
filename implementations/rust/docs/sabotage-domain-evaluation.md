@@ -3119,3 +3119,42 @@ call A–转子–call B 在写轴上同序、页面每笔改动都有署名画�
   本批**只报数不命名**——`$43F5`/`$43F6` 的角色读数来自既有 listing，写者仍未在融合层里指认。
 - **闸门**：`sabotage-domain --lib` **478** 同数（4.69 s）／`sabotage-semantic --lib` 586→**587 passed／39 ignored**
   （205.68 s）／`cargo check --all-targets` 两条目标干净／`cargo fmt --check` 净／clippy 两 crate 内仍只剩既有那一条。
+
+**——P222a 落地（本批自指不写 SHA，用 `git log --oneline --grep='P222a'` 找）：ground 表的中段——选边读的是城中心隆起两侧的**肩**，而两个求和窗口各自少加基址那一列**
+
+- **这块地址是什么**：`$43F4..$43FB` 不是一座新岛，而是 **ground 表（`GROUND_BASE = $43E5`，40 列）的中段**。
+  listing 全库对这一族的引用共 **11 处＝5 读（`$5908..$5929`）＋6 写（`$5D6C..$5D7D`）**。
+  **写者只有一处**＝`init_game`（`$5CEC`）：`$5D6A` `LDA #$04` 后四笔 store 把 ground 列 17..20 垫到 4，
+  `$5D78` `LDA #$03` 后两笔把列 16 与列 21 垫到 3——**城中心由此隆起**，列 15／列 22 由同一例程前面的
+  清零循环留在 0。
+- **读者是选边**：`check_sabotage`（`$58F8`）四级判据——列 16 `>= 4` ⇒ 边 1；列 21 `>= 4` ⇒ 边 2；
+  列 15 `>= 3` ⇒ 边 1；列 22 `>= 3` ⇒ 边 2；都不中才比两个半城窗口的和。★**读的全是隆起块两侧的"肩"，
+  隆起本身（crest 四列）一位都不读**：把它们灌成 `0xFF` 也选不出任何一边，这条"不读"已被证人钉成口径。
+- **★最贵的一条：窗口是 15 列，不是 16 列**。两道求和循环的 `DEX`（`$592C`/`$593B`）都跑在 `BNE` **之前**，
+  所以读 `base + 0` 的那一轮从不发生：`ADC $43FA,X` 实际加 `$43FB..$4409`，`ADC $43E5,X` 实际加
+  `$43E6..$43F4`。⇒★**ground 列 0（`$43E5` 本身）既不测也不进和——选边这只眼睛完全看不见它**。
+  ★这条不是我推出来的，是**证人首跑把我的假设咬红**咬出来的（我原写"窗口含基址"，红在 `left: 0, right: 2`）。
+- **账动了多少**：`semantic_routines` 裸点 **359→348**——9 枚计数点＋【P221a】刚暴露的 2 枚戴帽点
+  （`0x43F5u16`/`0x43F6u16`）一起走；两个求和循环的 `0x0F` 也换成 `SIDE_PICK_WINDOW_ADDS`。
+  `named` 实测 **216 一位没涨**：七枚新名全是派生式（`SIDE_PICK_WINDOW_COLUMNS`＝16 取自两处 `LDX #$0F`、
+  `SIDE_PICK_WINDOW_ADDS`＝15、`INNER_LEFT = GROUND_BASE + 16`、`OUTER_LEFT = INNER_LEFT − 1`、
+  `CREST_BASE = INNER_LEFT + 1`、`CREST_COLUMNS`＝4、`INNER_RIGHT = CREST_BASE + 4`、`OUTER_RIGHT = INNER_RIGHT + 1`），
+  没引入一条新十六进制字面量。
+- **证人** `the_side_pick_reads_the_ground_flanks_around_the_crest_it_raises` 三面口径：**律**（六枚名字逐枚
+  等于 listing 字面量＋五条窗口算式，含"左窗口的和正好停在外肩"与"右窗口加到 ground 列 36"）；
+  **init 内容**（真跑 `$5CEC`，从具名格读回 3／4／0）；**判据表**（真跑 `$58F8`，八种地面：平局不选／
+  隆起态差一格不选／crest 灌满不选／两肩到栏选边／两外肩到低栏选边／四枚 1 格短列靠和选边，
+  外加两条**基址不进和的判别式**——同一列摆 `3`＋隔壁 `1` 不进和，挪开一格就进）。
+- **牙**：三枚全咬红，且都跑在 **0.31 s 的子集**上（外肩内移一格 ⇒ 2 红／0.09 s；内肩落进 crest ⇒
+  2 红／0.10 s；crest 少一列 ⇒ 2 红／0.10 s）。★每颗都是**新证人＋
+  `routine_equiv_tests::semantic_routines_match_generated_stream` 一起红**：派生名字一旦漂一格，融合层的
+  操作数就对不上 ROM 指令流——这条等值闸是命名类变异的深度网。三枚都跑完即 `cp -a` 还原并 `touch`
+  （【P221a】那条工具教训），`cmp` 证逐字节相同。
+- **没证什么**：零新增世界规则、页面残差一分未动 ⇒ **完成度仍按 ≈70% 记**；"隆起为什么在正中间""为什么
+  外肩的栏比内肩低一格"本批**不解释**，只知道机器这么读；crest 四列运行时还有没有别的写者未证
+  （listing 里除 `init_game` 无人写它们）；边 1＝左／边 2＝右沿用融合层既有 `sabo_left`/`sabo_right` 口径，
+  不重证；**列 0 被整体无视是不是机器自己的疏漏，未证**。
+- **闸门**：`sabotage-domain --lib` **478** 同数／`sabotage-semantic --lib` 587→**588 passed／39 ignored**
+  （最终字节复跑）／`cargo check --all-targets` 两条目标干净／`cargo fmt --check` 净／clippy 两 crate 内仍只剩
+  既有那一条。★过程中清掉两条自找的新警告：`SIDE_PICK_WINDOW_ADDS` 先只在测试里用（lib 目标读成 dead_code）
+  ⇒ 改为融合层求和计数器的操作数用它；doc 行以 `+` 开头被 markdown 当列表项 ⇒ 重排。

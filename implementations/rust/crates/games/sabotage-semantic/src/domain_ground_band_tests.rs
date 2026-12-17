@@ -721,3 +721,233 @@ fn observe_machine_only_cell_changes() {
         }
     }
 }
+
+/// Return address the fused `init_game` enters at (`$5CEC`), i.e. the routine that
+/// raises the centre of the ground table before the first wave.
+const INIT_GAME: u16 = 0x5cec;
+
+/// An impossible return address: a routine that RTSes into it has run to completion.
+const SENTINEL: u16 = 0x02ff;
+
+/// Step `entry` with a sentinel return address, as the other routine-level witnesses do.
+fn run_routine(m: &mut SemanticMachine, entry: u16) {
+    m.cpu.sp = 0xfd;
+    m.bus.ram[0x01fe] = (SENTINEL & 0xff) as u8;
+    m.bus.ram[0x01ff] = (SENTINEL >> 8) as u8;
+    m.cpu.pc = entry;
+    m.cpu.crashed = false;
+    m.cpu.reset_pending = false;
+    m.cpu.pending_nmi = false;
+    m.cpu.pending_irq = false;
+    let mut steps = 0u64;
+    while m.cpu.pc != SENTINEL + 1 && !m.cpu.crashed {
+        m.step();
+        steps += 1;
+        assert!(
+            steps < 2_000_000,
+            "routine ${entry:04X} stuck at ${:04X}",
+            m.cpu.pc
+        );
+    }
+    assert!(!m.cpu.crashed, "routine ${entry:04X} crashed the cpu");
+}
+
+/// Ask the board's own `check_sabotage` which half it sends the saboteur to, with the
+/// ground columns in `heights` and every other ground column flat.
+///
+/// The routine's two entry gates are asserted open rather than assumed: it returns at
+/// once when the gun-death timer is running, and takes the walker path when a walk is
+/// already in progress. A fresh machine answers zero for both.
+fn side_picked_from(heights: &[(u16, u8)]) -> u8 {
+    let mut m = SemanticMachine::new();
+    assert_eq!(
+        m.peek(crate::ram_map::GUN_DESTROY_TIMER),
+        0,
+        "gate 1: a live gun-death timer would make the routine return unread"
+    );
+    assert_eq!(
+        m.peek(crate::ram_map::WALK_IN_PROGRESS),
+        0,
+        "gate 2: a walk already in progress would take the walker path"
+    );
+    for (column, height) in heights {
+        m.poke(*column, *height);
+    }
+    run_routine(&mut m, CHECK_SABOTAGE);
+    m.peek(SABOTAGE_SIDE)
+}
+
+/// ★【P222a】The centre of the city is **raised**, and the side the saboteur is sent to
+/// is read off the **flanks of that rise** — not off the rise itself, and not off a die.
+///
+/// Three lenses, in the order the asserts run:
+///
+/// 1. **The law.** Six names, each equal to the literal the listing spells, and every
+///    one of them derived from [`crate::ram_map::GROUND_BASE`] plus window arithmetic —
+///    so the flank positions cannot drift away from the windows they flank.
+/// 2. **What `init_game` paints.** Run `$5CEC` and read the six columns back: the crest
+///    is `4`, the two inner flanks are `3` (one step under the bar that would pick a
+///    side), the outer flanks are flat.
+/// 3. **What `check_sabotage` reads.** The decision table, on the board's own routine:
+///    the raised start picks nobody; maxing the **crest** out to `0xFF` still picks
+///    nobody (★the crest is not in the decision at all); each inner flank at `4` picks
+///    its half; each outer flank at the lower bar `3` picks the same half; and when no
+///    single column clears its bar, the two 16-column sums decide. The sums also pin
+///    the one-column **asymmetry**: `$43FA` is both a tested flank and the first column
+///    of the right sum, while `$43F5` — the left half's inner flank — sits **outside**
+///    the left sum and contributes nothing to it.
+#[test]
+fn the_side_pick_reads_the_ground_flanks_around_the_crest_it_raises() {
+    use crate::ram_map::{
+        GROUND_BASE, GROUND_CREST_BASE, GROUND_CREST_COLUMNS, SIDE_PICK_INNER_LEFT,
+        SIDE_PICK_INNER_RIGHT, SIDE_PICK_OUTER_LEFT, SIDE_PICK_OUTER_RIGHT, SIDE_PICK_WINDOW_ADDS,
+        SIDE_PICK_WINDOW_COLUMNS,
+    };
+
+    // Lens 1 — the names against the listing, and against the window law.
+    assert_eq!(
+        SIDE_PICK_INNER_LEFT, 0x43f5,
+        "first test's column vs listing"
+    );
+    assert_eq!(
+        SIDE_PICK_OUTER_LEFT, 0x43f4,
+        "third test's column vs listing"
+    );
+    assert_eq!(
+        SIDE_PICK_INNER_RIGHT, 0x43fa,
+        "second test's column vs listing"
+    );
+    assert_eq!(
+        SIDE_PICK_OUTER_RIGHT, 0x43fb,
+        "fourth test's column vs listing"
+    );
+    assert_eq!(GROUND_CREST_BASE, 0x43f6, "first `#$04` store vs listing");
+    assert_eq!(
+        SIDE_PICK_INNER_LEFT,
+        GROUND_BASE + SIDE_PICK_WINDOW_COLUMNS as u16,
+        "the left inner flank is the column right after the 16-column left window"
+    );
+    assert_eq!(
+        SIDE_PICK_OUTER_LEFT + 1,
+        SIDE_PICK_INNER_LEFT,
+        "the two left tests are adjacent columns, outer nearer the city edge"
+    );
+    assert_eq!(
+        GROUND_CREST_BASE + GROUND_CREST_COLUMNS as u16,
+        SIDE_PICK_INNER_RIGHT,
+        "the four `#$04` columns lie in the gap between the two windows"
+    );
+    assert_eq!(
+        SIDE_PICK_INNER_RIGHT + SIDE_PICK_WINDOW_ADDS as u16,
+        GROUND_BASE + 36,
+        "the right window adds the fifteen columns above its base, ending on ground column 36"
+    );
+    assert_eq!(
+        GROUND_BASE + SIDE_PICK_WINDOW_ADDS as u16,
+        SIDE_PICK_OUTER_LEFT,
+        "the left window adds the fifteen columns above its base, ending on the outer flank"
+    );
+    assert_eq!(
+        SIDE_PICK_OUTER_RIGHT - 1,
+        SIDE_PICK_INNER_RIGHT,
+        "the two right tests are adjacent columns, outer further from the centre"
+    );
+
+    // Lens 2 — init_game raises exactly these columns.
+    let mut m = SemanticMachine::new();
+    run_routine(&mut m, INIT_GAME);
+    assert_eq!(m.peek(SIDE_PICK_INNER_LEFT), 3, "left inner shoulder");
+    assert_eq!(m.peek(SIDE_PICK_INNER_RIGHT), 3, "right inner shoulder");
+    for offset in 0..GROUND_CREST_COLUMNS as u16 {
+        assert_eq!(
+            m.peek(GROUND_CREST_BASE + offset),
+            4,
+            "crest column {offset}"
+        );
+    }
+    assert_eq!(
+        m.peek(SIDE_PICK_OUTER_LEFT),
+        0,
+        "the rise does not reach the outer flank"
+    );
+    assert_eq!(m.peek(SIDE_PICK_OUTER_RIGHT), 0, "nor its mirror");
+
+    // Lens 3 — the decision table, run through the board's own routine.
+    let flat: &[(u16, u8)] = &[];
+    assert_eq!(
+        side_picked_from(flat),
+        0,
+        "a flat city sends the saboteur nowhere"
+    );
+    assert_eq!(
+        side_picked_from(&[(SIDE_PICK_INNER_LEFT, 3), (SIDE_PICK_INNER_RIGHT, 3)]),
+        0,
+        "the raised start is one step under both bars and picks nobody"
+    );
+    let crest: Vec<(u16, u8)> = (0..GROUND_CREST_COLUMNS as u16)
+        .map(|n| (GROUND_CREST_BASE + n, 0xff))
+        .collect();
+    assert_eq!(
+        side_picked_from(&crest),
+        0,
+        "★maxing the crest out changes nobody's mind: check_sabotage never reads it"
+    );
+    assert_eq!(
+        side_picked_from(&[(SIDE_PICK_INNER_LEFT, 4)]),
+        1,
+        "the left inner flank at its bar sends the walk to the left half"
+    );
+    assert_eq!(
+        side_picked_from(&[(SIDE_PICK_INNER_RIGHT, 4)]),
+        2,
+        "the right inner flank at its bar sends it to the right half"
+    );
+    assert_eq!(
+        side_picked_from(&[(SIDE_PICK_OUTER_LEFT, 3)]),
+        1,
+        "the outer flank clears its own, lower bar"
+    );
+    assert_eq!(
+        side_picked_from(&[(SIDE_PICK_OUTER_RIGHT, 3)]),
+        2,
+        "and so does its mirror"
+    );
+    // Sums: no single column reaches a bar, yet a half with four columns of ground wins.
+    let right_sum: Vec<(u16, u8)> = (1..5).map(|n| (SIDE_PICK_INNER_RIGHT + n, 1)).collect();
+    assert_eq!(
+        side_picked_from(&right_sum),
+        2,
+        "four short columns inside the right window still pick the right half"
+    );
+    // ★The drop-the-base law, discriminated both ways: a `3` parked **on** a window's
+    // base column earns that half nothing, while the same total spread one column
+    // further out clears the bar. If the base were summed, each first case would pick.
+    assert_eq!(
+        side_picked_from(&[(SIDE_PICK_INNER_RIGHT, 3), (SIDE_PICK_OUTER_RIGHT, 1)]),
+        0,
+        "`$43FA` is tested as a flank but never added into its own window"
+    );
+    assert_eq!(
+        side_picked_from(&[(SIDE_PICK_OUTER_RIGHT, 2), (SIDE_PICK_OUTER_RIGHT + 1, 2)]),
+        2,
+        "the same four units, one column off the base, do reach the bar"
+    );
+    assert_eq!(
+        side_picked_from(&[(GROUND_BASE, 3), (GROUND_BASE + 1, 1)]),
+        0,
+        "★ground column 0 is neither tested nor summed: the side pick cannot see it"
+    );
+    let left_sum: Vec<(u16, u8)> = (0..4).map(|n| (SIDE_PICK_OUTER_LEFT - n, 1)).collect();
+    assert_eq!(
+        side_picked_from(&left_sum),
+        1,
+        "the left sum covers its outer flank, so four short columns still pick a half"
+    );
+    assert_eq!(
+        side_picked_from(&[(SIDE_PICK_INNER_LEFT, 3)]),
+        0,
+        "★and the same `3` earns the left half nothing: the inner-left column sits one
+         past the end of the left window, which is where the halves' one-column
+         asymmetry lives"
+    );
+}

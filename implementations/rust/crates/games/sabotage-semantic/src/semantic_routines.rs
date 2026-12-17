@@ -18,23 +18,25 @@ use crate::ram_map::{
     BOMB_VELOCITY_INDEX, BOMB_X_HI, BOMB_X_LO, BOMB_Y, BUTTON_FIRE_COUNTER, CURRENT_GUN_ANGLE,
     DELAY_COUNTER, DESIRED_GUN_ANGLE, FLIER_BASE, FLIER_OLD_X_COLUMN, FLIER_OLD_X_PIXEL,
     FLIER_OLD_Y, FLIER_ROWS_TABLE, FLIER_STATUS, FLIER_X_COLUMN, FLIER_X_PIXEL, FLIER_X_VELOCITY,
-    FLIER_Y, FLIER_Y_VELOCITY, GROUND_BASE, GUN_BASE_ONCE_FLAG, GUN_DESTROY_TIMER, HELI_COUNT,
-    HIGH_BYTE_MASK, HIRES_ROW_HIGH_TABLE, HIRES_ROW_LOW_TABLE, LOW_BYTE_MASK, PADDLE_NUM,
-    PADDLE_SEL_FLAG, PARA_BASE, PARA_EXTRA_DROP, PARA_HORIZ_MVMT, PARA_OLD_STATUS, PARA_OLD_Y,
-    PARA_X, PARA_Y, PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y, RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE,
-    SABO_ANIM_MODE, SCORE_DELTA_HI, SCORE_DELTA_LO, SCORE_HI, SCORE_LO, SCORE_SHIFT_HI,
-    SCORE_SHIFT_LO, SCORE_SIGNIFICANT, SHELL_ACTIVE, SHELL_DX_HI, SHELL_DX_LO, SHELL_DY_HI,
-    SHELL_DY_LO, SHELL_PRE_BYTE, SHELL_X_HI, SHELL_X_LO, SHELL_Y_HI, SHELL_Y_LO, SHRAPNEL_COLOR,
-    SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS, SHRAPNEL_OLD_X_COLUMN, SHRAPNEL_OLD_X_PIXEL_X8,
-    SHRAPNEL_OLD_Y, SHRAPNEL_SPAWN_COLOR, SHRAPNEL_SPAWN_COLOR_REROLLS, SHRAPNEL_SPAWN_COLOR_SET,
-    SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET, SHRAPNEL_SPAWN_COL_HI, SHRAPNEL_SPAWN_COL_LO,
-    SHRAPNEL_SPAWN_COUNT_TABLE, SHRAPNEL_SPAWN_ENTRY_X, SHRAPNEL_SPAWN_ENTRY_Y,
-    SHRAPNEL_SPAWN_FRAGMENTS_LEFT, SHRAPNEL_SPAWN_FRAGMENT_TABLE, SHRAPNEL_SPAWN_KIND,
-    SHRAPNEL_SPAWN_ROW, SHRAPNEL_SPAWN_SCAN_CURSOR, SHRAPNEL_SPAWN_VELOCITY_MASK,
-    SHRAPNEL_SPAWN_XPOS_HALF, SHRAPNEL_SPAWN_XPOS_MASK, SHRAPNEL_SPAWN_X_VELOCITY_BIAS,
-    SHRAPNEL_SPAWN_YPOS_HALF, SHRAPNEL_SPAWN_YPOS_MASK, SHRAPNEL_SPAWN_Y_VELOCITY_BIAS,
-    SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN, SHRAPNEL_X_PIXEL_X8, SHRAPNEL_X_VELOCITY, SHRAPNEL_Y,
-    SHRAPNEL_Y_VELOCITY, SOUND_EFFECT, SOUND_STEP, STACK_PAGE, WALK_IN_PROGRESS, WAVE_COUNTER,
+    FLIER_Y, FLIER_Y_VELOCITY, GROUND_BASE, GROUND_CREST_BASE, GROUND_CREST_COLUMNS,
+    GUN_BASE_ONCE_FLAG, GUN_DESTROY_TIMER, HELI_COUNT, HIGH_BYTE_MASK, HIRES_ROW_HIGH_TABLE,
+    HIRES_ROW_LOW_TABLE, LOW_BYTE_MASK, PADDLE_NUM, PADDLE_SEL_FLAG, PARA_BASE, PARA_EXTRA_DROP,
+    PARA_HORIZ_MVMT, PARA_OLD_STATUS, PARA_OLD_Y, PARA_X, PARA_Y, PARWALK_X_HI, PARWALK_X_LO,
+    PARWALK_Y, RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE, SABO_ANIM_MODE, SCORE_DELTA_HI,
+    SCORE_DELTA_LO, SCORE_HI, SCORE_LO, SCORE_SHIFT_HI, SCORE_SHIFT_LO, SCORE_SIGNIFICANT,
+    SHELL_ACTIVE, SHELL_DX_HI, SHELL_DX_LO, SHELL_DY_HI, SHELL_DY_LO, SHELL_PRE_BYTE, SHELL_X_HI,
+    SHELL_X_LO, SHELL_Y_HI, SHELL_Y_LO, SHRAPNEL_COLOR, SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS,
+    SHRAPNEL_OLD_X_COLUMN, SHRAPNEL_OLD_X_PIXEL_X8, SHRAPNEL_OLD_Y, SHRAPNEL_SPAWN_COLOR,
+    SHRAPNEL_SPAWN_COLOR_REROLLS, SHRAPNEL_SPAWN_COLOR_SET, SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET,
+    SHRAPNEL_SPAWN_COL_HI, SHRAPNEL_SPAWN_COL_LO, SHRAPNEL_SPAWN_COUNT_TABLE,
+    SHRAPNEL_SPAWN_ENTRY_X, SHRAPNEL_SPAWN_ENTRY_Y, SHRAPNEL_SPAWN_FRAGMENTS_LEFT,
+    SHRAPNEL_SPAWN_FRAGMENT_TABLE, SHRAPNEL_SPAWN_KIND, SHRAPNEL_SPAWN_ROW,
+    SHRAPNEL_SPAWN_SCAN_CURSOR, SHRAPNEL_SPAWN_VELOCITY_MASK, SHRAPNEL_SPAWN_XPOS_HALF,
+    SHRAPNEL_SPAWN_XPOS_MASK, SHRAPNEL_SPAWN_X_VELOCITY_BIAS, SHRAPNEL_SPAWN_YPOS_HALF,
+    SHRAPNEL_SPAWN_YPOS_MASK, SHRAPNEL_SPAWN_Y_VELOCITY_BIAS, SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN,
+    SHRAPNEL_X_PIXEL_X8, SHRAPNEL_X_VELOCITY, SHRAPNEL_Y, SHRAPNEL_Y_VELOCITY,
+    SIDE_PICK_INNER_LEFT, SIDE_PICK_INNER_RIGHT, SIDE_PICK_OUTER_LEFT, SIDE_PICK_OUTER_RIGHT,
+    SIDE_PICK_WINDOW_ADDS, SOUND_EFFECT, SOUND_STEP, STACK_PAGE, WALK_IN_PROGRESS, WAVE_COUNTER,
     XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
 };
 use apple2_machine::bus::Bus;
@@ -3432,7 +3434,7 @@ fn check_sabotage<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_imm(c, bus, 0x00);
     sta_abs(c, bus, SABOTAGE_SIDE);
 
-    lda_abs(c, bus, 0x43F5);
+    lda_abs(c, bus, SIDE_PICK_INNER_LEFT);
     cmp_imm(c, bus, 0x04);
     let left = c.c;
     let _ = branch_rel(c, bus, 0xB0, 0x34, left, 0xAD);
@@ -3441,7 +3443,7 @@ fn check_sabotage<B: Bus>(c: &mut Cpu, bus: &mut B) {
         return;
     }
 
-    lda_abs(c, bus, 0x43FA);
+    lda_abs(c, bus, SIDE_PICK_INNER_RIGHT);
     cmp_imm(c, bus, 0x04);
     let right = c.c;
     let _ = branch_rel(c, bus, 0xB0, 0x31, right, 0xAD);
@@ -3450,7 +3452,7 @@ fn check_sabotage<B: Bus>(c: &mut Cpu, bus: &mut B) {
         return;
     }
 
-    lda_abs(c, bus, 0x43F4);
+    lda_abs(c, bus, SIDE_PICK_OUTER_LEFT);
     cmp_imm(c, bus, 0x03);
     let left = c.c;
     let _ = branch_rel(c, bus, 0xB0, 0x26, left, 0xAD);
@@ -3459,7 +3461,7 @@ fn check_sabotage<B: Bus>(c: &mut Cpu, bus: &mut B) {
         return;
     }
 
-    lda_abs(c, bus, 0x43FB);
+    lda_abs(c, bus, SIDE_PICK_OUTER_RIGHT);
     cmp_imm(c, bus, 0x03);
     let right = c.c;
     let _ = branch_rel(c, bus, 0xB0, 0x23, right, 0xA2);
@@ -3468,11 +3470,13 @@ fn check_sabotage<B: Bus>(c: &mut Cpu, bus: &mut B) {
         return;
     }
 
-    ldx_imm(c, bus, 0x0F);
+    // The counter starts on the last column the window actually adds: `LDX #$0F`,
+    // and the `DEX` before the `BNE` drops `base + 0` out of the sum.
+    ldx_imm(c, bus, SIDE_PICK_WINDOW_ADDS as u8);
     lda_imm(c, bus, 0x00);
     loop {
         clc(c, bus, 0x7D);
-        adc_abs_x(c, bus, 0x43FA);
+        adc_abs_x(c, bus, SIDE_PICK_INNER_RIGHT);
         dex(c, bus, 0xD0);
         if branch_rel(c, bus, 0xD0, 0xF9, !c.z, 0xC9) {
             continue;
@@ -3487,7 +3491,9 @@ fn check_sabotage<B: Bus>(c: &mut Cpu, bus: &mut B) {
         return;
     }
 
-    ldx_imm(c, bus, 0x0F);
+    // The counter starts on the last column the window actually adds: `LDX #$0F`,
+    // and the `DEX` before the `BNE` drops `base + 0` out of the sum.
+    ldx_imm(c, bus, SIDE_PICK_WINDOW_ADDS as u8);
     lda_imm(c, bus, 0x00);
     loop {
         clc(c, bus, 0x7D);
@@ -5414,11 +5420,11 @@ fn init_game<B: Bus>(c: &mut Cpu, bus: &mut B) {
     }
 
     lda_imm(c, bus, 0x04);
-    for base in [0x43F6u16, 0x43F7, 0x43F8, 0x43F9] {
-        sta_abs(c, bus, base);
+    for column in 0..GROUND_CREST_COLUMNS as u16 {
+        sta_abs(c, bus, GROUND_CREST_BASE + column);
     }
     lda_imm(c, bus, 0x03);
-    for base in [0x43F5u16, 0x43FA] {
+    for base in [SIDE_PICK_INNER_LEFT, SIDE_PICK_INNER_RIGHT] {
         sta_abs(c, bus, base);
     }
 

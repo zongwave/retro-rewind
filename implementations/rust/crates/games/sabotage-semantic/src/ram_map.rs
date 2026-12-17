@@ -115,6 +115,56 @@ pub(crate) const PARA_OLD_Y: u16 = PARA_BASE + 4;
 
 /// `$43E5`: the ground band's first byte — the dug columns the saboteur walks on.
 pub(crate) const GROUND_BASE: u16 = 0x43e5;
+
+/// Ground columns the two half-city sum windows are **counted** over, when the four
+/// single-column tests below fail to decide: `$5924` and `$5933` both open with
+/// `LDX #$0F`, so each window is counted as sixteen columns.
+///
+/// ★The counter start is not the add count. Both loops spend their `DEX` **before** the
+/// `BNE` that tests it (`$592C`/`$593B`), so the iteration that would read `base + 0`
+/// never happens: each window **adds fifteen** columns and its own base column is never
+/// read. Left window = `$43E6..$43F4`; right window = `$43FB..$4409`. ★Ground column 0
+/// (`$43E5` itself) is therefore never summed **and** never tested — a column the side
+/// pick cannot see at all. Pinned by
+/// [`crate::domain_ground_band_tests::the_side_pick_reads_the_ground_flanks_around_the_crest_it_raises`].
+pub(crate) const SIDE_PICK_WINDOW_COLUMNS: usize = 16;
+
+/// Adds each sum window actually performs — [`SIDE_PICK_WINDOW_COLUMNS`] minus the base
+/// column the `DEX`-before-`BNE` idiom skips.
+pub(crate) const SIDE_PICK_WINDOW_ADDS: usize = SIDE_PICK_WINDOW_COLUMNS - 1;
+
+/// The ground column just **right of the left window** — `$43F5`, i.e.
+/// `GROUND_BASE + 16`. `check_sabotage`'s **first** test (`$5908` `LDA $43F5;
+/// CMP #$04; BCS`) sends the saboteur to the half the left window covers when a column
+/// this tall stands there.
+pub(crate) const SIDE_PICK_INNER_LEFT: u16 = GROUND_BASE + SIDE_PICK_WINDOW_COLUMNS as u16;
+
+/// The next ground column **away from the centre** — `$43F4`, the **last** column of
+/// the left window (the sum reaches exactly this far: `GROUND_BASE + SIDE_PICK_WINDOW_ADDS`). `check_sabotage`'s **third** test (`$5916`, bar `#$03`) reads it,
+/// so a shoulder one step shorter still picks the same half.
+pub(crate) const SIDE_PICK_OUTER_LEFT: u16 = SIDE_PICK_INNER_LEFT - 1;
+
+/// The four ground columns `init_game` raises to `4` before the first wave: `$5D6A`
+/// `LDA #$04` then four stores at `$5D6C/$5D6F/$5D72/$5D75` — `$43F6..$43F9`.
+/// ★`check_sabotage` **never reads the crest**: the height that decides a side is the
+/// flank below, and a witness pins that the crest can be maxed out without moving the
+/// decision.
+pub(crate) const GROUND_CREST_BASE: u16 = SIDE_PICK_INNER_LEFT + 1;
+
+/// How many columns `init_game` paints with `#$04` — four stores, four columns.
+pub(crate) const GROUND_CREST_COLUMNS: usize = 4;
+
+/// The ground column just **right of the crest** — `$43FA`. The machine reads this
+/// one byte **twice over**: `check_sabotage`'s **second** test (`$590F`, bar `#$04`
+/// → the other half) and the **base of the right window** sum (`$5929` `ADC $43FA,X`).
+/// The left window has no such double duty — its inner column sits one past its end —
+/// so the two halves are asymmetric by exactly one column, and this is where that
+/// asymmetry lives.
+pub(crate) const SIDE_PICK_INNER_RIGHT: u16 = GROUND_CREST_BASE + GROUND_CREST_COLUMNS as u16;
+
+/// The next ground column **away from the centre** — `$43FB`, the **second** column of
+/// the right window. `check_sabotage`'s **fourth** test (`$591D`, bar `#$03`).
+pub(crate) const SIDE_PICK_OUTER_RIGHT: u16 = SIDE_PICK_INNER_RIGHT + 1;
 /// `$5B2D`: the extra-drop byte the para spawner reads to decide a second drop.
 pub(crate) const PARA_EXTRA_DROP: u16 = 0x5b2d;
 
