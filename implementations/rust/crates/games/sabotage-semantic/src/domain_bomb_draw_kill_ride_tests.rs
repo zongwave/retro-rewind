@@ -2375,3 +2375,298 @@ fn p255a_probe_ink_in_the_box_across_seeds() {
         println!("  cases   {:?}", ink.cases);
     }
 }
+
+/// 【P256a】一条变体命的「送墨」尺子：换了开火／扫瞄律之后，弹壳像素到底有没有落进
+/// 下落中这枚炸弹这一遍合并的那一格。字段口径与 [`P255Ink`] 逐字相同，只是命换了来源——
+/// 【P255a】骑的是与机器逐帧对账的那条命，这里骑 [`domain_survival_bot_tests::variant_key`]
+/// 那套**纯域内**变体命（无机器对账，边界就写在这里）。
+#[derive(Default)]
+struct P256Ink {
+    variant: u8,
+    /// 这一条命跑到第几帧离开游戏（`awaits_key`）；跑满上限则是 `cap`
+    frames: u32,
+    /// 有几帧存在「还在接触地板之上」的活炸弹（★`merge_bytes == 0` 要靠这一格解释，不能靠猜：
+    /// 这些变体很可能死在第一枚炸弹落下之前）
+    bomb_frames: u32,
+    /// 第一帧有活炸弹的帧号；整条命没见过炸弹就是 `None`
+    first_bomb_frame: Option<u32>,
+    merge_bytes: u32,
+    unmatched: u32,
+    inked_in_frame: u32,
+    inked_alive_at_merge: u32,
+    inked_then_erased: u32,
+    inked_between_passes: u32,
+    /// 落笔那一刻亮着的笔数＝击杀入口闸放行过几笔（门槛①的直接尺子）
+    lit_at_merge: u32,
+    inker: [u32; PAGE_WRITER_SLOTS],
+    /// 逐条留名（只留前 8 条）：(帧, 地址, 送墨者, 墨是否活到落笔)
+    cases: Vec<(u32, u16, PageWriter, bool)>,
+}
+
+/// 骑 [`domain_survival_bot_tests::variant_key`] 那条**纯域内**变体命，逐 merge 字节量「送墨」。
+///
+/// ★为什么允许这里不骑机器：本批要找的是**哪种玩家激励**能让弹壳像素落进那一格——搜索空间里
+/// 每条候选命都得跑一遍，而机器逐帧对账一条要跑几十秒。域内命跑完若真出现「墨活到落笔」，
+/// ★必须回机器重跑一遍才算门槛①的证据（这条边界在证人与台账里都写明，不当已证）。
+fn p256_variant_ink_census(cap: u32, variant: u8) -> P256Ink {
+    let mut game =
+        crate::domain_opening_tests::domain_opening(sabotage_domain::Bcd16::new(0x34, 0x12));
+    game.arm_page_change_log();
+    game.arm_bomb_draw_log();
+    let mut latch = Latch::new(0x59);
+    let mut history = BotHistory::default();
+    let mut ink = P256Ink {
+        variant,
+        ..P256Ink::default()
+    };
+    for frame in 0..cap {
+        let view = BotView::from_snapshot(game.snapshot());
+        let key = crate::domain_survival_bot_tests::variant_key(
+            variant,
+            &view,
+            &mut history,
+            frame,
+            latch.frame,
+        );
+        if let Some(key) = key {
+            latch.issue(key);
+            game.press_key(key);
+        }
+        let before = game.snapshot().clone();
+        game.clear_bomb_draw_log();
+        latch.advance();
+        game.tick(0, [false, false]);
+        let live: Vec<usize> = (0..before.bombs.len())
+            .filter(|&slot| {
+                before.bombs[slot].status != 0 && before.bombs[slot].y < BOMB_CONTACT_FLOOR
+            })
+            .collect();
+        if !live.is_empty() {
+            ink.bomb_frames += 1;
+            if ink.first_bomb_frame.is_none() {
+                ink.first_bomb_frame = Some(frame);
+            }
+            let changes = game.page().page_changes();
+            let arrivals = game.page().bomb_draw_log().arrivals().to_vec();
+            for slot in live {
+                let bomb = before.bombs[slot];
+                for arrival in arrivals
+                    .iter()
+                    .filter(|ar| ar.arm && ar.row == bomb.y && ar.col == bomb.x_hi)
+                {
+                    for (index, &sprite) in arrival.sprite.iter().enumerate() {
+                        if sprite == 0 {
+                            continue;
+                        }
+                        ink.merge_bytes += 1;
+                        let column = bomb.x_hi.wrapping_add((index % 2) as u8);
+                        let row = bomb.y.wrapping_add((index / 2) as u8);
+                        let addr = hires_line(row).wrapping_add(u16::from(column));
+                        if !is_hires_address(addr) {
+                            continue;
+                        }
+                        let before_byte = arrival.page_before[index];
+                        let drawn = before_byte ^ sprite;
+                        if before_byte != 0 {
+                            ink.lit_at_merge += 1;
+                        }
+                        let Some(draw_idx) = changes.iter().position(|c| {
+                            c.addr == addr && c.before == before_byte && c.after == drawn
+                        }) else {
+                            ink.unmatched += 1;
+                            continue;
+                        };
+                        let Some(inker_idx) = changes[..draw_idx].iter().rposition(|c| {
+                            c.addr == addr
+                                && !matches!(c.writer, PageWriter::BombErase | PageWriter::BombDraw)
+                        }) else {
+                            continue;
+                        };
+                        ink.inked_in_frame += 1;
+                        let inker = changes[inker_idx].writer;
+                        ink.inker[p252_slot(inker)] += 1;
+                        let alive = before_byte != 0;
+                        if alive {
+                            ink.inked_alive_at_merge += 1;
+                        }
+                        if let Some(ei) = changes[..draw_idx]
+                            .iter()
+                            .rposition(|c| c.addr == addr && c.writer == PageWriter::BombErase)
+                        {
+                            if ei > inker_idx {
+                                ink.inked_between_passes += 1;
+                            }
+                            if !alive {
+                                ink.inked_then_erased += 1;
+                            }
+                        }
+                        if ink.cases.len() < 8 {
+                            ink.cases.push((frame, addr, inker, alive));
+                        }
+                    }
+                }
+            }
+        }
+        if game.snapshot().awaits_key {
+            // ★与 [`bot_ride_variant`] 同口径：死亡那一帧不计进「跑过的帧数」，那张存活表才可比
+            ink.frames = frame;
+            break;
+        }
+        ink.frames = frame + 1;
+    }
+    ink
+}
+
+/// 【P256a】换弹道找门槛①：把【P155a】那套变体扫瞄律（纯域内，含 `p = 16/20/24/28/32/40`
+/// 那族扫瞄）逐条用【P255a】的「送墨」尺子重读一遍——存活表早就有了，**送墨表一条没有**。
+/// ★探针跑出来的东西进台账，证人只钉两条稳的：变体 2（出厂律）必须与【P255a】那条机器命
+/// 同读数（`inked 1`／`alive 1`／`erased 0`／`between 0`／`lit_at_merge 1`），因为它就是同一条命
+/// 的纯域内重跑；恒等式 `alive + erased == inked` 对每条变体成立。
+#[test]
+fn p256a_the_shipped_policy_census_reproduces_the_machine_ride_reading() {
+    let ink = p256_variant_ink_census(6_000, 2);
+    assert_eq!(
+        ink.frames, 5_128,
+        "纯域内变体 2 的死亡帧要仍是 5,128（【P155a】那张表的行）"
+    );
+    assert_eq!(
+        ink.merge_bytes, 608,
+        "merge 字节族与【P251a】/【P255a】同数"
+    );
+    assert_eq!(ink.unmatched, 0, "每笔落笔都要在写流里找得到那笔 XOR 合并");
+    assert_eq!(
+        (
+            ink.inked_in_frame,
+            ink.inked_alive_at_merge,
+            ink.inked_then_erased,
+            ink.inked_between_passes
+        ),
+        (1, 1, 0, 0),
+        "★纯域内重跑必须与【P255a】那条机器命逐字同读数，否则这条搜索尺子量的就不是同一样东西"
+    );
+    assert_eq!(
+        ink.lit_at_merge, 1,
+        "击杀入口闸整条命放行 1 笔＝【P251a】那个唯一一次进扫描"
+    );
+    assert_eq!(
+        ink.cases.as_slice(),
+        [(4_974, 0x21BAu16, PageWriter::ShellPixel, true)].as_slice(),
+        "同一帧同一格同一个送墨者"
+    );
+}
+
+/// 送墨表的一行：`(变体, 死亡帧, 有活炸弹的帧数, 首枚活炸弹帧, merge 字节, 本帧送墨, 活到落笔, 落笔时亮)`
+type P256Row = (u8, u32, u32, Option<u32>, u32, u32, u32, u32);
+
+/// 【P256a】★送墨表：【P155a】那十条变体律（何时开火／扫瞄形状）逐条用【P255a】的「送墨」
+/// 尺子读一遍，钉成一张表。此前那张表只有存活一列，送墨一列**一条都没有**。
+///
+/// ★表里最要紧的一列不是 `inked`，而是 `first_bomb_frame`：十条律里有八条**整条命没见过一枚
+/// 还在接触地板之上的炸弹**（`bomb_frames == 0`），它们那行 `merge_bytes == 0` 是**尺子空转**，
+/// 不是「这条弹道没把墨送进那一格」。出厂律（变体 2／4）的首枚活炸弹在 f4,943，这八条律**全部
+/// 死在它之前** ⇒ 「换开火节拍／换扫瞄形状」这条激励轴在门槛①上连取样都不成立，谈不上读数。
+///
+/// 顺带钉住尺子本身不扰动被量的东西：挂着 `arm_page_change_log` + `arm_bomb_draw_log` 两把
+/// 日志尺子骑出来的死亡帧，与【P155a】那条不挂尺子的裸骑乘逐条相同。
+#[test]
+fn p256a_the_ink_table_across_the_variant_sweep() {
+    let mut rows: Vec<P256Row> = Vec::new();
+    for variant in 0..10u8 {
+        let ink = p256_variant_ink_census(6_000, variant);
+        assert_eq!(ink.variant, variant, "行标签必须是自己那条律");
+        assert_eq!(
+            ink.inked_alive_at_merge + ink.inked_then_erased,
+            ink.inked_in_frame,
+            "变体 {variant}：本帧送进来的墨要么活到落笔，要么在落笔前被这枚炸弹自己的擦除遍擦掉，不能两头都不算"
+        );
+        assert_eq!(
+            ink.frames,
+            crate::domain_survival_bot_tests::bot_ride_variant(6_000, variant),
+            "变体 {variant}：挂上两把日志尺子的骑乘必须与【P155a】那条裸骑乘是同一条命（尺子不扰动被量的东西）"
+        );
+        rows.push((
+            ink.variant,
+            ink.frames,
+            ink.bomb_frames,
+            ink.first_bomb_frame,
+            ink.merge_bytes,
+            ink.inked_in_frame,
+            ink.inked_alive_at_merge,
+            ink.lit_at_merge,
+        ));
+    }
+    assert_eq!(
+        rows.as_slice(),
+        [
+            // 变体, 死亡帧, 有活炸弹的帧数, 首枚活炸弹帧, merge 字节, 本帧送墨, 活到落笔, 落笔时亮
+            (0, 1_318, 0, None, 0, 0, 0, 0),
+            (1, 4_509, 0, None, 0, 0, 0, 0),
+            (2, 5_128, 77, Some(4_943), 608, 1, 1, 1),
+            (3, 2_775, 0, None, 0, 0, 0, 0),
+            (4, 5_128, 77, Some(4_943), 608, 1, 1, 1),
+            (5, 4_509, 0, None, 0, 0, 0, 0),
+            (6, 4_021, 0, None, 0, 0, 0, 0),
+            (7, 3_151, 0, None, 0, 0, 0, 0),
+            (8, 3_348, 0, None, 0, 0, 0, 0),
+            (9, 719, 0, None, 0, 0, 0, 0),
+        ]
+        .as_slice(),
+        "送墨表：(变体, 死亡帧, 有活炸弹的帧数, 首枚活炸弹帧, merge 字节, 本帧送墨, 活到落笔, 落笔时亮)"
+    );
+    let blind: Vec<u8> = rows
+        .iter()
+        .filter(|row| row.2 == 0)
+        .map(|row| row.0)
+        .collect();
+    assert_eq!(
+        blind.as_slice(),
+        [0u8, 1, 3, 5, 6, 7, 8, 9].as_slice(),
+        "★八条律整条命没碰过一枚接触地板之上的炸弹——它们的 merge 零是空转，不是证据"
+    );
+    for row in rows.iter().filter(|row| row.2 == 0) {
+        assert_eq!(
+            (row.3, row.4),
+            (None, 0),
+            "变体 {}：没见过炸弹 ⇒ 这一行的首弹帧与 merge 字节必然都是空转",
+            row.0
+        );
+        assert!(
+            row.1 < 4_943,
+            "变体 {}：死在首枚活炸弹 f4,943 之前 ⇒ 「没见过炸弹」是命太短，不是炸弹不出现",
+            row.0
+        );
+    }
+    for row in rows.iter().filter(|row| row.2 > 0) {
+        assert_eq!(
+            (row.3, row.4, row.6),
+            (Some(4_943), 608, 1),
+            "变体 {}：活得过 f4,943 的两条律落在同一批炸弹、同一格墨上（变体 4 与出厂律在这把尺子上不可分辨）",
+            row.0
+        );
+    }
+}
+
+/// 【P256a】探针：把十条变体命全部用「送墨」尺子读一遍。★跑完若某条变体出现
+/// `alive > 0`（墨活到落笔），那才是门槛①的候选激励，必须回机器重跑一遍才算证据。
+#[test]
+#[ignore = "P256a 探针：逐变体打印送墨分布，需要 --ignored 手动跑"]
+fn p256a_probe_ink_across_policy_variants() {
+    for variant in 0..10u8 {
+        let ink = p256_variant_ink_census(6_000, variant);
+        println!(
+            "variant {variant}: frames {} | bomb_frames {} first_bomb {:?} | merge {} | unmatched {} | lit_at_merge {} | inked {} | alive {} | erased {} | between {}",
+            ink.frames,
+            ink.bomb_frames,
+            ink.first_bomb_frame,
+            ink.merge_bytes,
+            ink.unmatched,
+            ink.lit_at_merge,
+            ink.inked_in_frame,
+            ink.inked_alive_at_merge,
+            ink.inked_then_erased,
+            ink.inked_between_passes
+        );
+        println!("  inker   {}", p252_census_lines(&ink.inker).join(" "));
+        println!("  cases   {:?}", ink.cases);
+    }
+}

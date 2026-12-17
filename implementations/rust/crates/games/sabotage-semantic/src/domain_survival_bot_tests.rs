@@ -628,71 +628,87 @@ fn the_policy_variant_sweep() {
     }
 }
 
-fn bot_ride_variant(frames: u32, variant: u8) -> u32 {
+/// 【P256a】The variant policies as a function, so a census can ride the **same** policy
+/// [`bot_ride_variant`] rides. Until now the switch lived inline in the ride and a second
+/// reader had nothing to borrow — that is how a duplicated sweep law gets born: two copies
+/// of `match (frame / p) % 4` that agree today and drift tomorrow. The behaviour is what the
+/// ride already did; the only textual change is that [`decide`] takes the latch clock as a
+/// parameter instead of reading it off the latch.
+pub(crate) fn variant_key(
+    variant: u8,
+    view: &BotView,
+    history: &mut BotHistory,
+    frame: u32,
+    latch_frame: u32,
+) -> Option<u8> {
+    match variant {
+        0 => {
+            // pure spray: fire cadence only, no steering
+            if history.fire_cooldown == 0 {
+                history.fire_cooldown = FIRE_COOLDOWN;
+                Some(0x20)
+            } else {
+                history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
+                None
+            }
+        }
+        1 => {
+            // spray + slow periodic sweep of the whole fan (fixed period, not
+            // the shipped constant) — the shape the policy grew out of
+            history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
+            if history.fire_cooldown == 0 {
+                history.fire_cooldown = FIRE_COOLDOWN;
+                Some(0x20)
+            } else {
+                Some(match (frame / 24) % 4 {
+                    0 => KEY_LOWER,
+                    1 => KEY_LOWER,
+                    2 => KEY_RAISE,
+                    _ => KEY_RAISE,
+                })
+            }
+        }
+        2 => {
+            // the shipped policy, so this ledger and the ride witness agree
+            decide(view, history, latch_frame)
+        }
+        3..=8 => {
+            // sweep pattern family: quarter-period p, fire on cadence, steer
+            // the rest; the row picks p = 16/20/24/28/32/40
+            let p = [16, 20, 24, 28, 32, 40][usize::from(variant - 3)];
+            history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
+            if history.fire_cooldown == 0 {
+                history.fire_cooldown = FIRE_COOLDOWN;
+                Some(0x20)
+            } else {
+                Some(match (frame / p) % 4 {
+                    0 => KEY_LOWER,
+                    1 => KEY_LOWER,
+                    2 => KEY_RAISE,
+                    _ => KEY_RAISE,
+                })
+            }
+        }
+        _ => {
+            // control: sweep the barrel forever without ever pulling the
+            // trigger. If this survives, the steering alone is doing the
+            // work and the volley is decoration; it does not.
+            history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
+            Some(match (frame / SWEEP_QUARTER) % 4 {
+                0 | 1 => KEY_LOWER,
+                _ => KEY_RAISE,
+            })
+        }
+    }
+}
+
+pub(crate) fn bot_ride_variant(frames: u32, variant: u8) -> u32 {
     let mut game = domain_opening(Bcd16::new(0x34, 0x12));
     let mut latch = Latch::new(0x59);
     let mut history = BotHistory::default();
     for frame in 0..frames {
         let view = BotView::from_snapshot(game.snapshot());
-        let key = match variant {
-            0 => {
-                // pure spray: fire cadence only, no steering
-                if history.fire_cooldown == 0 {
-                    history.fire_cooldown = FIRE_COOLDOWN;
-                    Some(0x20)
-                } else {
-                    history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
-                    None
-                }
-            }
-            1 => {
-                // spray + slow periodic sweep of the whole fan (fixed period, not
-                // the shipped constant) — the shape the policy grew out of
-                history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
-                if history.fire_cooldown == 0 {
-                    history.fire_cooldown = FIRE_COOLDOWN;
-                    Some(0x20)
-                } else {
-                    Some(match (frame / 24) % 4 {
-                        0 => KEY_LOWER,
-                        1 => KEY_LOWER,
-                        2 => KEY_RAISE,
-                        _ => KEY_RAISE,
-                    })
-                }
-            }
-            2 => {
-                // the shipped policy, so this ledger and the ride witness agree
-                decide(&view, &mut history, latch.frame)
-            }
-            3..=8 => {
-                // sweep pattern family: quarter-period p, fire on cadence, steer
-                // the rest; the row picks p = 16/20/24/28/32/40
-                let p = [16, 20, 24, 28, 32, 40][usize::from(variant - 3)];
-                history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
-                if history.fire_cooldown == 0 {
-                    history.fire_cooldown = FIRE_COOLDOWN;
-                    Some(0x20)
-                } else {
-                    Some(match (frame / p) % 4 {
-                        0 => KEY_LOWER,
-                        1 => KEY_LOWER,
-                        2 => KEY_RAISE,
-                        _ => KEY_RAISE,
-                    })
-                }
-            }
-            _ => {
-                // control: sweep the barrel forever without ever pulling the
-                // trigger. If this survives, the steering alone is doing the
-                // work and the volley is decoration; it does not.
-                history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
-                Some(match (frame / SWEEP_QUARTER) % 4 {
-                    0 | 1 => KEY_LOWER,
-                    _ => KEY_RAISE,
-                })
-            }
-        };
+        let key = variant_key(variant, &view, &mut history, frame, latch.frame);
         if let Some(key) = key {
             latch.issue(key);
             game.press_key(key);
