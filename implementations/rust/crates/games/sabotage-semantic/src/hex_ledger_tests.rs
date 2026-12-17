@@ -522,13 +522,27 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// have emptied this class.
 /// ★That is the asymmetry to remember before touching the floor below — naming always raises
 /// `named`, folding always lowers it, and only `bare` ratchets upward.
+/// ★**【P243a】 moved the floor by twelve — the largest single drop since this ledger began:
+/// 211 → 199.** Nothing new was named: ★all twelve of these addresses already had a constant in
+/// [`crate::ram_map`], and the only bare copy left was the **dispatch key** itself — the arm
+/// `0x4c32 => draw_para_body(c, bus),`. 【P233a】's reading is the one that licenses this: a
+/// dispatch key says exactly "pc equals this routine's entry", which is the same fact the
+/// constant states, so writing the arm as `DRAW_PARA_BODY_ENTRY => …` spends no new name and
+/// invents no new claim. ★Note what this does **not** touch: `named` stays where it was, because
+/// that reading counts only the addresses sitting on a `const`/`static` line itself — the ledger's
+/// one sanctioned place for a literal — and a `match` arm never sat there. So a dispatch key has
+/// always been a `bare` site, which is exactly why nobody noticed twelve of them for twelve
+/// batches: they were inside a modelled function, where 【P238a】's note taught us to look for
+/// callees and no one thought to look for **keys**. Only `bare` moves, by one per key, and
+/// [`crate::domain_dispatch_key_naming_tests`] now holds each of the twelve arms to the listing
+/// label and the routine-table row above the address it names.
 const BUDGET: [(&str, usize); 6] = [
     ("cpu_ext", 0),
     ("data", 0),
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 211),
+    ("semantic_routines", 199),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to

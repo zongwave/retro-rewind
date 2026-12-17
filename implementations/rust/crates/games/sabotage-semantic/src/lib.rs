@@ -59,6 +59,8 @@ mod domain_collateral_spray_tests;
 #[cfg(test)]
 mod domain_device_ride_tests;
 #[cfg(test)]
+mod domain_dispatch_key_naming_tests;
+#[cfg(test)]
 mod domain_fire_tests;
 #[cfg(test)]
 mod domain_flier_art_copy_tests;

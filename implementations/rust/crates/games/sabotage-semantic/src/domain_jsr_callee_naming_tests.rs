@@ -27,7 +27,7 @@
 //! bytes (【P241a】 brought that count to **48**), which now sit on the second ruler instead of outside every ruler.
 
 use crate::domain_bomb_dispatch_naming_tests::{
-    doc_of, fused_layer, fused_uses, listing_text, registry,
+    doc_of, fused_calls, fused_layer, fused_uses, listing_text, registry,
 };
 use crate::domain_flier_shot_scratch_naming_tests::words;
 use crate::domain_state_family_naming_tests::listing;
@@ -346,11 +346,13 @@ fn the_two_callees_are_the_routine_starts_the_listing_prints_three_ways() {
 /// from the listing's own `JSR` rows (each of which must still be annotated with the routine
 /// word); the fused side is counted as uses of the constant. ★Both numbers were measured before
 /// this batch was written — 7 and 6 — and they are what makes the second ruler's budget more than
-/// a number chosen to match whatever the source happens to say.
+/// a number chosen to match whatever the source happens to say. ★【P243a】 added the third reading
+/// step: the count runs over `fused_calls()`, which drops the dispatch arms, because a key naming
+/// the same entry is not a call the machine made.
 #[test]
 fn the_fused_layer_calls_each_callee_exactly_as_often_as_the_rom_does() {
     let l = listing();
-    let fused = fused_uses();
+    let fused = fused_calls();
     for callee in CALLEES {
         let mut calls: Vec<u16> = l
             .mentions
@@ -951,7 +953,7 @@ fn the_tail_jump_entry_is_named_from_the_jump_that_is_its_only_way_in() {
     let l = listing();
     let text = listing_text();
     let fused = fused_layer();
-    let uses = fused_uses();
+    let uses = fused_calls();
     let name = "DRAW_PARA_BODY_ENTRY";
     assert_eq!(
         DRAW_PARA_BODY_ENTRY, 0x4C32,

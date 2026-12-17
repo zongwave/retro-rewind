@@ -108,6 +108,22 @@ pub(crate) fn fused_uses() -> String {
     out
 }
 
+/// ★【P243a】: `fused_uses()` with the **dispatch arms** taken out. An arm reads
+/// `ADD_SHRAPNEL_ENTRY => add_shrapnel(c, bus),` and states "pc equals this entry" — the same
+/// address, but it is not a call the ROM made, so a witness that compares our call count with the
+/// listing's `JSR` rows must not count it. Before this batch there was nothing to exclude; now
+/// twelve keys travel as names, and every one of them would otherwise look like an extra call.
+pub(crate) fn fused_calls() -> String {
+    fused_uses()
+        .lines()
+        .filter(|line| {
+            let trimmed = line.trim();
+            !(trimmed.contains(" => ") && trimmed.ends_with("(c, bus),"))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 pub(crate) fn registry() -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ram_map.rs");
     std::fs::read_to_string(&path).expect("the registry reads")
