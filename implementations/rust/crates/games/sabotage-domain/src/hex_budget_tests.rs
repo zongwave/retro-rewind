@@ -32,6 +32,27 @@
 use std::fs;
 use std::path::Path;
 
+/// An **integer type suffix** is a cast, not an exemption: `0x43f6u16` is the same address
+/// wearing a hat. ★【P221a】 — before this, four sites in `semantic_routines` hid behind
+/// `u16` (`for base in [0x43F6u16, 0x43F7, …]`), and the ledger read **355** where the source
+/// held **359**. The rule was always "bounded by something that is not a letter or a digit";
+/// a suffix is the one alphanumeric run that carries no information about the number.
+const INT_SUFFIXES: [&str; 12] = [
+    "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize",
+];
+
+/// Does an integer type suffix start at byte `at`, and end before another identifier char?
+fn typed_suffix(line: &str, at: usize) -> bool {
+    let rest = &line[at..];
+    INT_SUFFIXES.iter().any(|suffix| {
+        rest.starts_with(suffix)
+            && rest[suffix.len()..]
+                .chars()
+                .next()
+                .is_none_or(|c| !c.is_ascii_alphanumeric())
+    })
+}
+
 /// Three or more hex digits, bounded on each side by something that is not a letter
 /// or a digit — so prose ("$5C9D") and a two-digit byte mask (`0x5c`) are not sites,
 /// while a **digit-grouped** literal (`0x811c_9dc5`) deliberately still is: grouping
@@ -47,7 +68,9 @@ fn find_sites(line: &str) -> Vec<String> {
                 j += 1;
             }
             let digits = j - (i + 2);
-            let after_ok = j >= bytes.len() || !(bytes[j] as char).is_ascii_alphanumeric();
+            let after_ok = j >= bytes.len()
+                || !(bytes[j] as char).is_ascii_alphanumeric()
+                || typed_suffix(line, j);
             let before_ok = i == 0 || !(bytes[i - 1] as char).is_ascii_alphanumeric();
             if digits >= 3 && after_ok && before_ok {
                 out.push(line[i..j].to_string());
@@ -248,7 +271,9 @@ pub const ROW_BASES: [u16; 3] =
 const MASKS: u16 = 0xff00;
 pub fn paint(word: u16) -> u16 {
     word & 0xff00                              // BARE: the mask this gate exists to name
+    let _ = 0x42f7u16;                         // ★【P221a】 BARE too: a cast is not an exemption
 }
+pub const TYPED: u16 = 0x42f5u16;              // named, even with the suffix on the literal
 mod inner {
     pub const NESTED: u16 = 0x42f5;            // named: allowed
 }
@@ -263,11 +288,11 @@ pub const INLINE_TABLE: [u16; 1] = [0x42f5];   // named on one line
     let found = scan(sample);
     assert_eq!(
         found.bare_literals(),
-        vec!["0xff00".to_string()],
-        "got {found:?}"
+        vec!["0xff00".to_string(), "0x42f7".to_string()],
+        "a type suffix laundered a bare address: {found:?}"
     );
     assert_eq!(
-        found.named, 7,
+        found.named, 8,
         "the provenance ledger miscounted: {found:?}"
     );
     assert!(

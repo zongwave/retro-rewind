@@ -3094,3 +3094,28 @@ call A–转子–call B 在写轴上同序、页面每笔改动都有署名画�
 - **完成度口径**：**仍按 ≈70% 记**。闸门：`sabotage-domain --lib` 478 同数／`sabotage-semantic --lib` 585→**586**
   passed／39 ignored（200.29 s）／`cargo check --all-targets` 两条目标干净／`fmt` 净／clippy 两 crate 内仍只剩
   既有那一条／native 3／wasm 4。
+
+**——P221a 落地（本批自指不写 SHA，用 `git log --oneline --grep='P221a'` 找）：★修尺子而不是清债——类型后缀曾把裸址「洗白」**
+
+- **这块是什么**：不是又一族地址命名，而是**裸址预算这把尺自己的盲区**。`hex_ledger_tests::find_sites` 旧口径
+  认「`0x` 串之后不是字母数字才算一枚裸点」，于是 `0x43F6u16` 这种**带类型后缀**的写法在扫描器眼里"粘着名字"，
+  从不进账。融合层实际有 **4** 枚这样的点：`0x43F6u16`@5417／`0x43F5u16`@5421／`0x42E8u16`@5397／`0x6B49u16`@5335。
+- **新口径**：裸址之后跟字母数字才算粘着标识符，但跟**类型后缀**（`INT_SUFFIXES` 十种）不算——戴不戴类型帽都是
+  裸点；`const X: u16 = 0x43e5u16` 这类**具名定义**仍记 named（定义处本来就有名字），关掉的是「字面量＋帽」这条
+  绕过计数的通道。★两把尺（`sabotage-semantic` 的 `hex_ledger_tests` 与 `sabotage-domain` 的 `hex_budget_tests`）
+  改的是同一处 scanner，读数不会各说各话。
+- **账动了多少**：**355→359**，`BUDGET` 的 `semantic_routines` 随实测改到 **359**。★这不是回退——那 4 枚一直都在，
+  过去的尺子看不见；★**改完尺子第一跑当场红**（`semantic_routines: 359 bare, over budget`），这条红就是它们确实
+  存在、且预算闸真在数它们的证据。`sabotage-domain` 生产文件修完仍 **0** 裸点（域侧戴帽字面量都在 `#[cfg(test)]` 内）。
+- **证人**：`a_type_suffix_does_not_launder_a_site` 四条口径——4 枚戴帽点逐枚数满／十种后缀逐个试／
+  `const ... = 0x43e5u16` 仍算 named（新口径不误伤定义处）／`0xffu16` 与 `0x43e5qq` 都不许过界，且上报字符串不许带帽。
+- **牙**：T1 摘掉 `typed_suffix` 那一支 ⇒ **2 条红／0.16 s**（新证人 `a typed suffix laundered a site:
+  bare: [(1,"0x43F7"),(1,"0x43F8"),(1,"0x43F9")]` ＋ 预算闸 `below budget`）；T2 把「后缀之后」判据恒真 ⇒
+  新证人红在 `anything alphanumeric that is not a type suffix must still end the site`。两颗都跑完即回滚，`cmp` 证相同。
+- **★工具教训（已进 HANDOFF 规矩行）**：牙用 `cp -a` 还原会把 mtime 带回旧值 ⇒ cargo 沿用**变异版编出的测试
+  二进制**跑闸门；还原后必须先 `touch` 再跑。自己 `fs::read_to_string` 源码的证人不受此坑——两读数不一致时先怀疑
+  指纹，别怀疑律。
+- **没证什么**：**零生产代码改动**、零新增世界规则、页面残差一分未动 ⇒ **完成度仍按 ≈70% 记**；那 4 枚戴帽点
+  本批**只报数不命名**——`$43F5`/`$43F6` 的角色读数来自既有 listing，写者仍未在融合层里指认。
+- **闸门**：`sabotage-domain --lib` **478** 同数（4.69 s）／`sabotage-semantic --lib` 586→**587 passed／39 ignored**
+  （205.68 s）／`cargo check --all-targets` 两条目标干净／`cargo fmt --check` 净／clippy 两 crate 内仍只剩既有那一条。

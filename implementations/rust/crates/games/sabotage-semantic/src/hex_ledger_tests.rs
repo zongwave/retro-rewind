@@ -62,6 +62,27 @@
 
 use std::path::Path;
 
+/// An **integer type suffix** is a cast, not an exemption: `0x43f6u16` is the same address
+/// wearing a hat. ★【P221a】 — before this, four sites in `semantic_routines` hid behind
+/// `u16` (`for base in [0x43F6u16, 0x43F7, …]`), and the ledger read **355** where the source
+/// held **359**. The rule was always "bounded by something that is not a letter or a digit";
+/// a suffix is the one alphanumeric run that carries no information about the number.
+const INT_SUFFIXES: [&str; 12] = [
+    "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize",
+];
+
+/// Does an integer type suffix start at byte `at`, and end before another identifier char?
+fn typed_suffix(line: &str, at: usize) -> bool {
+    let rest = &line[at..];
+    INT_SUFFIXES.iter().any(|suffix| {
+        rest.starts_with(suffix)
+            && rest[suffix.len()..]
+                .chars()
+                .next()
+                .is_none_or(|c| !c.is_ascii_alphanumeric())
+    })
+}
+
 /// Three or more hex digits, bounded on each side by something that is not a letter or a
 /// digit. Prose (`$5C9D`) and a byte mask (`0x5c`) are not sites; a digit-grouped literal
 /// (`0x0100_0193`) is, because grouping is a readability device, not an exemption.
@@ -76,7 +97,9 @@ fn find_sites(line: &str) -> Vec<String> {
                 j += 1;
             }
             let digits = j - (i + 2);
-            let after_ok = j >= bytes.len() || !(bytes[j] as char).is_ascii_alphanumeric();
+            let after_ok = j >= bytes.len()
+                || !(bytes[j] as char).is_ascii_alphanumeric()
+                || typed_suffix(line, j);
             let before_ok = i == 0 || !(bytes[i - 1] as char).is_ascii_alphanumeric();
             if digits >= 3 && after_ok && before_ok {
                 out.push(line[i..j].to_string());
@@ -286,6 +309,14 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// motion ages into `old_y`, and the `old_y` the page (and the shell-versus-para
 /// window) still shows — closing the record at exactly `PARA_STRIDE` bytes, which
 /// removed **13** sites and set 355).
+/// ★【P221a】 raised this number, and the raising is the finding: the counter used to treat
+/// an **integer type suffix** as an identifier char, so `for base in [0x43F6u16, 0x43F7, …]`
+/// read as three sites instead of four and the ledger read **355** where the source held
+/// **359**. Fixing [`find_sites`] (see [`a_type_suffix_does_not_launder_a_site`]) made those
+/// four visible in the same commit that raised the budget — **no source line moved** between
+/// the two readings. This is the one place the ratchet runs "upwards": it corrects what the
+/// ruler could see, not what the code had been cleaned to. The four now sit with the
+/// `$43F4..$43FB` block they belong to, named in the next batch (queue head 【P220a】①).
 /// Lowering a number is the intended edit; raising one needs a sentence about why an
 /// address could not be named in [`crate::ram_map`].
 const BUDGET: [(&str, usize); 6] = [
@@ -294,7 +325,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 355),
+    ("semantic_routines", 359),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to
@@ -420,6 +451,52 @@ fn the_counter_survives_a_braceless_cfg_test() {
         vec![(3, "0x6b51".to_string())],
         "a braceless #[cfg(test)] mod declaration silenced the rest of the file"
     );
+}
+
+/// ★【P221a】: a **cast is not an exemption**. This is the witness that would have caught the
+/// blind spot — four sites in `semantic_routines` were spelled `0x43F6u16`, and the counter read
+/// the `u16` as an identifier char, so it skipped them the way it skips prose.
+#[test]
+fn a_type_suffix_does_not_launder_a_site() {
+    // The exact shape that hid, in the file that hid it: an array head typed by suffix.
+    let s = scan("for base in [0x43F6u16, 0x43F7, 0x43F8, 0x43F9] {");
+    assert_eq!(s.bare.len(), 4, "a typed suffix laundered a site: {s:?}");
+    // Every spelling of the exemption that does not exist.
+    for suffix in [
+        "u8", "u16", "u32", "u64", "usize", "i8", "i16", "i32", "i64", "isize",
+    ] {
+        let line = format!("lda_abs(c, bus, 0x43e5{suffix});");
+        assert_eq!(
+            scan(&line).bare,
+            vec![(1, "0x43e5".to_string())],
+            "suffix `{suffix}` silenced a bare address: {line}"
+        );
+    }
+    // Naming it still works with a suffix on the literal: the fix must not turn `ram_map`
+    // into an offender.
+    let s = scan("pub(crate) const GROUND: u16 = 0x43e5u16;");
+    assert_eq!(
+        (s.bare.len(), s.named),
+        (0, 1),
+        "a named typed literal read as bare: {s:?}"
+    );
+    // The fix stops short of two rules that are load-bearing the other way.
+    //   * two digits is still one byte, suffix or not;
+    //   * an alphanumeric run that is **not** a known suffix is still the boundary the rule
+    //     was written around — the counter must not invent a site out of a typo.
+    assert_eq!(
+        scan("let mask: u16 = 0xffu16;").bare.len(),
+        0,
+        "the byte rule moved"
+    );
+    assert_eq!(
+        scan("let x = 0x43e5qq;").bare.len(),
+        0,
+        "anything alphanumeric that is not a type suffix must still end the site"
+    );
+    // And the site is reported **without** the hat, so budgets and offender lists keep
+    // comparing like for like.
+    assert_eq!(scan("go(0x43E5u16);").bare, vec![(1, "0x43E5".to_string())]);
 }
 
 /// The gate reads the file list the way the crate is actually built.
