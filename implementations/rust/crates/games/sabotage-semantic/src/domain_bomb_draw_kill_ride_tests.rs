@@ -3049,7 +3049,7 @@ fn p259b_ride_ink_over_the_board() -> P259bReport {
         // 本帧的擦遍/画遍改过（首跑在 f4,817 抓到：merge 时暗、tick 后亮 240）。入口闸读的是
         // merge 那一刻的字节，所以和【P251a】一样拿 tick 前的快照+页跑一只一次性探测 `Game`
         // 取到达表——会话与机器逐帧逐字节相等，探测算出的就是机器那一帧的八格。
-        let page_before_tick = game.page().page().clone();
+        let page_before_tick = *game.page().page();
         let out = bot_ride_frame(
             &mut m,
             &mut game,
@@ -3071,7 +3071,7 @@ fn p259b_ride_ink_over_the_board() -> P259bReport {
             let changes = game.page().page_changes().to_vec();
             for slot in live {
                 let bomb = before.bombs[slot];
-                let probe_page = Screen::from_page(&page_before_tick)
+                let probe_page = Screen::from_page(&page_before_tick[..])
                     .expect("the pre-tick page rides byte-identical to the board, so it is a page");
                 let mut probe = Game::new(before.clone(), probe_page);
                 probe.arm_bomb_draw_log();
