@@ -220,6 +220,14 @@ pub(crate) const GROUND_CENTREWARD_LEFT_BASE: u16 = GROUND_BASE - 1;
 /// itself, not another step. ★The same column number is `CPX #$10` at `$4B27`, where a
 /// landing para is exempted from digging. Derived from [`SIDE_PICK_INNER_LEFT`] rather
 /// than copied, because those two are one and the same column.
+///
+/// ★【P225a】Reaching this column is a **height** condition, not a column number. The scan
+/// stops only when the candidate is **no lower** than its centre-ward neighbour (`$5989 SEC` /
+/// `$598A SBC $43E6,X` / `$598D BCC`), and the city `init_game` paints has a shoulder of 3
+/// against a crest of 4 — so the shoulder is skipped, the empty columns past it are skipped
+/// too, and the scan walks **off the low end of the table**: `X` wraps to $FF, the dig lands
+/// on `$44E4` and the raise on `$44E5`, and the 40-byte table itself is not touched. Pinned by
+/// [`crate::domain_ground_band_tests::the_reseat_scan_stops_on_height_not_on_air_so_the_fresh_city_lets_it_walk_off_the_table`].
 pub(crate) const GROUND_CENTRE_LEFT_COLUMN: u16 = SIDE_PICK_INNER_LEFT - GROUND_BASE;
 
 /// Which ground column the **right** half's scan treats as the centre: `CPX #$15` at
@@ -227,6 +235,14 @@ pub(crate) const GROUND_CENTRE_LEFT_COLUMN: u16 = SIDE_PICK_INNER_LEFT - GROUND_
 /// band of six (`$43F5..$43FA` — the two inner flanks plus the four crest columns between
 /// them), and each half stops on **its own** edge of it, which is why the two scans start
 /// at `#$11` and `#$14` — one step outside their own centre column.
+///
+/// ★【P225a】The same height law runs here (`$59A7 SEC` / `$59A8 SBC $43E4,X` / `$59AB BCC`),
+/// and the fresh city trips it the same way: column 21's shoulder of 3 sits under the crest
+/// of 4, so the scan leaves through the **far** end — it digs the byte one past the table
+/// (`$440D`, read back by `$40E4 LDA $440D,X`) and raises column 39 on the way out. The wall
+/// named above only exists while the shoulder is at least as tall as the crest; a shoulder
+/// level with it restores the stop-at-centre exit. Same witness as
+/// [`GROUND_CENTRE_LEFT_COLUMN`].
 pub(crate) const GROUND_CENTRE_RIGHT_COLUMN: u16 = SIDE_PICK_INNER_RIGHT - GROUND_BASE;
 
 /// The next ground column **away from the centre** — `$43FB`, the **second** column of

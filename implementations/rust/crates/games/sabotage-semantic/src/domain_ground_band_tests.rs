@@ -1323,3 +1323,212 @@ fn the_init_clear_reaches_every_summed_column_and_stops_short_of_both_bases() {
         "★and “uninitialized” is emphatically not “zero” in this address space: the byte          one column past the table's end ($440D) already holds garbage (measured 80, and          $440E/$440F hold 120/160) — the very bytes a runaway right-half scan walks into,          since its `INX` has no bound. The domain refuses that walk by contract          (`sabo_scan_right` asserts), so this is a recorded gap, not a modelled rule."
     );
 }
+
+/// Which ground columns differ from a 40-byte snapshot taken before the routine ran.
+fn moved_since(m: &SemanticMachine, before: &[u8]) -> Vec<(u16, u8)> {
+    use crate::ram_map::GROUND_BASE;
+    (0..sabotage_domain::GROUND_COLUMNS as u16)
+        .filter_map(|column| {
+            let now = m.peek(GROUND_BASE + column);
+            (now != before[column as usize]).then_some((column, now))
+        })
+        .collect()
+}
+
+/// The whole ground table, as 40 plain bytes.
+fn ground_table(m: &SemanticMachine) -> Vec<u8> {
+    use crate::ram_map::GROUND_BASE;
+    (0..sabotage_domain::GROUND_COLUMNS as u16)
+        .map(|column| m.peek(GROUND_BASE + column))
+        .collect()
+}
+
+/// ★【P225a】The reseat scan stops on a **height comparison**, not on air — and the
+/// freshly initialised city therefore lets it **walk off the end of the table**.
+///
+/// 【P223a】named the two centre columns as the wall a walk stops on, and the row after it
+/// records the walk setup digging. What nobody had measured is what the scan does when it
+/// reaches its own centre column and the centre is **lower than the crest behind it** —
+/// which is exactly what `$5CEC` paints: shoulders `3` at columns 16/21 against a crest of
+/// `4` at columns 17..20. The stop test is `$5989 SEC` / `$598A SBC $43E6,X` / `$598D BCC`
+/// (and the mirror at `$59A7/$59A8/$59AB`): a borrow keeps the scan going, so a column
+/// strictly below its centre-ward neighbour is **skipped**, whether it is zero or not.
+///
+/// Four lenses, in the order the asserts run:
+///
+/// 1. **The dig follows the stopper.** The scan claims the first column it meets that is **no
+///    lower than** the column toward the centre (column 13 = `5` against an empty column 14),
+///    digs it by one, raises its centre-ward neighbour, and the walk re-seeds on the claim.
+///    ★What this lens cannot decide is height-versus-nonzero: on an empty upper table any
+///    nonzero column already clears its neighbour, so the discriminator is lenses 2 and 4, where
+///    a nonzero `3` under a crest of `4` is walked straight past. 【P225a tooth T1】 reversed
+///    the gradient (`12 = 5`, `13 = 1`) and column 13 is still what gets claimed — only the dug
+///    height moves (`1 → 0`), which is what the asserts actually pin.
+///    while the lower column 12 = `1` is never reached from the side that scan starts on.
+/// 2. **The fresh city, left half.** After the board's own `init_game`, a `side 1` reseat
+///    skips column 16 (3 < 4), runs through the flat columns, and stops **past column 0**:
+///    X wraps to `$FF`, the byte it digs is `$44E4` and the byte it raises is `$44E5` — both
+///    inside [`crate::data::CODE_RANGES`], which the backend fills with `$FF`, and the whole
+///    40-byte ground table is left **untouched**.
+/// 3. **The fresh city, right half.** The mirror leaves the **other** end, and there the
+///    first byte outside the table is `$440D` = `GROUND_BASE + GROUND_COLUMNS`: the scan
+///    raises the table's own last column (39, i.e. `$440C`) and **digs the table's successor**
+///    — the byte whose only reader is `$40E4 LDA $440D,X`, the difficulty ramp.
+/// 4. **The state is legal, and so is the wall.** A staircase `1/2/3/4` climbing into the crest
+///    (the shape the walk's own raise-plus-dig and the refill at `$4B73` produce, nothing
+///    poked to an impossible value) still walks off. Making the shoulder level with **a crest the
+///    scan can actually see** — `16 = 4` against `17 = 4`, not against an empty column — brings
+///    the wall back: the scan stops on its own centre, loads
+///    [`crate::ram_map::GUN_DESTROY_TIMER`], and leaves even `$44E4` alone. 【P225a tooth T2】
+///    put `3` back in column 16 with the crest still standing and the stop disappears.
+///    [`crate::ram_map::GUN_DESTROY_TIMER`], and leaves even `$44E4` alone.
+///
+/// ★What this batch does **not** do: it does not move the domain. The domain's
+/// `sabotage_domain::updates::sabo_scan_left`/`sabo_scan_right` stop at the table's edge and
+/// `assert` past it, with a message that already names `$44E4` as what the machine reads
+/// there; this witness establishes that the asserted state is **reachable from a legal
+/// board**, so those asserts are an open contract (queued as P226a), not a proof of
+/// impossibility.
+#[test]
+fn the_reseat_scan_stops_on_height_not_on_air_so_the_fresh_city_lets_it_walk_off_the_table() {
+    use crate::ram_map::{
+        GROUND_BASE, GROUND_CENTREWARD_LEFT_BASE, GROUND_CENTREWARD_RIGHT_BASE, GUN_DESTROY_TIMER,
+    };
+    // The byte the right half's scan reaches one step past the table, and the two the left
+    // half reaches after X wraps — spelled from the table, never as fresh magic.
+    let past_the_end = GROUND_BASE + sabotage_domain::GROUND_COLUMNS as u16;
+    let wrapped_first = GROUND_BASE.wrapping_add(0xff);
+    let wrapped_second = GROUND_BASE.wrapping_add(0x100);
+    assert_eq!(
+        past_the_end, 0x440d,
+        "the table successor vs the ramp reader $40E4"
+    );
+    assert_eq!(
+        wrapped_first, 0x44e4,
+        "where X=$FF reads, per $5984 LDA $43E5,X"
+    );
+    assert_eq!(
+        GROUND_CENTREWARD_RIGHT_BASE - GROUND_CENTREWARD_LEFT_BASE,
+        2,
+        "one table addressed twice: the comparison and the raise both reach the column next          to the candidate, one base above and one below"
+    );
+
+    // Lens 1 — the dig follows the stopper: the first column no lower than its centre-ward
+    // neighbour is claimed, dug by one, and re-seeds the walk. ★This lens is not a
+    // height-versus-nonzero test — on an otherwise empty table every nonzero column already
+    // clears an empty neighbour. Lenses 2 and 4 are where the two readings part company.
+    // on the far side of it, so it is the taller neighbour that gets claimed.
+    let m = run_walker_scan(1, &[(12, 1), (13, 5)]);
+    assert_eq!(
+        m.peek(PARWALK_X_HI),
+        13,
+        "★the scan claimed column 13 — the first column that is no lower than its centre-ward
+         neighbour (column 14 stands empty), and the walk re-seeds on the stopper"
+    );
+    assert_eq!(
+        ground_moves(&m, &[(12, 1), (13, 5)]),
+        vec![(13, 4), (14, 1)],
+        "the stopper is dug and its centre-ward neighbour raised; the skipped column 12 keeps          its own height"
+    );
+
+    // Lens 2 — the board's own fresh city, left half: the walk leaves through column 0.
+    let mut m = SemanticMachine::new();
+    run_routine(&mut m, INIT_GAME);
+    assert_eq!(
+        (
+            m.peek(GROUND_BASE + 16),
+            m.peek(GROUND_BASE + 17),
+            m.peek(GROUND_BASE + 21)
+        ),
+        (3, 4, 3),
+        "the city init paints is shoulders 3 against a crest of 4 — the shoulder is the          lower side of the very comparison the scan uses"
+    );
+    assert_eq!(
+        m.peek(GUN_DESTROY_TIMER),
+        0,
+        "gate: init leaves no gun timer running"
+    );
+    assert_eq!(m.peek(PARA_EXTRA_DROP) | m.peek(PARA_HORIZ_MVMT), 0);
+    let code_fill = m.peek(wrapped_first);
+    assert_eq!(code_fill, 0xff, "the backend fills code ranges with $FF");
+    let fresh = ground_table(&m);
+    m.poke(SABOTAGE_SIDE, 1);
+    run_routine(&mut m, SABO_CYCLE_RESEAT);
+    assert_eq!(
+        m.peek(GUN_DESTROY_TIMER),
+        0,
+        "no sabotage on this frame: the scan never stopped on the shoulder, so it never          reached the CPX #$10 branch at all"
+    );
+    assert_eq!(
+        moved_since(&m, &fresh),
+        Vec::<(u16, u8)>::new(),
+        "the table itself is untouched"
+    );
+    assert_eq!(
+        (m.peek(wrapped_first), m.peek(wrapped_second)),
+        (0xfe, 0x00),
+        "★X wrapped to $FF, so the dig landed on $44E4 and the raise on $44E5 — outside the          40-byte table, one decrement and one increment all the same"
+    );
+
+    // Lens 3 — the right half leaves through the far end, onto the table's own successor.
+    let mut m = SemanticMachine::new();
+    run_routine(&mut m, INIT_GAME);
+    let ramp = m.peek(past_the_end);
+    assert_eq!(
+        ramp, 0x50,
+        "the loaded byte past the table, read by $40E4 LDA $440D,X"
+    );
+    let fresh = ground_table(&m);
+    m.poke(SABOTAGE_SIDE, 2);
+    run_routine(&mut m, SABO_CYCLE_RESEAT);
+    assert_eq!(
+        m.peek(GUN_DESTROY_TIMER),
+        0,
+        "same on the right: column 21 is skipped too"
+    );
+    assert_eq!(
+        moved_since(&m, &fresh),
+        vec![(39, 1)],
+        "the raise is the table's last column — $43E4 + 40 is $440C = column 39"
+    );
+    assert_eq!(
+        m.peek(past_the_end),
+        ramp - 1,
+        "★and the dig is the byte one past the table: the machine walks the walk setup off          the end and decrements the difficulty ramp's own entry"
+    );
+
+    // Lens 4 — a legal staircase still walks off; a shoulder level with a crest that is really
+    // there restores the wall 【P223a】 named, and with it the untouched-table exit.
+    // The crest column is part of the staircase: `init_game` paints it at 4, and the walk's
+    // own raise adds one at a time, so `1/2/3/4` is a shape inside what the board produces.
+    // own raise adds one at a time, so `1/2/3/4` is a shape inside what the board produces.
+    let stairs = [(14, 1), (15, 2), (16, 3), (17, 4)];
+    let m = run_walker_scan(1, &stairs);
+    assert_eq!(
+        (
+            m.peek(GUN_DESTROY_TIMER),
+            ground_moves(&m, &stairs).len(),
+            m.peek(0x44e4)
+        ),
+        (0, 0, 0xfe),
+        "★every column of the staircase sits below its centre-ward neighbour, so all four are
+         skipped and the dig again lands on $44E4 — no column is poked to a height the
+         board itself cannot reach"
+    );
+    // The crest has to be on the board for the wall to mean anything: with column 17 empty the
+    // scan stops on 4-vs-0 for the wrong reason, and a shoulder of 3 stops there too — tooth T2
+    // proved that vacuous shape bites nothing.
+    let level = [(16, 4), (17, 4)];
+    let m = run_walker_scan(1, &level);
+    assert_eq!(
+        (
+            m.peek(GUN_DESTROY_TIMER),
+            ground_moves(&m, &level).len(),
+            m.peek(wrapped_first),
+        ),
+        (0xff, 0, 0xff),
+        "★with the shoulder level with the crest the scan stops on its own centre: equality is
+         not a borrow, so the gun timer is loaded, the table is untouched, and $44E4 is
+         untouched — the wall is a height condition, not a column number"
+    );
+}
