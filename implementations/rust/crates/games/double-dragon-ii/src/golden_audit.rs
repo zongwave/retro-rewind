@@ -629,6 +629,16 @@ pub const CHANNELS: &[Channel] = &[
         file: "p5b122_probe_readouts.json",
         reader: "src/idiomshell.rs, tests/idiomshell.rs",
     },
+    Channel {
+        helper: "idiomshell::default_p126_runs_path",
+        file: "p5b126_runs.json",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
+    Channel {
+        helper: "idiomshell::default_cpu_path",
+        file: "mos6502.js",
+        reader: "src/idiomshell.rs, tests/idiomshell.rs",
+    },
 ];
 
 /// Prefix every path-helper override is named with.
@@ -657,6 +667,8 @@ pub const OVERRIDE_ENV_VARS: &[&str] = &[
     "DD2_TRACE_V4",
     "DD2_TRACE_V5",
     "DD2_TRACE_V6",
+    "DD2_P126_RUNS",
+    "DD2_CPU",
     "DD2_KERNEL_GRID",
     "DD2_PREDICATE_GRID",
     "DD2_PREDICATE_LIVE",
@@ -839,6 +851,8 @@ pub fn resolve(helper: &str) -> Option<PathBuf> {
         "idiomshell::default_hislot_tool_path" => idiomshell::default_hislot_tool_path(),
         "idiomshell::default_p122_runs_path" => idiomshell::default_p122_runs_path(),
         "idiomshell::default_p122_probe_path" => idiomshell::default_p122_probe_path(),
+        "idiomshell::default_p126_runs_path" => idiomshell::default_p126_runs_path(),
+        "idiomshell::default_cpu_path" => idiomshell::default_cpu_path(),
         _ => return None,
     })
 }
@@ -960,6 +974,13 @@ pub const EXTRA_AUDITED_FILES: &[&str] = &[
     // stacking law — so they are audited per file, like the p81 pin above.
     "implementations/js/games/doubledragon_js/workshop/evidence/p5b122_runs.json",
     "implementations/js/games/doubledragon_js/workshop/evidence/p5b122_probe_readouts.json",
+    // P5c67: the sweep that separates the two causes of a retirement the hook did
+    // not see (shell re-entry vs the pc an interrupt displaced). The claim is an
+    // equation over its columns, so the bytes are the claim. The CPU core is here
+    // for the same reason: the second cause exists only while its interrupt
+    // sequence emits neither of the two edges a retiring step emits.
+    "implementations/js/games/doubledragon_js/workshop/evidence/p5b126_runs.json",
+    "implementations/js/machines/cpu/mos6502/mos6502.js",
 ];
 
 /// Whether a repository-relative path is allow-listed outside the audited

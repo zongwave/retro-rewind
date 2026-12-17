@@ -584,3 +584,184 @@ fn a_sweep_row_without_its_classify_block_is_refused() {
     );
     assert!(parse_boot_split(r#"{"other":{}}"#).is_err());
 }
+
+/// The second cause of a retirement the hook did not see, read off the pinned
+/// P5b126 sweep: the difference between the two views of the same passages is
+/// **fully** accounted by `bypass + preempt` on all six bands, the fake term is
+/// paired one-for-one with the interrupts that landed at the entry cell's own
+/// phys, and the nine interrupts whose pushed pc is logically `$8332` belong to
+/// **two** cells (`ph$10332` x2, `ph$18332` x7) — so the logical total may never
+/// be quoted as that cell's count.
+#[test]
+fn a_missed_hook_splits_into_two_causes_and_the_pinned_sweep_closes_the_equation() {
+    let rows = head_side_rows();
+    assert_eq!(
+        idiomshell::audit_head_side(&rows),
+        Vec::new(),
+        "two-cause structure: {rows:?}"
+    );
+    assert_eq!(rows.len(), idiomshell::HEAD_SIDE_ROWS_EXPECT);
+    let total: u64 = rows.iter().map(|row| row.int_at_fine).sum();
+    assert_eq!(
+        total,
+        idiomshell::INTERRUPT_TOTAL_EXPECT,
+        "the per-band list and the phys histogram in the same file each give nine"
+    );
+    for row in &rows {
+        let raw = row.fine8 as i64 - row.fine_hook as i64;
+        assert_eq!(
+            raw,
+            (row.bypass + row.preempt) as i64,
+            "{}: the difference between the two views must be fully explained",
+            row.band
+        );
+        assert_eq!(
+            row.bypass, 0,
+            "{}: no true bypass read on this band",
+            row.band
+        );
+    }
+}
+
+/// Teeth, both directions. Folding the interrupt term into the bypass column keeps
+/// the equation and still lies about which cause it measured — that is caught by
+/// the pairing, not by the sum. Over-stating the causes leaves a remainder — that
+/// is caught by the equation.
+#[test]
+fn moving_the_interrupt_term_between_the_two_cause_columns_is_refused() {
+    use idiomshell::HeadSideFinding as F;
+    let folded = {
+        let mut rows = head_side_rows();
+        let row = rows.iter_mut().find(|row| row.band == "advL4").unwrap();
+        row.bypass = 1;
+        row.preempt = 0;
+        rows
+    };
+    let findings = idiomshell::audit_head_side(&folded);
+    assert!(
+        findings
+            .iter()
+            .any(|f| matches!(f, F::PreemptNotPaired { .. })),
+        "a preempt hidden inside bypass keeps the sum and must fail the pairing: {findings:?}"
+    );
+
+    let overstated = {
+        let mut rows = head_side_rows();
+        let row = rows.iter_mut().find(|row| row.band == "advL4").unwrap();
+        row.bypass = 1;
+        rows
+    };
+    let findings = idiomshell::audit_head_side(&overstated);
+    assert!(
+        findings
+            .iter()
+            .any(|f| matches!(f, F::DifferenceNotExplained { .. })),
+        "two claimed causes against one observed passage must not pass: {findings:?}"
+    );
+}
+
+/// The scale the buckets are keyed on is load-bearing: re-key one band's interrupt
+/// bucket by the logical name, and the attribution of that interrupt to a routine
+/// silently moves to whatever the name reaches in the current bank.
+#[test]
+fn keying_the_interrupt_buckets_by_logical_address_is_refused() {
+    use idiomshell::HeadSideFinding as F;
+    let mut rows = head_side_rows();
+    let row = rows.iter_mut().find(|row| row.band == "advL4").unwrap();
+    let moved = row
+        .int_at_fine_bank
+        .remove("ph$10332")
+        .expect("the entry cell's own bucket must be there");
+    row.int_at_fine_bank.insert("$8332".to_string(), moved);
+    let findings = idiomshell::audit_head_side(&rows);
+    assert!(
+        findings
+            .iter()
+            .any(|f| matches!(f, F::UnexpectedPhysBucket { .. })),
+        "a logical key must not pass as a phys bucket: {findings:?}"
+    );
+    assert!(
+        findings
+            .iter()
+            .any(|f| matches!(f, F::PhysSplitDrifted { .. })),
+        "and the cell that lost its interrupt must say so: {findings:?}"
+    );
+}
+
+/// A short row list is a finding, never a smaller world: dropping the six-interrupt
+/// band would move the phys split as well, which is where the over-claim would land.
+#[test]
+fn dropping_a_band_is_refused_rather_than_read_as_a_smaller_world() {
+    use idiomshell::HeadSideFinding as F;
+    let mut rows = head_side_rows();
+    rows.retain(|row| row.band != "play_l12");
+    let findings = idiomshell::audit_head_side(&rows);
+    for expected in ["HeadSideRows", "InterruptTotalDrifted", "PhysSplitDrifted"] {
+        let named: Vec<String> = findings.iter().map(|f| f.to_string()).collect();
+        assert!(
+            findings.iter().any(|f| std::mem::discriminant(f)
+                == std::mem::discriminant(&match expected {
+                    "HeadSideRows" => F::HeadSideRows {
+                        found: 0,
+                        expected: 0
+                    },
+                    "InterruptTotalDrifted" => F::InterruptTotalDrifted {
+                        found: 0,
+                        expected: 0
+                    },
+                    _ => F::PhysSplitDrifted {
+                        ph: String::new(),
+                        found: 0,
+                        expected: 0
+                    },
+                })),
+            "{expected} must be reported for a five-row world: {named:?}"
+        );
+    }
+}
+
+/// The mechanism itself, read from the CPU core rather than from a summary of it:
+/// the interrupt sequence pushes a return address and emits neither of the two
+/// edges a retiring step emits, and `step()` hands off and returns. Poison either
+/// half and the second cause stops being supported, which is the point of reading
+/// the bytes instead of trusting the sentence.
+#[test]
+fn the_cpu_interrupt_step_retires_no_instruction() {
+    use idiomshell::HeadSideFinding as F;
+    let path = idiomshell::default_cpu_path();
+    let text = idiomshell::read_text(&path).expect("mos6502.js is a registered channel");
+    assert_eq!(
+        idiomshell::audit_interrupt_step(&text),
+        Vec::new(),
+        "the interrupt step must retire nothing"
+    );
+    let poisoned = text.replace(
+        "this.postInterrupt=true;",
+        "this.edge(this.pc); this.postInterrupt=true;",
+    );
+    assert_ne!(
+        poisoned, text,
+        "the marker the audit poisons is no longer in the core: the leg needs a new handle"
+    );
+    assert!(
+        idiomshell::audit_interrupt_step(&poisoned)
+            .iter()
+            .any(|f| matches!(f, F::InterruptStepRetires { .. })),
+        "a core that emits an edge during an interrupt cannot support the second cause"
+    );
+    let moved = text.replace(idiomshell::INTERRUPT_STEP_RETURNS, "");
+    assert_ne!(
+        moved, text,
+        "the hand-off line moved out from under the audit"
+    );
+    assert!(idiomshell::audit_interrupt_step(&moved)
+        .iter()
+        .any(|f| matches!(f, F::InterruptStepRetires { .. })));
+}
+
+/// Read the pinned head-side sweep once, for the mutation legs above.
+fn head_side_rows() -> Vec<idiomshell::HeadSideRow> {
+    let path = idiomshell::default_p126_runs_path();
+    let text = idiomshell::read_text(&path).expect("p5b126_runs.json is a registered channel");
+    idiomshell::parse_head_side_rows(&text).expect("the head-side sweep must parse")
+}

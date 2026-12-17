@@ -19,6 +19,10 @@ on:
       - "implementations/js/games/doubledragon_js/workshop/tools/**"
       - "implementations/js/games/doubledragon_js/workshop/boards/dd2/**"
       - "implementations/js/games/doubledragon_js/idiom/**"
+      # P5c67：退休环把"被中断抢走的 pc"记成已退休这条机理由 CPU 核的字节决定
+      # （interruptSequence 不发 edge()/onEnd、step() 交接后直接 return）。这条 claim 依赖它，
+      # 所以它进 audited 名册的同时也必须进触发面，否则改了核、我侧那条腿红了 CI 却全绿。
+      - "implementations/js/machines/cpu/mos6502/**"
       - ".github/workflows/rust.yml"
   pull_request:
     paths:
@@ -37,6 +41,10 @@ on:
       - "implementations/js/games/doubledragon_js/workshop/tools/**"
       - "implementations/js/games/doubledragon_js/workshop/boards/dd2/**"
       - "implementations/js/games/doubledragon_js/idiom/**"
+      # P5c67：退休环把"被中断抢走的 pc"记成已退休这条机理由 CPU 核的字节决定
+      # （interruptSequence 不发 edge()/onEnd、step() 交接后直接 return）。这条 claim 依赖它，
+      # 所以它进 audited 名册的同时也必须进触发面，否则改了核、我侧那条腿红了 CI 却全绿。
+      - "implementations/js/machines/cpu/mos6502/**"
       - ".github/workflows/rust.yml"
   workflow_dispatch:
 

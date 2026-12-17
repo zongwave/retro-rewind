@@ -1256,7 +1256,12 @@ pub struct PassageRow {
     pub head: usize,
     /// Counted by hook and seen retiring.
     pub both: usize,
-    /// Retired without the hook firing: the shell bypass, seen.
+    /// Retired without the hook firing. **Not** a synonym for the shell bypass:
+    /// a retirement the hook missed has two known causes (re-entry inside the
+    /// span, or the pc an interrupt displaced), and this column only means the
+    /// first one once the producer has subtracted the second. The sweep that
+    /// separates them is pinned as [`P126_RUNS_FILE`], and the equation that
+    /// keeps the separation honest is in [`RETIREMENT_WITHOUT_HOOK`].
     pub bypass: usize,
     /// Hook fired with no matching retirement.
     pub hookonly: usize,
@@ -1432,6 +1437,438 @@ pub fn audit_probe(splits: &[BootSplit]) -> Vec<Finding> {
                 expected: split.head_retire,
             });
         }
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// The *other* cause of a retirement the hook did not see (P5b126)
+// ---------------------------------------------------------------------------
+
+/// Everything above this line treats "the edge side retired a passage the hook
+/// never counted" as one mechanism: the shell walking a re-entry past the wrapper.
+/// The forensic line's P5b126 landed a second mechanism, and it is not a story
+/// about the shell at all — it is a story about what an interrupt step emits.
+///
+/// [`crate::hookzero`]'s retire ring and the p122 sweep decide "retired" from the
+/// previous step's post-pc. An interrupt step pushes a return address and never
+/// runs an instruction, and in the engine's own bytes it returns from `step()`
+/// right after the sequence, emitting neither an edge nor an `onEnd` for that
+/// step. So the pc the interrupt displaced still looks, one tick later, like a
+/// retirement nobody hooked. A difference between the two views is therefore
+/// **two** mechanisms summed, and only one of them is a bypass:
+///
+/// ```text
+/// fine8 - fine_hook  ==  bypass  +  preempt
+/// ```
+///
+/// which is exactly the equation the pinned sweep below satisfies on all six
+/// bands. This is why [`PassageRow`]'s `bypass` column may not be read as
+/// "retired-without-hook" as such: a sweep that does not separate the interrupt
+/// term reports preemption as shell re-entry.
+///
+/// What stays untouched: [`Skew`] (a *hook* on an entry cell is still a lower
+/// bound, a stale wrapper still multiplies), and the rule that this crate quotes
+/// hook counts as externally-dispatched arrivals.
+pub const RETIREMENT_WITHOUT_HOOK: &str =
+    "two causes: a shell re-entry inside the span, or a displaced pc from an interrupt step";
+
+/// The sweep that separates the two causes per band. Pinned because the claim
+/// above is an equation over *its* numbers: hide `preempt` inside `bypass`, or key
+/// the interrupt buckets by logical address instead of phys, and the sentence
+/// this file makes about them changes meaning without changing any total.
+pub const P126_RUNS_FILE: &str = "p5b126_runs.json";
+/// Override knob for that sweep.
+pub const DD2_P126_RUNS_ENV: &str = "DD2_P126_RUNS";
+/// Path of `evidence/p5b126_runs.json`.
+pub fn default_p126_runs_path() -> PathBuf {
+    overridden(
+        DD2_P126_RUNS_ENV,
+        repo_root()
+            .join("implementations/js/games/doubledragon_js/workshop/evidence")
+            .join(P126_RUNS_FILE),
+    )
+}
+
+/// The CPU core whose bytes decide whether the second cause exists at all.
+pub const CPU_FILE: &str = "mos6502.js";
+/// Override knob for that core.
+pub const DD2_CPU_ENV: &str = "DD2_CPU";
+/// Path of `machines/cpu/mos6502/mos6502.js`.
+pub fn default_cpu_path() -> PathBuf {
+    overridden(
+        DD2_CPU_ENV,
+        repo_root()
+            .join("implementations/js/machines/cpu/mos6502")
+            .join(CPU_FILE),
+    )
+}
+
+/// The interrupt sequence, as written: it pushes, sets `postInterrupt`, and stops.
+/// The audit looks for this marker and for the two emissions that must be absent.
+pub const INTERRUPT_SEQUENCE: &str = "interruptSequence(vector,isBrk){";
+/// The engine's `step()` hands control to the handler and returns without running
+/// an instruction, which is what leaves the displaced pc without an edge of its own.
+pub const INTERRUPT_STEP_RETURNS: &str = "this.interruptSequence(0xFFFE,false); return;";
+/// What a retiring step emits. Neither may appear inside the interrupt sequence.
+pub const RETIREMENT_EDGES: [&str; 2] = ["edge(", "onEnd"];
+
+/// Rows the sweep published when this module read it: one per band.
+pub const HEAD_SIDE_ROWS_EXPECT: usize = 6;
+/// Interrupts whose pushed pc is the *logical* `$8332`, summed over those bands.
+/// Nine, not eight: the per-band list and the phys histogram inside the same file
+/// agree on nine independently of each other.
+pub const INTERRUPT_TOTAL_EXPECT: u64 = 9;
+/// The same nine interrupts counted by **phys** address. Two land on the entry cell
+/// this crate's register calls `ph$10332`; seven are a different cell (`ph$18332`)
+/// that the same logical name reaches in another bank. Quoting the logical total as
+/// if it were that cell's count over-states it by seven.
+pub const INTERRUPT_PHYS_SPLIT_EXPECT: [(&str, u64); 2] = [("ph$10332", 2), ("ph$18332", 7)];
+
+/// One band of the head-side sweep: the two views of the same passages, the
+/// two-cause split of their difference, and the interrupts keyed by phys.
+#[derive(Debug, Clone)]
+pub struct HeadSideRow {
+    /// Band tag, e.g. `play1`.
+    pub band: String,
+    /// Resets inside the window, plus the initial boot.
+    pub boots: u64,
+    /// Passages the head-side counter saw.
+    pub head8: u64,
+    /// Head-side passages the hook counted.
+    pub head_hook: u64,
+    /// Retirements at some other phys than the head cell (a different routine
+    /// sharing the logical name, counted per phys).
+    pub head_other: u64,
+    /// Passages the fine-side counter saw.
+    pub fine8: u64,
+    /// Fine-side passages the hook counted.
+    pub fine_hook: u64,
+    /// Retired without the hook, **after** the interrupt term is removed: the
+    /// shell re-entry actually seen. Zero on every band measured so far.
+    pub bypass: u64,
+    /// Retirements that are only a pc an interrupt displaced.
+    pub preempt: u64,
+    /// Passages both views agree on.
+    pub legs: u64,
+    /// Interrupts whose pushed pc is logically `$8332`.
+    pub int_at_fine: u64,
+    /// ... of those, the ones at the entry cell's own phys.
+    pub int_at_fine_entry: u64,
+    /// ... of those, the ones at some other phys.
+    pub int_at_fine_other: u64,
+    /// The same interrupts bucketed by phys, which is the only key that may be
+    /// used for routine attribution.
+    pub int_at_fine_bank: BTreeMap<String, u64>,
+}
+
+/// Parse `evidence/p5b126_runs.json`. A row missing any of the four columns of the
+/// equation is an error: a row that silently lacks `preempt` would read as
+/// "all of this difference is shell re-entry", which is the mistake this section
+/// exists to prevent.
+pub fn parse_head_side_rows(text: &str) -> Result<Vec<HeadSideRow>, String> {
+    let root: Value = serde_json::from_str(text).map_err(|e| format!("p126 runs: {e}"))?;
+    let rows = root
+        .get("rows")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "p126 runs: no array at `rows`".to_string())?;
+    let mut out = Vec::with_capacity(rows.len());
+    for (i, row) in rows.iter().enumerate() {
+        let at = format!("p126 runs row {i}");
+        let band = row
+            .get("band")
+            .and_then(Value::as_str)
+            .ok_or_else(|| format!("{at}: no string `band`"))?
+            .to_string();
+        let bank = row
+            .get("intAtFineBank")
+            .and_then(Value::as_object)
+            .ok_or_else(|| format!("{at}: no `intAtFineBank` block"))?;
+        let mut int_at_fine_bank = BTreeMap::new();
+        for (key, value) in bank {
+            let n = value
+                .as_u64()
+                .ok_or_else(|| format!("{at}: intAtFineBank `{key}` is not an integer"))?;
+            int_at_fine_bank.insert(key.clone(), n);
+        }
+        out.push(HeadSideRow {
+            band,
+            boots: number(row, "boots", &at)?,
+            head8: number(row, "head8", &at)?,
+            head_hook: number(row, "head_hook", &at)?,
+            head_other: number(row, "head_other", &at)?,
+            fine8: number(row, "fine8", &at)?,
+            fine_hook: number(row, "fine_hook", &at)?,
+            bypass: number(row, "bypass", &at)?,
+            preempt: number(row, "preempt", &at)?,
+            legs: number(row, "legs", &at)?,
+            int_at_fine: number(row, "intAtFine", &at)?,
+            int_at_fine_entry: number(row, "intAtFine8", &at)?,
+            int_at_fine_other: number(row, "intAtFineOther", &at)?,
+            int_at_fine_bank,
+        });
+    }
+    Ok(out)
+}
+
+/// How the two-cause reading can stop being supported.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HeadSideFinding {
+    /// The sweep stopped describing the bands this crate quotes counts from.
+    HeadSideRows {
+        /// Rows found.
+        found: usize,
+        /// Rows expected ([`HEAD_SIDE_ROWS_EXPECT`]).
+        expected: usize,
+    },
+    /// `fine8 - fine_hook` is not `bypass + preempt` on this band: the difference
+    /// has an unexplained remainder, so the two-cause sentence is not what this
+    /// file measures any more.
+    DifferenceNotExplained {
+        /// Band the row belongs to.
+        band: String,
+        /// `fine8 - fine_hook`, or negative if the fine view is the smaller one.
+        raw: i64,
+        /// Shell re-entry claimed by the row.
+        bypass: u64,
+        /// Interrupt displacement claimed by the row.
+        preempt: u64,
+    },
+    /// The interrupt term is not paired one-for-one with the interrupts that
+    /// landed at the entry cell's phys, so one of the two columns is being moved.
+    PreemptNotPaired {
+        /// Band the row belongs to.
+        band: String,
+        /// Fake retirements claimed.
+        preempt: u64,
+        /// Interrupts at the entry cell's phys.
+        at_entry: u64,
+    },
+    /// The logical interrupt total does not split into its own phys buckets.
+    ScaleNotClosed {
+        /// Band the row belongs to.
+        band: String,
+        /// Logical total.
+        total: u64,
+        /// Sum of the two named buckets.
+        split: u64,
+    },
+    /// A phys bucket this module has no reading for: either the sweep widened its
+    /// window or someone keyed the buckets by logical address.
+    UnexpectedPhysBucket {
+        /// Band the row belongs to.
+        band: String,
+        /// Bucket key found.
+        key: String,
+    },
+    /// A shell re-entry was actually read at the fine-side cell. Not an error in
+    /// the register — it is the number that turns this crate's `>=` into an
+    /// equality for that one cell, so it is reported rather than swallowed.
+    TrueBypassRead {
+        /// Band the row belongs to.
+        band: String,
+        /// Passages read.
+        found: u64,
+    },
+    /// The summed interrupt total moved off [`INTERRUPT_TOTAL_EXPECT`].
+    InterruptTotalDrifted {
+        /// Sum found.
+        found: u64,
+        /// Expected sum.
+        expected: u64,
+    },
+    /// One phys bucket moved off [`INTERRUPT_PHYS_SPLIT_EXPECT`] — which is the
+    /// leg that goes red if anyone re-merges the two cells behind the logical name.
+    PhysSplitDrifted {
+        /// Bucket keyed by phys.
+        ph: String,
+        /// Count found.
+        found: u64,
+        /// Count expected.
+        expected: u64,
+    },
+    /// The engine no longer looks like the mechanism the second cause needs.
+    InterruptStepRetires {
+        /// Which premise went: the sequence marker, the `step()` return, or an
+        /// emission that appeared inside the sequence.
+        premise: &'static str,
+    },
+}
+
+impl fmt::Display for HeadSideFinding {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            HeadSideFinding::HeadSideRows { found, expected } => write!(
+                f,
+                "p126 head-side sweep has {found} rows, expected {expected}"
+            ),
+            HeadSideFinding::DifferenceNotExplained {
+                band,
+                raw,
+                bypass,
+                preempt,
+            } => write!(
+                f,
+                "`{band}`: fine8 - fine_hook = {raw} but bypass + preempt = {} \u{2014} the difference between the two views is no longer explained by the two known causes",
+                bypass + preempt
+            ),
+            HeadSideFinding::PreemptNotPaired {
+                band,
+                preempt,
+                at_entry,
+            } => write!(
+                f,
+                "`{band}`: preempt {preempt} != interrupts at the entry phys {at_entry}: the interrupt term is no longer paired with the interrupts that landed there"
+            ),
+            HeadSideFinding::ScaleNotClosed { band, total, split } => write!(
+                f,
+                "`{band}`: logical interrupt total {total} does not equal its phys split {split}: the two scales are being mixed"
+            ),
+            HeadSideFinding::UnexpectedPhysBucket { band, key } => write!(
+                f,
+                "`{band}`: interrupt bucket `{key}` is neither of the two phys cells this register has a reading for (a logical key such as `$8332` is the classic way in)"
+            ),
+            HeadSideFinding::TrueBypassRead { band, found } => write!(
+                f,
+                "`{band}`: {found} true bypass passages read at the fine-side cell; this is the count that lets that cell's hook count be quoted as an equality"
+            ),
+            HeadSideFinding::InterruptTotalDrifted { found, expected } => write!(
+                f,
+                "interrupts at logical `$8332` sum to {found}, expected {expected}"
+            ),
+            HeadSideFinding::PhysSplitDrifted {
+                ph,
+                found,
+                expected,
+            } => write!(
+                f,
+                "interrupts bucketed at phys `{ph}` read {found}, expected {expected}"
+            ),
+            HeadSideFinding::InterruptStepRetires { premise } => write!(
+                f,
+                "CPU core no longer supports the second cause: {premise}"
+            ),
+        }
+    }
+}
+
+/// Read the two-cause structure off the pinned sweep.
+#[must_use]
+pub fn audit_head_side(rows: &[HeadSideRow]) -> Vec<HeadSideFinding> {
+    let mut out = Vec::new();
+    if rows.len() != HEAD_SIDE_ROWS_EXPECT {
+        out.push(HeadSideFinding::HeadSideRows {
+            found: rows.len(),
+            expected: HEAD_SIDE_ROWS_EXPECT,
+        });
+    }
+    let mut total: u64 = 0;
+    let mut per_phys: BTreeMap<String, u64> = BTreeMap::new();
+    for row in rows {
+        let raw = row.fine8 as i64 - row.fine_hook as i64;
+        if raw < 0 || raw as u64 != row.bypass + row.preempt {
+            out.push(HeadSideFinding::DifferenceNotExplained {
+                band: row.band.clone(),
+                raw,
+                bypass: row.bypass,
+                preempt: row.preempt,
+            });
+        }
+        if row.preempt != row.int_at_fine_entry {
+            out.push(HeadSideFinding::PreemptNotPaired {
+                band: row.band.clone(),
+                preempt: row.preempt,
+                at_entry: row.int_at_fine_entry,
+            });
+        }
+        let split: u64 = row.int_at_fine_bank.values().sum();
+        if split != row.int_at_fine || row.int_at_fine_entry + row.int_at_fine_other != split {
+            out.push(HeadSideFinding::ScaleNotClosed {
+                band: row.band.clone(),
+                total: row.int_at_fine,
+                split,
+            });
+        }
+        for (key, value) in &row.int_at_fine_bank {
+            if !INTERRUPT_PHYS_SPLIT_EXPECT.iter().any(|(ph, _)| ph == key) {
+                out.push(HeadSideFinding::UnexpectedPhysBucket {
+                    band: row.band.clone(),
+                    key: key.clone(),
+                });
+            }
+            *per_phys.entry(key.clone()).or_insert(0) += value;
+        }
+        if row.bypass != 0 {
+            out.push(HeadSideFinding::TrueBypassRead {
+                band: row.band.clone(),
+                found: row.bypass,
+            });
+        }
+        total += row.int_at_fine;
+    }
+    if total != INTERRUPT_TOTAL_EXPECT {
+        out.push(HeadSideFinding::InterruptTotalDrifted {
+            found: total,
+            expected: INTERRUPT_TOTAL_EXPECT,
+        });
+    }
+    for (ph, expected) in INTERRUPT_PHYS_SPLIT_EXPECT {
+        let found = per_phys.get(ph).copied().unwrap_or(0);
+        if found != expected {
+            out.push(HeadSideFinding::PhysSplitDrifted {
+                ph: ph.to_string(),
+                found,
+                expected,
+            });
+        }
+    }
+    out
+}
+
+/// Read the mechanism itself off the CPU core: the interrupt sequence must not
+/// emit either of the two edges a retiring step emits, and `step()` must hand off
+/// and return without running an instruction.
+#[must_use]
+pub fn audit_interrupt_step(text: &str) -> Vec<HeadSideFinding> {
+    let mut out = Vec::new();
+    let Some(start) = text.find(INTERRUPT_SEQUENCE) else {
+        out.push(HeadSideFinding::InterruptStepRetires {
+            premise: INTERRUPT_SEQUENCE,
+        });
+        return out;
+    };
+    let body = &text[start..];
+    let Some(open) = body.find('{') else {
+        out.push(HeadSideFinding::InterruptStepRetires {
+            premise: INTERRUPT_SEQUENCE,
+        });
+        return out;
+    };
+    let mut depth = 0usize;
+    let mut end = body.len();
+    for (i, ch) in body[open..].char_indices() {
+        match ch {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    end = open + i + 1;
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let body = &body[open..end];
+    for edge in RETIREMENT_EDGES {
+        if body.contains(edge) {
+            out.push(HeadSideFinding::InterruptStepRetires { premise: edge });
+        }
+    }
+    if !text.contains(INTERRUPT_STEP_RETURNS) {
+        out.push(HeadSideFinding::InterruptStepRetires {
+            premise: INTERRUPT_STEP_RETURNS,
+        });
     }
     out
 }
