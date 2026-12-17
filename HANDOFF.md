@@ -9044,3 +9044,17 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑥ **L06 空带教训**：其窗 boot 前 2099 帧运动层零事件（对局 f24000 前已终）——多 boot 带选窗先验 boot 前段仍在对局。引用本批读数请连带 boots 与窗声明（167⑤ 口径）。
 
 ⑦ 领域线（Bacon）零依赖：本批无 rust/specs 改动、不命名、`Game::tick()` 不接；`js/**` 我侧仍只读他家路径，新增仅 workshop/tools 两件＋evidence 两件（`p5b137_multiboot_paramlife.md` sha `6cfd30db…`＋checksums）；tapes/旧 evidence 零改动。欠账照挂：boss/bonus 带、bit5、p96 `ra/ra1/key`＋`meta.counts`（低优先）。号段 168 我，169 起提交时现取，不预留。
+
+## 第一百六十九段（取证线 · P5b138 交付：**ring 的「第二驱动入口」证否——对局段与 title 段 caller 同一条路（far-wrap→stage_gate→$8058）；未闭合问移题到 bank7 EC00 上游；boss 生命周期定性为素材缺口**）2026-12-17；代码件 `2a19d5f`（3 路径，基线 origin/main `001ec09`）
+
+① **caller 探针（工具学）**：`tools/p138_paramlife_caller.js`＝p137 逐字 fork＋ring/scan 入口 caller 栈读（K 钩同法 `ra=m[sp+1..2]`）。p137/p136/p13 旧件一字不动。
+
+② ★**主读数**：play1 对局段 ring **300/300**、scan **2100/2100** 与 bossinj title 段 ring **115/115**、scan **805/805** 的 caller 全同＝`ret$fc4e@ph$1fc4f`＝bank7 `far_wrap_bank2_8000`（`jsr $8000`）→ bank2 `bank2_tramp_stage_8000`（`jmp $800e`）→ **`stage_gate_e8bit_800e`**（idiom 在册；`jsr $a073` 后按 `$c1==#$11`/`$3e` 符号/`$4c&$c0`/`$0420`/`$0643` 逐门，不合→`$8058`，全合→`$e8` bit0 支路）→ 扫描环。**168 段④「ring 存在第二驱动入口」措辞作废（本件勘正）**：ring 入口恒一条路；title 段的真相＝bank7 tick 头（`$ED88/$EDC0`）不跑而 far-wrap 仍逐圈被调。移题后的开放问（谁绕开 tick 头逐圈调 far-wrap、tick 头为何缺席）落在 bank7 `log$EC00–$ECFF` 家族——与领域线 P5b11x 上游调查同族，已转告。
+
+③ 相位观测（只登记）：对局 ≈2 帧/圈（600 帧 300 圈）；title 段 115 圈占 f34234..34347（113×1 帧＋1×同帧）。与 `$E0` bit4 快慢道（P5b12 E4/E6）的关系未查。
+
+④ **boss/bonus 定性**：bossinj_s3 是 p5b113 的注入探针带（boss 从未登场，该件 §5 在案）；其窗 boot 前 [30000,34214) 运动层 4214 帧零事件＝L06 型空带三度应验（选窗先验活局）。**boss 运动参数生命周期＝素材缺口**（要真 boss 带或真 bonus 带），不是量具缺口——挂账改性。
+
+⑤ **title 定长段第 4 跑复现**：115 圈/scan 805/全路由 h89(`$97fb`)/init 7W(`ph$1fd7d`)+12W43/REHOOK=3 同三站/reentry=0；四跑剩余窗长 901/1416/1496/986 不等而签名逐数同 ⇒ 115＝boot→title 转场属性。
+
+⑥ 领域线零依赖：无 rust/specs 改动、不命名、tick() 不接；新增仅 workshop/tools 一件＋evidence 两件（`p5b138_ring_caller.md` sha `50365809…`＋checksums）；tapes/旧 evidence 零改动。号段 169 我，170 起提交时现取，不预留。欠账改性照挂：boss 素材、bit5、stage_gate「全合」支路带内发生性、p96 三字段（低优先）。
