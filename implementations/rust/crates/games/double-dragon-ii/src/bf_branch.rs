@@ -55,6 +55,33 @@ pub const BAND_FUZZ_LONG: &str = "tape_fuzz_long";
 /// as a named constant so the domain leg cannot be silently re-pointed at another byte.
 pub const BRANCH_ARM_VALUE: u8 = 0x0f;
 
+/// The value `stage_gate_e8bit_800e` compares `$00C1` against as the **first** of its
+/// conditions (`cmp #$11`; P5b139 §1, `evidence/p5b139_gate_probe.md`, sha256
+/// `3c13b3574c1f11a8058a22cb1db011b576c4929683acd197cedcefcc71288217`). Their reading is a **count**:
+/// 1167 of 1167 scan-ring laps fell straight through that first test into `$8058`, on
+/// the three segments they probed (play1 steady, advL2 steady, advL2 title).
+///
+/// This module asks the same byte the other class of question — is `0x11` in the cell's
+/// **domain** here at all — so the two readings can be cited side by side without either
+/// one becoming the other. Pinned as a named constant for the same reason as
+/// [`BRANCH_ARM_VALUE`]: so the leg cannot be silently re-pointed at another byte or
+/// another value.
+pub const SCAN_GATE_FIRST_ARM_VALUE: u8 = 0x11;
+
+/// Which cell of the [`CELL_BASE`].. family that condition reads: `$00C1`. A **different
+/// cell** from the one [`BRANCH_ARM_VALUE`]'s station is indexed into (`lda $bf,X` walks
+/// the family), and a different station again: two gates over one family, two claims,
+/// never merged.
+pub const SCAN_GATE_ARMED_CELL: usize = 0x00c1_usize - CELL_BASE as usize;
+
+/// The single `$00C1` value their probe sampled on a band **this** crate also reads:
+/// `$02`, seen `300/300` times at ring entry inside play1's steady window
+/// (P5b139 §1). Their other samples (`$03`; `$1E`/`$00` in title) are on `tape_advL2`,
+/// for which this crate has no channel ⇒ they stay in their document and are not
+/// asserted here. Kept as data, not as a comment, so a drift between "the byte they
+/// probed" and "the byte we read" goes red instead of quietly agreeing.
+pub const SCAN_GATE_ARMED_SAMPLE: (&str, u8) = ("tape_play1", 0x02);
+
 /// play1 (band 0).
 #[must_use]
 pub fn default_bf_channel_play1_path() -> PathBuf {

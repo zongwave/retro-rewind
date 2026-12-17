@@ -2912,11 +2912,29 @@ pub const TICK_AXIS_AUTHORITY_FRAMES: usize = 787;
 pub const TICK_AXIS_AUTHORITY_GAPS: &[(u64, usize)] = &[(1, 111), (2, 562), (3, 111), (402, 2)];
 
 /// P5b10 §5: the same measurement reports `slot_read = 5509 = 7 x 787`. A second,
-/// independent published number that fixes the frame count above.
+/// independent published number, so a transcription slip in the frame count shows up
+/// here too.
+///
+/// **What the product does not say** (P5b137 §2/§4, P5b138 §2): `7 x` multiplies the
+/// *ring*, not the chain — the scan side's own identity is `slot reads = 7 x ring
+/// laps`, and P5b137 §2 publishes three windows where that holds with the chain
+/// counter at zero. This crate keeps the multiplication because it ties two published
+/// numbers to each other, not because it ties the slot scan to the tick chain; see
+/// [`TICK_AXIS_RING_WITHOUT_CHAIN`].
 pub const TICK_AXIS_AUTHORITY_SLOT_READS: usize = 5509;
 
-/// P5b12 §3/§4: that batch's own tally names the same object `ring 787`. A second
-/// document, so a transcription slip in one of the two is caught by the other.
+/// P5b12 §3/§4: that batch's own tally reports `ring 787` over the same window, the
+/// same number as the chain-entry count above — and a **different station**: the ring
+/// counts laps of the seven-slot scan, the chain counts entries of the tick head.
+///
+/// Equal on that band, decouplable in general: P5b137 §2/§4 (sha `6cfd30db`) publishes
+/// boot→title windows with `ring 115, chain 0`, and P5b137 §2's own rows already show
+/// `ring 1292 / chain 1297` on a steady segment. So this pin is a cross-document
+/// transcription check inside the authority band and nothing more; the driver reading
+/// of it was never supported, and P5b138 §2 (sha `50365809`) closed the last escape
+/// hatch ("a second driver of the ring") by showing both regimes enter the ring from
+/// the same call site — the title segment is the tick head being absent, not the ring
+/// being driven elsewhere.
 pub const TICK_AXIS_AUTHORITY_RING_EVENTS: usize = 787;
 
 // --- Station calibres for the interval readings (P5b50) ---------------------
@@ -2994,6 +3012,99 @@ pub const TICK_AXIS_SPLIT_TICKS: usize = 2;
 /// counter ends at this frame and is byte-identical across all four bands, so it
 /// belongs to boot/title, not to game steady state. [`AXIS_BAND`] starts above it.
 pub const TICK_AXIS_BOOT_PREFIX_LAST_FRAME: u64 = 133;
+
+/// One published window in which the **scan ring kept turning while the chain
+/// station counted nothing** — P5b137 §2 (`evidence/p5b137_multiboot_paramlife.md`,
+/// sha256 `6cfd30db30e3cc69552d24e9e21e0e35f7f2e576290075503b41e2b78fa8965c`),
+/// with the attribution corrected by P5b138 §2 (`evidence/p5b138_ring_caller.md`,
+/// sha256 `5036580919d62f489739ebf20b214017b78bba5cd191c2c76a99d2e0972703b1`): the
+/// `chain`/`lap` counters measure the bank7 tick head (`$ED88`/`$EDC0`), which does
+/// not run during boot→title, while the far-wrap call site that reaches the ring is
+/// the **same** one the steady band uses (`ret$fc4e@ph$1fc4f`). So this is not a
+/// second driver of the ring — it is one driver and an absent tick head.
+///
+/// Why a register instead of a sentence in a doc comment: the authority leg above
+/// cross-checks `787 x 7 = 5509`, a product that reads as though it tied the
+/// **chain** station to the slot scan. These rows are that reading's published
+/// counterexample — 115 laps and 805 slot reads with the chain counter at zero — so
+/// the product is a **scan-side identity**, and the chain/ring agreement on the
+/// authority band holds only inside that band. It stays a transcription check
+/// between two documents and is never a witness that one station drives the other.
+///
+/// Cited, not recomputed: this crate has no channel sampling either counter, and no
+/// row here says anything about what a logical tick is. Windows and boot counts are
+/// part of every row because a count from a multi-boot window is a different object.
+#[derive(Debug, Clone, Copy)]
+pub struct RingWithoutChain {
+    /// Tape plus the window the row was cut to, plus the boots inside it, exactly
+    /// as the source publishes all three.
+    pub band: &'static str,
+    /// Laps of the seven-slot scan ring observed in that window.
+    pub ring_laps: usize,
+    /// Slot reads in the same window: the scan side's own product.
+    pub slot_reads: usize,
+    /// Chain entries in the same window. **Zero is the whole point of the row.**
+    pub chain_entries: usize,
+    /// Document, section, and pin key the row is copied from.
+    pub cites: &'static str,
+}
+
+impl RingWithoutChain {
+    /// Does the label still carry the window **and** the boot count the source
+    /// publishes with the number? A row that loses its window is a bare count again,
+    /// and a bare count from a multi-boot band is a different object (P5c74's prefix
+    /// lesson, applied to a row instead of a file).
+    pub fn window_declared_in_band_label(&self) -> bool {
+        self.band.contains("window [") && self.band.contains("boots ")
+    }
+}
+
+/// The three bands P5b137 §2 ran with one in-window reset each (`boots: 2`), post
+/// boot. Every one lands on the same signature: 115 laps, 805 reads, zero chain
+/// entries — and a leftover window of 901/1416/1496 frames, so the 115 is a
+/// fixed-length boot→title transition, not a duration. A fourth band (bossinj)
+/// reproduces the ring/scan/route signature in P5b138 §4, where that batch does not
+/// publish a chain column, so it is deliberately **not** a row here.
+pub const TICK_AXIS_RING_WITHOUT_CHAIN: &[RingWithoutChain] = &[
+    RingWithoutChain {
+        band: "tape_L06 window [26099,27000) boots 2 (post boot)",
+        ring_laps: 115,
+        slot_reads: 805,
+        chain_entries: 0,
+        cites: "P5b137 s2 row L06 (sha 6cfd30db)",
+    },
+    RingWithoutChain {
+        band: "tape_play_l12 window [48584,50000) boots 2 (post boot)",
+        ring_laps: 115,
+        slot_reads: 805,
+        chain_entries: 0,
+        cites: "P5b137 s2 row play_l12 (sha 6cfd30db)",
+    },
+    RingWithoutChain {
+        band: "tape_advL2 window [23504,26000) boots 2 (post boot)",
+        ring_laps: 115,
+        slot_reads: 805,
+        chain_entries: 0,
+        cites: "P5b137 s2 row advL2 (sha 6cfd30db)",
+    },
+];
+
+/// Index pairs in the page-12 routing table that reach **one body** (P5b137 §5: the
+/// table's only `jmp` trampoline is index 59 at `ph$8ed5`, which jumps into index
+/// 47's `state12_relay`). Consequence for this crate's registers: a routing index is
+/// not a body identity, so [`Bit5ScanSet`]'s handle lists partition *indices*, and
+/// the batch's own identity had to be corrected to `handler entries = routes + routes
+/// landing on index 59` (`[G]`'s precise form). This crate ships no handler-entry
+/// counter, so no published number moves; what moves is the wording — "handle" here
+/// never meant "the body that ran".
+///
+/// The pair below is a forward trip-wire, stated honestly: no band in
+/// [`SCAN_GATE_BIT5_SETS`] lists both members today, so today the check only keeps
+/// the register from going silent. The day a band lists both, an alias and its
+/// target may not sit on opposite sides of the kernel bipartition — they execute the
+/// same body. Whether the trampoline lands exactly on the target's entry cell is the
+/// batch's claim, not this crate's measurement.
+pub const VECTOR_TABLE_ALIASES: &[(u8, u8)] = &[(59, 47)];
 
 /// Multiset difference `a - b` of two `(gap, count)` tables, zero entries dropped.
 pub fn station_gap_delta(a: &[(u64, usize)], b: &[(u64, usize)]) -> Vec<(u64, i64)> {
@@ -3434,14 +3545,15 @@ impl AxisFinding {
                 .to_owned(),
             AxisFinding::AuthoritySlotReadCountInconsistent { frames, slot_reads } => format!(
                 "the authority claims {frames} entry frames, which does not tie to the published \
-                 slot-scan count {slot_reads} = {AXIS_SLOTS} x frames"
+                 slot-scan count {slot_reads} = {AXIS_SLOTS} x frames (the product ties the scan \
+                 side: see TICK_AXIS_RING_WITHOUT_CHAIN)"
             ),
             AxisFinding::AuthorityEventCountInconsistent {
                 frames,
                 other_document,
             } => format!(
                 "the authority claims {frames} entry frames while the second document counts \
-                 {other_document} events of the same object"
+                 {other_document} ring laps: two stations, transcribed apart from each other"
             ),
             AxisFinding::CalibreRegistryTooShort { entries } => format!(
                 "only {entries} tick-axis station calibre(s) are registered: with fewer than two \
@@ -3521,6 +3633,80 @@ pub fn authority_findings() -> Vec<AxisFinding> {
             frames: TICK_AXIS_AUTHORITY_FRAMES,
             other_document: TICK_AXIS_AUTHORITY_RING_EVENTS,
         });
+    }
+    findings
+}
+
+/// Why the register in [`TICK_AXIS_RING_WITHOUT_CHAIN`] still has teeth after the
+/// attribution moved: the rows are about which **station** counted what, and a later
+/// paraphrase that turns the `7 x` product back into "the chain drives the scan" has
+/// to delete or soften a row to pass.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StationDecoupleFinding {
+    /// The scan side's own product broke: `slot_reads` is no longer
+    /// `ring_laps x AXIS_SLOTS`, so the row no longer describes a scan ring at all.
+    ScanProductBroken {
+        band: &'static str,
+        ring_laps: usize,
+        slot_reads: usize,
+    },
+    /// A row was softened into a window where the chain counter is not zero, which
+    /// removes the counterexample it exists to publish.
+    CounterexampleChainNotZero {
+        band: &'static str,
+        chain_entries: usize,
+    },
+    /// The counterexample needs at least two bands: one band alone is a window
+    /// artefact, and the batch publishes three.
+    CounterexampleRegisterTooThin { rows: usize },
+    /// One band lists an alias and its target on opposite sides of the kernel
+    /// bipartition, which cannot happen while both indices run the same body.
+    AliasSplitAcrossKernelBipartition {
+        tape: &'static str,
+        alias: u8,
+        target: u8,
+    },
+}
+
+/// Coherence of the two registers above, checked against the scan-gate rows this
+/// crate already cites. Nothing here is re-derived from a golden: every input is a
+/// transcription, which is exactly why the arithmetic between them is worth a leg.
+pub fn station_decouple_findings() -> Vec<StationDecoupleFinding> {
+    let mut findings = Vec::new();
+    if TICK_AXIS_RING_WITHOUT_CHAIN.len() < 2 {
+        findings.push(StationDecoupleFinding::CounterexampleRegisterTooThin {
+            rows: TICK_AXIS_RING_WITHOUT_CHAIN.len(),
+        });
+    }
+    for row in TICK_AXIS_RING_WITHOUT_CHAIN {
+        if row.slot_reads != row.ring_laps * AXIS_SLOTS {
+            findings.push(StationDecoupleFinding::ScanProductBroken {
+                band: row.band,
+                ring_laps: row.ring_laps,
+                slot_reads: row.slot_reads,
+            });
+        }
+        if row.chain_entries != 0 {
+            findings.push(StationDecoupleFinding::CounterexampleChainNotZero {
+                band: row.band,
+                chain_entries: row.chain_entries,
+            });
+        }
+    }
+    for set in SCAN_GATE_BIT5_SETS {
+        for (alias, target) in VECTOR_TABLE_ALIASES {
+            let alias_with = set.handles_with_kernel.contains(alias);
+            let alias_without = set.handles_without_kernel.contains(alias);
+            let target_with = set.handles_with_kernel.contains(target);
+            let target_without = set.handles_without_kernel.contains(target);
+            if (alias_with && target_without) || (alias_without && target_with) {
+                findings.push(StationDecoupleFinding::AliasSplitAcrossKernelBipartition {
+                    tape: set.tape,
+                    alias: *alias,
+                    target: *target,
+                });
+            }
+        }
     }
     findings
 }

@@ -1740,6 +1740,11 @@ P5b12 读数为 `lap 1387 / nmi 2773 / chain 788 / ring 787 / scan 5509`（`nmi`
   并把"2 帧一 tick ＋ 视频帧相位叠加"（P5b12 §4）从叙述变成可验算的等式。这一条是候选 1 的唯一硬前提。
   **采样时刻请写明**：P5b12 §10.2 登记过带外另有 `$F436` 这第二个 `$04A5` 写手，所以"相邻 +1"是本带的读数，
   不是跨带不变式——领域侧只打算把它当**被观测的计数器**（golden 说几就是几），不打算拿它做递推。
+  **★P5c77 再加一条负面限定（P5b139 §2 判读 2，sha `3c13b357`）**：`$04A5` 即使逐帧可读也**不解释节拍**——
+  `$04a5&3==3` 那条比较在「全合」支路尾部（`$8053`），他全部观测带内**从未被执行**（g8048/g802f/g803c 三钩合计 0），
+  对局段 2 帧/圈来自上游 `main_frame_loop_ed88 → jsr $fc43` 的调用频率。⇒ A-1 买到的是**可核对的计数器读数**，
+  不是调度门的解释。我契约里**从未**写过 `$04A5 & 3` 这类门字样（现算 grep：`implementations/rust/…/{src,tests}` **0 命中**，
+  本文只以"计数器／采样请求／两版增量直方图相同"三种身份出现）⇒ 这条只防下一次转述，不改任何已发表数。
 - **A-2（1 字节/帧）：`$35`（至少 bit7）。** 没有它就无法把圈归到快道或慢道，"两档各自的 tick 间隔与相位"
   永远只能引用取证侧的表格而不能复算。
 - **A-3（1 字节/帧）：`$063F`（至少 bit7）。** 同上，它还是 E4/E6 那条充要结论的另一半输入；
@@ -1884,6 +1889,14 @@ A3 的勘正只修"哪个地址被采样了"这一句事实措辞，不改任何
 间隔表条目数＝帧数−1、`7 × 787 = 5509`（P5b10 §5 的槽扫描数）、第二份文档对同一对象数出同一个 787（P5b12 §3 的 ring）。
 **诚实登记其局限**：`787 × 7 = 5509` 这类乘积核对照不出**成对补偿**的誊抄错误（把帧数和槽扫描数同时改错到仍满足乘积），
 它只保证三处发表值互相自洽。
+
+**★P5c77 勘正这句里的"同一对象"（原文不改写，只登记勘正）**：后两条互查都是**跨站乘积**——`7 ×` 乘的是扫描环的**圈数**（ring），不是链的**进入次数**（chain）。
+P5b137 §2（sha `6cfd30db`）发表了三条 boot→title 窗：`ring 115／scan 805＝7×115` 而 `chain 0`；同批 §2 的稳态行本身也写着 `ring 1292／chain 1297`。
+⇒ 正确说法＝"两份文档在**那条带的同一个窗口**里各数出自己那个站的 787，两个数相等"，**不是**"两份文档数同一批事件"，更不是"链驱动扫描"。
+他 168③ 当时补的猜测（"ring 有第二个驱动入口"）已被他 169①（sha `50365809`）自己证否：两种制度下 ring 的 caller 同一条路（`ret$fc4e@ph$1fc4f`→`stage_gate_e8bit_800e`→`$8058`），
+title 段是 bank7 tick 头 `$ED88/$EDC0` **不跑**而 far-wrap 仍逐圈被调。⇒ 这条乘积的结论只降级为"跨文档誊抄互查"，`A2 的否证结论一字不动、且更强`：
+ring 能在 chain 读 0 时逐圈跑，ring/scan 就更不能当 tick 轴。反例已做成会红的行：`golden_audit::TICK_AXIS_RING_WITHOUT_CHAIN`
+＋腿 `the_scan_ring_and_the_chain_station_are_two_stations_that_decouple`（细节见本文 P5c77 节）。
 
 ### 任务 B：`$E0` bit4 的措辞是**必要条件核对**
 
@@ -2332,7 +2345,7 @@ P5c19b 段里"届时我的未登记证人会先自动变红，逼我登记并配
 | L-7 | **第二台折半机**，指令形态不同（RMW 移位）：该带 217 执行／仅 4 笔折半活值；本 crate golden 所在带其 handler **0 进入** | advL3（**不是**上面四带；无 golden 进本 crate） | P5b25 §0/§4、P5b21 §9 | 未建模 | 一条跑到第二台机器的带的 golden |
 | L-8 | 窗内 18 写站里 17 站只在"已初始化位为 0"的支路写；折半尾是唯一两侧都写的（装载侧 75／保持侧 646） | 带 0 | P5b13 §4[C2]、P5b25 §2① | 未建模 | **A-5** |
 | L-9 | d 是**保持量**不是每帧递推：全带 55 段非零、24 段全程恒值，其余改动都能归到已署名写手 | 带 0 全带 | P5b8 §3（同批 §4：d≠0 也不蕴含位移） | **已建模** `param::ParamArm` | — |
-| L-10 | f4 一次 bank7 填充给七槽写 0（ff→00），在任何 handler 之前 | 带 0 f4（**窗口外**，f<3227） | P5b8 §2 | 未建模（**按裁决**不建模：RAM 初始化不是玩法） | 无——谁要改这条须先在此写明理由 |
+| L-10 | f4 一次 bank7 填充给七槽写 0（ff→00），在任何 handler 之前。**P5c77 加宽射程（状态不动）**：站址＝`ph$1fd7d`、时刻＝**复位后 +4 帧**、格集＝`$0316..$031C` 七格、pre＝0xFF（新机上电填充）；同窗另有 `$43,x` 12 笔；L06／play_l12／advL2／bossinj 四跑**逐数相等** | 带 0 f4（**窗口外**，f<3227）＋四跑 boot 段（多 boot 带，`boots 2`） | P5b8 §2、P5b137 §3（sha `6cfd30db`）、P5b138 §4（sha `50365809`） | 未建模（**按裁决**不建模：RAM 初始化不是玩法） | 无——谁要改这条须先在此写明理由 |
 
 **"未建模"不许隐式补 0**：登记表把话讲死之外，本批把它做成三条可执行证人（`tests/param_gap.rs`，共 18 条）——
 
@@ -5250,3 +5263,63 @@ BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）
 
 ### ⑦ 零规则与写域
 `R-MOVE-2`／`R-MOVE-3` 仍不命名；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 一字未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`。写域＝`src/idiomshell.rs`＋`tests/idiomshell.rs`＋本文；**`golden-manifest.sha256.txt` 一字未动**（89 pinned／1 registered-unconsumed，本批无新来路件——他家 p136 不在我盘上⇒不上钉）；`implementations/js/**` 只读；sabotage／swashbuckler 零改动零 stage。测试 **709 → 710**／0 失败（`idiomshell` 25 → 26），`fmt --check` 干净、`clippy --all-targets` 零告警。
+
+## P5c77（2026-12-17）他自己把「ring 有第二个驱动入口」证否了；我趁这条把权威那条腿里**跨站乘积**的措辞降回乘积本身，并把反例做成会红的**行**
+
+触发＝他 P5b137（代码 `e1e6978`／HANDOFF 第一百六十八段 `849ab8a`）＋ P5b138（HANDOFF 第一百六十九段 `2ad8bc5`，件 sha `50365809…`）＋ P5b139（代码 `6a44fa6`／HANDOFF 第一百七十段 `78f73b2`，件 sha `3c13b357…`）⇒ ①–⑥ 收前两批，⑦ 收 170 段的门判侧。
+★引用面先自纠一处：他 169 段正文给的代码件哈希 `2a19d5f` **不在** origin/main（`git merge-base --is-ancestor 2a19d5f origin/main` ⇒ NOT-IN，且树哈希 `04c7b82b` ≠ 落地件的 `bbf67ff6`＝rebase 前后两个哈希）；
+落地的代码件是 **`92bab1f`**。⇒ 我引**文件 sha**（内容级，不受 rebase 影响）而非他那两个提交哈希之一，这条按他自己 141 段立的规矩办（"凡委托信含『已落盘』主张，sha 对远端核过才入账"）。
+
+### ① 他 168 的读数与 169 对自己那句的勘正（两条都在盘上，我逐字读过）
+- **168 §2/§4**（`evidence/p5b137_multiboot_paramlife.md`，sha256 `6cfd30db30e3cc69552d24e9e21e0e35f7f2e576290075503b41e2b78fa8965c`）：
+  三带各 `boots 2`、各一次窗内复位，boot 后段＝**恰 115 圈 ring／scan 805＝7×115／chain 0／route 115 全 h89／K 0**，剩余窗长 901／1416／1496 不等 ⇒ 115 是定长转场属性。
+  ⇒ 这正是我 167⑤ 要求的"引用连带 `boots` 与窗声明"，本批按该格式入账（每条数都带窗＋boot 数）。
+- **169 §2**（`evidence/p5b138_ring_caller.md`，sha256 `5036580919d62f489739ebf20b214017b78bba5cd191c2c76a99d2e0972703b1`）：ring/scan 入口 caller 栈读——play1 对局段 `300/300`、`2100/2100` 与 bossinj title 段 `115/115`、`805/805` **全同** `ret$fc4e@ph$1fc4f`（bank7 `far_wrap_bank2_8000` 尾 → `jsr $8000` → bank2 跳板 → `stage_gate_e8bit_800e` → 不合门 ⇒ `$8058`）
+  ⇒「第二驱动入口」**作废**；`chain`/`lap` 量的是 bank7 tick 头 `$ED88/$EDC0`，title 段＝**tick 头不跑而 far-wrap 照旧逐圈被调**。
+- ⇒ 对**我**唯一的实质影响是措辞：`7 × 787 = 5509` 与 `ring 787` 这两条互查**跨站**，乘的那一站是 ring，不是 chain。
+
+### ② ★把这条做成**行**而不是句子：`TICK_AXIS_RING_WITHOUT_CHAIN` ＋ `station_decouple_findings()` ＋ 新腿
+为什么必须是数据：`the_authority_leg_is_cross_checked_not_self_referential` 那条乘积腿**读起来**像"链驱动槽扫描"。散文里补一句限定挡不住下一次转述；**行被删或被软化才会红**——这是本契约一贯的做法（同族先例＝P5c74 把"窗口＝前缀"这个隐含假设做成 `WindowNotAPrefix`）。
+- 新 `struct RingWithoutChain { band（窗＋boots 内嵌）, ring_laps, slot_reads, chain_entries, cites }`；三行**逐带钉**（L06 `[26099,27000)`／play_l12 `[48584,50000)`／advL2 `[23504,26000)`，全 `boots 2`），不并集、不外推。第 4 跑（bossinj，sha `50365809` §4）只复现 ring/scan/route/init 签名、**该批没发表 chain 列** ⇒ 故意**不作行**（没有的数不占格）。
+- 新判据 `station_decouple_findings()` 四条牙：① 扫描侧自身乘积断（`slot_reads == ring_laps × AXIS_SLOTS`）；② `chain_entries` 挪离 0 ＝"反例被删"；③ 行数 <2（一带只是窗伪影，该批判了三带）；④ 路由别名对不得被劈在 kernel 二分两侧。
+- 新腿 `the_scan_ring_and_the_chain_station_are_two_stations_that_decouple`：findings 空 ＋ 三条带标签互异（防同窗重复计成"第二带"）＋ 每行的窗/boot 声明仍在（`window_declared_in_band_label`＝P5c74 那条教训**用在行上**）＋ ★**`chain_entries × 7 ≠ slot_reads`**——链侧乘积在这些窗里**必须不成立**，这一条才是整批的重点：它把"权威那条 `7×` 只能算扫描侧恒等式"钉成断言，而不是注释 ＋ 别名表非空且落在 7 位索引空间内。
+- 措辞降回原样：`TICK_AXIS_AUTHORITY_SLOT_READS`／`_RING_EVENTS` 两条常量 doc 各加"这条乘积跨站／等值只在权威带内成立／反例见 `TICK_AXIS_RING_WITHOUT_CHAIN`"；两条 **finding 文案**里的 `of the same object` 改成 `a different station's events`（★文案只在红时出现：改前 `grep` 过全 crate＋电池脚本，无字面匹配）。
+- **零已发表读数受影响**：A2 的否证结论一字未动，**而且更强**——既然 ring 能在 `chain=0` 时逐圈跑，ring/scan 两条流就更不能当 tick 轴。
+
+### ③ 相位这条只登记，不动常数
+他 169③：对局段 ≈**2 帧/圈**，title 段 115 圈占 f34234..34347（`113×1 帧 ＋ 1×同帧`）≈**1 帧/圈**。
+⇒ 我契约里的"2 帧"从来只是**稳态带内**那张间隔直方图的形状（`{1:111, 2:562, 3:111, 402:2}`，窗 f3227..5599），`TICK_AXIS_BOOT_PREFIX_LAST_FRAME = 133` 早就把 boot/title 切在 `AXIS_BAND` 之外 ⇒ 他这条是"**为什么要切**"的第二证人，常数已生效、不改。
+**不可引**成"逻辑 tick 是 2 帧"或"title 段 tick 是 1 帧"：他自己标的类名＝执行观测，且他明说与 `$E0` bit4 快慢道（P5b12 E4/E6）的关系**未查** ⇒ 我 `$E0` bit4 那条必要条件核对（任务 B／需求 A-4）**不接**这条，两侧措辞不许合成一句。
+他 169② 把未闭合问移题到 bank7 `log$EC00–$ECFF` 上游（＝P5b11x 同族）：我侧无消费面，登记在"谁逐圈调 far-wrap"这个问题名下，不建腿。
+
+### ④ 他 168⑤ 的 `[G]` 修正形：我没有 handler 入口计数器 ⇒ 零数字动，动的是 `handle` 这个词
+- 精确形＝`handler 入口事件 = route + #(路由到索引 59)`（l12 boot 前段 `route 3876` vs `ΣH 3889`，差 13 全是 index 59 `ph$8ed5` 这条**全表唯一** `jmp` 跳板 → index 47 `state12_relay`）。我契约里的腿是 `passes == routes`、`routes >= kernel_entries`、routed-handle 二分 ⇒ **没有一条读 handler 入口事件数**，故零已发表数受影响。
+- 真正被改的是词：`SCAN_GATE_BIT5_SETS.handles_with_kernel/handles_without_kernel` 分的是**路由索引**（`$43,x` 低 7 位＝向量表下标），**不是"跑起来的那具身体"**。新常量 `VECTOR_TABLE_ALIASES = [(59, 47)]`（出处 sha `6cfd30db` §5）＋上面第④条牙。
+- ★诚实登记（这条现在是前向牙，不是正读数）：**今天没有一带同时列出两个成员**——fuzz_long 有 59 无 47、advL4 有 47 无 59、play1 两者皆无 ⇒ 判据 ④ 当前只在"防止登记表变哑"。跳板是否恰好落在目标入口格上＝他家静态主张，不是我的测量。
+- 一问回他（一批一问）：P5b92 §3 那张 handle 表在 fuzz_long 把 59 记成"同拍无内核"，而 p5b137 §5 说 index 59 是 jmp→47 的跳板。请确认 **§3 的 handle 是路由索引还是落主体**，并给 fuzz_long 上 index 59 的 route 笔数／那几拍是否同时记到 47 的入口事件。答了这条我才把"59 与 47 同类"从条件式升级成读数。
+
+### ⑤ 他 168②(a) 的 boot 初始化写站：L-10 那行**加宽射程、状态不动**
+`ph$1fd7d` 在**复位后 +4 帧**把 `$0316..$031C` 七格全写 0（pre＝0xFF 上电填充），四跑逐数相等；同窗 `$43,x` 12 笔（sha `6cfd30db` §3、sha `50365809` §4）。
+⇒ L-10 行原来只写"f4 一次 bank7 填充"（出处 P5b8 §2），现补站址／时序／格集／多带复现，**Rust 现状仍是"未建模"**（按裁决：RAM 初始化不是玩法）。
+★类名分账：他这条自列"boot 初始化区"单列类，与我 `dist` 帧末值通道、与 18 站装载表**三本账**，谁也不并进谁（P5c75/P5c76 立的分账规矩同一格）。
+
+### ⑥ 他 168⑤ 的仪器账：三站跨 boot 存活（`ph$805a`／`ph$80b7`／`ph$9e3f`）
+`REHOOK` 恒 3、`reentry=0`，三站恰是块内钩点（机制原因他只登记）。我引的 `gate_reads`／`routes` 出处正是 `ph$0805A`／`ph$080B7` ⇒ 两条要分开说：他现用 CLEANF 幂等挂法（识别自家 wrapper⇒剥回原件再包）＝对叠层免疫；我 159 段那条 `own` 类暴露面（`domain_trace.js:81 wrap()` 无重入护栏）是同一格子的另一侧。
+⇒ 我引用的那几行读数全来自 **boot 后单 boot 窗**，无叠层正读数 ⇒ 已发表数不动；将来若引多 boot 带的这类计数，**必须连带 `boots`＋窗声明**。
+
+### ⑦ 他 170① 的门判侧**计数**对上我这条**值域**腿：`$00C1` 的域里没有 `0x11`（新腿，bf 侧）
+- 他读的是**计数**：`stage_gate_e8bit_800e` 第一判 `cmp #$11` 在 **1167/1167** 圈环入口上不合 ⇒ 直落 `$8058`；三个采样窗＝play1 对局 300 圈（`$c1=$02`）／advL2 对局 752 圈（`$03`）／advL2 title 115 圈（`$1E×114＋$00×1`），三处支路钩 `g8048/g802f/g803c` 合计 0（sha256 `3c13b3574c1f11a8058a22cb1db011b576c4929683acd197cedcefcc71288217` §1）。
+- 我在**自家写通道**上现算另一问：`0x11` 是不是 `$00C1` 在两次记录写之间**可能持有**的值。`dd2-bf-chan/v1` 逐带逐格域（`value_domain_per_cell`＝该格首笔 `pre` ∪ 全部 `post`；**逐带钉、不并集**）＝play1 `{00,02,1E,FF}`／advL4 `{00,02,03,1E,FF}`／fuzz_long `{00,02,1E,FF}` ⇒ 三带都不含 `0x11`。⇒ 他"零命中"在这三带上不是采样运气，而是那个字节在这些带里从没被那样装载过（值域陈述，不是笔数陈述）。
+- ★两条**不同类**，不许并成一条腿：他＝环入口处的**读侧样本计数**（play1＋advL2）；我＝`dd2-bf-chan/v1` 的**写侧值域**（play1／advL4／fuzz_long）。共同带只有 play1 ⇒ 只算**同形提示**。唯一把两边钉在同一个字节上的锚＝他家 play1 样本 `$02` 落在我 play1 的 `$00C1` 域内，这条已做成断言（谁漂走谁红）。★他家 title 段样本 `$03`／`$1E` 来自 advL2＝**我没读的带**：既不能拿来当我三带的反例，也不许借 advL4 的域去判 advL2 的样本（逐带钉）。
+- 新常量三条（`src/bf_branch.rs`）：`SCAN_GATE_FIRST_ARM_VALUE = 0x11`／`SCAN_GATE_ARMED_CELL`（＝slot 2；族内 slot 是 `cell − $00BF`）／`SCAN_GATE_ARMED_SAMPLE = ("tape_play1", 0x02)`。新腿 `the_scan_gate_finds_nothing_to_match_in_the_cell_it_reads` 四问：`0x11` 不在逐格域（逐带）／不在该带并集（防"逐格窄化"造出来的假否）／他家 play1 样本在域内／逐格没变平（play1 `$00C1` 域 ⊊ 并集，且 ≠ 孪生格 `$00C2`、≠ 常量格 `$00C4`）。
+- 牙齿＝`/tmp/p5c77/battery77b.py`（6 格全 PASS，只判自家腿红绿）：RED 三格＝① 往 `$00C1` 塞 `0x11`；② 抹掉他家那个样本值 `$02`（两把仪器不再描述同一格，`0x11` 全程没参与也会红）；③ 让 `$00C1` 域塌到孪生格 `$00C2` 上。GREEN 两格＝只改那行的**帧号**／给旁格 `$00C0` 填一个本来就在**它自己域里**的值。
+- ★量具机理（两条都会咬下一次）：**追加行不是值突变**——生产器 loader 钉 `meta.counts.writes` 与序号连续，追加会撞形状门让整组腿一起红（我 v1 那两格红量的就是这个），故突变一律**就地改 `post`**；另有若干腿钉本件 sha256 或以它为底造自家突变 ⇒ 任何改动都会红它们，本电池把它们记成 `others_red=` 而不判。
+- **不可引**成"`$00C1` 永不为 `$11`"或"那道门是死码"：三带之外不作声、`pokes` 不经本通道（他家 170④ 的写手候选**值未证**，我不引）、填充字节 `FF` 在域内却从没被写过；他自己 §2 把"全合"支路标成**未观测**、§3 把写手留着。
+
+### ⑧ 一条通过不买到什么
+不说 ring 是 tick 轴；不说 chain 驱动 scan（本批只是把这句**从措辞里挤出去**）；不说 title 段有另一种 tick；不说 59 与 47 是同一 handler（跳板落点是他家静态主张）；不给 `$E0` bit4 快慢道任何结论；不说 boot 初始化是玩法；不说 `$00C1` 永不为 `$11`、不说那道门是死码、不把他的门判计数与我的写侧值域并成一条腿；不命名 `R-MOVE-2`／`R-MOVE-3`；`Game::tick()` 不接相位或调度。
+
+### ⑨ 零规则与写域
+`R-MOVE-2`／`R-MOVE-3` 仍不命名；`Game::tick()` 一字未动；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 一字未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`。
+写域＝`src/golden_audit.rs`＋`tests/tick_axis_audit.rs`＋`src/bf_branch.rs`＋`tests/bf_branch_audit.rs`＋本文；**`golden-manifest.sha256.txt` 一字未动**（`89 pinned, 1 registered-unconsumed`）；`implementations/js/**` 只读（他家两件我只 `git show` 读字节）；sabotage／swashbuckler 零改动零 stage。
+测试 **710 → 712**／0 失败（新腿 2 条＝`tick_axis_audit` 1＋`bf_branch_audit` 1），`cargo fmt -- --check` 干净、`cargo clippy --all-targets` 零告警、`regen_golden_manifest -- --check` 仍报 `89 pinned, 1 registered-unconsumed`。电池两组互不共用文件：`battery77`（②那条腿，8 格＝BASE＋CAUGHT 5＋GREEN 对照 2）／`battery77b`（⑦那条腿，6 格全 PASS）。

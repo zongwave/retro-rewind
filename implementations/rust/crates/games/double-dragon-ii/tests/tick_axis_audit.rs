@@ -33,7 +33,14 @@
 //!     modelled here, `Game::tick()` gains no phase, and nothing is named `R-*`;
 //!   * that the authority itself is right: only its **internal** cross-checks and
 //!     its agreement with two other published readouts are asserted, never a
-//!     recomputation of it (the field that would allow one is requirement A-1);
+//!     recomputation of it (the field that would allow one is requirement A-1).
+//!     Two of those three cross-checks are products over a **second station**, and
+//!     P5b137 §2/§4 publishes windows where that station and the chain counter are
+//!     `115` and `0` at the same time — so `7 x 787 = 5509` and `ring 787` are
+//!     cross-document transcription checks inside the authority band, never evidence
+//!     that one station drives the other (the leg
+//!     `the_scan_ring_and_the_chain_station_are_two_stations_that_decouple` pins the
+//!     counterexample so the product cannot be re-promoted by paraphrase);
 //!   * that the readings generalise past this band: f3227..5599 is one input tape
 //!     (`tape_play1`), and the pad-bit witness is band-scoped **on purpose** —
 //!     outside the band the same bit marks other things, which its own test pins;
@@ -48,13 +55,14 @@ use double_dragon_ii::golden_audit::{
     bit_domain, bit_frames_by_slot, byte_transitions, calibre_findings, changed_frames,
     default_manifest_path, frozen_coordinate_frames, gap_histogram, golden_field_keys, mev_frames,
     pad_bit_edges, pad_bit_frames, reconcile_axis_reads, resolve, runs_of_consecutive_frames,
-    station_gap_delta, AxisFinding, AxisReading, AxisRequirement, AxisRows, ByteTransition,
-    ContractField, TickAxisCalibre, AXIS_BAND, AXIS_FIELD_CONTRACT, AXIS_OPEN_BAND_FROM,
-    AXIS_REQUIREMENTS, AXIS_SLOTS, CHANNELS, MOTION_GATE_BIT, PAD_FLIP_BIT, SCAN_GATE_BIT,
-    SCAN_GATE_BIT5, TICK_AXIS_AUTHORITY_FRAMES, TICK_AXIS_AUTHORITY_GAPS,
+    station_decouple_findings, station_gap_delta, AxisFinding, AxisReading, AxisRequirement,
+    AxisRows, ByteTransition, ContractField, TickAxisCalibre, AXIS_BAND, AXIS_FIELD_CONTRACT,
+    AXIS_OPEN_BAND_FROM, AXIS_REQUIREMENTS, AXIS_SLOTS, CHANNELS, MOTION_GATE_BIT, PAD_FLIP_BIT,
+    SCAN_GATE_BIT, SCAN_GATE_BIT5, TICK_AXIS_AUTHORITY_FRAMES, TICK_AXIS_AUTHORITY_GAPS,
     TICK_AXIS_AUTHORITY_RING_EVENTS, TICK_AXIS_AUTHORITY_SLOT_READS,
     TICK_AXIS_BOOT_PREFIX_LAST_FRAME, TICK_AXIS_CALIBRES, TICK_AXIS_JUMP_FRAMES,
-    TICK_AXIS_JUMP_GAPS, TICK_AXIS_SPLIT_TICKS, TICK_AXIS_STATION_GAP_DELTA,
+    TICK_AXIS_JUMP_GAPS, TICK_AXIS_RING_WITHOUT_CHAIN, TICK_AXIS_SPLIT_TICKS,
+    TICK_AXIS_STATION_GAP_DELTA, VECTOR_TABLE_ALIASES,
 };
 use double_dragon_ii::golden_audit::{frames_all_slots_set, frames_any_slot_set};
 use double_dragon_ii::trace::{default_trace_path, default_trace_v2_path, default_trace_v3_path};
@@ -447,11 +455,15 @@ fn no_proxy_reproduces_either_authority_reading() {
 /// readouts of the same object. Pinned as three separate arithmetic facts rather
 /// than as "this constant equals itself".
 ///
-/// Proves: the transcribed numbers are mutually consistent (gap table accounts for
-/// `count - 1` entries, `7 x 787` equals the published slot-scan count, and a
-/// second document counts the same 787 events). Does not prove the tick axis is
-/// 787 frames — that claim belongs to P5b10, and this crate cannot recompute it
-/// (requirement A-1).
+/// Proves: the transcribed numbers are mutually consistent — the gap table accounts
+/// for `count - 1` entries, `7 x 787` equals the published slot-scan count, and a
+/// second document counts 787 ring laps over the same window. All three are checks
+/// **between transcriptions**; the two products reach across stations, and the
+/// station they reach to is the scan ring, not a driver of it. Does not prove the
+/// tick axis is 787 frames — that claim belongs to P5b10, and this crate cannot
+/// recompute it (requirement A-1). See
+/// [`the_scan_ring_and_the_chain_station_are_two_stations_that_decouple`] for what
+/// the second station does when the chain counter reads zero.
 #[test]
 fn the_authority_leg_is_cross_checked_not_self_referential() {
     let named: usize = TICK_AXIS_AUTHORITY_GAPS
@@ -470,7 +482,7 @@ fn the_authority_leg_is_cross_checked_not_self_referential() {
     );
     assert_eq!(
         TICK_AXIS_AUTHORITY_FRAMES, TICK_AXIS_AUTHORITY_RING_EVENTS,
-        "the second document counts the same object differently"
+        "the second document counts a different station's events: equal on this band only"
     );
     assert!(
         TICK_AXIS_AUTHORITY_FRAMES <= live().band2.len(),
@@ -1484,4 +1496,90 @@ fn the_scan_gate_byte_is_written_once_and_never_touched_in_band() {
         !domain.values.contains(&0xa0),
         "the set-and-stay byte the forensic bands recorded never appears here"
     );
+}
+
+/// The chain station and the scan ring are **two stations that can be apart**, and
+/// the `7 x` product in the authority leg belongs to the ring side. Four facts, so
+/// the paraphrase "the chain drives the slot scan" cannot come back by editing prose
+/// instead of data: every published counterexample row still multiplies out on the
+/// scan side, every one still carries a **zero** chain counter (so the chain side's
+/// own product *fails* — that failure is the actual point of the row), the register
+/// still covers more than one band, and no scan-gate row splits a routing alias from
+/// the body it jumps into across the kernel bipartition.
+///
+/// Proves: two published counters that agree on the authority band disagree on three
+/// other windows — `ring 115` against `chain 0` (P5b137 §2, sha `6cfd30db`, windows
+/// and boot counts carried in each row). Does **not** prove what drives the ring:
+/// P5b138 §2 (sha `50365809`) shows both regimes enter the ring from the same call
+/// site and attributes the title segment to the tick head being absent, and this
+/// crate measured neither claim. It also proves nothing about a tick rhythm, and
+/// nothing about the golden — every number here is a transcription.
+#[test]
+fn the_scan_ring_and_the_chain_station_are_two_stations_that_decouple() {
+    assert!(
+        station_decouple_findings().is_empty(),
+        "station registers drifted: {:?}",
+        station_decouple_findings()
+    );
+    assert!(
+        TICK_AXIS_RING_WITHOUT_CHAIN.len() >= 2,
+        "one window alone is an artefact: the counterexample needs the band count the batch published"
+    );
+    let mut bands: Vec<&str> = TICK_AXIS_RING_WITHOUT_CHAIN
+        .iter()
+        .map(|r| r.band)
+        .collect();
+    bands.sort_unstable();
+    bands.dedup();
+    assert_eq!(
+        bands.len(),
+        TICK_AXIS_RING_WITHOUT_CHAIN.len(),
+        "two rows carry the same band and window label: one of them is a duplicate, not a second band"
+    );
+    for row in TICK_AXIS_RING_WITHOUT_CHAIN {
+        assert!(
+            row.ring_laps > 0 && row.slot_reads > 0,
+            "{}: an all-zero row publishes no counterexample",
+            row.band
+        );
+        assert_eq!(
+            row.slot_reads,
+            row.ring_laps * AXIS_SLOTS,
+            "{}: the scan side's own identity broke, so this row is no longer a scan ring",
+            row.band
+        );
+        assert_eq!(
+            row.chain_entries, 0,
+            "{}: the chain counter moved off zero, which deletes the counterexample",
+            row.band
+        );
+        assert_ne!(
+            row.chain_entries * AXIS_SLOTS,
+            row.slot_reads,
+            "{}: the chain side's product has to fail here — that is why the authority's 7 x \
+             tie is a scan-side identity and not a driver witness",
+            row.band
+        );
+        assert!(
+            row.window_declared_in_band_label(),
+            "{}: a count without its window and boot count is a different object",
+            row.band
+        );
+    }
+    // The alias register stays inside the routing byte's low seven bits, and stays
+    // registered: an empty list would silently retire the trip-wire.
+    assert!(
+        !VECTOR_TABLE_ALIASES.is_empty(),
+        "the alias register went empty: the bipartition check no longer checks anything"
+    );
+    for (alias, target) in VECTOR_TABLE_ALIASES {
+        assert!(
+            *alias < 128 && *target < 128,
+            "alias pair ({alias}, {target}) is outside the seven-bit index space"
+        );
+        assert_ne!(
+            alias, target,
+            "an alias of itself states nothing about the routing table"
+        );
+    }
 }

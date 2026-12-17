@@ -28,6 +28,7 @@ use std::sync::OnceLock;
 
 use double_dragon_ii::bf_branch::{
     BfChannel, BAND_ADVL4, BAND_FUZZ_LONG, BAND_PLAY1, BF_CHANNEL_SCHEMA, BRANCH_ARM_VALUE,
+    SCAN_GATE_ARMED_CELL, SCAN_GATE_ARMED_SAMPLE, SCAN_GATE_FIRST_ARM_VALUE,
 };
 
 /// Identity pins: band, sha256 of the file, its byte count. Identity, not correctness —
@@ -2520,5 +2521,67 @@ fn a_sum_row_reporting_orphan_pairings_stops_the_reader() {
         "cmpbr-sumorph",
         "\"orph\":0,\"clsSha\"",
         "\"orph\":3,\"clsSha\"",
+    );
+}
+
+/// Two classes, one byte, two stations. Their probe **counted** laps: 1167 of 1167
+/// scan-ring entries fell through `cmp #$11` at `stage_gate_e8bit_800e` without matching
+/// it (P5b139 §1, sha `3c13b357…`). This channel asks the other question, computed here
+/// from `dd2-bf-chan/v1` rather than quoted: is `0x11` a value `$00C1` could hold at all
+/// between recorded writes? On all three bands the answer is no.
+///
+/// Proves: `0x11` is absent from `$00C1`'s **per-cell** domain band by band (and from the
+/// family union, so the per-cell statement is not an artefact of narrowing), and the one
+/// value their probe sampled on a band we also read — `$02` on play1, `300/300` — lies
+/// **inside** that same domain, which is what keeps the two readings about one byte
+/// instead of past each other.
+///
+/// Does **not** prove `$00C1` can never hold `0x11` (three bands, `pokes` bypass this
+/// channel, and the fill byte `255` is in the domain without ever being written); does
+/// not prove the gate is dead code — their §2 calls the all-match branch **unobserved**,
+/// not impossible, and §3 leaves "what writes `$11`" open; and says nothing about who
+/// drives the ring. `R-MOVE-2`/`R-MOVE-3` stay unnamed and `Game::tick()` gains nothing.
+#[test]
+fn the_scan_gate_finds_nothing_to_match_in_the_cell_it_reads() {
+    for name in [BAND_PLAY1, BAND_ADVL4, BAND_FUZZ_LONG] {
+        let channel = band(name);
+        let domain = value_domain_per_cell(channel);
+        let cell: Vec<u8> = domain[SCAN_GATE_ARMED_CELL].iter().copied().collect();
+        assert!(
+            !cell.contains(&SCAN_GATE_FIRST_ARM_VALUE),
+            "{name}: $00C1 held {:#04x} (domain {cell:02x?}), so the gate's first condition \
+             could have matched and their fall-through count needs a re-read",
+            SCAN_GATE_FIRST_ARM_VALUE
+        );
+        assert!(
+            !channel.value_domain().contains(&SCAN_GATE_FIRST_ARM_VALUE),
+            "{name}: the seven-cell union gained {:#04x} while the per-cell domain did not: \
+             one of the two readings is mis-slotted",
+            SCAN_GATE_FIRST_ARM_VALUE
+        );
+    }
+    let (sampled_band, sampled_value) = SCAN_GATE_ARMED_SAMPLE;
+    let domain = value_domain_per_cell(band(sampled_band));
+    assert!(
+        domain[SCAN_GATE_ARMED_CELL].contains(&sampled_value),
+        "their ring-entry sample {sampled_value:#04x} on {sampled_band} fell outside our \
+         domain: these two channels are no longer describing the same cell",
+    );
+    // Per-cell is not decoration. The family's slot is `cell − $00BF`, so $00C1 is slot 2:
+    // its domain is narrower than the union, it differs from its nearest twin $00C2 (slot 3,
+    // which shares {0, 2, 255} on this band), and from a sibling that never leaves {0, 255}
+    // ($00C4, slot 5). All three comparisons are per-cell statements, not a union reading.
+    let play1 = value_domain_per_cell(band(BAND_PLAY1));
+    assert!(
+        play1[SCAN_GATE_ARMED_CELL].len() < band(BAND_PLAY1).value_domain().len(),
+        "play1's $00C1 domain equals the family union: per-cell attribution has gone flat"
+    );
+    assert!(
+        play1[SCAN_GATE_ARMED_CELL] != play1[3],
+        "$00C1 and $00C2 report the same domain: the per-cell split collapsed"
+    );
+    assert!(
+        play1[SCAN_GATE_ARMED_CELL] != play1[5],
+        "$00C1 and $00C4 report the same domain: the per-cell split collapsed"
     );
 }
