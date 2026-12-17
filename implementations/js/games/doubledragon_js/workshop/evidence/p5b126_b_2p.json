@@ -1,0 +1,665 @@
+{
+ "schema": "dd2-p126-head-side-attrib/v1",
+ "tape": "tapes/tape_2p.json",
+ "srcSha": "4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b",
+ "from": 0,
+ "frames": 11000,
+ "mode": "passthrough",
+ "mutate": null,
+ "boots": 1,
+ "totals": {
+  "head_hook": 160,
+  "head8": 160,
+  "head8_hooked": 160,
+  "fine_hook": 160,
+  "fine8": 160,
+  "fine8_cls": 160,
+  "head_other": 4409,
+  "fine_other": 484
+ },
+ "intr": {
+  "intSeq": 18863,
+  "intAtFine": 0,
+  "intAtFine8": 0,
+  "intAtFineOther": 0,
+  "intAtHead": 0,
+  "intAtHead8": 0,
+  "intAtHeadOther": 0,
+  "mutate": null
+ },
+ "identities": {
+  "I1_head8_eq_hook": [
+   160,
+   160
+  ],
+  "I2_fine8_eq_cls_sum": [
+   160,
+   160
+  ],
+  "I3_fine8_predsum": [
+   160,
+   160
+  ],
+  "I4_head_other_routsum": [
+   4409,
+   4409
+  ],
+  "I5_fine_other_routsum": [
+   484,
+   484
+  ],
+  "I7_preempt_eq_int_at_fine": [
+   0,
+   0
+  ],
+  "I10_int_fine_split": [
+   0,
+   0
+  ],
+  "I11_int_fine_hist": [
+   0,
+   0
+  ],
+  "I12_head_preempt_eq_int": [
+   0,
+   0
+  ],
+  "I13_int_per_edge_single": [
+   0,
+   0
+  ],
+  "I8_head8_split": [
+   160,
+   160
+  ],
+  "I9_fine_hook_eq_real": [
+   160,
+   160
+  ]
+ },
+ "identities_fail": [],
+ "hist": {
+  "head_other_ph": {
+   "ph$18318": 4409
+  },
+  "head_other_x": {
+   "01": 3165,
+   "00": 1244
+  },
+  "head_other_rout": {
+   "slot_left_probe_8312": 4409
+  },
+  "head_other_pred": {
+   "12|slot_left_probe_8312": 4409
+  },
+  "fine8_cls": {
+   "via": 160
+  },
+  "fine8_pred": {
+   "via_hook_leg_ph$1031d→$831d@ph$1031d": 160
+  },
+  "fine_other_ph": {
+   "ph$18332": 484
+  },
+  "fine_other_rout": {
+   "slot_low_pair_fix_832f": 484
+  },
+  "fine_other_x": {
+   "00": 484
+  },
+  "fine_other_pred_bank": {
+   "12": 484
+  },
+  "int_at_fine_bank": {},
+  "int_at_head_bank": {}
+ },
+ "dumps": [
+  {
+   "why": "head_other_first",
+   "f": 3628,
+   "boot": 1,
+   "dq": 1,
+   "ph": "ph$18318",
+   "x": "00",
+   "pred": {
+    "f": 3628,
+    "pc": "$8318",
+    "ph": "ph$18318",
+    "x": "00",
+    "t": "bne ph$1830c",
+    "r": "slot_left_probe_8312"
+   },
+   "ring": [
+    {
+     "f": 3628,
+     "pc": "$8304",
+     "ph": "ph$18304",
+     "x": "00",
+     "t": "lda $2a",
+     "r": "slot_right_probe_82f5"
+    },
+    {
+     "f": 3628,
+     "pc": "$8306",
+     "ph": "ph$18306",
+     "x": "00",
+     "t": "cmp $80,X",
+     "r": "slot_right_probe_82f5"
+    },
+    {
+     "f": 3628,
+     "pc": "$8308",
+     "ph": "ph$18308",
+     "x": "00",
+     "t": "bcc ph$1831a",
+     "r": "slot_right_probe_82f5"
+    },
+    {
+     "f": 3628,
+     "pc": "$830a",
+     "ph": "ph$1830a",
+     "x": "00",
+     "t": "beq ph$18312",
+     "r": "slot_right_probe_82f5"
+    },
+    {
+     "f": 3628,
+     "pc": "$8312",
+     "ph": "ph$18312",
+     "x": "00",
+     "t": "lda $29",
+     "r": "slot_left_probe_8312"
+    },
+    {
+     "f": 3628,
+     "pc": "$8314",
+     "ph": "ph$18314",
+     "x": "00",
+     "t": "cmp $77,X",
+     "r": "slot_left_probe_8312"
+    },
+    {
+     "f": 3628,
+     "pc": "$8316",
+     "ph": "ph$18316",
+     "x": "00",
+     "t": "bcc ph$1831a",
+     "r": "slot_left_probe_8312"
+    },
+    {
+     "f": 3628,
+     "pc": "$8318",
+     "ph": "ph$18318",
+     "x": "00",
+     "t": "bne ph$1830c",
+     "r": "slot_left_probe_8312"
+    }
+   ]
+  },
+  {
+   "why": "head_other_first",
+   "f": 3882,
+   "boot": 1,
+   "dq": 2,
+   "ph": "ph$18318",
+   "x": "00",
+   "pred": {
+    "f": 3882,
+    "pc": "$8318",
+    "ph": "ph$18318",
+    "x": "00",
+    "t": "bne ph$1830c",
+    "r": "slot_left_probe_8312"
+   },
+   "ring": [
+    {
+     "f": 3882,
+     "pc": "$8304",
+     "ph": "ph$18304",
+     "x": "00",
+     "t": "lda $2a",
+     "r": "slot_right_probe_82f5"
+    },
+    {
+     "f": 3882,
+     "pc": "$8306",
+     "ph": "ph$18306",
+     "x": "00",
+     "t": "cmp $80,X",
+     "r": "slot_right_probe_82f5"
+    },
+    {
+     "f": 3882,
+     "pc": "$8308",
+     "ph": "ph$18308",
+     "x": "00",
+     "t": "bcc ph$1831a",
+     "r": "slot_right_probe_82f5"
+    },
+    {
+     "f": 3882,
+     "pc": "$830a",
+     "ph": "ph$1830a",
+     "x": "00",
+     "t": "beq ph$18312",
+     "r": "slot_right_probe_82f5"
+    },
+    {
+     "f": 3882,
+     "pc": "$8312",
+     "ph": "ph$18312",
+     "x": "00",
+     "t": "lda $29",
+     "r": "slot_left_probe_8312"
+    },
+    {
+     "f": 3882,
+     "pc": "$8314",
+     "ph": "ph$18314",
+     "x": "00",
+     "t": "cmp $77,X",
+     "r": "slot_left_probe_8312"
+    },
+    {
+     "f": 3882,
+     "pc": "$8316",
+     "ph": "ph$18316",
+     "x": "00",
+     "t": "bcc ph$1831a",
+     "r": "slot_left_probe_8312"
+    },
+    {
+     "f": 3882,
+     "pc": "$8318",
+     "ph": "ph$18318",
+     "x": "00",
+     "t": "bne ph$1830c",
+     "r": "slot_left_probe_8312"
+    }
+   ]
+  },
+  {
+   "why": "head_other_first",
+   "f": 4082,
+   "boot": 1,
+   "dq": 3,
+   "ph": "ph$18318",
+   "x": "00",
+   "pred": {
+    "f": 4082,
+    "pc": "$8318",
+    "ph": "ph$18318",
+    "x": "00",
+    "t": "bne ph$1830c",
+    "r": "slot_left_probe_8312"
+   },
+   "ring": [
+    {
+     "f": 4082,
+     "pc": "$8304",
+     "ph": "ph$18304",
+     "x": "00",
+     "t": "lda $2a",
+     "r": "slot_right_probe_82f5"
+    },
+    {
+     "f": 4082,
+     "pc": "$8306",
+     "ph": "ph$18306",
+     "x": "00",
+     "t": "cmp $80,X",
+     "r": "slot_right_probe_82f5"
+    },
+    {
+     "f": 4082,
+     "pc": "$8308",
+     "ph": "ph$18308",
+     "x": "00",
+     "t": "bcc ph$1831a",
+     "r": "slot_right_probe_82f5"
+    },
+    {
+     "f": 4082,
+     "pc": "$830a",
+     "ph": "ph$1830a",
+     "x": "00",
+     "t": "beq ph$18312",
+     "r": "slot_right_probe_82f5"
+    },
+    {
+     "f": 4082,
+     "pc": "$8312",
+     "ph": "ph$18312",
+     "x": "00",
+     "t": "lda $29",
+     "r": "slot_left_probe_8312"
+    },
+    {
+     "f": 4082,
+     "pc": "$8314",
+     "ph": "ph$18314",
+     "x": "00",
+     "t": "cmp $77,X",
+     "r": "slot_left_probe_8312"
+    },
+    {
+     "f": 4082,
+     "pc": "$8316",
+     "ph": "ph$18316",
+     "x": "00",
+     "t": "bcc ph$1831a",
+     "r": "slot_left_probe_8312"
+    },
+    {
+     "f": 4082,
+     "pc": "$8318",
+     "ph": "ph$18318",
+     "x": "00",
+     "t": "bne ph$1830c",
+     "r": "slot_left_probe_8312"
+    }
+   ]
+  },
+  {
+   "why": "head_other_first",
+   "f": 4282,
+   "boot": 1,
+   "dq": 4,
+   "ph": "ph$18318",
+   "x": "00",
+   "pred": {
+    "f": 4282,
+    "pc": "$8318",
+    "ph": "ph$18318",
+    "x": "00",
+    "t": "bne ph$1830c",
+    "r": "slot_left_probe_8312"
+   },
+   "ring": [
+    {
+     "f": 4282,
+     "pc": "$8304",
+     "ph": "ph$18304",
+     "x": "00",
+     "t": "lda $2a",
+     "r": "slot_right_probe_82f5"
+    },
+    {
+     "f": 4282,
+     "pc": "$8306",
+     "ph": "ph$18306",
+     "x": "00",
+     "t": "cmp $80,X",
+     "r": "slot_right_probe_82f5"
+    },
+    {
+     "f": 4282,
+     "pc": "$8308",
+     "ph": "ph$18308",
+     "x": "00",
+     "t": "bcc ph$1831a",
+     "r": "slot_right_probe_82f5"
+    },
+    {
+     "f": 4282,
+     "pc": "$830a",
+     "ph": "ph$1830a",
+     "x": "00",
+     "t": "beq ph$18312",
+     "r": "slot_right_probe_82f5"
+    },
+    {
+     "f": 4282,
+     "pc": "$8312",
+     "ph": "ph$18312",
+     "x": "00",
+     "t": "lda $29",
+     "r": "slot_left_probe_8312"
+    },
+    {
+     "f": 4282,
+     "pc": "$8314",
+     "ph": "ph$18314",
+     "x": "00",
+     "t": "cmp $77,X",
+     "r": "slot_left_probe_8312"
+    },
+    {
+     "f": 4282,
+     "pc": "$8316",
+     "ph": "ph$18316",
+     "x": "00",
+     "t": "bcc ph$1831a",
+     "r": "slot_left_probe_8312"
+    },
+    {
+     "f": 4282,
+     "pc": "$8318",
+     "ph": "ph$18318",
+     "x": "00",
+     "t": "bne ph$1830c",
+     "r": "slot_left_probe_8312"
+    }
+   ]
+  },
+  {
+   "why": "fine_other_first",
+   "f": 6340,
+   "boot": 1,
+   "dq": 1,
+   "ph": "ph$18332",
+   "ring": [
+    {
+     "f": 6340,
+     "pc": "$83b5",
+     "ph": "ph$183b5",
+     "x": "00",
+     "t": "clc $d065",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 6340,
+     "pc": "$83b6",
+     "ph": "ph$183b6",
+     "x": "00",
+     "t": "adc $d0",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 6340,
+     "pc": "$83b8",
+     "ph": "ph$183b8",
+     "x": "00",
+     "t": "sta $77,X",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 6340,
+     "pc": "$83ba",
+     "ph": "ph$183ba",
+     "x": "00",
+     "t": "lda $d1",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 6340,
+     "pc": "$83bc",
+     "ph": "ph$183bc",
+     "x": "00",
+     "t": "adc #$0",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 6340,
+     "pc": "$83be",
+     "ph": "ph$183be",
+     "x": "00",
+     "t": "sta $80,X",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 6340,
+     "pc": "$83c0",
+     "ph": "ph$183c0",
+     "x": "00",
+     "t": "rts $69bd",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 6340,
+     "pc": "$8332",
+     "ph": "ph$18332",
+     "x": "00",
+     "t": "jmp $833d",
+     "r": "slot_low_pair_fix_832f"
+    }
+   ]
+  },
+  {
+   "why": "fine_other_first",
+   "f": 7510,
+   "boot": 1,
+   "dq": 2,
+   "ph": "ph$18332",
+   "ring": [
+    {
+     "f": 7510,
+     "pc": "$83b5",
+     "ph": "ph$183b5",
+     "x": "00",
+     "t": "clc $d065",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 7510,
+     "pc": "$83b6",
+     "ph": "ph$183b6",
+     "x": "00",
+     "t": "adc $d0",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 7510,
+     "pc": "$83b8",
+     "ph": "ph$183b8",
+     "x": "00",
+     "t": "sta $77,X",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 7510,
+     "pc": "$83ba",
+     "ph": "ph$183ba",
+     "x": "00",
+     "t": "lda $d1",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 7510,
+     "pc": "$83bc",
+     "ph": "ph$183bc",
+     "x": "00",
+     "t": "adc #$0",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 7510,
+     "pc": "$83be",
+     "ph": "ph$183be",
+     "x": "00",
+     "t": "sta $80,X",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 7510,
+     "pc": "$83c0",
+     "ph": "ph$183c0",
+     "x": "00",
+     "t": "rts $69bd",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 7510,
+     "pc": "$8332",
+     "ph": "ph$18332",
+     "x": "00",
+     "t": "jmp $833d",
+     "r": "slot_low_pair_fix_832f"
+    }
+   ]
+  },
+  {
+   "why": "fine_other_first",
+   "f": 9270,
+   "boot": 1,
+   "dq": 3,
+   "ph": "ph$18332",
+   "ring": [
+    {
+     "f": 9270,
+     "pc": "$83b5",
+     "ph": "ph$183b5",
+     "x": "00",
+     "t": "clc $d065",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 9270,
+     "pc": "$83b6",
+     "ph": "ph$183b6",
+     "x": "00",
+     "t": "adc $d0",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 9270,
+     "pc": "$83b8",
+     "ph": "ph$183b8",
+     "x": "00",
+     "t": "sta $77,X",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 9270,
+     "pc": "$83ba",
+     "ph": "ph$183ba",
+     "x": "00",
+     "t": "lda $d1",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 9270,
+     "pc": "$83bc",
+     "ph": "ph$183bc",
+     "x": "00",
+     "t": "adc #$0",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 9270,
+     "pc": "$83be",
+     "ph": "ph$183be",
+     "x": "00",
+     "t": "sta $80,X",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 9270,
+     "pc": "$83c0",
+     "ph": "ph$183c0",
+     "x": "00",
+     "t": "rts $69bd",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 9270,
+     "pc": "$8332",
+     "ph": "ph$18332",
+     "x": "00",
+     "t": "jmp $833d",
+     "r": "slot_low_pair_fix_832f"
+    }
+   ]
+  }
+ ]
+}

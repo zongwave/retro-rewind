@@ -1,0 +1,539 @@
+{
+ "schema": "dd2-p5b126-runs/v1",
+ "batch": "P5b126（取证·零规则）",
+ "question": "head_edge_otherph（chimera 过身）与 fine_no_head 的控制流归属；v2：fine_no_head 全额归中断抢占假笔，真旁路＝0",
+ "tool": "tools/p126_head_side_attrib.js",
+ "ledger": "evidence/p5b126_headside_ledger.md",
+ "rows": [
+  {
+   "band": "play1",
+   "from": 0,
+   "frames": 60000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "6919a618",
+   "head8": 249,
+   "head_hook": 249,
+   "head8_no_hook": 0,
+   "head8_preempt": 0,
+   "head_other": 0,
+   "other_ph": {},
+   "other_rout": {},
+   "other_x": {},
+   "fine8": 249,
+   "fine_hook": 249,
+   "bypass": 0,
+   "preempt": 0,
+   "legs": 249,
+   "pred_other": {},
+   "intAtFine": 1,
+   "fine_other": 700,
+   "fo_ph": {
+    "ph$18332": 700
+   },
+   "fo_rout": {
+    "slot_low_pair_fix_832f": 700
+   },
+   "fail": [
+    "I7_preempt_eq_int_at_fine"
+   ]
+  },
+  {
+   "band": "advL4",
+   "from": 0,
+   "frames": 60000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "42c633e4",
+   "head8": 64,
+   "head_hook": 64,
+   "head8_no_hook": 0,
+   "head8_preempt": 0,
+   "head_other": 436,
+   "other_ph": {
+    "ph$18318": 436
+   },
+   "other_rout": {
+    "slot_left_probe_8312": 436
+   },
+   "other_x": {
+    "00": 436
+   },
+   "fine8": 65,
+   "fine_hook": 64,
+   "bypass": 0,
+   "preempt": 1,
+   "legs": 63,
+   "pred_other": {
+    "via_hook_other→$ec26@ph$1ec26": 1
+   },
+   "intAtFine": 1,
+   "fine_other": 4316,
+   "fo_ph": {
+    "ph$18332": 4011,
+    "ph$08332": 305
+   },
+   "fo_rout": {
+    "slot_low_pair_fix_832f": 4011,
+    "anim_walk_back_82f3": 305
+   },
+   "fail": []
+  },
+  {
+   "band": "bossinj",
+   "from": 23849,
+   "frames": 36151,
+   "mode": "idle",
+   "boots": 2,
+   "tape_sha": "0b5c5591",
+   "head8": 66,
+   "head_hook": 66,
+   "head8_no_hook": 0,
+   "head8_preempt": 0,
+   "head_other": 348,
+   "other_ph": {
+    "ph$18318": 348
+   },
+   "other_rout": {
+    "slot_left_probe_8312": 348
+   },
+   "other_x": {
+    "00": 348
+   },
+   "fine8": 66,
+   "fine_hook": 66,
+   "bypass": 0,
+   "preempt": 0,
+   "legs": 66,
+   "pred_other": {},
+   "intAtFine": 0,
+   "fine_other": 583,
+   "fo_ph": {
+    "ph$18332": 583
+   },
+   "fo_rout": {
+    "slot_low_pair_fix_832f": 583
+   },
+   "fail": []
+  },
+  {
+   "band": "2p",
+   "from": 0,
+   "frames": 11000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "4f5aaf25",
+   "head8": 160,
+   "head_hook": 160,
+   "head8_no_hook": 0,
+   "head8_preempt": 0,
+   "head_other": 4409,
+   "other_ph": {
+    "ph$18318": 4409
+   },
+   "other_rout": {
+    "slot_left_probe_8312": 4409
+   },
+   "other_x": {
+    "01": 3165,
+    "00": 1244
+   },
+   "fine8": 160,
+   "fine_hook": 160,
+   "bypass": 0,
+   "preempt": 0,
+   "legs": 160,
+   "pred_other": {},
+   "intAtFine": 0,
+   "fine_other": 484,
+   "fo_ph": {
+    "ph$18332": 484
+   },
+   "fo_rout": {
+    "slot_low_pair_fix_832f": 484
+   },
+   "fail": []
+  },
+  {
+   "band": "fuzz_long",
+   "from": 0,
+   "frames": 20000,
+   "mode": "passthrough",
+   "boots": 1,
+   "tape_sha": "c8135e41",
+   "head8": 69,
+   "head_hook": 69,
+   "head8_no_hook": 0,
+   "head8_preempt": 0,
+   "head_other": 537,
+   "other_ph": {
+    "ph$18318": 537
+   },
+   "other_rout": {
+    "slot_left_probe_8312": 537
+   },
+   "other_x": {
+    "00": 537
+   },
+   "fine8": 70,
+   "fine_hook": 69,
+   "bypass": 0,
+   "preempt": 1,
+   "legs": 68,
+   "pred_other": {
+    "via_hook_other→$ec26@ph$1ec26": 1
+   },
+   "intAtFine": 1,
+   "fine_other": 35,
+   "fo_ph": {
+    "ph$18332": 35
+   },
+   "fo_rout": {
+    "slot_low_pair_fix_832f": 35
+   },
+   "fail": []
+  },
+  {
+   "band": "play_l12",
+   "missing": true
+  }
+ ],
+ "checks": [
+  {
+   "id": "B_base_play1",
+   "witness": "identities_fail 为空",
+   "fail": [
+    "I7_preempt_eq_int_at_fine"
+   ],
+   "same": false
+  },
+  {
+   "id": "H_rout_play1",
+   "witness": "head_other 退休指令全部落 bank12 槽定位家族（意外例程＝0）",
+   "got": {},
+   "same": true
+  },
+  {
+   "id": "N_no_head_play1",
+   "witness": "fine8−fine_hook == preempt+bypass（未挂钩笔数全额归属）",
+   "got": {
+    "gap": 0,
+    "preempt": 0,
+    "bypass": 0
+   },
+   "same": true
+  },
+  {
+   "id": "R_preempt_pair_play1",
+   "witness": "preempt 笔数 == 入栈 pc 恰为 $8332 的中断次数（抢占假笔逐笔配对）",
+   "got": {
+    "preempt": 0,
+    "intAtFine": 1
+   },
+   "same": false
+  },
+  {
+   "id": "R2_true_bypass_play1",
+   "witness": "★真旁路＝0：fine8 里除去挂钩命中与抢占假笔，没有第三类入边",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "R3_head_preempt_play1",
+   "witness": "head8 == 挂钩+preempt+no_hook 且 no_hook＝0",
+   "got": {
+    "head8": 249,
+    "hook": 249,
+    "preempt": 0,
+    "no_hook": 0
+   },
+   "same": true
+  },
+  {
+   "id": "K_hooked_play1",
+   "witness": "head8 全数经挂钩（head8_no_hook＝0；出现即壳旁路体首，须追）",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "P_legs_play1",
+   "witness": "fine8 前驱＝via腿+bypass+preempt+腿外前驱 全额（无未分类）",
+   "got": {
+    "fine8": 249,
+    "legs": 249,
+    "bypass": 0,
+    "preempt": 0,
+    "pred_other": 0
+   },
+   "same": true
+  },
+  {
+   "id": "B_base_advL4",
+   "witness": "identities_fail 为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "H_rout_advL4",
+   "witness": "head_other 退休指令全部落 bank12 槽定位家族（意外例程＝0）",
+   "got": {},
+   "same": true
+  },
+  {
+   "id": "N_no_head_advL4",
+   "witness": "fine8−fine_hook == preempt+bypass（未挂钩笔数全额归属）",
+   "got": {
+    "gap": 1,
+    "preempt": 1,
+    "bypass": 0
+   },
+   "same": true
+  },
+  {
+   "id": "R_preempt_pair_advL4",
+   "witness": "preempt 笔数 == 入栈 pc 恰为 $8332 的中断次数（抢占假笔逐笔配对）",
+   "got": {
+    "preempt": 1,
+    "intAtFine": 1
+   },
+   "same": true
+  },
+  {
+   "id": "R2_true_bypass_advL4",
+   "witness": "★真旁路＝0：fine8 里除去挂钩命中与抢占假笔，没有第三类入边",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "R3_head_preempt_advL4",
+   "witness": "head8 == 挂钩+preempt+no_hook 且 no_hook＝0",
+   "got": {
+    "head8": 64,
+    "hook": 64,
+    "preempt": 0,
+    "no_hook": 0
+   },
+   "same": true
+  },
+  {
+   "id": "K_hooked_advL4",
+   "witness": "head8 全数经挂钩（head8_no_hook＝0；出现即壳旁路体首，须追）",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "P_legs_advL4",
+   "witness": "fine8 前驱＝via腿+bypass+preempt+腿外前驱 全额（无未分类）",
+   "got": {
+    "fine8": 65,
+    "legs": 63,
+    "bypass": 0,
+    "preempt": 1,
+    "pred_other": 1
+   },
+   "same": true
+  },
+  {
+   "id": "B_base_bossinj",
+   "witness": "identities_fail 为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "H_rout_bossinj",
+   "witness": "head_other 退休指令全部落 bank12 槽定位家族（意外例程＝0）",
+   "got": {},
+   "same": true
+  },
+  {
+   "id": "N_no_head_bossinj",
+   "witness": "fine8−fine_hook == preempt+bypass（未挂钩笔数全额归属）",
+   "got": {
+    "gap": 0,
+    "preempt": 0,
+    "bypass": 0
+   },
+   "same": true
+  },
+  {
+   "id": "R_preempt_pair_bossinj",
+   "witness": "preempt 笔数 == 入栈 pc 恰为 $8332 的中断次数（抢占假笔逐笔配对）",
+   "got": {
+    "preempt": 0,
+    "intAtFine": 0
+   },
+   "same": true
+  },
+  {
+   "id": "R2_true_bypass_bossinj",
+   "witness": "★真旁路＝0：fine8 里除去挂钩命中与抢占假笔，没有第三类入边",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "R3_head_preempt_bossinj",
+   "witness": "head8 == 挂钩+preempt+no_hook 且 no_hook＝0",
+   "got": {
+    "head8": 66,
+    "hook": 66,
+    "preempt": 0,
+    "no_hook": 0
+   },
+   "same": true
+  },
+  {
+   "id": "K_hooked_bossinj",
+   "witness": "head8 全数经挂钩（head8_no_hook＝0；出现即壳旁路体首，须追）",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "P_legs_bossinj",
+   "witness": "fine8 前驱＝via腿+bypass+preempt+腿外前驱 全额（无未分类）",
+   "got": {
+    "fine8": 66,
+    "legs": 66,
+    "bypass": 0,
+    "preempt": 0,
+    "pred_other": 0
+   },
+   "same": true
+  },
+  {
+   "id": "B_base_2p",
+   "witness": "identities_fail 为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "H_rout_2p",
+   "witness": "head_other 退休指令全部落 bank12 槽定位家族（意外例程＝0）",
+   "got": {},
+   "same": true
+  },
+  {
+   "id": "N_no_head_2p",
+   "witness": "fine8−fine_hook == preempt+bypass（未挂钩笔数全额归属）",
+   "got": {
+    "gap": 0,
+    "preempt": 0,
+    "bypass": 0
+   },
+   "same": true
+  },
+  {
+   "id": "R_preempt_pair_2p",
+   "witness": "preempt 笔数 == 入栈 pc 恰为 $8332 的中断次数（抢占假笔逐笔配对）",
+   "got": {
+    "preempt": 0,
+    "intAtFine": 0
+   },
+   "same": true
+  },
+  {
+   "id": "R2_true_bypass_2p",
+   "witness": "★真旁路＝0：fine8 里除去挂钩命中与抢占假笔，没有第三类入边",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "R3_head_preempt_2p",
+   "witness": "head8 == 挂钩+preempt+no_hook 且 no_hook＝0",
+   "got": {
+    "head8": 160,
+    "hook": 160,
+    "preempt": 0,
+    "no_hook": 0
+   },
+   "same": true
+  },
+  {
+   "id": "K_hooked_2p",
+   "witness": "head8 全数经挂钩（head8_no_hook＝0；出现即壳旁路体首，须追）",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "P_legs_2p",
+   "witness": "fine8 前驱＝via腿+bypass+preempt+腿外前驱 全额（无未分类）",
+   "got": {
+    "fine8": 160,
+    "legs": 160,
+    "bypass": 0,
+    "preempt": 0,
+    "pred_other": 0
+   },
+   "same": true
+  },
+  {
+   "id": "B_base_fuzz_long",
+   "witness": "identities_fail 为空",
+   "fail": [],
+   "same": true
+  },
+  {
+   "id": "H_rout_fuzz_long",
+   "witness": "head_other 退休指令全部落 bank12 槽定位家族（意外例程＝0）",
+   "got": {},
+   "same": true
+  },
+  {
+   "id": "N_no_head_fuzz_long",
+   "witness": "fine8−fine_hook == preempt+bypass（未挂钩笔数全额归属）",
+   "got": {
+    "gap": 1,
+    "preempt": 1,
+    "bypass": 0
+   },
+   "same": true
+  },
+  {
+   "id": "R_preempt_pair_fuzz_long",
+   "witness": "preempt 笔数 == 入栈 pc 恰为 $8332 的中断次数（抢占假笔逐笔配对）",
+   "got": {
+    "preempt": 1,
+    "intAtFine": 1
+   },
+   "same": true
+  },
+  {
+   "id": "R2_true_bypass_fuzz_long",
+   "witness": "★真旁路＝0：fine8 里除去挂钩命中与抢占假笔，没有第三类入边",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "R3_head_preempt_fuzz_long",
+   "witness": "head8 == 挂钩+preempt+no_hook 且 no_hook＝0",
+   "got": {
+    "head8": 69,
+    "hook": 69,
+    "preempt": 0,
+    "no_hook": 0
+   },
+   "same": true
+  },
+  {
+   "id": "K_hooked_fuzz_long",
+   "witness": "head8 全数经挂钩（head8_no_hook＝0；出现即壳旁路体首，须追）",
+   "got": 0,
+   "same": true
+  },
+  {
+   "id": "P_legs_fuzz_long",
+   "witness": "fine8 前驱＝via腿+bypass+preempt+腿外前驱 全额（无未分类）",
+   "got": {
+    "fine8": 70,
+    "legs": 68,
+    "bypass": 0,
+    "preempt": 1,
+    "pred_other": 1
+   },
+   "same": true
+  }
+ ],
+ "checks_fail": [
+  "B_base_play1",
+  "R_preempt_pair_play1"
+ ]
+}

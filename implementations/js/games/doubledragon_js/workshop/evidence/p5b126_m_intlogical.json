@@ -1,0 +1,468 @@
+{
+ "schema": "dd2-p126-head-side-attrib/v1",
+ "tape": "tapes/tape_play1.json",
+ "srcSha": "6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e",
+ "from": 0,
+ "frames": 60000,
+ "mode": "passthrough",
+ "mutate": "intlogical",
+ "boots": 1,
+ "totals": {
+  "head_hook": 249,
+  "head8": 249,
+  "head8_hooked": 249,
+  "fine_hook": 249,
+  "fine8": 249,
+  "fine8_cls": 249,
+  "fine_other": 700
+ },
+ "intr": {
+  "intSeq": 116248,
+  "intAtFine": 1,
+  "intAtFine8": 1,
+  "intAtFineOther": 0,
+  "intAtHead": 0,
+  "intAtHead8": 0,
+  "intAtHeadOther": 0,
+  "mutate": "intlogical"
+ },
+ "identities": {
+  "I1_head8_eq_hook": [
+   249,
+   249
+  ],
+  "I2_fine8_eq_cls_sum": [
+   249,
+   249
+  ],
+  "I3_fine8_predsum": [
+   249,
+   249
+  ],
+  "I4_head_other_routsum": [
+   0,
+   0
+  ],
+  "I5_fine_other_routsum": [
+   700,
+   700
+  ],
+  "I7_preempt_eq_int_at_fine": [
+   0,
+   1
+  ],
+  "I10_int_fine_split": [
+   1,
+   1
+  ],
+  "I11_int_fine_hist": [
+   1,
+   1
+  ],
+  "I12_head_preempt_eq_int": [
+   0,
+   0
+  ],
+  "I13_int_per_edge_single": [
+   0,
+   0
+  ],
+  "I8_head8_split": [
+   249,
+   249
+  ],
+  "I9_fine_hook_eq_real": [
+   249,
+   249
+  ]
+ },
+ "identities_fail": [
+  "I7_preempt_eq_int_at_fine"
+ ],
+ "hist": {
+  "head_other_ph": {},
+  "head_other_x": {},
+  "head_other_rout": {},
+  "head_other_pred": {},
+  "fine8_cls": {
+   "via": 249
+  },
+  "fine8_pred": {
+   "via_hook_leg_ph$1031d→$831d@ph$1031d": 249
+  },
+  "fine_other_ph": {
+   "ph$18332": 700
+  },
+  "fine_other_rout": {
+   "slot_low_pair_fix_832f": 700
+  },
+  "fine_other_x": {
+   "00": 700
+  },
+  "fine_other_pred_bank": {
+   "12": 699,
+   "15": 1
+  },
+  "int_at_fine_bank": {
+   "ph$18332": 1
+  },
+  "int_at_head_bank": {}
+ },
+ "dumps": [
+  {
+   "why": "fine_other_first",
+   "f": 12218,
+   "boot": 1,
+   "dq": 1,
+   "ph": "ph$18332",
+   "ring": [
+    {
+     "f": 12218,
+     "pc": "$83b5",
+     "ph": "ph$183b5",
+     "x": "00",
+     "t": "clc $d065",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 12218,
+     "pc": "$83b6",
+     "ph": "ph$183b6",
+     "x": "00",
+     "t": "adc $d0",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 12218,
+     "pc": "$83b8",
+     "ph": "ph$183b8",
+     "x": "00",
+     "t": "sta $77,X",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 12218,
+     "pc": "$83ba",
+     "ph": "ph$183ba",
+     "x": "00",
+     "t": "lda $d1",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 12218,
+     "pc": "$83bc",
+     "ph": "ph$183bc",
+     "x": "00",
+     "t": "adc #$0",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 12218,
+     "pc": "$83be",
+     "ph": "ph$183be",
+     "x": "00",
+     "t": "sta $80,X",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 12218,
+     "pc": "$83c0",
+     "ph": "ph$183c0",
+     "x": "00",
+     "t": "rts $69bd",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 12218,
+     "pc": "$8332",
+     "ph": "ph$18332",
+     "x": "00",
+     "t": "jmp $833d",
+     "r": "slot_low_pair_fix_832f"
+    }
+   ]
+  },
+  {
+   "why": "int_at_fine",
+   "f": 26019,
+   "boot": 1,
+   "dq": 1,
+   "saved": "$8332",
+   "sph": "ph$18332",
+   "bank": 12,
+   "rout": "slot_low_pair_fix_832f",
+   "t": "jmp $833d",
+   "vec": "$fffe",
+   "brk": false,
+   "ring": [
+    {
+     "f": 26019,
+     "pc": "$83b8",
+     "ph": "ph$183b8",
+     "x": "00",
+     "t": "sta $77,X",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 26019,
+     "pc": "$83ba",
+     "ph": "ph$183ba",
+     "x": "00",
+     "t": "lda $d1",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 26019,
+     "pc": "$83bc",
+     "ph": "ph$183bc",
+     "x": "00",
+     "t": "adc #$0",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 26019,
+     "pc": "$83be",
+     "ph": "ph$183be",
+     "x": "00",
+     "t": "sta $80,X",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 26019,
+     "pc": "$83c0",
+     "ph": "ph$183c0",
+     "x": "00",
+     "t": "rts $69bd",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 26019,
+     "pc": "$8332",
+     "ph": "ph$18332",
+     "x": "00",
+     "t": "jmp $833d",
+     "r": "slot_low_pair_fix_832f"
+    }
+   ]
+  },
+  {
+   "why": "fine_other_first",
+   "f": 31786,
+   "boot": 1,
+   "dq": 2,
+   "ph": "ph$18332",
+   "ring": [
+    {
+     "f": 31786,
+     "pc": "$83b5",
+     "ph": "ph$183b5",
+     "x": "00",
+     "t": "clc $d065",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 31786,
+     "pc": "$83b6",
+     "ph": "ph$183b6",
+     "x": "00",
+     "t": "adc $d0",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 31786,
+     "pc": "$83b8",
+     "ph": "ph$183b8",
+     "x": "00",
+     "t": "sta $77,X",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 31786,
+     "pc": "$83ba",
+     "ph": "ph$183ba",
+     "x": "00",
+     "t": "lda $d1",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 31786,
+     "pc": "$83bc",
+     "ph": "ph$183bc",
+     "x": "00",
+     "t": "adc #$0",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 31786,
+     "pc": "$83be",
+     "ph": "ph$183be",
+     "x": "00",
+     "t": "sta $80,X",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 31786,
+     "pc": "$83c0",
+     "ph": "ph$183c0",
+     "x": "00",
+     "t": "rts $69bd",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 31786,
+     "pc": "$8332",
+     "ph": "ph$18332",
+     "x": "00",
+     "t": "jmp $833d",
+     "r": "slot_low_pair_fix_832f"
+    }
+   ]
+  },
+  {
+   "why": "fine_other_first",
+   "f": 38928,
+   "boot": 1,
+   "dq": 3,
+   "ph": "ph$18332",
+   "ring": [
+    {
+     "f": 38928,
+     "pc": "$83b5",
+     "ph": "ph$183b5",
+     "x": "00",
+     "t": "clc $d065",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 38928,
+     "pc": "$83b6",
+     "ph": "ph$183b6",
+     "x": "00",
+     "t": "adc $d0",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 38928,
+     "pc": "$83b8",
+     "ph": "ph$183b8",
+     "x": "00",
+     "t": "sta $77,X",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 38928,
+     "pc": "$83ba",
+     "ph": "ph$183ba",
+     "x": "00",
+     "t": "lda $d1",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 38928,
+     "pc": "$83bc",
+     "ph": "ph$183bc",
+     "x": "00",
+     "t": "adc #$0",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 38928,
+     "pc": "$83be",
+     "ph": "ph$183be",
+     "x": "00",
+     "t": "sta $80,X",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 38928,
+     "pc": "$83c0",
+     "ph": "ph$183c0",
+     "x": "00",
+     "t": "rts $69bd",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 38928,
+     "pc": "$8332",
+     "ph": "ph$18332",
+     "x": "00",
+     "t": "jmp $833d",
+     "r": "slot_low_pair_fix_832f"
+    }
+   ]
+  },
+  {
+   "why": "fine_other_first",
+   "f": 49123,
+   "boot": 1,
+   "dq": 4,
+   "ph": "ph$18332",
+   "ring": [
+    {
+     "f": 49123,
+     "pc": "$83b5",
+     "ph": "ph$183b5",
+     "x": "00",
+     "t": "clc $d065",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 49123,
+     "pc": "$83b6",
+     "ph": "ph$183b6",
+     "x": "00",
+     "t": "adc $d0",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 49123,
+     "pc": "$83b8",
+     "ph": "ph$183b8",
+     "x": "00",
+     "t": "sta $77,X",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 49123,
+     "pc": "$83ba",
+     "ph": "ph$183ba",
+     "x": "00",
+     "t": "lda $d1",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 49123,
+     "pc": "$83bc",
+     "ph": "ph$183bc",
+     "x": "00",
+     "t": "adc #$0",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 49123,
+     "pc": "$83be",
+     "ph": "ph$183be",
+     "x": "00",
+     "t": "sta $80,X",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 49123,
+     "pc": "$83c0",
+     "ph": "ph$183c0",
+     "x": "00",
+     "t": "rts $69bd",
+     "r": "pos_left_bias_83b3"
+    },
+    {
+     "f": 49123,
+     "pc": "$8332",
+     "ph": "ph$18332",
+     "x": "00",
+     "t": "jmp $833d",
+     "r": "slot_low_pair_fix_832f"
+    }
+   ]
+  }
+ ]
+}

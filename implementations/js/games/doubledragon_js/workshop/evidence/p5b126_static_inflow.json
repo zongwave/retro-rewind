@@ -1,0 +1,484 @@
+{
+ "schema": "dd2-p5b126-static-inflow/v2",
+ "prgSha": "f329de1e2653499221dc4d14d0e8b1040fee87bda4daccf6098b316a1a024fe2",
+ "prgBytes": 262144,
+ "evenBanks": [
+  0,
+  2,
+  4,
+  6,
+  8,
+  10,
+  12,
+  14,
+  16,
+  18,
+  20,
+  22,
+  24,
+  26,
+  28,
+  30
+ ],
+ "targets": {
+  "head": "$8318",
+  "fine": "$8332",
+  "body": "$8319..$8331"
+ },
+ "note": "branch 目标按 phys 匹配；JSR/JMP 操作数按逻辑址匹配；奇数 bank 属 $A000 窗不计入逻辑 $8318/$8332。",
+ "branch": [
+  {
+   "ph": "ph$18308",
+   "physBank": 12,
+   "log": "$8308",
+   "txt": "bcc ph$1831a |bcc ph$1831a",
+   "mn": "bcc",
+   "rout": "slot_right_probe_82f5",
+   "entry": null,
+   "srcRout": "slot_right_probe_82f5",
+   "target": "$831a",
+   "targetKind": "body",
+   "targetPhys": "ph$1831a",
+   "takenNote": "branch"
+  },
+  {
+   "ph": "ph$18316",
+   "physBank": 12,
+   "log": "$8316",
+   "txt": "bcc ph$1831a |bcc ph$1831a",
+   "mn": "bcc",
+   "rout": "slot_left_probe_8312",
+   "entry": null,
+   "srcRout": "slot_left_probe_8312",
+   "target": "$831a",
+   "targetKind": "body",
+   "targetPhys": "ph$1831a",
+   "takenNote": "branch"
+  },
+  {
+   "ph": "ph$1833b",
+   "physBank": 12,
+   "log": "$833b",
+   "txt": "bne ph$1832f |bne ph$1832f",
+   "mn": "bne",
+   "rout": "slot_low_gate_8335",
+   "entry": null,
+   "srcRout": "slot_low_gate_8335",
+   "target": "$832f",
+   "targetKind": "body",
+   "targetPhys": "ph$1832f",
+   "takenNote": "branch"
+  },
+  {
+   "ph": "ph$10315",
+   "physBank": 8,
+   "log": "$8315",
+   "txt": "bcc ph$10318 |bcc ph$10318",
+   "mn": "bcc",
+   "rout": "script_flagset_jsr_830a",
+   "entry": null,
+   "srcRout": "script_flagset_jsr_830a",
+   "target": "$8318",
+   "targetKind": "head",
+   "targetPhys": "ph$10318",
+   "takenNote": "branch"
+  },
+  {
+   "ph": "ph$1031d",
+   "physBank": 8,
+   "log": "$831d",
+   "txt": "bne ph$10332 |bne ph$10332",
+   "mn": "bne",
+   "rout": "script_state_switch_8318",
+   "entry": null,
+   "srcRout": "script_state_switch_8318",
+   "target": "$8332",
+   "targetKind": "fine",
+   "targetPhys": "ph$10332",
+   "takenNote": "branch"
+  },
+  {
+   "ph": "ph$10324",
+   "physBank": 8,
+   "log": "$8324",
+   "txt": "bne ph$10332 |bne ph$10332",
+   "mn": "bne",
+   "rout": "script_state_switch_8318",
+   "entry": null,
+   "srcRout": "script_state_switch_8318",
+   "target": "$8332",
+   "targetKind": "fine",
+   "targetPhys": "ph$10332",
+   "takenNote": "branch"
+  },
+  {
+   "ph": "ph$1032a",
+   "physBank": 8,
+   "log": "$832a",
+   "txt": "beq ph$10332 |beq ph$10332",
+   "mn": "beq",
+   "rout": "script_state_switch_8318",
+   "entry": null,
+   "srcRout": "script_state_switch_8318",
+   "target": "$8332",
+   "targetKind": "fine",
+   "targetPhys": "ph$10332",
+   "takenNote": "branch"
+  },
+  {
+   "ph": "ph$08315",
+   "physBank": 4,
+   "log": "$8315",
+   "txt": "bcc ph$0832f |bcc ph$832f",
+   "mn": "bcc",
+   "rout": "anim_walk_back_82f3",
+   "entry": null,
+   "srcRout": "anim_walk_back_82f3",
+   "target": "$832f",
+   "targetKind": "body",
+   "targetPhys": "ph$0832f",
+   "takenNote": "branch"
+  },
+  {
+   "ph": "ph$08329",
+   "physBank": 4,
+   "log": "$8329",
+   "txt": "bcs ph$0832f |bcs ph$832f",
+   "mn": "bcs",
+   "rout": "anim_walk_back_82f3",
+   "entry": null,
+   "srcRout": "anim_walk_back_82f3",
+   "target": "$832f",
+   "targetKind": "body",
+   "targetPhys": "ph$0832f",
+   "takenNote": "branch"
+  }
+ ],
+ "jsrAbs": [],
+ "jmpAbs": [],
+ "ind6c": [],
+ "fall": [
+  {
+   "ph": "ph$18316",
+   "physBank": 12,
+   "log": "$8316",
+   "txt": "bcc ph$1831a |bcc ph$1831a",
+   "mn": "bcc",
+   "rout": "slot_left_probe_8312",
+   "entry": null,
+   "srcRout": "slot_left_probe_8312",
+   "target": "$8318",
+   "targetKind": "head",
+   "targetPhys": "ph$18318",
+   "fallsInto": "ph$18318"
+  },
+  {
+   "ph": "ph$1832f",
+   "physBank": 12,
+   "log": "$832f",
+   "txt": "jsr $83b3 |jsr $83b3",
+   "mn": "jsr",
+   "rout": "slot_low_pair_fix_832f",
+   "entry": null,
+   "srcRout": "slot_low_pair_fix_832f",
+   "target": "$8332",
+   "targetKind": "fine",
+   "targetPhys": "ph$18332",
+   "fallsInto": "ph$18332"
+  },
+  {
+   "ph": "ph$10330",
+   "physBank": 8,
+   "log": "$8330",
+   "txt": "bcc ph$1039f |bcc ph$1039f",
+   "mn": "bcc",
+   "rout": "script_state_switch_8318",
+   "entry": null,
+   "srcRout": "script_state_switch_8318",
+   "target": "$8332",
+   "targetKind": "fine",
+   "targetPhys": "ph$10332",
+   "fallsInto": "ph$10332"
+  },
+  {
+   "ph": "ph$08331",
+   "physBank": 4,
+   "log": "$8331",
+   "txt": "sec $80e9 |sec $80e9",
+   "mn": "sec",
+   "rout": "anim_walk_back_82f3",
+   "entry": null,
+   "srcRout": "anim_walk_back_82f3",
+   "target": "$8332",
+   "targetKind": "fine",
+   "targetPhys": "ph$08332",
+   "fallsInto": "ph$08332"
+  },
+  {
+   "ph": "ph$1c316",
+   "physBank": 14,
+   "log": "$8316",
+   "txt": "ldy |ldy $1a",
+   "mn": "ldy",
+   "rout": "scroll_record_tail_c213",
+   "entry": null,
+   "srcRout": "scroll_record_tail_c213",
+   "target": "$8318",
+   "targetKind": "head",
+   "targetPhys": "ph$1c318",
+   "fallsInto": "ph$1c318"
+  }
+ ],
+ "word16": [
+  {
+   "ph": "ph$2b12f",
+   "physBank": 21,
+   "log": "$b12f",
+   "txt": "clc $0083 |clc $0083",
+   "mn": "clc",
+   "rout": "?",
+   "entry": null,
+   "want": "$8318",
+   "prevByte": "$98",
+   "prevIsJsrOrJmp": false
+  }
+ ],
+ "byBank": {
+  "branch": {
+   "ph$18": [
+    {
+     "ph": "ph$18308",
+     "physBank": 12,
+     "log": "$8308",
+     "txt": "bcc ph$1831a |bcc ph$1831a",
+     "mn": "bcc",
+     "rout": "slot_right_probe_82f5",
+     "entry": null,
+     "srcRout": "slot_right_probe_82f5",
+     "target": "$831a",
+     "targetKind": "body",
+     "targetPhys": "ph$1831a",
+     "takenNote": "branch"
+    },
+    {
+     "ph": "ph$18316",
+     "physBank": 12,
+     "log": "$8316",
+     "txt": "bcc ph$1831a |bcc ph$1831a",
+     "mn": "bcc",
+     "rout": "slot_left_probe_8312",
+     "entry": null,
+     "srcRout": "slot_left_probe_8312",
+     "target": "$831a",
+     "targetKind": "body",
+     "targetPhys": "ph$1831a",
+     "takenNote": "branch"
+    },
+    {
+     "ph": "ph$1833b",
+     "physBank": 12,
+     "log": "$833b",
+     "txt": "bne ph$1832f |bne ph$1832f",
+     "mn": "bne",
+     "rout": "slot_low_gate_8335",
+     "entry": null,
+     "srcRout": "slot_low_gate_8335",
+     "target": "$832f",
+     "targetKind": "body",
+     "targetPhys": "ph$1832f",
+     "takenNote": "branch"
+    }
+   ],
+   "ph$10": [
+    {
+     "ph": "ph$10315",
+     "physBank": 8,
+     "log": "$8315",
+     "txt": "bcc ph$10318 |bcc ph$10318",
+     "mn": "bcc",
+     "rout": "script_flagset_jsr_830a",
+     "entry": null,
+     "srcRout": "script_flagset_jsr_830a",
+     "target": "$8318",
+     "targetKind": "head",
+     "targetPhys": "ph$10318",
+     "takenNote": "branch"
+    },
+    {
+     "ph": "ph$1031d",
+     "physBank": 8,
+     "log": "$831d",
+     "txt": "bne ph$10332 |bne ph$10332",
+     "mn": "bne",
+     "rout": "script_state_switch_8318",
+     "entry": null,
+     "srcRout": "script_state_switch_8318",
+     "target": "$8332",
+     "targetKind": "fine",
+     "targetPhys": "ph$10332",
+     "takenNote": "branch"
+    },
+    {
+     "ph": "ph$10324",
+     "physBank": 8,
+     "log": "$8324",
+     "txt": "bne ph$10332 |bne ph$10332",
+     "mn": "bne",
+     "rout": "script_state_switch_8318",
+     "entry": null,
+     "srcRout": "script_state_switch_8318",
+     "target": "$8332",
+     "targetKind": "fine",
+     "targetPhys": "ph$10332",
+     "takenNote": "branch"
+    },
+    {
+     "ph": "ph$1032a",
+     "physBank": 8,
+     "log": "$832a",
+     "txt": "beq ph$10332 |beq ph$10332",
+     "mn": "beq",
+     "rout": "script_state_switch_8318",
+     "entry": null,
+     "srcRout": "script_state_switch_8318",
+     "target": "$8332",
+     "targetKind": "fine",
+     "targetPhys": "ph$10332",
+     "takenNote": "branch"
+    }
+   ],
+   "ph$08": [
+    {
+     "ph": "ph$08315",
+     "physBank": 4,
+     "log": "$8315",
+     "txt": "bcc ph$0832f |bcc ph$832f",
+     "mn": "bcc",
+     "rout": "anim_walk_back_82f3",
+     "entry": null,
+     "srcRout": "anim_walk_back_82f3",
+     "target": "$832f",
+     "targetKind": "body",
+     "targetPhys": "ph$0832f",
+     "takenNote": "branch"
+    },
+    {
+     "ph": "ph$08329",
+     "physBank": 4,
+     "log": "$8329",
+     "txt": "bcs ph$0832f |bcs ph$832f",
+     "mn": "bcs",
+     "rout": "anim_walk_back_82f3",
+     "entry": null,
+     "srcRout": "anim_walk_back_82f3",
+     "target": "$832f",
+     "targetKind": "body",
+     "targetPhys": "ph$0832f",
+     "takenNote": "branch"
+    }
+   ]
+  },
+  "fall": {
+   "ph$18": [
+    {
+     "ph": "ph$18316",
+     "physBank": 12,
+     "log": "$8316",
+     "txt": "bcc ph$1831a |bcc ph$1831a",
+     "mn": "bcc",
+     "rout": "slot_left_probe_8312",
+     "entry": null,
+     "srcRout": "slot_left_probe_8312",
+     "target": "$8318",
+     "targetKind": "head",
+     "targetPhys": "ph$18318",
+     "fallsInto": "ph$18318"
+    },
+    {
+     "ph": "ph$1832f",
+     "physBank": 12,
+     "log": "$832f",
+     "txt": "jsr $83b3 |jsr $83b3",
+     "mn": "jsr",
+     "rout": "slot_low_pair_fix_832f",
+     "entry": null,
+     "srcRout": "slot_low_pair_fix_832f",
+     "target": "$8332",
+     "targetKind": "fine",
+     "targetPhys": "ph$18332",
+     "fallsInto": "ph$18332"
+    }
+   ],
+   "ph$10": [
+    {
+     "ph": "ph$10330",
+     "physBank": 8,
+     "log": "$8330",
+     "txt": "bcc ph$1039f |bcc ph$1039f",
+     "mn": "bcc",
+     "rout": "script_state_switch_8318",
+     "entry": null,
+     "srcRout": "script_state_switch_8318",
+     "target": "$8332",
+     "targetKind": "fine",
+     "targetPhys": "ph$10332",
+     "fallsInto": "ph$10332"
+    }
+   ],
+   "ph$08": [
+    {
+     "ph": "ph$08331",
+     "physBank": 4,
+     "log": "$8331",
+     "txt": "sec $80e9 |sec $80e9",
+     "mn": "sec",
+     "rout": "anim_walk_back_82f3",
+     "entry": null,
+     "srcRout": "anim_walk_back_82f3",
+     "target": "$8332",
+     "targetKind": "fine",
+     "targetPhys": "ph$08332",
+     "fallsInto": "ph$08332"
+    }
+   ],
+   "ph$1c": [
+    {
+     "ph": "ph$1c316",
+     "physBank": 14,
+     "log": "$8316",
+     "txt": "ldy |ldy $1a",
+     "mn": "ldy",
+     "rout": "scroll_record_tail_c213",
+     "entry": null,
+     "srcRout": "scroll_record_tail_c213",
+     "target": "$8318",
+     "targetKind": "head",
+     "targetPhys": "ph$1c318",
+     "fallsInto": "ph$1c318"
+    }
+   ]
+  },
+  "word16": {
+   "ph$2a": [
+    {
+     "targetPhys": "ph$2a000",
+     "ph": "ph$2b12f",
+     "physBank": 21,
+     "log": "$b12f",
+     "txt": "clc $0083 |clc $0083",
+     "mn": "clc",
+     "rout": "?",
+     "entry": null,
+     "want": "$8318",
+     "prevByte": "$98",
+     "prevIsJsrOrJmp": false
+    }
+   ]
+  }
+ },
+ "verdict": {
+  "branch_into_body_otherBank": 5,
+  "jsr_or_jmp_abs_into": 0,
+  "word16_on_jsr_or_jmp_operand": 0
+ }
+}
