@@ -3348,7 +3348,7 @@ fn the_whole_game_keeps_every_reseat_scan_inside_the_city() {
 /// 【P270a】难度台阶的一次观测：`(帧号, 旧值, 新值)` 加上台阶那一帧读到的三枚后果。
 ///
 /// ★三枚后果不是装饰：域侧「难度自增」那一遍（`updates.rs` 的 `$40DD` late entry）在
-/// **同一帧头**里把 `$42DF`/`$42E0` 两枚阈值按新难度重载，而 `$42DB` 那枚投弹预算属于
+/// **同一帧头**里把 `$42ED`/`$42EE` 两枚阈值按新难度重载，而 `$42DB` 那枚投弹预算属于
 /// 波次翻转（`$4113`），口径不同——把它一起记下来，才看得出它跟不跟这一遍同帧。
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 struct DifficultyStep {
@@ -3358,6 +3358,127 @@ struct DifficultyStep {
     para_drop_threshold: u8,
     flier_create_threshold: u8,
     bomb_drop_counter: u8,
+}
+
+/// 【P271a】一次**炸弹机重置**（`$40C9`）的观测。
+///
+/// ★为什么这枚观测能从公开字节里导出来，而不是靠测试自己记账：
+/// [`DomainSnapshot::bomber_mode`]（`$42DA`）在帧体内只有一个写者——波次推进 `$4118-$411D` 在
+/// 波次走到 6 时把它置 `100`——外加**一处**清除 `$40C9`，再加 warm init 的置零（这三条就是
+/// [`Game::park_bomber_phase`] 的在册口径），没有任何规则按帧递减它。所以**帧边界**上「非零 → 0」
+/// 那一次翻转只能是 `$40C9` 那一遍；`bomb_drop_counter` 再读一次 0，把 `$40BF` 那道门也一起验掉。
+///
+/// 这一步是门槛③**换问法**的地方：难度 `$42E0` 唯一的写者正是这一遍的后半 `$40D9/$40DD`，而一次
+/// 重置只进一级 ⇒「难度真到过 2 吗」等价于「**有没有一条玩家律活得过两次重置**」。前者是个读数，
+/// 后者是一个能被骑乘拒绝的问题。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+struct BomberReset {
+    /// 第一帧**开头**读到 0 的那一帧。★口径同 [`DifficultyStep::frame`]：翻转落在那一帧的
+    /// **前一帧**帧头里，帧号标的是「第一次看得见它的那次读数」。
+    frame: u32,
+    /// 上一帧边界读到的难度
+    difficulty_before: u8,
+    /// 这一遍跑完后的难度：步进过 ⇒ 前一值 +1；难度 5 那一遍 `$40D9` 跳过自增 ⇒ 两值相等
+    difficulty_after: u8,
+    /// 重置那一帧读到的投弹预算 `$42DB`。★必须是 0：`$40BF` 那道门在预算非零时**跳过**重置与
+    /// 步进，读到非零就说明这次翻转不是 `$40C9`，尺子读错了东西
+    bomb_drop_counter: u8,
+    /// 同一遍帧头后半段（`$40F0` 模式计数 / `$4113` 波次翻转）跑完后的波次 `$42EF`。
+    /// ★现采（【P271a】十条轨迹上那几枚重置）**全部读到 0**：重置自己把波次写 0，而那一遍后面
+    /// 的 `$40F0` 每三帧才 `INC` 一次，同一遍赶不上涨。把它记下来是为了**别**把 0 当成
+    /// 「波次没被清」的反证——它恰恰是重置跑过的样子
+    wave_after: u8,
+}
+
+/// 【P271a】一次「非零 → 0」但**预算非零**的翻转：那不是 `$40C9`——`$40BF` 那道门要求预算为
+/// 0 才会走到重置——而是三处写者里的另一条：**warm init 的置零**。现采里它只可能出现在跨重开
+/// 那一帧（上一局死时 `$42DA` 还挂着 `100`）。★单独记一笔而不是塞进 [`BomberReset`]，是为了
+/// 让「重置了几次」这句话只数真重置，同时**不静默吞掉**任何一次翻转。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+struct StrayClear {
+    frame: u32,
+    /// 翻转前读到的 `$42DA`（现采：`0x64`）
+    bomber_mode_before: u8,
+    /// 翻转这一帧读到的 `$42DB`——非零是它被判成杂翻的理由
+    bomb_drop_counter: u8,
+}
+
+/// 【P271a】一条 ride 的**相位尺**：难度台阶（[`DifficultyStep`]）＋炸弹机重置（[`BomberReset`]）。
+/// 两枚读数同属「每帧**开头**读公开字节」，共用同一份上一帧边界的记忆，所以放在一把尺上。
+///
+/// [`ride_to_death`] 收这一把尺而不是只收 `Vec<DifficultyStep>`，是为了让逐帧契约**只有一条**
+/// 骑乘循环：给读数加一维不必再抄一份循环——那正是【P256a】抽 `variant_key` 时要避免的形状。
+#[derive(Debug)]
+struct RampLog {
+    steps: Vec<DifficultyStep>,
+    resets: Vec<BomberReset>,
+    /// 见 [`StrayClear`]：翻到了 0 但预算非零的那些次，一条都不漏
+    strays: Vec<StrayClear>,
+    /// 上一帧边界读到的 `$42DA`——「非零 → 0」里「非零」那一半
+    previous_bomber_mode: u8,
+    /// 上一帧边界读到的 `$42E0`，重置那一帧的 `difficulty_before` 就是它
+    previous_difficulty: u8,
+}
+
+impl RampLog {
+    /// 用一局**开局**的快照起尺：那时 `$42DA`/`$42E0` 都是 warm init 的零，尺子从「炸弹机从未
+    /// 武装」开始数，因此第一枚重置必然是真重置而不是「尺子接上时已经晚」。
+    fn at_opening(session: &DomainSnapshot) -> Self {
+        Self {
+            steps: Vec::new(),
+            resets: Vec::new(),
+            strays: Vec::new(),
+            previous_bomber_mode: session.bomber_mode,
+            previous_difficulty: session.difficulty,
+        }
+    }
+
+    /// 棋盘骑乘的逐帧读数：先要两个读数器对 `$42DA` 也各读各的一致，再记账。返回当前难度。
+    /// ★[`bot_ride_frame`] 末尾的逐帧字段尺本来就比全部导出字段——这里这一条断言不是补尺子，
+    /// 是让**本函数自己的读数**不依赖调用顺序：谁把尺接歪了当场报，而不是记下一枚假重置。
+    fn observe_board(&mut self, m: &SemanticMachine, game: &Game, frame: u32) -> u8 {
+        let board = m.domain_snapshot();
+        let session = game.snapshot();
+        assert_eq!(
+            session.bomber_mode, board.bomber_mode,
+            "frame {frame}: 炸弹机相位这一枚字段两个读数器不一致——域侧 {:#04x}，棋盘侧 {:#04x}",
+            session.bomber_mode, board.bomber_mode
+        );
+        let difficulty = note_difficulty(m, game, frame, &mut self.steps);
+        self.note_phase(session, frame, difficulty);
+        difficulty
+    }
+
+    /// 纯域内骑乘的逐帧读数：没有棋盘侧可比，其余同一套。★便宜一个数量级，所以普查走这条腿；
+    /// 「纯域内那条命与棋盘同帧」在【P259a】的行 21 上钉过，赢了才搬上棋盘。
+    fn observe_session(&mut self, session: &DomainSnapshot, frame: u32) -> u8 {
+        let difficulty = record_difficulty(session, frame, &mut self.steps);
+        self.note_phase(session, frame, difficulty);
+        difficulty
+    }
+
+    /// 「非零 → 0」的推导＋把这一帧的两枚公开字节存成下一帧的「上一帧」。
+    fn note_phase(&mut self, session: &DomainSnapshot, frame: u32, difficulty: u8) {
+        if self.previous_bomber_mode != 0 && session.bomber_mode == 0 {
+            if session.bomb_drop_counter == 0 {
+                self.resets.push(BomberReset {
+                    frame,
+                    difficulty_before: self.previous_difficulty,
+                    difficulty_after: difficulty,
+                    bomb_drop_counter: session.bomb_drop_counter,
+                    wave_after: session.wave_counter,
+                });
+            } else {
+                self.strays.push(StrayClear {
+                    frame,
+                    bomber_mode_before: self.previous_bomber_mode,
+                    bomb_drop_counter: session.bomb_drop_counter,
+                });
+            }
+        }
+        self.previous_bomber_mode = session.bomber_mode;
+        self.previous_difficulty = difficulty;
+    }
 }
 
 /// 【P270a】在每帧**开头**读一次难度：两个读数器各读各的，谁不一致就当场报，
@@ -3379,6 +3500,13 @@ fn note_difficulty(
         "frame {frame}: 难度这一枚字段两个读数器不一致——域侧 {}，棋盘侧 {}",
         session.difficulty, board.difficulty
     );
+    record_difficulty(session, frame, steps)
+}
+
+/// [`note_difficulty`] 的「只记账」那一半：给定一侧快照，把难度的变化记成一枚
+/// [`DifficultyStep`] 并返回当前值。★拆出来是为了纯域内普查（[`domain_life_ramp`]）能走
+/// **同一套**台阶口径，而不是另抄一份「上次读到几」的逻辑——两份 base 推导迟早漂移。
+fn record_difficulty(session: &DomainSnapshot, frame: u32, steps: &mut Vec<DifficultyStep>) -> u8 {
     let base = steps.last().map_or(0, |step| step.to);
     if session.difficulty != base {
         steps.push(DifficultyStep {
@@ -3393,8 +3521,8 @@ fn note_difficulty(
     session.difficulty
 }
 
-/// [`bot_life_to_death`] 加上 [`note_difficulty`] 的取样版：同一套 [`bot_ride_frame`]
-/// 逐帧契约，只在每帧开头多读一次难度。返回 `(死亡帧, 死亡帧 + 1)`。
+/// [`bot_life_to_death`] 加上 [`RampLog`] 的取样版：同一套 [`bot_ride_frame`] 逐帧契约，
+/// 只在每帧开头多读一次相位尺（难度台阶＋炸弹机重置）。返回 `(死亡帧, 死亡帧 + 1)`。
 ///
 /// 收 [`start_a_bot_ride`] 原样返回的五件套，不拆成五个参数——拆了就要为参数个数向
 /// clippy 讨 `allow`，而那条常令不许。
@@ -3403,11 +3531,11 @@ fn ride_to_death(
     mut frame: u32,
     seed: u16,
     cap: u32,
-    steps: &mut Vec<DifficultyStep>,
+    log: &mut RampLog,
 ) -> (u32, u32) {
     let (m, game, latch, history, state) = ride;
     loop {
-        note_difficulty(m, game, frame, steps);
+        log.observe_board(m, game, frame);
         match bot_ride_frame(m, game, latch, history, state, frame, &mut NoTap) {
             None => {
                 frame += 1;
@@ -3435,8 +3563,8 @@ fn ride_to_death(
 /// `0 → 1`，落在 **5,343** 帧，之后到死没有第二次。
 ///
 /// ★台阶那一帧读到的三枚后果一并钉住，它们把「步进」和它的**前提**接在一起：
-/// * `$42DF` 伞兵阈值 = [`sabotage_domain::rules::PARA_THRESHOLDS`] 的第 1 项、
-///   `$42E0` 飞艇阈值 = [`sabotage_domain::rules::FLIER_THRESHOLDS`] 的第 1 项——★不是
+/// * `$42ED` 伞兵阈值 = [`sabotage_domain::rules::PARA_THRESHOLDS`] 的第 1 项、
+///   `$42EE` 飞艇阈值 = [`sabotage_domain::rules::FLIER_THRESHOLDS`] 的第 1 项——★不是
 ///   抄来的数，是从表按新难度取的，所以这条证人同时是「重载读的是**新**难度」的证人；
 /// * `$42DB` 投弹预算 = **0**。这正是域里那条门：预算非零就跳过重置（也就跳过步进），
 ///   所以步进第一次落地的那一刻，预算必然是空的。★它属于波次翻转（`$4113`）那一遍，
@@ -3456,15 +3584,15 @@ fn p270a_the_player_who_shoots_bombs_down_moves_the_difficulty_byte() {
     const STEP_FRAME: u32 = 5_343;
     let mut ride = start_a_bot_ride(SEED);
     ride.4.law = Some(aim_at_the_lowest_bomb);
-    let mut steps: Vec<DifficultyStep> = Vec::new();
-    let (death, _) = ride_to_death(&mut ride, 0, SEED, 12_000, &mut steps);
+    let mut log = RampLog::at_opening(ride.1.snapshot());
+    let (death, _) = ride_to_death(&mut ride, 0, SEED, 12_000, &mut log);
     assert_eq!(
         death, DEATH,
         "the aimed ride died at {death}, not the pinned {DEATH} — the trajectory this batch's \
          difficulty pin was measured on moved"
     );
     assert_eq!(
-        steps,
+        log.steps,
         [DifficultyStep {
             frame: STEP_FRAME,
             from: 0,
@@ -3473,9 +3601,13 @@ fn p270a_the_player_who_shoots_bombs_down_moves_the_difficulty_byte() {
             flier_create_threshold: sabotage_domain::rules::FLIER_THRESHOLDS[1],
             bomb_drop_counter: 0,
         }],
-        "★难度台阶不是「5,343 帧一枚 0→1 且两枚阈值按新难度重载、预算为空」那个形状：{steps:?}"
+        "★难度台阶不是「5,343 帧一枚 0→1 且两枚阈值按新难度重载、预算为空」那个形状：{:?}",
+        log.steps
     );
-    println!("p270a 玩家证人：death {death}｜难度台阶 {steps:?}");
+    println!(
+        "p270a 玩家证人：death {death}｜难度台阶 {:?}｜炸弹机重置 {:?}",
+        log.steps, log.resets
+    );
 }
 
 /// 【P270a】探针：难度这条读数（`$42E0`）在玩家骑乘上**自然**走到几、在哪一帧步进。
@@ -3506,12 +3638,15 @@ fn p270a_the_player_who_shoots_bombs_down_moves_the_difficulty_byte() {
 #[ignore = "P270a 探针：四条骑乘的难度轨迹，成本高于一条 CI 证人"]
 fn p270a_probe_where_the_difficulty_steps() {
     const SEED: u16 = 0x8ACE;
-    let mut steps: Vec<DifficultyStep> = Vec::new();
 
     // ① 出厂律：一条命到死，全程逐帧记难度台阶。
     let mut ride = start_a_bot_ride(SEED);
-    let (death_one, frame) = ride_to_death(&mut ride, 0, SEED, 12_000, &mut steps);
-    println!("p270a 出厂律：death {death_one}｜难度台阶 {steps:?}");
+    let mut log = RampLog::at_opening(ride.1.snapshot());
+    let (death_one, frame) = ride_to_death(&mut ride, 0, SEED, 12_000, &mut log);
+    println!(
+        "p270a 出厂律：death {death_one}｜难度台阶 {:?}｜重置 {:?}｜杂翻 {:?}",
+        log.steps, log.resets, log.strays
+    );
 
     // ② 跨一次重开：重开帧之后难度是几（这条轨迹第一次真走到那里）。
     let before = ride.1.snapshot().difficulty;
@@ -3524,31 +3659,40 @@ fn p270a_probe_where_the_difficulty_steps() {
         SEED,
         &mut NoTap,
     );
-    let after_restart = note_difficulty(&ride.0, &ride.1, frame, &mut steps);
+    let after_restart = log.observe_board(&ride.0, &ride.1, frame);
     println!("p270a 重开：{before} -> {after_restart}（重开后首帧 {frame}）");
 
     // 第二局骑到自己的 game over，看难度还能不能再进一级。
-    let second_start = steps.len();
-    let (death_two, _) = ride_to_death(&mut ride, frame, SEED, 40_000, &mut steps);
-    let second_steps: Vec<DifficultyStep> = steps[second_start..].to_vec();
+    let second_start = log.steps.len();
+    let second_resets = log.resets.len();
+    let (death_two, _) = ride_to_death(&mut ride, frame, SEED, 40_000, &mut log);
+    let second_steps: Vec<DifficultyStep> = log.steps[second_start..].to_vec();
+    let second_resets: Vec<BomberReset> = log.resets[second_resets..].to_vec();
     println!(
-        "p270a 第二局：death {death_two}｜这一局内的台阶 {second_steps:?}｜重开后立刻读到 \
-         {after_restart}"
+        "p270a 第二局：death {death_two}｜这一局内的台阶 {second_steps:?}｜这一局内的重置 \
+         {second_resets:?}｜重开后立刻读到 {after_restart}"
     );
+    println!("p270a 出厂律整条 ride 的杂翻 {:?}", log.strays);
 
     // ③ 送墨表第 21 行（那条 5,491 帧的命）。
     let mut aimed_ride = start_a_bot_ride(0);
     aimed_ride.4.law = Some(aim_at_the_lowest_bomb);
-    let mut aimed: Vec<DifficultyStep> = Vec::new();
+    let mut aimed = RampLog::at_opening(aimed_ride.1.snapshot());
     let (death_aimed, _) = ride_to_death(&mut aimed_ride, 0, 0, 12_000, &mut aimed);
-    println!("p270a 行 21：death {death_aimed}｜难度台阶 {aimed:?}");
+    println!(
+        "p270a 行 21：death {death_aimed}｜难度台阶 {:?}｜重置 {:?}",
+        aimed.steps, aimed.resets
+    );
 
     // ④ 送墨表第 22 行（那条 10,210 帧的命）：一条命里进几级，跨一次重开后又读到几。
     let mut gated = start_a_bot_ride(0);
     gated.4.law = Some(aim_at_the_lowest_bomb_and_fire_only_when_aimed);
-    let mut gated_steps: Vec<DifficultyStep> = Vec::new();
+    let mut gated_steps = RampLog::at_opening(gated.1.snapshot());
     let (death_gated, frame) = ride_to_death(&mut gated, 0, 0, 14_000, &mut gated_steps);
-    println!("p270a 行 22 第一局：death {death_gated}｜难度台阶 {gated_steps:?}");
+    println!(
+        "p270a 行 22 第一局：death {death_gated}｜难度台阶 {:?}｜重置 {:?}",
+        gated_steps.steps, gated_steps.resets
+    );
     let frame = cross_the_boundary(
         &mut gated.0,
         &mut gated.1,
@@ -3558,12 +3702,206 @@ fn p270a_probe_where_the_difficulty_steps() {
         0,
         &mut NoTap,
     );
-    let opened = note_difficulty(&gated.0, &gated.1, frame, &mut gated_steps);
-    let mark = gated_steps.len();
+    let opened = gated_steps.observe_board(&gated.0, &gated.1, frame);
+    let mark = gated_steps.steps.len();
+    let mark_resets = gated_steps.resets.len();
     let (death_second, _) = ride_to_death(&mut gated, frame, 0, 40_000, &mut gated_steps);
-    let more: Vec<DifficultyStep> = gated_steps[mark..].to_vec();
+    let more: Vec<DifficultyStep> = gated_steps.steps[mark..].to_vec();
+    let more_resets: Vec<BomberReset> = gated_steps.resets[mark_resets..].to_vec();
     println!(
         "p270a 行 22 第二局：重开后首帧 {frame} 读到 {opened}｜death {death_second}｜局内台阶 \
-         {more:?}"
+         {more:?}｜局内重置 {more_resets:?}"
+    );
+    println!(
+        "p270a 行 22 整条 ride 的重置 {:?}｜杂翻 {:?}",
+        gated_steps.resets, gated_steps.strays
+    );
+}
+
+/// 【P271a】纯域内的一条命 ＋ 相位尺：与 [`bot_ride_variant`] **同一套**按帧形状（同一个开局门
+/// [`domain_opening_seeded`]、同一个闩、同样 `tick(0, [false, false])`、同样以 `awaits_key` 判死），
+/// 只在每帧**开头**多读一次 [`RampLog`]。
+///
+/// ★为什么普查走这条便宜的腿而不动不动上棋盘：纯域内那条命的死亡帧与棋盘骑乘**同帧**——
+/// 【P259a】在行 21 上把这一点钉成过证人（`death == 5_491` 两侧同帧）。所以「哪条律能活到
+/// 第二次重置」这种**要试很多条轨迹**的问题先在域内问，赢的那条再搬上 [`bot_ride_frame`] 的
+/// 全套逐帧契约。返回 `None` 表示到 `cap` 还没死（cap 是防挂护栏，不是玩法规则）。
+fn domain_life_ramp(variant: u8, rng_seed: u16, cap: u32) -> (Option<u32>, RampLog) {
+    let mut game = domain_opening_seeded(Bcd16::new(0x34, 0x12), rng_seed);
+    let mut latch = Latch::new(0x59);
+    let mut history = BotHistory::default();
+    let mut log = RampLog::at_opening(game.snapshot());
+    for frame in 0..cap {
+        log.observe_session(game.snapshot(), frame);
+        let view = BotView::from_snapshot(game.snapshot());
+        let key = variant_key(variant, &view, &mut history, frame, latch.frame);
+        if let Some(key) = key {
+            latch.issue(key);
+            game.press_key(key);
+        }
+        // ★【P182a】同 bot_ride_variant：脚本只按键，会话自己回答自己。
+        latch.advance();
+        game.tick(0, [false, false]);
+        if game.snapshot().awaits_key {
+            return (Some(frame), log);
+        }
+    }
+    (None, log)
+}
+
+/// 【P271a】★门槛③换问法之后的普查：难度 `$42E0` 唯一的写者是炸弹机重置（`$40C9` 那一遍的
+/// 后半 `$40D9/$40DD`），一次重置只进一级，重开又把它清回 0——于是「难度到过 2 吗」被换成一条
+/// **能问也能答**的话：「有没有一条玩家律活得过**两次**重置」。
+///
+/// ★先当探针不当证人：这一批要的是**读数**——第二次重置落在哪一帧、现采最好的那条律死在哪一帧，
+/// 两个数差多少。证人得等一条真跨过两枚重置的轨迹出现（那是策略工的活，不是规则缺口）。
+#[test]
+#[ignore = "P271a 探针：纯域内多条轨迹的相位尺普查（找门槛③那条玩家律），比一条 CI 证人贵"]
+fn p271a_probe_which_player_lives_past_the_second_bomber_reset() {
+    const CAP: u32 = 30_000;
+    for variant in [21u8, 22] {
+        for seed in [0u16, 1, 2, 3, 0x8ACE] {
+            let (death, log) = domain_life_ramp(variant, seed, CAP);
+            println!(
+                "p271a 行 {variant} seed {seed:#06x}：death {death:?}｜重置 {:?}｜难度台阶 \
+                 {:?}｜杂翻 {:?}",
+                log.resets, log.steps, log.strays
+            );
+        }
+    }
+}
+
+/// 【P271a】★门槛③的那条玩家证人：**难度这一枚字节被玩家自己推到 2**。
+///
+/// ★现采形状（纯域内 [`domain_life_ramp`]，行 21 = [`aim_at_the_lowest_bomb`]，seed `0x0002`）：
+/// 整条命 **11,074** 帧，路上过**两次**炸弹机重置（`$40C9`）——5,301 与 **10,929**——难度
+/// `0 → 1 → 2`，第二次步进之后只活了 145 帧。这是【P270a】那句「现采四条轨迹到死都没等到第二次
+/// 重置」的反例：不是走不到，是那四条轨迹没走到。
+///
+/// ★两枚台阶各自的三枚后果一并钉住，形状与【P270a】那条同源：
+/// * 两枚阈值 = [`sabotage_domain::rules::PARA_THRESHOLDS`]/[`sabotage_domain::rules::FLIER_THRESHOLDS`]
+///   按**新**难度取的第 1、第 2 项（★表下标现取，不是抄来的数）；
+/// * 投弹预算 `$42DB` 在两枚台阶上都读到 0 ⇒ 步进的前提（`$40BF` 那道门）成立；
+/// * 两次重置的 `bomb_drop_counter` 也都是 0——这把「非零 → 0」钉死在 `$40C9`，而不是 warm init。
+///
+/// ★口径写清楚：这条证人在**纯域内**那条腿上钉（[`domain_life_ramp`] 与 [`bot_ride_variant`]
+/// 同一套按帧形状，死亡帧与棋盘同帧这一点【P259a】在行 21 上钉过）。棋盘逐帧跟不跟得上这条
+/// 11,074 帧的轨迹，是 [`p271a_probe_the_board_follows_the_player_who_reaches_difficulty_two`]
+/// 那条证人现在也在 CI 里跑（[`p271a_the_board_follows_the_player_who_reaches_difficulty_two`]，
+/// 实测 24.32 s）：两条腿各跑各的，比的是**三本账整段相等**。★两边同帧同读数这件事成立，但它是
+/// **另一条证人证的**，不是这条域内证人自己给的。
+#[test]
+fn p271a_the_player_who_survives_two_bomber_resets_reaches_difficulty_two() {
+    const SEED: u16 = 2;
+    const DEATH: u32 = 11_074;
+    const FIRST_STEP: u32 = 5_301;
+    const SECOND_STEP: u32 = 10_929;
+    let (death, log) = domain_life_ramp(21, SEED, 14_000);
+    assert_eq!(
+        death,
+        Some(DEATH),
+        "★行 21 seed {SEED:#06x} 那条命不是钉住的 {DEATH} 帧，而是 {death:?}——门槛③的证人形状随轨迹漂了"
+    );
+    assert_eq!(
+        log.resets,
+        [
+            BomberReset {
+                frame: FIRST_STEP,
+                difficulty_before: 0,
+                difficulty_after: 1,
+                bomb_drop_counter: 0,
+                wave_after: 0,
+            },
+            BomberReset {
+                frame: SECOND_STEP,
+                difficulty_before: 1,
+                difficulty_after: 2,
+                bomb_drop_counter: 0,
+                wave_after: 0,
+            },
+        ],
+        "★重置尺不是「{FIRST_STEP} 与 {SECOND_STEP} 各一枚、预算都为空、难度跟着 +1」那个形状：{:?}",
+        log.resets
+    );
+    assert_eq!(
+        log.strays,
+        [],
+        "★一条命里混进了非 `$40C9` 的相位清除（warm init 那一类），重置计数就不该由这把尺来报：{:?}",
+        log.strays
+    );
+    assert_eq!(
+        log.steps,
+        [
+            DifficultyStep {
+                frame: FIRST_STEP,
+                from: 0,
+                to: 1,
+                para_drop_threshold: sabotage_domain::rules::PARA_THRESHOLDS[1],
+                flier_create_threshold: sabotage_domain::rules::FLIER_THRESHOLDS[1],
+                bomb_drop_counter: 0,
+            },
+            DifficultyStep {
+                frame: SECOND_STEP,
+                from: 1,
+                to: 2,
+                para_drop_threshold: sabotage_domain::rules::PARA_THRESHOLDS[2],
+                flier_create_threshold: sabotage_domain::rules::FLIER_THRESHOLDS[2],
+                bomb_drop_counter: 0,
+            },
+        ],
+        "★难度台阶不是「0→1 在 {FIRST_STEP}、1→2 在 {SECOND_STEP}，两枚阈值各按新难度重载」那个形状：{:?}",
+        log.steps
+    );
+    println!(
+        "p271a 域内证人：行 21 seed {SEED:#06x} death {DEATH}｜重置 {:?}｜台阶 {:?}",
+        log.resets, log.steps
+    );
+}
+
+/// 【P271a】★棋盘跟得上这条 11,074 帧的轨迹——而且跟得上的是**整串相位读数**，不只是死亡帧。
+///
+/// ★为什么这一条升成 CI 而【P259a】那条 10,210 帧还停在 `#[ignore]`：那条列探针的理由是
+/// **成本还没量**，本批量出来了——整条 24.32 s（域内那条腿 1.15 s，全套逐帧契约那 11,074 帧
+/// 才是大头），闸门从 202.57 s 走到 227 s 一级。拿这道门换一个「机器逐帧跟到难度 2」的常驻
+/// 证人，本批判它划算；★要降级只需把 `#[ignore]` 加回来，读数都印在自己的 stdout 里。
+///
+/// ★它比【P259a】多要一件事：那条只比死亡帧同帧，这里比 [`RampLog`] 的**三本账整段相等**——
+/// 难度台阶、炸弹机重置、杂翻。谁在某一帧头里少跑了一遍 `$40C9`，两本账当场分叉。
+#[test]
+fn p271a_the_board_follows_the_player_who_reaches_difficulty_two() {
+    const SEED: u16 = 2;
+    const DEATH: u32 = 11_074;
+    // 域内那条腿的读数：证人刚钉过，这里当**预言**用，不是当输入喂给棋盘。
+    let (domain_death, domain_log) = domain_life_ramp(21, SEED, 14_000);
+    let mut ride = start_a_bot_ride(SEED);
+    ride.4.law = Some(aim_at_the_lowest_bomb);
+    let mut log = RampLog::at_opening(ride.1.snapshot());
+    let (death, _) = ride_to_death(&mut ride, 0, SEED, 14_000, &mut log);
+    assert_eq!(
+        death, DEATH,
+        "★棋盘对同一条律给出的命不是 {DEATH} 帧而是 {death} 帧（域内 {domain_death:?}）"
+    );
+    assert_eq!(
+        (
+            log.steps.as_slice(),
+            log.resets.as_slice(),
+            log.strays.as_slice()
+        ),
+        (
+            domain_log.steps.as_slice(),
+            domain_log.resets.as_slice(),
+            domain_log.strays.as_slice()
+        ),
+        "★棋盘与域内对同一条律给出了不同的相位读数——棋盘 {:?}/{:?}/{:?}，域内 {:?}/{:?}/{:?}",
+        log.steps,
+        log.resets,
+        log.strays,
+        domain_log.steps,
+        domain_log.resets,
+        domain_log.strays
+    );
+    println!(
+        "p271a 棋盘跟上：death {death}｜重置 {:?}｜摸过的页面字节 {}｜spkr 边界 {}／读 {}｜净变化字节 {}",
+        log.resets, ride.4.touched, ride.4.spkr_boundaries, ride.4.spkr_reads, ride.4.net_changed_bytes
     );
 }
