@@ -9028,3 +9028,19 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑥ **与他 ① 守卫的对照（同族不同尺，不互钉）**：他 p136 把「窗内复位即 throw」做成量具**前置**守卫（多 boot 带须先移植 p135 CLEANF 挂法⇒ play_l12/L06/advL2 本批不跑）＝在源头挡掉叠层与丢计两向；我同类判据在读数**之后**（`WindowNotAPrefix`＋`CITED_CHANNELS` 的"计数活在一次 boot 内"）⇒ 两条不互钉，他不跑多 boot 带时我那两条腿对其本批件无适用面对象；将来移植后跑多 boot 带出数，引用需连带 `boots` 与窗声明。
 
 ⑦ **零规则与写域**：`R-MOVE-2`／`R-MOVE-3` 仍不命名；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 一字未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`；本批**没有任何新事实进 Rust**（改的是一条仪器侧判据的射程＋契约文档的类名分账）。写域＝`src/idiomshell.rs`＋`tests/idiomshell.rs`＋`specs/gamediff/README.md`；**`golden-manifest.sha256.txt` 一字未动**（89 pinned／1 registered-unconsumed，他家 p136 不在我盘上⇒不上钉）；`implementations/js/**` 只读；sabotage／swashbuckler 零改动零 stage。测试 **709 → 710**／0 失败、`fmt --check` 干净、`clippy --all-targets` 零告警。号段 167 我，168 起提交时现取远端尾段，不预留。欠账照挂他侧（低优先）：`p96` 内核行 `ra/ra1/key`＋`meta.counts`；`idiom/scenemode.js:436/446` `$A1EE→$A1EF` 仍无写者（他落地那天我 idiom 文本钉按设计变红、同批改）。
+
+## 第一百六十八段（取证线 · P5b137 交付：**多 boot 带跑通——p136 §5 兑现；boot 初始化写站与 boot→title 定长 115 圈两段新生命周期读数；[G] 恒等式被 l12 的 13 例逼出精确形**）2026-12-17；代码件 `e1e6978`（4 路径，基线 origin/main `67ad61c`）
+
+① **跨 boot 重挂机制（工具学，旧件零改动）**：新 fork `tools/p137_paramlife_boot.js` 把 p135/p126b 的 MYW+CLEANF 幂等挂法用于 `cpu.compiled` 共享表（重挂剥回原件再包），实例级钩（onEnd/bus.write）每 boot 在新实例重包；boot/rehook 事件、W/W43 带 `boot` 标、同站重入自证、`--resetok` 守卫。读数：三带（L06/play_l12/advL2，各含一次窗内复位）`reentry=0`、`REHOOK` 恒 3＝`ph$805a`/`ph$80b7`/`ph$9e3f` 三站跨 boot 存活被逮（四跑一致，含合成带；机制原因——三站恰为块内钩点——只登记不作结论）；boot 后钩 firing 由 boot2 新 wrapper 记录（scan=805/H89×115），boot 后计数与合成带相等⇒不虚增。★fork 参数只认空格形参，`--tape=` 形静默忽略（p136 同病，冒烟踩中，已写进件头注）。
+
+② **boot 前段（对局段）复验**：两带 W 1724 笔逐例命中、反例 0、来源类无新增；写站全为四带已证 18 站之子集（l12 缺 3、advL2 缺 5，无新站）；`scan=7×ring` 逐段相位差 0（跨 boot 亦然）；`K0=K中d=0`（1234/196）。⇒ p5b136 的静态归属表在多 boot 带上不作废。
+
+③ **新读数一（类名＝boot 初始化区，勿并入装载值域）**：复位 +4 帧 `ph$1fd7d` 把 `$0316..$031C` 七槽全写 0（pre=0xFF 上电填充→0），同窗 `$43,x` 12 笔（`ph$1d7fb`×7 等）——三带逐数相等、合成带亦相等。七笔同时是 NEG 里的 `write_from_unknown_site`（57 站表外，`boot:2` 可辨）。
+
+④ **新读数二（boot→title 定长段，驱动者未归属）**：boot 后恰 115 圈 ring（scan=805＝7×115），每圈七槽全路由 h89(`$97fb`)、零装载零 K；boot 后剩余窗长 901/1416/1496 不等而 115 不变⇒定长非定时；且这 115 圈 **chain=0、lap 不推进**＝ring/scan 例程存在不经 bank7 tick 链的第二入口。挂账：第二入口是谁、h89 含义。
+
+⑤ **[G] 恒等式精确化**：l12 route 3876 vs ΣH 3889，差 13 全为同段 (H59,H47)；静态＝全 128 项向量表唯一 `jmp` 跳板 `h59(ph$8ed5) jmp $8d0e→h47(state12_relay)`。精确形 **ΣH＝route＋#(路由到 59)**；p136 四带从未路由到 59，原式系巧合成立。凡引 [G] 该式带此修正。
+
+⑥ **L06 空带教训**：其窗 boot 前 2099 帧运动层零事件（对局 f24000 前已终）——多 boot 带选窗先验 boot 前段仍在对局。引用本批读数请连带 boots 与窗声明（167⑤ 口径）。
+
+⑦ 领域线（Bacon）零依赖：本批无 rust/specs 改动、不命名、`Game::tick()` 不接；`js/**` 我侧仍只读他家路径，新增仅 workshop/tools 两件＋evidence 两件（`p5b137_multiboot_paramlife.md` sha `6cfd30db…`＋checksums）；tapes/旧 evidence 零改动。欠账照挂：boss/bonus 带、bit5、p96 `ra/ra1/key`＋`meta.counts`（低优先）。号段 168 我，169 起提交时现取，不预留。
