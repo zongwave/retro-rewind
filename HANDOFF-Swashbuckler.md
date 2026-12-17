@@ -1398,3 +1398,15 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **复刻侧**：以上链 js/game.js **早已全量实现**（r19D5/r1A04/r1071 档位/r1A22/r1A36/r1A78；分数≥256 后 $09DD=$3C 近静默=长跑只剩人形，§7.16-2 用户实测口径），本 P 仅补证据与勘正，零引擎改动（smoke f074635e 不受影响，未重跑动）。
 - **修正后口径**：盘=素材缺（蝎子/新人形）+**逻辑不缺**（换敌/加速/外推全在）；手册"more terrible pirates"无新人形素材支撑，但升级机制真实。
 - **写域/提交**：p45 目录 3 件＋p44 README 勘正注记＋p44/p45 SHA256SUMS＋本段。前缀 `Swashbuckler`，sab_commit.sh。
+
+## 37. P46 全网镜像搜索×构建一致性——"不是镜像锅"钉死（2026-12-17 本会话）✅
+- **接入**：续 §36。用户问"是不是这版镜像没有别的敌人"，令全网搜镜像。
+- **网络面**：出网仅通 `mirrors.apple2.org.za`（聚合 Asimov/4am/A2CAMS/Diskware/textfiles）；
+  archive.org/DDG/figuex/a2pure/appletopia 全部 000（限制照登 p46 README）。
+- **搜索面**：Asimov games/action 7 件全部=P34 已持有；games/file_based 新挖 2 件合盘
+  （Bilestoad_Swashbuckler / Jouster_BeachHead_Swashbuckler，已拉 /tmp/a2fetch，哈希登记）；
+  A2CAMS(cabi) 全目录无本作；`swashbuckler+.dsk` 目录解密=盗版三合一拼盘（+DIG DUG+SUPERFALCONS），非异版。
+- **构建判据（p46 build_poke.js，可复跑）**：以母盘 ROM 的 $1700 指针表 112B（36 项+空哨兵）与 $1E00 姿表 80B
+  为原字节窗，在母盘/clean rip/.po/两个新合盘 5 份镜像内全部命中且**逐字节全等**（+.dsk/.nib 密文不参与）
+  ⇒ 公开流通=同一构建，蝎子从未进过任何出货/破解版。archive.org 可达后如有新镜像，重跑判据即可。
+- **写域/提交**：`workshop/evidence/p46_image_sweep_1217/`（README/SHA256SUMS/build_poke.js/build_poke_out.txt/new_dsk_hashes.txt）＋本段。镜像不入库。前缀 `Swashbuckler`。

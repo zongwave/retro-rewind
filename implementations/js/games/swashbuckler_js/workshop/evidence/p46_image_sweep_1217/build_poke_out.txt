@@ -1,0 +1,6 @@
+母盘ROM基线: 姿表=$1E00 指针表=$1700(窗16B/48B, 核80B/112B)
+Swashbuckler (clean rip).dsk  姿表窗=@0x4e00 80B全等  1700表窗=@0x4700 112B全等(36项+哨兵)
+swashbuckler.dsk  姿表窗=@0x4e00 80B全等  1700表窗=@0x4700 112B全等(36项+哨兵)
+swashbuckler.po  姿表窗=@0x4100 80B全等  1700表窗=@0x4800 112B全等(36项+哨兵)
+Bilestoad_Swashbuckler.dsk  姿表窗=@0x1c607 80B全等  1700表窗=@0x1cd07 112B全等(36项+哨兵)
+Jouster_BeachHead_Swashbuckler.dsk  姿表窗=@0x3807 80B全等  1700表窗=@0x3f07 112B全等(36项+哨兵)
