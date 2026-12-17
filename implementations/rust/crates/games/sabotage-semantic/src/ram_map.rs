@@ -248,6 +248,68 @@ pub(crate) const GROUND_CENTRE_RIGHT_COLUMN: u16 = SIDE_PICK_INNER_RIGHT - GROUN
 /// The next ground column **away from the centre** — `$43FB`, the **second** column of
 /// the right window. `check_sabotage`'s **fourth** test (`$591D`, bar `#$03`).
 pub(crate) const SIDE_PICK_OUTER_RIGHT: u16 = SIDE_PICK_INNER_RIGHT + 1;
+
+/// The ground table's own **successor** — `$440D`, i.e. `GROUND_BASE + GROUND_COLUMNS`.
+///
+/// ★Not a column, and ★not a spare byte. The right half's reseat scan walks columns **up**
+/// from the centre, and wherever the height law lets it leave the city this is the first byte
+/// it reads, decides on, digs, and re-seeds the walk from — while its `INC` lands on column 39
+/// (`$440C`), still inside the table. Pinned by
+/// [`crate::domain_ground_band_tests::a_reseat_scan_that_leaves_the_fresh_city_digs_the_ramp_and_falls_through_the_floor`].
+/// Its other name is [`PARA_DROP_RAMP`]'s entry 0, which is what makes that dig **loud**
+/// rather than silent — see that constant.
+#[allow(dead_code)] // ★the escape witnesses read it; no production line does, because the
+                    // domain still asserts past the table edge — P227b is what moves it into the scan.
+pub(crate) const GROUND_PAST_END: u16 = GROUND_BASE + sabotage_domain::GROUND_COLUMNS as u16;
+
+/// The byte the **left** half's reseat scan digs once `X` steps past column 0 —
+/// `$43E5 + $FF` = `$44E4`, a byte of the program image itself.
+///
+/// `DEX` runs before the loop's `BEQ` (`$5983`/`$5987`), so a scan that reaches column 0 with
+/// every column below its centre-ward neighbour steps `X` to `$FF` and reads on. Against the
+/// loaded code fill (`$FF`) the `$598A SBC $43E6,X` answers *no borrow*, so the scan stops on
+/// the **first** byte outside the table and spends its dig and raise there. The domain
+/// declines to own program bytes: see the note in that same witness.
+#[allow(dead_code)] // ★the escape witnesses read it; no production line does, because the
+                    // domain still asserts past the table edge — P227b is what moves it into the scan.
+pub(crate) const GROUND_WRAPPED_DIG: u16 = GROUND_BASE.wrapping_add(0xff);
+
+/// The byte that same wrapped left-half scan **raises** — `$44E5`, one above
+/// [`GROUND_WRAPPED_DIG`], and the byte the scan's own comparison reads as the neighbour.
+#[allow(dead_code)] // ★the escape witnesses read it; no production line does, because the
+                    // domain still asserts past the table edge — P227b is what moves it into the scan.
+pub(crate) const GROUND_WRAPPED_RAISE: u16 = GROUND_BASE.wrapping_add(0x100);
+
+/// `$440D..$4412`: the **para-drop ramp** — six loaded bytes `50 78 A0 C8 E6 FE`, drained
+/// into [`PARA_DROP_THRESHOLD`] by `$40E4 LDA $440D,X`.
+///
+/// ★The index is the difficulty `$40DD` has just stored, and it is **zero** on the path that
+/// opens a game: the block at `$40AF` runs `LDX #$FF` into that `INX`, which leaves the
+/// difficulty at 0 and `X` at 0 for both ramp reads. So entry 0 — the very byte
+/// [`GROUND_PAST_END`] names and the right half's off-city dig lands on — is the value the
+/// **next** opened game loads as its para-drop threshold (measured: `$42ED = $50` on a game
+/// opened from the title, `0` at the title screen itself). A walk that leaves the city leaks
+/// into the next game instead of dying with this one.
+pub(crate) const PARA_DROP_RAMP: u16 = 0x440d;
+
+/// `$4413..$4418`: the **flier-create ramp** — [`PARA_DROP_RAMP`]'s twin one table right, six
+/// loaded bytes `40 64 90 AE D6 FE`, drained into [`FLIER_CREATE_THRESHOLD`] by
+/// `$40EA LDA $4413,X`. The off-city dig stops one byte short of this table.
+pub(crate) const FLIER_CREATE_RAMP: u16 = 0x4413;
+
+/// `$42E0`: the **difficulty** byte, 0..=5. `$40DD`'s `INX`/`STX` pair owns it, and the only
+/// caller that raises it refuses at `CPX #$05` (`$40D9`), so the ramp index reaches 1..=5
+/// there and 0 only through the open-a-game path.
+pub(crate) const DIFFICULTY: u16 = 0x42e0;
+
+/// `$42ED`: the **para-drop threshold** the frame's drop test compares against (`$5283`), at
+/// the live difficulty from [`PARA_DROP_RAMP`].
+pub(crate) const PARA_DROP_THRESHOLD: u16 = 0x42ed;
+
+/// `$42EE`: the **flier-create threshold** (`$2691`'s compare), [`PARA_DROP_THRESHOLD`]'s
+/// twin from [`FLIER_CREATE_RAMP`].
+pub(crate) const FLIER_CREATE_THRESHOLD: u16 = 0x42ee;
+
 /// `$5B2D`: the extra-drop byte the para spawner reads to decide a second drop.
 pub(crate) const PARA_EXTRA_DROP: u16 = 0x5b2d;
 

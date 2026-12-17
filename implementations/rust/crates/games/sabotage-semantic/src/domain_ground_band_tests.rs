@@ -1532,3 +1532,189 @@ fn the_reseat_scan_stops_on_height_not_on_air_so_the_fresh_city_lets_it_walk_off
          untouched — the wall is a height condition, not a column number"
     );
 }
+
+/// ★【P227a】What the machine does with a reseat scan that has **left the city**, on both
+/// halves — and where the dig actually lands.
+///
+/// 【P225a】established *that* the city `init_game` paints lets the scan walk off the end of the
+/// ground table (the shoulder of `3` sits below a crest of `4`, and the stop law is a height
+/// comparison, so the shoulder is skipped like any other lower column). What it deliberately
+/// left unmeasured is the rest of that frame: the walk is re-seeded on the raw `X` the scan
+/// stopped at, and the byte the dig lands on is **live state** on one half and the game's
+/// **own program** on the other.
+///
+/// Four lenses, in the order the asserts run:
+///
+/// 1. **The right half digs the head of the para-drop ramp, and the trooper then falls through
+///    the city.** The raise is column 39 — still inside the table; the dig is
+///    [`crate::ram_map::GROUND_PAST_END`], `$50 → $4F`. `$59BE STX $5B29` stores the raw
+///    `X = 40`, and the same frame's own step walks it back onto column 39 (visible as the pair
+///    `x_lo = 6`, `column = 39`), so the trooper *draws* legally while its stop row came from
+///    `PARA_STOP_ROW[79]` — a read **63 bytes past** the 16-entry table, which answers `47`
+///    rather than any height the city has. The animation mode comes out `2` and the extra drop
+///    **134** = `(0x50 − 2) × 5` mod 256: from row 50 that is a `MoveDown` run deeper than the
+///    whole ground band. The walk leaves the city and then falls past it.
+/// 2. **The left half digs the program image itself.** `X` wraps to `$FF`, so the dig is
+///    [`crate::ram_map::GROUND_WRAPPED_DIG`] (`$FF → $FE`) and the raise is
+///    [`crate::ram_map::GROUND_WRAPPED_RAISE`] (`$FF → $00`) — both bytes of the loaded
+///    program — while the 40-column table is left **untouched**. The walk re-seeds on column
+///    `$FF`, mode `0`, extra drop `0`, and its row comes from the same garbage read one
+///    level further out (`$4D4A + $FF` = `$4E48` = `$80`).
+/// 3. ★**The byte that half digs is not slack after the table — it is the threshold the next
+///    game runs on.** Both ramps are indexed at **entry 0** by the path that opens a game
+///    (`$40AF LDX #$FF` into `$40DD INX`), so a game opened from the title carries
+///    [`crate::ram_map::PARA_DROP_THRESHOLD`] = `$50` and
+///    [`crate::ram_map::FLIER_CREATE_THRESHOLD`] = `$40`, each equal to its own ramp head byte;
+///    at the title screen the same two bytes are still `0`, because the load happens on the
+///    open-a-game door and nowhere else. A right-half dig would therefore hand the **next**
+///    game a para-drop threshold one lower: the escape leaks across games instead of dying
+///    with the walk.
+/// 4. **Neither exit destroys the gun.** The scan stopped outside the table, so `CPX #$10` /
+///    `CPX #$15` never match, [`crate::ram_map::GUN_DESTROY_TIMER`] stays `0`, and the flow
+///    falls through into the drawer — which is why an escape draws at all.
+///
+/// ★What this batch does **not** do: it does not move the domain.
+/// `sabotage_domain::updates::sabo_scan_left`/`sabo_scan_right` still stop at the table edge and
+/// `assert` past it, so a domain ride that reached this state would panic instead of reproducing
+/// lenses 1 and 2. Whether the state is reachable in play is measured, not assumed — see
+/// [`crate::domain_survival_bot_tests::the_whole_game_keeps_every_reseat_scan_inside_the_city`],
+/// which finds no escape in a three-life game. Owning the dig is queued as P227b; the left
+/// half's two bytes are program bytes, which the domain should not own at all, so the two halves
+/// will not close the same way.
+#[test]
+fn a_reseat_scan_that_leaves_the_fresh_city_digs_the_ramp_and_falls_through_the_floor() {
+    use crate::ram_map::{
+        DIFFICULTY, FLIER_CREATE_RAMP, FLIER_CREATE_THRESHOLD, GROUND_BASE, GROUND_PAST_END,
+        GROUND_WRAPPED_DIG, GROUND_WRAPPED_RAISE, GUN_DESTROY_TIMER, PARA_DROP_RAMP,
+        PARA_DROP_THRESHOLD, SABO_ANIM_MODE,
+    };
+    // The stop-row table the walk setup indexes (the domain's `PARA_STOP_ROW`), and the two
+    // out-of-range indices the two escapes feed it. Spelled from the table's own length so the
+    // 63 bytes of garbage are visible as a count, not as magic.
+    const STOP_ROW_TABLE: u16 = 0x4d4a;
+    let past_the_table = sabotage_domain::PARA_STOP_ROW.len() as u16 + 63;
+    assert_eq!(
+        (GROUND_PAST_END, GROUND_PAST_END - GROUND_BASE),
+        (PARA_DROP_RAMP, sabotage_domain::GROUND_COLUMNS as u16),
+        "one byte, two names: the ground table's successor is the para-drop ramp's head"
+    );
+    assert_eq!(
+        (GROUND_WRAPPED_DIG, GROUND_WRAPPED_RAISE),
+        (0x44e4, 0x44e5),
+        "where a wrapped X digs and raises, per $59C1 DEC $43E5,X / $5999 INC $43E6,X"
+    );
+
+    // Lens 1 — the right half leaves through the far end.
+    let mut m = SemanticMachine::new();
+    run_routine(&mut m, INIT_GAME);
+    let ramp = m.peek(GROUND_PAST_END);
+    assert_eq!(ramp, 0x50, "the loaded head of the para-drop ramp");
+    assert_eq!(m.peek(STOP_ROW_TABLE + past_the_table), 47);
+    let fresh = ground_table(&m);
+    m.poke(SABOTAGE_SIDE, 2);
+    run_routine(&mut m, SABO_CYCLE_RESEAT);
+    assert_eq!(
+        moved_since(&m, &fresh),
+        vec![(39, 1)],
+        "the only ground column the escape touches is its own last one"
+    );
+    assert_eq!(
+        m.peek(GROUND_PAST_END),
+        ramp - 1,
+        "★the dig is the ramp's head byte"
+    );
+    assert_eq!(
+        (
+            m.peek(PARWALK_X_HI),
+            m.peek(PARWALK_X_LO),
+            m.peek(PARA_HORIZ_MVMT),
+            m.peek(PARWALK_Y),
+        ),
+        (39, 6, 6, 50),
+        "★the walk re-seeded on the raw X = 40 and this frame's own step brought it back to \
+         column 39; its row is the garbage stop row 47 + 4, moved by the mode table — the \
+         trooper is drawn legally while standing on nothing"
+    );
+    assert_eq!(
+        (m.peek(SABO_ANIM_MODE), m.peek(PARA_EXTRA_DROP)),
+        (2, 134),
+        "★mode 2 and a 134-row extra drop = (0x50 - 2) * 5 mod 256 — from row 50 that is a fall \
+         past the whole ground band, because the dug 'height' 79 indexes 63 bytes past the \
+         16-entry stop-row table"
+    );
+    assert_eq!(
+        (m.peek(GUN_DESTROY_TIMER), m.peek(GROUND_WRAPPED_DIG)),
+        (0, 0xff),
+        "the right exit loads no gun timer and never reaches the left half's program bytes"
+    );
+
+    // Lens 2 — the left half leaves through the near end, into the program image.
+    let mut m = SemanticMachine::new();
+    run_routine(&mut m, INIT_GAME);
+    let fresh = ground_table(&m);
+    m.poke(SABOTAGE_SIDE, 1);
+    run_routine(&mut m, SABO_CYCLE_RESEAT);
+    assert_eq!(
+        moved_since(&m, &fresh),
+        Vec::<(u16, u8)>::new(),
+        "the table itself is untouched — the escape spent both of its writes outside it"
+    );
+    assert_eq!(
+        (m.peek(GROUND_WRAPPED_DIG), m.peek(GROUND_WRAPPED_RAISE)),
+        (0xfe, 0x00),
+        "★a decrement and an increment on two bytes of the loaded program"
+    );
+    assert_eq!(
+        (
+            m.peek(PARWALK_X_HI),
+            m.peek(PARWALK_X_LO),
+            m.peek(PARA_HORIZ_MVMT),
+            m.peek(PARWALK_Y),
+            m.peek(SABO_ANIM_MODE),
+            m.peek(PARA_EXTRA_DROP),
+        ),
+        (0xff, 1, 6, 130, 0, 0),
+        "★column $FF, row 130 — the same garbage read one level further out ($4D4A + $FF = \
+         $4E48 = $80, +4, moved by the mode-0 table) — with no extra drop, because the wrapped \
+         difference is 0 and the extra-drop branch never runs"
+    );
+    assert_eq!(
+        (m.peek(GUN_DESTROY_TIMER), m.peek(GROUND_PAST_END)),
+        (0, 0x50),
+        "and symmetrically: no gun timer, and the right half's ramp head is left alone"
+    );
+
+    // Lens 3 — the dug byte is the threshold the next game opens with.
+    let opened = boot_quiet_game(0x1234);
+    assert_eq!(
+        (
+            opened.peek(DIFFICULTY),
+            opened.peek(PARA_DROP_THRESHOLD),
+            opened.peek(FLIER_CREATE_THRESHOLD),
+        ),
+        (0, 0x50, 0x40),
+        "★a game opened from the title indexes BOTH ramps at entry 0 — its thresholds ARE the \
+         ramp head bytes, so the byte the right-half escape digs is the value the next game \
+         will run its para-drop law on"
+    );
+    assert_eq!(
+        (
+            opened.peek(PARA_DROP_THRESHOLD),
+            opened.peek(FLIER_CREATE_THRESHOLD)
+        ),
+        (opened.peek(PARA_DROP_RAMP), opened.peek(FLIER_CREATE_RAMP)),
+        "the threshold and the head byte are the same byte, not two numbers that happen to agree"
+    );
+    let mut parked = SemanticMachine::new();
+    let _ = parked.boot_to_title(Some(0));
+    assert_eq!(
+        (
+            parked.peek(PARA_DROP_THRESHOLD),
+            parked.peek(FLIER_CREATE_THRESHOLD)
+        ),
+        (0, 0),
+        "at the title the thresholds are still zero: the ramp load belongs to the open-a-game \
+         door ($40AF LDX #$FF → $40DD INX), which is exactly why an escape before a restart \
+        changes the next game rather than this one"
+    );
+}

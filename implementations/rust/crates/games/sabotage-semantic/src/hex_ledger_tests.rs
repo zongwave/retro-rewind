@@ -318,6 +318,14 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// ruler could see, not what the code had been cleaned to. ★【P222a】 named that whole
 /// block — the ground columns around the centre `init_game` raises — so all four typed
 /// sites and the nine counted ones left together, 359→348.
+/// ★【P227a】 named the byte **just past** the ground table together with the ramps whose head
+/// it is — the para-drop/flier-create pair `$440D`/`$4413` and the three bytes they drain into
+/// (`$42E0` difficulty, `$42ED`/`$42EE` thresholds) — which removed **9** sites and set 334).
+/// ★The naming carries a finding: both ramps are read at index 0 by the path that **opens a
+/// game** (`$40AF LDX #$FF` → `$40DD INX`), and index 0 is exactly the byte a reseat scan digs
+/// when the city's height law lets the walk leave its right edge. So that byte is live state
+/// leaking into the next game, not slack after the table — see
+/// [`crate::domain_ground_band_tests::a_reseat_scan_that_leaves_the_fresh_city_digs_the_ramp_and_falls_through_the_floor`].
 /// Lowering a number is the intended edit; raising one needs a sentence about why an
 /// address could not be named in [`crate::ram_map`].
 const BUDGET: [(&str, usize); 6] = [
@@ -326,7 +334,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 343),
+    ("semantic_routines", 334),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to

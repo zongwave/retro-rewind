@@ -16,13 +16,14 @@ use crate::ram_map::{
     ACTIVE_BOMBER_COUNT, ACTIVE_BOMB_COUNT, BOMBER_MODE, BOMB_DROP_COUNTER, BOMB_DX_TABLE,
     BOMB_DY_TABLE, BOMB_OLD_STATUS, BOMB_OLD_X_HI, BOMB_OLD_X_LO, BOMB_OLD_Y, BOMB_STATUS,
     BOMB_VELOCITY_INDEX, BOMB_X_HI, BOMB_X_LO, BOMB_Y, BUTTON_FIRE_COUNTER, CURRENT_GUN_ANGLE,
-    DELAY_COUNTER, DESIRED_GUN_ANGLE, FLIER_BASE, FLIER_OLD_X_COLUMN, FLIER_OLD_X_PIXEL,
-    FLIER_OLD_Y, FLIER_ROWS_TABLE, FLIER_STATUS, FLIER_X_COLUMN, FLIER_X_PIXEL, FLIER_X_VELOCITY,
-    FLIER_Y, FLIER_Y_VELOCITY, GROUND_BASE, GROUND_CENTREWARD_LEFT_BASE,
-    GROUND_CENTREWARD_RIGHT_BASE, GROUND_CENTRE_LEFT_COLUMN, GROUND_CENTRE_RIGHT_COLUMN,
-    GROUND_CREST_BASE, GROUND_CREST_COLUMNS, GROUND_INIT_LAST_COLUMN, GROUND_TWIN_BASE,
-    GUN_BASE_ONCE_FLAG, GUN_DESTROY_TIMER, HELI_COUNT, HIGH_BYTE_MASK, HIRES_ROW_HIGH_TABLE,
-    HIRES_ROW_LOW_TABLE, LOW_BYTE_MASK, PADDLE_NUM, PADDLE_SEL_FLAG, PARA_BASE, PARA_EXTRA_DROP,
+    DELAY_COUNTER, DESIRED_GUN_ANGLE, DIFFICULTY, FLIER_BASE, FLIER_CREATE_RAMP,
+    FLIER_CREATE_THRESHOLD, FLIER_OLD_X_COLUMN, FLIER_OLD_X_PIXEL, FLIER_OLD_Y, FLIER_ROWS_TABLE,
+    FLIER_STATUS, FLIER_X_COLUMN, FLIER_X_PIXEL, FLIER_X_VELOCITY, FLIER_Y, FLIER_Y_VELOCITY,
+    GROUND_BASE, GROUND_CENTREWARD_LEFT_BASE, GROUND_CENTREWARD_RIGHT_BASE,
+    GROUND_CENTRE_LEFT_COLUMN, GROUND_CENTRE_RIGHT_COLUMN, GROUND_CREST_BASE, GROUND_CREST_COLUMNS,
+    GROUND_INIT_LAST_COLUMN, GROUND_TWIN_BASE, GUN_BASE_ONCE_FLAG, GUN_DESTROY_TIMER, HELI_COUNT,
+    HIGH_BYTE_MASK, HIRES_ROW_HIGH_TABLE, HIRES_ROW_LOW_TABLE, LOW_BYTE_MASK, PADDLE_NUM,
+    PADDLE_SEL_FLAG, PARA_BASE, PARA_DROP_RAMP, PARA_DROP_THRESHOLD, PARA_EXTRA_DROP,
     PARA_HORIZ_MVMT, PARA_OLD_STATUS, PARA_OLD_Y, PARA_X, PARA_Y, PARWALK_X_HI, PARWALK_X_LO,
     PARWALK_Y, RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE, SABO_ANIM_MODE, SCORE_DELTA_HI,
     SCORE_DELTA_LO, SCORE_HI, SCORE_LO, SCORE_SHIFT_HI, SCORE_SHIFT_LO, SCORE_SIGNIFICANT,
@@ -2688,7 +2689,7 @@ fn try_create_flier<B: Bus>(c: &mut Cpu, bus: &mut B) {
     if inc_hi {
         inc_abs(c, bus, RNG_WORD_HI);
     }
-    cmp_abs(c, bus, 0x42EE);
+    cmp_abs(c, bus, FLIER_CREATE_THRESHOLD);
     let back_off = c.c;
     let _ = branch_rel(c, bus, 0xB0, 0x13, back_off, 0xA2);
     if back_off {
@@ -5280,7 +5281,7 @@ fn drop_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
     adc_imm(c, bus, 0x57);
     sta_abs(c, bus, RNG_WORD_LO);
     eor_abs(c, bus, RNG_WORD_HI);
-    cmp_abs(c, bus, 0x42ED);
+    cmp_abs(c, bus, PARA_DROP_THRESHOLD);
     let bail = c.c;
     let _ = branch_rel(c, bus, 0xB0, 0x13, bail, 0xA0);
     if bail {
@@ -5862,7 +5863,7 @@ fn main_loop<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_imm(c, bus, 0x00);
     sta_abs(c, bus, WAVE_COUNTER);
     sta_abs(c, bus, BOMBER_MODE);
-    ldx_abs(c, bus, 0x42E0);
+    ldx_abs(c, bus, DIFFICULTY);
     cpx_imm(c, bus, 0x05);
     let taken = c.z;
     branch_rel(c, bus, 0xF0, 0x4D, taken, 0xE8);
@@ -5875,12 +5876,12 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
     c.x = c.x.wrapping_add(1);
     c.nz(c.x);
     edge(c);
-    stx_abs(c, bus, 0x42E0);
+    stx_abs(c, bus, DIFFICULTY);
     sta_abs(c, bus, BOMB_DROP_COUNTER);
-    lda_abs_x(c, bus, 0x440D);
-    sta_abs(c, bus, 0x42ED);
-    lda_abs_x(c, bus, 0x4413);
-    sta_abs(c, bus, 0x42EE);
+    lda_abs_x(c, bus, PARA_DROP_RAMP);
+    sta_abs(c, bus, PARA_DROP_THRESHOLD);
+    lda_abs_x(c, bus, FLIER_CREATE_RAMP);
+    sta_abs(c, bus, FLIER_CREATE_THRESHOLD);
 
     inc_abs(c, bus, 0x42E2);
     let taken = !c.z;
@@ -5904,7 +5905,7 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
                 lda_imm(c, bus, 0x64);
                 sta_abs(c, bus, DELAY_COUNTER);
                 sta_abs(c, bus, BOMBER_MODE);
-                ldx_abs(c, bus, 0x42E0);
+                ldx_abs(c, bus, DIFFICULTY);
                 let _ = fetch_const(c, bus, 0xE8);
                 let _ = read_const(bus, c.pc, 0x8A);
                 c.x = c.x.wrapping_add(1);

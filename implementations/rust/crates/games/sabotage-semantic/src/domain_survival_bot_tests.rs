@@ -2819,3 +2819,119 @@ fn the_text_axis_names_the_cell_the_board_moved() {
         addr
     );
 }
+
+/// ★【P227a】A whole three-life game never lets a reseat scan **leave the city**.
+///
+/// 【P225a】proved the off-city exit is reachable from a legal board state, and
+/// [`crate::domain_ground_band_tests::a_reseat_scan_that_leaves_the_fresh_city_digs_the_ramp_and_falls_through_the_floor`]
+/// measured what the machine does there. Neither said how often play gets there. This rides the
+/// flagship seed across two restart boundaries under the full ride contract and reads the two
+/// bytes an escape has to write — [`crate::ram_map::GROUND_PAST_END`] on the right,
+/// [`crate::ram_map::GROUND_WRAPPED_DIG`] on the left — at every frame boundary, plus the
+/// walker's own column.
+///
+/// The answer, measured: **neither byte moves in 12,144 frames of three lives**, while the
+/// walker is on the board for **9,970** of them and its column reaches 29 — so the scan ran
+/// many hundreds of times and never once stepped off the table. That is what makes the domain's
+/// past-the-edge model a **corner** rather than a hole in the ride, and it is the number the
+/// queued model (P227b) has to keep true while it changes the shape of that corner.
+///
+/// ★What this does **not** prove: it is one seed and one policy, not a proof of impossibility —
+/// the precondition 【P225a】 found is a city whose columns between the edge and the centre are
+/// every one lower than its centre-ward neighbour, and nothing here says no legal game reaches
+/// that. It bounds the claim; it does not close it.
+#[test]
+fn the_whole_game_keeps_every_reseat_scan_inside_the_city() {
+    use crate::ram_map::{GROUND_PAST_END, GROUND_WRAPPED_DIG, PARWALK_X_HI};
+    const SEED: u16 = 0x8ACE;
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(SEED);
+    let ramp_head = m.peek(GROUND_PAST_END);
+    let wrapped_dig = m.peek(GROUND_WRAPPED_DIG);
+    let mut min_ramp_head = ramp_head;
+    let mut min_wrapped_dig = wrapped_dig;
+    let mut widest_walk_column = 0u8;
+    let mut walk_frames = 0u32;
+    let mut ride = |m: &mut SemanticMachine,
+                    game: &mut Game,
+                    latch: &mut Latch,
+                    history: &mut BotHistory,
+                    state: &mut RideState,
+                    from: u32|
+     -> u32 {
+        let mut frame = from;
+        loop {
+            if bot_ride_frame(m, game, latch, history, state, frame, &mut NoTap).is_some() {
+                return frame;
+            }
+            min_ramp_head = min_ramp_head.min(m.peek(GROUND_PAST_END));
+            min_wrapped_dig = min_wrapped_dig.min(m.peek(GROUND_WRAPPED_DIG));
+            let column = m.peek(PARWALK_X_HI);
+            widest_walk_column = widest_walk_column.max(column);
+            if column != 0 {
+                walk_frames += 1;
+            }
+            frame += 1;
+        }
+    };
+    let death_one = ride(&mut m, &mut game, &mut latch, &mut history, &mut state, 0);
+    let after = cross_the_boundary(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut state,
+        death_one + 1,
+        SEED,
+        &mut NoTap,
+    );
+    let death_two = ride(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut history,
+        &mut state,
+        after,
+    );
+    let after = cross_the_boundary(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut state,
+        death_two + 1,
+        SEED,
+        &mut NoTap,
+    );
+    let game_over = ride(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut history,
+        &mut state,
+        after,
+    );
+    assert!(
+        min_ramp_head == ramp_head,
+        "★a reseat scan left the city's right edge: the ramp head moved to {min_ramp_head:#04x} \
+         from its loaded {ramp_head:#04x}, which would also hand the next game a lower \
+         para-drop threshold"
+    );
+    assert!(
+        min_wrapped_dig == wrapped_dig,
+        "★a reseat scan left the city's left edge: the program byte past column 0 was dug to \
+         {min_wrapped_dig:#04x} from {wrapped_dig:#04x}"
+    );
+    assert!(
+        (widest_walk_column as usize) < sabotage_domain::GROUND_COLUMNS,
+        "the walk sat on column {widest_walk_column}, past the 40-column table"
+    );
+    // ★Non-vacuity: a ride that never started a walk would pass both byte asserts for free.
+    assert!(
+        walk_frames > 5_000,
+        "the ride only put the walker on the board for {walk_frames} of {} frames — too few \
+         reseats for the two asserts above to have measured anything",
+        game_over + 1
+    );
+    assert!(
+        game_over > 10_000,
+        "the ride ended after {game_over} frames, which is not a whole game"
+    );
+}
