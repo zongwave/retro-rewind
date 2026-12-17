@@ -53,7 +53,7 @@ use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
     add_score, hires_line, is_hires_address, read_paddle_count_in_window, x_pixel_mask,
     x_pixel_to_column, Bcd16, BombScanWindow, DomainSnapshot, Fixed8x8, Game, GunInput, PageWriter,
-    Screen, Shell, Sighting, BOMB_CONTACT_FLOOR, GUN_ANGLE_MIN, SHELL_DELTA_TABLE,
+    Screen, Shell, Sighting, BOMB_CONTACT_FLOOR, GUN_ANGLE_MIN, HIRES_PAGE_BASE, SHELL_DELTA_TABLE,
 };
 
 /// The nine bytes of shell slot 0 at `$42F5`: active, then `x`/`y`/`dx`/`dy` as lo/hi pairs.
@@ -1400,7 +1400,10 @@ fn p252_census_lines(census: &[u32; PAGE_WRITER_SLOTS]) -> Vec<String> {
 /// 吃掉了（`$69D6` 之前跑的东西很多：炸弹自己上一帧那个位置的 erase 遍就盖住四行里的三行，
 /// 破片与飞艇各自的擦除遍、弹壳的 entry-erase 也都在前面）。于是【P251a】那句「炸弹底下没墨」
 /// 被本批改写成一句更硬的话：**炸弹底下有墨（608 格里 436 格是别的画手的墨，帧首 176 格是亮的），
-/// 但帧内顺序把它擦在扫描之前**。这就是【P253a】要问的那一问：那 175 处各自是谁擦的。
+/// 但帧内顺序把它擦在扫描之前**。这就是【P253a】要问的那一问：那 176 处各自是谁擦的。
+/// ★【P253a】的回答：**176 处全部是这枚记录自己的擦除遍**，别的画手一次都没参与，而且
+/// 「擦它那一笔」与「落它那一笔」之间挤不进别的画手；上面那句「176 → 1」在主线里还是
+/// **两个不相交的口径**——帧首亮的 176 格到落笔全暗，落笔时亮着的那 1 格帧首是暗的。
 ///
 /// **没证什么**：一枚种子一条 bot 律；账读在帧首而非 merge 那一刻（帧内 erase 先跑这件事看不见）；
 /// 开局前就在页上的墨一律记作 `Untagged`；本批零生产码改动 ⇒ 六道硬门槛一点没动。
@@ -1485,5 +1488,399 @@ fn p252a_probe_ink_across_seeds() {
         );
         println!("  merge {}", p252_census_lines(&ink.inked_by).join(" "));
         println!("  below {}", p252_census_lines(&ink.inked_below).join(" "));
+    }
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 【P253a】帧首亮着的那 176 格墨，是谁在炸弹落笔之前擦掉的
+// ──────────────────────────────────────────────────────────────────────────────
+
+/// 【P253a】的取法（本批全部读数的口径，写在这里是因为它换过两次，每一次都是被机器纠正的）。
+///
+/// ★**观察点只挂在主线那只 [`Game`] 上**。[`Screen::arm_bomb_draw_log`]（哪些字节将被 merge、
+/// merge 那一刻字节是什么）与 [`Screen::arm_page_change_log`]（这一帧每一笔页面改动，含
+/// [`PageWriter`]）都不写字节、不折状态，同一条命开不开这两条记录逐字节相同；而主线页面每帧与
+/// 棋盘逐字节对账（循环末尾那条 `assert_eq!`），所以这两本账**就是**棋盘自己那一帧的账。
+///
+/// ★**到达记录窗口要每帧自己清**：[`Screen::begin_frame`] 清 `page_changes`，却**不清**
+/// [`BombDrawLog`]——那是容量 4（`2 × BOMB_SLOTS`＝两枚记录各两遍）的封顶窗口，跨帧填到满之后
+/// 只往 `overflow` 上加数。不清它的现场长这样：诊断打印里帧 4,945..4,949 的 arrival 与 4,944
+/// 一字不差，而炸弹的 `y` 已经从 17 走到 22 —— 窗口冻在「这只 [`Game`] 一辈子最早的那四遍」上，
+/// 拿它算出来的 merge 总数（16）与擦除数（6）都只是截断产物。
+///
+/// ★**归因不做临时重建**。早先一版从帧首快照重建一只 [`Game`] 再跑一遍，被它自己的页面摘要对账
+/// 抓在帧 4,950 分歧：[`Game::press_key`] 的当帧按键**不在 [`DomainSnapshot`] 里**，重建那只少了
+/// 这一按，跑的是另一条世界线。本批仍跑一遍重建线（[`p251_merge_time_bytes`]），但**只用它量分歧**：
+/// 608 笔 merge 字节里两条线读出不一样的＝`line_divergent`＝**0** ⇒ 这条命的 merge 这一族两条线
+/// 同数，【P251a】/【P252a】钉的 608／176／1 不必改口；而「谁擦的、隔几笔」一律取主线写流。
+///
+/// 写流只记**真正改了字节**的笔（`before == after` 不入流），所以「擦它那一笔」必定是一次从亮到暗
+/// 的改写，[`P253Eaten::steps_min`] 那些数数的也是这种有效笔，不是指令笔数。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct P253Eaten {
+    frames: u32,
+    /// armed 绘制遍准备画的非零 sprite 字节数（与【P251a】/【P252a】同一族）
+    merge_bytes: u32,
+    /// 其中帧首亮的（＝【P252a】的 `merge_lit`）
+    lit_at_entry: u32,
+    /// 帧首亮、merge 那一刻已暗 ⇒ 被帧内擦除吃掉的
+    eaten: u32,
+    /// merge 那一刻亮着的（【P252a】`lit_bytes` 的主线口径：击杀入口闸放行过几笔）
+    lit_at_merge: u32,
+    /// 主线与【P251a】重建线对同一个 merge 字节读出不同的次数（「另一条世界线」的尺寸）
+    line_divergent: u32,
+    /// 擦除者是这枚自己上一帧那个位置的擦除遍的次数
+    erased_by_own_pass: u32,
+    /// 擦除者是另一枚记录的擦除遍的次数
+    erased_by_sibling_pass: u32,
+    /// 擦除遍的签名对不上任何一枚记录的旧盒子（应当恒为 0）
+    erased_by_unknown_pass: u32,
+    /// 这一批活炸弹帧里到达记录的总笔数（每帧 ≤ 4，见下面的 `overflow`）
+    arrivals: u32,
+    /// 到达记录被容量丢弃的笔数（应当恒为 0；不为 0 就是窗口没清干净，
+    /// 或这一帧画了不止两枚记录）
+    overflow: u32,
+    /// 每一处擦除者的分布，按 [`PageWriter::ALL`] 顺序
+    eaten_by: [u32; PAGE_WRITER_SLOTS],
+    /// 「擦它那一笔」与「落笔那一笔」之间隔着几笔页面改动：这三格是【P254a】的尺寸
+    steps_min: Option<u32>,
+    steps_max: u32,
+    steps_sum: u64,
+    /// 找不到落笔那一笔或它前面那一笔的次数（应当恒为 0；不为 0 就是归因写错了）
+    unmatched: u32,
+    /// 逐条留名（只留前 12 条，够复述形状）：(帧, 地址, 擦除者, 中间隔了几笔)
+    cases: Vec<(u32, u16, PageWriter, u32)>,
+    /// 「擦它那一笔」与「落笔那一笔」**之间**那些页面改动的写者分布
+    /// （含同一遍内的别的字节，口径写在证人里）
+    between_writers: [u32; PAGE_WRITER_SLOTS],
+    /// merge 那一刻亮着的那些字节，逐条：(帧, 哪一枚记录, 地址, 点亮它的写者,
+    /// 帧首是否是暗的, 这格是否也落在**另一枚**记录的现盒子里)
+    lit_events: Vec<(u32, u32, u16, PageWriter, bool, bool)>,
+}
+
+/// 这个被擦暗的地址落在哪一枚记录的**旧**盒子（`old_y`/`old_x_hi` 起的四行×两列）里。
+///
+/// `Some(true)`＝这枚自己的擦除遍；`Some(false)`＝另一枚记录的擦除遍；`None`＝两个旧盒子都不盖它
+/// （那就说明「写者签名是 `BombErase`」还不够说明是哪一遍，如实记一格）。
+/// 盒子的地址法与 [`Screen::bomb_pass_byte`] 一致（`hires_line(row) + col`，4 行 × 2 列）。
+fn p253_erase_owner(addr: u16, snap: &DomainSnapshot, slot: usize) -> Option<bool> {
+    let covers = |s: usize| {
+        let record = snap.bombs[s];
+        (0..4).any(|row_off| {
+            (0..2).any(|side| {
+                hires_line(record.old_y.wrapping_add(row_off))
+                    .wrapping_add(u16::from(record.old_x_hi.wrapping_add(side)))
+                    == addr
+            })
+        })
+    };
+    if covers(slot) {
+        Some(true)
+    } else if (0..snap.bombs.len()).any(|s| s != slot && covers(s)) {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// 这格是否**也**落在另一枚记录的**现**盒子（`y`/`x_hi` 起的 4 行 × 2 列）里。
+///
+/// 两枚盒子重叠时给 `true`——那时「谁把它点亮的」就还有第二个几何候选。
+fn p253_sibling_box(addr: u16, snap: &DomainSnapshot, slot: usize) -> bool {
+    (0..snap.bombs.len()).any(|s| {
+        s != slot
+            && (0..4).any(|row_off| {
+                (0..2).any(|side| {
+                    hires_line(snap.bombs[s].y.wrapping_add(row_off))
+                        .wrapping_add(u16::from(snap.bombs[s].x_hi.wrapping_add(side)))
+                        == addr
+                })
+            })
+    })
+}
+
+/// 骑【P213a】那只手，与【P252a】同一条命同一批活炸弹帧，每帧归因一次擦除者。
+///
+/// 归因走写流本身，不靠猜：这字节帧首亮、merge 时暗 ⇒ 这一帧里至少有一笔把它写暗了。
+/// 该地址上**第一笔 `before == 0`** 的改动就是炸弹这一遍的落笔（它读到的是暗的），而**它前面
+/// 最近的一笔同址改动**就是擦除者——[`PageChange::after`] 必须是 `$00`，这条在代码里
+/// `assert_eq!` 钉住（不满足＝归因错，不是世界线的错）。
+fn p253_eaten_seeded(rng_seed: u32) -> P253Eaten {
+    let mut m = boot_quiet_game(rng_seed);
+    let snapshot = domain_export::snapshot(&m.bus);
+    let mut page = Screen::from_page(&page_of(&m)).expect("the board's page is a page");
+    page.arm_bomb_draw_log();
+    page.arm_page_change_log();
+    let mut game = Game::new(snapshot, page);
+    let mut latch = Latch::new(0x59);
+    let mut history = BotHistory::default();
+    let mut eaten = P253Eaten::default();
+    loop {
+        let view = BotView::from_snapshot(game.snapshot());
+        let key = decide(&view, &mut history, latch.frame);
+        if let Some(key) = key {
+            m.key_down(key);
+            latch.issue(key);
+            game.press_key(key);
+        }
+        let buttons = [m.bus.button[0], m.bus.button[1]];
+        let before = game.snapshot().clone();
+        let frame = eaten.frames;
+        // 帧首页面抄一份：tick 之后就是落笔之后的了，「帧首亮不亮」只有在这里读得出
+        let page_at_entry = *game.page().page();
+
+        let live: Vec<usize> = (0..before.bombs.len())
+            .filter(|&s| before.bombs[s].status != 0 && before.bombs[s].y < BOMB_CONTACT_FLOOR)
+            .collect();
+        // ★ [`Screen::begin_frame`] clear every frame's `page_changes`, but does **not** clear
+        // [`BombDrawLog`]: that one is a capped window of [`BOMB_DRAW_LOG_CAPACITY`] = 4 and
+        // keeps filling across frames until it only adds to `overflow`. So clear it here once
+        // per frame — only then is `arrivals()` "this frame's draw passes" instead of "the
+        // first four passes this [`Game`] ever issued". Clearing touches the recorder only:
+        // it writes no byte and folds no state.
+        game.clear_bomb_draw_log();
+        let _ = game.tick(0, buttons);
+        if !live.is_empty() {
+            let changes = game.page().page_changes();
+            let log = game.page().bomb_draw_log();
+            let arrivals = log.arrivals().to_vec();
+            eaten.arrivals += arrivals.len() as u32;
+            eaten.overflow += u32::try_from(log.overflow()).expect("an overflow count fits");
+            for slot in &live {
+                let bomb = before.bombs[*slot];
+                // 同一段几何再用【P251a】的重建线跑一遍，只为量两条线的分歧（不拿它归因）
+                let recon = p251_merge_time_bytes(&m, &before, *slot);
+                for arrival in arrivals
+                    .iter()
+                    .filter(|ar| ar.arm && ar.row == bomb.y && ar.col == bomb.x_hi)
+                {
+                    for (index, &sprite) in arrival.sprite.iter().enumerate() {
+                        if sprite == 0 {
+                            continue;
+                        }
+                        let column = bomb.x_hi.wrapping_add((index % 2) as u8);
+                        let row = bomb.y.wrapping_add((index / 2) as u8);
+                        eaten.merge_bytes += 1;
+                        let addr = hires_line(row).wrapping_add(u16::from(column));
+                        if !is_hires_address(addr) {
+                            continue;
+                        }
+                        // 【P252a】的 `lit_bytes` 同口径：先数 merge 那一刻亮着的（全部 608 笔），
+                        // 再数帧首亮着的——两个口径的差才是「被帧内擦除吃掉」。
+                        if arrival.page_before[index] != 0 {
+                            eaten.lit_at_merge += 1;
+                            // 帧首暗、merge 那一刻亮 ⇒ 点它的那一笔在**同一帧之内**。写流每帧清一次，而
+                            // [`Screen`] 只记真正改了字节的笔（`before == after` 不入流），所以**最早**
+                            // 那一笔 `after != 0` 就是点它的人：在它之前这格一直暗着。取 `rposition`
+                            // 会一路落到本遍自己的落笔上，那条是废话，不是凶手。
+                            let dark_at_entry =
+                                page_at_entry[usize::from(addr - HIRES_PAGE_BASE)] == 0;
+                            let lit = changes
+                                .iter()
+                                .position(|c| c.addr == addr && c.after != 0)
+                                .expect(
+                                "a byte dark at frame entry but lit at merge was lit in this frame",
+                            );
+                            assert_eq!(
+                                changes[lit].before,
+                                0,
+                                "frame {frame}: ${addr:04X} 帧首是暗的，可写流里最早点亮它的那一笔不是从零起的"
+                            );
+                            eaten.lit_events.push((
+                                frame,
+                                u32::try_from(*slot).expect("a slot index fits"),
+                                addr,
+                                changes[lit].writer,
+                                dark_at_entry,
+                                p253_sibling_box(addr, &before, *slot),
+                            ));
+                        }
+                        let recon_lit = recon.iter().any(|mb| {
+                            mb.row_off == (index / 2) as u8
+                                && mb.side == (index % 2) as u8
+                                && mb.lit_before != 0
+                        });
+                        if recon_lit != (arrival.page_before[index] != 0) {
+                            eaten.line_divergent += 1;
+                        }
+                        if page_at_entry[usize::from(addr - HIRES_PAGE_BASE)] == 0 {
+                            continue;
+                        }
+                        eaten.lit_at_entry += 1;
+                        if arrival.page_before[index] != 0 {
+                            continue;
+                        }
+                        eaten.eaten += 1;
+                        let landing = changes.iter().position(|c| c.addr == addr && c.before == 0);
+                        let eraser = landing
+                            .and_then(|pos| changes[..pos].iter().rposition(|c| c.addr == addr));
+                        match (landing, eraser) {
+                            (Some(pos), Some(ep)) => {
+                                assert_eq!(
+                                    changes[ep].after, 0,
+                                    "frame {frame}: ${addr:04X} 的擦除者没有把它写暗"
+                                );
+                                let who = changes[ep].writer;
+                                eaten.eaten_by[p252_slot(who)] += 1;
+                                match p253_erase_owner(addr, &before, *slot) {
+                                    Some(true) => eaten.erased_by_own_pass += 1,
+                                    Some(false) => eaten.erased_by_sibling_pass += 1,
+                                    None => eaten.erased_by_unknown_pass += 1,
+                                }
+                                for between in &changes[ep + 1..pos] {
+                                    eaten.between_writers[p252_slot(between.writer)] += 1;
+                                }
+                                let steps = (pos - ep) as u32;
+                                eaten.steps_min =
+                                    Some(eaten.steps_min.map_or(steps, |best| best.min(steps)));
+                                eaten.steps_max = eaten.steps_max.max(steps);
+                                eaten.steps_sum += u64::from(steps);
+                                if eaten.cases.len() < 12 {
+                                    eaten.cases.push((frame, addr, who, steps));
+                                }
+                            }
+                            _ => eaten.unmatched += 1,
+                        }
+                    }
+                }
+            }
+        }
+        latch.advance();
+        let pc = m.run_frame(400_000);
+        m.key_up();
+        if pc != MAIN {
+            assert_eq!(pc, KEYLOOP, "frame {frame}: left MAIN to {pc:#06X}");
+            break;
+        }
+        assert_eq!(
+            game.page().page().as_slice(),
+            page_of(&m).as_slice(),
+            "frame {frame}: the page drifted — the write stream above would no longer be the board's"
+        );
+        eaten.frames += 1;
+    }
+    eaten
+}
+
+/// 【P253a】给【P252a】那句「帧首 176 格亮、落笔时只剩 1 格」各起一个名字——答案是**一个名字**，
+/// 而且不是别人：**炸弹自己上一帧那个位置的擦除遍**。
+///
+/// 【P252a】说到「墨被排在这一遍前面的擦除遍吃掉了」，那是**后果**；这一批问**凶手**，用主线写流
+/// 逐笔对质：该地址上第一笔 `before == 0` 的改动＝炸弹这一遍的落笔，它前面最近的一笔同址改动＝
+/// 擦除者（它的 `after == 0` 在代码里 `assert_eq!` 钉住——不满足就是归因写错，不是世界的错）。
+///
+/// ★钉住的读数里最要紧的四格：
+/// * `eaten_by` 只有 **`BombErase=176`**，而且 176 处**全部**落在这一枚记录**自己**上一帧那个盒子
+///   里（`erased_by_own_pass` 176／兄弟那枚 0／两个盒子都对不上 0）。破片、飞艇、伞兵、弹壳的
+///   擦除遍一次都没参与——【P252a】那本「608 格里 436 格是别的画手的墨」到此接上一句：
+///   别人的墨到了帧首还在，是炸弹自己的擦除遍把它们盖在了扫描之前。
+/// * **擦与画之间挤不进别人**：`between_writers` 只有 `BombErase=289`＋`BombDraw=289`，
+///   即「擦它那一笔」到「落它那一笔」之间那 1..7 笔全是这两遍**自己的别的字节**，零笔来自别的画手。
+///   ⇒「等谁在炸弹落笔前刚好留一笔墨」在这条帧序里不是稀有，是**空集**。【P254a】要问的因此是
+///   **帧内顺序**（哪一遍有可能排进这两笔之间），而不是再去找墨源。
+/// * ★**【P252a】那句「176 → 1」在主线里是两个不相交的口径**：帧首亮的 176 格到落笔**全暗**
+///   （`eaten`＝176），而落笔那一刻唯一亮着的那一格（帧 4,974 的 `$21BA`）**帧首是暗的**——
+///   它不在这 176 格里，墨是**同一帧**里由**弹壳的像素**在这遍之前送进来的（`lit_events` 逐字钉：
+///   slot 1／`ShellPixel`／帧首暗／不在另一枚记录的现盒子里）。击杀入口闸要的形状第一次有了尺寸：
+///   **同一帧、排在这遍之前**，不是「上一帧留下」。
+/// * 复核两条世界线：主线自己读出的 merge 这一族 **608／176／1** 与【P251a】/【P252a】钉的三个数
+///   同数，且 608 笔逐笔零分歧（`line_divergent`）⇒ 那两批的读数是这条命的读数，不是重建的产物。
+///
+/// **没证什么**：一枚种子、一条 bot 律；★「某一笔在**机器**里排在第几笔」不由本批给出——写流是**域**
+/// 的帧内顺序，它与棋盘逐帧逐字节相等由循环里那条 `assert_eq!` 担保，但**顺序**本身没有指令级证人，
+/// 「擦与画之间挤不进别人」目前只在域这一侧成立；只数 merge 字节这一族，没数扫描真正读的 `row_after`
+/// 那一行（在【P252a】）；本批零生产码改动 ⇒ 六道硬门槛一点没动，自然 `$6B06` 仍关不上。
+#[test]
+fn p253a_who_erases_the_ink_under_a_falling_bomb() {
+    let eaten = p253_eaten_seeded(0x8ACE);
+    if std::env::var("P253A_TRACE").is_ok() {
+        println!("eaten_by {}", p252_census_lines(&eaten.eaten_by).join(" "));
+        println!(
+            "between  {}",
+            p252_census_lines(&eaten.between_writers).join(" ")
+        );
+        println!("{eaten:?}");
+    }
+    assert_eq!(eaten.frames, 5_128, "the firing life changed shape");
+    // 主线复核【P251a】/【P252a】：merge 这一族三个数同数
+    assert_eq!(
+        eaten.merge_bytes, 608,
+        "【P251a】's merge population changed"
+    );
+    assert_eq!(
+        (eaten.lit_at_entry, eaten.lit_at_merge),
+        (176, 1),
+        "【P252a】钉的 176→1 是重建线读数；主线必须自己再说一遍，否则归因换了世界线"
+    );
+    assert_eq!(
+        eaten.line_divergent, 0,
+        "主线与【P251a】的重建线对同一个 merge 字节读出了不同的亮暗"
+    );
+    // 记录器自己：窗口每帧清得干净，没有一笔被容量丢掉
+    assert_eq!(
+        (eaten.arrivals, eaten.overflow),
+        (151, 0),
+        "到达记录不再是这只 Game 一辈子最早的那四遍"
+    );
+    assert_eq!(eaten.unmatched, 0, "一处擦除者归因不出来");
+    // ★凶手只有一个名字，而且是这枚自己
+    assert_eq!(
+        p252_census_lines(&eaten.eaten_by),
+        ["BombErase=176"],
+        "吃掉帧首那 176 格墨的出现了别的画手"
+    );
+    assert_eq!(eaten.eaten, 176, "帧首亮着的格子不再全部被帧内擦除吃掉");
+    assert_eq!(
+        (
+            eaten.erased_by_own_pass,
+            eaten.erased_by_sibling_pass,
+            eaten.erased_by_unknown_pass
+        ),
+        (176, 0, 0),
+        "擦除者不再落在这枚记录自己上一帧那个盒子里"
+    );
+    // ★擦与画之间没有别的画手
+    assert_eq!(
+        p252_census_lines(&eaten.between_writers),
+        ["BombErase=289", "BombDraw=289"],
+        "擦它那一笔与落它那一笔之间挤进了别的画手"
+    );
+    assert_eq!(
+        (eaten.steps_min, eaten.steps_max, eaten.steps_sum),
+        (Some(1), 7, 754),
+        "擦与画之间的尺寸变了（289 + 289 应当等于 754 − 176）"
+    );
+    // ★整局唯一一次进扫描：墨是同帧由弹壳的像素送进来的
+    assert_eq!(
+        eaten.lit_events,
+        vec![(4_974, 1, 0x21BAu16, PageWriter::ShellPixel, true, false)],
+        "唯一一次击杀入口的墨源 / 时刻 / 几何不再是帧 4,974 那一格弹壳像素"
+    );
+}
+
+/// 【P253a】同一本账换几枚种子看形状（每枚 ~5 s，故 ignored）。
+#[test]
+#[ignore]
+fn p253a_probe_erasers_across_seeds() {
+    for seed in [0x8ACE_u32, 0x59, 0x1F2E, 0xBEEF] {
+        let eaten = p253_eaten_seeded(seed);
+        println!(
+            "{seed:#06X} frames={} merge={} entry_lit={} eaten={} unmatched={} steps {}/{} avg {}",
+            eaten.frames,
+            eaten.merge_bytes,
+            eaten.lit_at_entry,
+            eaten.eaten,
+            eaten.unmatched,
+            eaten.steps_min.unwrap_or(0),
+            eaten.steps_max,
+            eaten.steps_sum / u64::from(eaten.eaten.max(1)),
+        );
+        println!("  by      {}", p252_census_lines(&eaten.eaten_by).join(" "));
+        println!(
+            "  between {}",
+            p252_census_lines(&eaten.between_writers).join(" ")
+        );
+        println!("  cases   {:?}", eaten.cases);
+        println!("  lit     {:?}", eaten.lit_events);
     }
 }
