@@ -41,3 +41,8 @@ node dsk_source_extract.js "/tmp/a2fetch/SWASHBUCKLER SOURCE PANASONIC.DSK" /tmp
   VTOC 位图与 438 占用扇区一致性未逐位审计，仅做了文件间碰撞检查）。
 - 尾零区（pad0）与"逻辑长"仅为观察值；EAC 自有 EOF 语义，未逐文件核对行链终点。
 - `/tmp` 非持久：镜像重拉命令见 `../p34_provenance_1216/README.md`。
+
+## 补充（P44 追加，2026-12-17）
+ALL.SRC 声明 8 个低位生物形状含 `SCORPION/SCORPION1/SPIDER/SPIDER1`（各 18-19 行 .HS）——
+**蝎子/蜘蛛在作者源里有真实字节**，但 P38 已证出货二进制 $1700 表无蝎子姿、蜘蛛姿(0)未显示。
+"源盘有 vs 出货没有"的归因详见 `../p44_source_manual_gap_1217/README.md`。

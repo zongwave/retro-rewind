@@ -1,0 +1,4 @@
+[1] 已知豁免引用: SWASHBUCKLER.OBJ, SWASHBUCKLER
+[1] 目录文件数=29 .IN 引用缺失=0
+[2] 自由扇区=92 关键词命中=0
+[3] ALL.SRC 声明 8 个形状: 1:SNAKE(0行) 2:SNAKE(0行) 3:RAT(9行) 4:RAT(21行) 5:SCORPION(18行) 6:SCORPION(18行) 7:SPIDER(18行) 8:SPIDER(19行)

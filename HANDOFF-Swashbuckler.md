@@ -1367,3 +1367,20 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   ＋库内不出场动物 1 种（蜘蛛 pose 0）；蝎子不存在。源盘（P41）另证作者侧敌人分 6 种武器职业源（FENCER/CLUB/PEG/AXE/STICK/SPEAR）。
 - **写域/提交**：`js/game.js`＋`gen/sprites.gen.js`＋`_tests/_flowsim.js`＋`README.md`＋`docs/P8_DYNAMIC.md`（§7.18/§7.25 叠层勘正）＋本段。
   提交前缀 `Swashbuckler`，sab_commit.sh 单路径。
+
+## 35. P44 源盘完整性 × 手册人物缺口归因结案（2026-12-17 本会话）✅
+- **接入**：续 §34（P43 已 push `67fcba3c`）。用户问"原盘数据不全？为何手册人物找不到？"——本 P 纯取证闭环，零引擎改动。
+- **判据（`p44_source_manual_gap_1217/source_manual_gap.js`，本会话复跑 diff=0）**：
+  ①MASTER.ASM `.IN` 引用闭包缺失=0（豁免 SWASHBUCKLER.OBJ＝.TF 输出、"SWASHBUCKLER"＝空格截断名）、
+  已删目录项($E0)=0；②全盘未引用扇区 92 个，SCORP/RAT/SPIDER/PIRATE/SAMOURAI 等关键词残留命中=0；
+  ③ALL.SRC token `84 2a 81 <num> 82 <NAME>` 声明 8 低位生物形状齐备
+  （SNAKE/SNAKE1/RAT(9)/RAT1(21)/SCORPION(18)/SCORPION1(18)/SPIDER(18)/SPIDER1(19) 行 .HS）。
+- **结论**：**盘不缺**。手册（OCR p2："killer rats, giant spiders, poisonous snakes and vicious scorpions"
+  + 20 连胜增援条款）按作者原设计宣传；出货二进制按实际汇编发货——蝎子整条被裁、蜘蛛 pose0 定义未显示、
+  6 武器职业只留 2 套人形。"手册人物找不到"＝作者源→出货二进制的**选择**，非数据丢失。
+- **边界**：蝎子若要复原可纯用源盘字节（ALL.SRC .HS 解码，无需手绘，不触红线），但需 .HS 解码器＋引擎扩展，
+  **独立 P 且须用户点头**；EAC .HS↔ROM 字节映射受阻于 $80-$ff 转义（已登记限制，勿再钻）；
+  VTOC 位图不可解析（P34 头字节 $c4），判据②以"未引用扇区⊇空闲"口径偏严替代。
+- **产物**：`workshop/evidence/p44_source_manual_gap_1217/`（4 件，SHA256SUMS 齐）；
+  p41 README 追加蝎子-在-源补充段并重签 SHA256SUMS（README 新哈希 `9351509a…`）。
+- **写域/提交**：p44 目录 4 件＋p41 README/SHA256SUMS＋本段。提交前缀 `Swashbuckler`，sab_commit.sh。
