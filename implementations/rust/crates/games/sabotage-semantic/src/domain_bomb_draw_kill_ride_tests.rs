@@ -1249,7 +1249,7 @@ fn p252_slot(writer: PageWriter) -> usize {
 ///
 /// 三本账各自只回答一个问题：
 ///
-/// * [`Self::inked_by`] —— armed 绘制遍**准备落笔**的那些字节，帧首页面上「上一个写这个字节的腿」是谁；
+/// * [`Self::inked_by`] —— armed 绘制遍**准备落笔**的那些字节，帧首页面上「上一个写这个字节的画手」是谁；
 /// * [`Self::inked_below`] —— `$6AEA cpy $77` 真正比的那一行（`row_after` ＝ 刚 merge 的那行 +1）
 ///   的同列字节：击杀要成立，墨必须落在**这里**，落在炸弹自己的轮廓里没用；
 /// * [`Self::lit_events`] —— 【P251a】入口闸真正放行过的那些字节（`lit_before != 0`），整条不聚合，
@@ -1268,7 +1268,7 @@ struct P252Ink {
     inked_by: [u32; PAGE_WRITER_SLOTS],
     /// 帧首主人是 `BombErase`/`BombDraw` 的 merge 字节数
     self_inked: u32,
-    /// 帧首主人是**别的腿**的 merge 字节数 —— 击杀唯一可能的墨源
+    /// 帧首主人是**别的画手**的 merge 字节数 —— 击杀唯一可能的墨源
     foreign_inked: u32,
     /// 这些 merge 字节里**帧首**就是亮的（`byte_at(addr) != 0`）
     merge_lit: u32,
@@ -1284,7 +1284,7 @@ struct P252Ink {
     below_lit: u32,
     /// 那些「下方字节」的帧首写入者分布
     inked_below: [u32; PAGE_WRITER_SLOTS],
-    /// 下方字节里主人是别的腿的（＝真正的击杀墨源）
+    /// 下方字节里主人是别的画手的（＝真正的击杀墨源）
     below_foreign: u32,
 }
 
@@ -1375,7 +1375,7 @@ fn p252_ink_seeded(rng_seed: u32) -> P252Ink {
     ink
 }
 
-/// 把一本写入者账打印成「腿名 → 次数」，只列非零格，供 P252A_TRACE 与 ignored 探针用。
+/// 把一本写入者账打印成「画手名 → 次数」，只列非零格，供 P252A_TRACE 与 ignored 探针用。
 fn p252_census_lines(census: &[u32; PAGE_WRITER_SLOTS]) -> Vec<String> {
     PageWriter::ALL
         .iter()
@@ -1389,17 +1389,17 @@ fn p252_census_lines(census: &[u32; PAGE_WRITER_SLOTS]) -> Vec<String> {
 /// 一条下落炸弹的 608 个 merge 字节，在页面自己的写入者账上全是谁的墨。
 ///
 /// 这条证人钉住的读数是【P253a】的选题依据，不是结论：
-/// * merge 字节这一族：`self_inked`／`foreign_inked` —— 如果**别的腿一次都没**在炸弹轮廓上留过墨，
+/// * merge 字节这一族：`self_inked`／`foreign_inked` —— 如果**别的画手一次都没**在炸弹轮廓上留过墨，
 ///   那「等别人来点炸弹底下」这条激励就不是难，而是这条命里根本没有这个来源；
 /// * `row_after` 那一行（扫描真正读的地址）这一族：`below_foreign` —— 击杀需要的墨必须落在这里，
 ///   如果这里有别人的墨而 `lit_before` 依旧全暗，缺的就是**时序**（墨在帧内被擦掉），不是墨源；
 /// * `lit_events` 逐条留名：那唯一一次亮的字节，帧首账上是谁持有它。
 ///
 /// ★`merge_lit` 与 `lit_bytes` 的**差**是本批最要紧的一格：**帧首 176 个亮的 merge 字节，到
-/// `$6AA5 sta ($7D),Y` 落笔那一刻只剩 1 个**。墨不是没有 —— 175 处墨被排在这条腿前面的擦除遍
+/// `$6AA5 sta ($7D),Y` 落笔那一刻只剩 1 个**。墨不是没有 —— 175 处墨被排在这一遍前面的擦除遍
 /// 吃掉了（`$69D6` 之前跑的东西很多：炸弹自己上一帧那个位置的 erase 遍就盖住四行里的三行，
 /// 破片与飞艇各自的擦除遍、弹壳的 entry-erase 也都在前面）。于是【P251a】那句「炸弹底下没墨」
-/// 被本批改写成一句更硬的话：**炸弹底下有墨（608 格里 436 格是别的腿的墨，帧首 176 格是亮的），
+/// 被本批改写成一句更硬的话：**炸弹底下有墨（608 格里 436 格是别的画手的墨，帧首 176 格是亮的），
 /// 但帧内顺序把它擦在扫描之前**。这就是【P253a】要问的那一问：那 175 处各自是谁擦的。
 ///
 /// **没证什么**：一枚种子一条 bot 律；账读在帧首而非 merge 那一刻（帧内 erase 先跑这件事看不见）；
@@ -1414,7 +1414,7 @@ fn p252a_whose_ink_sits_under_a_falling_bomb() {
     }
     assert_eq!(ink.frames, 5_128, "the firing life changed shape");
     assert_eq!(ink.off_page, 0, "the merge geometry walked off the page");
-    // 墨源这一族：别的腿在炸弹轮廓下留过墨，而且留得不算少
+    // 墨源这一族：别的画手在炸弹轮廓下留过墨，而且留得不算少
     assert_eq!(ink.merge_bytes, 608, "【P251a】's merge population changed");
     assert_eq!(
         (ink.self_inked, ink.foreign_inked),
@@ -1433,7 +1433,7 @@ fn p252a_whose_ink_sits_under_a_falling_bomb() {
         ],
         "whoever inked the bytes under a falling bomb, in ledger order"
     );
-    // 扫描真正读的那一行：531/608 是别的腿的墨，78 格帧首是亮的
+    // 扫描真正读的那一行：531/608 是别的画手的墨，78 格帧首是亮的
     assert_eq!(
         p252_census_lines(&ink.inked_below),
         [
@@ -1457,7 +1457,7 @@ fn p252a_whose_ink_sits_under_a_falling_bomb() {
         vec![(4_974, PageWriter::ShellPixel)],
         "the single entry gate pass is no longer the shell pixel's"
     );
-    // ★帧首亮 vs merge 时亮：**176 → 1**。差的那 175 处不是没墨，是被排在这条腿前面的
+    // ★帧首亮 vs merge 时亮：**176 → 1**。差的那 175 处不是没墨，是被排在这一遍前面的
     // 擦除遍吃掉了——这才是【P251a】那句「炸弹底下没墨」的真正形状。
     assert_eq!(
         (ink.merge_lit, ink.lit_bytes),
