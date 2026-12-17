@@ -354,17 +354,29 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// which removed **27** sites and set 277). The same batch folded **18** duplicate spellings in
 /// [`crate::domain_export`] onto that one registry, which is why the *named* total moved from
 /// 236 to **230** while no provenance was lost: a fold onto a name that already exists removes a
-/// spelling and adds none. ★That is the asymmetry to remember before touching the floor below —
-/// naming always raises `named`, folding always lowers it, and only `bare` ratchets upward.
-/// Lowering a number is the intended edit; raising one needs a sentence about why an
+/// spelling and adds none.
+/// ★【P232a】 named the **`$41xx` frame-stage family** — every address `late_entry`'s straight-line
+/// frame body hands back to: fifteen `JSR` return points plus the five addresses the ROM labels
+/// itself (`$412A`/`$4151`/`$415C`/`$416C`/`$41A1`) — **17** sites under **16** new names, setting
+/// 260 and leaving **zero** bare `$41xx` digits in the fused layer.
+/// ★【P233a】 named the **`$40xx` frame-entry family** — the entry of each routine the crate
+/// re-implements (`cold_init` `$4000`, `warm_init` `$400E`, `main_loop` `$40B4`, `late_entry`
+/// `$40DD`) plus the title printer's return point inside `warm_init` (`$402F`) — **9** sites under
+/// **5** names, setting 251 and leaving that family bare-free as well. ★Note what a *dispatch key*
+/// now is: an entry constant used as a `match` arm is still a pattern, so naming keys costs nothing
+/// and makes the arm read as `MAIN_LOOP_ENTRY => main_loop(...)`, which is the claim the witness
+/// [`crate::domain_frame_entry_naming_tests`] checks three ways at once (listing label = constant =
+/// callee). Lowering a number is the intended edit; raising one needs a sentence about why an
 /// address could not be named in [`crate::ram_map`].
+/// ★That is the asymmetry to remember before touching the floor below — naming always raises
+/// `named`, folding always lowers it, and only `bare` ratchets upward.
 const BUDGET: [(&str, usize); 6] = [
     ("cpu_ext", 0),
     ("data", 0),
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 260),
+    ("semantic_routines", 251),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to

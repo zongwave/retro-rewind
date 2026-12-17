@@ -1065,3 +1065,47 @@ pub(crate) const LATE_READ_PADDLE_RETURN: u16 = 0x41a4;
 /// [`GUN_DESTROY_TIMER`] with `$64`, which is what 【P187a】's `GUN_DESTROY_TIMER` sites count
 /// down afterwards.
 pub(crate) const LATE_EXPLODE_GUN_RETURN: u16 = 0x41f7;
+
+// ——————————————————————————————————————————————————————————————
+// 【P233a】the **frame-entry** family: the five `$40xx` addresses by which the fused layer hands
+// control between the ROM's boot and frame routines. Four are the entry point of a routine this
+// crate re-implements — `cold_init` `$4000`, `warm_init` `$400e`, `main_loop` `$40b4`,
+// `late_entry` `$40dd` — and the fifth, `$402f`, is where `warm_init` resumes once the title
+// printer returns.
+//
+// ★These four entry names are **ours**, and the listing says so in its own typography: it labels
+// these addresses `cold_init:` / `warm_init:` / `main_loop:` / `late_entry:` — lowercase, the same
+// words as the Rust routines that implement them — while the symbols *inside* those very routines
+// are the disassembler's own `WarmInit_NotHigh` (`$402c`), `MainLoop_NotDelay` (`$40b7`),
+// `LateEntry_UpdateGame` (`$412a`), `EraseAndStart_Loop` (`$42c8`). So an entry name agrees with
+// the routine table, not with a ROM symbol, and
+// [`crate::domain_frame_entry_naming_tests`] pins the three-way agreement it does have: the label
+// line above the address, this constant, and the callee written on the dispatch arm must all be
+// the same word.
+// ——————————————————————————————————————————————————————————————
+
+/// `$4000` — entry of `cold_init`: clear the score pair and fall into `warm_init`. ★The fused
+/// layer reaches it two ways and both are named here: the dispatch key that selects the
+/// `cold_init` routine, and the target of `$42D2 JMP $4000` at the tail of `erase_and_start`,
+/// which wipes four pages and then cold-starts.
+pub(crate) const COLD_INIT_ENTRY: u16 = 0x4000;
+/// `$400E` — entry of `warm_init`: raise the high score if the round beat it, print the title,
+/// wait for the start key. Reached as a dispatch key, and as the target of `$4204 JMP $400E` at
+/// the tail of `late_entry` for the frame in which [`GUN_DESTROY_TIMER`] runs out — the turret's
+/// last frame goes back to boot rather than on to the next frame.
+pub(crate) const WARM_INIT_ENTRY: u16 = 0x400e;
+/// `$402F`: return point of `$402C JSR $6D8C` (`print_title`) — the address `warm_init` compares
+/// `pc` against to learn whether the title printer is finished. ★The listing labels `$402C`
+/// `WarmInit_NotHigh`, so this address sits **inside** a block the disassembler named; the name
+/// here is ours and claims only which call returns here.
+pub(crate) const WARM_TITLE_RETURN: u16 = 0x402f;
+/// `$40B4` — entry of `main_loop`: the frame tick, which dispatches on [`DELAY_COUNTER`] into
+/// [`LATE_UPDATE_GAME`] or the frame body. ★Used three times in the fused layer: the dispatch
+/// key, plus `$41ED JMP $40B4` and `$4201 JMP $40B4` — the frame body's two ways of ending a
+/// frame and waiting for the next one.
+pub(crate) const MAIN_LOOP_ENTRY: u16 = 0x40b4;
+/// `$40DD` — entry of `late_entry`: the per-frame update whose sixteen interior stages are named
+/// in the block above. The ROM gets here from `main_loop`'s difficulty ramp
+/// (`$40B1 JMP $40DD`); the fused `main_loop` models that jump as a direct call, so this
+/// constant carries the dispatch key only.
+pub(crate) const LATE_ENTRY: u16 = 0x40dd;

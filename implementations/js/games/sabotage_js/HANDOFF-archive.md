@@ -1,8 +1,17 @@
 # HANDOFF 归档 — Sabotage (Apple II, 1981) 语义重建
 
 从 `HANDOFF.md` 分层搬出的历史批次块，** newest 在上 **，内容逐字未改（append-only 台账，只搬地方）。
-最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`（P227a 落账那天把 P221a…P214a 七块搬了下来；P231a 落账那天再搬 P226b 一块；P232a 落账那天再搬 P227a 一块）。★**计数口径按实测**：块数一律用 `grep -c '^## P' HANDOFF-archive.md` 现采（本批搬完 P227a 之后为 **138**）——此前本行写「18→19」、`HANDOFF.md` 分层句写「当前 124 块」，两处都与当时的实测 137 不符，别再传抄。
+最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`（P227a 落账那天把 P221a…P214a 七块搬了下来；P231a 落账那天再搬 P226b 一块；P232a 落账那天再搬 P227a 一块；P233a 落账那天再搬 P227b 一块——注意 newest 在上，P227b 晚于 P227a，所以放在 P227a 之上而不是 P226b 之前）。★**计数口径按实测**：块数一律用 `grep -c '^## P' HANDOFF-archive.md` 现采（本批搬完 P227a 之后为 **138**）——此前本行写「18→19」、`HANDOFF.md` 分层句写「当前 124 块」，两处都与当时的实测 137 不符，别再传抄。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
+
+## P227b（本批自指不写 SHA，用 `git log --oneline --grep='P227b'` 找）：**★表沿那两条 `assert` 换成具名 decline ＋ 一枚帧事件：`tick`/`update_game` 四条入口的返回类型整体从 `FrameSound` 换成 `FrameReport`，「忘了接事件」这条路在编译期不存在；每条骑法从此逐帧拒绝走出 40 列**
+
+- 证了什么（**律的形状**）：`sabo_scan_left`/`sabo_scan_right` 不再在表沿 `assert`，回 `SaboScan::Claimed{column,diff}` 或 `SaboScan::LeftTheCity{raw_column}`（右半越表＝`40`、左半回绕＝`0xFF`）；`sabo_cycle_reseat` 回 `SaboCycle::{Reseat, ExplodeGun, LeftCity(CityEdgeEscape)}`，`check_sabotage*` 三条入口回 `Option<CityEdgeEscape>`。★比较对象是域自己的 `GROUND_COLUMNS`，`40`/`0xFF` 从字面量变成 `raw_column` 字段 ⇒ **零新增裸址**。
+- 证了什么（**decline 只做证得到的两笔**）：右半只做表内那一笔抬 `ground[GROUND_COLUMNS-1] += 1`（列 39＝raw 40−1，与【P227a】机器实测同一笔）；左半**一笔不写**（`$44E4`/`$44E5` 是程序镜像字节）；两半都不挖表外格、不重播种 walk、不设 `mode`/`extra_drop`/`walk_y`，且 decline 时 `check_sabotage_inner` **跳过两条 draw pass**（不画）。★三条新单元证人替掉两条 `#[should_panic]`：`a_left_scan_without_a_stop_column_declines_and_reports`／`a_right_scan_without_a_stop_column_raises_the_last_column_and_reports`／`a_declined_frame_hands_the_page_to_no_one`（`Screen::new()` 整帧走完 ⇒ 页面逐字节不变＋walk 未步进）。
+- 证了什么（**事件吞不掉**）：`clock.rs` 新增 `FrameReport{sound, city_edge}`，★四条公开入口 `tick`/`tick_with_screen`/`update_game`/`update_game_with_screen` 与私有 `frame_body` 的返回类型**一起**改 ⇒ 忘记接事件的调用点编译不过；`Game` 新字段 `last_city_edge` ＋ `Game::city_edge_escape()`（`last_sound` 先例），★**不进 `DomainSnapshot`**（报告不进状态折叠 ⇒ 既有整字段/整页差分逐字节不动）。★**每条骑法逐帧拒绝**：`bot_ride_frame` 加了 `assert_eq!(game.city_edge_escape(), None, …)`，含【P227a】那条 12,144 帧长跑证人在内，一踏出合法棋盘当场红。
+- ★牙三枚：T1 补一笔机器那样的重播种 `walk.walk_x_hi = raw_column` ⇒ **3 红**；T2 去掉右半那一笔抬 ⇒ **1 红**；T3 `LeftCity(_escape) => {}`（吞事件、继续画）⇒ **3 红**；三枚都 `cp -a` 还原＋`touch`，`cmp` 逐字节相同。
+- 没证什么：★**机器那一帧照旧画**（【P227a】量到列 39／行 50 画了人）⇒ 事件报出后两侧在这一帧**已知分家**，这是把未知换成命名的分家，**不是**残差归零；★`raw_column` 是坐标不是律；★**挖**与**重播种**在域侧没有对应物（忠实复现要 `PARA_STOP_ROW[裸 X]`，索引在表外、最多 240 字节 ROM 后继；左半在程序镜像里）；★同族仍开着的两条 `assert`（`dug < PARA_STOP_ROW.len()`／落地读 `PARA_STOP_ROW[ground_height]`）本批不动；★页面残差一分未动 ⇒ 完成度仍按 **≈80%**（P226b 审计）记。
+- 闸门：`sabotage-domain --lib` **479 passed**（4.99 s＝478−2 条 `#[should_panic]`＋3 条新证人）、`sabotage-semantic --lib` **593 passed／39 ignored 同数**（199.45 s，★逐帧新增的 `city_edge_escape() == None` 在全部骑法上**一次都没触发**）、`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 干净、`cargo fmt -p sabotage-domain -p sabotage-semantic --check` 净、clippy 两 crate 内仍只剩既有那条 `domain_standalone_replay_tests.rs:443`；★裸址尺子读数不变：`bare = semantic_routines 334`／named **222**、其余五个生产文件 0 ⇒ **本批一克裸址未新增**。
 
 ## P227a（本批自指不写 SHA，用 `git log --oneline --grep='P227a'` 找）：**★“走出地面城外”那一次的落点被逐字节量出来了，而且被挖那一格是**开局要读的活状态**：右半越表挖 `$440D`——它一身两名（地面表的后继 `GROUND_PAST_END`／难度爬坡表 `PARA_DROP_RAMP` 的 entry 0），而开局那条路径正是从 entry 0 读门限 ⇒ 越表不随这条 walk 一起死，它**跨局漏出去**；左半回绕挖／抬落在**程序自己的镜像**里（`$44E4`/`$44E5`）；账 **343→334**（named 216→**222**）**
 

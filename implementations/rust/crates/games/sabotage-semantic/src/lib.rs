@@ -67,6 +67,8 @@ mod domain_flier_law_tests;
 #[cfg(test)]
 mod domain_flier_tests;
 #[cfg(test)]
+mod domain_frame_entry_naming_tests;
+#[cfg(test)]
 mod domain_frame_head_tests;
 #[cfg(test)]
 mod domain_frame_stage_naming_tests;
