@@ -23,24 +23,28 @@ use crate::ram_map::{
     GROUND_CENTRE_LEFT_COLUMN, GROUND_CENTRE_RIGHT_COLUMN, GROUND_CREST_BASE, GROUND_CREST_COLUMNS,
     GROUND_INIT_LAST_COLUMN, GROUND_TWIN_BASE, GUN_BASE_ONCE_FLAG, GUN_DESTROY_TIMER, HELI_COUNT,
     HIGH_BYTE_MASK, HIRES_ROW_HIGH_TABLE, HIRES_ROW_LOW_TABLE, LOW_BYTE_MASK, PADDLE_NUM,
-    PADDLE_SEL_FLAG, PARA_BASE, PARA_DROP_RAMP, PARA_DROP_THRESHOLD, PARA_EXTRA_DROP,
-    PARA_HORIZ_MVMT, PARA_OLD_STATUS, PARA_OLD_Y, PARA_X, PARA_Y, PARWALK_X_HI, PARWALK_X_LO,
-    PARWALK_Y, RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE, SABO_ANIM_MODE, SCORE_DELTA_HI,
-    SCORE_DELTA_LO, SCORE_HI, SCORE_LO, SCORE_SHIFT_HI, SCORE_SHIFT_LO, SCORE_SIGNIFICANT,
-    SHELL_ACTIVE, SHELL_DX_HI, SHELL_DX_LO, SHELL_DY_HI, SHELL_DY_LO, SHELL_PRE_BYTE, SHELL_X_HI,
-    SHELL_X_LO, SHELL_Y_HI, SHELL_Y_LO, SHRAPNEL_COLOR, SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS,
-    SHRAPNEL_OLD_X_COLUMN, SHRAPNEL_OLD_X_PIXEL_X8, SHRAPNEL_OLD_Y, SHRAPNEL_SPAWN_COLOR,
-    SHRAPNEL_SPAWN_COLOR_REROLLS, SHRAPNEL_SPAWN_COLOR_SET, SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET,
-    SHRAPNEL_SPAWN_COL_HI, SHRAPNEL_SPAWN_COL_LO, SHRAPNEL_SPAWN_COUNT_TABLE,
-    SHRAPNEL_SPAWN_ENTRY_X, SHRAPNEL_SPAWN_ENTRY_Y, SHRAPNEL_SPAWN_FRAGMENTS_LEFT,
-    SHRAPNEL_SPAWN_FRAGMENT_TABLE, SHRAPNEL_SPAWN_KIND, SHRAPNEL_SPAWN_ROW,
-    SHRAPNEL_SPAWN_SCAN_CURSOR, SHRAPNEL_SPAWN_VELOCITY_MASK, SHRAPNEL_SPAWN_XPOS_HALF,
-    SHRAPNEL_SPAWN_XPOS_MASK, SHRAPNEL_SPAWN_X_VELOCITY_BIAS, SHRAPNEL_SPAWN_YPOS_HALF,
-    SHRAPNEL_SPAWN_YPOS_MASK, SHRAPNEL_SPAWN_Y_VELOCITY_BIAS, SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN,
-    SHRAPNEL_X_PIXEL_X8, SHRAPNEL_X_VELOCITY, SHRAPNEL_Y, SHRAPNEL_Y_VELOCITY,
-    SIDE_PICK_INNER_LEFT, SIDE_PICK_INNER_RIGHT, SIDE_PICK_OUTER_LEFT, SIDE_PICK_OUTER_RIGHT,
-    SIDE_PICK_WINDOW_ADDS, SOUND_EFFECT, SOUND_STEP, STACK_PAGE, WALK_IN_PROGRESS, WAVE_COUNTER,
-    XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
+    PADDLE_SEL_FLAG, PARA_BASE, PARA_COLLATERAL_SCORE_RETURN, PARA_DRAW_BODY_RETURN,
+    PARA_DRAW_CHUTE_RETURN, PARA_DRAW_PASS, PARA_DROP_RAMP, PARA_DROP_THRESHOLD,
+    PARA_ERASE_BODY_RETURN, PARA_ERASE_CHUTE_RETURN, PARA_ERASE_PASS, PARA_EXPLOSION_ARM,
+    PARA_EXPLOSION_RECORD_RETURN, PARA_EXPLOSION_SCORE_RETURN, PARA_EXTRA_DROP, PARA_HORIZ_MVMT,
+    PARA_NEXT_RECORD, PARA_OLD_STATUS, PARA_OLD_Y, PARA_ROW_STORE_JOIN, PARA_ROW_TABLE,
+    PARA_SPRAY_RETURN, PARA_X, PARA_Y, PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y, RNG_WORD_HI,
+    RNG_WORD_LO, SABOTAGE_SIDE, SABO_ANIM_MODE, SCORE_DELTA_HI, SCORE_DELTA_LO, SCORE_HI, SCORE_LO,
+    SCORE_SHIFT_HI, SCORE_SHIFT_LO, SCORE_SIGNIFICANT, SHELL_ACTIVE, SHELL_DX_HI, SHELL_DX_LO,
+    SHELL_DY_HI, SHELL_DY_LO, SHELL_PRE_BYTE, SHELL_X_HI, SHELL_X_LO, SHELL_Y_HI, SHELL_Y_LO,
+    SHRAPNEL_COLOR, SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS, SHRAPNEL_OLD_X_COLUMN,
+    SHRAPNEL_OLD_X_PIXEL_X8, SHRAPNEL_OLD_Y, SHRAPNEL_SPAWN_COLOR, SHRAPNEL_SPAWN_COLOR_REROLLS,
+    SHRAPNEL_SPAWN_COLOR_SET, SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET, SHRAPNEL_SPAWN_COL_HI,
+    SHRAPNEL_SPAWN_COL_LO, SHRAPNEL_SPAWN_COUNT_TABLE, SHRAPNEL_SPAWN_ENTRY_X,
+    SHRAPNEL_SPAWN_ENTRY_Y, SHRAPNEL_SPAWN_FRAGMENTS_LEFT, SHRAPNEL_SPAWN_FRAGMENT_TABLE,
+    SHRAPNEL_SPAWN_KIND, SHRAPNEL_SPAWN_ROW, SHRAPNEL_SPAWN_SCAN_CURSOR,
+    SHRAPNEL_SPAWN_VELOCITY_MASK, SHRAPNEL_SPAWN_XPOS_HALF, SHRAPNEL_SPAWN_XPOS_MASK,
+    SHRAPNEL_SPAWN_X_VELOCITY_BIAS, SHRAPNEL_SPAWN_YPOS_HALF, SHRAPNEL_SPAWN_YPOS_MASK,
+    SHRAPNEL_SPAWN_Y_VELOCITY_BIAS, SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN, SHRAPNEL_X_PIXEL_X8,
+    SHRAPNEL_X_VELOCITY, SHRAPNEL_Y, SHRAPNEL_Y_VELOCITY, SIDE_PICK_INNER_LEFT,
+    SIDE_PICK_INNER_RIGHT, SIDE_PICK_OUTER_LEFT, SIDE_PICK_OUTER_RIGHT, SIDE_PICK_WINDOW_ADDS,
+    SOUND_EFFECT, SOUND_STEP, STACK_PAGE, WALK_IN_PROGRESS, WAVE_COUNTER, XC_TO_BYTE_TABLE,
+    XC_TO_PIXEL_TABLE,
 };
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
@@ -2912,7 +2916,7 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
         let active = !c.z;
         let _ = branch_rel(c, bus, 0xD0, 0x03, active, 0x4C);
         if !active {
-            jmp_abs(c, bus, 0x4B7A);
+            jmp_abs(c, bus, PARA_ERASE_PASS);
         } else {
             let free_fall = c.n;
             let _ = branch_rel(c, bus, 0x30, 0x08, free_fall, 0x18);
@@ -2920,7 +2924,7 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
                 clc(c, bus, 0xA5);
                 lda_zp(c, bus, 0x7D);
                 adc_imm(c, bus, 0x01);
-                jmp_abs(c, bus, 0x4B01);
+                jmp_abs(c, bus, PARA_ROW_STORE_JOIN);
             } else {
                 cmp_imm(c, bus, 0xFF);
                 let no_dec = c.z;
@@ -2937,7 +2941,7 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
             ldy_zp(c, bus, 0x7B);
             lda_abs_y(c, bus, GROUND_BASE);
             tay(c, bus, 0xB9);
-            lda_abs_y(c, bus, 0x4D4A);
+            lda_abs_y(c, bus, PARA_ROW_TABLE);
             cmp_abs_x(c, bus, PARA_Y);
             let erase = c.c;
             let _ = branch_rel(c, bus, 0xB0, 0x68, erase, 0x85);
@@ -2984,25 +2988,25 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
                         dey(c, bus, 0xA9);
                         lda_imm(c, bus, 0x01);
                         sta_zp(c, bus, 0x7E);
-                        ldx_abs_y(c, bus, 0x4D4A);
+                        ldx_abs_y(c, bus, PARA_ROW_TABLE);
                         ldy_zp(c, bus, 0x7B);
                         jsr_push(c, bus, 0xCB, 0x4B);
-                        run_to(c, bus, 0x4B40);
-                        if c.pc != 0x4B40 {
+                        run_to(c, bus, PARA_SPRAY_RETURN);
+                        if c.pc != PARA_SPRAY_RETURN {
                             return;
                         }
                         ldx_imm(c, bus, 0x00);
                         lda_imm(c, bus, 0x02);
                         jsr_push(c, bus, 0xB8, 0x5B);
-                        run_to(c, bus, 0x4B47);
-                        if c.pc != 0x4B47 {
+                        run_to(c, bus, PARA_COLLATERAL_SCORE_RETURN);
+                        if c.pc != PARA_COLLATERAL_SCORE_RETURN {
                             return;
                         }
                         ldx_zp(c, bus, 0x78);
                         lda_imm(c, bus, 0x00);
                         jsr_push(c, bus, 0x36, 0x4D);
-                        run_to(c, bus, 0x4B4E);
-                        if c.pc != 0x4B4E {
+                        run_to(c, bus, PARA_EXPLOSION_ARM);
+                        if c.pc != PARA_EXPLOSION_ARM {
                             return;
                         }
                     }
@@ -3014,20 +3018,20 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     lda_imm(c, bus, 0x00);
                     sta_abs(c, bus, SOUND_STEP);
                     jsr_push(c, bus, 0x36, 0x4D);
-                    run_to(c, bus, 0x4B5D);
-                    if c.pc != 0x4B5D {
+                    run_to(c, bus, PARA_EXPLOSION_RECORD_RETURN);
+                    if c.pc != PARA_EXPLOSION_RECORD_RETURN {
                         return;
                     }
                     ldx_imm(c, bus, 0x00);
                     lda_imm(c, bus, 0x02);
                     jsr_push(c, bus, 0xB8, 0x5B);
-                    run_to(c, bus, 0x4B64);
-                    if c.pc != 0x4B64 {
+                    run_to(c, bus, PARA_EXPLOSION_SCORE_RETURN);
+                    if c.pc != PARA_EXPLOSION_SCORE_RETURN {
                         return;
                     }
                     lda_imm(c, bus, 0x00);
                     sta_zp(c, bus, 0x79);
-                    jmp_abs(c, bus, 0x4B7A);
+                    jmp_abs(c, bus, PARA_ERASE_PASS);
                 }
             }
         }
@@ -3045,22 +3049,22 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
             let _ = branch_rel(c, bus, 0x10, 0x06, has_chute, 0x20);
             if has_chute {
                 jsr_push(c, bus, 0xE0, 0x4B);
-                run_to(c, bus, 0x4B91);
-                if c.pc != 0x4B91 {
+                run_to(c, bus, PARA_ERASE_CHUTE_RETURN);
+                if c.pc != PARA_ERASE_CHUTE_RETURN {
                     return;
                 }
             } else {
                 jsr_push(c, bus, 0xCB, 0x4B);
-                run_to(c, bus, 0x4B8B);
-                if c.pc != 0x4B8B {
+                run_to(c, bus, PARA_ERASE_BODY_RETURN);
+                if c.pc != PARA_ERASE_BODY_RETURN {
                     return;
                 }
             }
-            jmp_abs(c, bus, 0x4B97);
+            jmp_abs(c, bus, PARA_DRAW_PASS);
         } else {
             jsr_push(c, bus, 0xC3, 0x4B);
-            run_to(c, bus, 0x4B97);
-            if c.pc != 0x4B97 {
+            run_to(c, bus, PARA_DRAW_PASS);
+            if c.pc != PARA_DRAW_PASS {
                 return;
             }
         }
@@ -3078,22 +3082,22 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
             let _ = branch_rel(c, bus, 0x10, 0x06, has_chute, 0x20);
             if has_chute {
                 jsr_push(c, bus, 0xE0, 0x4B);
-                run_to(c, bus, 0x4BAE);
-                if c.pc != 0x4BAE {
+                run_to(c, bus, PARA_DRAW_CHUTE_RETURN);
+                if c.pc != PARA_DRAW_CHUTE_RETURN {
                     return;
                 }
             } else {
                 jsr_push(c, bus, 0xCB, 0x4B);
-                run_to(c, bus, 0x4BA8);
-                if c.pc != 0x4BA8 {
+                run_to(c, bus, PARA_DRAW_BODY_RETURN);
+                if c.pc != PARA_DRAW_BODY_RETURN {
                     return;
                 }
             }
-            jmp_abs(c, bus, 0x4BB4);
+            jmp_abs(c, bus, PARA_NEXT_RECORD);
         } else {
             jsr_push(c, bus, 0xC3, 0x4B);
-            run_to(c, bus, 0x4BB4);
-            if c.pc != 0x4BB4 {
+            run_to(c, bus, PARA_NEXT_RECORD);
+            if c.pc != PARA_NEXT_RECORD {
                 return;
             }
         }
@@ -3684,7 +3688,7 @@ fn got_height<B: Bus>(c: &mut Cpu, bus: &mut B) {
 fn simple_move<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_abs_x(c, bus, GROUND_BASE);
     tax(c, bus, 0xBD);
-    lda_abs_x(c, bus, 0x4D4A);
+    lda_abs_x(c, bus, PARA_ROW_TABLE);
     clc(c, bus, 0x69);
     adc_imm(c, bus, 0x04);
     sta_abs(c, bus, PARWALK_Y);

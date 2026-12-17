@@ -1305,7 +1305,7 @@ fn the_init_clear_reaches_every_summed_column_and_stops_short_of_both_bases() {
     let fresh = SemanticMachine::new();
     assert_eq!(
         still_poisoned(&fresh, GROUND_BASE),
-        Vec::new(),
+        Vec::<u16>::new(),
         "sanity: the fresh machine is not pre-loaded with the poison byte"
     );
     let untouched_values: Vec<(u16, u8)> = [0u16, 37, 38, 39]

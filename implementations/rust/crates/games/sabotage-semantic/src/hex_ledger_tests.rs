@@ -326,6 +326,23 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// when the city's height law lets the walk leave its right edge. So that byte is live state
 /// leaking into the next game, not slack after the table — see
 /// [`crate::domain_ground_band_tests::a_reseat_scan_that_leaves_the_fresh_city_digs_the_ramp_and_falls_through_the_floor`].
+/// 【P228a】 named the para record loop's **pass structure** — the two pass heads the ROM
+/// labels `UpdateParas_EraseOld` / `UpdateParas_Cont`, the row-store join `UpdateParas_Comm`,
+/// the `UpdateParas_NoCollateral` arm head, the `UpdateParas_Next` cell, the nine `JSR` return
+/// points between them, and the `$4D4A` landing-row table (three readers of that table, not
+/// two: `$4B0A`, `$4B38`, and `$59F0` where the saboteur takes his own walk row from it) —
+/// which removed **30** sites and set 304).
+/// ★That is a deliberate reading of 【P217a】's "addresses of code stay literal". What stays
+/// literal there is a **dispatch key or a branch target**: a number whose whole job is "go to
+/// that instruction". A pass head or a call's return point is a different thing — the name
+/// states which pass of the entity's update this stretch of the routine is, which is the
+/// vocabulary this ledger is written in, and the user's standard asks for the number to stop
+/// being a number. So the line drawn here is: *a code address used as a jump destination stays
+/// literal; a code address that marks a stage of the modelled routine gets named*, and each of
+/// the fifteen names is tied to machine-derived truth in
+/// [`crate::domain_para_pass_naming_tests`] (the ROM's own bytes at `$4D4A`, and the tracked
+/// disassembly `sabotage_js/docs/DISASSEMBLY.md` for the code addresses — the backend erases
+/// its code ranges to `$FF`, so those bytes are not on the machine to read).
 /// Lowering a number is the intended edit; raising one needs a sentence about why an
 /// address could not be named in [`crate::ram_map`].
 const BUDGET: [(&str, usize); 6] = [
@@ -334,7 +351,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 334),
+    ("semantic_routines", 304),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to

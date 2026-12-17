@@ -113,6 +113,60 @@ pub(crate) const PARA_Y: u16 = PARA_BASE + 3;
 /// bytes with no spare.
 pub(crate) const PARA_OLD_Y: u16 = PARA_BASE + 4;
 
+/// `$4B01` — ROM label `UpdateParas_Comm`: the para record loop's **write-new-row** join,
+/// `STA $4370,X` into [`PARA_Y`]. The chute arm reaches it by `JMP $4B01` and the free-fall
+/// arm falls through, so both motion arms end in one store. 【P228a】
+pub(crate) const PARA_ROW_STORE_JOIN: u16 = 0x4b01;
+/// `$4B40`: the return point of `$4B3D JSR $4BCB` (`draw_para_no_chute`) — the one-row body
+/// splash the collateral arm paints at the **pre-dig** height's row of [`PARA_ROW_TABLE`]
+/// (`sabotage_domain::PARA_STOP_ROW[height - 1]`, not the dug height: 【P228a】's witnesses
+/// re-check that reading on the machine).
+pub(crate) const PARA_SPRAY_RETURN: u16 = 0x4b40;
+/// `$4B47`: the return point of `$4B44 JSR $5BB8` (`increase_score`) — the 2 points the
+/// collateral arm pays for the column it just dug.
+pub(crate) const PARA_COLLATERAL_SCORE_RETURN: u16 = 0x4b47;
+/// `$4B4E` — ROM label `UpdateParas_NoCollateral`: head of the para loop's
+/// **record-the-explosion-and-score** arm (`LDA #$07` into [`SOUND_EFFECT`]). The three
+/// column guards at `$4B25`/`$4B29`/`$4B2D` branch **into** it when the column is exempt
+/// from collateral damage, so it is a merge point, not just a fall-through.
+pub(crate) const PARA_EXPLOSION_ARM: u16 = 0x4b4e;
+/// `$4B5D`: the return point of `$4B5A JSR $4D36` (`explode_para`) — record the burst at the
+/// record's own position and retire the record.
+pub(crate) const PARA_EXPLOSION_RECORD_RETURN: u16 = 0x4b5d;
+/// `$4B64`: the return point of `$4B61 JSR $5BB8` (`increase_score`) — the 2 points an
+/// exploding para is worth even on an exempt column.
+pub(crate) const PARA_EXPLOSION_SCORE_RETURN: u16 = 0x4b64;
+/// `$4B7A` — ROM label `UpdateParas_EraseOld`: head of the para loop's **erase pass**
+/// (`LDA #$01` / `STA $7E`, the mode byte the two drawing helpers read as "erase"). The
+/// inactive-record branch jumps here so it skips the motion and landing work entirely.
+pub(crate) const PARA_ERASE_PASS: u16 = 0x4b7a;
+/// `$4B8B`: the return point of `$4B88 JSR $4BCB` (`draw_para_no_chute`) — erase the one-row
+/// **body** sprite.
+pub(crate) const PARA_ERASE_BODY_RETURN: u16 = 0x4b8b;
+/// `$4B91`: the return point of `$4B8E JSR $4BE0` (the two-row chute drawer) — erase the
+/// **chute** sprite.
+pub(crate) const PARA_ERASE_CHUTE_RETURN: u16 = 0x4b91;
+/// `$4B97` — ROM label `UpdateParas_Cont`: head of the para loop's **draw pass**
+/// (`LDA #$00` / `STA $7E`), where the arms that just resolved motion, landing or
+/// retirement merge again before repainting.
+pub(crate) const PARA_DRAW_PASS: u16 = 0x4b97;
+/// `$4BA8`: the return point of `$4BA5 JSR $4BCB` (`draw_para_no_chute`) — draw the one-row
+/// body sprite, the pass that runs the `check_fall_hit` page scan.
+pub(crate) const PARA_DRAW_BODY_RETURN: u16 = 0x4ba8;
+/// `$4BAE`: the return point of `$4BAB JSR $4BE0` — draw the two-row chute sprite.
+pub(crate) const PARA_DRAW_CHUTE_RETURN: u16 = 0x4bae;
+/// `$4BB4` — ROM label `UpdateParas_Next`: the para loop's **next record** cell, and the
+/// return point of `$4BB1 JSR $4BC3` (`delay_168`, under `UpdateParas_Inactive`). Steps the
+/// `$78` cursor by [`crate::domain_export::PARA_STRIDE`] and leaves once it reaches `$28`.
+pub(crate) const PARA_NEXT_RECORD: u16 = 0x4bb4;
+/// `$4D4A` — ROM symbol `para_stop_row`: the **landing-row table**, one row per ground
+/// height, read at `$4B0A` (the landing check), `$4B38` (the collateral splash, at the
+/// pre-dig height) and `$59F0` (the saboteur's own walk row, `+ 4`). Domain:
+/// [`sabotage_domain::PARA_STOP_ROW`]. It sits just **outside** the erased code range
+/// `(0x4ABE, 0x4D4A)`, so the machine loads its bytes as data —
+/// [`crate::domain_para_pass_naming_tests`] compares them entry by entry. 【P228a】
+pub(crate) const PARA_ROW_TABLE: u16 = 0x4d4a;
+
 /// `$43E5`: the ground band's first byte — the dug columns the saboteur walks on.
 pub(crate) const GROUND_BASE: u16 = 0x43e5;
 

@@ -101,6 +101,8 @@ mod domain_para_gate_tests;
 #[cfg(test)]
 mod domain_para_landing_tests;
 #[cfg(test)]
+mod domain_para_pass_naming_tests;
+#[cfg(test)]
 mod domain_para_tests;
 #[cfg(test)]
 mod domain_restart_tests;

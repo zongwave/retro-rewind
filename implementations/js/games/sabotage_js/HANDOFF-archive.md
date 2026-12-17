@@ -1,8 +1,20 @@
 # HANDOFF 归档 — Sabotage (Apple II, 1981) 语义重建
 
 从 `HANDOFF.md` 分层搬出的历史批次块，** newest 在上 **，内容逐字未改（append-only 台账，只搬地方）。
-最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`（P227a 落账那天把 P221a…P214a 七块搬了下来，块数 7→14；P227b 落账那天再搬 P222a 一块，14→15）。
+最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`（P227a 落账那天把 P221a…P214a 七块搬了下来，块数 7→14；P228a 落账那天再搬 P223a 一块，15→16）。
 > 口径修正（P170c）：P155a／P156a／P157a 三块此前被追加到文件最末尾（挂在一段日期式记录之后），与本文件"newest 在上"的口径不符——已整体搬回 P158a 之后、P154a 之前，逐字未动一个字符，只是换了位置；搬动前后逐行排序完全相同（diff <(sort before) <(sort after) 为空）。
+
+## P223a（本批自指不写 SHA，用 `git log --oneline --grep='P223a'` 找）：**★ground 表的"邻列"不是一张新表：`$43E6`/`$43E4` ＝ 同一张表 `GROUND_BASE ± 1`——抬高的是**靠城心那一列**，挖的是**脚下那一列**；两枚中线列（16/21）一柱三职，账本 348→344**
+
+- 证了什么（**谁在挖、谁在回填**）：三条运行时写者先读完 listing 再跑进机器——① **落地挖掘**（伞兵着陆例程内）：`$4B22 LDA $43E5,X; BEQ $4B4E` 空列不挖 ⇒ `$4B27 CPX #$10`／`$4B2B CPX #$15` 两道豁免 ⇒ `$4B2F DEC $43E5,X`；★**列 16 与列 21 不许挖**。另一支（`$4B20 BPL $4B6B`，`$79` 非负时走）在 `$4B73 INC $43E5,X` 把同一格**回填** 1。② **walker 选列扫描＝`check_sabotage` 的第二分支 `$5972`**：边 1 从列 16 往下扫（`$5981 LDX #$11`＋`DEX`），比 `$43E5,X` 与 `$43E6,X`（`$5989 SEC`/`$598A SBC`）；边 2 从列 21 往上扫（`$599F LDX #$14`＋`INX`），比 `$43E5,X` 与 `$43E4,X`。③ 停下的列**若是自己半边的那枚中线** ⇒ `$5993 LDA #$FF; STA $42E8; RTS`（★不挖不抬、直接返回＝破坏成功）；否则 `$5999`/`$59B1 INC` **抬高邻列**，汇流进 `$59B4` 后由 `$59C1 DEC $43E5,X` **挖脚下这一列**。
+- ★**`$43E6`/`$43E4` 不是第二张表**：`X` 从头到尾停在**候选列**上，例程靠**移基址**去够候选列**靠城心的那一邻列**（边 1 是 `+1`，边 2 是 `−1`）⇒ **抬与挖从不落在同一格**。机器实测（跑 `$5972`）：边 1 候选列 12 ⇒ 整表只有 `(12: 4→3, 13: 0→1)` 两格动；边 2 候选列 25 ⇒ `(24: 0→1, 25: 4→3)`——镜像。
+- ★**两枚中线列一柱三职**：`$43F5`（列 16）与 `$43FA`（列 21）既是【P222a】的**内肩**（选边判据 `>=4`），又是 walker 扫描**到达即 `STA $42E8=$FF`** 的墙（`$598F`/`$59AD`），还是 `$4B27`/`$4B2B` 的**落地免挖豁免**。列号常量按 `SIDE_PICK_INNER_* − GROUND_BASE` **派生** ⇒ "墙"与"肩"从此不可能分开漂移；两道扫描的起点（`#$11`/`#$14`）＝各自中线**外一格**，本批也钉成了算式。
+- ★**两颗中线不可互换**（判别式）：`side 1` 只摆列 16 ⇒ `$42E8==$FF` 且**整张地面表一字未动**；`side 2` 同样只摆列 16 ⇒ **不炸**。⇒ "到达中线"是**按半边**算的，不是"到达城里任何一格"。
+- 命名（零新十六进制字面量 ⇒ **named 实测仍 216**）：`GROUND_CENTREWARD_RIGHT_BASE = GROUND_BASE + 1`（`$43E6`）、`GROUND_CENTREWARD_LEFT_BASE = GROUND_BASE − 1`（`$43E4`）、`GROUND_CENTRE_LEFT_COLUMN = SIDE_PICK_INNER_LEFT − GROUND_BASE`（16）、`GROUND_CENTRE_RIGHT_COLUMN = SIDE_PICK_INNER_RIGHT − GROUND_BASE`（21）；融合层 **4 处裸址**＋**2 处 `CPX` 字面量**（`0x10`/`0x15`）改读派生列号 ⇒ 账本 **348→344**。融合层这一支现在的名字：`sabo_anim`（`$5972`）／`on_right_599f`（`$599F`）／`prep_anim`（`$59B4`）。
+- ★新证人 `the_walker_scan_raises_the_centreward_neighbour_and_digs_the_column_it_lands_on` 四面口径：**律**（四枚名字逐枚等于 listing 字面量＋"两枚操作号夹住一列"＝±1＋两颗中线由内肩派生＋两个起点在外的算式）；**边 1 走一格**；**边 2 镜像**；**中线**两正两反。★喂地面的 helper 一律按**列号**而非地址，防止旧读数从证人里溜回来。
+- ★牙三枚全咬（**子集 0.32 s**，跑完 `cp -a` 还原＋`touch`＋`cmp` 证逐字节相同）：邻列基址 `+1→+2` ⇒ **2 红／0.11 s**；列号 16 写成字面量 `15` ⇒ **2 红**；右半中线的派生换成左肩 ⇒ **2 红**。★每颗都是**新证人＋等值闸 `routine_equiv_tests::semantic_routines_match_generated_stream` 一起红**——本批证人是**机器级**的，融合层的操作数漂移由等值闸兜，**两道网各管一半**（只补证人不足以守住融合层）。
+- 没证什么：零新增世界规则、页面残差一分未动 ⇒ 完成度仍按 **≈70%** 记；★**扫描越出表尾之后落在 `$440D`/`$44E4` 上是什么**本批不建模——域侧 `sabo_scan_left`/`sabo_scan_right` 用 `assert` 把这一支判为契约外，本批只钉住"越表那一半不炸"；`$4B73` 那笔**回填**只读完 listing，**没跑进证人**（它要 `$79` 非负这条相位）；`$42E8=$FF` 之后"破坏成功"的游戏后果（分数／画面／波次）不在本批口径内。
+- 闸门：`sabotage-domain --lib` **478** 同数（5.37 s）／`sabotage-semantic --lib` 588→**589 passed／39 ignored**（204.79 s）／`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净／`cargo fmt --check` 净／clippy 两 crate 内仍只剩既有那一条（`domain_standalone_replay_tests.rs:443`）。
 
 ## P222a（本批自指不写 SHA，用 `git log --oneline --grep='P222a'` 找）：**★裸址标准的第十个家族＝ground 表的**中段**：`$43F4..$43FB` 不是一座新岛，是城中心被 `init_game` 垫起来的六列＋`check_sabotage` 读的那对**肩**；七枚名字全按 `GROUND_BASE + 窗口算式` 派生，账本 **359→348**（9 计数＋2 戴帽一起走）**
 
