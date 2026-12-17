@@ -170,6 +170,30 @@ pub(crate) const GROUND_CREST_COLUMNS: usize = 4;
 /// `$59AD`.
 pub(crate) const SIDE_PICK_INNER_RIGHT: u16 = GROUND_CREST_BASE + GROUND_CREST_COLUMNS as u16;
 
+/// The **twin** of the ground table — `$43BD`, i.e. `GROUND_BASE − 40` =
+/// `GROUND_BASE − [sabotage_domain::GROUND_COLUMNS]`. `init_game` clears the two tables
+/// side by side in one loop (`$5D5F LDX #$24` with `$5D61 STA $43E5,X` and `$5D64 STA
+/// $43BD,X`), so the same column number indexes both, forty bytes apart.
+///
+/// ★And it is the only thing that loop does: the whole ROM holds **one** reference to
+/// `$43BD` (that store) and no read of the span at its own base. The single instruction
+/// whose arithmetic can reach `$43BD..$43E4` is `check_sabotage`'s `$43E4,X` — whose `X`
+/// never drops below 21 【P223a】, i.e. never below `$4409`. On the evidence this table is
+/// **written and never read**; the witness poisons it and shows the walker scan is
+/// unaffected. Pinning that is the point of naming it — an unread table with a name stops
+/// looking like a missing feature.
+pub(crate) const GROUND_TWIN_BASE: u16 = GROUND_BASE - sabotage_domain::GROUND_COLUMNS as u16;
+
+/// The highest ground column `init_game` zeroes: `LDX #$24` counting **down to 1** (the
+/// `DEX` sits after the stores and `BNE` tests it, so column `0` never runs). ★The number
+/// is not arbitrary: derived from 【P222a】's window arithmetic it is exactly the last
+/// column the right-hand sum adds — `init` clears precisely the columns the side pick can
+/// see, and leaves the ones it cannot (`0`, and `37..39`) holding whatever RAM had. Pinned
+/// by
+/// [`crate::domain_ground_band_tests::the_init_clear_reaches_every_summed_column_and_stops_short_of_both_bases`].
+pub(crate) const GROUND_INIT_LAST_COLUMN: u16 =
+    SIDE_PICK_INNER_RIGHT - GROUND_BASE + SIDE_PICK_WINDOW_ADDS as u16;
+
 /// The ground table addressed **one column to the right of itself** — `$43E6`, i.e.
 /// `GROUND_BASE + 1`.
 ///

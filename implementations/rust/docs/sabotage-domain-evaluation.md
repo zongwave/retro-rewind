@@ -3168,3 +3168,13 @@ call A–转子–call B 在写轴上同序、页面每笔改动都有署名画�
 - **牙**：三枚全咬（子集 **0.32 s**，`cp -a` 还原＋`touch`＋`cmp`）：邻列基址 `+1→+2`／列号 16 写成 `15`／右半中线派生换成左肩——**每颗 2 红**，且都是**新证人＋`routine_equiv_tests::semantic_routines_match_generated_stream` 一起红**。★本批证人是**机器级**的，融合层操作数漂移由等值闸兜 ⇒ **命名类改动两道网都要**，只补一道会留缝。
 **本批不证明**：★扫描**越出表尾**（`$440D`/`$44E4` 那一支）本批不建模——域侧 `sabo_scan_left/right` 以 `assert` 判为契约外，本批只钉住"越表那一半不炸"；`$4B73` 回填未进证人（要 `$79` 非负的相位）；`$42E8=$FF` 之后的游戏后果（分数／画面／波次）未碰；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 1、新增行为 0。
 闸门：`sabotage-domain --lib` **478**（5.37 s）、`sabotage-semantic --lib` 588→**589 passed／39 ignored**（204.79 s）、`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 干净、`cargo fmt --check` 净、clippy 两 crate 内仍只剩既有那一条。
+
+**——P224a 落地（`git log --oneline --grep='P224a'`：`$43BD` 是 ground 的孪生，同一条循环两表都只清 1..36 列）**：**【P222a】"列 0 被整体无视"的下半句闭合——写侧也从不碰列 0**
+
+- ★`$43BD` 全 ROM **只有 1 处引用**（`init_game` 的 `$5D64 STA $43BD,X`），与 `$5D61 STA $43E5,X` 共用 `LDX #$24`／`DEX`／`BNE` 一条循环 ⇒ **一个列号、两张表、相距 40 字节**（＝`GROUND_COLUMNS`）。唯一能算进这段的指令是 `$43E4,X`，而它 `X ≥ 21` ⇒ 地址 ≥ `$4409` ⇒ **这张表被写不被读**（灌满 `#$FF` 后 walker 扫描逐字节不变，走完一遍表也一位未动）。
+- ★**同一个 off-by-one**：`STA` 在 `DEX`/`BNE` 之前 ⇒ 循环止于列 1；`#$24`＝36 ⇒ 止于列 36。两表灌 `#$FF` 跑 `$5CEC` 实测：**幸存列都是 `{0, 37, 38, 39}`**。⇒ 选边看不见列 0 不是读错，是**从不初始化**（【P222a】留的"是不是机器自己的疏漏"就此收口：写读一致）。
+- ★`init` 清的范围**恰好等于选边能加到的范围**：`GROUND_INIT_LAST_COLUMN` 由 `SIDE_PICK_INNER_RIGHT − GROUND_BASE + SIDE_PICK_WINDOW_ADDS` 派生＝36。命名两枚、**零新十六进制字面量** ⇒ **named 实测仍 216**（派生名里不写地址：裸址 −1 而 named 不涨，这本账的机制就此钉死），账本 **344→343**。
+- ★新证人 `the_init_clear_reaches_every_summed_column_and_stops_short_of_both_bases`（律／测量／孪生不被读／"从不初始化"读成什么）。★牙三枚全咬（子集 0.34 s，绝对路径还原＋`cmp`）：孪生距离 `40→39`／顶列写成 `37`／循环第二笔 store 写错表——**每颗 2 红**，且都带等值闸。
+- ★**钉住一条口径**：语义机里 `$5CEC`/`$58F8` 这类**挂钩入口**跑的是**融合层**（`semantic_routines.rs:72/82` 的 PC 分派），例程内部分支点（如 `$5972`）**没挂钩**、跑真 ROM 指令流 ⇒ 同为"跑一遍"，证据强度不同；写证人先查分派表。
+**本批不证明**：★**记下一条真缺口**——域侧 `ground: [0; GROUND_COLUMNS]`（40 列全 0）对机器只清 1..36：列 0/37..39 靠 RAM 现值（本机实测读 0 是**夹具**，不是 ROM 保证），右半扫描 `INX` 无上界、越过列 39 即走进实测非 0 的 `$440D..`，域侧以 `assert` 判为契约外 ⇒ **要么建模"未初始化列"，要么立一条写明证据的契约豁免**，这条排在后续命名之前；`$43BD` 为何存在不解释；`init` 之后还有谁写 37..39 未查全；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 1、新增行为 0。
+闸门：`sabotage-domain --lib` **478**、`sabotage-semantic --lib` 589→**590 passed／39 ignored**（最终字节复跑）、`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 干净、`cargo fmt --check` 净、clippy 两 crate 内仍只剩既有那一条。

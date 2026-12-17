@@ -1161,3 +1161,165 @@ fn the_walker_scan_raises_the_centreward_neighbour_and_digs_the_column_it_lands_
         );
     }
 }
+
+/// The byte 【P224a】's witness paints both ground tables with, so "who wrote this column"
+/// is answerable after the fact: anything still holding it was never touched.
+const POISON: u8 = 0xff;
+
+/// Which columns of the table based at `base` still hold [`POISON`].
+fn still_poisoned(m: &SemanticMachine, base: u16) -> Vec<u16> {
+    (0..sabotage_domain::GROUND_COLUMNS as u16)
+        .filter(|column| m.peek(base + column) == POISON)
+        .collect()
+}
+
+/// ★【P224a】`$43BD` is not a second kind of table: it is **the ground table's twin** — the
+/// same forty columns, forty bytes lower — and the one loop that clears them (`$5D5F LDX
+/// #$24` / `$5D61 STA $43E5,X` / `$5D64 STA $43BD,X`) **stops at column 1**, so it leaves
+/// **both bases and both three-column tails uninitialized**. ★This is the same
+/// store-then-`DEX`-then-`BNE` idiom 【P222a】 caught in the two sum windows, and it is why
+/// ground column 0 can be ignored by the whole side pick: nothing ever initialises it
+/// either, so the machine is not "reading it wrong", it never touches it at all.
+///
+/// Four lenses, in the order the asserts run:
+///
+/// 1. **The law.** `$43BD` equals [`crate::ram_map::GROUND_BASE`] minus a whole table
+///    ([`sabotage_domain::GROUND_COLUMNS`]), and the top column the clear reaches is
+///    derived from 【P222a】's window arithmetic — the last column the right-hand sum adds.
+///    ⇒ `init` clears precisely the columns the side pick is able to add up.
+/// 2. **The span, measured.** Poison both tables, run `$5CEC`, read back: for **each** base
+///    the survivors are exactly `{0, 37, 38, 39}`, and every column `1..=36` except the
+///    centre band `16..=21` (which the crest paint right after writes to `3`/`4`) is zero.
+/// 3. **The twin is unread.** Fill it with `#$FF` and run the 【P223a】 walker scan: the dig
+///    and the raise come out **byte-identical** to the unpinned run, and the twin keeps its
+///    poison — the scan never reads it, and nothing in the walk writes it.
+/// 4. **What "never initialized" reads as.** On this machine the four bytes `init` leaves
+///    alone read zero — which is *why* the domain's `ground: [0; GROUND_COLUMNS]` matches
+///    today — while the byte **one past the table's end** already holds garbage (`$440D` =
+///    80). So the zero is the RAM fixture's answer, not a ROM guarantee, and "uninitialized"
+///    is not the same statement as "zero" at these addresses.
+#[test]
+fn the_init_clear_reaches_every_summed_column_and_stops_short_of_both_bases() {
+    use crate::ram_map::{
+        GROUND_BASE, GROUND_CREST_BASE, GROUND_CREST_COLUMNS, GROUND_INIT_LAST_COLUMN,
+        GROUND_TWIN_BASE, SIDE_PICK_INNER_LEFT, SIDE_PICK_INNER_RIGHT,
+    };
+    let centre = (SIDE_PICK_INNER_LEFT - GROUND_BASE)..=(SIDE_PICK_INNER_RIGHT - GROUND_BASE);
+
+    // Lens 1 — one table, forty bytes apart; the top column is the side pick's own reach.
+    assert_eq!(GROUND_TWIN_BASE, 0x43bd, "the store at $5D64 vs listing");
+    assert_eq!(
+        GROUND_BASE - GROUND_TWIN_BASE,
+        sabotage_domain::GROUND_COLUMNS as u16,
+        "★the twin is exactly one table-width below ground, so the same column number \
+         indexes both — that is why one `DEX` loop can clear both"
+    );
+    assert_eq!(
+        GROUND_INIT_LAST_COLUMN, 36,
+        "LDX #$24 at $5D5F vs the derived column number"
+    );
+    assert_eq!(
+        GROUND_INIT_LAST_COLUMN,
+        SIDE_PICK_INNER_RIGHT - GROUND_BASE + crate::ram_map::SIDE_PICK_WINDOW_ADDS as u16,
+        "★`init` reaches exactly as far as the right-hand sum window adds: it clears the \
+         columns the side pick can see and no further"
+    );
+
+    // Lens 2 — the cleared span, measured on the board's own routine.
+    let mut m = SemanticMachine::new();
+    for offset in 0..2 * sabotage_domain::GROUND_COLUMNS as u16 + 8 {
+        m.poke(GROUND_TWIN_BASE + offset, POISON);
+    }
+    run_routine(&mut m, INIT_GAME);
+    for (name, base) in [("ground", GROUND_BASE), ("twin", GROUND_TWIN_BASE)] {
+        assert_eq!(
+            still_poisoned(&m, base),
+            vec![0, 37, 38, 39],
+            "★{name} table: the base column and the three past the summed reach are the \
+             only bytes `init` never writes — `STA` runs before `DEX`/`BNE`, so column 0 \
+             never enters the loop, and `#$24` stops three columns short of the table's end"
+        );
+    }
+    for column in 1..=GROUND_INIT_LAST_COLUMN {
+        let want = if centre.contains(&column) {
+            continue;
+        } else {
+            0
+        };
+        assert_eq!(
+            m.peek(GROUND_BASE + column),
+            want,
+            "ground column {column} should have been cleared by $5D61"
+        );
+        assert_eq!(
+            m.peek(GROUND_TWIN_BASE + column),
+            want,
+            "twin column {column} should have been cleared by $5D64"
+        );
+    }
+    assert_eq!(
+        m.peek(SIDE_PICK_INNER_LEFT),
+        3,
+        "the centre band is painted after the clear, not instead of it"
+    );
+    for offset in 0..GROUND_CREST_COLUMNS as u16 {
+        assert_eq!(
+            m.peek(GROUND_CREST_BASE + offset),
+            4,
+            "crest column {offset}"
+        );
+    }
+
+    // Lens 3 — an unread table: poison it and the walker scan cannot tell.
+    let mut m = SemanticMachine::new();
+    for column in 0..sabotage_domain::GROUND_COLUMNS as u16 {
+        m.poke(GROUND_BASE + column, 0);
+        m.poke(GROUND_TWIN_BASE + column, POISON);
+    }
+    assert_eq!(
+        m.peek(PARA_EXTRA_DROP),
+        0,
+        "gate 1: a pending extra drop would skip the scan"
+    );
+    assert_eq!(
+        m.peek(PARA_HORIZ_MVMT),
+        0,
+        "gate 2: a walk would skip the scan"
+    );
+    m.poke(GROUND_BASE + 12, 4);
+    m.poke(SABOTAGE_SIDE, 1);
+    run_routine(&mut m, SABO_CYCLE_RESEAT);
+    assert_eq!(
+        ground_moves(&m, &[(12, 4)]),
+        vec![(12, 3), (13, 1)],
+        "★with the whole twin at #$FF the scan still digs 12 and raises 13: its operands \
+         come from the ground table, not from the forty bytes below it"
+    );
+    assert_eq!(
+        still_poisoned(&m, GROUND_TWIN_BASE),
+        (0..sabotage_domain::GROUND_COLUMNS as u16).collect::<Vec<_>>(),
+        "and one walk leaves the twin exactly as it was found — no writer there either"
+    );
+
+    // Lens 4 — what "never initialized" actually reads as, on this machine.
+    let fresh = SemanticMachine::new();
+    assert_eq!(
+        still_poisoned(&fresh, GROUND_BASE),
+        Vec::new(),
+        "sanity: the fresh machine is not pre-loaded with the poison byte"
+    );
+    let untouched_values: Vec<(u16, u8)> = [0u16, 37, 38, 39]
+        .into_iter()
+        .map(|column| (column, fresh.peek(GROUND_BASE + column)))
+        .collect();
+    assert_eq!(
+        untouched_values,
+        vec![(0, 0), (37, 0), (38, 0), (39, 0)],
+        "★the four bytes `init` never writes read zero **on this machine** — which is why          the domain's `ground: [0; GROUND_COLUMNS]` matches today. The zero is the emulator's          RAM fixture, not a ROM guarantee: no instruction in the game ever initialises them."
+    );
+    assert_ne!(
+        fresh.peek(GROUND_BASE + sabotage_domain::GROUND_COLUMNS as u16),
+        0,
+        "★and “uninitialized” is emphatically not “zero” in this address space: the byte          one column past the table's end ($440D) already holds garbage (measured 80, and          $440E/$440F hold 120/160) — the very bytes a runaway right-half scan walks into,          since its `INX` has no bound. The domain refuses that walk by contract          (`sabo_scan_right` asserts), so this is a recorded gap, not a modelled rule."
+    );
+}
