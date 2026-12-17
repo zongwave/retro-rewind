@@ -174,6 +174,8 @@ mod domain_store_stream_tests;
 mod domain_survival_bot_tests;
 
 #[cfg(test)]
+mod domain_field_face_tests;
+#[cfg(test)]
 mod domain_shrapnel_tests;
 #[cfg(test)]
 mod domain_shrapnel_update_tests;

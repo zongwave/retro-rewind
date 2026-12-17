@@ -39,6 +39,7 @@
 
 use crate::domain_bomb_frame_tests::scan_window_from_machine;
 use crate::domain_export;
+use crate::domain_field_face_tests::exported_fields;
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::booted_machine_seeded;
 use crate::domain_paddle_band_tests::{
@@ -58,6 +59,7 @@ use sabotage_domain::{
     x_pixel_to_column, Bcd16, BombScanWindow, DomainSnapshot, Fixed8x8, Game, GunInput, PageWriter,
     Screen, Shell, Sighting, BOMB_CONTACT_FLOOR, GUN_ANGLE_MIN, HIRES_PAGE_BASE, SHELL_DELTA_TABLE,
 };
+use std::collections::BTreeMap;
 
 /// The nine bytes of shell slot 0 at `$42F5`: active, then `x`/`y`/`dx`/`dy` as lo/hi pairs.
 const SHELL_RECORD_0: u16 = 0x42f5;
@@ -3126,6 +3128,17 @@ struct P259bReport {
     cross264_follow: Vec<Vec<Option<GateSample>>>,
     /// (帧, 地址, 送墨者, 墨是否活到落笔, 这笔是否过了入口闸)
     cases: Vec<(u32, u16, PageWriter, bool, bool)>,
+    /// 【P265a】**字段面活跃度账**：字段名 → 这条命里它在**帧边界之间**改动过的次数。
+    /// 尺子不外借——用的就是逐帧对账那同一台 [`diff_fields`]，只是两份快照都取自会话自己
+    /// （上一帧边界 vs 这一帧边界），于是「这台尺在这条命上真的能看见哪些字段」第一次有数。
+    /// 分歧行的形状是 `name: …` 或 `name[slot]: …`，取前缀作字段名。
+    field_moves: BTreeMap<String, u32>,
+    /// 【P265a】比过字段面的**帧边界**数（＝骑过的帧数 − 1；第一帧没有上一帧可比）。
+    field_boundaries: u32,
+    /// 【P265a】机器侧 [`DomainSnapshot::printout`] 是 `None` 的帧数——RAM 导不出「这页
+    /// 40 列最近印过哪一对」，所以这一枚字段的逐帧相等在机器上**永远空转**（域说什么
+    /// 都没人反驳）。本批不修，只把它数成数。
+    printout_vacuous_frames: u32,
 }
 
 /// 【P263a】下面那趟骑乘的 **seed-0 特例**：开机词 `$0000` ＋ 送墨表第 **21** 行 ＋
@@ -3159,8 +3172,23 @@ fn p263_ride_joint(seed: u16, law: BotLaw, cap: u32) -> P259bReport {
     // 【P264a】待跟进的**交汇**（行闸＋列闸同帧绿，且只看槽 0）：同上形状
     let mut pending264: Vec<(usize, usize, u8, u8, u8)> = Vec::new();
     let mut frame: u32 = 0;
+    // 【P265a】上一帧边界的域快照（只在字段面账里用；`before` 本帧还要喂探测 Game）
+    let mut prev265: Option<DomainSnapshot> = None;
     loop {
         let before = game.snapshot().clone();
+        // 【P265a】先把字段面活跃度记上：同一台 [`diff_fields`]，两份快照都来自会话自己，
+        // 比的是**相邻两个帧边界**——这台尺在整条命上真能看见哪几枚字段，本批第一次有数。
+        if let Some(prev) = prev265.as_ref() {
+            for line in diff_fields(prev, &before) {
+                if let Some(name) = line.split([':', '[']).next() {
+                    if !name.is_empty() {
+                        *report.field_moves.entry(name.to_string()).or_insert(0) += 1;
+                    }
+                }
+            }
+            report.field_boundaries += 1;
+        }
+        prev265 = Some(before.clone());
         // 【P261a】先把上一帧挂下的入口再量一次：行/列/掩码三闸**逐帧**重算，用的全是
         // 本帧的域快照——这是真读数，不是两速外推。
         for pend in &mut pending {
@@ -3206,6 +3234,10 @@ fn p263_ride_joint(seed: u16, law: BotLaw, cap: u32) -> P259bReport {
             frame,
             &mut NoTap,
         );
+        // 【P265a】机器侧这一枚永远 `None` ⇒ 逐帧相等在这一枚上是空转，数成数。
+        if m.domain_snapshot().printout.is_none() {
+            report.printout_vacuous_frames += 1;
+        }
         let live: Vec<usize> = (0..before.bombs.len())
             .filter(|&slot| {
                 before.bombs[slot].status != 0 && before.bombs[slot].y < BOMB_CONTACT_FLOOR
@@ -4521,4 +4553,89 @@ fn p264a_the_last_mile_is_one_pixel_bit_and_the_row_gate_is_one_frame_wide() {
             P264A_FOLLOW
         );
     }
+}
+
+/// 【P265a】**字段面活跃度**：这条 CI 长命（开机词 `$0000` × 送墨表行 21，death `5,491`）上，
+/// 逐帧差分那台尺 [`diff_fields`] 真能看见哪几枚字段？哪几枚整条命**一枚都没动过**？
+/// 哪一枚在机器侧**永远无人反驳**（[`DomainSnapshot::printout`] 从 RAM 导不出来，机器侧恒
+/// `None` ⇒ 这一枚的逐帧相等是空转）？
+///
+/// 口径：尺子不外借——就是骑乘每帧跑的那一台，只是两份快照都取自**会话自己**
+/// （上一帧边界 vs 这一帧边界）。名单来自【P265a】那把字段面尺的同一份现采
+/// （[`exported_fields`]），所以「没动过」的名单与「有没有点名」的名单是同一批 39 枚。
+#[test]
+fn p265a_the_long_life_shows_which_fields_the_frame_census_can_actually_see() {
+    let r = p259b_ride_ink_over_the_board();
+    println!(
+        "P265a 帧边界 {} 个／printout 机器侧空转 {} 帧",
+        r.field_boundaries, r.printout_vacuous_frames
+    );
+    let mut moves: Vec<(&String, &u32)> = r.field_moves.iter().collect();
+    moves.sort_by_key(|(name, count)| (std::cmp::Reverse(**count), name.as_str()));
+    println!("P265a 动过的字段 {} 枚 = {:?}", r.field_moves.len(), moves);
+    let fields = exported_fields();
+    let never: Vec<&str> = fields
+        .iter()
+        .copied()
+        .filter(|f| !r.field_moves.contains_key(*f))
+        .collect();
+    println!("P265a 整条命没动过 {} 枚 = {:?}", never.len(), never);
+    // ── ① 账的**长度**：5,492 帧骑过来 ⇒ 5,491 个可比边界；printout 机器侧一个帧都没反驳过
+    assert_eq!(r.field_boundaries, 5_491, "这条 CI 长命的帧边界数变了");
+    assert_eq!(
+        r.printout_vacuous_frames, 5_492,
+        "★机器侧 printout 空转的帧数不是逐帧全量：这一枚字段在长程差分里没人反驳"
+    );
+    // ── ② 三枚记录数组是这台尺的绝对主力（**按槽计**，一枚字段一行分歧＝一个槽）
+    for (name, want) in [("shells", 40_438), ("shrapnel", 21_631), ("fliers", 20_222)] {
+        assert_eq!(
+            r.field_moves.get(name).copied().unwrap_or_default(),
+            want,
+            "{name} 的分歧行数变了——记录数组是逐帧差分吃得最饱的一面"
+        );
+    }
+    // ── ③ 四枚**每个边界都动**的字段：这台尺对它们是逐帧必查
+    for name in [
+        "drop_event_counter",
+        "flier_create_counter",
+        "paddle_num",
+        "rng_state",
+    ] {
+        assert_eq!(
+            r.field_moves.get(name).copied().unwrap_or_default(),
+            r.field_boundaries,
+            "{name} 本该每个帧边界都动过"
+        );
+    }
+    // ── ④ 39 枚里**动过的只有 28 枚**；没动过的 11 枚逐枚留名（除 printout 之外，
+    //        这十枚的机器侧读数都是从 RAM 现读的 ⇒ 「没动」是真读数，不是空转）
+    assert_eq!(
+        r.field_moves.len(),
+        28,
+        "长命上动过的字段枚数变了：{:?}",
+        moves
+    );
+    assert_eq!(
+        never,
+        vec![
+            "high_score",
+            "awaits_key",
+            "printout",
+            "is_steerable",
+            "button_fire_counter",
+            "paddle_prev",
+            "paddle_sel_flag",
+            "sabotage_side",
+            "saboteur",
+            "ground",
+            "shell_window_tail",
+        ],
+        "★这条命上逐帧差分**从没看见过动静**的那几枚换人了——门槛⑤要说清楚是哪几枚"
+    );
+    // ── ⑤ 名单同一份：尺子那边现采的 39 枚与这里的活跃度账是同一批，一枚不多一枚不少
+    assert_eq!(
+        fields.len(),
+        r.field_moves.len() + never.len(),
+        "动过的＋没动的不等于公开字段全集：口径漏了"
+    );
 }
