@@ -1304,3 +1304,32 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **写域/提交**：`implementations/js/games/swashbuckler_js/_tests/_flowsim.js`（新增测试 17）＋`gen/sprites.gen.js`＋
   `js/game.js`＋`README.md`（P40 完成项＋baseline 注记）＋`docs/P8_DYNAMIC.md`（§7.25 新增）＋HANDOFF-Swashbuckler.md（本段）。
   镜像不入库。提交前缀 `Swashbuckler`，走 `sab_commit.sh` 单路径（push 前 fetch，被拒重跑），及时 push。
+
+---
+## 重启锚（coord 写于 2026-12-17 05:1xZ，接手者先读本节）
+- **旧会话已封版**：codex 会话 `01a27c89`（12-16 01:48 起）history 打满 512K（524289>524288），任何请求含 compact 均 400，**勿再 resume**。记录已留档 `~/wzong/codex/sessions/2026/12/16/rollout-2026-12-16T01-48-46-01a27c89-….jsonl`。
+- **后端换端**：.62/.68（DeepSeek-V4-Flash）整机不可达（ssh No route，01:1x 起断 4h）。新会话用 `codex -p swashq`（= .30:8008 qwen3.8-Flash-Next-FP8，多模态可看渲染图）。
+- **断点现场（旧会话最后 30 分钟）**：在 SOURCE PANASONIC 盘发现**完整汇编源码**——MASTER.ASM + AXE.SRC/CAP.SRC/CLUB.SRC/PEG.SRC/SPEAR.SRC/STICK.SRC/FENCER.SRC（=敌人职业原盘级权威证据）。提取器已修三处：①目录项指向 T/S list 扇区（非数据扇区）；②T/S list 项=2 字节 (track,sector) 对、自 offset 12 起；③文件名字节须 &0x7f 屏蔽高位。**最后一步=修正后重新提取全部文件——先做这个**。
+- **画面还原状态**：idle 全帧 0/8192 逐像素一致（已达成）；D-move 帧 310 处不匹配待归因（跨 run 背景差 vs 未画左人形）。
+- **用户硬约束（红线）**：现阶段**所有内容不允许手绘**，复刻任务一切素材/字节必须与原盘镜像匹配；数字结论必带产物路径。
+- **history 瘦身纪律（防 512K 复发）**：大 hex/像素 dump 先落文件再在会话里只贴摘要与路径；渲染对比图长边≤768px、单请求≤2 张；每完成一个子目标把结论写进本账本，主动 /compact。
+
+## 32. P41 PANASONIC 源盘提取收口——数据扇区为 raw 布局（无 3B 链头），src4 全套报废，29 源文件字节级钉死（2026-12-17 本会话）✅
+- **接入**：续"重启锚"。前会话 extract4"修三处"后已于 02:30:41 跑过一轮（产物 `/tmp/swash_src4`），
+  本 P 做它没做完的**字节核对**，随即推翻其布局假设。
+- **★核心勘破——该盘数据扇区没有 DOS 3.3 三字节链头**：目录/VTOC/T-S list 皆标准 DOS 3.3（T/S 项 2B 自
+  offset 12、名字 &0x7f 两处旧修复成立），但**数据扇区 raw 256B 全属内容、T/S 表序＝文件序**。
+  铁证：MASTER.ASM 扇区 13:e 尾 3B "SWA"+13:d 首 3B "SHB" 原样拼接＝`.TF SWASHBUCKLER.OBJ,D2` 完整；
+  extract4 砍头模型产出原盘不存在的 "SWA**U**CKER" 断名（前会话当成"原盘笔误"，实为提取器损坏伪影）。
+- **src4 全套 29 件报废**：每扇区丢 3B；且 byte0==0x00 的扇区被误判末扇区按内容字节截断
+  （VER 3.1 少 619B＝43 扇区应 10752B 只出 10007B）。src5 判据：29/29 T-S 条目数==目录扇区数-1、
+  438 数据扇区零碰撞、EAC 行链解析全线不早于 src4（MASTER.ASM/LOADER.TXT/SWASH.MAC 等 16 件干净解析到零填充）。
+- **产物与证据**：`workshop/evidence/p41_source_panasonic_1217/`（README＋`dsk_source_extract.js`＋
+  29 文件 manifest 含逐文件 sha256＋SHA256SUMS）。盘 sha256 `82dd146c…df15`（＝P34 登记同一份）。
+  镜像与提取文件不入库（＝盘字节段），`/tmp/swash_src5/`＋重跑命令可逐字节复现。
+- **源盘内容速览（下一步的金矿）**：MASTER.ASM＝EAC 主控（`.IN` 串 FENCER/CLUB/PEG/AXE/STICK/SPEAR/ALL.SRC
+  + SWASH.MAC/ZERO/EQU + LOADER 族 + TITLESCN/SWASHSCN1-2/SWASHBAD/SWASHPEST + SOUND + SWASH.DAT）；
+  `.SRC` 内为 `.HS` 精灵形状串块（AXE1..AXE7…）＝六武器职业作者源，P38 精灵库上游。
+- **回归门**：纯取证零引擎改动，js/game.js/index.html/_tests 未触碰（smoke hash f074635e 口径不受影响）。
+- **写域/提交**：新增 `workshop/evidence/p41_source_panasonic_1217/`（4 件）＋本 HANDOFF 段。
+  提交前缀 `Swashbuckler`，走 sab_commit.sh 单路径。
