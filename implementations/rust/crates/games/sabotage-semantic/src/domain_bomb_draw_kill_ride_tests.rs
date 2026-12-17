@@ -871,3 +871,268 @@ fn p213a_the_densest_firing_life_hands_the_draw_pass_nothing() {
          re-derive the constructed witness against this ride instead"
     );
 }
+
+// ── 【P250a】行闸门的整局普查：把「从没观察到」换成「逐帧量过它差在哪」──────────
+
+/// The eight views the machine's mid-draw scan walks (`$6AE0 ldx #$00` … `cpx #$28`, five bytes
+/// apart) read off the shell table at [`SHELL_RECORD_0`].
+const P250_SCAN_VIEWS: usize = 8;
+/// The stride the scan pays for the record-width mismatch: records are nine bytes, the scan
+/// steps five ([`sabotage_domain::shell_record_bytes`] order — active, x.hi, x.lo, y.hi, y.lo).
+const P250_SCAN_STRIDE: usize = 5;
+
+/// One whole life's worth of the row-gate census. `views_*` count **scan views** (a frame can
+/// light several merge bytes, each against all eight views); `frames_*` count frames.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct P250Census {
+    /// frames the ride completed before the death
+    frames: u32,
+    /// frames that began with at least one live bomb above the contact floor
+    live_bomb_frames: u32,
+    /// frames where a live bomb **gained a byte column** (`x_hi == old_x_hi + 1`) — the only
+    /// shape where the draw scan can see a contact the shell pass could not already have eaten
+    gained_frames: u32,
+    /// merge bytes the gained-column leg was about to paint at all (sprite non-zero)
+    merge_bytes: u32,
+    /// of those, the bytes the page had already inked — 【P210a】's supply gate, kept separate
+    /// because the machine's scan at `$6AE2` never reads the page
+    lit_bytes: u32,
+    /// (lit merge byte, scan view) pairs actually compared
+    views: u32,
+    /// views that passed the row gate (`y.hi == row_after`) but not the pixel gate
+    row_only: u32,
+    /// views that passed the pixel gate but not the row gate — 【P210a】's off-by-one lives here
+    pixel_only: u32,
+    /// views that passed **both**: the machine would have run `$6B01` and then `$6B06`
+    both: u32,
+    /// over **every** live view of every painted byte: the smallest |shell row − `row_after`|
+    /// (`$6AE7`'s distance) ...
+    closest_row_dy: Option<u16>,
+    /// ... and the smallest |shell pixel − the compared pixel| (`$6AF1`'s distance, on 【P210a】's
+    /// pixel口径, which is *stricter* than the machine's byte-lo compare). Together these two
+    /// are the census' answer to "how close did the world come": a draw kill needs **both** at 0.
+    closest_pixel_dy: Option<u16>,
+    /// frames with a both-matching view, in order — a natural draw kill would appear here
+    candidates: Vec<u32>,
+}
+
+/// Read the eight scan views the way `$6AE2`/`$6AE7`/`$6AEB` read them: status at +0, the
+/// **pixel** at +1 (x.hi, not x.lo), the **row** at +3 (y.hi).
+fn p250_scan_views(m: &SemanticMachine) -> [(u8, u8, u8); P250_SCAN_VIEWS] {
+    let mut views = [(0u8, 0u8, 0u8); P250_SCAN_VIEWS];
+    for (index, view) in views.iter_mut().enumerate() {
+        let base = SHELL_RECORD_0 + (index * P250_SCAN_STRIDE) as u16;
+        *view = (m.peek(base), m.peek(base + 1), m.peek(base + 3));
+    }
+    views
+}
+
+/// Ride one seed on 【P213a】's hand (the `decide` bot — the densest firing life the board has)
+/// and compare, **every frame**, the merge bytes the bomb leg is about to paint against the
+/// eight views the mid-draw scan will walk.
+///
+/// Nothing here writes: no poked shell, no armed fixture, no second world. The only borrowed
+/// machinery is 【P210a】's neutral dry run, which exists to learn what the leg merges and had
+/// already been justified there. The shell table is read at the frame boundary — the shells move
+/// inside the frame too, and `closest_pixel_dy` is what the census reports *because* of that,
+/// not despite it.
+fn p250_census_seeded(rng_seed: u32) -> P250Census {
+    let mut m = boot_quiet_game(rng_seed);
+    let snapshot = domain_export::snapshot(&m.bus);
+    let page = Screen::from_page(&page_of(&m)).expect("the board's page is a page");
+    let mut game = Game::new(snapshot, page);
+    let mut latch = Latch::new(0x59);
+    let mut history = BotHistory::default();
+    let mut found = P250Census::default();
+    loop {
+        let view = BotView::from_snapshot(game.snapshot());
+        let key = decide(&view, &mut history, latch.frame);
+        if let Some(key) = key {
+            m.key_down(key);
+            latch.issue(key);
+            game.press_key(key);
+        }
+        let buttons = [m.bus.button[0], m.bus.button[1]];
+        let before = game.snapshot().clone();
+
+        let frame = found.frames;
+        let live: Vec<usize> = (0..before.bombs.len())
+            .filter(|&s| before.bombs[s].status != 0 && before.bombs[s].y < BOMB_CONTACT_FLOOR)
+            .collect();
+        if !live.is_empty() {
+            found.live_bomb_frames += 1;
+        }
+        let views = p250_scan_views(&m);
+        for slot in &live {
+            let bomb = before.bombs[*slot];
+            // The gained-column shape only. Any other frame the shell pass had the same
+            // geometry one pass earlier, so the draw scan has nothing the shell pass missed.
+            if u16::from(bomb.x_hi) != u16::from(bomb.old_x_hi) + 1 {
+                continue;
+            }
+            found.gained_frames += 1;
+            for merge in p210_merge_time_bytes(&m, &before, *slot) {
+                if merge.sprite & 0x7f == 0 {
+                    continue;
+                }
+                found.merge_bytes += 1;
+                if merge.lit_before != 0 {
+                    found.lit_bytes += 1;
+                }
+                let bit = (merge.sprite & 0x7f).trailing_zeros() as u16;
+                let gained = u16::from(bomb.x_hi) + u16::from(merge.side);
+                let scan_pixel = gained * 7 - 7 + bit;
+                let row_after = u16::from(bomb.y) + u16::from(merge.row_off) + 1;
+                if scan_pixel > 255 {
+                    continue;
+                }
+                for (status, pixel, row) in views {
+                    if status == 0 {
+                        continue;
+                    }
+                    found.views += 1;
+                    let rows_match = u16::from(row) == row_after;
+                    let pixels_match = u16::from(pixel) == scan_pixel;
+                    let row_dy = i32::from(row) - i32::from(row_after);
+                    let pixel_dy = i32::from(pixel) - i32::from(scan_pixel);
+                    let row_gap = row_dy.unsigned_abs() as u16;
+                    let pixel_gap = pixel_dy.unsigned_abs() as u16;
+                    if found.closest_row_dy.is_none_or(|best| row_gap < best) {
+                        found.closest_row_dy = Some(row_gap);
+                    }
+                    if found.closest_pixel_dy.is_none_or(|best| pixel_gap < best) {
+                        found.closest_pixel_dy = Some(pixel_gap);
+                    }
+                    if rows_match && pixels_match {
+                        found.both += 1;
+                        if !found.candidates.contains(&frame) {
+                            found.candidates.push(frame);
+                        }
+                    } else if rows_match {
+                        found.row_only += 1;
+                    } else if pixels_match {
+                        found.pixel_only += 1;
+                    }
+                }
+            }
+        }
+
+        let _ = game.tick(0, buttons);
+        latch.advance();
+        let pc = m.run_frame(400_000);
+        m.key_up();
+        if pc != MAIN {
+            assert_eq!(
+                pc, KEYLOOP,
+                "frame {}: left MAIN to {pc:#06X}",
+                found.frames
+            );
+            break;
+        }
+        assert_eq!(
+            game.page().page().as_slice(),
+            page_of(&m).as_slice(),
+            "frame {}: the page drifted — the census below would no longer be the board's",
+            found.frames
+        );
+        found.frames += 1;
+    }
+    found
+}
+
+/// 【P250a】the draw-kill funnel, in gate: 【P213a】 said the densest firing life hands the draw
+/// pass **nothing**; this measures **where** it stops, every frame, on the world's own bytes.
+///
+/// The funnel it pins (seed `$8ACE`, the `decide` bot, one whole life to its 5,128th frame):
+///
+/// * **77** frames began with a live bomb above the contact floor;
+/// * **10** of those had a bomb that gained a byte column (`x_hi == old_x_hi + 1`) — the only
+///   shape where the mid-draw scan can see a contact the shell pass had not eaten first;
+/// * those passes painted **48** sprite bytes, and the eight-view scan walked **298** live
+///   views against them (a byte with fewer than eight live slots compares fewer times);
+/// * **0** views passed `$6AE7 cpy $77`, **0** matched the compared column, so **0** reached
+///   the mask AND and the kill store — and **0** merge byte had been inked beforehand either.
+///
+/// The two `closest_*_dy` readings are the part that is not a zero: over those 298 views the
+/// world came within **one row** of the compared row and within **two pixel columns** of the
+/// compared column. One row is exactly the size of 【P210a】's off-by-one (`$6A9C inc $77` steps
+/// the row *before* the store, so a shell sitting on the sprite byte can never equal the row the
+/// scan compares) — measured now rather than argued.
+///
+/// ★The reading that changed this batch's口径: **the scan never reads the page.** Its gates are
+/// `shell.y.hi == $77`, `XC_TO_BYTE[shell.pixel] == $7B`, `XC_TO_PIXEL[shell.pixel] & $7C`;
+/// 【P210a】's `lit_before` is the *domain* model's supply condition, not a machine gate — so the
+/// census counts both (`merge_bytes` all painted bytes vs `lit_bytes` pre-inked ones) instead of
+/// filtering on the ink. Filtering on it would have hidden 48 bytes and 298 views.
+///
+/// What it does **not** prove: that no legal stimulus anywhere reaches the kill — one bot law,
+/// one seed, the shell table read at the frame boundary rather than at scan time, and the column
+/// gate measured on 【P210a】's pixel口径, which is **stricter** than the machine's byte-lo
+/// compare (that one repeats every page line, so a column match the census can miss exists only
+/// 40 pixels away). It does not re-derive the merge geometry (【P210a】 owns it) and it does not
+/// say whether the domain's own kill rule matches the machine's three gates — the zeros are the
+/// same either way, which is exactly why the natural witness still has to be chased.
+#[test]
+fn p250a_the_row_gate_census_counts_a_whole_life() {
+    let found = p250_census_seeded(0x8ACE);
+    if std::env::var("P250A_TRACE").is_ok() {
+        println!("census {found:?}");
+    }
+    assert_eq!(found.frames, 5_128, "the firing life changed shape");
+    assert_eq!(
+        (
+            found.live_bomb_frames,
+            found.gained_frames,
+            found.merge_bytes,
+            found.views
+        ),
+        (77, 10, 48, 298),
+        "the funnel moved — live-bomb frames / gained-column frames / painted bytes / scan views: \
+         {found:?}"
+    );
+    assert_eq!(
+        found.lit_bytes, 0,
+        "something inked a merge byte before the leg reached it: {found:?}"
+    );
+    assert_eq!(
+        (found.row_only, found.pixel_only),
+        (0, 0),
+        "a view passed a gate the funnel said nobody reached: {found:?}"
+    );
+    assert_eq!(
+        (found.closest_row_dy, found.closest_pixel_dy),
+        (Some(1), Some(2)),
+        "the closest approach moved off the one-row off-by-one: {found:?}"
+    );
+    assert_eq!(
+        (found.both, found.candidates.len()),
+        (0, 0),
+        "the world handed the draw pass a kill-shaped view after all: {found:?} — 【P210a】's \
+         construction is no longer the only witness; re-run it against this ride"
+    );
+}
+
+/// 【P250a】probe: the same census over more lives, so the "never" is not one seed's.
+#[test]
+#[ignore = "P250a probe"]
+fn p250a_probe_census_across_seeds() {
+    for seed in [0x8ACEu32, 0x0000, 0x291B, 0x1234] {
+        let started = std::time::Instant::now();
+        let found = p250_census_seeded(seed);
+        println!(
+            "seed {seed:#06x}  frames {:5}  live {:5}  gained {:5}  lit {:5}  views {:6}  \
+             row_only {:4}  pixel_only {:4}  both {}  closest_dy {:?}  candidates {:?}  {:.1}s",
+            found.frames,
+            found.live_bomb_frames,
+            found.gained_frames,
+            found.lit_bytes,
+            found.views,
+            found.row_only,
+            found.pixel_only,
+            found.both,
+            found.closest_pixel_dy,
+            found.candidates,
+            started.elapsed().as_secs_f64(),
+        );
+    }
+}
