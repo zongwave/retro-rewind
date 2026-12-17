@@ -4291,6 +4291,143 @@ fn p263a_joint_funnel_over_four_words() {
     }
 }
 
+/// 【P266a】★那 11 枚「整条命没动过」的字段，在**别的命**上动不动？尤其 `ground`／
+/// `saboteur`／`sabotage_side` 这三枚——域里 `check_sabotage` 那条轴（伞兵落地把那一列抬一格
+/// ⇒  breached ⇒ 天空一空就武装会走的人）已经有单元测试（`clock::tests::
+/// tick_arms_and_walks_the_saboteur_on_a_ground_breach`），但**从来没有一条机器逐帧对账的命**
+/// 让它进过动态部分。★这一张表数的是「我们全部的 bot 激励里，有没有一条命让伞兵真落过地」。
+/// 尺子就是【P265a】那本 `field_moves`（同一台 `diff_fields`，逐帧边界），零新机制。
+#[test]
+#[ignore = "P266a 探针：八条命逐帧对账（每条约 12~25 s ≈ 合计 2.5 分钟），成本高于一条 CI 证人"]
+fn p266a_do_the_static_fields_ever_move_on_another_life() {
+    const WATCH: [&str; 11] = [
+        "high_score",
+        "awaits_key",
+        "printout",
+        "is_steerable",
+        "button_fire_counter",
+        "paddle_prev",
+        "paddle_sel_flag",
+        "sabotage_side",
+        "saboteur",
+        "ground",
+        "shell_window_tail",
+    ];
+    for seed in [0x0000u16, 0x291B, 0x8ACE, 0xFFFF] {
+        for (name, law) in [
+            ("行21", aim_at_the_lowest_bomb as BotLaw),
+            (
+                "行22",
+                aim_at_the_lowest_bomb_and_fire_only_when_aimed as BotLaw,
+            ),
+        ] {
+            let r = p263_ride_joint(seed, law, P263A_PROBE_CAP);
+            let moved: Vec<&str> = WATCH
+                .iter()
+                .copied()
+                .filter(|f| r.field_moves.contains_key(*f))
+                .collect();
+            println!(
+                "P266a 词 {seed:#06x} {name}：死亡 {} | 帧边界 {} | 动过 {} 枚 | paras 动 {} 次 \
+                 | 11 枚里动过的 {:?} | 没动过的 {:?}",
+                r.death,
+                r.field_boundaries,
+                r.field_moves.len(),
+                r.field_moves.get("paras").copied().unwrap_or_default(),
+                moved,
+                WATCH
+                    .iter()
+                    .copied()
+                    .filter(|f| !r.field_moves.contains_key(*f))
+                    .collect::<Vec<_>>()
+            );
+        }
+    }
+}
+
+/// 【P266a】一条**没人扣扳机**的律：-boot 之后 steer key 开的那局里，玩家一个键都不按。
+/// 这是【P255a】…【P265a】那一整条「换激励」的轴上唯一没试过的一个端点——那十八条变体律与
+/// 闭环三行**全都在开枪**，而【P265a】的活跃度账显示这整个家族里 `ground`／`saboteur`／
+/// `sabotage_side` 三枚**一次都没动过**（伞兵从没落过地 ⇒ 地面没被抬起来过 ⇒
+/// `check_sabotage` 那条武装会走的人的轴从没进过领域逐帧差分）。
+/// ★不按扳机不是「更笨的玩家」，是**另一条自然激励**：天上没人打 ⇒ 伞兵落得了地。
+fn nobody_pulls_the_trigger(_view: &BotView, _history: &mut BotHistory, _frame: u32) -> Option<u8> {
+    None
+}
+
+/// 【P266a】★**会走的人第一次进领域逐帧差分**：一条没人扣扳机的命（[`nobody_pulls_the_trigger`]）
+/// 把【P265a】活跃度账里那 11 枚「整条命没动过」的 `ground`／`saboteur`／`sabotage_side`
+/// **三枚全部搬到动过那一栏**，而且是在 `bot_ride_frame` 上——每帧整页 8 KiB 与机器逐字节相等、
+/// 每帧 `diff_fields` 全量，⇒ 这三枚的动态相等从此是**机器在册**的，不是构造出来的。
+///
+/// 机理在域里早就有（`clock::tests::tick_arms_and_walks_the_saboteur_on_a_ground_breach`：
+/// 伞兵把某一列抬起来 → `check_sabotage` 见 breach → 天空一空就武装会走的人 → 他逐列走向炮），
+/// 机器侧也早就有（[`crate::domain_paddle_band_tests`] 把「一次会走的人到位 ＋ 99 帧」钉成
+/// 那些命真正死因，boom 在 f621）——★缺的从来不是规则，是**一条同时带着领域会话与机器逐帧
+/// 对账的命**：那十八条变体律与闭环三行全都在开枪，天上永远有东西可打 ⇒ 伞兵落不了地 ⇒
+/// 地面抬不起来 ⇒ 这条轴在整个 bot 家族里一次没进过动态部分（【P265a】/【P266a】探针实测八条命）。
+///
+/// ★顺带把两家的**帧号口径**写清楚，免得被当成矛盾：机器取证那条命记 boom 621／death 720，
+/// 这条领域命报 death **719**——差的那一帧是「离开 MAIN 的那一帧算不算进寿命」的口径差，
+/// 两家的 boom 是同一帧（这里 `exploding_gun_counter` 动过 **99** 次＝boom 那一帧写 `$63`
+/// ＋随后 98 次 DEC，719 − 98 ＝ **621**）。
+#[test]
+fn p266a_a_life_nobody_plays_walks_the_saboteur_into_the_frame_diff() {
+    // 两条词各一条「没人玩」的命（成本 ≈ 4 s：这两条命分别只有 719／1,130 帧）
+    let quiet = [(0x0000u16, 719_u32, 8_u32, 1_u32), (0x291B, 1_130, 68, 217)];
+    let mut walked = Vec::new();
+    for (seed, death, ground_moves, saboteur_moves) in quiet {
+        let r = p263_ride_joint(seed, nobody_pulls_the_trigger, P263A_PROBE_CAP);
+        println!(
+            "P266a 词 {seed:#06x} 没人玩：死亡 {} | 帧边界 {} | 动过 {} 枚 | ground {:?} \
+             | saboteur {:?} | sabotage_side {:?} | 计时器 {:?}",
+            r.death,
+            r.field_boundaries,
+            r.field_moves.len(),
+            r.field_moves.get("ground"),
+            r.field_moves.get("saboteur"),
+            r.field_moves.get("sabotage_side"),
+            r.field_moves.get("exploding_gun_counter"),
+        );
+        assert_eq!(
+            r.death, death,
+            "词 {seed:#06x}：这条没人玩的命死得不是那一帧"
+        );
+        assert_eq!(r.field_boundaries, death, "词 {seed:#06x}：帧边界口径");
+        assert_eq!(
+            r.field_moves.get("ground").copied(),
+            Some(ground_moves),
+            "词 {seed:#06x}：地面被抬／被挖的次数变了——会走的人那条轴的形状改了"
+        );
+        assert_eq!(
+            r.field_moves.get("saboteur").copied(),
+            Some(saboteur_moves),
+            "词 {seed:#06x}：会走的人动过的帧数变了"
+        );
+        assert_eq!(
+            r.field_moves.get("sabotage_side").copied(),
+            Some(1),
+            "词 {seed:#06x}：`sabotage_side` 应当恰好被武装那一次写一次"
+        );
+        assert_eq!(
+            r.field_moves.get("exploding_gun_counter").copied(),
+            Some(99),
+            "词 {seed:#06x}：死亡不再是「到位那一帧 ＋ 99 帧计时器」"
+        );
+        walked.push((seed, ground_moves, saboteur_moves));
+    }
+    // ★交叉口径（一把尺读两条命）：**同一本** `field_moves` 在开枪那条 CI 长命上读不到这三枚，
+    // 在这条没人玩的命上读得到 ⇒ 「换激励」而不是「换尺子」把这条轴搬进了动态部分。
+    let shooting = p259b_ride_ink_over_the_board();
+    for name in ["ground", "saboteur", "sabotage_side"] {
+        assert!(
+            !shooting.field_moves.contains_key(name),
+            "开枪那条命上 {name} 竟然动了：【P265a】钉下的那份「11 枚没动过」名单要重说"
+        );
+    }
+    println!("P266a 交叉口径 OK：{walked:?} vs 开枪命 {}", shooting.death);
+}
+
 /// 【P263a】★同一颗词 `$0000`、换一条**更长的命**——送墨表行 **22**（多一道开火闸，纯域内
 /// 10,210 帧＝seed 0 那条对账命的近两倍）。★这一趟把【P262a】那句「行、列两闸从没在同一帧
 /// 对上过」**推翻在另一条命上**：这条命对上了 3 次，其中 1 次连掩码也相交。
