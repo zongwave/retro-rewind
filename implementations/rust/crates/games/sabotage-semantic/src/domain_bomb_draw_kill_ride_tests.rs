@@ -2395,6 +2395,11 @@ struct P256Ink {
     inked_in_frame: u32,
     inked_alive_at_merge: u32,
     inked_then_erased: u32,
+    /// 【P258a】墨**没**亮到落笔，而且这一遍的擦笔根本没碰过那一格——是被别的写者抹掉的
+    /// （多半是送墨者自己那一遍的擦笔）。★旧尺子没有这一格：`inked <= 1` 时「没亮」必然
+    /// 「被这一遍擦掉」，两格分不出差别；21/22 行一次跑出 5 笔落笔，缺口才露出来（22 行 5 笔里
+    /// 3 笔落在这里）。补上它，`alive + erased + dark_other == inked` 才是**逐笔**守恒而不是巧合。
+    inked_dark_other: u32,
     inked_between_passes: u32,
     /// 落笔那一刻亮着的笔数＝击杀入口闸放行过几笔（门槛①的直接尺子）
     lit_at_merge: u32,
@@ -2489,16 +2494,22 @@ fn p256_variant_ink_census(cap: u32, variant: u8) -> P256Ink {
                         if alive {
                             ink.inked_alive_at_merge += 1;
                         }
-                        if let Some(ei) = changes[..draw_idx]
+                        // ★【P258a】三格互斥且穷尽。「被擦掉」必须擦笔落在**送墨之后**——旧码
+                        // 只要那格在落笔前有过一次擦笔就记账，擦笔早于送墨也算，于是「没亮」的
+                        // 笔数被算进 erased、又漏掉真正抹掉它的那一位写者。`inked <= 1` 的旧语料
+                        // 里这条 tightening 不改任何数字（那批 erased 全是 0），21/22 行才需要它。
+                        let erased_after_ink = changes[..draw_idx]
                             .iter()
                             .rposition(|c| c.addr == addr && c.writer == PageWriter::BombErase)
-                        {
-                            if ei > inker_idx {
-                                ink.inked_between_passes += 1;
-                            }
-                            if !alive {
-                                ink.inked_then_erased += 1;
-                            }
+                            .is_some_and(|ei| ei > inker_idx);
+                        if erased_after_ink {
+                            ink.inked_between_passes += 1;
+                        }
+                        if !alive && erased_after_ink {
+                            ink.inked_then_erased += 1;
+                        }
+                        if !alive && !erased_after_ink {
+                            ink.inked_dark_other += 1;
                         }
                         if ink.cases.len() < 8 {
                             ink.cases.push((frame, addr, inker, alive));
@@ -2575,9 +2586,9 @@ fn p256a_the_ink_table_across_the_variant_sweep() {
         let ink = p256_variant_ink_census(6_000, variant);
         assert_eq!(ink.variant, variant, "行标签必须是自己那条律");
         assert_eq!(
-            ink.inked_alive_at_merge + ink.inked_then_erased,
+            ink.inked_alive_at_merge + ink.inked_then_erased + ink.inked_dark_other,
             ink.inked_in_frame,
-            "变体 {variant}：本帧送进来的墨要么活到落笔，要么在落笔前被这枚炸弹自己的擦除遍擦掉，不能两头都不算"
+            "变体 {variant}：本帧送进来的墨要么活到落笔，要么被这枚炸弹自己的擦除遍擦掉，要么被别的写者抹掉——三格必须穷尽，不能有一笔两头都不算（【P258a】把第三格补上；这批旧语料里它恒为 0）"
         );
         assert_eq!(
             ink.frames,
@@ -2792,15 +2803,117 @@ fn p257a_probe_how_deep_the_two_laws_agree() {
     }
 }
 
-/// 【P256a】探针：把十条变体命全部用「送墨」尺子读一遍。★跑完若某条变体出现
+/// 【P258a】闭环那一族的送墨表：`P256Row` 再补两列（`dark_other`／`between`），因为这一族
+/// 第一次让 `inked` 离开 1，两格分不开就说不清账。
+type P258Row = (u8, u32, u32, Option<u32>, u32, u32, u32, u32, u32, u32);
+
+/// 【P258a】★换「指向」这条轴，是送墨第一次离开 1 的那条轴。
+///
+/// 【P256a】量了开火节拍、【P257a】把「换弹道」拆成开火相位／开火速率／扫瞄相位三条子轴，
+/// 全部挂在同一个**开环** `p = 20` 扇面上：能取样的三行送墨逐字都是 1。这批动的是没人动过的
+/// 那个自由度——**枪口朝哪**。三行都调域自己的生产律（不是测试里现写的指向算术）：
+///
+/// | 行 | 律 | 死亡帧 | 有活炸弹的帧 | merge 字节 | 落笔时亮 | 本帧送墨 | 活到落笔 | 被这遍擦掉 | 被别的写者抹掉 |
+/// |---|---|---|---|---|---|---|---|---|---|
+/// | 20 | `lead_nearest_threat`（**不看炸弹**） | 5,092 | 117 | 928 | **39** | **0** | 0 | 0 | 0 |
+/// | 21 | `shoot_bombs_first`（先打最低那枚） | **5,491** | 178 | 1,416 | 4 | **5** | 4 | 1 | 0 |
+/// | 22 | 21 ＋只在已瞄准时开火 | 跑满 6,000 上限 | 144 | 1,120 | 6 | **5** | 2 | 0 | 3 |
+///
+/// ★两件事分开说清：
+/// * **证到的**：`inked` 从 1 变成 5——同一格「弹壳像素落进下落炸弹这一遍合并的那一格」这件事，
+///   在**纯域内**的一条命里发生了五次，其中行 21 有四次墨活到落笔。这是门槛①的**取样条件**，
+///   此前从未具备（【P255a】整条 5,128 帧机器命只有 1 次）。
+/// * **没证到的**：门槛①要的是机器 `$6B06`／击杀扫描入口真的走进。★这五行全是域内命，
+///   没有一帧机器对账 ⇒ 下一批必须把这一族挂上机器骑法重跑，才算数。
+///
+/// 行 20 是这批最要紧的**对照**：闭环指向本身把「见过活炸弹的帧」从 77 抬到 117、把落笔时亮着的
+/// 笔数抬到 **39**，可送墨是 **0** ⇒ 「页面上有亮着的字节」跟「那一格的亮是弹壳送进来的」是两件
+/// 事，把这 39 当门槛①的读数会读错。行 20 与行 21 只差**目标表**（看不看炸弹）。
+#[test]
+fn p258a_pointing_at_the_bombs_sends_the_first_multiple_ink() {
+    let mut rows: Vec<P258Row> = Vec::new();
+    for variant in 20..=22u8 {
+        let ink = p256_variant_ink_census(6_000, variant);
+        assert_eq!(
+            ink.inked_alive_at_merge + ink.inked_then_erased + ink.inked_dark_other,
+            ink.inked_in_frame,
+            "变体 {variant}：三格必须穷尽——inked {} 笔要分完（亮 {}／这遍擦 {}／别的写者抹 {}）",
+            ink.inked_in_frame,
+            ink.inked_alive_at_merge,
+            ink.inked_then_erased,
+            ink.inked_dark_other
+        );
+        assert_eq!(
+            ink.frames,
+            crate::domain_survival_bot_tests::bot_ride_variant(6_000, variant),
+            "变体 {variant}：挂两把日志尺子的骑乘必须与裸骑乘同一条命（尺子不扰动被量的东西）"
+        );
+        assert_eq!(
+            ink.unmatched, 0,
+            "变体 {variant}：merge 字节仍要逐笔能在页面改动流里找到那一笔"
+        );
+        rows.push((
+            ink.variant,
+            ink.frames,
+            ink.bomb_frames,
+            ink.first_bomb_frame,
+            ink.merge_bytes,
+            ink.lit_at_merge,
+            ink.inked_in_frame,
+            ink.inked_alive_at_merge,
+            ink.inked_then_erased,
+            ink.inked_dark_other,
+        ));
+    }
+    assert_eq!(
+        rows.as_slice(),
+        [
+            // 变体, 帧数, 有活炸弹的帧, 首枚活炸弹, merge, 落笔时亮, 送墨, 活到落笔, 这遍擦掉, 别的写者抹掉
+            (20, 5_092, 117, Some(4_817), 928, 39, 0, 0, 0, 0),
+            (21, 5_491, 178, Some(4_817), 1_416, 4, 5, 4, 1, 0),
+            (22, 6_000, 144, Some(4_796), 1_120, 6, 5, 2, 0, 3),
+        ]
+        .as_slice(),
+        "闭环送墨表：(变体, 帧数, 有活炸弹的帧数, 首枚活炸弹帧, merge 字节, 落笔时亮, 本帧送墨, 活到落笔, 被这遍擦掉, 被别的写者抹掉)；★行 22 的 6,000 是**上限**不是死亡帧——它的死亡帧由【P258a】那条寿命证人钉在 10,210"
+    );
+    // ★送墨离开 1：这两行是门槛①的取样条件首次成立，也是它此前从未成立的反面证据。
+    assert_eq!(rows[1].6, 5, "行 21：本帧送墨 5 笔");
+    assert_eq!(rows[2].6, 5, "行 22：本帧送墨 5 笔");
+    assert_eq!(rows[0].6, 0, "行 20（不看炸弹）：一笔都没有");
+    assert_eq!(rows[0].5, 39, "行 20 落笔时亮着 39 笔——亮着的不是弹壳送的");
+}
+
+/// 【P258a】★行 22（闭环指向＋只在已瞄准时开火）把纯域内寿命从 5,128 抬到 **10,210** 帧——
+/// 是此前所有开环行最好成绩（p=20 那行的 5,128）的两倍。
+///
+/// ★口径：纯域内裸骑乘（不挂页面尺子），与【P155a】那张存活表同一条缝，因此这两个数可以直接并排。
+/// 上限给到 12,000 帧：行 22 在其内**会死**，所以这不是「跑满上限」那类读数。
+/// ★仍未证：机器逐帧对账最长仍是 5,128（门槛④），以及难度峰值只有 **1**（门槛③要 ≥2，
+/// 见 `p258a_probe_the_horizon_of_the_aimed_player`：波次峰值 5、`bomber_mode` 峰值 0x64、分数峰值 41）。
+#[test]
+fn p258a_the_aimed_player_outlives_every_open_loop_row() {
+    let open_loop = crate::domain_survival_bot_tests::bot_ride_variant(12_000, 4);
+    let aimed = crate::domain_survival_bot_tests::bot_ride_variant(12_000, 22);
+    assert_eq!(
+        open_loop, 5_128,
+        "开环基准（p=20 那行）的死亡帧必须仍是那张表的 5,128"
+    );
+    assert_eq!(
+        aimed, 10_210,
+        "闭环行的死亡帧：10,210 帧，比开环基准多一倍——这条数是「指向」这个自由度买的"
+    );
+}
+
+/// 【P256a】探针：把**全族**变体命逐条用「送墨」尺子读一遍（【P256a】十条 → 【P257a】十八条 →
+/// 【P258a】二十三条，多出来的 20/21/22 是闭环指向那一族）。★跑完若某条变体出现
 /// `alive > 0`（墨活到落笔），那才是门槛①的候选激励，必须回机器重跑一遍才算证据。
 #[test]
 #[ignore = "P256a 探针：逐变体打印送墨分布，需要 --ignored 手动跑"]
 fn p256a_probe_ink_across_policy_variants() {
-    for variant in 0..18u8 {
+    for variant in 0..23u8 {
         let ink = p256_variant_ink_census(6_000, variant);
         println!(
-            "variant {variant}: frames {} | bomb_frames {} first_bomb {:?} | merge {} | unmatched {} | lit_at_merge {} | inked {} | alive {} | erased {} | between {}",
+            "variant {variant}: frames {} | bomb_frames {} first_bomb {:?} | merge {} | unmatched {} | lit_at_merge {} | inked {} | alive {} | erased {} | dark_other {} | between {}",
             ink.frames,
             ink.bomb_frames,
             ink.first_bomb_frame,
@@ -2810,9 +2923,72 @@ fn p256a_probe_ink_across_policy_variants() {
             ink.inked_in_frame,
             ink.inked_alive_at_merge,
             ink.inked_then_erased,
+            ink.inked_dark_other,
             ink.inked_between_passes
         );
         println!("  inker   {}", p252_census_lines(&ink.inker).join(" "));
         println!("  cases   {:?}", ink.cases);
+    }
+}
+
+/// 【P258a】探针：把上限抬到 20,000 帧，量**闭环＋只在已瞄准时开火**这一行（22）到底骑多远，
+/// 并沿途记下难度／波次／`bomber_mode`／分数的最大值与「见过活炸弹的帧数」。
+///
+/// ★为什么单独立一支：6,000 帧的上限是【P256a】沿用下来的，22 行**跑满了它**——「没在 6,000 帧
+/// 内死」和「能骑多远」是两个问题，后者才是门槛③（难度 ≥2 的玩家证人）的入口。★口径同【P256a】
+/// 全部表类证人：**纯域内**骑法，无机器逐帧对账，所以这里数出来的难度/波次只能算「域内的玩家在
+/// 这个激励下会走到哪」，要当机器证据必须回 [`crate::domain_paddle_band_tests`] 那条对账骑法重跑。
+#[test]
+#[ignore = "P258a 探针：闭环玩家的寿命上限与难度读数，需要 --ignored 手动跑"]
+fn p258a_probe_the_horizon_of_the_aimed_player() {
+    const CAP: u32 = 20_000;
+    for variant in 21..=22u8 {
+        let mut game = crate::domain_opening_tests::domain_opening(Bcd16::new(0x34, 0x12));
+        let mut latch = Latch::new(0x59);
+        let mut history = BotHistory::default();
+        let mut best_difficulty = 0u8;
+        let mut best_wave = 0u8;
+        let mut best_mode = 0u8;
+        // Packed BCD compares as a raw `(hi, lo)` pair, so the running maximum needs no Ord.
+        let mut best_score = (0u8, 0u8);
+        let mut bomb_frames = 0u32;
+        let mut lives = 1u32;
+        let mut death = CAP;
+        for frame in 0..CAP {
+            let view = BotView::from_snapshot(game.snapshot());
+            let key = crate::domain_survival_bot_tests::variant_key(
+                variant,
+                &view,
+                &mut history,
+                frame,
+                latch.frame,
+            );
+            if let Some(key) = key {
+                latch.issue(key);
+                game.press_key(key);
+            }
+            latch.advance();
+            game.tick(0, [false, false]);
+            let snapshot = game.snapshot();
+            best_difficulty = best_difficulty.max(snapshot.difficulty);
+            best_wave = best_wave.max(snapshot.wave_counter);
+            best_mode = best_mode.max(snapshot.bomber_mode);
+            if (snapshot.score.hi, snapshot.score.lo) > best_score {
+                best_score = (snapshot.score.hi, snapshot.score.lo);
+            }
+            if snapshot.bombs.iter().any(|bomb| bomb.is_active()) {
+                bomb_frames += 1;
+            }
+            if snapshot.awaits_key {
+                lives += 1;
+                death = frame;
+                break;
+            }
+        }
+        println!(
+            "variant {variant}: 停止帧 {death}（上限 {CAP}）| 命数 {lives} | 见过活炸弹的帧 {bomb_frames} \
+             | 难度峰值 {best_difficulty} | 波次峰值 {best_wave} | bomber_mode 峰值 {best_mode:#04x} \
+             | 分数峰值 {best_score:?}"
+        );
     }
 }

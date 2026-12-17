@@ -10,7 +10,8 @@
 //! Two properties make the policy usable as evidence rather than as a cheat:
 //!
 //! * **Two readers, one view.** The policy is a pure function of [`BotView`],
-//!   a nine-number slice of [`DomainSnapshot`]. The domain reader copies it
+//!   a slice of [`DomainSnapshot`] — five numbers plus (since 【P258a】) the domain's own
+//!   [`DomainSnapshot::boundary_sighting`] projection. The domain reader copies it
 //!   from [`Game::snapshot`] (state the domain integrated itself); the machine
 //!   reader copies it from [`SemanticMachine::domain_snapshot`] (the same
 //!   fields decoded from 6502 RAM by the export path). The board rides assert
@@ -105,6 +106,16 @@ const FIRE_COOLDOWN: u32 = sabotage_domain::VOLLEY_COOLDOWN_FRAMES;
 /// is still the best of the six, and all six outlived every aiming variant and
 /// the triggerless control (`the_policy_variant_sweep` holds the table).
 const SWEEP_QUARTER: u32 = sabotage_domain::SWEEP_QUARTER_FRAMES;
+/// How far one strobe of a steer key walks `$42E1`: [`sabotage_domain::adjust_gun_angle`]
+/// ADDs/SUBtracts six (clamped to [`sabotage_domain::GUN_ANGLE_MIN`]..=
+/// [`sabotage_domain::GUN_ANGLE_MAX`]), while [`sabotage_domain::gun_turn_step`] moves the
+/// **live** angle at most four per frame toward it. Because the keys come in sixes, the barrel
+/// cannot be parked on an arbitrary ask — 【P258a】's closed-loop rows therefore call the barrel
+/// *aimed* when it sits within half a key step of the ask, which is as close as the keys can
+/// hold it. [`the_tolerance_is_half_a_steer_key_step`] checks the constant against the domain's
+/// own law, so the harness cannot quietly retune it.
+const STEER_KEY_STEP: u8 = 6;
+
 /// Pixels per HIRES byte column: `$4EDE` puts byte column `c` at pixel
 /// `7·(c−1)`. It is what bounds the reach of one angle — the vertical volley
 /// keeps `x / 7` constant, so a single angle covers one byte column and the fan
@@ -127,6 +138,15 @@ pub(crate) struct BotView {
     current_gun_angle: u8,
     /// `$42E8` — nonzero means the explode countdown owns the frame.
     exploding_gun_counter: u8,
+    /// 【P258a】`$42EA` plus every record that can be shot at, projected by the domain's own
+    /// [`DomainSnapshot::boundary_sighting`]. Until this batch the closed-loop laws were
+    /// unreachable
+    /// from here: [`decide`] and every variant row above 2 are **open-loop** (angle from a clock),
+    /// and the aiming laws need the falling records in the shape they take as arguments.
+    /// ★This is not a second projection: both readers call the same domain method on their own
+    /// snapshot, so a para, flier or bomb whose record the two sides disagree about fails the
+    /// per-frame `assert_eq!` before the policy may act on it.
+    sight: sabotage_domain::Sighting,
 }
 
 impl BotView {
@@ -152,6 +172,7 @@ impl BotView {
             desired_gun_angle: snapshot.desired_gun_angle,
             current_gun_angle: snapshot.current_gun_angle,
             exploding_gun_counter: snapshot.exploding_gun_counter,
+            sight: snapshot.boundary_sighting(),
         }
     }
 }
@@ -440,9 +461,11 @@ fn the_trigger_owns_the_cadence_and_the_barrel_sweeps_on_the_latch_clock() {
         desired_gun_angle: UP_ANGLE as u8,
         current_gun_angle: UP_ANGLE as u8,
         exploding_gun_counter: 0,
+        sight: sabotage_domain::Sighting::new(UP_ANGLE as u8),
     };
     let mut quiet = busy.clone();
     quiet.paras.clear();
+    quiet.sight = sabotage_domain::Sighting::default();
     let mut h_busy = BotHistory::default();
     let mut h_quiet = BotHistory::default();
     let mut keys = Vec::new();
@@ -488,6 +511,7 @@ fn the_bot_keeps_its_hands_off_the_frame_the_explode_countdown_owns() {
         desired_gun_angle: UP_ANGLE as u8,
         current_gun_angle: UP_ANGLE as u8,
         exploding_gun_counter: 0x64,
+        sight: sabotage_domain::Sighting::new(UP_ANGLE as u8),
     };
     let mut history = BotHistory::default();
     for frame in 0..4u32 {
@@ -505,6 +529,7 @@ fn the_bot_keeps_its_hands_off_the_frame_the_explode_countdown_owns() {
         desired_gun_angle: UP_ANGLE as u8,
         current_gun_angle: UP_ANGLE as u8,
         exploding_gun_counter: 0,
+        sight: sabotage_domain::Sighting::default(),
     };
     let mut fresh = BotHistory::default();
     assert_eq!(decide(&quiet, &mut fresh, 4), Some(0x20));
@@ -628,6 +653,33 @@ fn the_policy_variant_sweep() {
     }
 }
 
+/// 【P258a】The closed-loop rows call the barrel *aimed* within half [`STEER_KEY_STEP`], so
+/// this constant is a machine reading and not a tuning knob: one strobe of `$C4`/`$C6` walks
+/// `$42E1` by exactly six, and the live turret can close that gap in one frame — without both
+/// halves the fire gate of row 22 would mean something other than what it says.
+#[test]
+fn the_tolerance_is_half_a_steer_key_step() {
+    let middle = (sabotage_domain::GUN_ANGLE_MIN + sabotage_domain::GUN_ANGLE_MAX) / 2;
+    assert_eq!(
+        sabotage_domain::adjust_gun_angle(middle, sabotage_domain::ANGLE_RAISE_KEY | 0x80),
+        Some(middle + STEER_KEY_STEP),
+        "one strobe of the raise key must move exactly STEER_KEY_STEP units"
+    );
+    assert_eq!(
+        sabotage_domain::adjust_gun_angle(middle, sabotage_domain::ANGLE_LOWER_KEY | 0x80),
+        Some(middle - STEER_KEY_STEP),
+        "and the lower key must walk the same distance back"
+    );
+    let tolerance = STEER_KEY_STEP / 2;
+    assert!(middle.abs_diff(middle + tolerance) <= tolerance);
+    assert!(middle.abs_diff(middle + tolerance + 1) > tolerance);
+    assert_eq!(
+        sabotage_domain::gun_turn_step(middle, middle + tolerance),
+        middle + tolerance,
+        "the live angle must be able to sit on the ask, or the fire gate can never open"
+    );
+}
+
 /// 【P256a】The variant policies as a function, so a census can ride the **same** policy
 /// [`bot_ride_variant`] rides. Until now the switch lived inline in the ride and a second
 /// reader had nothing to borrow — that is how a duplicated sweep law gets born: two copies
@@ -738,6 +790,64 @@ pub(crate) fn variant_key(
                 Some(0x20)
             } else {
                 Some(sweep_key(frame + sigma, 20))
+            }
+        }
+        20..=22 => {
+            // 【P258a】★the closed-loop family: for the first time in this file the barrel answers
+            // **what is falling** instead of a clock. The three sub-axes of 【P257a】 (volley phase
+            // / volley rate / sweep phase) all hang off the same open-loop `p = 20` fan and all
+            // left the ink at 1; the axis none of them moved is **where the gun points**.
+            // Three rows, each one variable from its neighbour, and every law is the domain's own
+            // production code (`player_policy`), never harness arithmetic:
+            // * **20** = [`sabotage_domain::lead_nearest_threat`] — 【P153a】's crosshair, and
+            //   deliberately **bomb-blind**: [`sabotage_domain::nearest_threat`] scans paras then
+            //   aircraft and never looks at a bomb. Control row — if closed-loop steering alone
+            //   buys the bomb frames, the target order is not what was missing.
+            // * **21** = [`sabotage_domain::shoot_bombs_first`] — 【P154a】's target order: the
+            //   **lowest reachable bomb** first, and with no bomb reachable it *is* row 20. So 20
+            //   vs 21 is one variable, the target list.
+            // * **22** = row 21 with a **fire gate**: the trigger is pulled only on a frame the
+            //   barrel already sits on the ask, so the volley spends itself on shots that were
+            //   actually pointed at something. 21 vs 22 is one variable, the fire gate.
+            //
+            // ★Why this is a new axis and not a re-run of the paddle hands: a paddle writes
+            // `$42E1` absolutely, while these rows can only walk it in sixes
+            // ([`STEER_KEY_STEP`]) — which is a keyboard player, and it is what the ledger's
+            // surviving 5,128-frame life already uses. The cadence is copied from variant 4
+            // verbatim, and with nothing to aim at the law answers `None` and the row **is**
+            // variant 4, so any difference from row 4 is the aiming and nothing else.
+            let asked = view.sight.aim_with(if variant == 20 {
+                sabotage_domain::lead_nearest_threat
+            } else {
+                sabotage_domain::shoot_bombs_first
+            });
+            history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
+            let ready = history.fire_cooldown == 0;
+            let aimed = asked
+                .is_some_and(|angle| angle.abs_diff(view.current_gun_angle) <= STEER_KEY_STEP / 2);
+            if ready && (variant < 22 || aimed) {
+                history.fire_cooldown = FIRE_COOLDOWN;
+                Some(0x20)
+            } else {
+                match asked {
+                    Some(angle) if !aimed => Some(if angle > view.current_gun_angle {
+                        KEY_RAISE
+                    } else {
+                        KEY_LOWER
+                    }),
+                    // Sitting on the ask with the cadence already spent: hold the angle. A frame
+                    // with no issue does nothing to the gun — `turret_input_step` answers only
+                    // the strobed byte, and the resting one is bare.
+                    Some(_) => None,
+                    None => {
+                        if ready {
+                            history.fire_cooldown = FIRE_COOLDOWN;
+                            Some(0x20)
+                        } else {
+                            Some(sweep_key(frame, 20))
+                        }
+                    }
+                }
             }
         }
         _ => {
@@ -889,8 +999,10 @@ fn page_break_report(
 ///   `Game::snapshot()` (state the domain integrated itself) and once from
 ///   `SemanticMachine::domain_snapshot()` (the same fields decoded out of 6502 RAM
 ///   by the export path) — and the two are compared **before** [`decide`] runs.
-///   The policy cannot lean on a field the sides disagree about: the nine names in
-///   `BotView` are all nine names it has, and all nine are compared.
+///   The policy cannot lean on a field the sides disagree about: every name in `BotView` is
+///   compared, and since 【P258a】 that includes the [`sabotage_domain::Sighting`] projection, so the five
+///   numbers it started with plus the paras/fliers/bombs a closed-loop law reads all have to
+///   agree before the law may answer.
 /// * **The board hands over the byte the latch predicts.** `device_readings()` is
 ///   checked against `Latch::input` every frame, so the strobe model is measured
 ///   and not assumed: the issued byte sits on the port with bit 7 set, `$C010`
