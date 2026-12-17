@@ -1,0 +1,5811 @@
+{
+ "schema": "dd2-p130-static/v1",
+ "prgSha": "f329de1e2653499221dc4d14d0e8b1040fee87bda4daccf6098b316a1a024fe2",
+ "assertions": [
+  {
+   "ph": 41379,
+   "label": "range_test_a1a3",
+   "ok": true,
+   "bytes": "a5 19 29 0f 0a 0a a8 a5 d0 38 f9 c7 a1 a5 d1 f9 c8 a1 90 0e a5 d0 f9 c9 a1 a5 d1 f9 ca a1 b0 02 18 60 38 60"
+  },
+  {
+   "ph": 41185,
+   "label": "modegate_tail_to_walk",
+   "ok": true,
+   "bytes": "ad 22 04 c9 06 d0 e6 20 0f a2 b0 e1 a9 5f 85 29 a9 a1 85 2a a5 d1 d0 08"
+  },
+  {
+   "ph": 41487,
+   "label": "a20f_head",
+   "ok": true,
+   "bytes": "a5 d0 38 e9 a0 a5 d1 e9 00 90 10 a9 70 38 e5 d0 a9 01 e5 d1 90 05 a9 00 8d 5d 06 60"
+  },
+  {
+   "ph": 41465,
+   "label": "a1f9_family",
+   "ok": true,
+   "bytes": "ad 5d 06 c9 0a 90 0e 20 a3 a1 90 09 ad 5d 06 8d 54 06 ee 5d 06 60"
+  },
+  {
+   "ph": 41175,
+   "label": "modegate_a1f9_jump",
+   "ok": true,
+   "bytes": "ad 35 04 c9 00 d0 03 4c f9 a1"
+  }
+ ],
+ "table": {
+  "ph": "ph$0a1c7",
+  "lo_hi": "项 4B：lo=P[+0]|P[+1]<<8, hi=P[+2]|P[+3]<<8；判定 CLC ⇔ lo<=($d1:$d0)<hi",
+  "entries": [
+   {
+    "n": 0,
+    "ph": "ph$0a1c7",
+    "lo": 368,
+    "hi": 528,
+    "overlap": "-"
+   },
+   {
+    "n": 1,
+    "ph": "ph$0a1cb",
+    "lo": 336,
+    "hi": 528,
+    "overlap": "-"
+   },
+   {
+    "n": 2,
+    "ph": "ph$0a1cf",
+    "lo": 336,
+    "hi": 528,
+    "overlap": "-"
+   },
+   {
+    "n": 3,
+    "ph": "ph$0a1d3",
+    "lo": 0,
+    "hi": 192,
+    "overlap": "-"
+   },
+   {
+    "n": 4,
+    "ph": "ph$0a1d7",
+    "lo": 0,
+    "hi": 144,
+    "overlap": "-"
+   },
+   {
+    "n": 5,
+    "ph": "ph$0a1db",
+    "lo": 0,
+    "hi": 112,
+    "overlap": "-"
+   },
+   {
+    "n": 6,
+    "ph": "ph$0a1df",
+    "lo": 0,
+    "hi": 80,
+    "overlap": "-"
+   },
+   {
+    "n": 7,
+    "ph": "ph$0a1e3",
+    "lo": 0,
+    "hi": 48,
+    "overlap": "-"
+   },
+   {
+    "n": 8,
+    "ph": "ph$0a1e7",
+    "lo": 0,
+    "hi": 8,
+    "overlap": "-"
+   },
+   {
+    "n": 9,
+    "ph": "ph$0a1eb",
+    "lo": 0,
+    "hi": 48,
+    "overlap": "-"
+   },
+   {
+    "n": 10,
+    "ph": "ph$0a1ef",
+    "lo": 1284,
+    "hi": 4102,
+    "overlap": "n>=10 起落在坡道表 $A1EF／$A1F9 家族代码上"
+   },
+   {
+    "n": 11,
+    "ph": "ph$0a1f3",
+    "lo": 4625,
+    "hi": 5139,
+    "overlap": "n>=10 起落在坡道表 $A1EF／$A1F9 家族代码上"
+   },
+   {
+    "n": 12,
+    "ph": "ph$0a1f7",
+    "lo": 5653,
+    "hi": 23981,
+    "overlap": "n>=10 起落在坡道表 $A1EF／$A1F9 家族代码上"
+   },
+   {
+    "n": 13,
+    "ph": "ph$0a1fb",
+    "lo": 51462,
+    "hi": 36874,
+    "overlap": "n>=10 起落在坡道表 $A1EF／$A1F9 家族代码上"
+   },
+   {
+    "n": 14,
+    "ph": "ph$0a1ff",
+    "lo": 8206,
+    "hi": 41379,
+    "overlap": "n>=10 起落在坡道表 $A1EF／$A1F9 家族代码上"
+   },
+   {
+    "n": 15,
+    "ph": "ph$0a203",
+    "lo": 2448,
+    "hi": 23981,
+    "overlap": "n>=10 起落在坡道表 $A1EF／$A1F9 家族代码上"
+   }
+  ]
+ },
+ "ramp_a1ef": [
+  "4",
+  "5",
+  "6",
+  "10",
+  "11",
+  "12",
+  "13",
+  "14",
+  "15",
+  "16"
+ ],
+ "caller_census": [
+  {
+   "label": "jsr_a0e8",
+   "spec": "20 e8 a0",
+   "n": 0,
+   "hits": []
+  },
+  {
+   "label": "jmp_a0e8",
+   "spec": "4c e8 a0",
+   "n": 0,
+   "hits": []
+  },
+  {
+   "label": "jsr_a1a3",
+   "spec": "20 a3 a1",
+   "n": 2,
+   "hits": [
+    "ph$0a12b",
+    "ph$0a200"
+   ]
+  },
+  {
+   "label": "jsr_a20f",
+   "spec": "20 0f a2",
+   "n": 1,
+   "hits": [
+    "ph$0a0e8"
+   ]
+  },
+  {
+   "label": "jmp_a1f9",
+   "spec": "4c f9 a1",
+   "n": 1,
+   "hits": [
+    "ph$0a0de"
+   ]
+  },
+  {
+   "label": "jsr_a1f9",
+   "spec": "20 f9 a1",
+   "n": 0,
+   "hits": []
+  }
+ ],
+ "e8a0": {
+  "n": 15,
+  "pre_hist": {
+   "1": 1,
+   "4": 14
+  },
+  "hits": [
+   {
+    "ph": "ph$0aa95",
+    "pre": "4"
+   },
+   {
+    "ph": "ph$0ab0f",
+    "pre": "4"
+   },
+   {
+    "ph": "ph$122f2",
+    "pre": "1"
+   },
+   {
+    "ph": "ph$1a61f",
+    "pre": "4"
+   },
+   {
+    "ph": "ph$1aea1",
+    "pre": "4"
+   },
+   {
+    "ph": "ph$1b311",
+    "pre": "4"
+   },
+   {
+    "ph": "ph$1b4bb",
+    "pre": "4"
+   },
+   {
+    "ph": "ph$1c25d",
+    "pre": "4"
+   },
+   {
+    "ph": "ph$1c2ed",
+    "pre": "4"
+   },
+   {
+    "ph": "ph$1c4e6",
+    "pre": "4"
+   },
+   {
+    "ph": "ph$1c55d",
+    "pre": "4"
+   },
+   {
+    "ph": "ph$1d76d",
+    "pre": "4"
+   },
+   {
+    "ph": "ph$1d7cb",
+    "pre": "4"
+   },
+   {
+    "ph": "ph$1e285",
+    "pre": "4"
+   },
+   {
+    "ph": "ph$1e2d4",
+    "pre": "4"
+   }
+  ]
+ },
+ "writes": [
+  {
+   "ph": "ph$047a2",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$05080",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d1",
+   "exact": false,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$05132",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d1",
+   "exact": false,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$055c5",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d1",
+   "exact": false,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$08037",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "stage_gate_e8bit_800e"
+  },
+  {
+   "ph": "ph$09b36",
+   "op": "16",
+   "kind": "zpidx_rmw_cand",
+   "txt": "aslx $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "state75_relay_9b2f"
+  },
+  {
+   "ph": "ph$0a0b0",
+   "op": "99",
+   "kind": "absidx_cand",
+   "txt": "sta,y $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "script_stream_loader_a073"
+  },
+  {
+   "ph": "ph$0a0e5",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scenestream_modegate_a0d7"
+  },
+  {
+   "ph": "ph$0a13e",
+   "op": "99",
+   "kind": "absidx_cand",
+   "txt": "sta,y $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scenestream_walk_a0e8"
+  },
+  {
+   "ph": "ph$0a208",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $0654",
+   "exact": true,
+   "cell": "$0654",
+   "rout": "stepseq_advance_a1f9"
+  },
+  {
+   "ph": "ph$0a6ef",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$10044",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "slot_scroll_tick_8020"
+  },
+  {
+   "ph": "ph$1004a",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "slot_scroll_tick_8020"
+  },
+  {
+   "ph": "ph$10064",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "slot_scroll_tick_8020"
+  },
+  {
+   "ph": "ph$10067",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "slot_scroll_tick_8020"
+  },
+  {
+   "ph": "ph$1050b",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "mode_gate_8507"
+  },
+  {
+   "ph": "ph$12759",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "slot_classifier_a5ee"
+  },
+  {
+   "ph": "ph$12d9e",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "pair_dist_gate_ad93"
+  },
+  {
+   "ph": "ph$13559",
+   "op": "36",
+   "kind": "zpidx_rmw_cand",
+   "txt": "rolx $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "pair_measure_setup_b54a"
+  },
+  {
+   "ph": "ph$15603",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1561b",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$15785",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$157ac",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$163fe",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$167b8",
+   "op": "1e",
+   "kind": "absidx_rmw_cand",
+   "txt": "aslx $0658",
+   "exact": false,
+   "cell": "$0658",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1681f",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$17bbb",
+   "op": "46",
+   "kind": "zp_rmw",
+   "txt": "lsr $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$189bc",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "slot_advance_flag_89a1"
+  },
+  {
+   "ph": "ph$189c2",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d1",
+   "exact": false,
+   "cell": "$d1",
+   "rout": "slot_advance_flag_89a1"
+  },
+  {
+   "ph": "ph$189e0",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "sub16_step_89c5"
+  },
+  {
+   "ph": "ph$189e6",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d1",
+   "exact": false,
+   "cell": "$d1",
+   "rout": "sub16_step_89c5"
+  },
+  {
+   "ph": "ph$18c19",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "swing_svc_8c0a"
+  },
+  {
+   "ph": "ph$18c72",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "boss_meter_8c5b"
+  },
+  {
+   "ph": "ph$18d14",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scroll16_step_8d0f"
+  },
+  {
+   "ph": "ph$18d1a",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scroll16_step_8d0f"
+  },
+  {
+   "ph": "ph$18d22",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scroll16_step_8d0f"
+  },
+  {
+   "ph": "ph$18e3e",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "boss_advance_8e11"
+  },
+  {
+   "ph": "ph$18e44",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "boss_advance_8e11"
+  },
+  {
+   "ph": "ph$18e4c",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "boss_advance_8e11"
+  },
+  {
+   "ph": "ph$194da",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "stage_advance_94a7"
+  },
+  {
+   "ph": "ph$1957e",
+   "op": "99",
+   "kind": "absidx_cand",
+   "txt": "sta,y $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "stage_param_snapshot_956f"
+  },
+  {
+   "ph": "ph$1afb5",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b006",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b013",
+   "op": "e6",
+   "kind": "zp_rmw",
+   "txt": "inc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b02e",
+   "op": "e6",
+   "kind": "zp_rmw",
+   "txt": "inc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b08d",
+   "op": "e6",
+   "kind": "zp_rmw",
+   "txt": "inc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b0c2",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b13f",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $0653",
+   "exact": true,
+   "cell": "$0653",
+   "rout": "attract_record_gate_b127"
+  },
+  {
+   "ph": "ph$1b161",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $0653",
+   "exact": true,
+   "cell": "$0653",
+   "rout": "attract_record_gate_b127"
+  },
+  {
+   "ph": "ph$1b1c7",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scene_mode8a_service_b1be"
+  },
+  {
+   "ph": "ph$1b286",
+   "op": "9d",
+   "kind": "absidx_cand",
+   "txt": "sta,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode9_service_b266"
+  },
+  {
+   "ph": "ph$1b3ba",
+   "op": "9d",
+   "kind": "absidx_cand",
+   "txt": "sta,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode3_service_b37f"
+  },
+  {
+   "ph": "ph$1b3cd",
+   "op": "9d",
+   "kind": "absidx_cand",
+   "txt": "sta,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode3_service_b37f"
+  },
+  {
+   "ph": "ph$1b407",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scene_mode3_service_b37f"
+  },
+  {
+   "ph": "ph$1b40c",
+   "op": "9d",
+   "kind": "absidx_cand",
+   "txt": "sta,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode3_service_b37f"
+  },
+  {
+   "ph": "ph$1b428",
+   "op": "9d",
+   "kind": "absidx_cand",
+   "txt": "sta,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode3_service_b37f"
+  },
+  {
+   "ph": "ph$1b5e8",
+   "op": "9d",
+   "kind": "absidx_cand",
+   "txt": "sta,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode6_service_b5b9"
+  },
+  {
+   "ph": "ph$1b62b",
+   "op": "9d",
+   "kind": "absidx_cand",
+   "txt": "sta,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode6_service_b5b9"
+  },
+  {
+   "ph": "ph$1b817",
+   "op": "9d",
+   "kind": "absidx_cand",
+   "txt": "sta,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode7_service_b7ff"
+  },
+  {
+   "ph": "ph$1b91d",
+   "op": "9d",
+   "kind": "absidx_cand",
+   "txt": "sta,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_alarm_arms_bars_b915"
+  },
+  {
+   "ph": "ph$1b96d",
+   "op": "9d",
+   "kind": "absidx_cand",
+   "txt": "sta,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_alarm_arms_bars_b915"
+  },
+  {
+   "ph": "ph$1b9a1",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scene_svc_countdown_b99d"
+  },
+  {
+   "ph": "ph$1b9a7",
+   "op": "9d",
+   "kind": "absidx_cand",
+   "txt": "sta,x $0658",
+   "exact": false,
+   "cell": "$0658",
+   "rout": "scene_svc_countdown_b99d"
+  },
+  {
+   "ph": "ph$1b9b9",
+   "op": "de",
+   "kind": "absidx_rmw_cand",
+   "txt": "decx $0658",
+   "exact": false,
+   "cell": "$0658",
+   "rout": "scene_svc_countdown_b99d"
+  },
+  {
+   "ph": "ph$1b9bb",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scene_svc_countdown_b99d"
+  },
+  {
+   "ph": "ph$1b9c0",
+   "op": "9d",
+   "kind": "absidx_cand",
+   "txt": "sta,x $0658",
+   "exact": false,
+   "cell": "$0658",
+   "rout": "scene_svc_countdown_b99d"
+  },
+  {
+   "ph": "ph$1bae4",
+   "op": "9d",
+   "kind": "absidx_cand",
+   "txt": "sta,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_gate_ba70"
+  },
+  {
+   "ph": "ph$1bb36",
+   "op": "9d",
+   "kind": "absidx_cand",
+   "txt": "sta,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_gate_ba70"
+  },
+  {
+   "ph": "ph$1bd4d",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scene_gate_bd41"
+  },
+  {
+   "ph": "ph$1bd69",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scene_gate_bd41"
+  },
+  {
+   "ph": "ph$1bd6d",
+   "op": "9d",
+   "kind": "absidx_cand",
+   "txt": "sta,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_gate_bd41"
+  },
+  {
+   "ph": "ph$1bd84",
+   "op": "9d",
+   "kind": "absidx_cand",
+   "txt": "sta,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_gate_bd41"
+  },
+  {
+   "ph": "ph$1c033",
+   "op": "99",
+   "kind": "absidx_cand",
+   "txt": "sta,y $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c05a",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c0c6",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c0e7",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c0ef",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c12a",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c12e",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1cf5b",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scroll_park_run_cf3c"
+  },
+  {
+   "ph": "ph$1cf60",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scroll_park_run_cf3c"
+  },
+  {
+   "ph": "ph$1cf7b",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scroll_park_run_cf3c"
+  },
+  {
+   "ph": "ph$1cf7f",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scroll_park_run_cf3c"
+  },
+  {
+   "ph": "ph$1cf8e",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scroll_park_test_cf8c"
+  },
+  {
+   "ph": "ph$1cfb0",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scroll_park_test_cf8c"
+  },
+  {
+   "ph": "ph$1cfb5",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scroll_park_test_cf8c"
+  },
+  {
+   "ph": "ph$1d001",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scroll_park_wide_cfc4"
+  },
+  {
+   "ph": "ph$1d006",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scroll_park_wide_cfc4"
+  },
+  {
+   "ph": "ph$1d031",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scroll_park_wide_cfc4"
+  },
+  {
+   "ph": "ph$1d035",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scroll_park_wide_cfc4"
+  },
+  {
+   "ph": "ph$1d38e",
+   "op": "26",
+   "kind": "zp_rmw",
+   "txt": "rol $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "spawn_record_clip_d2a7"
+  },
+  {
+   "ph": "ph$1d772",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "sprite_seq_reload_d741"
+  },
+  {
+   "ph": "ph$1d7d0",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "sprite_seq_reload_d741"
+  },
+  {
+   "ph": "ph$1d933",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1d93e",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1d966",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1d96a",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1d9e4",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scroll_commit_alt2_d99b"
+  },
+  {
+   "ph": "ph$1d9e6",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scroll_commit_alt2_d99b"
+  },
+  {
+   "ph": "ph$1da29",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "player_pos_orchestrate"
+  },
+  {
+   "ph": "ph$1da2d",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "player_pos_orchestrate"
+  },
+  {
+   "ph": "ph$1dce5",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1dcea",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1dd26",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "cam_pair_cond_clamp_dd0b"
+  },
+  {
+   "ph": "ph$1dd2c",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "cam_pair_cond_clamp_dd0b"
+  },
+  {
+   "ph": "ph$1dd45",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "cam_pair_cond_clamp_dd0b"
+  },
+  {
+   "ph": "ph$1dd4b",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "cam_pair_cond_clamp_dd0b"
+  },
+  {
+   "ph": "ph$1ddae",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "cam_view_bounds_clamp_dd8d"
+  },
+  {
+   "ph": "ph$1ddb4",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "cam_view_bounds_clamp_dd8d"
+  },
+  {
+   "ph": "ph$1ddd8",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "cam_view_bounds_clamp_dd8d"
+  },
+  {
+   "ph": "ph$1ddde",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "cam_view_bounds_clamp_dd8d"
+  },
+  {
+   "ph": "ph$1dffe",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "stream_clamp_to_bounds"
+  },
+  {
+   "ph": "ph$1e004",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "stream_clamp_to_bounds"
+  },
+  {
+   "ph": "ph$1e019",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "stream_clamp_to_bounds"
+  },
+  {
+   "ph": "ph$1e01f",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "stream_clamp_to_bounds"
+  },
+  {
+   "ph": "ph$1efac",
+   "op": "16",
+   "kind": "zpidx_rmw_cand",
+   "txt": "aslx $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "attract_park_loop_ef1f"
+  },
+  {
+   "ph": "ph$1f1f6",
+   "op": "8d",
+   "kind": "abs_w",
+   "txt": "sta $0653",
+   "exact": true,
+   "cell": "$0653",
+   "rout": "attract_anim_driver_f1a8"
+  },
+  {
+   "ph": "ph$1f227",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "attract_anim_driver_f1a8"
+  },
+  {
+   "ph": "ph$1fc05",
+   "op": "46",
+   "kind": "zp_rmw",
+   "txt": "lsr $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "string_char_sel_fc04"
+  },
+  {
+   "ph": "ph$2552a",
+   "op": "85",
+   "kind": "zp_w",
+   "txt": "sta $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$27486",
+   "op": "7e",
+   "kind": "absidx_rmw_cand",
+   "txt": "rorx $d1",
+   "exact": false,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$30770",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $d1",
+   "exact": false,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$30df2",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3137f",
+   "op": "6",
+   "kind": "zp_rmw",
+   "txt": "asl $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$315f2",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$359a2",
+   "op": "84",
+   "kind": "zp_w",
+   "txt": "sty $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$36254",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d1",
+   "exact": false,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$363dd",
+   "op": "de",
+   "kind": "absidx_rmw_cand",
+   "txt": "decx $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$39d9b",
+   "op": "fe",
+   "kind": "absidx_rmw_cand",
+   "txt": "incx $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d3ec",
+   "op": "e6",
+   "kind": "zp_rmw",
+   "txt": "inc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d8b9",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $d1",
+   "exact": false,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d939",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3dc65",
+   "op": "e6",
+   "kind": "zp_rmw",
+   "txt": "inc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3dca7",
+   "op": "46",
+   "kind": "zp_rmw",
+   "txt": "lsr $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3dcd3",
+   "op": "e6",
+   "kind": "zp_rmw",
+   "txt": "inc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e6ac",
+   "op": "e6",
+   "kind": "zp_rmw",
+   "txt": "inc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e795",
+   "op": "e6",
+   "kind": "zp_rmw",
+   "txt": "inc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e83b",
+   "op": "e6",
+   "kind": "zp_rmw",
+   "txt": "inc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e97e",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e98b",
+   "op": "e6",
+   "kind": "zp_rmw",
+   "txt": "inc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e9e3",
+   "op": "e6",
+   "kind": "zp_rmw",
+   "txt": "inc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3ea27",
+   "op": "e6",
+   "kind": "zp_rmw",
+   "txt": "inc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$000cf",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $cb,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0010b",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $dc,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0011d",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d8,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$00a72",
+   "op": "36",
+   "kind": "zpidx_rmw_cand",
+   "txt": "rolx $cf,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$03488",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $cf,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$03e84",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $c0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$04045",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$04047",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$04085",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $c3,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$04328",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $c6,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0432b",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c3,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0442a",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$047a2",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $d0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$04bcd",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $c3,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$05017",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c6,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$05019",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $c1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$05080",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$05132",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$054c6",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $cc,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$054c8",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $d8,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$055c3",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$055c5",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$064a9",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $cf,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0808f",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_scan_8058"
+  },
+  {
+   "ph": "ph$0809f",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_scan_8058"
+  },
+  {
+   "ph": "ph$08175",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $df,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$081e9",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_decay_tail_81ca"
+  },
+  {
+   "ph": "ph$0822b",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_restart_tail_81f2"
+  },
+  {
+   "ph": "ph$082b7",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "anim_walk_fwd_8287"
+  },
+  {
+   "ph": "ph$082f0",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "anim_clamp34_82db"
+  },
+  {
+   "ph": "ph$08321",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "anim_walk_back_82f3"
+  },
+  {
+   "ph": "ph$08359",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_init_tail_a_8343"
+  },
+  {
+   "ph": "ph$08386",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "anim_init3_8370"
+  },
+  {
+   "ph": "ph$083c3",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_init_tail_b_83ad"
+  },
+  {
+   "ph": "ph$08401",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "anim_init_83eb"
+  },
+  {
+   "ph": "ph$0842e",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "anim_init2_8418"
+  },
+  {
+   "ph": "ph$085cb",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "anim_opp_gate_85c2"
+  },
+  {
+   "ph": "ph$08631",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "anim_opp_mark_861f"
+  },
+  {
+   "ph": "ph$0867b",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "anim6_timer_866b"
+  },
+  {
+   "ph": "ph$0869d",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "anim5_latch_8693"
+  },
+  {
+   "ph": "ph$086c2",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "anim7_timer_86b2"
+  },
+  {
+   "ph": "ph$086e5",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "anim8_timer_86d7"
+  },
+  {
+   "ph": "ph$08708",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "anim7_relay18_86fa"
+  },
+  {
+   "ph": "ph$0872b",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "anim8_relay18_871d"
+  },
+  {
+   "ph": "ph$0874e",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "anim9_hold_8740"
+  },
+  {
+   "ph": "ph$0877c",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state26_gate_876b"
+  },
+  {
+   "ph": "ph$087d3",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pose7scale_a_87bf"
+  },
+  {
+   "ph": "ph$087f7",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pose7scale_a_87bf"
+  },
+  {
+   "ph": "ph$08817",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pose7scale_b_8803"
+  },
+  {
+   "ph": "ph$0884c",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pose7scale_c_8838"
+  },
+  {
+   "ph": "ph$08881",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pose7scale_d_886d"
+  },
+  {
+   "ph": "ph$088cd",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pose7_bfstate_889d"
+  },
+  {
+   "ph": "ph$08913",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pose7_refresh2_88ff"
+  },
+  {
+   "ph": "ph$08946",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pose7_timer_8932"
+  },
+  {
+   "ph": "ph$08960",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pose7_timer_8932"
+  },
+  {
+   "ph": "ph$08980",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pose7_timer_b_896c"
+  },
+  {
+   "ph": "ph$0899a",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pose7_timer_b_896c"
+  },
+  {
+   "ph": "ph$089ba",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pose7_timer_c_89a6"
+  },
+  {
+   "ph": "ph$089d4",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pose7_timer_c_89a6"
+  },
+  {
+   "ph": "ph$089f4",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pose7_clear_89e0"
+  },
+  {
+   "ph": "ph$08ad4",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_service_main_8a5d"
+  },
+  {
+   "ph": "ph$08ae8",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_service_main_8a5d"
+  },
+  {
+   "ph": "ph$08b09",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_service_main_8a5d"
+  },
+  {
+   "ph": "ph$08b42",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_anim_watch_8b31"
+  },
+  {
+   "ph": "ph$08b5e",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_anim_watch_8b31"
+  },
+  {
+   "ph": "ph$08c5d",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_stateb_clear_8c49"
+  },
+  {
+   "ph": "ph$08d32",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "init18_snd_timer_8d24"
+  },
+  {
+   "ph": "ph$08df7",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state19_stream_8dee"
+  },
+  {
+   "ph": "ph$08e99",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state18_drain_8e90"
+  },
+  {
+   "ph": "ph$0901f",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pairrespawn_9004"
+  },
+  {
+   "ph": "ph$09041",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pairrespawn_9004"
+  },
+  {
+   "ph": "ph$09255",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state06_watch_9247"
+  },
+  {
+   "ph": "ph$0935c",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state28_partnerlock_9321"
+  },
+  {
+   "ph": "ph$0937d",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state28_partnerlock_9321"
+  },
+  {
+   "ph": "ph$0938e",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state4f_timer_9385"
+  },
+  {
+   "ph": "ph$0941d",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state4f_timer_9385"
+  },
+  {
+   "ph": "ph$0964b",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state54_reset_9617"
+  },
+  {
+   "ph": "ph$09675",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state55_release_9659"
+  },
+  {
+   "ph": "ph$0975c",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "screen_edge_clamp_96df"
+  },
+  {
+   "ph": "ph$0977c",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "screen_edge_clamp_96df"
+  },
+  {
+   "ph": "ph$09793",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "partner_gate_table_978a"
+  },
+  {
+   "ph": "ph$097e7",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state58_arm_97cb"
+  },
+  {
+   "ph": "ph$097f8",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state58_arm_97cb"
+  },
+  {
+   "ph": "ph$09866",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state5b_countdown_985d"
+  },
+  {
+   "ph": "ph$09946",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state60_65_countdown_9933"
+  },
+  {
+   "ph": "ph$099fc",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state68_init_99eb"
+  },
+  {
+   "ph": "ph$09b36",
+   "op": "16",
+   "kind": "zpidx_rmw_cand",
+   "txt": "aslx $d0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state75_relay_9b2f"
+  },
+  {
+   "ph": "ph$09c5e",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state79_pos_9c20"
+  },
+  {
+   "ph": "ph$09d16",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state7c_countdown_9d0d"
+  },
+  {
+   "ph": "ph$09d39",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "state7d_init_9d2b"
+  },
+  {
+   "ph": "ph$09dc3",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "clear_visible_bits"
+  },
+  {
+   "ph": "ph$09fb6",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "stream_tail_timer_9fb6"
+  },
+  {
+   "ph": "ph$0a43f",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $ce,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0a441",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0a7cc",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $d6,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0c253",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $dd,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0d49d",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0d589",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0d58d",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d5,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0d6b8",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $cf,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0db2c",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $c0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0e5b8",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0e9ec",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0eb34",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0ede2",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0f0d9",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0f348",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d5,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0ff6f",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d5,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$12da2",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pair_dist_gate_ad93"
+  },
+  {
+   "ph": "ph$13559",
+   "op": "36",
+   "kind": "zpidx_rmw_cand",
+   "txt": "rolx $d0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pair_measure_setup_b54a"
+  },
+  {
+   "ph": "ph$14336",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $df,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$144b4",
+   "op": "16",
+   "kind": "zpidx_rmw_cand",
+   "txt": "aslx $c8,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "timer76c_gate_84a5"
+  },
+  {
+   "ph": "ph$14609",
+   "op": "16",
+   "kind": "zpidx_rmw_cand",
+   "txt": "aslx $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_stream_interp"
+  },
+  {
+   "ph": "ph$14c47",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $c4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$14cc0",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $cd,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$14d97",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $c4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$155e5",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d3,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$155fe",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $cd,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$15616",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $cd,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1592f",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$15934",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$15937",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1593a",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$16481",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $d8,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$16b7d",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$16b8a",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$16b8c",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$16bcb",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$16bd8",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$16bda",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$16e68",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $ce,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$16edc",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $cd,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1759c",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $ce,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$175b3",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $ce,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$178ab",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $c1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1790b",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $ca,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1790e",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $c5,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1791e",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $ce,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$17940",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $ce,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$179e0",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $c1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$179e5",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $c1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$17a32",
+   "op": "16",
+   "kind": "zpidx_rmw_cand",
+   "txt": "aslx $c4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$17a4c",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $ca,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$17be8",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $cb,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$17daa",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $c3,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$17ddd",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $c1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$17de2",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $c1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1881f",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "zp_clear_881b"
+  },
+  {
+   "ph": "ph$189bc",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_advance_flag_89a1"
+  },
+  {
+   "ph": "ph$189c2",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_advance_flag_89a1"
+  },
+  {
+   "ph": "ph$189e0",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "sub16_step_89c5"
+  },
+  {
+   "ph": "ph$189e6",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "sub16_step_89c5"
+  },
+  {
+   "ph": "ph$18a41",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "mode34_89f7"
+  },
+  {
+   "ph": "ph$18b19",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_rec_load_8b12"
+  },
+  {
+   "ph": "ph$18c19",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $d0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "swing_svc_8c0a"
+  },
+  {
+   "ph": "ph$18c26",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "swing_svc_8c0a"
+  },
+  {
+   "ph": "ph$18c2f",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "swing_svc_8c0a"
+  },
+  {
+   "ph": "ph$19049",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "cmd_init_9039"
+  },
+  {
+   "ph": "ph$1904b",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c2,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "cmd_init_9039"
+  },
+  {
+   "ph": "ph$1929a",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "cmd_slot_init_927a"
+  },
+  {
+   "ph": "ph$1939d",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $c8,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "slot_stream_spawn_92f7"
+  },
+  {
+   "ph": "ph$194da",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $d0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "stage_advance_94a7"
+  },
+  {
+   "ph": "ph$1a895",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $cf,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1aa3e",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $ce,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1abda",
+   "op": "36",
+   "kind": "zpidx_rmw_cand",
+   "txt": "rolx $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pace_gate_abb0"
+  },
+  {
+   "ph": "ph$1afb0",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $da,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1afb5",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1afcb",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $d5,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1afda",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1aff6",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $dd,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b004",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b006",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b01a",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $d6,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b023",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $da,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b045",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $dc,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b086",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $d7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b0c2",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $d0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b0cc",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $d5,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b0d8",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $da,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b0e2",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $da,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1b0fe",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $db,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1bed3",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $d7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1c159",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $c5,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "frame_service_c14e"
+  },
+  {
+   "ph": "ph$1c21e",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $c3,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "scroll_record_tail_c213"
+  },
+  {
+   "ph": "ph$1c3d8",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c5,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "cam_y_base_gate_c3d0"
+  },
+  {
+   "ph": "ph$1c3f2",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c5,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "cam_y_base_gate_c3d0"
+  },
+  {
+   "ph": "ph$1c5f5",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $c5,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1c94d",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "div16_by_240"
+  },
+  {
+   "ph": "ph$1c94f",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "div16_by_240"
+  },
+  {
+   "ph": "ph$1d1aa",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $c7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "enemy_spawn_sweep_d140"
+  },
+  {
+   "ph": "ph$1d9f7",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "player_pos_orchestrate"
+  },
+  {
+   "ph": "ph$1efac",
+   "op": "16",
+   "kind": "zpidx_rmw_cand",
+   "txt": "aslx $d0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "attract_park_loop_ef1f"
+  },
+  {
+   "ph": "ph$1f494",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $c5,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "recordbuf_drain_f480"
+  },
+  {
+   "ph": "ph$1f6c6",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "vram_string_paint_f69b"
+  },
+  {
+   "ph": "ph$1fdea",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $dc,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "pad_snapshot_dead_fdd4"
+  },
+  {
+   "ph": "ph$240f6",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$25a81",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $cb,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$25bf1",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $d2,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$25bf5",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $d2,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$262f1",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$262f3",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$262f5",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2b6b4",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $df,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2b70a",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d6,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2b70b",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d5,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2b807",
+   "op": "16",
+   "kind": "zpidx_rmw_cand",
+   "txt": "aslx $c0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2bbdf",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2c157",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $c0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2c1ad",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2ca68",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $d6,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2cc59",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2db45",
+   "op": "16",
+   "kind": "zpidx_rmw_cand",
+   "txt": "aslx $c2,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2f479",
+   "op": "96",
+   "kind": "zpidx_cand",
+   "txt": "stx,x $df,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2f4d9",
+   "op": "16",
+   "kind": "zpidx_rmw_cand",
+   "txt": "aslx $d6,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2f4dc",
+   "op": "56",
+   "kind": "zpidx_rmw_cand",
+   "txt": "lsrx $d6,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2f4de",
+   "op": "16",
+   "kind": "zpidx_rmw_cand",
+   "txt": "aslx $d6,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2f5de",
+   "op": "16",
+   "kind": "zpidx_rmw_cand",
+   "txt": "aslx $d6,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3005a",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$30770",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $d1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$30868",
+   "op": "36",
+   "kind": "zpidx_rmw_cand",
+   "txt": "rolx $d2,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$30df2",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$315f2",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$31a1f",
+   "op": "76",
+   "kind": "zpidx_rmw_cand",
+   "txt": "rorx $cb,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$32604",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $db,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3333b",
+   "op": "76",
+   "kind": "zpidx_rmw_cand",
+   "txt": "rorx $c6,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$34674",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $db,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$34912",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $da,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$34c11",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $c9,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$35525",
+   "op": "16",
+   "kind": "zpidx_rmw_cand",
+   "txt": "aslx $cf,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$35a82",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $df,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$35c59",
+   "op": "36",
+   "kind": "zpidx_rmw_cand",
+   "txt": "rolx $c2,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$35cb4",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $ce,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$35cf6",
+   "op": "16",
+   "kind": "zpidx_rmw_cand",
+   "txt": "aslx $ce,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$35e80",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$36254",
+   "op": "95",
+   "kind": "zpidx_cand",
+   "txt": "sta,x $d1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$38e04",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $db,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$39068",
+   "op": "36",
+   "kind": "zpidx_rmw_cand",
+   "txt": "rolx $d2,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3be2b",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $c4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d036",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d1b8",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $da,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d1ba",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $d6,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d3b9",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d3d0",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d3dd",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d722",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d762",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d8b9",
+   "op": "f6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "incx $d1,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d8f0",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d939",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d94f",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d95e",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3d971",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3da38",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3da92",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3dab5",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3dada",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3db1e",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3db27",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3db9f",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3dcd0",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e566",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e5b3",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e5bc",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e5cb",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e687",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e698",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e6ba",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e764",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e781",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e7a3",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e8a0",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e8ae",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e924",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e952",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e979",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e97e",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d0,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3e9b9",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3ea11",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d8,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3ec86",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3ec9c",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d4,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3ecb7",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3ecc4",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $de,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3ee92",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3efa2",
+   "op": "d6",
+   "kind": "zpidx_rmw_cand",
+   "txt": "decx $d7,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3fc91",
+   "op": "94",
+   "kind": "zpidx_cand",
+   "txt": "sty,x $cd,x→可绕入[$00d0/$00d1]",
+   "exact": false,
+   "cell": "$00d0/$00d1",
+   "rout": "(未在册)"
+  }
+ ],
+ "reads": [
+  {
+   "ph": "ph$0027b",
+   "op": "a6",
+   "kind": "zp_r",
+   "txt": "ldx $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$04bd0",
+   "op": "a4",
+   "kind": "zp_r",
+   "txt": "ldy $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$0998d",
+   "op": "5",
+   "kind": "zp_r",
+   "txt": "ora $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "state66_relay_9970"
+  },
+  {
+   "ph": "ph$099da",
+   "op": "65",
+   "kind": "zp_r",
+   "txt": "adc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "state67_relay_99c3"
+  },
+  {
+   "ph": "ph$0a0f5",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scenestream_walk_a0e8"
+  },
+  {
+   "ph": "ph$0a1aa",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "stream_quad_range_test_a1a3"
+  },
+  {
+   "ph": "ph$0a1b0",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "stream_quad_range_test_a1a3"
+  },
+  {
+   "ph": "ph$0a1b7",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "stream_quad_range_test_a1a3"
+  },
+  {
+   "ph": "ph$0a1bc",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "stream_quad_range_test_a1a3"
+  },
+  {
+   "ph": "ph$0a20f",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "stepseq_clamp_a20f"
+  },
+  {
+   "ph": "ph$0a214",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "stepseq_clamp_a20f"
+  },
+  {
+   "ph": "ph$0a21d",
+   "op": "e5",
+   "kind": "zp_r",
+   "txt": "sbc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "stepseq_clamp_a20f"
+  },
+  {
+   "ph": "ph$0a221",
+   "op": "e5",
+   "kind": "zp_r",
+   "txt": "sbc $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "stepseq_clamp_a20f"
+  },
+  {
+   "ph": "ph$0a2c2",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "dist_sweep_body_a2af"
+  },
+  {
+   "ph": "ph$0a2c9",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "dist_sweep_body_a2af"
+  },
+  {
+   "ph": "ph$0a2d7",
+   "op": "e5",
+   "kind": "zp_r",
+   "txt": "sbc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "dist_sweep_body_a2af"
+  },
+  {
+   "ph": "ph$0a2dd",
+   "op": "e5",
+   "kind": "zp_r",
+   "txt": "sbc $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "dist_sweep_body_a2af"
+  },
+  {
+   "ph": "ph$1002c",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "slot_scroll_tick_8020"
+  },
+  {
+   "ph": "ph$1002f",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "slot_scroll_tick_8020"
+  },
+  {
+   "ph": "ph$1003f",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "slot_scroll_tick_8020"
+  },
+  {
+   "ph": "ph$10046",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "slot_scroll_tick_8020"
+  },
+  {
+   "ph": "ph$1031c",
+   "op": "5",
+   "kind": "zp_r",
+   "txt": "ora $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "script_state_switch_8318"
+  },
+  {
+   "ph": "ph$1032c",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "script_state_switch_8318"
+  },
+  {
+   "ph": "ph$10375",
+   "op": "65",
+   "kind": "zp_r",
+   "txt": "adc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "script_state_switch_8318"
+  },
+  {
+   "ph": "ph$103cf",
+   "op": "5",
+   "kind": "zp_r",
+   "txt": "ora $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "script_relocate_83b0"
+  },
+  {
+   "ph": "ph$1256f",
+   "op": "45",
+   "kind": "zp_r",
+   "txt": "eor $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "slot_service_a470"
+  },
+  {
+   "ph": "ph$12599",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "cam_dist_gate_a597"
+  },
+  {
+   "ph": "ph$125a0",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "cam_dist_gate_a597"
+  },
+  {
+   "ph": "ph$12755",
+   "op": "5",
+   "kind": "zp_r",
+   "txt": "ora $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "slot_classifier_a5ee"
+  },
+  {
+   "ph": "ph$12836",
+   "op": "5",
+   "kind": "zp_r",
+   "txt": "ora $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "pair_class_tail_a7a7"
+  },
+  {
+   "ph": "ph$1293c",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "gate11_ladder_dispatch_a92f"
+  },
+  {
+   "ph": "ph$12a01",
+   "op": "45",
+   "kind": "zp_r",
+   "txt": "eor $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "behave_main_a994"
+  },
+  {
+   "ph": "ph$12d79",
+   "op": "45",
+   "kind": "zp_r",
+   "txt": "eor $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "pair_state2_acf2"
+  },
+  {
+   "ph": "ph$12d7f",
+   "op": "45",
+   "kind": "zp_r",
+   "txt": "eor $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "pair_state2_acf2"
+  },
+  {
+   "ph": "ph$12d85",
+   "op": "45",
+   "kind": "zp_r",
+   "txt": "eor $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "pair_state2_acf2"
+  },
+  {
+   "ph": "ph$12d97",
+   "op": "5",
+   "kind": "zp_r",
+   "txt": "ora $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "pair_dist_gate_ad93"
+  },
+  {
+   "ph": "ph$130e8",
+   "op": "45",
+   "kind": "zp_r",
+   "txt": "eor $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "behave6_typegate_stream_b0b5"
+  },
+  {
+   "ph": "ph$133a5",
+   "op": "65",
+   "kind": "zp_r",
+   "txt": "adc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "pair_slot_scan_b38f"
+  },
+  {
+   "ph": "ph$134d2",
+   "op": "5",
+   "kind": "zp_r",
+   "txt": "ora $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "pair_relay_tail_b478"
+  },
+  {
+   "ph": "ph$134d5",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "pair_relay_tail_b478"
+  },
+  {
+   "ph": "ph$13f21",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "prop_anchor_setup_bec7"
+  },
+  {
+   "ph": "ph$13f25",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "prop_anchor_setup_bec7"
+  },
+  {
+   "ph": "ph$13f35",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "prop_anchor_setup_bec7"
+  },
+  {
+   "ph": "ph$13f3b",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "prop_anchor_setup_bec7"
+  },
+  {
+   "ph": "ph$13f65",
+   "op": "e5",
+   "kind": "zp_r",
+   "txt": "sbc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "prop_anchor_setup_bec7"
+  },
+  {
+   "ph": "ph$13f6b",
+   "op": "e5",
+   "kind": "zp_r",
+   "txt": "sbc $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "prop_anchor_setup_bec7"
+  },
+  {
+   "ph": "ph$13f76",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "prop_anchor_setup_bec7"
+  },
+  {
+   "ph": "ph$13f7d",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "prop_anchor_setup_bec7"
+  },
+  {
+   "ph": "ph$13f86",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "prop_anchor_setup_bec7"
+  },
+  {
+   "ph": "ph$13f8d",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "prop_anchor_setup_bec7"
+  },
+  {
+   "ph": "ph$16401",
+   "op": "a4",
+   "kind": "zp_r",
+   "txt": "ldy $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$16404",
+   "op": "a4",
+   "kind": "zp_r",
+   "txt": "ldy $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$16407",
+   "op": "a4",
+   "kind": "zp_r",
+   "txt": "ldy $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1640f",
+   "op": "a4",
+   "kind": "zp_r",
+   "txt": "ldy $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$16417",
+   "op": "a4",
+   "kind": "zp_r",
+   "txt": "ldy $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1641a",
+   "op": "a4",
+   "kind": "zp_r",
+   "txt": "ldy $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$16440",
+   "op": "a4",
+   "kind": "zp_r",
+   "txt": "ldy $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1704b",
+   "op": "65",
+   "kind": "zp_r",
+   "txt": "adc $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$17bc2",
+   "op": "45",
+   "kind": "zp_r",
+   "txt": "eor $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$182f7",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "slot_right_probe_82f5"
+  },
+  {
+   "ph": "ph$182fe",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "slot_right_probe_82f5"
+  },
+  {
+   "ph": "ph$1831d",
+   "op": "65",
+   "kind": "zp_r",
+   "txt": "adc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "slot_left_fix_831a"
+  },
+  {
+   "ph": "ph$18321",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "slot_left_fix_831a"
+  },
+  {
+   "ph": "ph$183a5",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "pos_right_bias_83a5"
+  },
+  {
+   "ph": "ph$183ac",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "pos_right_bias_83a5"
+  },
+  {
+   "ph": "ph$183b6",
+   "op": "65",
+   "kind": "zp_r",
+   "txt": "adc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "pos_left_bias_83b3"
+  },
+  {
+   "ph": "ph$183ba",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "pos_left_bias_83b3"
+  },
+  {
+   "ph": "ph$184de",
+   "op": "65",
+   "kind": "zp_r",
+   "txt": "adc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "slot_classify_lo_84c6"
+  },
+  {
+   "ph": "ph$188d0",
+   "op": "c5",
+   "kind": "zp_r",
+   "txt": "cmp $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "rec_eq4_88c9"
+  },
+  {
+   "ph": "ph$188d7",
+   "op": "c5",
+   "kind": "zp_r",
+   "txt": "cmp $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "rec_eq4_88c9"
+  },
+  {
+   "ph": "ph$18a9e",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "geom_gate_8a6e"
+  },
+  {
+   "ph": "ph$18aa3",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "geom_gate_8a6e"
+  },
+  {
+   "ph": "ph$18ab8",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "geom_gate_8a6e"
+  },
+  {
+   "ph": "ph$18abf",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "geom_gate_8a6e"
+  },
+  {
+   "ph": "ph$18d0f",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scroll16_step_8d0f"
+  },
+  {
+   "ph": "ph$18d16",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scroll16_step_8d0f"
+  },
+  {
+   "ph": "ph$18e39",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "boss_advance_8e11"
+  },
+  {
+   "ph": "ph$18e40",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "boss_advance_8e11"
+  },
+  {
+   "ph": "ph$19464",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "player_offset_tbl_add_945f"
+  },
+  {
+   "ph": "ph$1946c",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "player_offset_tbl_add_945f"
+  },
+  {
+   "ph": "ph$1ac41",
+   "op": "b9",
+   "kind": "absidx_cand",
+   "txt": "lda,y $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "pace_phase_gate_ac22"
+  },
+  {
+   "ph": "ph$1b127",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $0653",
+   "exact": true,
+   "cell": "$0653",
+   "rout": "attract_record_gate_b127"
+  },
+  {
+   "ph": "ph$1b12e",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $0653",
+   "exact": true,
+   "cell": "$0653",
+   "rout": "attract_record_gate_b127"
+  },
+  {
+   "ph": "ph$1b268",
+   "op": "bd",
+   "kind": "absidx_cand",
+   "txt": "lda,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode9_service_b266"
+  },
+  {
+   "ph": "ph$1b281",
+   "op": "bd",
+   "kind": "absidx_cand",
+   "txt": "lda,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode9_service_b266"
+  },
+  {
+   "ph": "ph$1b294",
+   "op": "bd",
+   "kind": "absidx_cand",
+   "txt": "lda,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode9_service_b266"
+  },
+  {
+   "ph": "ph$1b381",
+   "op": "bd",
+   "kind": "absidx_cand",
+   "txt": "lda,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode3_service_b37f"
+  },
+  {
+   "ph": "ph$1b3b5",
+   "op": "bd",
+   "kind": "absidx_cand",
+   "txt": "lda,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode3_service_b37f"
+  },
+  {
+   "ph": "ph$1b3e7",
+   "op": "bd",
+   "kind": "absidx_cand",
+   "txt": "lda,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode3_service_b37f"
+  },
+  {
+   "ph": "ph$1b5bb",
+   "op": "bd",
+   "kind": "absidx_cand",
+   "txt": "lda,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode6_service_b5b9"
+  },
+  {
+   "ph": "ph$1b5dd",
+   "op": "bd",
+   "kind": "absidx_cand",
+   "txt": "lda,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode6_service_b5b9"
+  },
+  {
+   "ph": "ph$1b801",
+   "op": "bd",
+   "kind": "absidx_cand",
+   "txt": "lda,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_mode7_service_b7ff"
+  },
+  {
+   "ph": "ph$1b8ff",
+   "op": "bd",
+   "kind": "absidx_cand",
+   "txt": "lda,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_modee_service_b8fd"
+  },
+  {
+   "ph": "ph$1b99f",
+   "op": "bd",
+   "kind": "absidx_cand",
+   "txt": "lda,x $0658",
+   "exact": false,
+   "cell": "$0658",
+   "rout": "scene_svc_countdown_b99d"
+  },
+  {
+   "ph": "ph$1b9ce",
+   "op": "ed",
+   "kind": "abs_r",
+   "txt": "sbc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scene_svc_countdown_b99d"
+  },
+  {
+   "ph": "ph$1b9d4",
+   "op": "ed",
+   "kind": "abs_r",
+   "txt": "sbc $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scene_svc_countdown_b99d"
+  },
+  {
+   "ph": "ph$1b9dd",
+   "op": "ed",
+   "kind": "abs_r",
+   "txt": "sbc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scene_svc_countdown_b99d"
+  },
+  {
+   "ph": "ph$1b9e3",
+   "op": "ed",
+   "kind": "abs_r",
+   "txt": "sbc $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scene_svc_countdown_b99d"
+  },
+  {
+   "ph": "ph$1b9fa",
+   "op": "bd",
+   "kind": "absidx_cand",
+   "txt": "lda,x $0658",
+   "exact": false,
+   "cell": "$0658",
+   "rout": "scene_svc_countdown_b99d"
+  },
+  {
+   "ph": "ph$1ba83",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scene_gate_ba70"
+  },
+  {
+   "ph": "ph$1bafb",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scene_gate_ba70"
+  },
+  {
+   "ph": "ph$1bb02",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scene_gate_ba70"
+  },
+  {
+   "ph": "ph$1bbb4",
+   "op": "5",
+   "kind": "zp_r",
+   "txt": "ora $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "boss_meter_arm_bbac"
+  },
+  {
+   "ph": "ph$1bbb7",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "boss_meter_arm_bbac"
+  },
+  {
+   "ph": "ph$1bc31",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scene_gate_bc14"
+  },
+  {
+   "ph": "ph$1bc37",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scene_gate_bc14"
+  },
+  {
+   "ph": "ph$1bd67",
+   "op": "bd",
+   "kind": "absidx_cand",
+   "txt": "lda,x $0653",
+   "exact": false,
+   "cell": "$0653",
+   "rout": "scene_gate_bd41"
+  },
+  {
+   "ph": "ph$1be12",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scene_mode6_door_be12"
+  },
+  {
+   "ph": "ph$1be16",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scene_mode6_door_be12"
+  },
+  {
+   "ph": "ph$1c055",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c05d",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c061",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c06d",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c072",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c0b6",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c0be",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c0e1",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c0ea",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c0fd",
+   "op": "cd",
+   "kind": "abs_r",
+   "txt": "cmp $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c104",
+   "op": "cd",
+   "kind": "abs_r",
+   "txt": "cmp $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c111",
+   "op": "5",
+   "kind": "zp_r",
+   "txt": "ora $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c135",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c13b",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "boot_scroll_init_c020"
+  },
+  {
+   "ph": "ph$1c16a",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "cam_x_base_gate_c160"
+  },
+  {
+   "ph": "ph$1c172",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "cam_x_base_gate_c160"
+  },
+  {
+   "ph": "ph$1cf3c",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scroll_park_run_cf3c"
+  },
+  {
+   "ph": "ph$1cf40",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scroll_park_run_cf3c"
+  },
+  {
+   "ph": "ph$1cf91",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scroll_park_test_cf8c"
+  },
+  {
+   "ph": "ph$1cf95",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scroll_park_test_cf8c"
+  },
+  {
+   "ph": "ph$1cfc4",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "scroll_park_wide_cfc4"
+  },
+  {
+   "ph": "ph$1cfc8",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "scroll_park_wide_cfc4"
+  },
+  {
+   "ph": "ph$1d208",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "spawn_origin_prep_d1ff"
+  },
+  {
+   "ph": "ph$1d210",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "spawn_origin_prep_d1ff"
+  },
+  {
+   "ph": "ph$1d2e3",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "spawn_record_clip_d2a7"
+  },
+  {
+   "ph": "ph$1d2e8",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "spawn_record_clip_d2a7"
+  },
+  {
+   "ph": "ph$1d2f5",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "spawn_record_clip_d2a7"
+  },
+  {
+   "ph": "ph$1d2f9",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "spawn_record_clip_d2a7"
+  },
+  {
+   "ph": "ph$1d302",
+   "op": "e5",
+   "kind": "zp_r",
+   "txt": "sbc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "spawn_record_clip_d2a7"
+  },
+  {
+   "ph": "ph$1d308",
+   "op": "e5",
+   "kind": "zp_r",
+   "txt": "sbc $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "spawn_record_clip_d2a7"
+  },
+  {
+   "ph": "ph$1d311",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "spawn_record_clip_d2a7"
+  },
+  {
+   "ph": "ph$1d315",
+   "op": "a6",
+   "kind": "zp_r",
+   "txt": "ldx $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "spawn_record_clip_d2a7"
+  },
+  {
+   "ph": "ph$1d8e3",
+   "op": "e5",
+   "kind": "zp_r",
+   "txt": "sbc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1d8e9",
+   "op": "e5",
+   "kind": "zp_r",
+   "txt": "sbc $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1d931",
+   "op": "65",
+   "kind": "zp_r",
+   "txt": "adc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1d935",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1d940",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1d947",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1da4b",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "x_off_plus64_vs_camera"
+  },
+  {
+   "ph": "ph$1da52",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "x_off_plus64_vs_camera"
+  },
+  {
+   "ph": "ph$1da69",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "x_off_minus64_vs_camera"
+  },
+  {
+   "ph": "ph$1da70",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "x_off_minus64_vs_camera"
+  },
+  {
+   "ph": "ph$1dad8",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "copy_d0_to_29"
+  },
+  {
+   "ph": "ph$1dadc",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "copy_d0_to_29"
+  },
+  {
+   "ph": "ph$1dbb8",
+   "op": "e5",
+   "kind": "zp_r",
+   "txt": "sbc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "cam_delta_slot_scan_dbb5"
+  },
+  {
+   "ph": "ph$1dbc3",
+   "op": "e5",
+   "kind": "zp_r",
+   "txt": "sbc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "cam_delta_slot_scan_dbb5"
+  },
+  {
+   "ph": "ph$1dc79",
+   "op": "bd",
+   "kind": "absidx_cand",
+   "txt": "lda,x $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$1dd18",
+   "op": "ed",
+   "kind": "abs_r",
+   "txt": "sbc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "cam_pair_cond_clamp_dd0b"
+  },
+  {
+   "ph": "ph$1dd1e",
+   "op": "ed",
+   "kind": "abs_r",
+   "txt": "sbc $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "cam_pair_cond_clamp_dd0b"
+  },
+  {
+   "ph": "ph$1dd33",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "cam_pair_cond_clamp_dd0b"
+  },
+  {
+   "ph": "ph$1dd3a",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "cam_pair_cond_clamp_dd0b"
+  },
+  {
+   "ph": "ph$1dd8d",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "cam_view_bounds_clamp_dd8d"
+  },
+  {
+   "ph": "ph$1dd94",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "cam_view_bounds_clamp_dd8d"
+  },
+  {
+   "ph": "ph$1dd9c",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "cam_view_bounds_clamp_dd8d"
+  },
+  {
+   "ph": "ph$1dda3",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "cam_view_bounds_clamp_dd8d"
+  },
+  {
+   "ph": "ph$1ddbb",
+   "op": "ed",
+   "kind": "abs_r",
+   "txt": "sbc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "cam_view_bounds_clamp_dd8d"
+  },
+  {
+   "ph": "ph$1ddc1",
+   "op": "ed",
+   "kind": "abs_r",
+   "txt": "sbc $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "cam_view_bounds_clamp_dd8d"
+  },
+  {
+   "ph": "ph$1ddca",
+   "op": "ed",
+   "kind": "abs_r",
+   "txt": "sbc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "cam_view_bounds_clamp_dd8d"
+  },
+  {
+   "ph": "ph$1ddd0",
+   "op": "ed",
+   "kind": "abs_r",
+   "txt": "sbc $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "cam_view_bounds_clamp_dd8d"
+  },
+  {
+   "ph": "ph$1deda",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "camera_scroll_metrics"
+  },
+  {
+   "ph": "ph$1df36",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "camera_scroll_metrics"
+  },
+  {
+   "ph": "ph$1df3f",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "camera_scroll_metrics"
+  },
+  {
+   "ph": "ph$1dfad",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "stream_setup_stage_bounds"
+  },
+  {
+   "ph": "ph$1dfb2",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "stream_setup_stage_bounds"
+  },
+  {
+   "ph": "ph$1dfee",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "stream_clamp_to_bounds"
+  },
+  {
+   "ph": "ph$1dff4",
+   "op": "ad",
+   "kind": "abs_r",
+   "txt": "lda $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "stream_clamp_to_bounds"
+  },
+  {
+   "ph": "ph$1e00b",
+   "op": "ed",
+   "kind": "abs_r",
+   "txt": "sbc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "stream_clamp_to_bounds"
+  },
+  {
+   "ph": "ph$1e011",
+   "op": "ed",
+   "kind": "abs_r",
+   "txt": "sbc $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "stream_clamp_to_bounds"
+  },
+  {
+   "ph": "ph$1eaaa",
+   "op": "ed",
+   "kind": "abs_r",
+   "txt": "sbc $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "object_delta_from_record"
+  },
+  {
+   "ph": "ph$1eab1",
+   "op": "ed",
+   "kind": "abs_r",
+   "txt": "sbc $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "object_delta_from_record"
+  },
+  {
+   "ph": "ph$1f209",
+   "op": "5",
+   "kind": "zp_r",
+   "txt": "ora $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "attract_anim_driver_f1a8"
+  },
+  {
+   "ph": "ph$1f49b",
+   "op": "5",
+   "kind": "zp_r",
+   "txt": "ora $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "recordbuf_drain_f480"
+  },
+  {
+   "ph": "ph$1f6f2",
+   "op": "25",
+   "kind": "zp_r",
+   "txt": "and $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "char_tile_convert_f6d5"
+  },
+  {
+   "ph": "ph$2528f",
+   "op": "a5",
+   "kind": "zp_r",
+   "txt": "lda $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2aa6f",
+   "op": "5",
+   "kind": "zp_r",
+   "txt": "ora $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$2bb5a",
+   "op": "a4",
+   "kind": "zp_r",
+   "txt": "ldy $d1",
+   "exact": true,
+   "cell": "$d1",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$33965",
+   "op": "be",
+   "kind": "absidx_cand",
+   "txt": "ldx,y $d0",
+   "exact": false,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  },
+  {
+   "ph": "ph$3b207",
+   "op": "cd",
+   "kind": "abs_r",
+   "txt": "cmp $d0",
+   "exact": true,
+   "cell": "$d0",
+   "rout": "(未在册)"
+  }
+ ],
+ "identities_fail": []
+}
