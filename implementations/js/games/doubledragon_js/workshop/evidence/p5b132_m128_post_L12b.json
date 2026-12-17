@@ -1,0 +1,191 @@
+{
+ "schema": "dd2-p128-mode-writer/v1",
+ "mutate": null,
+ "tape": "tape_play_l12.json",
+ "srcSha": "691ef77ce56645fe7b559ea00f361f9c6fa3ba504ea0aeb476b9af8a10f2919a",
+ "from": 82111,
+ "frames": 17889,
+ "window": [
+  82111,
+  100000
+ ],
+ "mode": "passthrough",
+ "boots": 3,
+ "bootsInWindow": [],
+ "rowsFullN": 4,
+ "pokeSync": 0,
+ "watch": [
+  "$0422",
+  "$0379"
+ ],
+ "totals": {
+  "ep_seeded_$0379": 1,
+  "ep_close_$0379": 1,
+  "frame_end_change_$0422": 1,
+  "frame_end_change_$0379": 1,
+  "gate_ent": 5692,
+  "gate_ent_cross_ok": 5692
+ },
+ "episodes": [],
+ "episodes0379": [
+  {
+   "e": 1,
+   "cell": "$0379",
+   "from": 82111,
+   "to": 82114,
+   "boot": 3,
+   "init": "pre_existing",
+   "init_post": "ff"
+  }
+ ],
+ "sites": [
+  {
+   "ip": "ph$1fd7b",
+   "txt": "sta ($04),Y",
+   "rout": "page4_fill_shift",
+   "n": 2,
+   "same": 0,
+   "rmw": 0,
+   "vals": {
+    "00": 2
+   },
+   "pre": {
+    "ff": 2
+   }
+  },
+  {
+   "ip": "ph$1ed63",
+   "txt": "sta $0422",
+   "rout": "main_init_ed0d",
+   "n": 1,
+   "same": 1,
+   "rmw": 0,
+   "vals": {
+    "00": 1
+   },
+   "pre": {
+    "00": 1
+   }
+  },
+  {
+   "ip": "ph$1ee33",
+   "txt": "sta $0422",
+   "rout": "attract_screen_init_ee28",
+   "n": 1,
+   "same": 1,
+   "rmw": 0,
+   "vals": {
+    "00": 1
+   },
+   "pre": {
+    "00": 1
+   }
+  }
+ ],
+ "rows": [
+  {
+   "i": 1,
+   "f": 82114,
+   "boot": 3,
+   "cell": "$0422",
+   "pre": "ff",
+   "post": "00",
+   "same": false,
+   "rmw": false,
+   "ip": "ph$1fd7b",
+   "txt": "sta ($04),Y",
+   "back": 2,
+   "rout": "page4_fill_shift",
+   "pc": "$fd7d",
+   "ph": "ph$1fd7d",
+   "x": "fd",
+   "y": "22",
+   "a": "00"
+  },
+  {
+   "i": 2,
+   "f": 82114,
+   "boot": 3,
+   "cell": "$0379",
+   "pre": "ff",
+   "post": "00",
+   "same": false,
+   "rmw": false,
+   "ip": "ph$1fd7b",
+   "txt": "sta ($04),Y",
+   "back": 2,
+   "rout": "page4_fill_shift",
+   "pc": "$fd7d",
+   "ph": "ph$1fd7d",
+   "x": "fe",
+   "y": "79",
+   "a": "00"
+  },
+  {
+   "i": 3,
+   "f": 82114,
+   "boot": 3,
+   "cell": "$0422",
+   "pre": "00",
+   "post": "00",
+   "same": true,
+   "rmw": false,
+   "ip": "ph$1ed63",
+   "txt": "sta $0422",
+   "back": 3,
+   "rout": "main_init_ed0d",
+   "pc": "$ed66",
+   "ph": "ph$1ed66",
+   "x": "02",
+   "y": "01",
+   "a": "00"
+  },
+  {
+   "i": 4,
+   "f": 84624,
+   "boot": 3,
+   "cell": "$0422",
+   "pre": "00",
+   "post": "00",
+   "same": true,
+   "rmw": false,
+   "ip": "ph$1ee33",
+   "txt": "sta $0422",
+   "back": 3,
+   "rout": "attract_screen_init_ee28",
+   "pc": "$ee36",
+   "ph": "ph$1ee36",
+   "x": "00",
+   "y": "00",
+   "a": "00"
+  }
+ ],
+ "hist": {
+  "cell_post_$0422": {
+   "00": 3
+  },
+  "cell_pre_$0422": {
+   "00": 2,
+   "ff": 1
+  },
+  "cell_post_$0379": {
+   "00": 1
+  },
+  "cell_pre_$0379": {
+   "ff": 1
+  },
+  "frame_end_$0422": {
+   "00": 17886,
+   "ff": 3
+  },
+  "frame_end_$0379": {
+   "00": 17886,
+   "ff": 3
+  },
+  "gate_ent_mode": {
+   "00": 5692
+  }
+ },
+ "identities_fail": [],
+ "dumps": []
+}

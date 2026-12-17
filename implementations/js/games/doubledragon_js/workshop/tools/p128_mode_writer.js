@@ -121,6 +121,8 @@ function seedOpen(label,f){ for(const a of WATCH.keys()){ if(isTargetV(a,ram[a]&
   EPISODES.push(e); OPEN.set(a,e); T("ep_seeded_"+WATCH.get(a)); } } }
 let prevFrameVal=new Map();
 const BOOT_F=[];               // 真窗口内的 reset 帧（I9 用）
+/* P5b132：编译表共享表防叠层（见下方勘正注释） */
+const CO_ORIG=new Map(),CO_OWN=new Map();
 function boot(){
   m=new Machine(readRom([]));
   m.enableCompiled(require(GEN),{codeConst:path.join(WS,"game/gen/dd2.codeconst.gen.js"),
@@ -140,16 +142,23 @@ function boot(){
     }
     return owr(addr,value); };
   // ③ 读侧对照：门入口现读 $0422，与②维护的当前值比。cpu.compiled[ph] 是**函数**（mos6502 直接调用），
-  //   钩法＝换成"先记一笔再调原函数"的新函数（p127 wrap 同型；boot 都新建 Machine，无需防重复包裹）。
-  const k=cpu.compiled[GATE_ENT];
-  if(typeof k!=="function") throw new Error("编译表里没有 ph$"+GATE_ENT.toString(16)+"（无法挂钩门入口）");
-  cpu.compiled[GATE_ENT]=(c)=>{ const v=ram[0x422]&0xff; const lv=LASTVAL.get(0x0422);
+  //   钩法＝换成"先记一笔再调原函数"的新函数。
+  //   P5b132 勘正（P5b131 §④B 同形缺陷）：cpu.compiled 跨 Machine 共享，wrap 必须防重复——
+  //   原件只记一份（模块级 Map），重装＝在原件上重包；本站点属 orig 类（见 p5b132_compiletable_class.json），
+  //   旧写法在此不虚增，但登记照改。
+  if(!CO_ORIG.has(GATE_ENT)){
+    if(typeof cpu.compiled[GATE_ENT]!=="function") throw new Error("编译表里没有 ph$"+GATE_ENT.toString(16)+"（无法挂钩门入口）");
+    CO_ORIG.set(GATE_ENT,cpu.compiled[GATE_ENT]);
+  } else if(cpu.compiled[GATE_ENT]!==CO_ORIG.get(GATE_ENT)&&cpu.compiled[GATE_ENT]!==CO_OWN.get(GATE_ENT)) TOT.hook_nested=(TOT.hook_nested||0)+1;
+  const base=CO_ORIG.get(GATE_ENT);
+  const w=(c)=>{ const v=ram[0x422]&0xff; const lv=LASTVAL.get(0x0422);
     T("gate_ent"); bump("gate_ent_mode",h2(v));
     if(MUT!=="entry_cross_off"){
       if(lv===undefined||lv===null){T("gate_ent_no_lastval");}
       else if(v!==lv){T("gate_ent_cross_mismatch");dump("gate_ent_cross_mismatch",{at_gate:h2(v),from_writer:h2(lv)});}
       else T("gate_ent_cross_ok"); }
-    return k(c); };
+    return base(c); };
+  CO_OWN.set(GATE_ENT,w);cpu.compiled[GATE_ENT]=w;
 }
 const resolveTape=t=>{for(const c of [t,path.join(WS,t),path.join(process.cwd(),t)])if(fs.existsSync(c))return path.resolve(c);
   throw new Error("找不到 tape："+t);};
@@ -182,6 +191,7 @@ for(const [a,st] of RMWST){ T("i8_pair_unterminated");dump("i8_pair_unterminated
 const n=k=>TOT[k]||0;
 const FAIL=[];const chk=(id,ok,d)=>{if(!ok)FAIL.push({id,d:d||{}});};
 const siteSum=Object.values(SITE).reduce((a,s)=>a+s.n,0);
+chk("I0_hook_nested",(TOT.hook_nested||0)===0,{nested:TOT.hook_nested||0});
 chk("I1_site_sum",siteSum+NA===ROWS_N,{siteSum,NA,rows:ROWS_N});
 chk("I2_no_na",NA===0,{NA});
 chk("I3_gate_cross",n("gate_ent_cross_mismatch")===0&&n("gate_ent")===n("gate_ent_cross_ok")+n("gate_ent_no_lastval"),

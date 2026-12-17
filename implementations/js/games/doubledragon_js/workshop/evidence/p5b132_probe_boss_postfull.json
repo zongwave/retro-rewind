@@ -1,0 +1,51 @@
+{
+ "schema": "dd2-p132-postwindow-probe/v1",
+ "tape": "p5b113_tape_bossinj_s3.json",
+ "srcSha": "0b5c55917699c99d3bca00a16d5e49cd87285cfe97e0ba81465059611d495bf7",
+ "from": 34215,
+ "frames": 25785,
+ "window": [
+  34215,
+  60000
+ ],
+ "mode": "passthrough",
+ "split": 34214,
+ "bootsInWindow": [],
+ "boots": 2,
+ "cnt": {
+  "ctl:tb43": {
+   "pre": 0,
+   "post": 10843
+  },
+  "ctl:entry0800e": {
+   "pre": 0,
+   "post": 10843
+  },
+  "q:gate0435": {
+   "pre": 0,
+   "post": 10843
+  },
+  "q:tail0A0E1": {
+   "pre": 0,
+   "post": 10843
+  },
+  "ctl:scan08058": {
+   "pre": 0,
+   "post": 10843
+  },
+  "ctl:pf34": {
+   "pre": 0,
+   "post": 25597
+  },
+  "q:kern9E38": {
+   "pre": 0,
+   "post": 14503
+  },
+  "q:gate0422": {
+   "pre": 0,
+   "post": 9829
+  }
+ },
+ "ctlZero": [],
+ "channel_live": true
+}

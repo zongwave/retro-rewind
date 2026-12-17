@@ -27,7 +27,8 @@ const h2=n=>(n&0xff).toString(16).padStart(2,"0");
 const h4=n=>"$"+(n&0xffff).toString(16).padStart(4,"0");
 const h5=n=>"ph$"+n.toString(16).padStart(5,"0");
 const MUT=arg("mutate","");
-const MUTS=["none","thr_off1","ignore_hi","predict_flip","value_from_post_only","skip_first_e0","reader_skip_top"];
+const MUTS=["none","thr_off1","ignore_hi","predict_flip","value_from_post_only","skip_first_e0","reader_skip_top",
+  "rehook_nested"];
 if(MUT&&!MUTS.includes(MUT)) throw new Error("未知 --mutate="+MUT);
 const WATCH=new Map([[0x00d0,"$00d0"],[0x00d1,"$00d1"]]);
 for(let a=0x0653;a<=0x065a;a++)WATCH.set(a,"$"+a.toString(16).padStart(4,"0"));
@@ -189,6 +190,22 @@ function predictC(d16,y19){
   const below=d16<lo,above=d16>=hi;
   const out=MUT==="ignore_hi"?below:below||above;
   return{Y,lo,hi,below,above,sec:MUT==="predict_flip"?!out:out};}
+/* P5b132 勘正（P5b131 §④B 同形缺陷）：cpu.compiled 是 require(DD2_PRG_GEN) 跨 Machine 共享表，
+ * 原实现每次 boot() 把上一轮的钩当原件再包一层 ⇒ 编译表钩计数随带内复位次数虚增。
+ * 修法＝原件只记一份（模块作用域）；重装＝在原件上重包；发现第三方叠层记 hook_nested。 */
+const CO_ORIG=new Map(),CO_OWN=new Map(),DEPTH=new Map();
+function inst(ph,k,fn){const cur=cpu.compiled[ph];
+  if(typeof cur!=="function") throw new Error("编译表里没有 ph$"+ph.toString(16)+"（钩 "+k+" 装不上）");
+  if(CO_ORIG.has(ph)){ if(cur!==CO_ORIG.get(ph)&&cur!==CO_OWN.get(ph)) TOT.hook_nested=(TOT.hook_nested||0)+1; }
+  else CO_ORIG.set(ph,cur);
+  // base 一律取"共享原件"，绝不取格上现在坐着的那个（那可能就是上一轮我自己装的钩＝P5b131 缺陷本体）。
+  // 突变 rehook_nested＝故意退回旧写法（在格上现值上再包一层），用来给 I0b 验牙。
+  const base=(MUT==="rehook_nested")?cur:CO_ORIG.get(ph);
+  const w=(c)=>{fn();return base(c);};
+  // 深度＝base 的深度+1。正确钩法下 base 恒为原件 ⇒ 深度恒 1；旧缺陷下第 n 次 boot 深度＝n。
+  w.__dd2depth=(base.__dd2depth||0)+1;
+  DEPTH.set(ph,Math.max(DEPTH.get(ph)||0,w.__dd2depth));
+  CO_OWN.set(ph,w);cpu.compiled[ph]=w;}
 function boot(){
   m=new Machine(readRom([]));
   m.enableCompiled(require(GEN),{codeConst:path.join(WS,"game/gen/dd2.codeconst.gen.js"),
@@ -203,9 +220,6 @@ function boot(){
   m.bus.read=function(addr,cv){const v=orr(addr,cv);
     if(WATCH.has(addr)&&cv===undefined)noteRead(addr,v&0xff);
     return v;};
-  const inst=(ph,k,fn)=>{const o=cpu.compiled[ph];
-    if(typeof o!=="function")throw new Error("编译表里没有 ph$"+ph.toString(16)+"（钩 "+k+" 装不上）");
-    cpu.compiled[ph]=(c)=>{fn();return o(c);};};
   inst(H.TAIL,"TAIL",()=>{if(!ACTIVE)return;T("tail_hits");
     const mode=ram[0x422]&0xff;bump("tail_mode",h2(mode));
     if(mode===6)T("tail_pass_mode6");});
@@ -280,6 +294,8 @@ if(arg("p129")){const j=JSON.parse(fs.readFileSync(arg("p129"),"utf8"));
 /* 恒等式 */
 const n=k=>TOT[k]||0;const FAIL=[];const chk=(id,ok,d)=>{if(!ok)FAIL.push({id,d:d||{}});};
 const siteSum=Object.values(SITE).reduce((a,s)=>a+s.n,0);
+chk("I0_hook_nested",(TOT.hook_nested||0)===0,{nested:TOT.hook_nested||0});
+chk("I0b_hook_depth",[...DEPTH.values()].every(d=>d===1),{depth:[...DEPTH].map(([ph,d])=>["ph$"+ph.toString(16),d])});
 chk("I1_w_site_sum",siteSum+WNA===WRN,{siteSum,na:WNA,rows:WRN});
 chk("I2_w_no_na",WNA===0,{WNA});
 chk("I3_w_pre_chain",n("w_pre_ne_lastval")===0,{bad:n("w_pre_ne_lastval")});

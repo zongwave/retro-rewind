@@ -29,7 +29,7 @@ const arg=(k,d)=>{const a=process.argv.find(s=>s.startsWith("--"+k+"="));return 
 const h2=n=>(n&0xff).toString(16).padStart(2,"0");
 const h4=n=>"$"+(n&0xffff).toString(16).padStart(4,"0");
 const MUT=arg("mutate","");
-const MUTS=["none","tbl_off1","byte_stale","hdr_ign_d1","outcome_swap","frame_from_boot0"];
+const MUTS=["none","tbl_off1","byte_stale","hdr_ign_d1","outcome_swap","frame_from_boot0","rehook_nested"];
 if(MUT&&!MUTS.includes(MUT)) throw new Error("未知 --mutate="+MUT);
 const H={E0:0x0a101,E1:0x0a129,W1:0x0a14f,W2:0x0a152,T1:0x0a156,R0:0x0a121,AD:0x0a112};
 const TBL=0x0a1ef;
@@ -41,14 +41,25 @@ const DQ={},DUMPS=[],dump=(why,o)=>{if(!ACTIVE)return;DQ[why]=(DQ[why]||0)+1;if(
 let ctx=null,prevOutcome=null,prevCur=-1,lastW1=null,lastByteCache=null;
 const WROWS=[]; let wseq=0;
 const predict=(o)=>MUT==="outcome_swap"?(o==="adv"?"hold":o==="hold"?"adv":o):o;
+/* P5b132 勘正（P5b131 §④B 同形缺陷）：cpu.compiled 是 require(DD2_PRG_GEN) 跨 Machine 共享表，
+ * 原实现每次 boot() 把上一轮的钩当原件再包一层 ⇒ 编译表钩计数随带内复位次数虚增。
+ * 修法＝原件只记一份（模块作用域）；重装＝在原件上重包；发现第三方叠层记 hook_nested。 */
+const CO_ORIG=new Map(),CO_OWN=new Map(),DEPTH=new Map();
+function inst(ph,k,fn){const cur=cpu.compiled[ph];
+  if(typeof cur!=="function") throw new Error("编译表里没有 ph$"+ph.toString(16)+"（钩 "+k+" 装不上）");
+  if(CO_ORIG.has(ph)){ if(cur!==CO_ORIG.get(ph)&&cur!==CO_OWN.get(ph)) TOT.hook_nested=(TOT.hook_nested||0)+1; }
+  else CO_ORIG.set(ph,cur);
+  // base 一律取共享原件（＝P5b131 缺陷本体所在的格上现值），见 p130 同段勘正注释。
+  const base=(MUT==="rehook_nested")?cur:CO_ORIG.get(ph);
+  const w=(c)=>{fn();return base(c);};
+  w.__dd2depth=(base.__dd2depth||0)+1;
+  DEPTH.set(ph,Math.max(DEPTH.get(ph)||0,w.__dd2depth));
+  CO_OWN.set(ph,w);cpu.compiled[ph]=w;}
 function boot(){
   m=new Machine(readRom([]));
   m.enableCompiled(require(GEN),{codeConst:path.join(WS,"game/gen/dd2.codeconst.gen.js"),
     ranges:path.join(WS,"game/gen/dd2.code.ranges.json"),erase:true,idiom:MODS});
   ram=m.bus.mem;cpu=m.cpu;boots++;ctx=null;prevOutcome=null;prevCur=-1;lastW1=null;lastByteCache=null;
-  const inst=(ph,k,fn)=>{const o=cpu.compiled[ph];
-    if(typeof o!=="function") throw new Error("编译表里没有 ph$"+ph.toString(16)+"（钩 "+k+" 装不上）");
-    cpu.compiled[ph]=(c)=>{fn();return o(c);};};
   inst(H.E0,"E0",()=>{ if(!ACTIVE)return;
     const p=predict(prevOutcome), pc=prevCur, cur=ram[0x65d]&0xff;
     if(p==="adv"&&cur!==pc+1){T("cur_gap");dump("cur_gap",{prev:pc,cur,f:CUR});}
@@ -112,6 +123,8 @@ if(arg("p128")){ const o=JSON.parse(fs.readFileSync(arg("p128"),"utf8"));
 }
 const n=k=>TOT[k]||0;
 const FAIL=[];const chk=(id,ok,d)=>{if(!ok)FAIL.push({id,d:d||{}});};
+chk("I0_hook_nested",(TOT.hook_nested||0)===0,{nested:TOT.hook_nested||0});
+chk("I0b_hook_depth",[...DEPTH.values()].every(d=>d===1),{depth:[...DEPTH].map(([ph,d])=>["ph$"+ph.toString(16),d])});
 chk("I1_value_law",n("i1_bad")===0&&n("w1")===n("i1_ok"),{w1:n("w1"),ok:n("i1_ok"),bad:n("i1_bad")});
 chk("I2_live_byte",n("byte_mismatch")===0&&n("byte_stale_live")===0&&n("reached_byte")===n("byte_ok"),
   {seen:n("reached_byte"),ok:n("byte_ok"),bad:n("byte_mismatch"),stale:n("byte_stale_live")});

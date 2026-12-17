@@ -1,0 +1,288 @@
+{
+ "schema": "dd2-p132-compiletable-class/v1",
+ "tableSharedAcrossBoots": true,
+ "boots": 2,
+ "framesPerBoot": 200,
+ "boot1_types": {
+  "p128:gate0422": "function",
+  "p129:E0": "function",
+  "p129:E1": "function",
+  "p129:W1": "function",
+  "p129:W2": "function",
+  "p129:T1": "function",
+  "p129:R0": "function",
+  "p129:AD": "function",
+  "p130:TAIL": "function",
+  "p130:JMPF9": "function",
+  "p130:WALK": "function",
+  "p130:C20F": "function",
+  "p130:EARLY": "function",
+  "p130:E0": null,
+  "p130:J1": "function",
+  "p130:J2": "function",
+  "p130:RT": "function",
+  "p130:CLC": "function",
+  "p130:SEC": "function",
+  "p130:T1": null,
+  "p131:GATE0435": "function",
+  "p131:TAIL": null,
+  "p131:JSRW": null,
+  "p131:A20F": null,
+  "p131:FAM": "function",
+  "p131:FAMJSR": null,
+  "p131:FAMBCS": "function",
+  "misc:kern9E38": "function",
+  "misc:entry0800e": "function",
+  "misc:scan08058": "function",
+  "misc:entry08000": "function",
+  "misc:pf34": "function",
+  "misc:tb43": "function",
+  "misc:handoff080AD": "function"
+ },
+ "boot2_class": {
+  "p128:gate0422": "orig",
+  "p129:E0": "own",
+  "p129:E1": "own",
+  "p129:W1": "own",
+  "p129:W2": "own",
+  "p129:T1": "own",
+  "p129:R0": "own",
+  "p129:AD": "own",
+  "p130:TAIL": "own",
+  "p130:JMPF9": "own",
+  "p130:WALK": "orig",
+  "p130:C20F": "orig",
+  "p130:EARLY": "own",
+  "p130:E0": null,
+  "p130:J1": "own",
+  "p130:J2": "own",
+  "p130:RT": "orig",
+  "p130:CLC": "own",
+  "p130:SEC": "own",
+  "p130:T1": null,
+  "p131:GATE0435": "orig",
+  "p131:TAIL": null,
+  "p131:JSRW": null,
+  "p131:A20F": null,
+  "p131:FAM": "orig",
+  "p131:FAMJSR": null,
+  "p131:FAMBCS": "own",
+  "misc:kern9E38": "orig",
+  "misc:entry0800e": "orig",
+  "misc:scan08058": "orig",
+  "misc:entry08000": "orig",
+  "misc:pf34": "orig",
+  "misc:tb43": "orig",
+  "misc:handoff080AD": "orig"
+ },
+ "tally": {
+  "orig": 13,
+  "own": 15
+ },
+ "sites": [
+  {
+   "tag": "p128:gate0422",
+   "ph": "ph$10507",
+   "phNum": 66823,
+   "class": "orig"
+  },
+  {
+   "tag": "p129:E0",
+   "ph": "ph$a101",
+   "phNum": 41217,
+   "class": "own"
+  },
+  {
+   "tag": "p129:E1",
+   "ph": "ph$a129",
+   "phNum": 41257,
+   "class": "own"
+  },
+  {
+   "tag": "p129:W1",
+   "ph": "ph$a14f",
+   "phNum": 41295,
+   "class": "own"
+  },
+  {
+   "tag": "p129:W2",
+   "ph": "ph$a152",
+   "phNum": 41298,
+   "class": "own"
+  },
+  {
+   "tag": "p129:T1",
+   "ph": "ph$a156",
+   "phNum": 41302,
+   "class": "own"
+  },
+  {
+   "tag": "p129:R0",
+   "ph": "ph$a121",
+   "phNum": 41249,
+   "class": "own"
+  },
+  {
+   "tag": "p129:AD",
+   "ph": "ph$a112",
+   "phNum": 41234,
+   "class": "own"
+  },
+  {
+   "tag": "p130:TAIL",
+   "ph": "ph$a0e1",
+   "phNum": 41185,
+   "class": "own"
+  },
+  {
+   "tag": "p130:JMPF9",
+   "ph": "ph$a0de",
+   "phNum": 41182,
+   "class": "own"
+  },
+  {
+   "tag": "p130:WALK",
+   "ph": "ph$a0e8",
+   "phNum": 41192,
+   "class": "orig"
+  },
+  {
+   "tag": "p130:C20F",
+   "ph": "ph$a20f",
+   "phNum": 41487,
+   "class": "orig"
+  },
+  {
+   "tag": "p130:EARLY",
+   "ph": "ph$a0eb",
+   "phNum": 41195,
+   "class": "own"
+  },
+  {
+   "tag": "p130:E0",
+   "ph": "ph$a101",
+   "phNum": 41217,
+   "class": null
+  },
+  {
+   "tag": "p130:J1",
+   "ph": "ph$a12b",
+   "phNum": 41259,
+   "class": "own"
+  },
+  {
+   "tag": "p130:J2",
+   "ph": "ph$a200",
+   "phNum": 41472,
+   "class": "own"
+  },
+  {
+   "tag": "p130:RT",
+   "ph": "ph$a1a3",
+   "phNum": 41379,
+   "class": "orig"
+  },
+  {
+   "tag": "p130:CLC",
+   "ph": "ph$a1c3",
+   "phNum": 41411,
+   "class": "own"
+  },
+  {
+   "tag": "p130:SEC",
+   "ph": "ph$a1c5",
+   "phNum": 41413,
+   "class": "own"
+  },
+  {
+   "tag": "p130:T1",
+   "ph": "ph$a156",
+   "phNum": 41302,
+   "class": null
+  },
+  {
+   "tag": "p131:GATE0435",
+   "ph": "ph$a0d7",
+   "phNum": 41175,
+   "class": "orig"
+  },
+  {
+   "tag": "p131:TAIL",
+   "ph": "ph$a0e1",
+   "phNum": 41185,
+   "class": null
+  },
+  {
+   "tag": "p131:JSRW",
+   "ph": "ph$a0e8",
+   "phNum": 41192,
+   "class": null
+  },
+  {
+   "tag": "p131:A20F",
+   "ph": "ph$a20f",
+   "phNum": 41487,
+   "class": null
+  },
+  {
+   "tag": "p131:FAM",
+   "ph": "ph$a1f9",
+   "phNum": 41465,
+   "class": "orig"
+  },
+  {
+   "tag": "p131:FAMJSR",
+   "ph": "ph$a200",
+   "phNum": 41472,
+   "class": null
+  },
+  {
+   "tag": "p131:FAMBCS",
+   "ph": "ph$a1fe",
+   "phNum": 41470,
+   "class": "own"
+  },
+  {
+   "tag": "misc:kern9E38",
+   "ph": "ph$9e38",
+   "phNum": 40504,
+   "class": "orig"
+  },
+  {
+   "tag": "misc:entry0800e",
+   "ph": "ph$800e",
+   "phNum": 32782,
+   "class": "orig"
+  },
+  {
+   "tag": "misc:scan08058",
+   "ph": "ph$8058",
+   "phNum": 32856,
+   "class": "orig"
+  },
+  {
+   "tag": "misc:entry08000",
+   "ph": "ph$8000",
+   "phNum": 32768,
+   "class": "orig"
+  },
+  {
+   "tag": "misc:pf34",
+   "ph": "ph$1fc34",
+   "phNum": 130100,
+   "class": "orig"
+  },
+  {
+   "tag": "misc:tb43",
+   "ph": "ph$1fc43",
+   "phNum": 130115,
+   "class": "orig"
+  },
+  {
+   "tag": "misc:handoff080AD",
+   "ph": "ph$80ad",
+   "phNum": 32941,
+   "class": "orig"
+  }
+ ]
+}
