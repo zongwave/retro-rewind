@@ -39,3 +39,12 @@ archive.org、8bit.figuex.com、a2puresoftware、appletopia、DDG 均连接超�
 ## 写域
 本目录 4 件（README/SHA256SUMS/build_poke_out.txt/new_dsk_hashes.txt，另附复用判据脚本 build_poke.js）＋ HANDOFF §37。
 镜像本体不入库（版权卫生）；新下 2 盘在 `/tmp/a2fetch/`。零引擎改动。
+
+## 补充："不限 1982 版本"判定（later_version_probe.txt）
+- 作者源码盘即作者最终状态：MASTER.ASM 解码得主程序体 `.IN "SWASHBUCKLER VER 3.1"`（在盘、闭包完整）；
+  全树 29 件里 SCORPION/SPIDER 字样只在 ALL.SRC 形状数据声明处出现，**代码从未接线**
+  ——蝎子出场逻辑不存在于任何"作者写过的版本"，不是被 .IF 关闭的半成品。
+- 可达流通面无 >3.1 版本号痕迹；A2CAMS 无本作条目。
+- 不可达面照登：archive.org 集合与苹果以外的移植平台（若存在）本机网络无法证伪，不下"全网绝无"断言。
+- 推论：想让手册兑现只能"忠实补完"：蜘蛛图形已在出货 36 姿表内（仅缺接线代码，零新素材）；
+  蝎子需解 ALL.SRC .HS（有转义坑，P44 已登记）。均属偏离 1982 原版的扩展层，默认不做，开关控制须用户裁决。

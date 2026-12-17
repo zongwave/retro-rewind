@@ -1,0 +1,11 @@
+== 作者后期版本线索扫描（/tmp/swash_src5 全 29 件，&0x7f 解 token 后搜） ==
+ALL.SRC → SCORPION,SPIDER
+
+== MASTER.ASM 解码要点 ==
+BEGIN.PROGRAM 主程序体 = .IN "SWASHBUCKLER VER 3.1"(10752B tokenized 源, 在盘) + SWASHSUBS/SOUND/SWASH.DAT + 7职业.SRC + ALL.SRC + 场景/结束件; 依赖闭包=P44 已证零缺失 ⇒ 出货构建的完整装配树在手
+
+== 出厂盘版权/作者/年代表串探查 ==
+swashbuckler.dsk/clean rip/.po 明文区 &0x7f 搜 (C)/SYNAPSE/DATAMOST/1982/BY 全 0 命中(标题区为 nibble 图形, 不可判)
+
+== 版本上限证据 ==
+源码树与 5 份可读镜像均无 >3.1 版本号痕迹; 可判读流通面=单一 VER 3.1 构建

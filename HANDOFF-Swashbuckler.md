@@ -1410,3 +1410,13 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   为原字节窗，在母盘/clean rip/.po/两个新合盘 5 份镜像内全部命中且**逐字节全等**（+.dsk/.nib 密文不参与）
   ⇒ 公开流通=同一构建，蝎子从未进过任何出货/破解版。archive.org 可达后如有新镜像，重跑判据即可。
 - **写域/提交**：`workshop/evidence/p46_image_sweep_1217/`（README/SHA256SUMS/build_poke.js/build_poke_out.txt/new_dsk_hashes.txt）＋本段。镜像不入库。前缀 `Swashbuckler`。
+
+## 38. P46b "不限 1982 版本"判定：作者从未写过蝎子出场逻辑（2026-12-17 本会话）✅
+- MASTER.ASM 全解码：主程序体＝`.IN "SWASHBUCKLER VER 3.1"`（10752B tokenized 源在盘，P44 闭包零缺失）
+  ⇒ 源码盘=出货构建完整装配树；先前"VER_3.1 窗在 ROM 0 命中"因它是源码非机码，无版本矛盾。
+- 全树 29 件 &0x7f 解 token 搜 SCORPION/SPIDER/SAMARAI/SAMURAI：仅 ALL.SRC 形状声明命中，
+  **代码零引用**＝蝎子不是"做出来又砍掉"，是作者至 VER 3.1 从未接线（连 .IF 死代码都没有）。
+- 出厂盘明文区无 (C)/作者/年代串（标题为 nibble 图形，不可判）；流通面无 >3.1 痕迹。
+- 边界：archive.org/异平台移植在不可达网络面，不下"全网绝无后期版"断言。
+- "忠实补完"备选（默认不做，红线豁免须用户点头）：蜘蛛＝36 姿表内既有图形仅补接线（零新素材）；
+  蝎子＝需解 ALL.SRC .HS 转义。证据=`p46_image_sweep_1217/later_version_probe.txt`＋README 补充段。
