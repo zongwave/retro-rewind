@@ -13,14 +13,16 @@
 use crate::cpu_ext::{edge, fetch_const, read_const};
 use crate::generated;
 use crate::ram_map::{
-    ACTIVE_BOMBER_COUNT, ACTIVE_BOMB_COUNT, ADD_SHRAPNEL_ENTRY, BOMBER_MODE, BOMB_DROP_COUNTER,
-    BOMB_DX_TABLE, BOMB_DY_TABLE, BOMB_OLD_STATUS, BOMB_OLD_X_HI, BOMB_OLD_X_LO, BOMB_OLD_Y,
-    BOMB_SHOT_FX_ENTRY, BOMB_STATUS, BOMB_VELOCITY_INDEX, BOMB_X_HI, BOMB_X_LO, BOMB_Y,
-    BUTTON_FIRE_COUNTER, COLD_INIT_ENTRY, CP_CHECK_COUNTER, CURRENT_GUN_ANGLE, DELAY_168_ENTRY,
-    DELAY_COUNTER, DESIRED_GUN_ANGLE, DIFFICULTY, DO_DRAW_SCORE_ENTRY, DRAW_BOMB_BOMB_FX_RETURN,
-    DRAW_BOMB_CHECK_COLL1, DRAW_BOMB_CHECK_COLL2, DRAW_BOMB_CHECK_COMM, DRAW_GUN_BASE_ENTRY,
-    DRAW_PARA_BODY_ENTRY, DRAW_PARA_CHUTE_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE,
-    DRAW_SHRAP_FRAG_ENTRY, DROP_EVENT_COUNTER, ERASE_DRAW_FLIER_ENTRY, EXPLODE_GUN_BASE_RETURN,
+    ACTIVE_BOMBER_COUNT, ACTIVE_BOMB_COUNT, ADD_BOMB_SHRAPNEL_ENTRY, ADD_SHRAPNEL_ENTRY,
+    BOMBER_MODE, BOMB_DROP_COUNTER, BOMB_DX_TABLE, BOMB_DY_TABLE, BOMB_OLD_STATUS, BOMB_OLD_X_HI,
+    BOMB_OLD_X_LO, BOMB_OLD_Y, BOMB_SHOT_FX_ENTRY, BOMB_STATUS, BOMB_VELOCITY_INDEX, BOMB_X_HI,
+    BOMB_X_LO, BOMB_Y, BUTTON_FIRE_COUNTER, CHECK_BUTTON_ENTRY, CHECK_SABOTAGE_ANIM_WALK_RETURN,
+    CHECK_SABOTAGE_DRAW_WALK_RETURN, COLD_INIT_ENTRY, CP_CHECK_COUNTER, CURRENT_GUN_ANGLE,
+    DELAY_168_ENTRY, DELAY_COUNTER, DESIRED_GUN_ANGLE, DIFFICULTY, DO_DRAW_SCORE_ENTRY,
+    DRAW_BOMB_BOMB_FX_RETURN, DRAW_BOMB_CHECK_COLL1, DRAW_BOMB_CHECK_COLL2, DRAW_BOMB_CHECK_COMM,
+    DRAW_BOMB_ENTRY, DRAW_GUN_BASE_ENTRY, DRAW_PARA_BODY_ENTRY, DRAW_PARA_CHUTE_ENTRY,
+    DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE, DRAW_SHRAP_FRAG_ENTRY,
+    DRAW_WALKING_PARA_ENTRY, DROP_EVENT_COUNTER, ERASE_DRAW_FLIER_ENTRY, EXPLODE_GUN_BASE_RETURN,
     EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN, EXPLODE_GUN_SHRAPNEL_RETURN, EXPLODE_PARA_ENTRY,
     FIRE_SHELL_SCORE_RETURN, FLIER_BASE, FLIER_CREATE_COUNTER, FLIER_CREATE_RAMP,
     FLIER_CREATE_THRESHOLD, FLIER_OLD_X_COLUMN, FLIER_OLD_X_PIXEL, FLIER_OLD_Y, FLIER_ROWS_TABLE,
@@ -91,7 +93,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x42bc => erase_and_start(c, bus),
         0x4207 => delay_41k(c, bus),
         0x4212 => read_paddle(c, bus),
-        0x423f => check_button(c, bus),
+        CHECK_BUTTON_ENTRY => check_button(c, bus),
         INCREASE_SCORE_ENTRY => increase_score(c, bus),
         REDUCE_SCORE_ENTRY => reduce_score(c, bus),
         DO_DRAW_SCORE_ENTRY => do_draw_score(c, bus),
@@ -119,7 +121,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         EXPLODE_PARA_ENTRY => explode_para(c, bus),
         DRAW_PARA_NO_CHUTE_ENTRY => draw_para_no_chute(c, bus),
         DRAW_PARA_BODY_ENTRY => draw_para_body(c, bus),
-        0x6a87 => draw_bomb(c, bus),
+        DRAW_BOMB_ENTRY => draw_bomb(c, bus),
         ERASE_DRAW_FLIER_ENTRY => erase_draw_flier(c, bus),
         0x4ce6 => check_fall_hit(c, bus),
         ADD_SHRAPNEL_ENTRY => add_shrapnel(c, bus),
@@ -127,9 +129,9 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         DRAW_SHRAP_FRAG_ENTRY => draw_shrap_frag(c, bus),
         TEST_SHRP_HIT_PARA_ENTRY => test_shrp_hit_para(c, bus),
         TEST_SHRP_HIT_FLIER_ENTRY => test_shrp_hit_flier(c, bus),
-        0x5a6b => draw_walking_para(c, bus),
+        DRAW_WALKING_PARA_ENTRY => draw_walking_para(c, bus),
         BOMB_SHOT_FX_ENTRY => bomb_shot_fx(c, bus),
-        0x6b2f => add_bomb_shrapnel(c, bus),
+        ADD_BOMB_SHRAPNEL_ENTRY => add_bomb_shrapnel(c, bus),
         LATE_ENTRY => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -3190,7 +3192,7 @@ fn update_bombs<B: Bus>(c: &mut Cpu, bus: &mut B) {
             ldy_abs_x(c, bus, BOMB_OLD_X_HI);
             lda_abs_x(c, bus, BOMB_OLD_X_LO);
             tax(c, bus, 0x20);
-            jsr_push(c, bus, 0x87, 0x6A);
+            jsr_abs(c, bus, DRAW_BOMB_ENTRY);
             run_to(c, bus, UPDATE_BOMBS_ERASE_RETURN);
             if c.pc != UPDATE_BOMBS_ERASE_RETURN {
                 return;
@@ -3209,7 +3211,7 @@ fn update_bombs<B: Bus>(c: &mut Cpu, bus: &mut B) {
             ldy_abs_x(c, bus, BOMB_X_HI);
             lda_abs_x(c, bus, BOMB_X_LO);
             tax(c, bus, 0x20);
-            jsr_push(c, bus, 0x87, 0x6A);
+            jsr_abs(c, bus, DRAW_BOMB_ENTRY);
             run_to(c, bus, UPDATE_BOMBS_DRAW_RETURN);
             if c.pc != UPDATE_BOMBS_DRAW_RETURN {
                 return;
@@ -3274,7 +3276,7 @@ fn update_bombs<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     lda_imm(c, bus, 0x00);
                     sta_abs_x(c, bus, BOMB_STATUS);
                     ldx_zp(c, bus, 0x76);
-                    jsr_push(c, bus, 0x2F, 0x6B);
+                    jsr_abs(c, bus, ADD_BOMB_SHRAPNEL_ENTRY);
                     run_to(c, bus, UPDATE_BOMBS_SHRAPNEL_RETURN);
                     if c.pc != UPDATE_BOMBS_SHRAPNEL_RETURN {
                         return;
@@ -3750,9 +3752,12 @@ fn simple_move<B: Bus>(c: &mut Cpu, bus: &mut B) {
 }
 
 fn update_anim<B: Bus>(c: &mut Cpu, bus: &mut B) {
-    jsr_push(c, bus, 0x6B, 0x5A);
-    run_to(c, bus, 0x59FC);
-    if c.pc != 0x59FC {
+    if !jsr_to_abs(
+        c,
+        bus,
+        DRAW_WALKING_PARA_ENTRY,
+        CHECK_SABOTAGE_ANIM_WALK_RETURN,
+    ) {
         return;
     }
 
@@ -3863,9 +3868,12 @@ fn move_down<B: Bus>(c: &mut Cpu, bus: &mut B) {
 }
 
 fn do_draw<B: Bus>(c: &mut Cpu, bus: &mut B) {
-    jsr_push(c, bus, 0x6B, 0x5A);
-    run_to(c, bus, 0x5A6A);
-    if c.pc != 0x5A6A {
+    if !jsr_to_abs(
+        c,
+        bus,
+        DRAW_WALKING_PARA_ENTRY,
+        CHECK_SABOTAGE_DRAW_WALK_RETURN,
+    ) {
         return;
     }
     do_rts(c, bus, 0x60, 0xAD);
@@ -4020,7 +4028,7 @@ fn draw_bomb<B: Bus>(c: &mut Cpu, bus: &mut B) {
 /// `$6B1D-$6B2F`: JSR into `add_bomb_shrapnel`; the post-call tail at
 /// `$6B20` (explosion sound + score) stays in the generated stream.
 fn bomb_shot_fx<B: Bus>(c: &mut Cpu, bus: &mut B) {
-    jsr_push(c, bus, 0x2F, 0x6B);
+    jsr_abs(c, bus, ADD_BOMB_SHRAPNEL_ENTRY);
 }
 
 /// `$6B2F-$6B49`: push type 3, bomb x (hi, lo+3) and y plus two zero bytes,
@@ -5683,7 +5691,7 @@ fn do_updates<B: Bus>(c: &mut Cpu, bus: &mut B) {
     jsr_push(c, bus, 0x8A, 0x62);
     run_to(c, bus, UPDATES_FLIERS_RETURN);
 
-    jsr_push(c, bus, 0x3F, 0x42);
+    jsr_abs(c, bus, CHECK_BUTTON_ENTRY);
     run_to(c, bus, UPDATES_BUTTON_RETURN);
 
     jsr_abs(c, bus, MAKE_SOUNDS_ENTRY);
@@ -6052,7 +6060,7 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
         if !jsr_to(c, bus, 0xBE, 0x4A, LATE_UPDATE_PARAS_RETURN) {
             return;
         }
-        if !jsr_to(c, bus, 0x3F, 0x42, LATE_CHECK_BUTTON_RETURN) {
+        if !jsr_to_abs(c, bus, CHECK_BUTTON_ENTRY, LATE_CHECK_BUTTON_RETURN) {
             return;
         }
         if !jsr_to_abs(c, bus, MAKE_SOUNDS_ENTRY, LATE_MAKE_SOUNDS_RETURN) {
@@ -6088,7 +6096,7 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
     {
         return;
     }
-    if !jsr_to(c, bus, 0x3F, 0x42, LATE_CHECK_BUTTON_AGAIN_RETURN) {
+    if !jsr_to_abs(c, bus, CHECK_BUTTON_ENTRY, LATE_CHECK_BUTTON_AGAIN_RETURN) {
         return;
     }
     dec_abs(c, bus, FLIER_CREATE_COUNTER);

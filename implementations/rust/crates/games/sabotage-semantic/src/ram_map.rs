@@ -1726,3 +1726,66 @@ pub(crate) const TEST_SHRP_HIT_PARA_BITMAP_RETURN: u16 = 0x5550;
 /// `TestShrpHitPara_*` prefix clean through this routine's tail, so a reader hunting `TestShrpHitFlier_*`
 /// finds nothing here — and the data table `colors_even` (`$5646`) begins where this row ends.
 pub(crate) const TEST_SHRP_HIT_FLIER_BITMAP_RETURN: u16 = 0x5644;
+
+// ── 【P249a】 four entries that were bare in **two** productions each, plus two walking landings ──
+// ★The widest shape this ledger has found: all four addresses sat on a `match c.pc` arm **and** in
+// the operand bytes of a hand-spelled call, so one name takes one site off the four-digit ruler
+// twice over — ★and for the first time every address in a batch is a dispatch key, which is why the
+// key count moves by four here where 【P248a】's moved it not at all. The two landings belong to
+// `draw_walking_para`, whose second call comes from the **last** byte of the routine before it: the
+// landing is that routine's own `RTS`, so a reader hunting a label finds `CheckSabotage_DoDraw`
+// three bytes earlier, at the call.
+/// `$423F` — `check_button`. Table row `| `$423F` | `$4261` | input | `check_button` |`, label
+/// `check_button:`, header `── $423F  check_button  [input] ──`. ★Debounces the fire button: a new
+/// press under `$4251 STA $BF5B` (key-hit select) routes to `FireShell`, an already-held button does
+/// not fire twice. The ROM calls it from **3** places, and the fused layer calls it exactly three
+/// times — ★in two different shapes, because two of the three calls already had their landing named
+/// (`LATE_CHECK_BUTTON_RETURN`/`LATE_CHECK_BUTTON_AGAIN_RETURN` from `late_entry`, which runs it a
+/// second time at the end of the frame) while the `do_updates` call still ran its continuation by
+/// hand against [`UPDATES_BUTTON_RETURN`]. ★Its `JSR $4135`/`JSR $415C` rows also sit inside
+/// `late_entry`'s own range, so this entry is a callee, not a second way into anything.
+pub(crate) const CHECK_BUTTON_ENTRY: u16 = 0x423F;
+/// `$5A6B` — `draw_walking_para`. Table row `| `$5A6B` | `$5B26` | sabotage | `draw_walking_para` |`,
+/// label `draw_walking_para:`, header `── $5A6B  draw_walking_para  [sabotage] ──`. ★XOR-draws the
+/// saboteur's walking frames from the row/lo pair the caller parks in `parwalk_x_lo $5B28`/
+/// `parwalk_x_hi $5B29` at the y in `parwalk_y $5B2B`; ★it books the range up to `$5B26`, so it ends
+/// exactly where the saboteur-walk state block 【P211a】 named begins — the routine and its state are
+/// adjacent bytes. The ROM calls it from **2** places (`$59F9`, `$5A67`), ★both inside
+/// `check_sabotage` (`$58F8`–`$5A6B`): the walk pass and the draw pass, which is the same erase/draw
+/// pair every other sprite routine in this game is reached by; the fused layer calls it twice.
+pub(crate) const DRAW_WALKING_PARA_ENTRY: u16 = 0x5A6B;
+/// `$6A87` — `draw_bomb`. Table row `| `$6A87` | `$6B1D` | bomb | `draw_bomb` |`, label
+/// `draw_bomb:`, header `── $6A87  draw_bomb  [bomb] ──`. ★XOR-draws one bomb through the merged
+/// bitmap buffer `$6A78`–`$6A86` and runs the four-line shell-collision scan over the same bytes —
+/// ★the reason 【P237a】/【P247a】 kept finding this routine on both sides of a hit: the draw is where
+/// a bomb dies, and its scan calls [`BOMB_SHOT_FX_ENTRY`] at `$6B09`. The ROM calls it from **2**
+/// places (`$69F4`, `$6A0F`), ★both inside `update_bombs` — the erase pass and the draw pass, each
+/// parking the record index in `$76` first because this routine destroys `X`; the fused layer calls
+/// it exactly twice.
+pub(crate) const DRAW_BOMB_ENTRY: u16 = 0x6A87;
+/// `$6B2F` — `add_bomb_shrapnel`. Table row `| `$6B2F` | `$6B49` | bomb | `add_bomb_shrapnel` |`,
+/// label `add_bomb_shrapnel:`, header `── $6B2F  add_bomb_shrapnel  [bomb] ──`. ★Stages a fragment
+/// of type 3 at the bomb's own position (`parwalk`-style push: type, x hi, x lo+3, y, two zero
+/// bytes) and tail-jumps into [`ADD_SHRAPNEL_ENTRY`] at `$510E` — ★so the bomb's debris enters the
+/// same six-slot fragment table the gun's explosions use. The ROM calls it from **2** places
+/// (`$6A74`, `$6B1D`): the impact tail inside `update_bombs`, and [`BOMB_SHOT_FX_ENTRY`]'s own first
+/// instruction — ★this entry is the *callee* of the routine 【P247a】 named, which closes the
+/// bomb-death family: shot-down and ground-hit both spawn debris through this one byte.
+pub(crate) const ADD_BOMB_SHRAPNEL_ENTRY: u16 = 0x6B2F;
+
+/// `$59FC` — the return of `$59F9 JSR $5A6B draw_walking_para`, at the listing's own
+/// `CheckSabotage_UpdateAnim:` (`$59F9`). ★No label; the words around it are `CheckSabotage_SimpleMove`
+/// (`$59EC`) and, past this routine's `$5A59` branch target, `CheckSabotage_DoDraw` (`$5A67`). The
+/// landing byte is `AC 26 5B LDY $5B26 ; Y ← [para_horiz_mvmt $5B26]` — ★the walk reads its
+/// horizontal-step tally at the byte the draw returns to, and `$59FF BEQ $5A59` sends a zero tally to
+/// `CheckSabotage_MoveDown`, so the walk's *vertical* fallback is chosen off the draw's return.
+pub(crate) const CHECK_SABOTAGE_ANIM_WALK_RETURN: u16 = 0x59FC;
+/// `$5A6A` — the return of `$5A67 JSR $5A6B draw_walking_para`, at `CheckSabotage_DoDraw:` (`$5A67`).
+/// ★The landing byte is `60 RTS` — ★this is `check_sabotage`'s own closing `RTS`, so the routine's
+/// last act is a call into the next routine in the table and its caller's return address is spent
+/// inside `draw_walking_para`. ★No label at the landing itself: the disassembler prints
+/// `CheckSabotage_DoDraw` above the `JSR` three bytes earlier, which is the whole reason the ruler
+/// here keys on the call site and not on the landing byte — [`CHECK_SABOTAGE_ANIM_WALK_RETURN`] and
+/// this byte are five bytes apart in the same routine and are told apart only by which `JSR` reached
+/// them.
+pub(crate) const CHECK_SABOTAGE_DRAW_WALK_RETURN: u16 = 0x5A6A;

@@ -32,9 +32,11 @@ use crate::domain_bomb_dispatch_naming_tests::{
 use crate::domain_flier_shot_scratch_naming_tests::words;
 use crate::domain_state_family_naming_tests::listing;
 use crate::ram_map::{
-    ADD_SHRAPNEL_ENTRY, BOMB_SHOT_FX_ENTRY, DELAY_168_ENTRY, DO_DRAW_SCORE_ENTRY,
-    DRAW_BOMB_BOMB_FX_RETURN, DRAW_GUN_BASE_ENTRY, DRAW_PARA_BODY_ENTRY, DRAW_PARA_CHUTE_ENTRY,
-    DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE, DRAW_SHRAP_FRAG_ENTRY, ERASE_DRAW_FLIER_ENTRY,
+    ADD_BOMB_SHRAPNEL_ENTRY, ADD_SHRAPNEL_ENTRY, BOMB_SHOT_FX_ENTRY, CHECK_BUTTON_ENTRY,
+    CHECK_SABOTAGE_ANIM_WALK_RETURN, CHECK_SABOTAGE_DRAW_WALK_RETURN, DELAY_168_ENTRY,
+    DO_DRAW_SCORE_ENTRY, DRAW_BOMB_BOMB_FX_RETURN, DRAW_BOMB_ENTRY, DRAW_GUN_BASE_ENTRY,
+    DRAW_PARA_BODY_ENTRY, DRAW_PARA_CHUTE_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE,
+    DRAW_SHRAP_FRAG_ENTRY, DRAW_WALKING_PARA_ENTRY, ERASE_DRAW_FLIER_ENTRY,
     EXPLODE_GUN_BASE_RETURN, EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN,
     EXPLODE_GUN_SHRAPNEL_RETURN, EXPLODE_PARA_ENTRY, FIRE_SHELL_SCORE_RETURN,
     GET_SHRAPNEL_BITMAP_ENTRY, INCREASE_SCORE_ENTRY, MAKE_SOUNDS_ENTRY, REDRAW_GUN_ENTRY,
@@ -69,7 +71,7 @@ struct Callee {
     tail_note: &'static str,
 }
 
-const CALLEES: [Callee; 19] = [
+const CALLEES: [Callee; 23] = [
     Callee {
         name: "ADD_SHRAPNEL_ENTRY",
         addr: ADD_SHRAPNEL_ENTRY,
@@ -270,6 +272,50 @@ const CALLEES: [Callee; 19] = [
         rom_calls: 2,
         fused_calls: 2,
         tail_note: "",
+    }, // 【P249a】the four entries that were bare in **two** productions each — the operand bytes
+    // of a hand-spelled call **and** a `match c.pc` arm. ★For the first time in this ledger every
+    // address in a batch is also a dispatch key, which is why one name takes two sites off the
+    // four-digit ruler here. `add_bomb_shrapnel` closes the bomb-death family: it is the callee of
+    // 【P247a】's `bomb_shot_fx`, so shot-down and ground-hit now spawn debris through named bytes.
+    Callee {
+        name: "CHECK_BUTTON_ENTRY",
+        addr: CHECK_BUTTON_ENTRY,
+        routine: "check_button",
+        group: "input",
+        table_row: "| `$423F` | `$4261` | input | `check_button` |",
+        rom_calls: 3,
+        fused_calls: 3,
+        tail_note: "",
+    },
+    Callee {
+        name: "DRAW_WALKING_PARA_ENTRY",
+        addr: DRAW_WALKING_PARA_ENTRY,
+        routine: "draw_walking_para",
+        group: "sabotage",
+        table_row: "| `$5A6B` | `$5B26` | sabotage | `draw_walking_para` |",
+        rom_calls: 2,
+        fused_calls: 2,
+        tail_note: "",
+    },
+    Callee {
+        name: "DRAW_BOMB_ENTRY",
+        addr: DRAW_BOMB_ENTRY,
+        routine: "draw_bomb",
+        group: "bomb",
+        table_row: "| `$6A87` | `$6B1D` | bomb | `draw_bomb` |",
+        rom_calls: 2,
+        fused_calls: 2,
+        tail_note: "",
+    },
+    Callee {
+        name: "ADD_BOMB_SHRAPNEL_ENTRY",
+        addr: ADD_BOMB_SHRAPNEL_ENTRY,
+        routine: "add_bomb_shrapnel",
+        group: "bomb",
+        table_row: "| `$6B2F` | `$6B49` | bomb | `add_bomb_shrapnel` |",
+        rom_calls: 2,
+        fused_calls: 2,
+        tail_note: "",
     },
 ];
 
@@ -288,7 +334,7 @@ struct ReturnPoint {
     needle: &'static str,
 }
 
-const RETURNS: [ReturnPoint; 19] = [
+const RETURNS: [ReturnPoint; 21] = [
     ReturnPoint {
         name: "EXPLODE_GUN_REDRAW_RETURN",
         addr: EXPLODE_GUN_REDRAW_RETURN,
@@ -476,6 +522,28 @@ const RETURNS: [ReturnPoint; 19] = [
         callee_addr: 0x6B1D,
         landing: ("JMP", "$6B18"),
         needle: "jsr_to_abs(c, bus, BOMB_SHOT_FX_ENTRY, DRAW_BOMB_BOMB_FX_RETURN)",
+    }, // 【P249a】the two landings of `draw_walking_para`, both left inside `check_sabotage`.
+    // ★`$5A6A` is that routine's own closing `RTS`: the last byte of `check_sabotage` calls the
+    // **next** routine in the table, and the machine returns from the callee straight into the
+    // caller's caller. The disassembler prints `CheckSabotage_DoDraw` above the `JSR`, not above
+    // this byte, which is the sharpest case yet for the call-site keying 【P245a】 introduced.
+    ReturnPoint {
+        name: "CHECK_SABOTAGE_ANIM_WALK_RETURN",
+        addr: CHECK_SABOTAGE_ANIM_WALK_RETURN,
+        call_site: 0x59F9,
+        callee: "draw_walking_para",
+        callee_addr: 0x5A6B,
+        landing: ("LDY", "$5B26"),
+        needle: "jsr_to_abs(c, bus, DRAW_WALKING_PARA_ENTRY, CHECK_SABOTAGE_ANIM_WALK_RETURN)",
+    },
+    ReturnPoint {
+        name: "CHECK_SABOTAGE_DRAW_WALK_RETURN",
+        addr: CHECK_SABOTAGE_DRAW_WALK_RETURN,
+        call_site: 0x5A67,
+        callee: "draw_walking_para",
+        callee_addr: 0x5A6B,
+        landing: ("RTS", ""),
+        needle: "jsr_to_abs(c, bus, DRAW_WALKING_PARA_ENTRY, CHECK_SABOTAGE_DRAW_WALK_RETURN)",
     },
 ];
 

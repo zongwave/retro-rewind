@@ -17,8 +17,8 @@
 //!   defines, so a key cannot be paired with a callee from a different family.
 //!
 //! ★Every address in this table has all three, which is why one table can hold them (fifteen when
-//! 【P244a】 wrote this sentence; ★**twenty** as of 【P247a】, and the anti-idle witness below is what
-//! keeps the sentence honest rather than this comment): unlike 【P236a】's label-less return point or
+//! 【P244a】 wrote this sentence; ★**twenty-four** as of 【P249a】, and the anti-idle witness below is
+//! what prints that number rather than this comment): unlike 【P236a】's label-less return point or
 //! 【P241a】's synthetic `L_4BE0:`, none of these words is ours.
 //!
 //! Not proven here: that a frame ever reaches any of these keys with that pc (the frame goldens and
@@ -31,8 +31,9 @@
 use crate::domain_bomb_dispatch_naming_tests::{doc_of, fused_layer, listing_text, registry};
 use crate::domain_state_family_naming_tests::listing;
 use crate::ram_map::{
-    ADD_SHRAPNEL_ENTRY, BOMB_SHOT_FX_ENTRY, DELAY_168_ENTRY, DO_DRAW_SCORE_ENTRY,
-    DRAW_GUN_BASE_ENTRY, DRAW_PARA_BODY_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SHRAP_FRAG_ENTRY,
+    ADD_BOMB_SHRAPNEL_ENTRY, ADD_SHRAPNEL_ENTRY, BOMB_SHOT_FX_ENTRY, CHECK_BUTTON_ENTRY,
+    DELAY_168_ENTRY, DO_DRAW_SCORE_ENTRY, DRAW_BOMB_ENTRY, DRAW_GUN_BASE_ENTRY,
+    DRAW_PARA_BODY_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SHRAP_FRAG_ENTRY, DRAW_WALKING_PARA_ENTRY,
     ERASE_DRAW_FLIER_ENTRY, EXPLODE_GUN_ENTRY, EXPLODE_PARA_ENTRY, INCREASE_SCORE_ENTRY,
     MAKE_SOUNDS_ENTRY, REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY, TEST_BOMB_SHOT_ENTRY,
     TEST_FLIER_SHOT_ENTRY, TEST_PARA_SHOT_ENTRY, TEST_SHRP_HIT_FLIER_ENTRY,
@@ -49,7 +50,7 @@ struct Key {
     arm: &'static str,
 }
 
-const KEYS: [Key; 20] = [
+const KEYS: [Key; 24] = [
     Key {
         name: "REDRAW_GUN_ENTRY",
         addr: REDRAW_GUN_ENTRY,
@@ -197,16 +198,51 @@ const KEYS: [Key; 20] = [
         routine: "bomb_shot_fx",
         table_row: "| `$6B1D` | `$6B2F` | bomb | `bomb_shot_fx` |",
         arm: "BOMB_SHOT_FX_ENTRY => bomb_shot_fx(c, bus),",
+    }, // 【P249a】the four keys that were also the operand bytes of a hand-spelled call. ★The
+    // widest shape found so far: each address was written bare in **two** places, so one name moves
+    // this table's four-digit count and 【P238a】's split ruler in the same stroke — and ★these are
+    // the first batch whose every address is a dispatch key, the mirror image of 【P248a】, whose
+    // two entries were **neither** of them a pc the machine sits on.
+    Key {
+        name: "CHECK_BUTTON_ENTRY",
+        addr: CHECK_BUTTON_ENTRY,
+        routine: "check_button",
+        table_row: "| `$423F` | `$4261` | input | `check_button` |",
+        arm: "CHECK_BUTTON_ENTRY => check_button(c, bus),",
+    },
+    Key {
+        name: "DRAW_BOMB_ENTRY",
+        addr: DRAW_BOMB_ENTRY,
+        routine: "draw_bomb",
+        table_row: "| `$6A87` | `$6B1D` | bomb | `draw_bomb` |",
+        arm: "DRAW_BOMB_ENTRY => draw_bomb(c, bus),",
+    },
+    Key {
+        name: "DRAW_WALKING_PARA_ENTRY",
+        addr: DRAW_WALKING_PARA_ENTRY,
+        routine: "draw_walking_para",
+        table_row: "| `$5A6B` | `$5B26` | sabotage | `draw_walking_para` |",
+        arm: "DRAW_WALKING_PARA_ENTRY => draw_walking_para(c, bus),",
+    },
+    Key {
+        name: "ADD_BOMB_SHRAPNEL_ENTRY",
+        addr: ADD_BOMB_SHRAPNEL_ENTRY,
+        routine: "add_bomb_shrapnel",
+        table_row: "| `$6B2F` | `$6B49` | bomb | `add_bomb_shrapnel` |",
+        arm: "ADD_BOMB_SHRAPNEL_ENTRY => add_bomb_shrapnel(c, bus),",
     },
 ];
 
 /// ★The arms still spelled as four hex digits. Pinned as a number, not assumed:
 /// "twelve keys now have names" only means something while someone can still count the ones that
 /// do not (【P236a】's anti-idle rule — a reader that silently stopped reading would pass).
-const KEYS_STILL_FOUR_DIGITS: usize = 24;
+const KEYS_STILL_FOUR_DIGITS: usize = 20;
 /// Every arm of the `match c.pc`, named or not. Together with the constant above this says the
 /// reader walked the whole table: 50 arms, 29 of them four digits, 15 in [`KEYS`], and the six
-/// below named by the batches before 【P243a】. ★【P246a】 moved three more of the four-digit side into
+/// below named by the batches before 【P243a】. ★【P249a】 moved four more (50 arms, ★**20** four
+/// digits, ★**24** here, 6 there) — ★the largest single move of this table since 【P243a】 opened it,
+/// and the first batch where a key was also a hand-spelled callee, so each of these four arms took a
+/// second site with it. ★【P246a】 moved three more of the four-digit side into
 /// [`KEYS`] (50 arms, 26 four digits, 18 here, 6 there). ★【P247a】 moved two more (50 arms, ★**24**
 /// four digits, ★**20** here, 6 there) — the arm count itself has not moved since 【P243a】 filled
 /// the last of them, so 24 + 20 + 6 is the whole table read three ways.

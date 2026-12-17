@@ -572,13 +572,23 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// places — the word ruler cannot run there, and 【P241a】's role witnesses run instead. ★Neither
 /// address is a pc the machine sits on at a frame boundary either, so unlike 【P246a】/【P247a】 this
 /// batch moves **no** dispatch arm: five names, five steps on this ruler, five on the one below.
+/// ★**【P249a】 took eight more (170 → 162)** — ★the largest drop since 【P243a】's twelve, and it comes
+/// from a shape that had never been seen whole: ★all four addresses named here were a `match c.pc`
+/// arm **and** the operand bytes of a hand-spelled call, so four names removed four arms (this
+/// ruler) and four callee spellings (the ruler below) at once. The other half is the two landing
+/// bytes, and ★each of those counted **twice** on this ruler because the fused layer spells the
+/// same byte in two statements — the `run_to` that stops there and the `if c.pc != …` that checks
+/// it — so folding both into a named `jsr_to_abs` took four sites off this ruler for two names.
+/// ★That is why this batch moves `bare` by eight while `named` moves by six: a landing byte carried
+/// two bare spellings, not one, and 【P237a】's family note ("stopping and checking are two uses of
+/// the same byte") is the precedent for counting them both.
 const BUDGET: [(&str, usize); 6] = [
     ("cpu_ext", 0),
     ("data", 0),
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 170),
+    ("semantic_routines", 162),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to
@@ -874,13 +884,18 @@ fn the_registry_spells_no_address_twice() {
 /// drops five while [`CALLEES`](crate::domain_jsr_callee_naming_tests) stays exactly as long as it
 /// was: a lower number here is not always a new entry there, and the five role witnesses are what
 /// say why.
+/// ★**【P249a】 took nine more (31 → 22)**: `JSR $423F` ×3 (the widest callee on this ruler since
+/// 【P248a】's `$5402` ×4 — the fire-button debounce is reached from `late_entry` twice and from
+/// `do_updates` once) and `$5A6B` ×2, `$6A87` ×2, `$6B2F` ×2. ★For the first time every one of these
+/// nine also sat on a dispatch arm, so 【P243a】's "a key is a `bare` site" and 【P238a】's split
+/// ruler moved on the same four addresses — 9 here, 8 there, 6 new names.
 const SPLIT_BUDGET: [(&str, usize); 6] = [
     ("cpu_ext", 0),
     ("data", 0),
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 31),
+    ("semantic_routines", 22),
 ];
 
 /// Every production file is inside its split-callee budget.
