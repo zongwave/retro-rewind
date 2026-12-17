@@ -1,0 +1,153 @@
+{
+ "schema": "dd2-p128-mode-writer/v1",
+ "mutate": "skip_absx",
+ "tape": "tape_play1.json",
+ "srcSha": "6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e",
+ "from": 0,
+ "frames": 6000,
+ "window": [
+  0,
+  6000
+ ],
+ "mode": "passthrough",
+ "boots": 1,
+ "bootsInWindow": [],
+ "rowsFullN": 2,
+ "pokeSync": 0,
+ "watch": [
+  "$0422",
+  "$0379"
+ ],
+ "totals": {
+  "ep_seeded_$0379": 1,
+  "pre_ne_lastval": 1,
+  "frame_end_change_$0422": 1,
+  "frame_end_change_$0379": 1,
+  "gate_ent": 653,
+  "gate_ent_cross_ok": 653,
+  "ep_open_at_band_end_$0379": 1
+ },
+ "episodes": [],
+ "episodes0379": [
+  {
+   "e": 1,
+   "cell": "$0379",
+   "from": 0,
+   "to": null,
+   "boot": 1,
+   "init": "pre_existing",
+   "init_post": "ff"
+  }
+ ],
+ "sites": [
+  {
+   "ip": "ph$1ed63",
+   "txt": "sta $0422",
+   "rout": "main_init_ed0d",
+   "n": 1,
+   "same": 1,
+   "rmw": 0,
+   "vals": {
+    "00": 1
+   },
+   "pre": {
+    "00": 1
+   }
+  },
+  {
+   "ip": "ph$1ee33",
+   "txt": "sta $0422",
+   "rout": "attract_screen_init_ee28",
+   "n": 1,
+   "same": 1,
+   "rmw": 0,
+   "vals": {
+    "00": 1
+   },
+   "pre": {
+    "00": 1
+   }
+  }
+ ],
+ "rows": [
+  {
+   "i": 1,
+   "f": 4,
+   "boot": 1,
+   "cell": "$0422",
+   "pre": "00",
+   "post": "00",
+   "same": true,
+   "rmw": false,
+   "ip": "ph$1ed63",
+   "txt": "sta $0422",
+   "back": 3,
+   "rout": "main_init_ed0d",
+   "pc": "$ed66",
+   "ph": "ph$1ed66",
+   "x": "02",
+   "y": "01",
+   "a": "00"
+  },
+  {
+   "i": 2,
+   "f": 3209,
+   "boot": 1,
+   "cell": "$0422",
+   "pre": "00",
+   "post": "00",
+   "same": true,
+   "rmw": false,
+   "ip": "ph$1ee33",
+   "txt": "sta $0422",
+   "back": 3,
+   "rout": "attract_screen_init_ee28",
+   "pc": "$ee36",
+   "ph": "ph$1ee36",
+   "x": "00",
+   "y": "00",
+   "a": "00"
+  }
+ ],
+ "hist": {
+  "cell_post_$0422": {
+   "00": 2
+  },
+  "cell_pre_$0422": {
+   "00": 2
+  },
+  "cell_post_$0379": {},
+  "cell_pre_$0379": {},
+  "frame_end_$0422": {
+   "00": 5996,
+   "ff": 4
+  },
+  "frame_end_$0379": {
+   "00": 5996,
+   "ff": 4
+  },
+  "gate_ent_mode": {
+   "00": 653
+  }
+ },
+ "identities_fail": [
+  {
+   "id": "I4_pre_chain",
+   "d": {
+    "bad": 1
+   }
+  }
+ ],
+ "dumps": [
+  {
+   "why": "pre_ne_lastval",
+   "f": 4,
+   "boot": 1,
+   "dq": 1,
+   "cell": "$0422",
+   "pre": "00",
+   "lastval": "ff",
+   "post": "00"
+  }
+ ]
+}

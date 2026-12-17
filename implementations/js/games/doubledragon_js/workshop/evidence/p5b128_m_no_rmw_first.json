@@ -1,0 +1,131 @@
+{
+ "schema": "dd2-p128-mode-writer/v1",
+ "mutate": "no_rmw_first",
+ "tape": "tape_advL4.json",
+ "srcSha": "42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831",
+ "from": 6300,
+ "frames": 450,
+ "window": [
+  6300,
+  6750
+ ],
+ "mode": "passthrough",
+ "boots": 1,
+ "bootsInWindow": [],
+ "rowsFullN": 2,
+ "pokeSync": 0,
+ "watch": [
+  "$0422",
+  "$0379"
+ ],
+ "totals": {
+  "gate_ent": 157,
+  "gate_ent_cross_ok": 157,
+  "frame_end_change_$0422": 2,
+  "i8_pair_wb_not_same": 1
+ },
+ "episodes": [],
+ "episodes0379": [],
+ "sites": [
+  {
+   "ip": "ph$194e7",
+   "txt": "inc $0422",
+   "rout": "stage_advance_94a7",
+   "n": 2,
+   "same": 0,
+   "rmw": 2,
+   "vals": {
+    "01": 1,
+    "02": 1
+   },
+   "pre": {
+    "00": 1,
+    "01": 1
+   }
+  }
+ ],
+ "rows": [
+  {
+   "i": 1,
+   "f": 6353,
+   "boot": 1,
+   "cell": "$0422",
+   "pre": "00",
+   "post": "01",
+   "same": false,
+   "rmw": true,
+   "ip": "ph$194e7",
+   "txt": "inc $0422",
+   "back": 3,
+   "rout": "stage_advance_94a7",
+   "pc": "$94ea",
+   "ph": "ph$194ea",
+   "x": "00",
+   "y": "01",
+   "a": "00"
+  },
+  {
+   "i": 2,
+   "f": 6670,
+   "boot": 1,
+   "cell": "$0422",
+   "pre": "01",
+   "post": "02",
+   "same": false,
+   "rmw": true,
+   "ip": "ph$194e7",
+   "txt": "inc $0422",
+   "back": 3,
+   "rout": "stage_advance_94a7",
+   "pc": "$94ea",
+   "ph": "ph$194ea",
+   "x": "00",
+   "y": "01",
+   "a": "01"
+  }
+ ],
+ "hist": {
+  "cell_post_$0422": {
+   "01": 1,
+   "02": 1
+  },
+  "cell_pre_$0422": {
+   "00": 1,
+   "01": 1
+  },
+  "cell_post_$0379": {},
+  "cell_pre_$0379": {},
+  "frame_end_$0422": {
+   "01": 317,
+   "02": 80,
+   "00": 53
+  },
+  "frame_end_$0379": {
+   "00": 450
+  },
+  "gate_ent_mode": {
+   "01": 133,
+   "00": 24
+  }
+ },
+ "identities_fail": [
+  {
+   "id": "I8_rmw_pair",
+   "d": {
+    "not_same": 1,
+    "unterminated": 0
+   }
+  }
+ ],
+ "dumps": [
+  {
+   "why": "i8_pair_wb_not_same",
+   "f": 6670,
+   "boot": 1,
+   "dq": 1,
+   "site": 103655,
+   "pre": "01",
+   "post": "02"
+  }
+ ]
+}

@@ -1,0 +1,32 @@
+---- WRITE (2)
+ph$0a14f  log$a14f  sta $0379             direct                          [scenestream_walk_a0e8]
+ph$0a15b  log$a15b  sta $0379             direct                          [scenestream_walk_a0e8]
+---- RMW (0)
+
+---- READ (21)
+ph$10523  log$8523  cmp $0379             direct                          [mode_gate_8507]
+ph$10535  log$8535  cmp $0379             direct                          [mode_gate_alt_8535]
+ph$128b6  log$a8b6  lda $0373,X           Xidx(base=373,hit@6)            [pair_measure_behav_a886]
+ph$128cb  log$a8cb  lda $0373,X           Xidx(base=373,hit@6)            [pair_measure_behav_a886]
+ph$129c5  log$a9c5  lda $0373,X           Xidx(base=373,hit@6)            [behave_main_a994]
+ph$12a5a  log$aa5a  lda $0373,X           Xidx(base=373,hit@6)            [timer_stage1_aa53]
+ph$12a8e  log$aa8e  lda $0373,X           Xidx(base=373,hit@6)            [timer_stage2_aa83]
+ph$12abf  log$aabf  lda $0373,X           Xidx(base=373,hit@6)            [timer_stage3_aabf]
+ph$12afa  log$aafa  lda $0373,X           Xidx(base=373,hit@6)            [timer_stage4_aafa]
+ph$12bad  log$abad  lda $0373,X           Xidx(base=373,hit@6)            [pair_state0_ab5e]
+ph$12c73  log$ac73  lda $0373,X           Xidx(base=373,hit@6)            [pair_state1_ac0a]
+ph$12d29  log$ad29  lda $0373,X           Xidx(base=373,hit@6)            [pair_state2_acf2]
+ph$12d4f  log$ad4f  lda $0373,X           Xidx(base=373,hit@6)            [pair_state2_acf2]
+ph$12dee  log$adee  lda $0373,X           Xidx(base=373,hit@6)            [pair_state3_adcd]
+ph$12e48  log$ae48  lda $0373,X           Xidx(base=373,hit@6)            [pair_state3_adcd]
+ph$12f99  log$af99  lda $0373,X           Xidx(base=373,hit@6)            [behave4_pair_measure_af5c]
+ph$13161  log$b161  lda $0373,X           Xidx(base=373,hit@6)            [behave8_flip_rearm_b13c]
+ph$13195  log$b195  lda $0373,X           Xidx(base=373,hit@6)            [behave10_pos_compare_b18d]
+ph$137d3  log$b7d3  lda $0373,X           Xidx(base=373,hit@6)            [engage_state_net_b716]
+ph$137f8  log$b7f8  lda $0373,X           Xidx(base=373,hit@6)            [engage_state_net_b716]
+ph$13885  log$b885  lda $0373,X           Xidx(base=373,hit@6)            [timer_pair_gate_b83c]
+---- OTHER (3)
+ph$2e5ad  log$a5ad  isb $0377,Y           Yidx(base=377,hit@2)            [(未在册)]
+ph$3270c  log$a70c  nop $0379,X           Xidx(base=379,hit@0)            [(未在册)]
+ph$38f0c  log$8f0c  nop $0379,X           Xidx(base=379,hit@0)            [(未在册)]
+TOTAL 26 cell=$379 slot<=7

@@ -1,0 +1,162 @@
+{
+ "schema": "dd2-p128-mode-writer/v1",
+ "mutate": null,
+ "tape": "p5b113_tape_bossinj_s3.json",
+ "srcSha": "0b5c55917699c99d3bca00a16d5e49cd87285cfe97e0ba81465059611d495bf7",
+ "from": 23849,
+ "frames": 36151,
+ "window": [
+  23849,
+  60000
+ ],
+ "mode": "idle",
+ "boots": 2,
+ "bootsInWindow": [
+  34214
+ ],
+ "rowsFullN": 3,
+ "pokeSync": 0,
+ "watch": [
+  "$0422",
+  "$0379"
+ ],
+ "totals": {
+  "gate_ent": 551,
+  "gate_ent_cross_ok": 551,
+  "ep_seeded_$0379": 1,
+  "boots_in_window": 1,
+  "ep_close_$0379": 1,
+  "frame_end_change_$0422": 1,
+  "frame_end_change_$0379": 1
+ },
+ "episodes": [],
+ "episodes0379": [
+  {
+   "e": 1,
+   "cell": "$0379",
+   "from": 34214,
+   "to": 34218,
+   "boot": 2,
+   "init": "boot",
+   "init_post": "ff"
+  }
+ ],
+ "sites": [
+  {
+   "ip": "ph$1fd7b",
+   "txt": "sta ($04),Y",
+   "rout": "page4_fill_shift",
+   "n": 2,
+   "same": 0,
+   "rmw": 0,
+   "vals": {
+    "00": 2
+   },
+   "pre": {
+    "ff": 2
+   }
+  },
+  {
+   "ip": "ph$1ed63",
+   "txt": "sta $0422",
+   "rout": "main_init_ed0d",
+   "n": 1,
+   "same": 1,
+   "rmw": 0,
+   "vals": {
+    "00": 1
+   },
+   "pre": {
+    "00": 1
+   }
+  }
+ ],
+ "rows": [
+  {
+   "i": 1,
+   "f": 34218,
+   "boot": 2,
+   "cell": "$0422",
+   "pre": "ff",
+   "post": "00",
+   "same": false,
+   "rmw": false,
+   "ip": "ph$1fd7b",
+   "txt": "sta ($04),Y",
+   "back": 2,
+   "rout": "page4_fill_shift",
+   "pc": "$fd7d",
+   "ph": "ph$1fd7d",
+   "x": "fd",
+   "y": "22",
+   "a": "00"
+  },
+  {
+   "i": 2,
+   "f": 34218,
+   "boot": 2,
+   "cell": "$0379",
+   "pre": "ff",
+   "post": "00",
+   "same": false,
+   "rmw": false,
+   "ip": "ph$1fd7b",
+   "txt": "sta ($04),Y",
+   "back": 2,
+   "rout": "page4_fill_shift",
+   "pc": "$fd7d",
+   "ph": "ph$1fd7d",
+   "x": "fe",
+   "y": "79",
+   "a": "00"
+  },
+  {
+   "i": 3,
+   "f": 34218,
+   "boot": 2,
+   "cell": "$0422",
+   "pre": "00",
+   "post": "00",
+   "same": true,
+   "rmw": false,
+   "ip": "ph$1ed63",
+   "txt": "sta $0422",
+   "back": 3,
+   "rout": "main_init_ed0d",
+   "pc": "$ed66",
+   "ph": "ph$1ed66",
+   "x": "02",
+   "y": "01",
+   "a": "00"
+  }
+ ],
+ "hist": {
+  "cell_post_$0422": {
+   "00": 2
+  },
+  "cell_pre_$0422": {
+   "00": 1,
+   "ff": 1
+  },
+  "cell_post_$0379": {
+   "00": 1
+  },
+  "cell_pre_$0379": {
+   "ff": 1
+  },
+  "frame_end_$0422": {
+   "00": 25782,
+   "05": 10365,
+   "ff": 4
+  },
+  "frame_end_$0379": {
+   "00": 36147,
+   "ff": 4
+  },
+  "gate_ent_mode": {
+   "05": 551
+  }
+ },
+ "identities_fail": [],
+ "dumps": []
+}
