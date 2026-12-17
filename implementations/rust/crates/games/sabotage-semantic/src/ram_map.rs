@@ -137,6 +137,10 @@ pub(crate) const SIDE_PICK_WINDOW_ADDS: usize = SIDE_PICK_WINDOW_COLUMNS - 1;
 /// `GROUND_BASE + 16`. `check_sabotage`'s **first** test (`$5908` `LDA $43F5;
 /// CMP #$04; BCS`) sends the saboteur to the half the left window covers when a column
 /// this tall stands there.
+///
+/// ★Second job: this is also the **centre column** the walker scan stops on — see
+/// [`GROUND_CENTRE_LEFT_COLUMN`]. The same number appears as `CPX #$10` twice more, at
+/// `$4B27` (a landing para may not dig here) and `$598F`.
 pub(crate) const SIDE_PICK_INNER_LEFT: u16 = GROUND_BASE + SIDE_PICK_WINDOW_COLUMNS as u16;
 
 /// The next ground column **away from the centre** — `$43F4`, the **last** column of
@@ -160,7 +164,46 @@ pub(crate) const GROUND_CREST_COLUMNS: usize = 4;
 /// The left window has no such double duty — its inner column sits one past its end —
 /// so the two halves are asymmetric by exactly one column, and this is where that
 /// asymmetry lives.
+///
+/// ★Second job: the **centre column** the right half's scan stops on — see
+/// [`GROUND_CENTRE_RIGHT_COLUMN`], `CPX #$15` at `$4B2B` (no digging here either) and
+/// `$59AD`.
 pub(crate) const SIDE_PICK_INNER_RIGHT: u16 = GROUND_CREST_BASE + GROUND_CREST_COLUMNS as u16;
+
+/// The ground table addressed **one column to the right of itself** — `$43E6`, i.e.
+/// `GROUND_BASE + 1`.
+///
+/// ★Not a second table. The left half's walker scan keeps `X` on the **candidate** column
+/// and reaches its **centre-ward neighbour** by moving the *base* instead of the index:
+/// `$5989 SEC` with `$598A SBC $43E6,X` compares `ground[X]` against `ground[X + 1]`, and
+/// `$5999 INC $43E6,X` raises **that neighbour**. The candidate itself is only ever
+/// **dug**, by `$59C1 DEC $43E5,X` in the walk setup that both halves then share, so the
+/// raise and the dig never land on the same column. Pinned by
+/// [`crate::domain_ground_band_tests::the_walker_scan_raises_the_centreward_neighbour_and_digs_the_column_it_lands_on`].
+pub(crate) const GROUND_CENTREWARD_RIGHT_BASE: u16 = GROUND_BASE + 1;
+
+/// The ground table addressed **one column to the left of itself** — `$43E4`, i.e.
+/// `GROUND_BASE - 1`. The mirror of [`GROUND_CENTREWARD_RIGHT_BASE`]: the right half's
+/// scan walks columns **up** from the centre (`$599F LDX #$14` then `INX`), so its
+/// centre-ward neighbour sits **below** the candidate — `$59A8 SBC $43E4,X` and the
+/// matching `INC $43E4,X` at `$59B1`.
+pub(crate) const GROUND_CENTREWARD_LEFT_BASE: u16 = GROUND_BASE - 1;
+
+/// Which ground column the **left** half's scan treats as the centre: `CPX #$10` at
+/// `$598F`. A candidate **at** this column means there is no shoulder left to climb, and
+/// the routine loads `#$FF` into [`GUN_DESTROY_TIMER`] (`$5993`) and returns **without
+/// touching the ground table at all** — a walk that reaches the centre is the sabotage
+/// itself, not another step. ★The same column number is `CPX #$10` at `$4B27`, where a
+/// landing para is exempted from digging. Derived from [`SIDE_PICK_INNER_LEFT`] rather
+/// than copied, because those two are one and the same column.
+pub(crate) const GROUND_CENTRE_LEFT_COLUMN: u16 = SIDE_PICK_INNER_LEFT - GROUND_BASE;
+
+/// Which ground column the **right** half's scan treats as the centre: `CPX #$15` at
+/// `$59AD`, exempted from landing digs at `$4B2B`. ★Two columns, not one: the centre is a
+/// band of six (`$43F5..$43FA` — the two inner flanks plus the four crest columns between
+/// them), and each half stops on **its own** edge of it, which is why the two scans start
+/// at `#$11` and `#$14` — one step outside their own centre column.
+pub(crate) const GROUND_CENTRE_RIGHT_COLUMN: u16 = SIDE_PICK_INNER_RIGHT - GROUND_BASE;
 
 /// The next ground column **away from the centre** — `$43FB`, the **second** column of
 /// the right window. `check_sabotage`'s **fourth** test (`$591D`, bar `#$03`).

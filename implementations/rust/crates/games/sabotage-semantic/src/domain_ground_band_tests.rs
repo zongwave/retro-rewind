@@ -951,3 +951,213 @@ fn the_side_pick_reads_the_ground_flanks_around_the_crest_it_raises() {
          asymmetry lives"
     );
 }
+
+/// `check_sabotage`'s **second** branch — `$5972`, the walker's cycle start: scan
+/// towards the gun for the next column to claim, **raise** the neighbour it climbed,
+/// then **dig** the claimed column and re-seed the walk. The domain models the same
+/// flow as `sabotage_domain::updates::sabo_cycle_reseat`.
+const SABO_CYCLE_RESEAT: u16 = 0x5972;
+
+/// How many frames of horizontal motion `$59B9 LDA #$07` seeds the walk with. The
+/// call does not return with this value: the flow falls through into one update
+/// pass, whose `$5A01 DEC $5B26` has already spent the first step by the time the
+/// routine RTSes.
+const WALK_HORIZ_STEPS: u8 = 7;
+
+/// Run `$5972` on a fresh machine, with the saboteur on `side` and `columns` applied
+/// to the ground table. ★The columns are given as **ground column numbers**, not
+/// addresses: the point of this batch is that `$43E6` and `$43E4` are not columns of
+/// their own, and spelling this helper in column numbers keeps the witness from
+/// smuggling the old reading back in.
+fn run_walker_scan(side: u8, columns: &[(u16, u8)]) -> SemanticMachine {
+    use crate::ram_map::GROUND_BASE;
+    let mut m = SemanticMachine::new();
+    // Both entry gates are asserted open, not assumed: `$5972 LDA $5B2D` / `$5975 ORA
+    // $5B26` / `$5978 BNE $59F9` skips the whole scan when a walk is already running.
+    assert_eq!(
+        m.peek(PARA_EXTRA_DROP),
+        0,
+        "gate 1: a pending extra drop would jump straight to the drawer"
+    );
+    assert_eq!(
+        m.peek(PARA_HORIZ_MVMT),
+        0,
+        "gate 2: a walk in progress would take the same jump"
+    );
+    for (column, height) in columns {
+        m.poke(GROUND_BASE + column, *height);
+    }
+    m.poke(SABOTAGE_SIDE, side);
+    run_routine(&mut m, SABO_CYCLE_RESEAT);
+    m
+}
+
+/// Which ground columns differ from `columns`, as `(column, byte)`.
+fn ground_moves(m: &SemanticMachine, columns: &[(u16, u8)]) -> Vec<(u16, u8)> {
+    use crate::ram_map::GROUND_BASE;
+    (0..sabotage_domain::GROUND_COLUMNS as u16)
+        .filter_map(|column| {
+            let now = m.peek(GROUND_BASE + column);
+            let laid = columns
+                .iter()
+                .find(|(c, _)| *c == column)
+                .map_or(0, |(_, h)| *h);
+            (now != laid).then_some((column, now))
+        })
+        .collect()
+}
+
+/// ★【P223a】`$43E6` and `$43E4` are not a second ground table: they are **the same table
+/// read one column over**, and the column they reach is always the candidate's neighbour
+/// **towards the city centre** — the column the walker raises, while the candidate is the
+/// column it digs. The two never coincide.
+///
+/// Four lenses, in the order the asserts run:
+///
+/// 1. **The names.** `$43E6`/`$43E4` equal [`crate::ram_map::GROUND_BASE`] plus and minus
+///    one, and the two centre column numbers the scans stop on are derived from the very
+///    columns 【P222a】 named as the side pick's inner flanks — so the wall the walker stops
+///    at cannot drift away from the shoulder the side is picked from. The scan starts
+///    (`LDX #$11` / `LDX #$14`) sit one step **outside** their own centre.
+/// 2. **A left-half walk** (`side 1`, candidate column 12): exactly two ground columns move
+///    — the candidate loses one (dug, `$59C1`) and column 13 gains one (raised, `$5999`) —
+///    and the walk re-seeds on the **candidate**.
+/// 3. **A right-half walk** (`side 2`, candidate column 25): the mirror. Same two deltas,
+///    on the **other** side of the candidate (`$59B1` raises column 24).
+/// 4. **The centre stops the walk instead of being walked onto**: a lone column 16 on
+///    `side 1` — and a lone column 21 on `side 2` — loads `#$FF` into
+///    [`crate::ram_map::GUN_DESTROY_TIMER`] and leaves the whole ground table untouched.
+///    The pairing is what makes this a law and not a coincidence: the **same** lone column
+///    16 under `side 2` does not sabotage, because each half stops only on **its own**
+///    centre column.
+#[test]
+fn the_walker_scan_raises_the_centreward_neighbour_and_digs_the_column_it_lands_on() {
+    use crate::ram_map::{
+        GROUND_BASE, GROUND_CENTREWARD_LEFT_BASE, GROUND_CENTREWARD_RIGHT_BASE,
+        GROUND_CENTRE_LEFT_COLUMN, GROUND_CENTRE_RIGHT_COLUMN, SIDE_PICK_INNER_LEFT,
+        SIDE_PICK_INNER_RIGHT,
+    };
+
+    // Lens 1 — two addresses, one table, and the centres are the P222a flanks.
+    assert_eq!(
+        GROUND_CENTREWARD_RIGHT_BASE, 0x43e6,
+        "left scan's operand vs listing"
+    );
+    assert_eq!(
+        GROUND_CENTREWARD_LEFT_BASE, 0x43e4,
+        "right scan's operand vs listing"
+    );
+    assert_eq!(
+        GROUND_CENTREWARD_RIGHT_BASE - GROUND_CENTREWARD_LEFT_BASE,
+        2,
+        "★one table, not two: the two operands bracket a ground column, so each is that
+         table shifted by a single column — +1 for the left half, -1 for the right"
+    );
+    assert_eq!(
+        GROUND_CENTREWARD_RIGHT_BASE,
+        GROUND_BASE + 1,
+        "the left scan reaches the column above its candidate"
+    );
+    assert_eq!(
+        GROUND_CENTREWARD_LEFT_BASE,
+        GROUND_BASE - 1,
+        "the right scan reaches the column below its candidate"
+    );
+    assert_eq!(
+        GROUND_CENTRE_LEFT_COLUMN, 16,
+        "CPX #$10 at $598F vs the derived column number"
+    );
+    assert_eq!(
+        GROUND_CENTRE_RIGHT_COLUMN, 21,
+        "CPX #$15 at $59AD vs the derived column number"
+    );
+    assert_eq!(
+        GROUND_BASE + GROUND_CENTRE_LEFT_COLUMN,
+        SIDE_PICK_INNER_LEFT,
+        "★the wall the left scan stops on is the same column the side pick tests as the
+         left inner flank — one column, two laws"
+    );
+    assert_eq!(
+        GROUND_BASE + GROUND_CENTRE_RIGHT_COLUMN,
+        SIDE_PICK_INNER_RIGHT,
+        "and the same for the right half"
+    );
+    assert_eq!(
+        (GROUND_CENTRE_LEFT_COLUMN + 1) as u8,
+        0x11,
+        "the left scan starts one column outside its own centre: $5981 LDX #$11 then DEX"
+    );
+    assert_eq!(
+        (GROUND_CENTRE_RIGHT_COLUMN - 1) as u8,
+        0x14,
+        "and so does the right scan, from below: $599F LDX #$14 then INX"
+    );
+
+    // Lens 2 — a left-half walk digs its candidate and raises the column above it.
+    let left = run_walker_scan(1, &[(12, 4)]);
+    assert_eq!(
+        ground_moves(&left, &[(12, 4)]),
+        vec![(12, 3), (13, 1)],
+        "★the dig and the raise are different columns, and the raised one is the
+         centre-ward neighbour: candidate 12 goes 4 -> 3, column 13 goes 0 -> 1"
+    );
+    assert_eq!(
+        left.peek(PARWALK_X_HI),
+        12,
+        "the walker is seeded on the dug column, not on the raised neighbour"
+    );
+    assert_eq!(
+        left.peek(PARA_HORIZ_MVMT),
+        WALK_HORIZ_STEPS - 1,
+        "the walk seeds {WALK_HORIZ_STEPS} steps and the flow spends the first one before RTS"
+    );
+    assert_eq!(
+        left.peek(crate::ram_map::GUN_DESTROY_TIMER),
+        0,
+        "a walk that stopped short of the centre sabotages nothing"
+    );
+
+    // Lens 3 — the right half mirrors: same two deltas on the other side.
+    let right = run_walker_scan(2, &[(25, 4)]);
+    assert_eq!(
+        ground_moves(&right, &[(25, 4)]),
+        vec![(24, 1), (25, 3)],
+        "★column 24 is raised and column 25 is dug: the neighbour is always the one
+         towards the centre, never the one towards the city edge"
+    );
+    assert_eq!(
+        right.peek(PARWALK_X_HI) + 1,
+        25,
+        "the walker is seeded on the dug column — its first step, taken in the same flow,
+         has already moved it one column towards the centre"
+    );
+
+    // Lens 4 — reaching one's own centre is the sabotage, and it does not dig.
+    for (side, centre) in [(1u8, 16u16), (2, 21)] {
+        let m = run_walker_scan(side, &[(centre, 1)]);
+        assert_eq!(
+            m.peek(crate::ram_map::GUN_DESTROY_TIMER),
+            0xff,
+            "side {side} reaching its own centre column {centre} loads #$FF into $42E8"
+        );
+        assert_eq!(
+            ground_moves(&m, &[(centre, 1)]),
+            Vec::new(),
+            "★and returns without digging or raising: the sabotage takes no step, so the
+             ground it stood on is exactly as it was"
+        );
+    }
+    // The pairing: a lone column 16 under side 2 is not that half's centre, and the
+    // machine does not sabotage on it. (It reaches the column only by scanning past the
+    // ground table's end, which is why only this half of the outcome is claimed — the
+    // domain's scan refuses that walk by contract.)
+    for (side, foreign) in [(1u8, 21u16), (2, 16)] {
+        let m = run_walker_scan(side, &[(foreign, 1)]);
+        assert_ne!(
+            m.peek(crate::ram_map::GUN_DESTROY_TIMER),
+            0xff,
+            "★column {foreign} is the *other* half's centre: side {side} walks onto it
+             instead of sabotaging, so the two centres are not interchangeable"
+        );
+    }
+}

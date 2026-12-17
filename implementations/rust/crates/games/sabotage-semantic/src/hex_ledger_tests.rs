@@ -326,7 +326,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 348),
+    ("semantic_routines", 344),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to

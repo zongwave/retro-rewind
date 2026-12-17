@@ -3158,3 +3158,13 @@ call A–转子–call B 在写轴上同序、页面每笔改动都有署名画�
   （最终字节复跑）／`cargo check --all-targets` 两条目标干净／`cargo fmt --check` 净／clippy 两 crate 内仍只剩
   既有那一条。★过程中清掉两条自找的新警告：`SIDE_PICK_WINDOW_ADDS` 先只在测试里用（lib 目标读成 dead_code）
   ⇒ 改为融合层求和计数器的操作数用它；doc 行以 `+` 开头被 markdown 当列表项 ⇒ 重排。
+
+**——P223a 落地（`git log --oneline --grep='P223a'`：ground 表的"邻列"不是一张新表，抬邻列／挖脚下是同一张表的两列）**：**walker 扫描的写侧第一次有了机器证人，两枚中线列被证成"一柱三职"**
+
+- ★三条运行时写者全部先读 listing 再跑进机器：**落地挖掘**（`$4B22` 空列不挖 → `$4B27`/`$4B2B` 豁免**列 16 与列 21** → `$4B2F DEC $43E5,X`；另一支 `$4B73 INC $43E5,X` 回填，本批只读不跑）；**walker 选列扫描**＝`check_sabotage` 的第二分支 `$5972`（边 1 自列 16 向下、边 2 自列 21 向上）；**汇流后的走 setup** `$59B4` 用 `$59C1 DEC $43E5,X` 挖脚下。
+- ★**`$43E6`/`$43E4` ＝ 同一张表偏移一列**（`GROUND_BASE ± 1`），例程用**移基址**代替**移下标**去够候选列**靠城心的那一邻列** ⇒ 抬与挖从不同格。机器实测：边 1 候选 12 ⇒ 只动 `(12: 4→3, 13: 0→1)`；边 2 候选 25 ⇒ `(24: 0→1, 25: 4→3)`。
+- ★**两枚中线列一柱三职**：列 16／21（`$43F5`/`$43FA`）＝【P222a】的内肩 ＋ walker 扫描**到达即 `STA $42E8=$FF`** 的墙（不挖不抬直接返回）＋ 落地免挖豁免。列号常量按 `SIDE_PICK_INNER_* − GROUND_BASE` 派生；★**两颗中线不可互换**：`side 2` 面对孤立列 16 **不炸**。
+- ★新证人 `the_walker_scan_raises_the_centreward_neighbour_and_digs_the_column_it_lands_on`（四面：律／边 1 走一格／边 2 镜像／中线两正两反；喂地面按**列号**不按地址）。命名四枚、**零新十六进制字面量**（named 仍 **216**），融合层 4 处裸址＋2 处 `CPX` 字面量换派生列号 ⇒ **账本 348→344**。
+- **牙**：三枚全咬（子集 **0.32 s**，`cp -a` 还原＋`touch`＋`cmp`）：邻列基址 `+1→+2`／列号 16 写成 `15`／右半中线派生换成左肩——**每颗 2 红**，且都是**新证人＋`routine_equiv_tests::semantic_routines_match_generated_stream` 一起红**。★本批证人是**机器级**的，融合层操作数漂移由等值闸兜 ⇒ **命名类改动两道网都要**，只补一道会留缝。
+**本批不证明**：★扫描**越出表尾**（`$440D`/`$44E4` 那一支）本批不建模——域侧 `sabo_scan_left/right` 以 `assert` 判为契约外，本批只钉住"越表那一半不炸"；`$4B73` 回填未进证人（要 `$79` 非负的相位）；`$42E8=$FF` 之后的游戏后果（分数／画面／波次）未碰；**残差一分未减** ⇒ 完成度不变（仍 ≈70%）；新增证人 1、新增行为 0。
+闸门：`sabotage-domain --lib` **478**（5.37 s）、`sabotage-semantic --lib` 588→**589 passed／39 ignored**（204.79 s）、`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 干净、`cargo fmt --check` 净、clippy 两 crate 内仍只剩既有那一条。
