@@ -2121,3 +2121,257 @@ fn the_shell_stage_paints_before_the_bomb_stage_in_the_frame_body() {
     );
     assert_eq!(STAGES[bombs].3, "update_bombs");
 }
+
+/// 【P255a】把【P254a】那句静态结论搬到动态上量的那张表：全 608 笔 merge 字节上，
+/// **本帧之内**这一格曾被**非炸弹**画手写过的次数、那些墨活到落笔的时刻还剩几次。
+#[derive(Default)]
+struct P255Ink {
+    frames: u32,
+    /// 与【P252a】/【P253a】同一口径的 merge 字节总数（armed 遍要画的非零 sprite 字节）
+    merge_bytes: u32,
+    /// 落笔这一笔在写流里找不到的次数（应当恒为 0；不为 0＝归因写错）
+    unmatched: u32,
+    /// ★落笔之前，本帧之内这一格被**非炸弹**画手写过的次数
+    inked_in_frame: u32,
+    /// ★其中墨**活到落笔**那一刻的（`page_before != 0`）——击杀入口闸放行的那一族
+    inked_alive_at_merge: u32,
+    /// ★其中墨到了、却被同一帧某一遍擦除盖掉的
+    inked_then_erased: u32,
+    /// ★墨那一笔排在**这遍的擦除那一笔之后**（＝真的挤进擦与画之间；【P253a】的空集在这里验）
+    inked_between_passes: u32,
+    /// 送墨者的分布（取落笔前最近的那一笔），按 [`PageWriter::ALL`] 顺序
+    inker: [u32; PAGE_WRITER_SLOTS],
+    /// 抹掉那格墨的擦除遍落在哪一枚记录的旧盒子里
+    erased_by_own_pass: u32,
+    erased_by_sibling_pass: u32,
+    erased_by_unknown_pass: u32,
+    /// 逐条留名（只留前 16 条）：(帧, 地址, 送墨者, 墨是否活到落笔)
+    cases: Vec<(u32, u16, PageWriter, bool)>,
+}
+
+/// 骑【P213a】那只手，与【P252a】/【P253a】同一条命同一批活炸弹帧，逐 merge 字节问一遍：
+/// 「这一格在本帧之内被谁送过墨，那墨活到落笔了吗」。
+///
+/// 落笔那一笔不靠猜：它必须满足 `before == page_before` 且 `after == page_before ^ sprite`
+/// （XOR 合并的算术），在代码里 `expect` 钉住——找不到就是归因写错，不是世界线的错。
+/// 送墨者取**落笔之前最近的一笔**同址改动，且写者既不是 `BombErase` 也不是 `BombDraw`。
+fn p255_ink_in_the_box_seeded(rng_seed: u32) -> P255Ink {
+    let mut m = boot_quiet_game(rng_seed);
+    let snapshot = domain_export::snapshot(&m.bus);
+    let mut page = Screen::from_page(&page_of(&m)).expect("the board's page is a page");
+    page.arm_bomb_draw_log();
+    page.arm_page_change_log();
+    let mut game = Game::new(snapshot, page);
+    let mut latch = Latch::new(0x59);
+    let mut history = BotHistory::default();
+    let mut ink = P255Ink::default();
+    loop {
+        let view = BotView::from_snapshot(game.snapshot());
+        let key = decide(&view, &mut history, latch.frame);
+        if let Some(key) = key {
+            m.key_down(key);
+            latch.issue(key);
+            game.press_key(key);
+        }
+        let buttons = [m.bus.button[0], m.bus.button[1]];
+        let before = game.snapshot().clone();
+        let frame = ink.frames;
+        game.clear_bomb_draw_log();
+        let _ = game.tick(0, buttons);
+        if !before
+            .bombs
+            .iter()
+            .any(|b| b.status != 0 && b.y < BOMB_CONTACT_FLOOR)
+        {
+            latch.advance();
+            let pc = m.run_frame(400_000);
+            m.key_up();
+            if pc != MAIN {
+                assert_eq!(pc, KEYLOOP, "frame {frame}: left MAIN to {pc:#06X}");
+                break;
+            }
+            assert_eq!(
+                game.page().page().as_slice(),
+                page_of(&m).as_slice(),
+                "frame {frame}: the page drifted — the write stream above would no longer be the board's"
+            );
+            ink.frames += 1;
+            continue;
+        }
+        {
+            let changes = game.page().page_changes();
+            let log = game.page().bomb_draw_log();
+            let arrivals = log.arrivals().to_vec();
+            for slot in 0..before.bombs.len() {
+                let bomb = before.bombs[slot];
+                if bomb.status == 0 || bomb.y >= BOMB_CONTACT_FLOOR {
+                    continue;
+                }
+                for arrival in arrivals
+                    .iter()
+                    .filter(|ar| ar.arm && ar.row == bomb.y && ar.col == bomb.x_hi)
+                {
+                    for (index, &sprite) in arrival.sprite.iter().enumerate() {
+                        if sprite == 0 {
+                            continue;
+                        }
+                        ink.merge_bytes += 1;
+                        let column = bomb.x_hi.wrapping_add((index % 2) as u8);
+                        let row = bomb.y.wrapping_add((index / 2) as u8);
+                        let addr = hires_line(row).wrapping_add(u16::from(column));
+                        if !is_hires_address(addr) {
+                            continue;
+                        }
+                        let before_byte = arrival.page_before[index];
+                        let drawn = before_byte ^ sprite;
+                        let Some(draw_idx) = changes.iter().position(|c| {
+                            c.addr == addr && c.before == before_byte && c.after == drawn
+                        }) else {
+                            ink.unmatched += 1;
+                            continue;
+                        };
+                        let Some(inker_idx) = changes[..draw_idx].iter().rposition(|c| {
+                            c.addr == addr
+                                && !matches!(c.writer, PageWriter::BombErase | PageWriter::BombDraw)
+                        }) else {
+                            continue;
+                        };
+                        ink.inked_in_frame += 1;
+                        let inker = changes[inker_idx].writer;
+                        ink.inker[p252_slot(inker)] += 1;
+                        let alive = before_byte != 0;
+                        if alive {
+                            ink.inked_alive_at_merge += 1;
+                        }
+                        // 这一遍的擦除那一笔：落笔之前最近的一笔 `BombErase` 同址改动
+                        let erase_idx = changes[..draw_idx]
+                            .iter()
+                            .rposition(|c| c.addr == addr && c.writer == PageWriter::BombErase);
+                        if let Some(ei) = erase_idx {
+                            if ei > inker_idx {
+                                ink.inked_between_passes += 1;
+                            }
+                            if !alive {
+                                ink.inked_then_erased += 1;
+                                match p253_erase_owner(addr, &before, slot) {
+                                    Some(true) => ink.erased_by_own_pass += 1,
+                                    Some(false) => ink.erased_by_sibling_pass += 1,
+                                    None => ink.erased_by_unknown_pass += 1,
+                                }
+                            }
+                        }
+                        if ink.cases.len() < 16 {
+                            ink.cases.push((frame, addr, inker, alive));
+                        }
+                    }
+                }
+            }
+        }
+        latch.advance();
+        let pc = m.run_frame(400_000);
+        m.key_up();
+        if pc != MAIN {
+            assert_eq!(pc, KEYLOOP, "frame {frame}: left MAIN to {pc:#06X}");
+            break;
+        }
+        assert_eq!(
+            game.page().page().as_slice(),
+            page_of(&m).as_slice(),
+            "frame {frame}: the page drifted — the write stream above would no longer be the board's"
+        );
+        ink.frames += 1;
+    }
+    ink
+}
+
+/// 【P255a】★把【P254a】的静态结论（两遍之间没有通路）搬到动态上量，答案把我自己的猜测
+/// **否证**了，而且把门槛①的瓶颈换了地方：
+///
+/// 我原本以为「弹壳往炸弹要合并的格子里送墨」这件事应远多于一次，只是墨总被自己的擦除遍
+/// 抢在前面盖掉。这条命（种子 `$8ACE`／5,128 帧／608 笔 merge 字节）量出来是：
+///
+/// ```text
+/// frames 5128 | merge_bytes 608 | unmatched 0
+/// inked_in_frame 1 | alive 1 | erased 0 | between 0
+/// inker ShellPixel=1
+/// cases [(4974, $21BA, ShellPixel, alive)]
+/// ```
+///
+/// ★**一帧之内送墨进这一格，整条命只发生 1 次**；而那 1 次墨**活着**到了落笔（`alive = 1`／
+/// `erased = 0`）——正好就是【P251a】/【P252a】唯一那次进扫描（帧 4,974 的 `$21BA`）。
+/// ⇒ **瓶颈不是时序，是共位**：墨一旦到了这一格就活（1/1），缺的是「弹壳像素落进下落中这枚
+/// 炸弹这一遍合并的那一格」这件事本身。门槛①因此不再是「让墨赶在这遍之前」——赶得到的时候
+/// 它就没被擦过——而是**几何**：弹道与炸弹下落要在这 2×4 的格子里相遇。
+/// ★【P252a】那本「608 格里 436 格是别的画手的墨」与本批不矛盾：那 436 格的墨是**以前若干帧**
+/// 留下的（写流每帧清空，所以本批看不到它们），本批只数**本帧之内**送进来的墨。
+///
+/// 恒等式 `alive + erased == inked_in_frame` 在证人里钉住：送进来的墨要么活到落笔，要么被
+/// 同一帧的擦除遍盖掉，不许有第三种去向。`between == 0` 是【P253a】那句「空集」在**全部 608 笔**
+/// 上的版本（不止那 176 笔被吃掉的）。
+#[test]
+fn p255a_ink_reaching_a_falling_bombs_cell_is_one_event_in_the_whole_ride() {
+    let ink = p255_ink_in_the_box_seeded(0x8ACE);
+    assert_eq!(ink.frames, 5_128, "与【P252a】/【P253a】必须是同一条命");
+    assert_eq!(
+        ink.merge_bytes, 608,
+        "merge 字节族与【P251a】/【P252a】同数"
+    );
+    assert_eq!(ink.unmatched, 0, "每笔落笔都要在写流里找得到那笔 XOR 合并");
+    assert_eq!(
+        ink.inked_in_frame, 1,
+        "★整条命里「本帧之内有别的画手往这一格送墨」只发生一次；变了就说明弹道或下落几何\
+         被改过——那正是门槛①的尺寸"
+    );
+    assert_eq!(
+        ink.inked_alive_at_merge, 1,
+        "★那一次墨活着到了落笔（＝唯一那次进扫描）；墨一到达就被擦掉的次数仍是 0"
+    );
+    assert_eq!(
+        ink.inked_then_erased, 0,
+        "「墨被自己抢擦」这一族在这条命里不存在"
+    );
+    assert_eq!(
+        ink.inked_between_passes, 0,
+        "★【P253a】的空集在全部 608 笔上的版本：没有一笔墨挤在这两遍中间"
+    );
+    assert_eq!(
+        ink.inked_alive_at_merge + ink.inked_then_erased,
+        ink.inked_in_frame,
+        "送进来的墨只有两种去向：活到落笔，或被同一帧的擦除遍盖掉"
+    );
+    assert_eq!(
+        ink.inker[p252_slot(PageWriter::ShellPixel)],
+        ink.inked_in_frame,
+        "送墨者只有弹壳像素——别的画手连一次都没有"
+    );
+    assert_eq!(
+        ink.cases.as_slice(),
+        [(4_974, 0x21BAu16, PageWriter::ShellPixel, true)].as_slice(),
+        "逐条留名也要钉住：与【P252a】/【P253a】那唯一一次进扫描同一帧同一格"
+    );
+}
+
+/// 【P255a】探针：换种子看「一帧之内送墨进这一格」到底是不是恒为一次。四种子各 5 秒上下。
+#[test]
+#[ignore = "P255a 探针：逐种子打印送墨分布，需要 --ignored 手动跑"]
+fn p255a_probe_ink_in_the_box_across_seeds() {
+    for seed in [0x0000_u32, 0x291B, 0x8ACE, 0xFFFF] {
+        let ink = p255_ink_in_the_box_seeded(seed);
+        println!(
+            "seed ${seed:04X}: frames {} | merge {} | unmatched {} | inked {} | alive {} | erased {} | between {}",
+            ink.frames,
+            ink.merge_bytes,
+            ink.unmatched,
+            ink.inked_in_frame,
+            ink.inked_alive_at_merge,
+            ink.inked_then_erased,
+            ink.inked_between_passes
+        );
+        println!("  inker   {}", p252_census_lines(&ink.inker).join(" "));
+        println!(
+            "  owners  own {} sib {} unknown {}",
+            ink.erased_by_own_pass, ink.erased_by_sibling_pass, ink.erased_by_unknown_pass
+        );
+        println!("  cases   {:?}", ink.cases);
+    }
+}
