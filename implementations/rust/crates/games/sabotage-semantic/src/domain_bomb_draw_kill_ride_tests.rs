@@ -3016,6 +3016,40 @@ type GateSample = (i32, i32, bool);
 /// 一帧最多走 12 个像素子步，跟进满 12 帧足够让行闸那 31/45/83 行的距离走完。
 const P261A_FOLLOW: usize = 12;
 
+/// 【P262a】三闸的**联合**漏斗：不再只看过了入口闸的那几格，而是把这条对账命里**每一笔
+/// 真落笔的每一格**（亮与暗都算，入口闸放不放行都算）对着全部 8 个窗口槽逐帧问一遍——
+/// 行闸绿的那些帧列差到底差多少、列闸绿的那些帧行差到底差多少、有没有哪一帧三把闸同开
+/// （以及那一格的墨到底亮不亮）。八个槽都算，因为机器 `$42F5` 读的就是这八格，镜像也在内。
+#[derive(Clone, Debug, Default)]
+struct P262Joint {
+    /// 被问过的 merge 格数（过完 `is_hires_address` 的那一层）
+    cells: u32,
+    /// `cells × 8` —— 每一格对八个窗口槽各问一次
+    views: u32,
+    /// 其中 `status != 0` 的视图（扫描体第一道就是它）
+    status_live: u32,
+    /// 行闸绿的视图数（`record.row == row_after`）
+    row_green: u32,
+    /// 列闸绿的视图数
+    col_green: u32,
+    /// 行、列两闸同帧绿的视图数
+    row_col_green: u32,
+    /// 三闸同帧全绿（行＝列＝掩码相交）的样本：`(帧, 地址, 槽, 这一格的墨亮不亮)`
+    geometry_green: Vec<(u32, u16, usize, bool)>,
+    /// 行闸绿的那些视图里**最贴近的列差**（绝对值）——「行对了列还差几列」
+    closest_col_at_row: Option<u32>,
+    /// 列闸绿的那些视图里**最贴近的行差**（绝对值）——「列对了行还差几行」
+    closest_row_at_col: Option<u32>,
+    /// 最贴近那一次「行差最小」发生在哪：`(帧, 槽, 掩码亮不亮)`
+    closest_row_at_col_at: Option<(u32, usize, bool)>,
+    /// 最贴近那一次「列差最小」发生在哪：`(帧, 槽, 掩码亮不亮)`
+    closest_col_at_row_at: Option<(u32, usize, bool)>,
+    /// 行闸绿的样本（至多 24 条）：`(帧, 槽, 当时的列差, 掩码亮不亮, 墨亮不亮)`
+    at_row_green: Vec<(u32, usize, i32, bool, bool)>,
+    /// 列闸绿的样本（至多 24 条）：`(帧, 槽, 当时的行差, 掩码亮不亮, 墨亮不亮)`
+    at_col_green: Vec<(u32, usize, i32, bool, bool)>,
+}
+
 /// 【P259b】一条对账命上的「送墨→入口闸」报告。
 ///
 /// 两套口径同骑一条命：[`P256Ink`] 那套数（merge 字节 / 送墨笔数 / 活到落笔的笔数）与
@@ -3060,6 +3094,8 @@ struct P259bReport {
     /// 几何沿用入口那一刻的 `(slot, row_off, side, sprite)`，炸弹位置逐帧跟着域快照走；
     /// shell 0 在跟进中退役 ⇒ 那一帧 `None`。三闸同帧全绿 = 三个分量同时是 `0/0/true`。
     shell0_follow: Vec<Vec<Option<GateSample>>>,
+    /// 【P262a】同一趟骑乘上的三闸联合漏斗（每一格 × 八槽，入口闸放行与否都算）
+    joint: P262Joint,
     /// (帧, 地址, 送墨者, 墨是否活到落笔, 这笔是否过了入口闸)
     cases: Vec<(u32, u16, PageWriter, bool, bool)>,
 }
@@ -3155,6 +3191,66 @@ fn p259b_ride_ink_over_the_board() -> P259bReport {
                         report.every.merge_bytes += 1;
                         let drawn = before_byte ^ sprite;
                         let alive = before_byte != 0;
+                        // 【P262a】这一格**不管入口闸放不放行**，对八个窗口槽各问一遍三闸。
+                        report.joint.cells += 1;
+                        for (view_slot, record) in window.slots.iter().enumerate() {
+                            report.joint.views += 1;
+                            if record.status == 0 {
+                                continue;
+                            }
+                            report.joint.status_live += 1;
+                            let row_gap = i32::from(record.row) - i32::from(row_after);
+                            let col_gap = i32::from(x_pixel_to_column(u16::from(record.pixel)))
+                                - i32::from(column);
+                            let mask_lit = x_pixel_mask(u16::from(record.pixel)) & sprite != 0;
+                            if row_gap == 0 {
+                                report.joint.row_green += 1;
+                                let col = col_gap.unsigned_abs();
+                                if report
+                                    .joint
+                                    .closest_col_at_row
+                                    .is_none_or(|best| col < best)
+                                {
+                                    report.joint.closest_col_at_row = Some(col);
+                                    report.joint.closest_col_at_row_at =
+                                        Some((frame, view_slot, mask_lit));
+                                }
+                                if report.joint.at_row_green.len() < 24 {
+                                    report
+                                        .joint
+                                        .at_row_green
+                                        .push((frame, view_slot, col_gap, mask_lit, alive));
+                                }
+                            }
+                            if col_gap == 0 {
+                                report.joint.col_green += 1;
+                                let row = row_gap.unsigned_abs();
+                                if report
+                                    .joint
+                                    .closest_row_at_col
+                                    .is_none_or(|best| row < best)
+                                {
+                                    report.joint.closest_row_at_col = Some(row);
+                                    report.joint.closest_row_at_col_at =
+                                        Some((frame, view_slot, mask_lit));
+                                }
+                                if report.joint.at_col_green.len() < 24 {
+                                    report
+                                        .joint
+                                        .at_col_green
+                                        .push((frame, view_slot, row_gap, mask_lit, alive));
+                                }
+                            }
+                            if row_gap == 0 && col_gap == 0 {
+                                report.joint.row_col_green += 1;
+                                if mask_lit && report.joint.geometry_green.len() < 16 {
+                                    report
+                                        .joint
+                                        .geometry_green
+                                        .push((frame, addr, view_slot, alive));
+                                }
+                            }
+                        }
                         let entry = MergeByte {
                             row_off,
                             side,
@@ -3727,5 +3823,138 @@ fn p261a_the_closest_cell_is_a_mirror_and_the_real_shell_races_the_row_gate() {
     assert!(
         green.is_empty(),
         "跟进里出现了三闸同帧全绿 {green:?}——门槛①该有自然证人，P261a 的结论要改成\"有交汇\""
+    );
+}
+
+/// 【P262a】把【P261a】的四次入口扩成**整条命的穷举**：这条对账命里每一笔真落笔的每一格
+/// （★亮与暗都算——入口闸放不放行都不问）对全部 8 个窗口槽各问一遍三闸，问一句硬话：
+/// **有没有哪一帧三把闸同开**。
+///
+/// 证了什么：
+/// * **三闸同帧全绿 0 笔**——而且这一次连**暗格**都算了。⇒ 门槛①在这条命上不是【P252a】
+///   那句「墨被擦在扫描之前」能挡到底的：★把「墨亮不亮」整个拿掉，几何本身也没交汇过一次；
+/// * 行闸整条命绿过 **10** 个视图（5 个时刻 × 相邻两格），**十次全落在暗格上**，且列闸
+///   当场都不绿：最近的一次是 f**4,836** 槽 0（真弹壳记录）列差只剩 **1**、掩码还是亮的；
+/// * 列闸绿过 **164** 个视图，同样全落在暗格上，行闸最近的一次差 **14** 行；
+/// * ★两把闸各自**最贴**的两次：行闸绿而列差只剩 **1** 列在 f**4,836** 槽 0（真弹壳记录、
+///   掩码亮）；列闸绿而行差只剩 **14** 行在 f**5,222** 槽 2（掩码亮）——两把闸各自都逼近到
+///   一列／十几行以内，可就是从没在同一帧同时落下；
+/// * 走法与扫描体一致：每格八个视图（`views == cells × 8`），其中 `status == 0` 的槽先退
+///   （活槽 8,784／11,328）——所以「八格里只有槽 0 是真记录」不影响这道闸的计数口径。
+///   ⇒ 门槛①的瓶颈从【P261a】的「三闸同帧的交汇」再收紧一层：**这条命连几何交汇都没有**，
+///   光把墨送到那一格（【P258a】那条轴）不够，得让**行、列、掩码在同一帧**都落在同一格上。
+///
+/// 没证什么：只这一条命（种子 0、行 21 那条律）；没换 bot 律、没换词，所以「任何合法激励
+/// 都交汇不上」**没有证**——本批只把「一条命的四次入口」换成「一条命的全量格子」；
+/// 墨亮不亮只被记下、没被用来改任何规则；②③⑤⑥一道没动。
+#[test]
+fn p262a_the_three_gates_never_open_together_on_any_drawn_cell() {
+    let r = p259b_ride_ink_over_the_board();
+    let j = &r.joint;
+    println!(
+        "P262a 死亡 {} | 落笔格 {} | 视图 {} | 活槽视图 {} | 行闸绿 {} | 列闸绿 {} \
+         | 行绿时最近列差 {:?} | 列绿时最近行差 {:?}",
+        r.death,
+        j.cells,
+        j.views,
+        j.status_live,
+        j.row_green,
+        j.col_green,
+        j.closest_col_at_row,
+        j.closest_row_at_col
+    );
+    println!(
+        "P262a 行闸绿的样本 (帧,槽,列差,掩码,墨) = {:?}",
+        j.at_row_green
+    );
+    println!(
+        "P262a 列闸绿的样本（前 24 条）(帧,槽,行差,掩码,墨) = {:?}",
+        j.at_col_green
+    );
+    println!(
+        "P262a 三闸同帧全绿 (帧,地址,槽,墨) = {:?}",
+        j.geometry_green
+    );
+    assert_eq!(
+        r.death, P259B_DEATH_FRAME,
+        "这条对账命本身变了，联合漏斗的读数要重说"
+    );
+    assert_eq!(j.views, j.cells * 8, "视图不是每格八槽——扫描体的走法要重看");
+    // ① ★行、列两闸同帧绿：0 次 ⇒ 三闸同帧全绿更是一次都没有（连暗格都算了）
+    assert_eq!(
+        j.row_col_green, 0,
+        "行、列两闸同帧绿过——『两把闸从没在同一帧对上』这条要改口：{:?}",
+        j.geometry_green
+    );
+    // ① ★三闸同帧全绿：连暗格都算，一次都没有
+    assert!(
+        j.geometry_green.is_empty(),
+        "出现三闸同帧全绿 {geometry:?}——门槛①的自然证人该在这里，P262a 的结论要改",
+        geometry = j.geometry_green
+    );
+    // ② 口径三把尺：格子数／视图数／活槽视图数
+    assert_eq!(
+        (j.cells, j.views, j.status_live),
+        (1_416, 11_328, 8_784),
+        "联合漏斗的口径变了"
+    );
+    // ③ 两把闸各自绿过的次数，以及「绿的时候另一把闸还差多少」
+    assert_eq!(
+        (j.row_green, j.col_green),
+        (10, 164),
+        "两把闸各自绿过的次数变了"
+    );
+    assert_eq!(
+        j.closest_col_at_row,
+        Some(1),
+        "行闸绿时列差最近的一次不再是 1 列"
+    );
+    assert_eq!(
+        j.closest_col_at_row_at,
+        Some((4836, 0, true)),
+        "行闸绿、列差最近那一次的现场变了（槽 0＝真弹壳记录、掩码亮）"
+    );
+    assert_eq!(
+        j.closest_row_at_col,
+        Some(14),
+        "列闸绿时行差最近的一次不再是 14 行"
+    );
+    assert_eq!(
+        j.closest_row_at_col_at,
+        Some((5222, 2, true)),
+        "列闸绿、行差最近那一次的现场变了：{:?}",
+        j.closest_row_at_col_at
+    );
+    // ④ 行闸绿的那 10 个视图逐条钉死：十次全在暗格上，最贴的是 f4,836 槽 0 差 1 列（掩码亮）
+    let at_row: &[(u32, usize, i32, bool, bool)] = &j.at_row_green;
+    assert_eq!(
+        at_row,
+        &[
+            (4836, 0, 2, false, false),
+            (4836, 0, 1, true, false),
+            (4841, 7, -21, false, false),
+            (4841, 7, -22, true, false),
+            (4848, 6, -7, true, false),
+            (4848, 6, -8, false, false),
+            (5317, 6, 17, false, false),
+            (5317, 6, 16, false, false),
+            (5380, 6, 18, true, false),
+            (5380, 6, 17, false, false),
+        ][..],
+        "行闸绿的样本表变了——『十次全在暗格、最贴差一列』这条要重说"
+    );
+    assert!(
+        at_row.iter().all(|&(_, _, _, _, lit)| !lit),
+        "行闸绿的视图出现了**亮格**：那一格机器会真开窗扫描，门槛①要重量：{at_row:?}"
+    );
+    assert!(
+        j.at_col_green.iter().all(|&(_, _, _, _, lit)| !lit),
+        "列闸绿的视图出现了亮格：门槛①要重量：{:?}",
+        j.at_col_green
+    );
+    assert_eq!(
+        j.at_col_green.len(),
+        24,
+        "列闸绿的样本被 24 条上限截断的口径变了"
     );
 }
