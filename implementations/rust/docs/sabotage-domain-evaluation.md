@@ -3243,3 +3243,13 @@ call A–转子–call B 在写轴上同序、页面每笔改动都有署名画�
 - ★牙两枚（跑完 `cp` 还原＋`touch`＋`cmp` 证逐字节相同）：**T-A** `frame_fingerprint_p111a_pre_p229a` 的历史名写成 `restart_pendinx` ⇒ 红在 1034（P111a 桥）；**T-B** `frame_fingerprint_pre_p229a` 同样改一个字符 ⇒ 红在 1021（当前读法的桥）。⇒ 两座桥都不是恒等式摆设：钉数真的钉在那个**具体的历史拼写**上。
 - **本批不证明**：零行为改动——页面残差、声音、实体规则一位未动 ⇒ 完成度仍按 **≈80%** 记；★桥只说**这条无板骑法**的读数可复现，不说机器侧任何事（机器逐帧对账最长一局仍 **5,128** 帧）；★**成本挂账**：只要读数还折派生 `Debug`，**任何**改名都会重演一遍本批的四枚重钉——本批给了付法，没给免付的办法（免付＝把手写读数换掉派生 `Debug`，已进队首）。
 - 闸门：`sabotage-domain --lib` **479 同数**（8.33 s）／`sabotage-semantic --lib` **597 passed／39 ignored**（203.50 s，同数）／`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净／`cargo fmt --check` 净／clippy 两 crate 内仍只剩既有那条 `domain_standalone_replay_tests.rs:443`。
+
+
+**——P230a 落地（`git log --oneline --grep='P230a'`：把「合法棋盘会不会让域 panic」从注释里的一句话变成逐帧测量——`$4D4A` 停止行表的天花板实测＝4）**：**一条从未被量过的契约，第一次有了距离、方向和一份"没测到哪"的清单**
+
+- **触发**：【P226b】点名三条缺口里的第②条——"域的合法性仍欠：合法棋盘能让域 `assert`／panic"。表沿那两条 assert（【P227b】已把另两条换成 decline）留下的正是这一族：`PARA_STOP_ROW`（RAM `$4D4A`，16 枚伞兵停止行）有**两个读者**按**地面高度**下标——伞兵落地判据 `$4B0A` 读 `PARA_STOP_ROW[ground[column]]`、walker 重坐 `SimpleMove $59F0` 读 `PARA_STOP_ROW[dug]`——域侧各挂 `assert!(height < 16)`。界只写在 doc 里，没人量过"合法游戏最高能把某一列垒到几"。
+- ★**天花板（逐帧读板子 RAM 的 40 列 `$43E5..$440C`，并在同一瞬间比对域自己的表）**：机器逐帧对账最长的一局（`the_board_ride_holds_through_the_whole_game`，5,128 帧）与域自己最长的无板骑法（`six_board_free_lives_print_the_score_they_died_with`，6,000 帧／六条命）**给出同一个三元组：高度 4／帧 0／列 17**——正是 `init_game` 建市的冠。⇒ **城市从未长得比它出生那天更高**：每一笔抬（walker 重坐抬城心邻列、安全落地 `INC $43E5,X`）都由同一列上那一笔挖付掉，这一局里高度只降不升；16 格的表留下 **12 格余量**。
+- ★**表尾外那一读不再是谜**（`sabotage_js/docs/DISASSEMBLY.md` 字面，已写进 `PARA_STOP_ROW` 的 doc）：紧跟表的四枚 `$4D5A = $10,$20,$40,$80` ⇒ 高度 16..=19 会把伞兵停在**行 16/32/64/128**（几乎画面顶）；再往后从 `$4D5E` 起是 `hires_addr_hi`（HIRES 行地址高字节表）⇒ 高度 ≥20 会把 `$20,$24,$28,$2C,…` 当停止行读。**知道会读到什么**，是把它接成真实行为的前提。
+- ★牙两枚（`cp -a` 还原＋`touch`＋`cmp` 相同）：**T1** 高水位判据写成 `*height > mark.0 + 1` ⇒ 记录退化成 `(3, 0, 16)`、钉红（⇒ 逐列真在读，不是抄一个常数）；**T2** 机器侧读表基址挪一格 ⇒ "两张表是同一张"的比对**在帧 0 就红**（⇒ 钉的是这 40 个地址，不是任意 40 字节）。
+- **本批不证明**：★**深那一半没有被自然玩法骑过**——实测最高点**等于**冠 4，所以高度 5..=15（停止行 `$9B` 一路到 `$7D`）在这两条骑法里**一次都没出现**；这两条证人于是只证明"城市被建起来了"，深半张表要么根本不会被自然玩法产生、要么得播种才见得到（**已进队首**）。★**表尾外那一读仍不建模**——域仍对高列 `assert`，本批只把"读到什么"记成数字，接成真实行为是下一批。★零行为改动、页面残差一分未动 ⇒ 完成度仍按 **≈80%** 记。
+- 闸门：`sabotage-domain --lib` **479 passed**（9.44 s，同数）／`sabotage-semantic --lib` **597 passed／39 ignored**（206.90 s，同数）／`cargo check -p sabotage-domain -p sabotage-semantic --all-targets` 两条目标干净／`cargo fmt --check` 净／clippy 两 crate 内仍只剩既有那条 crates/games/sabotage-semantic/src/domain_standalone_replay_tests.rs:443:5。

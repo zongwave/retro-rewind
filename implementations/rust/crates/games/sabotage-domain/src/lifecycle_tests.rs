@@ -470,6 +470,10 @@ struct Ride {
     /// The pre-P112a reading with the pre-【P229a】 name put back (see
     /// [`frame_fingerprint_p111a_pre_p229a`]).
     states_p111a_pre_p229a: Vec<u64>,
+    /// The tallest ground column this ride ever held, with the frame and column that set
+    /// it (see [`ground_high_water`]) — 【P230a】's answer to "how close does a legal board
+    /// come to walking a `$4D4A` index off its 16 entries".
+    max_ground: (u8, u32, usize),
     /// The snapshot alone after every frame (see [`snapshot_fingerprint`]) - the
     /// part a save game built on [`Game::into_parts`] actually carries.
     snapshots: Vec<u64>,
@@ -524,6 +528,25 @@ fn fold_reading(reading: &str, game: &Game) -> u64 {
         hash = fold(hash, &text.displayed());
     }
     fold(hash, &game.page().page_digest().to_le_bytes())
+}
+
+/// 【P230a】Track the tallest ground column seen so far, frame by frame.
+///
+/// Two rules hang off the 16-entry stop-row table `PARA_STOP_ROW` (RAM `$4D4A`): the para
+/// landing check indexes it with the **ground height** of the column being landed on, and
+/// the walker's reseat indexes it with the height of the column it dug. Both sites in the
+/// domain sit behind an `assert` that the height is `< 16`, which is a claim about what a
+/// legal game can build — the ground table is RAM that the landing dig lowers, the safe
+/// landing raises back, and the walker's reseat raises a neighbour, so nothing in the code
+/// says a column cannot climb. Until now that bound was prose. This is the reading.
+fn ground_high_water(game: &Game, frame: u32, mark: &mut (u8, u32, usize)) {
+    for (column, height) in game.snapshot().ground.iter().enumerate() {
+        if *height > mark.0 {
+            mark.0 = *height;
+            mark.1 = frame;
+            mark.2 = column;
+        }
+    }
 }
 
 /// The seed every snapshot reading in this module starts from.
@@ -683,6 +706,7 @@ fn ride(game: &mut Game, frames: u32, frame0: u32, repress: Repress) -> Ride {
     let mut sounds = std::collections::BTreeSet::new();
     let mut lit_flier_frames = 0u32;
     let mut max_live = [0usize; 5];
+    let mut max_ground = (0u8, 0u32, 0usize);
     let mut high_water = game.snapshot().high_score.value();
     let mut parked = 0u32;
 
@@ -750,6 +774,7 @@ fn ride(game: &mut Game, frames: u32, frame0: u32, repress: Repress) -> Ride {
                 states_p111a.push(frame_fingerprint_p111a(game));
                 states_pre_p229a.push(frame_fingerprint_pre_p229a(game));
                 states_p111a_pre_p229a.push(frame_fingerprint_p111a_pre_p229a(game));
+                ground_high_water(game, frame, &mut max_ground);
                 continue;
             }
             // The life is over and the death frame has already printed (P86a):
@@ -797,6 +822,7 @@ fn ride(game: &mut Game, frames: u32, frame0: u32, repress: Repress) -> Ride {
             states_p111a.push(frame_fingerprint_p111a(game));
             states_pre_p229a.push(frame_fingerprint_pre_p229a(game));
             states_p111a_pre_p229a.push(frame_fingerprint_p111a_pre_p229a(game));
+            ground_high_water(game, frame, &mut max_ground);
             continue;
         }
 
@@ -818,6 +844,7 @@ fn ride(game: &mut Game, frames: u32, frame0: u32, repress: Repress) -> Ride {
         states_p111a.push(frame_fingerprint_p111a(game));
         states_pre_p229a.push(frame_fingerprint_pre_p229a(game));
         states_p111a_pre_p229a.push(frame_fingerprint_p111a_pre_p229a(game));
+        ground_high_water(game, frame, &mut max_ground);
     }
 
     Ride {
@@ -837,6 +864,7 @@ fn ride(game: &mut Game, frames: u32, frame0: u32, repress: Repress) -> Ride {
         distinct_sounds: sounds.len(),
         lit_flier_frames,
         max_live,
+        max_ground,
         final_high: game.snapshot().high_score.value(),
         mode_counter: game.snapshot().heli_mode_counter,
     }
@@ -934,6 +962,14 @@ const PIN_FINAL_STATE_PRE_P229A: u64 = 7_318_575_651_520_553_909;
 const PIN_DISTINCT_STATES_PRE_P229A: usize = 5_982;
 const PIN_FINAL_STATE_P111A_PRE_P229A: u64 = 7_851_826_885_677_602_913;
 const PIN_DISTINCT_STATES_P111A_PRE_P229A: usize = 5_982;
+/// 【P230a】The tallest ground column this 6,000-frame, six-life board-free ride ever
+/// held, with the frame and column that set it. Measured, not declared: it is the reading
+/// that says how much room the domain's two `assert`s on the 16-entry stop-row table
+/// actually have when nothing is watching over the domain's shoulder.
+/// ★Measured 【P230a】: **4, on frame 0, in column 17** — the crown `init_game` paints, and
+/// as tall as the ground got across all 6,000 frames and six lives. Same triple the
+/// machine-verified ride reports, from the other side of the wall.
+const PIN_MAX_GROUND: (u8, u32, usize) = (4, 0, 17);
 /// Frame boundaries where the printout the session holds is not what the live
 /// score pair prints — i.e. the 40-column page is **stale memory**, exactly as the
 /// machine's `$0400-$07FF` is stale during play (no store into it while a game
@@ -971,6 +1007,23 @@ fn six_board_free_lives_print_the_score_they_died_with() {
     assert_eq!(
         run.max_live, PIN_MAX_LIVE,
         "the entity classes the run reached"
+    );
+    // 【P230a】the same ceiling read on the ride nobody reconciles against a board: the
+    // domain's own longest run, where nothing reconciles it to a board. The assert below is
+    // the safety half — it would fire the moment a legal game outgrew the table — so what
+    // this pair adds is the *distance*: measured headroom, and which way the ride moves.
+    assert_eq!(
+        run.max_ground, PIN_MAX_GROUND,
+        "the board-free ride's ground ceiling moved: column {} reached height {} at frame {}          (was {:?}) — the city grew taller than this batch measured",
+        run.max_ground.2,
+        run.max_ground.0,
+        run.max_ground.1,
+        PIN_MAX_GROUND
+    );
+    assert!(
+        run.max_ground.0 < crate::PARA_STOP_ROW.len() as u8,
+        "the ride reached ground height {}, which the stop-row table has no entry for",
+        run.max_ground.0
     );
     assert!(
         run.lit_flier_frames >= PIN_LIT_FLIER_FRAMES,

@@ -883,6 +883,18 @@ fn the_board_ride_holds_through_the_whole_game() {
     /// real witness and is asserted inside the loop; these numbers only catch the
     /// ride's shape moving - a life ending earlier, a helicopter living longer.
     const SPEAKER_CENSUS: (u64, u64, u64, u64, u64) = (4_979, 180_247, 63_369, 4_170, 116_878);
+    /// 【P230a】The measured ceiling: `(height, frame, column)` of the tallest ground
+    /// column this ride ever held, read off the board on every one of its frames.
+    /// ★Measured 【P230a】: **4, on frame 0, in column 17** — the crown `init_game` paints,
+    /// and as tall as the ground ever got across all 5,128 frames. The city never grew
+    /// taller than the day it was built: each raise (the walker's reseat neighbour, the safe
+    /// landing's `INC $43E5,X`) is paid for by the dig that lands on the same column, so on
+    /// this game height only ever goes **down**. The 16-entry stop-row table kept **12
+    /// entries of headroom** over the longest game the two sides have ever agreed on.
+    const PIN_MAX_GROUND_AT: (u8, u32, usize) = (4, 0, 17);
+    /// The crown `init_game` paints (P225a measured shoulder 3 / crown 4), used only so the
+    /// pin above cannot degrade into a reading of a table nobody climbed.
+    const PIN_GROUND_BASELINE_CROWN: u8 = 4;
     const LAST_BOUNDARY_SCORE: u16 = 20;
     const LAST_BOUNDARY_SHELLS: usize = 0;
     const LAST_BOUNDARY_SHARDS: usize = 0;
@@ -918,6 +930,19 @@ fn the_board_ride_holds_through_the_whole_game() {
     let mut rotor_boundaries = 0u64;
     let mut rotor_reads = 0u64;
     let mut player_reads = 0u64;
+    // 【P230a】the **ground ceiling** axis. Both readers of the 16-entry stop-row table
+    // `$4D4A` index it with a **ground height** — the para landing check at `$4B0A`
+    // (`PARA_STOP_ROW[ground[column]]`) and the walker's `SimpleMove` at `$59F0`
+    // (`PARA_STOP_ROW[dug]`) — and the domain holds that height to `0..=15` behind two
+    // `assert`s. Until this batch the bound lived in a doc comment and nothing measured it,
+    // so "a legal board can panic the domain" was neither true nor false, it was unasked.
+    // The ride asks: the high-water mark of all 40 ground columns (`$43E5..$440C`) over the
+    // longest game the board and the domain have ever agreed on, read off the **board** every
+    // frame, with the domain's own table compared at the same instant — so the mark is one
+    // object both sides ride, not two readings that merely agree at the end.
+    let mut max_ground = 0u8;
+    let mut max_ground_frame = 0u32;
+    let mut max_ground_column = 0usize;
     for frame in 0..=GAME_OVER_FRAME {
         let domain_view = BotView::from_snapshot(game.snapshot());
         let machine_view = BotView::from_snapshot(&m.domain_snapshot());
@@ -1008,6 +1033,22 @@ fn the_board_ride_holds_through_the_whole_game() {
             .map(|(index, byte)| (0x2000 + index, *byte, page[index]))
             .collect();
         previous_page = page;
+        // The ceiling is read from the board's RAM, not from the domain's model of it.
+        let ram = m.ram();
+        let ground_base = usize::from(crate::ram_map::GROUND_BASE);
+        let board_ground = &ram[ground_base..ground_base + sabotage_domain::GROUND_COLUMNS];
+        assert_eq!(
+            board_ground,
+            &game.snapshot().ground[..],
+            "frame {frame}: the ground table the two $4D4A indexes read is not the same table"
+        );
+        for (column, height) in board_ground.iter().enumerate() {
+            if *height > max_ground {
+                max_ground = *height;
+                max_ground_frame = frame;
+                max_ground_column = column;
+            }
+        }
         let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
         assert!(
             diffs.is_empty(),
@@ -1046,6 +1087,38 @@ fn the_board_ride_holds_through_the_whole_game() {
     assert_eq!(
         game_over_pc, GAME_OVER_PC,
         "the ride ended on {game_over_pc:#06x}, not the pinned game-over path"
+    );
+    // 【P230a】the ceiling verdict. Those two `assert`s in the domain are a claim about the
+    // machine's table, so they are measured against the machine: across every frame of the
+    // longest machine-verified game, no ground column came near the end of the 16 entries.
+    // The pin carries **where** the mark was set, so a ride that grows the city taller names
+    // the frame and column instead of drifting quietly.
+    assert_eq!(
+        (max_ground, max_ground_frame, max_ground_column),
+        PIN_MAX_GROUND_AT,
+        "the ride's ground ceiling moved: column {} reached height {} at frame {} (this batch          measured {} at frame {} column {}) — the city grew taller than measured, which is the          direction that eventually walks the $4D4A index off its table",
+        max_ground_column,
+        max_ground,
+        max_ground_frame,
+        PIN_MAX_GROUND_AT.0,
+        PIN_MAX_GROUND_AT.1,
+        PIN_MAX_GROUND_AT.2
+    );
+    assert!(
+        max_ground < sabotage_domain::PARA_STOP_ROW.len() as u8,
+        "the ride reached ground height {max_ground} at frame {max_ground_frame}: the two          $4D4A indexes cannot represent it, so the domain's assert is a live risk, not a formality"
+    );
+    // What this reading does **not** buy, stated where it was measured: the mark *equals*
+    // the crown, so natural play on this game never built a column deeper than 4 — the
+    // table's deep half (heights 5..=15, stop rows `$9B` down to `$7D`) went **unexercised**
+    // here. So the assert below only proves the city was built at all: a ride whose tallest
+    // column sat below the crown never ran `init_game`'s build, and its ceiling would be a
+    // reading of zeroes. Seeding a deep column to witness the deep half is next batch's
+    // item, and the honest hole is that the deep half of this table has no natural-play
+    // witness at all — natural play may simply never produce it.
+    assert!(
+        max_ground >= PIN_GROUND_BASELINE_CROWN,
+        "the tallest column this ride ever held was {max_ground}, below the crown `init_game`          paints ({PIN_GROUND_BASELINE_CROWN}) — the ride never exercised the deep half of the          stop-row table, so the ceiling reading above means nothing"
     );
     // Measured, not assumed: who sounded across the ride. `spkr_reads` equalling
     // the predicted total is already pinned per frame above, so these two only

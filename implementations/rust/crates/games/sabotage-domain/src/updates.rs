@@ -1147,7 +1147,15 @@ pub fn bomb_frame_with_screen_and_scan(
 /// at `$B4` (180), five rows per height unit down to ground 11 (`$7D`), then
 /// `$01/$02/$04/$08`. Heights of 16 and above are outside the contract: the
 /// machine would read past the table into the `$4D5A` tail, which is not
-/// modelled.
+/// modelled — 【P230a】 recorded **what** it would read, so the gap is a measurement rather
+/// than a mystery: the four bytes at `$4D5A` are `$10,$20,$40,$80` (heights 16..=19 would
+/// stop a para at rows 16/32/64/128, i.e. near the top of the screen), and from `$4D5E` the
+/// table is followed by `hires_addr_hi`, the HIRES row-address high-byte table, so height
+/// 20 upward would read `$20,$24,$28,$2C,…` as stop rows. How far a legal game comes from
+/// that: **height 4**, the crown `init_game` paints, measured frame by frame across both the
+/// longest machine-verified game (5,128 frames,
+/// `the_board_ride_holds_through_the_whole_game`) and this crate's 6,000-frame board-free
+/// ride (`six_board_free_lives_print_the_score_they_died_with`).
 pub const PARA_STOP_ROW: [u8; 16] = [
     0xb4, 0xaf, 0xaa, 0xa5, 0xa0, 0x9b, 0x96, 0x91, 0x8c, 0x87, 0x82, 0x7d, 0x01, 0x02, 0x04, 0x08,
 ];
