@@ -12,6 +12,11 @@
 //! * the bypass that makes an entry cell a special shape for a hook is still in
 //!   `shell.js` twice, and the two lines in `machine.js` that install a shell and
 //!   remember the original are still there;
+//! * **the declaration is not the install**: the 19 modules' `0x…: makeShell(…)`
+//!   tables are parsed separately and must equal their `entryPhys:` declarations
+//!   cell for cell (919 lines over the same 918 cells), because "a second boot
+//!   re-assigns this cell, so it cannot stack my wrapper" is a statement about the
+//!   install line;
 //! * every station this crate quotes a per-station count for carries an
 //!   `entry_cell` flag that the roster re-derives — a drift is a finding;
 //! * of the ten cells `tools/domain_trace.js` hooks to write the `mev`/`rd` keys
@@ -40,9 +45,9 @@
 use double_dragon_ii::bf_branch::{self, BfReadChannel, CmpBrChannel};
 use double_dragon_ii::idiomshell::{
     self, audit, audit_passage, audit_probe, boot_sites, flag_stations, parse_boot_split,
-    parse_entries, parse_passage_rows, read_entries, registry_modules, reset_feed_sites,
-    shell_bypass_count, skew, BootSplit, CITED_STATIONS, IDIOM_MODULES, INSTRUMENTS,
-    SHELL_BYPASS_EXPECT, TRACE_HOOKS,
+    parse_entries, parse_installs, parse_passage_rows, read_entries, registry_modules,
+    reset_feed_sites, shell_bypass_count, skew, BootSplit, CITED_STATIONS, IDIOM_MODULES,
+    INSTRUMENTS, SHELL_BYPASS_EXPECT, TRACE_HOOKS,
 };
 use std::collections::BTreeSet;
 
@@ -122,7 +127,11 @@ fn the_bypass_and_the_install_are_still_where_the_labels_say_they_are() {
         "one occurrence per shell shape"
     );
     assert!(shell.contains(idiomshell::SHELL_MARK));
-    assert!(machine.contains(idiomshell::MACHINE_INSTALL));
+    assert_eq!(
+        idiomshell::install_site_lines(&machine),
+        1,
+        "exactly one line assigns the shell, unconditionally"
+    );
     assert!(machine.contains(idiomshell::MACHINE_ORIG));
 }
 
@@ -153,6 +162,103 @@ fn a_malformed_or_missing_declaration_is_an_error_not_a_smaller_set() {
             .into_iter()
             .collect::<Vec<_>>(),
         vec![0x0b14b]
+    );
+}
+
+/// A declared entry cell is only special because a shell is *installed* on it:
+/// `applyIdioms` assigns `M[entry] = shell` unconditionally, so the next boot in
+/// the same process re-assigns the cell and discards whatever wrapper an
+/// instrument had put there. The declaration and that assignment are two separate
+/// texts, so both are parsed and compared cell by cell — a declaration with no
+/// install line would make every "this cell is rebuilt, so my wrapper cannot
+/// stack" claim in this file be about a cell nothing ever writes to.
+///
+/// Cross-witness (not read here, cited by content): the forensic line measured the
+/// same direction on this crate's kernel cell — `p5b132_compiletable_class.json`
+/// (sha256 `17334c84bbbe79d52a9b305eabba402823499491d7403737c1b30094fa95fdab`,
+/// their P5b132) records `tableSharedAcrossBoots: true` and classes `misc:kern9E38`
+/// as `orig`, i.e. after a second boot the cell holds the idiom shell again and not
+/// their wrapper. Their `own`/`orig` tally (13/15) covers *their* stations, and six
+/// of their 34 rows carry `class: null` because the physical cell repeats under
+/// another tag — which is why this leg reads the two idiom texts and never their
+/// tag strings.
+#[test]
+fn an_entry_cell_is_installed_as_well_as_declared() {
+    let e = entries();
+    assert_eq!(e.installs.len(), 19, "one install table per module");
+    let mut installed_lines = 0usize;
+    let mut union: BTreeSet<u32> = BTreeSet::new();
+    for module in IDIOM_MODULES {
+        let name = (*module).to_string();
+        let declared = e
+            .declared
+            .get(&name)
+            .unwrap_or_else(|| panic!("{name} declared set"));
+        let installed = e
+            .installs
+            .get(&name)
+            .unwrap_or_else(|| panic!("{name} install set"));
+        assert_eq!(&declared.len(), &installed.len(), "{name}: set sizes");
+        assert_eq!(
+            declared, installed,
+            "{name}: declaration set vs install set"
+        );
+        installed_lines += installed.len();
+        union.extend(installed.iter().copied());
+    }
+    assert_eq!(installed_lines, 919, "one install line per declaration");
+    assert_eq!(union, e.distinct, "the installed union is the entry set");
+    // The two exposure classes this file quotes are read off the install text too,
+    // not only off the declarations.
+    assert!(union.contains(&0x09e38), "the kernel cell is installed");
+    assert!(
+        !union.contains(&0x080c7),
+        "the dispatch-instant cell is installed by no module, so it is the plain one"
+    );
+    assert_eq!(
+        audit(
+            &e,
+            &texts().0,
+            &texts().1,
+            &texts().2,
+            &texts().3,
+            &texts().4
+        ),
+        Vec::new(),
+        "the install comparison is part of the premise audit"
+    );
+}
+
+/// The install parser refuses to invent or lose a cell: a set that quietly dropped
+/// one would move a cell from "a re-boot discards my wrapper here" to "nothing
+/// rebuilds this cell", and that is the direction that turns an exposure into a
+/// clean bill.
+#[test]
+fn a_shell_install_line_must_name_its_cell_as_a_key() {
+    let bad = [
+        "  makeShell(()=>D.gen[1], 1);",
+        "0x09e38 = makeShell(()=>D.gen[0x09e38]);",
+        "0x09e38: D.gen = makeShell(()=>0);",
+        "0x1234567: makeShell(()=>0);",
+        "$09e38: makeShell(()=>0);",
+    ];
+    for text in bad {
+        let err = parse_installs("m.js", text).expect_err("must refuse");
+        assert!(
+            matches!(err, idiomshell::ReadErr::BadLiteral { .. }),
+            "{text} parsed as {err}"
+        );
+    }
+    let empty = parse_installs("m.js", "const routines = [];").expect_err("no installs");
+    assert!(matches!(empty, idiomshell::ReadErr::NoEntries(_)));
+    // The real shape, twice, plus whitespace around the key's colon.
+    let good = "0x09e38: makeShell(()=>D.gen[0x09e38], 0x09e38, kern.spans, \"__idio_9e38\"),\n  0x080c7 :makeShell(()=>D.gen[0x080c7], 0x080c7, s.spans, \"__idio_80c7\"),";
+    assert_eq!(
+        parse_installs("m.js", good)
+            .unwrap()
+            .into_iter()
+            .collect::<Vec<_>>(),
+        vec![0x080c7, 0x09e38]
     );
 }
 

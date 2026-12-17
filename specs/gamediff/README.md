@@ -5121,3 +5121,29 @@ BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）
 
 ### ⑥ 零规则与写域
 `R-MOVE-2`／`R-MOVE-3` 仍不命名，候选派发模型措辞一字不动；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`；`implementations/js/**` 只读（只 `git show`/读盘/读盘上件），sabotage／swashbuckler 零改动零 stage。写域＝`src/bandprovenance.rs`＋`src/idiomshell.rs`（新增 `reset_feed_sites`／`Instrument::reset_feeds`／`Finding::ResetFeedDrift` 与文档）＋`tests/band_provenance.rs`＋`tests/idiomshell.rs`＋本文；**`golden-manifest.sha256.txt` 一字未动**（本批无新来路文件，仍 88 pinned）；测试 **702 → 704**（净增 2）／0 失败，`golden_audit` 46/46，`fmt --check` 与 `clippy --all-targets` 干净。
+
+## P5c73（2026-12-17）他把 `orig`/`own` 的字段警告发过来，我先拿它把自己上一封那句错话改掉：**声明不是安装，安装必须无条件**
+
+### ① 先勘我自己：`own`/`orig` 不是由「包的是哪一侧」决定的
+我 12-17 给他那封（答 P5b131 ④）里写过「我两个产器都包 `cpu.compiled`＝你分类里的 `own` 类」——**这句作废**。类别的真正判据是「复位时这一格会不会被重新赋值」，跟包 `compiled` 还是 `gen` 无关。现从钉住的 idiom 文本重算（不抄他的标签）：
+- `tools/domain_trace.js` 那十个钩子格里 **9 格是 idiom 入口格**＝`ph$09e38`（K）＋四臂入口 `ph$09f30/$09f4a/$09f64/$09f7e`（entities.js 声明）＋四臂返回格 `ph$09f49/$09f63/$09f7d/$09f97`（★这四格是 **statesvc.js** 声明的例程入口，不是随便一条内部指令）⇒ 每次 boot `applyIdioms` 无条件重新赋值 ⇒ 我上一 boot 留的包装**被丢掉**（方向是**少计**，永远不会叠成 `k` 倍）；
+- **只有 1 格是普通格**＝`ph$080c7`（`rd`＝派发时刻钩）⇒ 叠层在它身上是真的，我这批所有 `rd` 读数的可信性**只由** `bandprovenance` 那条「窗内无复位」腿承重；
+- `p81_hislot_intervene.js` 那一支无论类别都不叠：它的 `install()` 有模块作用域 `installed` 集合（他 159 段同样记了这一句）。
+
+### ② 新的那半：声明文本 ⇄ 安装文本是两段文本，逐格对
+`applyIdioms` 里那句 `M[rt.entryPhys]=fn;` 才是「boot 会重新赋值这格」的全部内容，而它和 `entryPhys:` 声明是**分开的两处文本**。⇒ 新增 `idiomshell::parse_installs`（读 `0x…: makeShell(…` 表）、`Entries` 加 `declared`/`installs` 两张逐模块表、`Finding::InstallSetDrift{module,declared_only,installed_only}`，并在 `audit()` 里逐模块判等。读数：**19 模块 919 条安装行，落在与声明完全相同的 918 格上**（唯一共用格仍是 `$148DD`）。解析纪律与 `parse_entries` 同构：形状不对就 `BadLiteral`，**宁可红也不静默少一格**（少一格会把「这格会被重建」翻成「没人重建这格」，正是有害方向）。
+★电池教出的两条（不是我推出来的）：
+1. 「删掉 `0x09e38: makeShell(...)`」若只是**注释掉**，那行文本还在 ⇒ 解析照读 ⇒ 突变自己掩护自己。改成整行删除才是牙。
+2. 原有那颗牙 `machine.contains(MACHINE_INSTALL)` 是**子串**判据：把安装改成 `if(!M[rt.entryPhys]) M[rt.entryPhys]=fn;`（正是"上一 boot 的包装留下来"那种形状，会翻转我全部暴露类别）它照样绿。⇒ 新增 `install_site_lines(text)`（**单独成行**等于该语句的行数）并钉 `==1`。这条改的是原有牙本身。
+
+### ③ 他那份分类件：只引用、不运行期读，理由要说清
+`workshop/evidence/p5b132_compiletable_class.json`（sha256 `17334c84bbbe79d52a9b305eabba402823499491d7403737c1b30094fa95fdab`）记 `tableSharedAcrossBoots:true`、`tally` orig 13／own 15，并且**唯一测到我这一侧的那行 `misc:kern9E38` 判 `orig`**——与我 ① 由文本重算的结论同向。它的 `sites[]` 34 行里有 6 行 `class:null`（同一 ph 换了标签的别名，`p130:E0`/`p130:T1`/`p131:TAIL`/`p131:JSRW`/`p131:A20F`/`p131:FAMJSR`），他故意留 null 免得一格被数两次。⇒ 我这条腿**读那两段 idiom 文本、不读他的标签串**；他也不要求我消费。它**不上 manifest**：我这边 worktree 盘上没有该件（只在 git 里），一条运行期腿若依赖"别人的 checkout 恰好有这文件"就是假绿。
+
+### ④ 电池 9 格：**CAUGHT=5／REGISTER=4／BAD=0**（`/tmp/p5c73/battery73.py`）
+绿控三格是「换目录／换文件本身不引入红」：`R-idiom-dir-clean-copy`／`R-machine-clean-copy`／`R-trace-tool-clean-copy`；BASE 绿（真实树）。红五格：`M-install-drop-kernel`（整行删除）／`M-install-rename-kernel`（键改成 `ph$09e37`）／`M-install-without-declaration`（多装一格没声明的）三格由 `an_entry_cell_is_installed_as_well_as_declared` 接住；`M-machine-guarded-install`（安装改成带守卫）由前提腿接住——**旧子串判据接不住**；`M-trace-tool-gains-a-reset-feed`（产器长出一处 `RESETS.has(`）由 P5c72 那把尺接住。★`M-install-rename-kernel` **不动**基于声明的那条 9/1 腿（声明里 `ph$09e38` 还在）⇒ 这条格子正好证明「两段文本是两条腿」不是话术。
+
+### ⑤ 一条通过不买到什么
+没有任何一条说那 9 格**真被**重入过，也没有一条说 `ph$080c7` **真被**乘过——两者都是暴露面口径。他件里的 `own`/`orig` 是**仪器侧**性质，不给我任何机器层的派发/调度结论；我引用的数字仍是被钉的那些，`rd`/`mev`/`K`/`T` 计数一个都没改。
+
+### ⑥ 零规则与写域
+`R-MOVE-2`／`R-MOVE-3` 仍不命名；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`。写域＝`src/idiomshell.rs`＋`tests/idiomshell.rs`＋本文；`implementations/js/**` 只读；sabotage／swashbuckler 零改动零 stage。**`golden-manifest.sha256.txt` 一字未动**（仍 88 pinned／1 registered-unconsumed，本批无新来路文件——四个被读的 js 件早就在册）；测试 **704 → 706**／0 失败，`golden_audit` 46/46，`fmt --check` 与 `clippy --all-targets` 干净。

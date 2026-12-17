@@ -271,6 +271,15 @@ pub struct Entries {
     pub by_module: BTreeMap<String, usize>,
     /// Cells declared by more than one module, with the modules that share them.
     pub shared: BTreeMap<u32, Vec<String>>,
+    /// Cells each module declares, keyed by module file: the per-file view of
+    /// [`Entries::decls`], kept because the install comparison is per file.
+    pub declared: BTreeMap<String, BTreeSet<u32>>,
+    /// Cells each module actually *installs* a shell on: the `0x…: makeShell(…)`
+    /// keys of the object it hands to `makeDomain`. Kept apart from
+    /// [`Entries::declared`] because they are two separate texts, and the claim
+    /// "a re-boot re-assigns this cell" is about the install line, not the
+    /// declaration — [`audit`] refuses a module whose two sets differ.
+    pub installs: BTreeMap<String, BTreeSet<u32>>,
 }
 
 impl Entries {
@@ -315,6 +324,81 @@ pub fn parse_entries(name: &str, text: &str) -> Result<BTreeSet<u32>, ReadErr> {
     Ok(here)
 }
 
+/// One cell key per installed shell, spelled the same way in all 19 modules
+/// (`0x…: makeShell(()=>D.gen[0x…], 0x…, <routine>.spans, "__idio_…")`).
+pub const SHELL_INSTALL_INFIX: &str = ": makeShell(";
+
+/// Parse one module's shell-install table: the cells it assigns a shell to.
+///
+/// This is the *install* text; [`parse_entries`] parses the *declaration* text. A
+/// cell is only "rebuilt by every boot" if a line assigns a shell to it, so a
+/// caller holding both compares them rather than trusting one.
+///
+/// # Errors
+///
+/// [`ReadErr::BadLiteral`] when a `makeShell(` occurrence is not in the
+/// `0x…: makeShell(` shape: a set that quietly lost a cell would turn "a re-boot
+/// discards my wrapper here" into "nothing rebuilds this cell", which is the
+/// wrong direction to be wrong in. [`ReadErr::NoEntries`] when the module
+/// installs no shell at all.
+pub fn parse_installs(name: &str, text: &str) -> Result<BTreeSet<u32>, ReadErr> {
+    const CALL: &str = "makeShell(";
+    let mut here = BTreeSet::new();
+    let mut from = 0usize;
+    while let Some(k) = text[from..].find(CALL) {
+        let call = from + k;
+        let before = &text[..call];
+        let tail = before[before.len().saturating_sub(24)..].to_string();
+        let bad = || ReadErr::BadLiteral {
+            file: name.to_string(),
+            rest: tail.clone(),
+        };
+        // Nothing but whitespace may sit between the cell key's `:` and the call.
+        let Some(colon) = before.rfind(':') else {
+            return Err(bad());
+        };
+        if !before[colon + 1..].chars().all(char::is_whitespace) {
+            return Err(bad());
+        }
+        // The key is a `0x…` literal sitting at the end of the text before `:`,
+        // and nothing hex-like may be glued in front of it.
+        let key = before[..colon].trim_end();
+        let digits: String = key
+            .chars()
+            .rev()
+            .take_while(char::is_ascii_hexdigit)
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect();
+        let Some(head) = key.strip_suffix(digits.as_str()) else {
+            return Err(bad());
+        };
+        let Some(head) = head.strip_suffix('x').or_else(|| head.strip_suffix('X')) else {
+            return Err(bad());
+        };
+        let Some(head) = head.strip_suffix('0') else {
+            return Err(bad());
+        };
+        if digits.is_empty()
+            || digits.len() > 6
+            || head
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_ascii_hexdigit() || c == '_' || c == '$')
+        {
+            return Err(bad());
+        }
+        let ph = u32::from_str_radix(&digits, 16).map_err(|_| bad())?;
+        here.insert(ph);
+        from = call + CALL.len();
+    }
+    if here.is_empty() {
+        return Err(ReadErr::NoEntries(name.to_string()));
+    }
+    Ok(here)
+}
+
 /// Read the whole entry set from the registered modules.
 pub fn read_entries() -> Result<Entries, ReadErr> {
     let mut out = Entries::default();
@@ -322,10 +406,13 @@ pub fn read_entries() -> Result<Entries, ReadErr> {
         let path = module_path(name);
         let text = std::fs::read_to_string(&path).map_err(|_| ReadErr::Missing(path.clone()))?;
         let here = parse_entries(name, &text)?;
+        let installed = parse_installs(name, &text)?;
         // `decls` counts every textual declaration, `distinct` every cell: the two
         // differ exactly when a module declares one cell twice.
         out.decls += text.matches("entryPhys:").count();
         out.by_module.insert((*name).to_string(), here.len());
+        out.declared.insert((*name).to_string(), here.clone());
+        out.installs.insert((*name).to_string(), installed);
         for ph in &here {
             if !out.distinct.insert(*ph) {
                 out.shared.entry(*ph).or_default().push((*name).to_string());
@@ -765,9 +852,16 @@ pub enum Finding {
     /// The shell marker is gone, so `M[entry]` no longer distinguishes a shell
     /// from a real implementation and the re-install story below is fiction.
     ShellMarkGone,
-    /// The install site is gone: nothing puts a shell on an entry cell any more,
-    /// and every "bypass-prone" label in this module needs re-arguing.
-    InstallPremiseGone,
+    /// The install site is no longer one line that assigns unconditionally: either
+    /// nothing puts a shell on an entry cell any more, or the assignment became
+    /// conditional (`if(!M[entry]) M[entry]=fn;` keeps a previous boot's wrapper,
+    /// which is exactly the shape that turns "rebuilt, so immune" into "stacked").
+    /// Every "bypass-prone" and every "discarded at re-boot" label in this module
+    /// needs re-arguing.
+    InstallPremiseGone {
+        /// Lines standing alone as the install statement (1 is the premise).
+        found: usize,
+    },
     /// The recovery of the original is gone, which is the half that decides
     /// *which* function a re-entry runs.
     OrigPremiseGone,
@@ -898,6 +992,20 @@ pub enum Finding {
         /// Cell whose layer claim is wrong.
         cell: u32,
     },
+    /// A module declares an entry cell it never installs a shell on, or installs a
+    /// shell on a cell it never declares. The declaration is only a name; the
+    /// install line is what makes `applyIdioms` re-assign that cell at every boot,
+    /// which is the whole reason a hook there is discarded rather than left
+    /// underneath the next boot's wrapper. A drift flips the exposure class of
+    /// every cell in the difference.
+    InstallSetDrift {
+        /// Module whose declaration set and install set differ.
+        module: String,
+        /// Declared but never installed.
+        declared_only: Vec<u32>,
+        /// Installed but never declared.
+        installed_only: Vec<u32>,
+    },
 }
 
 impl fmt::Display for Finding {
@@ -908,9 +1016,10 @@ impl fmt::Display for Finding {
                 "shell bypass literal found {found}x, expected {SHELL_BYPASS_EXPECT}"
             ),
             Finding::ShellMarkGone => write!(f, "shell marker {SHELL_MARK} absent from shell.js"),
-            Finding::InstallPremiseGone => {
-                write!(f, "install site `{MACHINE_INSTALL}` absent from machine.js")
-            }
+            Finding::InstallPremiseGone { found } => write!(
+                f,
+                "machine.js has {found} line(s) standing alone as `{MACHINE_INSTALL}` (expected 1): the install must be unconditional, because a guarded assign leaves an earlier boot's wrapper in place"
+            ),
             Finding::OrigPremiseGone => {
                 write!(f, "original recovery `{MACHINE_ORIG}` absent from machine.js")
             }
@@ -998,6 +1107,24 @@ impl fmt::Display for Finding {
                 f,
                 "ph${cell:05x} is hooked through cpu.compiled by {TRACE_TOOL_FILE} but is not registered as Layer::CompiledHook"
             ),
+            Finding::InstallSetDrift {
+                module,
+                declared_only,
+                installed_only,
+            } => {
+                let cells = |v: &Vec<u32>| {
+                    v.iter()
+                        .map(|c| format!("ph${c:05x}"))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                };
+                write!(
+                    f,
+                    "{module}: declared-but-not-installed [{}] vs installed-but-not-declared [{}]: an entry cell is only re-assigned at boot if a `{SHELL_INSTALL_INFIX}` line names it, so these cells change exposure class",
+                    cells(declared_only),
+                    cells(installed_only)
+                )
+            }
         }
     }
 }
@@ -1037,6 +1164,18 @@ pub fn registry_modules(index: &str) -> Vec<String> {
     out
 }
 
+/// How many lines of `machine.js` are exactly the install statement, standing
+/// alone on their own line. One is the premise: a guarded assign (`if(!M[entry])
+/// M[entry]=fn;`) still *contains* the statement as a substring, so a substring
+/// search would call a guarded install unconditional — the one mutation that
+/// flips every exposure class in this module.
+#[must_use]
+pub fn install_site_lines(text: &str) -> usize {
+    text.lines()
+        .filter(|line| line.trim() == MACHINE_INSTALL)
+        .count()
+}
+
 /// Re-read every premise this module rests on, and re-derive every flag it
 /// states. An empty vector is the only acceptable answer from a test.
 #[must_use]
@@ -1056,8 +1195,9 @@ pub fn audit(
     if !shell.contains(SHELL_MARK) {
         out.push(Finding::ShellMarkGone);
     }
-    if !machine.contains(MACHINE_INSTALL) {
-        out.push(Finding::InstallPremiseGone);
+    let installs = install_site_lines(machine);
+    if installs != 1 {
+        out.push(Finding::InstallPremiseGone { found: installs });
     }
     if !machine.contains(MACHINE_ORIG) {
         out.push(Finding::OrigPremiseGone);
@@ -1093,6 +1233,20 @@ pub fn audit(
             }
         } else {
             out.push(Finding::TraceHookUncited { cell: hook.cell });
+        }
+    }
+    for module in IDIOM_MODULES {
+        let name = (*module).to_string();
+        let declared = entries.declared.get(&name).cloned().unwrap_or_default();
+        let installed = entries.installs.get(&name).cloned().unwrap_or_default();
+        let declared_only: Vec<u32> = declared.difference(&installed).copied().collect();
+        let installed_only: Vec<u32> = installed.difference(&declared).copied().collect();
+        if !declared_only.is_empty() || !installed_only.is_empty() {
+            out.push(Finding::InstallSetDrift {
+                module: name,
+                declared_only,
+                installed_only,
+            });
         }
     }
     if !machine.contains(COMPILED_TABLE_SHARE) {
