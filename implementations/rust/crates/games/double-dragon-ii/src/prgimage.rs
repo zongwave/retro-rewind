@@ -44,6 +44,9 @@
 //! was told about a "bank 7 main_frame_loop" and had to check whether it touched
 //! row `V-1` before repeating it. It does not.
 //!
+//! The same trap one level down - one logical address, two windows, eight bytes -
+//! is not left as prose: [`audit_logical_alias`] asserts it, in both directions.
+//!
 //! Not a rule: no phase, no state, nothing in [`crate::Game::tick`]. This is
 //! evidence plumbing, in the same family as [`crate::golden_audit`].
 
@@ -275,4 +278,102 @@ pub fn read_prg_image<P: AsRef<Path>>(path: P) -> PrgImage {
         note: note.unwrap_or_default(),
         sites,
     }
+}
+
+// ---------------------------------------------------------------------------
+// The alias trap, asserted instead of described (P5c69)
+// ---------------------------------------------------------------------------
+
+/// Where `mode_gate_8507`'s two arm tables sit **as the machine reaches them**:
+/// physical PRG offset `0x1_0558`, which is logical `$8558` with the `$8000` window
+/// mapped to 16 KiB block 8. The gate's own bytes at phys `0x1_0507` decode as
+/// `lda $0422 / cmp #$06 / … / cmp $0379 / beq … / sec / sbc #$4 / tay /
+/// lda $8558,y`, so the arm read is made through a *logical* name.
+pub const GATE_ARM_TABLES_PHYS: u32 = 0x1_0558;
+
+/// The eight bytes pinned there: `[0x07, 0x06, 0x07]` is the arm-A table the gate
+/// indexes with `v - $04` for `v` in `[$04,$07)`, and `[0x0e, 0x0f, 0x0f, 0x0d,
+/// 0x14]` is the arm-B table it indexes with `v - $12` for `v` in `[$12,$17)`.
+/// The forensic line's P5b127 (`97143e8`) reads the same eight bytes out of the ROM
+/// image inside its own instrument and ships them as the `tbl` field of every
+/// `evidence/p5b127_b_*.json`; this crate recomputes them from the image it
+/// carries, which is a recomputation over shared bytes, not a second instrument.
+///
+/// What the values *mean* is not claimed: both arms have zero natural samples on
+/// their six bands and on this crate's three, and the arm semantics are outside
+/// this crate's scope (see `specs/gamediff/README.md`, P5c69 non-coverage).
+pub const GATE_ARM_TABLES_BANK8: [u8; 8] = [0x07, 0x06, 0x07, 0x0e, 0x0f, 0x0f, 0x0d, 0x14];
+
+/// The *other* window for the same logical name: `$8558` with the `$8000` window on
+/// block 4 lands at phys `0x0_08558`. The eight bytes sitting there belong to some
+/// other routine's data and are not an arm table at all - which is exactly why
+/// keying a ROM lookup by a logical name fails silently rather than loudly.
+pub const GATE_ARM_TABLES_ALIAS_PHYS: u32 = 0x0_08558;
+
+/// What [`audit_logical_alias`] can find. Both variants are findings: neither is
+/// expected on the image this repository pins.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AliasFinding {
+    /// The eight pinned arm bytes are not what the image holds at
+    /// [`GATE_ARM_TABLES_PHYS`], so every rule that restates the arm tables is now
+    /// quoting a ROM this repository no longer carries.
+    GateArmsDrifted {
+        /// The eight bytes actually found, in order.
+        found: [u8; 8],
+    },
+    /// The two windows a single logical name reaches now hold **identical** bytes.
+    /// That disarms the trap, and with it every leg written to catch it: a probe
+    /// that distinguishes the two windows by their content stops distinguishing
+    /// anything, and prose that said "the same name yields different bytes" would
+    /// be quoting a difference that is no longer there.
+    WindowsAgree {
+        /// Window holding the arm tables as the gate reaches them.
+        phys_a: u32,
+        /// The other window the same logical name reaches.
+        phys_b: u32,
+    },
+}
+
+impl std::fmt::Display for AliasFinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::GateArmsDrifted { found } => write!(
+                f,
+                "phys${:05x} holds {}, not the pinned arm tables {}",
+                GATE_ARM_TABLES_PHYS,
+                hex_run(found),
+                hex_run(&GATE_ARM_TABLES_BANK8),
+            ),
+            Self::WindowsAgree { phys_a, phys_b } => write!(
+                f,
+                "phys${phys_a:05x} and phys${phys_b:05x} are the same bytes: the logical-name \
+                 alias is unobservable, so any leg that was written to catch it is blind"
+            ),
+        }
+    }
+}
+
+/// Check the arm tables and the alias pair against an image.
+///
+/// This turns "physical offsets are the only safe key into a ROM image" from a
+/// sentence in this module's header into something that goes red, and it has teeth
+/// in both directions, which is the point: pinning only the expected bytes would
+/// catch a ROM that *moved* while letting a ROM that quietly became
+/// self-same-coloured across windows pass. Not a rule - no phase, no state, no
+/// [`crate::Game::tick`] path.
+#[must_use]
+pub fn audit_logical_alias(image: &PrgImage) -> Vec<AliasFinding> {
+    let mut findings = Vec::new();
+    let arms: [u8; 8] = image.window(GATE_ARM_TABLES_PHYS);
+    if arms != GATE_ARM_TABLES_BANK8 {
+        findings.push(AliasFinding::GateArmsDrifted { found: arms });
+    }
+    let alias: [u8; 8] = image.window(GATE_ARM_TABLES_ALIAS_PHYS);
+    if alias == arms {
+        findings.push(AliasFinding::WindowsAgree {
+            phys_a: GATE_ARM_TABLES_PHYS,
+            phys_b: GATE_ARM_TABLES_ALIAS_PHYS,
+        });
+    }
+    findings
 }

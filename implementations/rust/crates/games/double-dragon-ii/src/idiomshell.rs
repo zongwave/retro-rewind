@@ -1208,7 +1208,20 @@ pub fn skew(entries: &Entries, row: &CitedStation) -> Skew {
 // ---------------------------------------------------------------------------
 
 /// The sweep that classifies every passage of one entry cell into
-/// `both / bypass / hookonly / true_orph` across six bands and two windows.
+/// `both / bypass / hookonly / true_orph` across six bands and two prefixes.
+///
+/// ★ *prefix*, not *window* - the difference is in the producer, not in the data.
+/// `tools/p122_eq5_window.js:319` runs `for (let f = 0; f < F0 + N; f++)` and tests
+/// `f >= F0` only in the button feed and the frame-end change leg, so a row's
+/// counters - hook hits, retirements, `boots` - cover `[0, from + frames)` and the
+/// second row per band is a **longer prefix of the same tape**, not a later segment
+/// of it. The same loop shape is in `p122c_head_reentry.js:105`,
+/// `p122d_probe.js:38`, `p122e_retire_ring.js:33`, `p123c_ninecell_bypass.js:56`
+/// and `p126_head_side_attrib.js:145`; their P5b127 fixed only its own tool
+/// (`p127_mode_gate_carry.js` arms `ACTIVE` at `f === from`) and published the
+/// correction with `97143e8`. No number this module pins moves - the two rows per
+/// band were always read as whole-prefix totals - but quoting one as a "window"
+/// claims a segment that was never measured.
 pub const P122_RUNS_FILE: &str = "p5b122_runs.json";
 /// Override knob for that sweep.
 pub const DD2_P122_RUNS_ENV: &str = "DD2_P122_RUNS";
@@ -1238,7 +1251,8 @@ pub fn default_p122_probe_path() -> PathBuf {
 }
 
 /// How many rows that sweep published when this module read it: six bands, two
-/// windows each.
+/// prefixes each - see [`P122_RUNS_FILE`] for what makes the second one a longer
+/// prefix rather than a later stretch of tape.
 pub const P122_ROWS_EXPECT: usize = 12;
 
 /// One row of the sweep: how many times the instrument's hook fired at the entry
@@ -1250,7 +1264,7 @@ pub struct PassageRow {
     pub tag: String,
     /// Band the row was run on.
     pub band: String,
-    /// Resets inside the window, plus the initial boot.
+    /// Resets inside the counted prefix `[0, from + frames)`, plus the initial boot.
     pub boots: u64,
     /// Passages the dispatch-level hook counted.
     pub head: usize,
@@ -1531,7 +1545,7 @@ pub const INTERRUPT_PHYS_SPLIT_EXPECT: [(&str, u64); 2] = [("ph$10332", 2), ("ph
 pub struct HeadSideRow {
     /// Band tag, e.g. `play1`.
     pub band: String,
-    /// Resets inside the window, plus the initial boot.
+    /// Resets inside the counted prefix `[0, from + frames)`, plus the initial boot.
     pub boots: u64,
     /// Passages the head-side counter saw.
     pub head8: u64,

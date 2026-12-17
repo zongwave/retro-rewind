@@ -64,7 +64,8 @@ use double_dragon_ii::golden_audit::{
     lifecycle_findings, LifecycleFinding, LifecycleRow, RowStatus, SourceFile, ROM_VIEWPORT_ROWS,
 };
 use double_dragon_ii::prgimage::{
-    default_prg_image_path, read_prg_image, PrgImage, Site, PRG_PHYS_BYTES,
+    audit_logical_alias, default_prg_image_path, read_prg_image, AliasFinding, PrgImage, Site,
+    GATE_ARM_TABLES_ALIAS_PHYS, GATE_ARM_TABLES_BANK8, GATE_ARM_TABLES_PHYS, PRG_PHYS_BYTES,
 };
 use double_dragon_ii::rowhandler_grid::{default_grid_path, read_grid};
 use double_dragon_ii::rowinterp;
@@ -576,4 +577,101 @@ fn the_probe_reports_the_erasure_it_claims_to_detect() {
         "the self-agreeing pair went unreported"
     );
     assert_eq!(both_erased.ff_bytes(), 2, "the $ff census is not counting");
+}
+
+// ---------------------------------------------------------------------------
+// P5c69: one logical name, two windows, eight bytes
+// ---------------------------------------------------------------------------
+
+/// `mode_gate_8507` reads its arm tables through the logical name `$8558`. That
+/// name reaches two different sets of bytes depending on which 16 KiB block the
+/// `$8000` window is mapped to at the moment of the read, so "look the bytes up by
+/// name" is not a slightly worse way to do it - it is a way that returns the wrong
+/// eight bytes without noticing. This leg asserts the difference exists rather
+/// than trusting prose about coordinate systems, and pins the arm tables
+/// themselves so a ROM moving is a red test and not a silent behaviour change.
+#[test]
+fn one_logical_name_reaches_two_different_sets_of_arm_bytes() {
+    let image = read_prg_image(default_prg_image_path());
+
+    // The gate's arm tables, at the offset the machine actually fetches them from.
+    assert_eq!(
+        image.window::<8>(GATE_ARM_TABLES_PHYS),
+        GATE_ARM_TABLES_BANK8,
+        "the arm tables moved, so every rule that restates them is quoting another ROM"
+    );
+
+    // The other window for the same name: some other routine's bytes, and not
+    // remotely table-shaped once you know what the gate does with them.
+    assert_eq!(
+        image.window::<8>(GATE_ARM_TABLES_ALIAS_PHYS),
+        [0xa8, 0xb9, 0x99, 0x85, 0x85, 0x29, 0xb5, 0x63],
+        "the alias window changed"
+    );
+
+    // The claim, as an empty list of findings.
+    assert_eq!(
+        audit_logical_alias(&image),
+        Vec::<AliasFinding>::new(),
+        "the alias witness no longer holds, so re-read every sentence keyed by phys"
+    );
+}
+
+/// The leg above is only worth what its mutations are worth, and this one needs
+/// two: a ROM whose arm table moved, and - the interesting failure - a ROM where
+/// the two windows quietly became the same bytes, which would make every
+/// logical-name mixup undetectable by construction. The clean copy in the middle is
+/// what stops either mutation from passing for "the audit always fires".
+#[test]
+fn the_alias_audit_fires_on_both_kinds_of_image_move() {
+    let clean = read_prg_image(default_prg_image_path());
+    assert!(
+        audit_logical_alias(&clean).is_empty(),
+        "fixture is not clean"
+    );
+
+    // Move one byte of the arm table. The pinned constants elsewhere in this crate
+    // restate those bytes, so this is the shape of "the ROM moved".
+    let mut drifted = clean.clone();
+    drifted.bytes[GATE_ARM_TABLES_PHYS as usize] ^= 0x01;
+    let found = [0x06, 0x06, 0x07, 0x0e, 0x0f, 0x0f, 0x0d, 0x14];
+    assert_eq!(
+        audit_logical_alias(&drifted),
+        vec![AliasFinding::GateArmsDrifted { found }],
+        "a one-byte arm-table move went unreported"
+    );
+
+    // Make the two windows identical without touching the arm table. Nothing the
+    // crate pins is wrong any more, and yet the instrument that catches a
+    // logical-name read is now blind - which is the finding.
+    let mut merged = clean.clone();
+    let arms = clean.window::<8>(GATE_ARM_TABLES_PHYS);
+    merged.bytes[GATE_ARM_TABLES_ALIAS_PHYS as usize..][..8].copy_from_slice(&arms);
+    assert_eq!(
+        audit_logical_alias(&merged),
+        vec![AliasFinding::WindowsAgree {
+            phys_a: GATE_ARM_TABLES_PHYS,
+            phys_b: GATE_ARM_TABLES_ALIAS_PHYS,
+        }],
+        "the disarmed alias went unreported"
+    );
+    assert!(
+        !audit_logical_alias(&merged)
+            .iter()
+            .any(|f| matches!(f, AliasFinding::GateArmsDrifted { .. })),
+        "the second mutation was caught by the wrong leg, so the two are not separable"
+    );
+
+    // Copying bytes without changing any of them is the control: it must stay
+    // silent, or "fires" here would just mean "runs".
+    let copied = {
+        let mut img = clean.clone();
+        let other: [u8; 8] = clean.window(GATE_ARM_TABLES_ALIAS_PHYS);
+        img.bytes[GATE_ARM_TABLES_ALIAS_PHYS as usize..][..8].copy_from_slice(&other);
+        img
+    };
+    assert!(
+        audit_logical_alias(&copied).is_empty(),
+        "a no-op copy was reported, so the audit does not measure anything"
+    );
 }

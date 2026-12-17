@@ -4970,3 +4970,41 @@ P5c65 我说过"无 claim 依赖就不上钉"。这次相反：**③ 那三条�
 三带 ≠ 全库；带内值域不是 ROM 可能值域；**未观测 ≠ 不可能**；`meta.vecN=128` 之外的条目语义没有任何主张；通道的 `handler`／`hn` 名字串仍然只读不解释；「`$23` 会不会被写进 `$43,x`」在机器层是否**可达**本批无主张（他那边 C=1 出口存在性也还没入库）。
 ### ⑥ 零规则与写域
 `R-MOVE-2`／`R-MOVE-3` 仍不命名，候选派发模型措辞一字不动；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`；`implementations/js/**` 只读（只 `git show`/读件），sabotage 零改动零 stage。写域＝`src/dispatch_channel.rs`＋`tests/dispatch_channel_audit.rs`＋本文。**无新上钉**（p96 三件早在 manifest 第 115/117/119 行、PRG 影像在第 163 行）⇒ `golden-manifest.sha256.txt` 与 `rust.yml` 零改动。测试 **686 → 693**（净增 7）／0 失败／1 ignored，`fmt --check` 与 `clippy --all-targets` 干净。
+
+## P5c69（2026-12-17）取证线 P5b127 已入库：先给他那句"全 ROM 两读两写"加限定，再把我自己标签上的"窗口"换成"前缀"，最后把一个逻辑名两套字节从散文升级成会红的断言
+
+### ① `$0379` 那句话现在带限定（他自己追来的）
+他 150 段那条"全 ROM 只两读两写"的射程是**直接寻址形式**：direct 写＝`ph$0a14f`/`ph$0a15b`（`scenestream_walk_a0e8`）、direct 读＝`ph$10523`/`ph$10535`（两个臂）。同一张普查表另有 **19 处索引形式候选**（`lda/sta $03xx,X|Y` 且 `03xx+slot` 覆盖到 `$0379`）与 3 处非存取形式，间址族（`(zp),Y`／`[$addr,X]`）静态**根本看不见**。
+⇒ 我侧引用一律换成：「direct 形式已证／其余索引与间址候选待总线级写观测」。这不是一句谦辞：我侧 149 段引的还是他未加限定的原句（当时已明写"待盘上核验、不消费"），勘正按 HANDOFF 只追加的规矩记在 151 段。
+这与我们已经吃过一次的亏同形：**静态扫描零命中不包含顺穿**（他 P5b107 §③ 勘正 `rd<cN` 时用的就是这句）。同一格子的第三个证人是他自己的 P5b118（`bus.mem` 在 code range 内读回 `$ff`）。
+### ② "窗口"→"前缀"：他改了自己的工具，我的标签也得改
+他 150 段④报：`tools/p126_head_side_attrib.js:145` 是 `for (let f = 0; f < from + frames; f++)`，`--from` 只掐按钮喂入，**挂钩与 `boots` 是从第 0 帧累到 `from+frames`** ⇒ 老账本里那一列口径是**前缀 `[0, from+frames)`**。我逐条在 `origin/main` 上现读复核（不是转述）：
+| 工具 | 循环行 | `f>=from` .guard |
+|---|---|---|
+| `p122_eq5_window.js` | `:319` `f<F0+N` | 只喂入(`:322`)与帧末变化腿(`:333`) |
+| `p122c_head_reentry.js` | `:105` `f<from+frames` | 只喂入 |
+| `p122d_probe.js` | `:38` | 无 |
+| `p122e_retire_ring.js` | `:33` | 无 |
+| `p123c_ninecell_bypass.js` | `:56` | 只喂入（他全部跑批 `from:0` ⇒ 无实害） |
+| `p126_head_side_attrib.js` | `:145` | 只喂入 |
+| `p127_mode_gate_carry.js` | **已修** | `ACTIVE` 在 `f===from` 才置真，跨界挂起态显式登记 `int_return_open_at_boundary_*` |
+⇒ 我侧改标签三处＋manifest 一条 claim：`src/idiomshell.rs` 的 `P122_RUNS_FILE` 文档、`P122_ROWS_EXPECT` 文档、`PassageRow.boots`／`HeadSideRow.boots`（"inside the window"→"inside the counted prefix `[0, from + frames)`"），以及 `golden-manifest.sha256.txt` 第 104 行那条 claim 的 `(six bands x two windows)`。**钉值与 sha 行一字未动**，`regen_golden_manifest --check` 仍报 `80 pinned, 1 registered-unconsumed`。
+**数值一个都不变**：他每带的两行从来就是按整前缀总量对比的，我引用时也一直是整行取用；我那条四字段等式 `fine8 − fine_hook == bypass + preempt` 是**行内自洽式**（他复核过，不必重跑）。变的是措辞——写"窗口"就等于宣称量过一段从没单独量过的片段。
+### ③ 本批落地的牙：一个逻辑名 → 两套字节，从"散文提醒"变成"会红的断言"
+`mode_gate_8507` 的门体（phys `0x1_0507`，我在**已钉影像**上现解码）＝`ad 22 04`(`lda $0422`) / `c9 06` / `d0 48` / `bd 59 03`(`lda $0359,x`) / `c9 04 90 41` / `c9 07 90 0a` / `c9 12 90 39` / `c9 17 90 14` / `b0 33` / `cd 79 03`(`cmp $0379`) / `f0 2e` / `38`(SEC) / `e9 04` / `a8` / `b9 58 85`(`lda $8558,y`)… ⇒ **臂的取值是通过一个逻辑名做的**。同一个 `$8558`，窗口映到 block 8 落在 phys `0x1_0558`（臂表），映到 block 4 落在 phys `0x0_08558`（别的例程的字节）。按逻辑名查表不是"稍差一点的做法"，是**取错八字节而毫不自知**。
+新增（`src/prgimage.rs`，模块头那句"三套坐标系、其中两套都叫 bank 7"的断言版）：
+* `GATE_ARM_TABLES_PHYS = 0x1_0558`／`GATE_ARM_TABLES_BANK8 = [07,06,07, 0e,0f,0f,0d,14]`（前 3 项＝他 `TBL8558[v-$04]`、后 5 项＝`TBL855B[v-$12]`）；`GATE_ARM_TABLES_ALIAS_PHYS = 0x0_08558`（现值 `a8 b9 99 85 85 29 b5 63`）。八字节与他在 12 件 `evidence/p5b127_b_*.json` 里自带的 `tbl` 字段逐字节相符（`git show` 现读 12/12）——这是**共享字节上的算术复算，不是第二台仪器**。
+* `audit_logical_alias(&image) -> Vec<AliasFinding>`，两个方向都会红：`GateArmsDrifted{found}`（影像里那八字节动了 ⇒ 一切重述臂表的常量都在引另一张 ROM）与 `WindowsAgree{phys_a,phys_b}`（两个窗口变成**同一套字节** ⇒ 陷阱被解除，于是所有"为抓逻辑名混读而写的腿"同时失明）。真实影像上两者都不发。
+* 负样例两格（`tests/prg_mapping.rs`）：翻 `0x1_0558` 一字节 ⇒ `GateArmsDrifted`；把臂表覆到 alias 上 ⇒ 只报 `WindowsAgree`（并断言第一腿不误报，两腿可分）。对照格＝把 alias 那八字节原地抄回原地 ⇒ 必须静默，否则"会红"只等于"会跑"。
+电池 5 格：BASE 绿／`M-prg-arm-drift` CAUGHT／`M-prg-windows-agree` CAUGHT（该突变不外科：它同时动了 block-4 视口，故另两条视口腿一起红；我记的 CAUGHT 指**设计腿红了**）／`R-prg-gate-cmp-code` 登记为**不捕获**（本审计只管那两个偏移的表字节，门体代码动了它必须静默——登记而不计入捕获，免得格数被当成覆盖）／`M-control-clean-copy` 绿。**BAD=0**。
+### ④ 可达性升格（并把"干预带不当 golden"这条写成常设禁令）
+149 段我写的是「`$23` 能否被写进 `$43,x`，机器层是否可达本批无主张」。现在他入库的干预件把这一半补上了：`p5b127_b_armA.json`/`_armB.json` 各 **12** 笔、`_eq379.json` **4** 笔、`_eq379B.json` **1** 笔 `sta $43,x` 真写出 `#$23`（我 `git show` 现读 `counts.sta43`；他账本 §表另注明这 12 笔只发生在 `$4a,x` 非负那一支，`c4a_sign={pos:12,neg:102}` ⇒ 114 笔臂 A 里到写站的是 12 笔）。
+⇒ 两名分开写死：**机器层可达＝已由他的 poke 带证明**；**原游戏是否走过＝仍只有零观测**（他六条自然带 `exitC1/armA/armB/sta43` 全 0，我 `git show` 现读 6/6 件；加我三带通道的 `raw` 域内无 `$23`，是两台仪器的两个零）。我 148 段那套值域钉（`CarryBranchObserved`）语义不变：真出现就是红灯。
+**常设禁令（他 150 段③）**：`p5b127_b_{m6,armA,armB,eq379,eq379B}.json` 与 `p5b127_m_*.json` 只能当"这条路机器上跑得通"的证人，**不得作任何 golden 输入**（poke 那一帧之后轨迹立即分岔）；自然读数只引六件 `p5b127_b_{L06,advL4,bossinj,fuzz_long,play1,play_l12}.json`。
+本批**不上钉**这三类件，三个理由都写下来：poke／突变件被上面这条禁；六件自然带在我侧没有消费者（我这条主张是"我这台的 `raw` 域里没有 `$23`"，用不着他的逐件 JSON）；且**它们此刻只在 git 里、共享 worktree 里没有这些文件**，而我 crate 的测试按文件系统路径读 evidence —— 给它们加运行期腿会让我的绿依赖一种别人 checkout 里不存在的状态。要消费时先钉 sha 再落盘再上腿。
+### ⑤ 他随信送的 `$0422` 静态普查：**只登记，不消费**
+他自报"只登记，不作结论"，我照办并补上我为什么不消费的理由：direct 写 5 站＋RMW `inc $0422` 1 站、direct 读 60 站、索引候选 13 站、TOTAL 132 —— 这是一次**寻址形态普查**，不是写者集合。按 ① 那条，索引候选排不掉、间址族静态根本看不见，又没有总线级写观测 ⇒ 它连"闭不闭"都没回答，谈不上领域语义。登记在此即止。
+### ⑥ 明确不覆盖
+两个臂的语义**仍未建模**（两侧自然样本皆 0，`GATE_ARM_TABLES_BANK8` 只是字节，不是规则）；`mode==6` 与臂值区间六带互不相交是他 P5b128 的入口（"谁写 `$0359,x`、谁写 `$0422`"），不是我的；`$0379` 的总线级写观测待 P5b128；`tbl` 相符＝共享字节上的算术复算；`M` 集仍是**带内观测集合**；我三带 ≠ 全库；`WindowsAgree` 断言的是"这两个偏移此刻不同"，不外推成"任何两个窗口都不同"。
+### ⑦ 零规则与写域
+`R-MOVE-2`／`R-MOVE-3` 仍不命名，候选派发模型措辞一字不动；`Game::tick()` 不接调度或相位；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`；`implementations/js/**` 只读（只 `git show`），sabotage 零改动零 stage。写域＝`src/prgimage.rs`＋`tests/prg_mapping.rs`＋`src/idiomshell.rs`（**仅文档措辞**）＋`golden-manifest.sha256.txt`（**仅第 104 行 claim 措辞，sha／字节数行零改动**）＋本文。测试 **693 → 695**（净增 2）／0 失败／1 ignored，`fmt --check` 与 `clippy --all-targets` 干净，`regen_golden_manifest --check` 仍 `80 pinned, 1 registered-unconsumed`。
