@@ -1509,3 +1509,57 @@ pub(crate) const UPDATE_SHELLS_TEST_BOMB_RETURN: u16 = 0x5F82;
 /// the landing byte is `90 28 BCC $5FBB ; 若 C=0 则跳转 UpdateShells_DisableShell`, the third of
 /// the three bail-outs that share one target.
 pub(crate) const UPDATE_SHELLS_TEST_FLIER_RETURN: u16 = 0x5F91;
+// ── 【P245a】 seven more label-less return points ──────────────────────────────────────────
+// ★【P244a】 proved one call can pay on two rulers at once; this family is the cheaper shape it
+// left behind — the **callee already has a name**, only the landing byte is still a bare `0x…`.
+// Each of the seven therefore moves `bare` by one and leaves the split ruler alone. ★None of the
+// seven carries a listing label, so every name here claims only which call returns here, and each
+// doc cites the `JSR`, the callee word, the byte, and the two labels the listing prints **around**
+// it (the witness `the_p245a_windows_still_print_their_labels` keeps that last part honest).
+/// `$5525` — the return of `$5522 JSR $5BB8 increase_score`, inside `test_shrp_hit_para`
+/// (range `$5491`–`$5552`). ★No label; the listing brackets this byte between
+/// `TestShrpHitPara_SkipZ` (`$551E`) and `TestShrpHitPara_Explode` (`$5527`) and prints nothing
+/// here. The landing byte is `A9 00 LDA #$00 ; A ← #$00`, and the pay block the call sits in is
+/// reachable only from `TestShrpHitPara_BodyShot` — the miss path jumps straight past it at
+/// `$5511 JMP $5527`.
+pub(crate) const TEST_SHRP_HIT_PARA_SCORE_RETURN: u16 = 0x5525;
+/// `$553E` — the return of `$553B JSR $510E add_shrapnel`, in the same body-hit block of
+/// `test_shrp_hit_para`. ★No label; the last word the listing prints before it is
+/// `TestShrpHitPara_Explode` (`$5527`) and the next is the neighbour routine's own entry,
+/// `test_shrp_hit_flier` (`$5552`). The landing byte is `A6 85 LDX $85 ; X ← [$0085]`, and the
+/// three instructions after it (`$5540 LDA $5850,X` → `LSR`×3 → `$5546 STA $83`) re-arm the
+/// fragment's horizontal position that [`ADD_SHRAPNEL_ENTRY]` just allocated.
+pub(crate) const TEST_SHRP_HIT_PARA_SHRAPNEL_RETURN: u16 = 0x553E;
+/// `$562B` — the return of `$5628 JSR $510E add_shrapnel`, inside `test_shrp_hit_flier`
+/// (range `$5552`–`$5646`). ★No label; the listing's words around it are
+/// `TestShrpHitPara_Clash_560B` (`$560B`) and, past the routine's end, the colour tables at
+/// `$5646`. The landing byte is `A9 05 LDA #$05 ; A ← #$05`, which is the score the flier kill
+/// pays — ★and it hands straight to `$562D LDX #$00` then `$562F JSR $5BB8`, the sibling call this
+/// batch names as [`TEST_SHRP_HIT_FLIER_SCORE_RETURN`].
+pub(crate) const TEST_SHRP_HIT_FLIER_SHRAPNEL_RETURN: u16 = 0x562B;
+/// `$5632` — the return of `$562F JSR $5BB8 increase_score`, two instructions down from
+/// [`TEST_SHRP_HIT_FLIER_SHRAPNEL_RETURN`] and in the same flier-hit block. ★No label; the landing
+/// byte is `A6 85 LDX $85 ; X ← [$0085]`, followed by the same `LDA $5850,X`/`LSR`×3/`STA $83`
+/// re-arm the para sibling lands into. ★Two routines, one shared tail shape — which is why the
+/// witness asks which `JSR` reached the byte, never what the byte is worth.
+pub(crate) const TEST_SHRP_HIT_FLIER_SCORE_RETURN: u16 = 0x5632;
+/// `$5E82` — the return of `$5E7F JSR $5BE6 reduce_score`, at the very end of `fire_shell`
+/// (range `$5DEA`–`$5E83`). ★No label, and the landing byte is `60 RTS ; 返回` — the routine's
+/// **own last instruction**, so this return does not continue into code: `$5E83` onward is
+/// `.byte $8B,$A6,…` data. ★The fused layer must therefore hand control back here rather than
+/// fall through, which is the one behaviour claim this name carries beyond "which call returned".
+/// The block it lands in is the listing's `FireShell_SubPoint:` (`$5E7B`) — the point a shot costs.
+pub(crate) const FIRE_SHELL_SCORE_RETURN: u16 = 0x5E82;
+/// `$608C` — the return of `$6089 JSR $510E add_shrapnel`, inside `test_para_shot`
+/// (range `$6018`–`$60AD`). ★No label; the listing prints `TestParaShot_SetSound` (`$6070`) before
+/// it and `TestParaShot_HitBody1_609B` (`$609B`) after it. The landing byte is
+/// `A6 82 LDX $82 ; X ← [$0082]`, and the four instructions after it (`$608E LDA $83` →
+/// `$6090 CMP #$04` → `$6092 BCS $609B`) are the count check that decides whether the para dies
+/// outright.
+pub(crate) const TEST_PARA_SHOT_SHRAPNEL_RETURN: u16 = 0x608C;
+/// `$60A9` — the return of `$60A6 JSR $5BB8 increase_score`, the last call `test_para_shot` makes.
+/// ★No label; the words around it are `TestParaShot_HitBody1_609B` (`$609B`) and, one byte past
+/// the routine's end, `is_steerable` (`$60AD`). The landing byte is `A6 83 LDX $83 ; X ← [$0083]`,
+/// then `$60AB CLC` / `$60AC RTS` — ★the carry-cleared return that tells the shell loop "stop,
+/// this shell is spent", so this byte is the last thing the score pays for.
+pub(crate) const TEST_PARA_SHOT_SCORE_RETURN: u16 = 0x60A9;

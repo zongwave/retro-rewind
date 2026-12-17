@@ -35,10 +35,13 @@ use crate::ram_map::{
     ADD_SHRAPNEL_ENTRY, DELAY_168_ENTRY, DO_DRAW_SCORE_ENTRY, DRAW_GUN_BASE_ENTRY,
     DRAW_PARA_BODY_ENTRY, DRAW_PARA_CHUTE_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE,
     EXPLODE_GUN_BASE_RETURN, EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN,
-    EXPLODE_GUN_SHRAPNEL_RETURN, EXPLODE_PARA_ENTRY, INCREASE_SCORE_ENTRY, MAKE_SOUNDS_ENTRY,
-    REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY, TEST_BOMB_SHOT_ENTRY, TEST_FLIER_SHOT_ENTRY,
-    TEST_PARA_SHOT_ENTRY, UPDATE_SHELLS_TEST_BOMB_RETURN, UPDATE_SHELLS_TEST_FLIER_RETURN,
-    UPDATE_SHELLS_TEST_PARA_RETURN,
+    EXPLODE_GUN_SHRAPNEL_RETURN, EXPLODE_PARA_ENTRY, FIRE_SHELL_SCORE_RETURN, INCREASE_SCORE_ENTRY,
+    MAKE_SOUNDS_ENTRY, REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY, TEST_BOMB_SHOT_ENTRY,
+    TEST_FLIER_SHOT_ENTRY, TEST_PARA_SHOT_ENTRY, TEST_PARA_SHOT_SCORE_RETURN,
+    TEST_PARA_SHOT_SHRAPNEL_RETURN, TEST_SHRP_HIT_FLIER_SCORE_RETURN,
+    TEST_SHRP_HIT_FLIER_SHRAPNEL_RETURN, TEST_SHRP_HIT_PARA_SCORE_RETURN,
+    TEST_SHRP_HIT_PARA_SHRAPNEL_RETURN, UPDATE_SHELLS_TEST_BOMB_RETURN,
+    UPDATE_SHELLS_TEST_FLIER_RETURN, UPDATE_SHELLS_TEST_PARA_RETURN,
 };
 
 /// A callee the fused layer now calls by name: our constant, the address, the routine word the
@@ -220,7 +223,7 @@ struct ReturnPoint {
     needle: &'static str,
 }
 
-const RETURNS: [ReturnPoint; 6] = [
+const RETURNS: [ReturnPoint; 13] = [
     ReturnPoint {
         name: "EXPLODE_GUN_REDRAW_RETURN",
         addr: EXPLODE_GUN_REDRAW_RETURN,
@@ -277,6 +280,75 @@ const RETURNS: [ReturnPoint; 6] = [
         callee_addr: 0x688A,
         landing: ("BCC", "$5FBB"),
         needle: "jsr_to_abs(c, bus, TEST_FLIER_SHOT_ENTRY, UPDATE_SHELLS_TEST_FLIER_RETURN)",
+    },
+    // ── 【P245a】 the cheaper shape 【P244a】 left behind: in these seven the **callee already has
+    // a name**, only the landing byte was still spelled `0x…`. ★Five routines, seven return bytes,
+    // none of the seven carries a listing label, so each name claims only which call returns here.
+    // Two pairs share a landing byte (`$553E` and `$5632` are both `LDX $85`; `$5525`/`$562B` are
+    // the `LDA #imm` that opens a pay block) — ★which is why the ruler asks the call site and never
+    // what the byte is worth. `$5E82` is the odd one: it lands on the caller's own last `RTS`.
+    ReturnPoint {
+        name: "TEST_SHRP_HIT_PARA_SCORE_RETURN",
+        addr: TEST_SHRP_HIT_PARA_SCORE_RETURN,
+        call_site: 0x5522,
+        callee: "increase_score",
+        callee_addr: 0x5BB8,
+        landing: ("LDA", "#$00"),
+        needle: "jsr_to_abs(c, bus, INCREASE_SCORE_ENTRY, TEST_SHRP_HIT_PARA_SCORE_RETURN)",
+    },
+    ReturnPoint {
+        name: "TEST_SHRP_HIT_PARA_SHRAPNEL_RETURN",
+        addr: TEST_SHRP_HIT_PARA_SHRAPNEL_RETURN,
+        call_site: 0x553B,
+        callee: "add_shrapnel",
+        callee_addr: 0x510E,
+        landing: ("LDX", "$85"),
+        needle: "jsr_to_abs(c, bus, ADD_SHRAPNEL_ENTRY, TEST_SHRP_HIT_PARA_SHRAPNEL_RETURN)",
+    },
+    ReturnPoint {
+        name: "TEST_SHRP_HIT_FLIER_SHRAPNEL_RETURN",
+        addr: TEST_SHRP_HIT_FLIER_SHRAPNEL_RETURN,
+        call_site: 0x5628,
+        callee: "add_shrapnel",
+        callee_addr: 0x510E,
+        landing: ("LDA", "#$05"),
+        needle: "jsr_to_abs(c, bus, ADD_SHRAPNEL_ENTRY, TEST_SHRP_HIT_FLIER_SHRAPNEL_RETURN)",
+    },
+    ReturnPoint {
+        name: "TEST_SHRP_HIT_FLIER_SCORE_RETURN",
+        addr: TEST_SHRP_HIT_FLIER_SCORE_RETURN,
+        call_site: 0x562F,
+        callee: "increase_score",
+        callee_addr: 0x5BB8,
+        landing: ("LDX", "$85"),
+        needle: "jsr_to_abs(c, bus, INCREASE_SCORE_ENTRY, TEST_SHRP_HIT_FLIER_SCORE_RETURN)",
+    },
+    ReturnPoint {
+        name: "FIRE_SHELL_SCORE_RETURN",
+        addr: FIRE_SHELL_SCORE_RETURN,
+        call_site: 0x5E7F,
+        callee: "reduce_score",
+        callee_addr: 0x5BE6,
+        landing: ("RTS", ""),
+        needle: "jsr_to_abs(c, bus, REDUCE_SCORE_ENTRY, FIRE_SHELL_SCORE_RETURN)",
+    },
+    ReturnPoint {
+        name: "TEST_PARA_SHOT_SHRAPNEL_RETURN",
+        addr: TEST_PARA_SHOT_SHRAPNEL_RETURN,
+        call_site: 0x6089,
+        callee: "add_shrapnel",
+        callee_addr: 0x510E,
+        landing: ("LDX", "$82"),
+        needle: "jsr_to_abs(c, bus, ADD_SHRAPNEL_ENTRY, TEST_PARA_SHOT_SHRAPNEL_RETURN)",
+    },
+    ReturnPoint {
+        name: "TEST_PARA_SHOT_SCORE_RETURN",
+        addr: TEST_PARA_SHOT_SCORE_RETURN,
+        call_site: 0x60A6,
+        callee: "increase_score",
+        callee_addr: 0x5BB8,
+        landing: ("LDX", "$83"),
+        needle: "jsr_to_abs(c, bus, INCREASE_SCORE_ENTRY, TEST_PARA_SHOT_SCORE_RETURN)",
     },
 ];
 
@@ -716,9 +788,10 @@ fn the_draw_score_trampoline_explains_the_fifth_call() {
     );
 }
 
-/// ★**Six return points on 【P232a】's ruler** (three from 【P240a】, three from 【P244a】): each of
-/// `explode_gun`'s and `update_shells`' own calls leaves a landing byte, none of which the listing
-/// labels. The ruler is the same one
+/// ★**Thirteen return points on 【P232a】's ruler** (three from 【P240a】, three from 【P244a】, and
+/// seven from 【P245a】): the calls that `explode_gun`, `update_shells`, `test_shrp_hit_para`,
+/// `test_shrp_hit_flier`, `fire_shell` and `test_para_shot` make themselves each leave a landing
+/// byte, none of which the listing labels. The ruler is the same one
 /// 【P236a】/【P237a】 used — three-byte `JSR`, opcode `$20`, operand equal to the callee the section
 /// header names, `addr == call_site + 3`, and the landing byte verbatim — and the last assertion is
 /// the one that keeps the name honest: **no label here**, so the name claims only the call.
@@ -773,8 +846,9 @@ fn each_label_less_return_point_sits_where_the_jsr_leaves_it() {
         let land = l.at(point.addr, point.name);
         assert!(
             land.is(point.landing.0, point.landing.1),
-            "{}: ${:04X} should be `{} {}`, got `{} {}` — the landing byte is what says which \
-             branch of `explode_gun` this return belongs to",
+            "{}: ${:04X} should be `{} {}`, got `{} {}` — ★the landing byte is quoted from the \
+             ROM; which call this return belongs to is said by the `JSR` above, not by what this \
+             byte is worth",
             point.name,
             point.addr,
             point.landing.0,
@@ -837,6 +911,65 @@ fn the_explode_gun_window_still_prints_its_labels() {
              and if the reader lost labels then the three label-less return points above are a \
              statement about this file, not about the listing"
         );
+    }
+}
+
+/// ★【P245a】's copy of the two guards above, for the six listing windows the seven new return
+/// bytes sit in: each window must still print the two labels that bracket its byte, or "no label at
+/// `$5525`/`$553E`…" would be a statement about **this reader** rather than about the listing.
+/// ★Two labels serve two windows each (`TestShrpHitPara_Explode`, `TestParaShot_HitBody1_609B`), and
+/// four windows end at a word that is not the return's own block: a neighbour routine's entry
+/// (`test_shrp_hit_flier`, `update_shells`) or a data table (`colors_even`, `is_steerable`). The
+/// claim is only that the reader still sees the words **around** the byte.
+#[test]
+fn the_p245a_windows_still_print_their_labels() {
+    let l = listing();
+    let cases: [(u16, u16, &[&str]); 6] = [
+        (
+            0x551E,
+            0x5527,
+            &["TestShrpHitPara_SkipZ", "TestShrpHitPara_Explode"],
+        ),
+        (
+            0x5527,
+            0x5552,
+            &["TestShrpHitPara_Explode", "test_shrp_hit_flier"],
+        ),
+        (
+            0x560B,
+            0x5646,
+            &["TestShrpHitPara_Clash_560B", "colors_even"],
+        ),
+        (0x5E7B, 0x5EAC, &["FireShell_SubPoint", "update_shells"]),
+        (
+            0x6070,
+            0x609B,
+            &["TestParaShot_SetSound", "TestParaShot_HitBody1_609B"],
+        ),
+        (
+            0x609B,
+            0x60AD,
+            &["TestParaShot_HitBody1_609B", "is_steerable"],
+        ),
+    ];
+    for (lo, hi, wanted) in cases {
+        let range = lo..=hi;
+        let mut kept: Vec<String> = l
+            .labels
+            .iter()
+            .filter(|(addr, _)| range.contains(*addr))
+            .flat_map(|(_, seen)| seen.iter().cloned())
+            .collect();
+        kept.sort();
+        kept.dedup();
+        for label in wanted.iter().copied() {
+            assert!(
+                kept.iter().any(|seen| seen == label),
+                "the window ${lo:04X}-${hi:04X} should still print the label `{label}` — it prints \
+                 {kept:?}, and if the reader lost its labels then the seven label-less return points \
+                 of 【P245a】 are a statement about this file, not about the listing"
+            );
+        }
     }
 }
 

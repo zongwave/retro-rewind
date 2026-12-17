@@ -545,13 +545,23 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// names were also still bare dispatch keys, which is why the same batch removes 3 + 3 = 6 bare
 /// sites: 【P243a】's finding that a key is a `bare` site is what makes a freshly named entry lower
 /// `bare` twice, once in the arm and once nowhere else.
+/// ★**【P245a】 took seven more (193 → 186) without touching 【P238a】's ruler at all (43 stays).**
+/// These are the **cheap half** of the shape 【P244a】 introduced: seven calls whose callee was
+/// already named — `jsr_to_abs(c, bus, INCREASE_SCORE_ENTRY, 0x5525)` and six siblings — so the
+/// only bare literal left was the **return point** itself. ★One name per site, one site per ruler:
+/// the callee half of those calls already crossed over in an earlier batch, which is why this
+/// family lowers `bare` by exactly one each and cannot move `split` even if asked. ★All seven
+/// landing bytes are places the listing prints **no** label, so each name claims only which call
+/// returns here (【P236a】's 口径), and 【P245a】's new witness holds every one of them to the
+/// three-byte `JSR` at `ret − 3`, the opcode `$20`, the landing instruction, and the two labels the
+/// listing prints around it.
 const BUDGET: [(&str, usize); 6] = [
     ("cpu_ext", 0),
     ("data", 0),
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 193),
+    ("semantic_routines", 186),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to
