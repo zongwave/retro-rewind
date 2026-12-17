@@ -34,14 +34,16 @@ use crate::domain_state_family_naming_tests::listing;
 use crate::ram_map::{
     ADD_SHRAPNEL_ENTRY, DELAY_168_ENTRY, DO_DRAW_SCORE_ENTRY, DRAW_GUN_BASE_ENTRY,
     DRAW_PARA_BODY_ENTRY, DRAW_PARA_CHUTE_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE,
-    EXPLODE_GUN_BASE_RETURN, EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN,
+    DRAW_SHRAP_FRAG_ENTRY, EXPLODE_GUN_BASE_RETURN, EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN,
     EXPLODE_GUN_SHRAPNEL_RETURN, EXPLODE_PARA_ENTRY, FIRE_SHELL_SCORE_RETURN, INCREASE_SCORE_ENTRY,
     MAKE_SOUNDS_ENTRY, REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY, TEST_BOMB_SHOT_ENTRY,
     TEST_FLIER_SHOT_ENTRY, TEST_PARA_SHOT_ENTRY, TEST_PARA_SHOT_SCORE_RETURN,
-    TEST_PARA_SHOT_SHRAPNEL_RETURN, TEST_SHRP_HIT_FLIER_SCORE_RETURN,
-    TEST_SHRP_HIT_FLIER_SHRAPNEL_RETURN, TEST_SHRP_HIT_PARA_SCORE_RETURN,
+    TEST_PARA_SHOT_SHRAPNEL_RETURN, TEST_SHRP_HIT_FLIER_ENTRY, TEST_SHRP_HIT_FLIER_SCORE_RETURN,
+    TEST_SHRP_HIT_FLIER_SHRAPNEL_RETURN, TEST_SHRP_HIT_PARA_ENTRY, TEST_SHRP_HIT_PARA_SCORE_RETURN,
     TEST_SHRP_HIT_PARA_SHRAPNEL_RETURN, UPDATE_SHELLS_TEST_BOMB_RETURN,
     UPDATE_SHELLS_TEST_FLIER_RETURN, UPDATE_SHELLS_TEST_PARA_RETURN,
+    UPDATE_SHRAPNEL_ERASE_FRAG_RETURN, UPDATE_SHRAPNEL_NO_COLL_FRAG_RETURN,
+    UPDATE_SHRAPNEL_TEST_FLIER_RETURN, UPDATE_SHRAPNEL_TEST_PARA_RETURN,
 };
 
 /// A callee the fused layer now calls by name: our constant, the address, the routine word the
@@ -62,7 +64,7 @@ struct Callee {
     tail_note: &'static str,
 }
 
-const CALLEES: [Callee; 14] = [
+const CALLEES: [Callee; 17] = [
     Callee {
         name: "ADD_SHRAPNEL_ENTRY",
         addr: ADD_SHRAPNEL_ENTRY,
@@ -206,6 +208,41 @@ const CALLEES: [Callee; 14] = [
         fused_calls: 1,
         tail_note: "",
     },
+    // ── 【P246a】 three more routine entries, taken from the lines that were **bare on both
+    // rulers**: `jsr_to(c, bus, 0x20, 0x54, 0x5313)` owed this file a callee word and the four-digit
+    // ledger a landing byte. ★All three carry label + routine-table row + section header, so the
+    // three-way ruler runs unchanged, and ★the ROM call counts below are the whole reason those
+    // landing bytes exist — each `JSR` row here is some return point's call site.
+    Callee {
+        name: "DRAW_SHRAP_FRAG_ENTRY",
+        addr: DRAW_SHRAP_FRAG_ENTRY,
+        routine: "draw_shrap_frag",
+        group: "shrapnel",
+        table_row: "| `$5420` | `$5491` | shrapnel | `draw_shrap_frag` |",
+        rom_calls: 2,
+        fused_calls: 2,
+        tail_note: "",
+    },
+    Callee {
+        name: "TEST_SHRP_HIT_PARA_ENTRY",
+        addr: TEST_SHRP_HIT_PARA_ENTRY,
+        routine: "test_shrp_hit_para",
+        group: "shrapnel",
+        table_row: "| `$5491` | `$5552` | shrapnel | `test_shrp_hit_para` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "TEST_SHRP_HIT_FLIER_ENTRY",
+        addr: TEST_SHRP_HIT_FLIER_ENTRY,
+        routine: "test_shrp_hit_flier",
+        group: "shrapnel",
+        table_row: "| `$5552` | `$5646` | shrapnel | `test_shrp_hit_flier` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
 ];
 
 /// A label-less **return point** inside `explode_gun` (【P240a】): the byte the machine lands on
@@ -223,7 +260,7 @@ struct ReturnPoint {
     needle: &'static str,
 }
 
-const RETURNS: [ReturnPoint; 13] = [
+const RETURNS: [ReturnPoint; 17] = [
     ReturnPoint {
         name: "EXPLODE_GUN_REDRAW_RETURN",
         addr: EXPLODE_GUN_REDRAW_RETURN,
@@ -349,6 +386,47 @@ const RETURNS: [ReturnPoint; 13] = [
         callee_addr: 0x5BB8,
         landing: ("LDX", "$83"),
         needle: "jsr_to_abs(c, bus, INCREASE_SCORE_ENTRY, TEST_PARA_SHOT_SCORE_RETURN)",
+    },
+    // ── 【P246a】 four more label-less landings, all inside `update_shrapnel`. ★These are the
+    // return halves of the double-bare lines, so the same `JSR` also appears in [`CALLEES`] above —
+    // one call, two names, two rulers. ★Two of the four land on an `LDX`/`INC` that walks the
+    // fragment index (`$5313`, `$5373`), two on a branch that skips the rest of the probe
+    // (`$535B`, `$5360`); ★`$5360`'s branch is `90 00`, a displacement of zero.
+    ReturnPoint {
+        name: "UPDATE_SHRAPNEL_ERASE_FRAG_RETURN",
+        addr: UPDATE_SHRAPNEL_ERASE_FRAG_RETURN,
+        call_site: 0x5310,
+        callee: "draw_shrap_frag",
+        callee_addr: 0x5420,
+        landing: ("INC", "$85"),
+        needle: "jsr_to_abs(c, bus, DRAW_SHRAP_FRAG_ENTRY, UPDATE_SHRAPNEL_ERASE_FRAG_RETURN)",
+    },
+    ReturnPoint {
+        name: "UPDATE_SHRAPNEL_NO_COLL_FRAG_RETURN",
+        addr: UPDATE_SHRAPNEL_NO_COLL_FRAG_RETURN,
+        call_site: 0x5370,
+        callee: "draw_shrap_frag",
+        callee_addr: 0x5420,
+        landing: ("LDX", "$85"),
+        needle: "jsr_to_abs(c, bus, DRAW_SHRAP_FRAG_ENTRY, UPDATE_SHRAPNEL_NO_COLL_FRAG_RETURN)",
+    },
+    ReturnPoint {
+        name: "UPDATE_SHRAPNEL_TEST_PARA_RETURN",
+        addr: UPDATE_SHRAPNEL_TEST_PARA_RETURN,
+        call_site: 0x5358,
+        callee: "test_shrp_hit_para",
+        callee_addr: 0x5491,
+        landing: ("BCC", "$5362"),
+        needle: "jsr_to_abs(c, bus, TEST_SHRP_HIT_PARA_ENTRY, UPDATE_SHRAPNEL_TEST_PARA_RETURN)",
+    },
+    ReturnPoint {
+        name: "UPDATE_SHRAPNEL_TEST_FLIER_RETURN",
+        addr: UPDATE_SHRAPNEL_TEST_FLIER_RETURN,
+        call_site: 0x535D,
+        callee: "test_shrp_hit_flier",
+        callee_addr: 0x5552,
+        landing: ("BCC", "$5362"),
+        needle: "jsr_to_abs(c, bus, TEST_SHRP_HIT_FLIER_ENTRY, UPDATE_SHRAPNEL_TEST_FLIER_RETURN)",
     },
 ];
 
@@ -788,10 +866,11 @@ fn the_draw_score_trampoline_explains_the_fifth_call() {
     );
 }
 
-/// ★**Thirteen return points on 【P232a】's ruler** (three from 【P240a】, three from 【P244a】, and
-/// seven from 【P245a】): the calls that `explode_gun`, `update_shells`, `test_shrp_hit_para`,
-/// `test_shrp_hit_flier`, `fire_shell` and `test_para_shot` make themselves each leave a landing
-/// byte, none of which the listing labels. The ruler is the same one
+/// ★**Seventeen return points on 【P232a】's ruler** (three from 【P240a】, three from 【P244a】, seven
+/// from 【P245a】, and four from 【P246a】): the calls that `explode_gun`, `update_shells`,
+/// `update_shrapnel`, `test_shrp_hit_para`, `test_shrp_hit_flier`, `fire_shell` and
+/// `test_para_shot` make themselves each leave a landing byte, none of which the listing labels.
+/// The ruler is the same one
 /// 【P236a】/【P237a】 used — three-byte `JSR`, opcode `$20`, operand equal to the callee the section
 /// header names, `addr == call_site + 3`, and the landing byte verbatim — and the last assertion is
 /// the one that keeps the name honest: **no label here**, so the name claims only the call.
@@ -968,6 +1047,53 @@ fn the_p245a_windows_still_print_their_labels() {
                 "the window ${lo:04X}-${hi:04X} should still print the label `{label}` — it prints \
                  {kept:?}, and if the reader lost its labels then the seven label-less return points \
                  of 【P245a】 are a statement about this file, not about the listing"
+            );
+        }
+    }
+}
+
+/// ★【P246a】's copy of the window guard, for the three listing windows the four shrapnel landings
+/// sit in. ★Two of the four share a window (`$535B`/`$5360` both between
+/// `UpdateShrapnel_Loop_531D` and `UpdateShrapnel_NoColl`), and `UpdateShrapnel_NoColl` is itself
+/// the label the **callee** of `$5370` sits under — the point again is only that the reader still
+/// prints words around the byte, so "no label at `$5313`/`$5373`/`$535B`/`$5360`" stays a statement
+/// about the listing.
+#[test]
+fn the_p246a_shrapnel_windows_still_print_their_labels() {
+    let l = listing();
+    let cases: [(u16, u16, &[&str]); 3] = [
+        (
+            0x52F2,
+            0x531D,
+            &["UpdateShrapnel_Loop_52F2", "UpdateShrapnel_Loop_531D"],
+        ),
+        (
+            0x531D,
+            0x5362,
+            &["UpdateShrapnel_Loop_531D", "UpdateShrapnel_NoColl"],
+        ),
+        (
+            0x5362,
+            0x53A7,
+            &["UpdateShrapnel_NoColl", "UpdateShrapnel_NotNeg"],
+        ),
+    ];
+    for (lo, hi, wanted) in cases {
+        let range = lo..=hi;
+        let mut kept: Vec<String> = l
+            .labels
+            .iter()
+            .filter(|(addr, _)| range.contains(*addr))
+            .flat_map(|(_, seen)| seen.iter().cloned())
+            .collect();
+        kept.sort();
+        kept.dedup();
+        for label in wanted.iter().copied() {
+            assert!(
+                kept.iter().any(|seen| seen == label),
+                "the window ${lo:04X}-${hi:04X} should still print the label `{label}` — it prints \
+                 {kept:?}, and if the reader lost its labels then the four label-less shrapnel \
+                 returns of 【P246a】 are a statement about this file, not about the listing"
             );
         }
     }

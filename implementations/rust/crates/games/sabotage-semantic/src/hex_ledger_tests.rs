@@ -555,13 +555,17 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// returns here (【P236a】's 口径), and 【P245a】's new witness holds every one of them to the
 /// three-byte `JSR` at `ret − 3`, the opcode `$20`, the landing instruction, and the two labels the
 /// listing prints around it.
+/// ★**【P246a】 took seven more (186 → 179)**: four label-less landing bytes of the shrapnel family
+/// plus the three dispatch arms of those same addresses — ★the cheapest shape on this ruler, because
+/// the listing already prints the word (`draw_shrap_frag`/`test_shrp_hit_para`/`test_shrp_hit_flier`
+/// each carry label + routine-table row + section header, so 【P233a】's three-way check ran for free).
 const BUDGET: [(&str, usize); 6] = [
     ("cpu_ext", 0),
     ("data", 0),
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 186),
+    ("semantic_routines", 179),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to
@@ -838,13 +842,19 @@ fn the_registry_spells_no_address_twice() {
 /// whatever the source happens to say. The two callees are
 /// the last two entries of the `score` group, so the ROM's three score routines
 /// (`increase_score`/`reduce_score`/`do_draw_score`) are now all called by name.
+/// ★**【P246a】 took the four lines 【P244a】 left *double*-bare whose callee already had a listing
+/// word (43 → 39).** One `jsr_to(c, bus, 0x20, 0x54, 0x5313)` line carried **two** debts — callee as
+/// `0x20, 0x54` (this ruler) and landing as `0x5313` (the four-digit one) — and three of those four
+/// addresses were **also** bare dispatch arms, so five names moved this ruler four times and the
+/// other ruler seven. ★The two rulers move together only for that one shape: 【P245a】 proved the case
+/// where only the four-digit ruler moves.
 const SPLIT_BUDGET: [(&str, usize); 6] = [
     ("cpu_ext", 0),
     ("data", 0),
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 43),
+    ("semantic_routines", 39),
 ];
 
 /// Every production file is inside its split-callee budget.

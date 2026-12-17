@@ -30,9 +30,10 @@ use crate::domain_bomb_dispatch_naming_tests::{doc_of, fused_layer, listing_text
 use crate::domain_state_family_naming_tests::listing;
 use crate::ram_map::{
     ADD_SHRAPNEL_ENTRY, DELAY_168_ENTRY, DO_DRAW_SCORE_ENTRY, DRAW_GUN_BASE_ENTRY,
-    DRAW_PARA_BODY_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, EXPLODE_GUN_ENTRY, EXPLODE_PARA_ENTRY,
-    INCREASE_SCORE_ENTRY, MAKE_SOUNDS_ENTRY, REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY,
-    TEST_BOMB_SHOT_ENTRY, TEST_FLIER_SHOT_ENTRY, TEST_PARA_SHOT_ENTRY,
+    DRAW_PARA_BODY_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SHRAP_FRAG_ENTRY, EXPLODE_GUN_ENTRY,
+    EXPLODE_PARA_ENTRY, INCREASE_SCORE_ENTRY, MAKE_SOUNDS_ENTRY, REDRAW_GUN_ENTRY,
+    REDUCE_SCORE_ENTRY, TEST_BOMB_SHOT_ENTRY, TEST_FLIER_SHOT_ENTRY, TEST_PARA_SHOT_ENTRY,
+    TEST_SHRP_HIT_FLIER_ENTRY, TEST_SHRP_HIT_PARA_ENTRY,
 };
 
 /// A dispatch key that has a name: our constant, the address it holds, the routine word the
@@ -45,7 +46,7 @@ struct Key {
     arm: &'static str,
 }
 
-const KEYS: [Key; 15] = [
+const KEYS: [Key; 18] = [
     Key {
         name: "REDRAW_GUN_ENTRY",
         addr: REDRAW_GUN_ENTRY,
@@ -154,15 +155,40 @@ const KEYS: [Key; 15] = [
         table_row: "| `$688A` | `$6923` | flier | `test_flier_shot` |",
         arm: "TEST_FLIER_SHOT_ENTRY => test_flier_shot(c, bus),",
     },
+    // ── 【P246a】 the shrapnel family: three arms whose callee the listing already names. ★Each
+    // of these addresses was carrying a second bare site in the same batch (the landing byte of the
+    // matching `JSR`), so naming an arm here is also what paid 【P244a】's other half.
+    Key {
+        name: "DRAW_SHRAP_FRAG_ENTRY",
+        addr: DRAW_SHRAP_FRAG_ENTRY,
+        routine: "draw_shrap_frag",
+        table_row: "| `$5420` | `$5491` | shrapnel | `draw_shrap_frag` |",
+        arm: "DRAW_SHRAP_FRAG_ENTRY => draw_shrap_frag(c, bus),",
+    },
+    Key {
+        name: "TEST_SHRP_HIT_PARA_ENTRY",
+        addr: TEST_SHRP_HIT_PARA_ENTRY,
+        routine: "test_shrp_hit_para",
+        table_row: "| `$5491` | `$5552` | shrapnel | `test_shrp_hit_para` |",
+        arm: "TEST_SHRP_HIT_PARA_ENTRY => test_shrp_hit_para(c, bus),",
+    },
+    Key {
+        name: "TEST_SHRP_HIT_FLIER_ENTRY",
+        addr: TEST_SHRP_HIT_FLIER_ENTRY,
+        routine: "test_shrp_hit_flier",
+        table_row: "| `$5552` | `$5646` | shrapnel | `test_shrp_hit_flier` |",
+        arm: "TEST_SHRP_HIT_FLIER_ENTRY => test_shrp_hit_flier(c, bus),",
+    },
 ];
 
 /// ★The arms still spelled as four hex digits. Pinned as a number, not assumed:
 /// "twelve keys now have names" only means something while someone can still count the ones that
 /// do not (【P236a】's anti-idle rule — a reader that silently stopped reading would pass).
-const KEYS_STILL_FOUR_DIGITS: usize = 29;
+const KEYS_STILL_FOUR_DIGITS: usize = 26;
 /// Every arm of the `match c.pc`, named or not. Together with the constant above this says the
 /// reader walked the whole table: 50 arms, 29 of them four digits, 15 in [`KEYS`], and the six
-/// below named by the batches before 【P243a】.
+/// below named by the batches before 【P243a】. ★【P246a】 moved three more of the four-digit side into
+/// [`KEYS`] (50 arms, 26 four digits, 18 here, 6 there).
 const DISPATCH_ARMS: usize = 50;
 
 /// The arms 【P233a】/【P235a】/【P236a】 had already renamed. ★Written out rather than counted

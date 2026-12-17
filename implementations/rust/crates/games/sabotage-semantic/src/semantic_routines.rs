@@ -19,8 +19,8 @@ use crate::ram_map::{
     COLD_INIT_ENTRY, CP_CHECK_COUNTER, CURRENT_GUN_ANGLE, DELAY_168_ENTRY, DELAY_COUNTER,
     DESIRED_GUN_ANGLE, DIFFICULTY, DO_DRAW_SCORE_ENTRY, DRAW_BOMB_CHECK_COLL1,
     DRAW_BOMB_CHECK_COLL2, DRAW_BOMB_CHECK_COMM, DRAW_GUN_BASE_ENTRY, DRAW_PARA_BODY_ENTRY,
-    DRAW_PARA_CHUTE_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE, DROP_EVENT_COUNTER,
-    EXPLODE_GUN_BASE_RETURN, EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN,
+    DRAW_PARA_CHUTE_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE, DRAW_SHRAP_FRAG_ENTRY,
+    DROP_EVENT_COUNTER, EXPLODE_GUN_BASE_RETURN, EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN,
     EXPLODE_GUN_SHRAPNEL_RETURN, EXPLODE_PARA_ENTRY, FIRE_SHELL_SCORE_RETURN, FLIER_BASE,
     FLIER_CREATE_COUNTER, FLIER_CREATE_RAMP, FLIER_CREATE_THRESHOLD, FLIER_OLD_X_COLUMN,
     FLIER_OLD_X_PIXEL, FLIER_OLD_Y, FLIER_ROWS_TABLE, FLIER_STATUS, FLIER_X_COLUMN, FLIER_X_PIXEL,
@@ -60,14 +60,17 @@ use crate::ram_map::{
     STACK_PAGE, TEST_BOMB_SHOT_ENTRY, TEST_FLIER_SHOT_C_IDX, TEST_FLIER_SHOT_C_OFF,
     TEST_FLIER_SHOT_C_PIXEL, TEST_FLIER_SHOT_C_X_HI, TEST_FLIER_SHOT_C_Y, TEST_FLIER_SHOT_ENTRY,
     TEST_FLIER_SHOT_SCORE_RETURN, TEST_FLIER_SHOT_SHRAPNEL_RETURN, TEST_PARA_SHOT_ENTRY,
-    TEST_PARA_SHOT_SCORE_RETURN, TEST_PARA_SHOT_SHRAPNEL_RETURN, TEST_SHRP_HIT_FLIER_SCORE_RETURN,
-    TEST_SHRP_HIT_FLIER_SHRAPNEL_RETURN, TEST_SHRP_HIT_PARA_SCORE_RETURN,
-    TEST_SHRP_HIT_PARA_SHRAPNEL_RETURN, TRY_DROP_BOMB_ENTRY, TXTPAGE1_READ, TXTSET_READ,
-    UPDATES_BUTTON_RETURN, UPDATES_FLIERS_RETURN, UPDATES_SHRAPNEL_RETURN, UPDATES_SOUND_RETURN,
-    UPDATE_BOMBS_DRAW_RETURN, UPDATE_BOMBS_ENTRY, UPDATE_BOMBS_ERASE_RETURN, UPDATE_BOMBS_LOOP,
-    UPDATE_BOMBS_NO_OVFL, UPDATE_BOMBS_SHRAPNEL_RETURN, UPDATE_SHELLS_TEST_BOMB_RETURN,
-    UPDATE_SHELLS_TEST_FLIER_RETURN, UPDATE_SHELLS_TEST_PARA_RETURN, WALK_IN_PROGRESS,
-    WARM_INIT_ENTRY, WARM_TITLE_RETURN, WAVE_COUNTER, XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
+    TEST_PARA_SHOT_SCORE_RETURN, TEST_PARA_SHOT_SHRAPNEL_RETURN, TEST_SHRP_HIT_FLIER_ENTRY,
+    TEST_SHRP_HIT_FLIER_SCORE_RETURN, TEST_SHRP_HIT_FLIER_SHRAPNEL_RETURN,
+    TEST_SHRP_HIT_PARA_ENTRY, TEST_SHRP_HIT_PARA_SCORE_RETURN, TEST_SHRP_HIT_PARA_SHRAPNEL_RETURN,
+    TRY_DROP_BOMB_ENTRY, TXTPAGE1_READ, TXTSET_READ, UPDATES_BUTTON_RETURN, UPDATES_FLIERS_RETURN,
+    UPDATES_SHRAPNEL_RETURN, UPDATES_SOUND_RETURN, UPDATE_BOMBS_DRAW_RETURN, UPDATE_BOMBS_ENTRY,
+    UPDATE_BOMBS_ERASE_RETURN, UPDATE_BOMBS_LOOP, UPDATE_BOMBS_NO_OVFL,
+    UPDATE_BOMBS_SHRAPNEL_RETURN, UPDATE_SHELLS_TEST_BOMB_RETURN, UPDATE_SHELLS_TEST_FLIER_RETURN,
+    UPDATE_SHELLS_TEST_PARA_RETURN, UPDATE_SHRAPNEL_ERASE_FRAG_RETURN,
+    UPDATE_SHRAPNEL_NO_COLL_FRAG_RETURN, UPDATE_SHRAPNEL_TEST_FLIER_RETURN,
+    UPDATE_SHRAPNEL_TEST_PARA_RETURN, WALK_IN_PROGRESS, WARM_INIT_ENTRY, WARM_TITLE_RETURN,
+    WAVE_COUNTER, XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
 };
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
@@ -117,9 +120,9 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x4ce6 => check_fall_hit(c, bus),
         ADD_SHRAPNEL_ENTRY => add_shrapnel(c, bus),
         0x52ee => update_shrapnel(c, bus),
-        0x5420 => draw_shrap_frag(c, bus),
-        0x5491 => test_shrp_hit_para(c, bus),
-        0x5552 => test_shrp_hit_flier(c, bus),
+        DRAW_SHRAP_FRAG_ENTRY => draw_shrap_frag(c, bus),
+        TEST_SHRP_HIT_PARA_ENTRY => test_shrp_hit_para(c, bus),
+        TEST_SHRP_HIT_FLIER_ENTRY => test_shrp_hit_flier(c, bus),
         0x5a6b => draw_walking_para(c, bus),
         0x6b1d => bomb_shot_fx(c, bus),
         0x6b2f => add_bomb_shrapnel(c, bus),
@@ -4571,7 +4574,12 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
         sta_zp(c, bus, 0x8F);
         lda_abs_x(c, bus, SHRAPNEL_OLD_Y);
         tax(c, bus, 0x20);
-        if !jsr_to(c, bus, 0x20, 0x54, 0x5313) {
+        if !jsr_to_abs(
+            c,
+            bus,
+            DRAW_SHRAP_FRAG_ENTRY,
+            UPDATE_SHRAPNEL_ERASE_FRAG_RETURN,
+        ) {
             return;
         }
         inc_zp(c, bus, 0x85);
@@ -4633,14 +4641,24 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
             cmp_imm(c, bus, 0x03);
             let skip = !c.c;
             if !branch_rel(c, bus, 0x90, 0x0A, skip, 0x20) {
-                if !jsr_to(c, bus, 0x91, 0x54, 0x535B) {
+                if !jsr_to_abs(
+                    c,
+                    bus,
+                    TEST_SHRP_HIT_PARA_ENTRY,
+                    UPDATE_SHRAPNEL_TEST_PARA_RETURN,
+                ) {
                     return;
                 }
                 #[cfg(test)]
                 crate::domain_gate_forensics_tests::note_para(c);
                 let p_miss = !c.c;
                 if !branch_rel(c, bus, 0x90, 0x05, p_miss, 0x20) {
-                    if !jsr_to(c, bus, 0x52, 0x55, 0x5360) {
+                    if !jsr_to_abs(
+                        c,
+                        bus,
+                        TEST_SHRP_HIT_FLIER_ENTRY,
+                        UPDATE_SHRAPNEL_TEST_FLIER_RETURN,
+                    ) {
                         return;
                     }
                     #[cfg(test)]
@@ -4657,7 +4675,12 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
         sta_zp(c, bus, 0x8F);
         lda_abs_x(c, bus, SHRAPNEL_Y);
         tax(c, bus, 0x20);
-        if !jsr_to(c, bus, 0x20, 0x54, 0x5373) {
+        if !jsr_to_abs(
+            c,
+            bus,
+            DRAW_SHRAP_FRAG_ENTRY,
+            UPDATE_SHRAPNEL_NO_COLL_FRAG_RETURN,
+        ) {
             return;
         }
         ldx_zp(c, bus, 0x85);

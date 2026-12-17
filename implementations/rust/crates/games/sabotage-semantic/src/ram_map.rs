@@ -1563,3 +1563,52 @@ pub(crate) const TEST_PARA_SHOT_SHRAPNEL_RETURN: u16 = 0x608C;
 /// then `$60AB CLC` / `$60AC RTS` — ★the carry-cleared return that tells the shell loop "stop,
 /// this shell is spent", so this byte is the last thing the score pays for.
 pub(crate) const TEST_PARA_SHOT_SCORE_RETURN: u16 = 0x60A9;
+
+// ── 【P246a】 the shrapnel family: three entries the listing names, four label-less landings ──
+// ★The other half of 【P244a】's split — calls whose **callee already carries the listing's own word**
+// (label + routine-table row + section header), so one call pays on both rulers at once: the operand
+// bytes leave the split ruler, the landing byte leaves the four-digit one. ★Three of these addresses
+// also sit on a bare dispatch arm, which is 【P243a】's finding again — one constant, two bare sites —
+// so `bare` moves seven here (4 landings + 3 arms) while `split` moves four.
+/// `$5420` — `draw_shrap_frag`. Table row `| `$5420` | `$5491` | shrapnel | `draw_shrap_frag` |`,
+/// label `draw_shrap_frag:`, header `── $5420  draw_shrap_frag  [shrapnel] ──`. ★XOR-draws one
+/// fragment at the row/colour the caller left in `$83`/`$86`/`$8F`; the same routine **erases** when
+/// the caller loads the `*_old_*` mirrors instead, which is why both passes of `update_shrapnel`
+/// reach it. The ROM calls it from **2** places (`$5310`, `$5370`) and the fused layer now calls it
+/// exactly twice.
+pub(crate) const DRAW_SHRAP_FRAG_ENTRY: u16 = 0x5420;
+/// `$5491` — `test_shrp_hit_para`. Table row `| `$5491` | `$5552` | shrapnel | `test_shrp_hit_para` |`,
+/// label `test_shrp_hit_para:`, header `── $5491  test_shrp_hit_para  [shrapnel] ──`. ★Asks whether
+/// the fragment in `$83`/`$86` overlaps a parachute, carrying the miss. The ROM reaches it from
+/// **1** place (`$5358`, inside `update_shrapnel`); the fused layer calls it once.
+pub(crate) const TEST_SHRP_HIT_PARA_ENTRY: u16 = 0x5491;
+/// `$5552` — `test_shrp_hit_flier`. Table row `| `$5552` | `$5646` | shrapnel | `test_shrp_hit_flier` |`,
+/// label `test_shrp_hit_flier:`, header `── $5552  test_shrp_hit_flier  [shrapnel] ──`. ★The flier
+/// twin of [`TEST_SHRP_HIT_PARA_ENTRY`], same carry-on-miss contract, reached from **1** place
+/// (`$535D`, two instructions after the para probe); the fused layer calls it once.
+pub(crate) const TEST_SHRP_HIT_FLIER_ENTRY: u16 = 0x5552;
+/// `$5313` — the return of `$5310 JSR $5420 draw_shrap_frag`, in `update_shrapnel`'s **first** pass
+/// (range `$52EE`–`$5401`, whose loop `UpdateShrapnel_Loop_52F2` loads the `*_old_*` mirrors ⇒ the
+/// XOR-erase pass). ★No label; the listing brackets the byte between `UpdateShrapnel_Loop_52F2`
+/// (`$52F2`) and `UpdateShrapnel_Loop_531D` (`$531D`). The landing byte is
+/// `E6 85 INC $85 ; [$0085] ← [$0085]+1` — ★the erase pass moves to the next fragment here, not at
+/// the loop tail.
+pub(crate) const UPDATE_SHRAPNEL_ERASE_FRAG_RETURN: u16 = 0x5313;
+/// `$5373` — the return of `$5370 JSR $5420 draw_shrap_frag`, in `update_shrapnel`'s second pass at
+/// the listing's `UpdateShrapnel_NoColl:` (`$5362`). ★No label; the words around it are
+/// `UpdateShrapnel_NoColl` (`$5362`) and, further on, `UpdateShrapnel_NotNeg` (`$53A7`). The landing
+/// byte is `A6 85 LDX $85 ; X ← [$0085]`, and the four instructions after it commit the new state
+/// into the `*_old_*` mirrors — ★the draw the frame keeps, where [`UPDATE_SHRAPNEL_ERASE_FRAG_RETURN`]
+/// is the draw that undid the previous one.
+pub(crate) const UPDATE_SHRAPNEL_NO_COLL_FRAG_RETURN: u16 = 0x5373;
+/// `$535B` — the return of `$5358 JSR $5491 test_shrp_hit_para`, inside the collision probe of
+/// `update_shrapnel`. ★No label; `UpdateShrapnel_Loop_531D` (`$531D`) is printed before it and
+/// `UpdateShrapnel_NoColl` (`$5362`) after. The landing byte is `90 05 BCC $5362` — ★a miss skips
+/// the flier probe and the commit together.
+pub(crate) const UPDATE_SHRAPNEL_TEST_PARA_RETURN: u16 = 0x535B;
+/// `$5360` — the return of `$535D JSR $5552 test_shrp_hit_flier`, five bytes from
+/// [`UPDATE_SHRAPNEL_TEST_PARA_RETURN`] in the same window. ★No label. The landing byte is
+/// `90 00 BCC $5362` — ★a two-byte `BCC` whose displacement is `$00`, so it branches onto the
+/// instruction right after itself: the ROM carries the branch, but it cannot skip anything, which is
+/// why the fused layer keeps the call and lets its result go nowhere.
+pub(crate) const UPDATE_SHRAPNEL_TEST_FLIER_RETURN: u16 = 0x5360;
