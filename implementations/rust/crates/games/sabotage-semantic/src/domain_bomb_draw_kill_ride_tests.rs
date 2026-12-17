@@ -47,7 +47,10 @@ use crate::domain_paddle_band_tests::{
     LATE_ENTRY, STEER_KEY,
 };
 use crate::domain_state_family_naming_tests::listing;
-use crate::domain_survival_bot_tests::{decide, BotHistory, BotView, Latch};
+use crate::domain_survival_bot_tests::{
+    aim_at_the_lowest_bomb, bot_ride_frame, decide, start_a_bot_ride, BotHistory, BotView, Latch,
+    NoTap,
+};
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
@@ -2991,4 +2994,271 @@ fn p258a_probe_the_horizon_of_the_aimed_player() {
              | 分数峰值 {best_score:?}"
         );
     }
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// 【P259b】把送墨尺子搬到机器逐帧对账的骑乘上：门槛①在「先打最低那枚炸弹」这条命上的直接读数
+// ──────────────────────────────────────────────────────────────────────────────
+
+/// 【P259a】钉下的那条对账命的死亡帧——这里逐字节复现它，尺子换一个都不许错位。
+const P259B_DEATH_FRAME: u32 = 5_491;
+/// 安全上限：与【P259a】证人的 `bot_life_to_death` 同参数。
+const P259B_CAP: u32 = 12_000;
+
+/// 【P259b】一条对账命上的「送墨→入口闸」报告。
+///
+/// 两套口径同骑一条命：[`P256Ink`] 那套数（merge 字节 / 送墨笔数 / 活到落笔的笔数）与
+/// 【P251a】的闸门漏斗（入口闸放行的每一笔，往下真走了几道闸）。漏斗里每个计数只统计
+/// **弹壳送墨**的字节——`every` 填这笔的全部读数，`inked` 只填这一笔自己；于是
+/// `inked.merge_bytes` 就是送墨笔数，恒等式 `scan_entries + walked_other + walked_dark ==
+/// merge_bytes` 逐笔成立（`views == 0` 恰好说明没过闸的笔一笔都没被误算）。
+#[derive(Clone, Debug, Default)]
+struct P259bReport {
+    death: u32,
+    ink_events: u32,
+    ink_alive: u32,
+    every: P251Funnel,
+    inked: P251Funnel,
+    /// 落笔在帧写流里找不到那笔 XOR 合并的笔数——【P256a】的 `unmatched` 同口径，证人钉 0
+    unmatched: u32,
+    /// (帧, 地址, 送墨者, 墨是否活到落笔, 这笔是否过了入口闸)
+    cases: Vec<(u32, u16, PageWriter, bool, bool)>,
+}
+
+/// 骑【P259a】那条「先打最低那枚炸弹」的对账命，逐 merge 字节问两件事：
+/// 这一格的墨是不是**别的画手**（多半是弹壳）送的；是的话，机器这一帧的入口闸（
+/// [`P251_DARK_ENTRY_PC`] 的那次 `cmp`）放行没有，放行之后八格窗口又走了几道闸。
+///
+/// 口径与【P251a】的三处差别，逐条写明：
+/// * 骑乘体是 [`bot_ride_frame`]（逐帧对账全量在册）；帧内的**写流账**（谁先写的这一格）
+///   读会话 tick 后的 [`Screen::page_changes`]，口径与【P252a】一致：那是本帧的写流，
+///   erase 遍先记、draw 遍后记；merge 时刻的**亮暗**不读这份账，走上条的探测 `Game`；
+/// * merge 几何与【P251a】同源：tick **前**的快照+页喂一只一次性探测 `Game` 取到达表——
+///   首跑证明了这个选择的必要性：tick 后的页会被本帧擦遍/画遍改过，拿它当 merge 时刻的字节
+///   在 f4,817 就把「暗」读成了「亮 240」；
+/// * 死亡帧取「第一次离开 MAIN」那一次迭代，与 `bot_life_to_death` 返回的 `frame` 同口径。
+fn p259b_ride_ink_over_the_board() -> P259bReport {
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(0);
+    state.law = Some(aim_at_the_lowest_bomb);
+    game.arm_page_change_log();
+    let mut report = P259bReport::default();
+    let mut frame: u32 = 0;
+    loop {
+        let before = game.snapshot().clone();
+        // ★merge 时刻的页必须**在 tick 之前**抄：炸弹这一遍先擦后画，tick 之后的页早已被
+        // 本帧的擦遍/画遍改过（首跑在 f4,817 抓到：merge 时暗、tick 后亮 240）。入口闸读的是
+        // merge 那一刻的字节，所以和【P251a】一样拿 tick 前的快照+页跑一只一次性探测 `Game`
+        // 取到达表——会话与机器逐帧逐字节相等，探测算出的就是机器那一帧的八格。
+        let page_before_tick = game.page().page().clone();
+        let out = bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+            &mut NoTap,
+        );
+        let live: Vec<usize> = (0..before.bombs.len())
+            .filter(|&slot| {
+                before.bombs[slot].status != 0 && before.bombs[slot].y < BOMB_CONTACT_FLOOR
+            })
+            .collect();
+        if !live.is_empty() {
+            report.every.live_bomb_frames += 1;
+            report.inked.live_bomb_frames += 1;
+            let window = scan_window_from_machine(&m);
+            let changes = game.page().page_changes().to_vec();
+            for slot in live {
+                let bomb = before.bombs[slot];
+                let probe_page = Screen::from_page(&page_before_tick)
+                    .expect("the pre-tick page rides byte-identical to the board, so it is a page");
+                let mut probe = Game::new(before.clone(), probe_page);
+                probe.arm_bomb_draw_log();
+                probe.tick(0, [false, false]);
+                let arrivals = probe.page().bomb_draw_log().arrivals().to_vec();
+                for arrival in arrivals
+                    .iter()
+                    .filter(|ar| ar.arm && ar.row == bomb.y && ar.col == bomb.x_hi)
+                {
+                    for (index, &sprite) in arrival.sprite.iter().enumerate() {
+                        if sprite == 0 {
+                            continue;
+                        }
+                        let row_off = (index / 2) as u8;
+                        let side = (index % 2) as u8;
+                        let row_after = bomb.y.wrapping_add(row_off + 1);
+                        let column = bomb.x_hi.wrapping_add(side);
+                        let addr = hires_line(bomb.y.wrapping_add(row_off))
+                            .wrapping_add(u16::from(column));
+                        if !is_hires_address(addr) {
+                            continue;
+                        }
+                        let before_byte = arrival.page_before[index];
+                        report.every.merge_bytes += 1;
+                        let drawn = before_byte ^ sprite;
+                        let alive = before_byte != 0;
+                        let entry = MergeByte {
+                            row_off,
+                            side,
+                            sprite,
+                            lit_before: before_byte,
+                        };
+                        // ★入口闸**不认送墨者**：亮就进扫描。every 先按机器本来的走法把每一笔
+                        // 过闸的都走一遍（首跑就抓到一笔「亮但不是弹壳送的」被旧口径漏了）。
+                        if alive {
+                            report.every.scan_entries += 1;
+                            p251_walk(&entry, row_after, column, &window, frame, &mut report.every);
+                        }
+                        let Some(draw_idx) = changes.iter().position(|c| {
+                            c.addr == addr && c.before == before_byte && c.after == drawn
+                        }) else {
+                            report.unmatched += 1;
+                            continue;
+                        };
+                        let inker_idx = changes[..draw_idx].iter().rposition(|c| {
+                            c.addr == addr
+                                && !matches!(c.writer, PageWriter::BombErase | PageWriter::BombDraw)
+                        });
+                        if let Some(inker_idx) = inker_idx {
+                            // —— 这一格是别的画手在本帧早些时候送的墨 ——
+                            let inker = changes[inker_idx].writer;
+                            report.ink_events += 1;
+                            if alive {
+                                report.ink_alive += 1;
+                                report.inked.scan_entries += 1;
+                                p251_walk(
+                                    &entry,
+                                    row_after,
+                                    column,
+                                    &window,
+                                    frame,
+                                    &mut report.inked,
+                                );
+                            }
+                            if report.cases.len() < 16 {
+                                report.cases.push((frame, addr, inker, alive, alive));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        match out {
+            Some(pc) => {
+                assert_eq!(
+                    pc, KEYLOOP,
+                    "frame {frame}: 离开 MAIN 去了 {pc:#06X}，不是键盘环"
+                );
+                report.death = frame;
+                report.every.frames = frame;
+                report.inked.frames = frame;
+                break;
+            }
+            None => {
+                frame += 1;
+                assert!(frame < P259B_CAP, "这条命在 {P259B_CAP} 帧内没死");
+            }
+        }
+    }
+    report
+}
+
+/// 【P259b】跑一遍并把逐笔清单打出来（初读用，钉值前靠它）。
+#[test]
+#[ignore = "P259b 初读：送墨逐笔清单"]
+fn p259b_probe_ink_over_the_board() {
+    let started = std::time::Instant::now();
+    let r = p259b_ride_ink_over_the_board();
+    println!("{r:?}");
+    for (f, a, w, alive, gated) in &r.cases {
+        println!("f{f}  ${a:04X}  写者 {w:?}  活到落笔={alive}  过闸={gated}");
+    }
+    println!("用时 {:.1}s", started.elapsed().as_secs_f64());
+}
+
+/// 【P259b】门槛①的第一台**逐帧对账**证人：在【P259a】那条「先打最低那枚炸弹」的机器命上，
+/// 送墨的格子不但存在，而且**真的**走进了击杀扫描——入口闸（[`P251_DARK_ENTRY_PC`] 那次
+/// `cmp`）整条命放行 4 次，与【P258a】纯域内送墨表第 21 行的 `lit_at_merge 4` 逐位吻合。
+///
+/// 证了什么：
+/// * 骑乘体换律之后死亡帧仍是 [`P259B_DEATH_FRAME`]（尺子没有挪动这条命）；merge 字节
+///   1,416、送墨 5、活到落笔 4——三个数与【P258a】纯域内行 21 逐字相同；
+/// * 5 笔送墨的写者**全是** [`PageWriter::ShellPixel`]——门槛①缺的那种墨只有弹壳送得出来；
+/// * 4 次过闸各走 8 格窗口（`views 32`）、26 格状态活着，然后 **0** 格过 `$6AEA cpy $77`
+///   行闸：最近的一格差 **17** 行。⇒ 送墨把扫描喂饱了，击杀仍然死在行闸上——门槛①剩下的
+///   缺口不是「没人往那格里送墨」，也不是「墨没被扫到」，而是**窗口里根本没有蹲在那一格
+///   下一行的记录**。这把【P251a】那条命上「整条命只进闸 1 次、差 1 行」的偶然，换成了
+///   「进闸 4 次、差 17 行」的常态。
+/// * 纯域内尺子与机器对账同读数（`every` 与【P256a】行 21 一致）⇒ P256 那条搜索尺子量的是
+///   同一样东西，后续拿它筛激励不必每条都回机器。
+///
+/// 没证什么：击杀本身仍未发生（`mask_pass == 0` 依旧）；行闸差 17 是这条命的几何，不是界；
+/// 其它种子/其它律的同一张漏斗在 ignored 探针之外没有册。
+#[test]
+fn p259b_the_inked_cells_really_enter_the_scan_on_the_reconciled_life() {
+    let report = p259b_ride_ink_over_the_board();
+    assert_eq!(
+        report.death, P259B_DEATH_FRAME,
+        "对账命的死亡帧动了——下面全部读数作废"
+    );
+    assert_eq!(
+        report.unmatched, 0,
+        "每一笔落笔都要在帧写流里找得到那笔 XOR 合并"
+    );
+    assert_eq!(
+        report.every.merge_bytes, 1_416,
+        "merge 字节数要仍是【P258a】行 21 的 1,416"
+    );
+    assert_eq!(
+        (report.ink_events, report.ink_alive),
+        (5, 4),
+        "送墨 5／活到落笔 4 要仍是【P258a】行 21 的读数"
+    );
+    assert_eq!(
+        report.every.scan_entries, 4,
+        "★门槛①：入口闸在对账命上放行过 4 次——这个数字变了就是送墨或闸变了，逐条看 cases"
+    );
+    // 逐笔恒等式：cases 里标了「过闸」的笔数 == 漏斗的进闸数
+    assert_eq!(
+        report.cases.iter().filter(|c| c.4).count() as u32,
+        report.every.scan_entries,
+        "cases 的过闸标记与漏斗脱钩了——两处得同时改：{report:?}"
+    );
+    // 4 次过闸全部来自送墨的格子 ⇒ inked 漏斗的过闸数与 every 相同
+    assert_eq!(
+        report.inked.scan_entries, report.every.scan_entries,
+        "对账命上进闸的只有送墨的格子——若不是，这条证人的 cases 就不再是进闸的全集"
+    );
+    assert_eq!(
+        (
+            report.inked.views,
+            report.inked.status_live,
+            report.inked.row_pass,
+            report.inked.column_pass,
+            report.inked.mask_pass,
+        ),
+        (32, 26, 0, 0, 0),
+        "4 次进闸各走 8 格、26 格活着、全部死在行闸——变了就是窗口或行闸的几何变了：{report:?}",
+    );
+    assert_eq!(
+        report.inked.closest_row_gap,
+        Some(17),
+        "最近记录到行闸的距离不再是 17 行——门槛①的缺口形状变了：{report:?}",
+    );
+    assert!(
+        report.inked.candidates.is_empty(),
+        "击杀候选出现了——门槛①开了，重跑【P210a】并改台账"
+    );
+    // 5 笔送墨的写者全是弹壳
+    assert_eq!(
+        report
+            .cases
+            .iter()
+            .filter(|c| c.2 == PageWriter::ShellPixel)
+            .count() as u32,
+        report.ink_events,
+        "送墨写者不再全是 ShellPixel：{cases:?}",
+        cases = report.cases
+    );
 }

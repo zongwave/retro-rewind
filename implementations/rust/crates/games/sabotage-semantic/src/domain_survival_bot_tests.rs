@@ -860,6 +860,105 @@ pub(crate) fn variant_key(
     }
 }
 
+/// 【P259a】★机器跟得上这条新弹道吗——**逐帧对账的最长命从 5,128 帧推到 5,491 帧**。
+///
+/// 【P258a】那张送墨表的第 21 行是纯域内读数（5,491 帧／送墨 5）；这一条把**同一条律**（同一个
+/// [`variant_key`] 行，经 [`RideState::law`] 进门，不复述第二份指向逻辑）挂上 [`bot_ride_frame`]
+/// 的全套逐帧契约：两个读数器在律动手之前逐字段等（★含【P258a】新加的 `Sighting` 投影）、设备口
+/// 交出的字节必须等于闩的预测、页面 8,192 字节逐字节等、每个导出字段等、文本轴 960 格等、净页面
+/// 变化与 `spkr` 逐帧结账。死亡帧必须与纯域内那条**同帧**——那是「域与机器对同一条律给出同一条
+/// 命」这句话第一次在一个**新的玩家形状**上成立（旗舰那条 `the_board_ride_holds_through_the_whole_game`
+/// 量的是出厂扫瞄律的 5,128）。
+#[test]
+fn p259a_the_board_holds_for_the_player_that_aims_at_bombs() {
+    const SEED: u16 = 0;
+    /// 纯域内那条命的死亡帧（【P258a】`p258a_the_aimed_player_outlives_every_open_loop_row` 的邻居读数）
+    const DEATH: u32 = 5_491;
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(SEED);
+    state.law = Some(aim_at_the_lowest_bomb);
+    let (death, _) = bot_life_to_death(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut history,
+        &mut state,
+        0,
+        SEED,
+        DEATH,
+        12_000,
+        &mut NoTap,
+    );
+    assert_eq!(
+        death, DEATH,
+        "★机器必须在纯域内那条命同一帧离开 MAIN；提前＝两边对这条律给出不同的命，推后＝域内那条命算错"
+    );
+    assert_eq!(
+        state.policy,
+        BotPolicy::Cadenced,
+        "本批没动枚举行：进门的是 law，不是新枚举行（`Spray`/`Cadenced` 的所有钉值必须原样成立）"
+    );
+    println!(
+        "p259a 行 21 机器对账：death {death}｜摸过的页面字节 {}｜spkr 边界 {}／读 {}｜净变化字节 {}",
+        state.touched, state.spkr_boundaries, state.spkr_reads, state.net_changed_bytes
+    );
+}
+
+/// 【P259a】探针：行 22（多一道开火闸，纯域内 **10,210** 帧）挂上同一套逐帧契约能对齐到哪一帧。
+///
+/// ★先当探针不当证人，因为成本还没量：这条命比旗舰骑乘长一倍。★两种读数都是答案——逐帧干净到
+/// 10,210 ⇒ 门槛④的最长对账命翻倍；中途分歧 ⇒ 模型在一台从未走过的轨迹上露出缺口（那正是这条
+/// 骑乘存在的理由：【P121a】「只对恰好产生它的那条策略闭合的回放契约不是关于世界的契约」）。
+#[test]
+#[ignore = "P259a 探针：行 22（10,210 帧）的机器逐帧对账，成本高于一条 CI 证人"]
+fn p259a_probe_how_far_the_board_follows_the_gated_aim() {
+    const SEED: u16 = 0;
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(SEED);
+    state.law = Some(aim_at_the_lowest_bomb_and_fire_only_when_aimed);
+    let (death, _) = bot_life_to_death(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut history,
+        &mut state,
+        0,
+        SEED,
+        10_000,
+        14_000,
+        &mut NoTap,
+    );
+    println!(
+        "p259a 行 22 机器对账：death {death}｜摸过的页面字节 {}｜spkr 边界 {}／读 {}｜净变化字节 {}",
+        state.touched, state.spkr_boundaries, state.spkr_reads, state.net_changed_bytes
+    );
+}
+
+/// 【P259a】一条玩家律的形状——与 [`BotPolicy::decide`] 同签名，好让 [`RideState::law`]
+/// 能在同一格上替换掉枚举行。★第三参数是 **latch** 帧号（同 [`decide`] 的口径）：扫瞄
+/// 回退那一支的相位属于 bot 自己的状态，两个读数器才会各带各的、仍然逐帧相等。
+pub(crate) type BotLaw = fn(&BotView, &mut BotHistory, u32) -> Option<u8>;
+
+/// 【P259a】送墨表第 **21** 行（`shoot_bombs_first`：先打最低那枚可达炸弹）当作一条律。
+/// ★直接调 [`variant_key`]，不在这里复述一遍指向逻辑——复述就是【P256a】抽 `variant_key`
+/// 时要避免的那「第二份扫瞄律」。
+pub(crate) fn aim_at_the_lowest_bomb(
+    view: &BotView,
+    history: &mut BotHistory,
+    frame: u32,
+) -> Option<u8> {
+    variant_key(21, view, history, frame, frame)
+}
+
+/// 【P259a】送墨表第 **22** 行：同一目标、同一扫瞄回退，只多一道开火闸（已坐在 ask 上才扣扳机）。
+/// ★这两行是「同一条命的两种玩家」——纯域内读数分别是 5,491 帧与 **10,210** 帧（【P258a】），
+/// 而这里要问的是机器跟不跟得上。
+fn aim_at_the_lowest_bomb_and_fire_only_when_aimed(
+    view: &BotView,
+    history: &mut BotHistory,
+    frame: u32,
+) -> Option<u8> {
+    variant_key(22, view, history, frame, frame)
+}
+
 pub(crate) fn bot_ride_variant(frames: u32, variant: u8) -> u32 {
     let mut game = domain_opening(Bcd16::new(0x34, 0x12));
     let mut latch = Latch::new(0x59);
@@ -2695,6 +2794,16 @@ pub(crate) struct RideState {
     /// shape through the identical per-frame contract. Every existing ride leaves
     /// it on [`BotPolicy::Cadenced`], which is why all pinned shapes reproduce.
     pub(crate) policy: BotPolicy,
+    /// ★【P259a】A **named-by-the-harness** player law that outranks [`Self::policy`] when set.
+    ///
+    /// [`BotPolicy`] is an enum, and the shapes it names are the shapes the replay family also
+    /// plays — adding an arm there would force the standalone replay to re-derive a law it has
+    /// no witness for yet. This field is the cheaper door for the question 「这条律挂上逐帧对账
+    /// 的骑乘还成不成立」: the ride body asks the state, and a ride that leaves it on `None`
+    /// (every ride written before this batch) plays the identical policy through the identical
+    /// per-frame contract. ★What it buys is a trajectory the ledger has never reconciled — see
+    /// `p259a_the_board_holds_for_the_player_that_aims_at_bombs`.
+    pub(crate) law: Option<BotLaw>,
     /// 【P193a】Whether this ride compares the board's per-frame **net page change**
     /// against the session's own [`sabotage_domain::Screen::net_page_changed`].
     /// On for rides whose pages ride byte-identical (opened by
@@ -2732,6 +2841,7 @@ impl RideState {
             spkr_boundaries: 0,
             spkr_reads: 0,
             policy: BotPolicy::default(),
+            law: None,
             nets_counted: false,
             net_boundaries: 0,
             net_changed_bytes: 0,
@@ -2762,7 +2872,12 @@ pub(crate) fn bot_ride_frame(
         domain_view, machine_view,
         "frame {frame}: the two readers disagree about what the policy is allowed to see"
     );
-    if let Some(key) = state.policy.decide(&domain_view, history, latch.frame) {
+    // 【P259a】one law, whichever door named it.
+    let key = match state.law {
+        Some(law) => law(&domain_view, history, latch.frame),
+        None => state.policy.decide(&domain_view, history, latch.frame),
+    };
+    if let Some(key) = key {
         m.key_down(key);
         latch.issue(key);
         game.press_key(key);
