@@ -69,7 +69,9 @@
 //!   `explode_gun` shrapnel spawn, the `$64` reload) and the warm-init jump
 //!   — closed the tick after the turret step. The `redraw_gun` screen draw
 //!   and the `$6C5B` once flag stay out; the warm-init jump arrives as the
-//!   high-score copy plus the sticky `awaits_key` flag — the board
+//!   high-score copy, the `$402C` reprint **claim** (【P268a】
+//!   [`DomainSnapshot::printout`](crate::DomainSnapshot::printout)) and the
+//!   sticky `awaits_key` flag — the board
 //!   reset that consumes it is [`restart_step`](crate::restart::restart_step),
 //!   run by the caller (the tick cannot leave the frame).
 //!
@@ -104,7 +106,7 @@ use crate::input::{check_button_step, turret_input_step, ButtonWorld, GunInput, 
 use crate::rules::{gun_turn_step, promote_high_score, FLIER_BMP_WINDOW, FLIER_SUB_IMAGE};
 use crate::screen::{FlierPose, RngSteps, Screen, SoundSite};
 use crate::sound::{advance_sound, rotor_strobes, SoundGate, SoundTick};
-use crate::state::{DomainSnapshot, BOMB_SLOTS, FLIER_SLOTS};
+use crate::state::{DomainSnapshot, Printout, BOMB_SLOTS, FLIER_SLOTS};
 use crate::updates::{
     bomb_detonation_step, bomb_frame_with_screen_and_scan, check_sabotage,
     check_sabotage_with_screen, fire_shell_step, frame_head_step, gun_timer_step, update_bomb_drop,
@@ -209,8 +211,8 @@ use crate::updates::{
 /// angle goes to zero, the shrapnel burst spawns, the timer reloads `$64`)
 /// and leaves for `warm_init` (`$400E`) when the DEC hits zero. The tick
 /// cannot leave the frame, so the restart arrives as warm init's first
-/// deterministic action — the high-score copy — plus the sticky
-/// `awaits_key` flag.
+/// deterministic actions — the high-score copy and the `$402C` reprint claim
+/// it feeds — plus the sticky `awaits_key` flag.
 /// The HIRES page a page-carrying frame owns, plus the page-side state the
 /// frame cannot compute for itself (P77b).
 ///
@@ -1013,8 +1015,8 @@ fn frame_body(
     // (angle zero, shrapnel spawn, timer reload `$64`); the DEC then ends
     // the frame — a zero result leaves the machine for `warm_init` ($400E).
     // The tick cannot leave the frame, so the restart arrives as warm init's
-    // first deterministic action (the high-score copy) plus the sticky
-    // `awaits_key` flag.
+    // first deterministic actions (the high-score copy, then the `$402C`
+    // reprint of the attract page) plus the sticky `awaits_key` flag.
     match gun_timer_step(&mut GunTimerWorld {
         exploding_gun_counter: &mut snapshot.exploding_gun_counter,
         current_gun_angle: &mut snapshot.current_gun_angle,
@@ -1028,6 +1030,15 @@ fn frame_body(
         GunTimerOutcome::Continued => {}
         GunTimerOutcome::Restart => {
             snapshot.high_score = promote_high_score(snapshot.score, snapshot.high_score);
+            // `$4020-$4029` 的择优刚做完，紧接着一枚 `$402C JSR $6D8C` 把吸引页**重印**
+            // 一遍——印的是**活分数**，不是开机那一版（【P84a】）。这一页不在快照里
+            // （只有 [`Game`](crate::Game) 持页），所以这一帧把重印**声明**出来：
+            // 这一帧之后机器页上写着的就是这一对，【P268a】的口径 A 从 RAM 读得出它。
+            // 页本身由 [`Game::warm_init`](crate::Game::warm_init) 在同一帧补画。
+            snapshot.printout = Some(Printout {
+                score: snapshot.score,
+                high_score: snapshot.high_score,
+            });
             snapshot.awaits_key = true;
         }
     }
@@ -1355,6 +1366,66 @@ mod tests {
         assert!(snapshot.shells.iter().all(|shell| !shell.is_active()));
         assert!(snapshot.awaits_key);
         assert_eq!(snapshot.exploding_gun_counter, 0);
+    }
+
+    /// 【P268a】死亡那一帧把 `$402C` 的重印**声明**出来——不靠 `Game`、不靠页。
+    ///
+    /// 这台 `tick` 不持页，所以页本身它画不出来；它要负责的是**页上写着哪一对**这一枚
+    /// 读数（[`DomainSnapshot::printout`]）：`sabotage-semantic` 的口径 A 能从机器 RAM
+    /// 现读出这一对，逐帧比给域看，所以这一枚必须在**同一帧**由域自己声明，否则边界帧
+    /// 就成了机器反驳域的第一处（正是本批抓到的那处）。两半都要：不死的那一帧不许动它
+    /// ——一条还在打的命不重印，页上还是上一次印的那一对。
+    #[test]
+    fn the_death_frame_claims_the_reprint_of_the_live_score() {
+        // `0042 > 0005`: `$4020-$4029` copies first, then `$402C` prints the **live**
+        // pair — so the claim after the death frame is `(0042, 0042)`, and neither
+        // half of it is the pair the adopted page came in with.
+        let mut snapshot = DomainSnapshot {
+            score: Bcd16::new(0x42, 0x00),
+            high_score: Bcd16::new(0x05, 0x00),
+            printout: Some(Printout {
+                score: Bcd16::ZERO,
+                high_score: Bcd16::new(0x05, 0x00),
+            }),
+            current_gun_angle: 0x20,
+            exploding_gun_counter: 1,
+            paddle_prev: [0x34, 0x34],
+            ..DomainSnapshot::default()
+        };
+        tick(&mut snapshot, GunInput::default());
+        assert!(snapshot.awaits_key, "the tail's DEC ended the life");
+        assert_eq!(
+            snapshot.printout,
+            Some(Printout {
+                score: Bcd16::new(0x42, 0x00),
+                high_score: Bcd16::new(0x42, 0x00),
+            }),
+            "★死亡那一帧声明的还是收养时那一版：`$402C` 印的是**活分数**，且择优在它之前"
+        );
+
+        // The other half: a frame that keeps playing claims nothing. Same snapshot
+        // shape, but the tail DECs from a reloaded timer — `Continued`, no reprint.
+        let mut living = DomainSnapshot {
+            exploding_gun_counter: 0x0a,
+            // ★`..snapshot` 会把上一半刚抬起的等待闩一起抄过来——这条要的是**还在打**的
+            // 那一帧，闩必须自己放下，否则测的是「已死的会话」而不是「没死的帧」。
+            awaits_key: false,
+            ..snapshot
+        };
+        living.printout = Some(Printout {
+            score: Bcd16::new(0x42, 0x00),
+            high_score: Bcd16::new(0x42, 0x00),
+        });
+        let carried = living.printout;
+        tick(&mut living, GunInput::default());
+        assert!(
+            !living.awaits_key,
+            "this frame was supposed to keep the life alive"
+        );
+        assert_eq!(
+            living.printout, carried,
+            "★一条还在打的命重印了页：机器整条命只在死亡与开机两处印这一页"
+        );
     }
 
     #[test]

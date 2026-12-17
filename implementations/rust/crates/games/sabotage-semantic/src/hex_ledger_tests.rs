@@ -582,13 +582,16 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// ★That is why this batch moves `bare` by eight while `named` moves by six: a landing byte carried
 /// two bare spellings, not one, and 【P237a】's family note ("stopping and checking are two uses of
 /// the same byte") is the precedent for counting them both.
-const BUDGET: [(&str, usize); 6] = [
+const BUDGET: [(&str, usize); 7] = [
     ("cpu_ext", 0),
     ("data", 0),
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
     ("semantic_routines", 162),
+    // 【P268a】口径 A 的读数层：它一开始就是零裸点——标签的行/列从领域的 `$6D8C`
+    // 脚本表现查，行基址走 `text_line_addr`，所以这里根本没有地址可抄。
+    ("text_readout", 0),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to
@@ -889,13 +892,15 @@ fn the_registry_spells_no_address_twice() {
 /// `do_updates` once) and `$5A6B` ×2, `$6A87` ×2, `$6B2F` ×2. ★For the first time every one of these
 /// nine also sat on a dispatch arm, so 【P243a】's "a key is a `bare` site" and 【P238a】's split
 /// ruler moved on the same four addresses — 9 here, 8 there, 6 new names.
-const SPLIT_BUDGET: [(&str, usize); 6] = [
+const SPLIT_BUDGET: [(&str, usize); 7] = [
     ("cpu_ext", 0),
     ("data", 0),
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
     ("semantic_routines", 22),
+    // 【P268a】同上：读数层不发起任何带地址的调用。
+    ("text_readout", 0),
 ];
 
 /// Every production file is inside its split-callee budget.

@@ -275,10 +275,13 @@ pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
         // reads it off the program counter, and `SemanticMachine::domain_snapshot`
         // fills it in. Left false here because this export deliberately sees RAM only.
         awaits_key: false,
-        // 【P90a】so is the printout claim: this export reads RAM only, and the
-        // 40-column page is not RAM state this contract maps. A claim is a
-        // rider's knowledge (boot pair / death pair), never an export's guess.
-        printout: None,
+        // ★【P268a】【P90a】那句「40 列页面不在这份导出映射的 RAM 状态里」**错在後半句**：
+        // `$6D8C` 印出去的那 960 个显示格本身就住在 RAM，所以这一枚**有**纯 RAM
+        // 读数—— [`crate::text_readout::printout_from_cells`] 现读现得，标签不在位 /
+        // 字段里有非数字 / 带前导零才交 `None`（那句话的意思是「这一页不是 `$6D8C`
+        // 作的」，不是「读不出这一枚」）。★从此这枚不再是「机器从不反驳」的那一枚：
+        // `diff_fields` 的单边形状（机器 `Some` 才钉住领域的声明）现在每帧都说得上话。
+        printout: crate::text_readout::printout_from_ram(ram),
 
         difficulty: ram[DIFFICULTY],
         desired_gun_angle: ram[DESIRED_GUN_ANGLE],

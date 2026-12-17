@@ -18,6 +18,7 @@ mod domain_export;
 mod generated;
 mod ram_map;
 mod semantic_routines;
+mod text_readout;
 
 #[cfg(test)]
 mod domain_bomb_draw_kill_ride_tests;
@@ -120,6 +121,8 @@ mod domain_para_landing_tests;
 mod domain_para_pass_naming_tests;
 #[cfg(test)]
 mod domain_para_tests;
+#[cfg(test)]
+mod domain_printout_readout_tests;
 #[cfg(test)]
 mod domain_restart_tests;
 #[cfg(test)]

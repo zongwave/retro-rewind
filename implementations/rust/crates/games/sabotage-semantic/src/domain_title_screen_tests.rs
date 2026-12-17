@@ -532,12 +532,20 @@ fn the_axis_reds_when_the_printout_disagrees_with_the_board() {
 /// the printout is **state** the snapshot does not carry, so a mid-game adoption is
 /// only faithful while the board's text page sits still. One store into `$0400`
 /// between two boundaries has to be caught at the second one.
+///
+/// 【P90a】写这条时页面是「读不出」才需要声明；★【P268a】之后导出自己读得出那一对，
+/// 所以这条证人钉的是**故意不声明**的那个会话：单边臂没有被取消，只是不再是默认。
 #[test]
 #[should_panic(expected = "moved its text page while the domain was pageless")]
 fn the_axis_reds_when_the_board_prints_while_the_domain_is_pageless() {
     let mut m = booted(1_234, false);
+    // ★【P268a】从这批起 `pageless` **是骑手的决定，不再是「读不出」的后果**：导出现在自己
+    // 从文字页读出那一对，所以要保住这条单边臂的证人，必须把那一枚**擦掉**再收养——
+    // 这正是存档那个形状（手里没有页面知识，于是故意不声称）。
+    let mut blind = m.domain_snapshot();
+    blind.printout = None;
     let game = sabotage_domain::Game::new(
-        m.domain_snapshot(),
+        blind,
         sabotage_domain::Screen::from_page(&page_of(&m)).expect("a page-sized buffer"),
     );
     let mut axis = TextAxis::new();
@@ -557,6 +565,9 @@ fn the_axis_reds_when_the_board_prints_while_the_domain_is_pageless() {
 /// its boot can state the page: this board parked at `$4044` after a boot that
 /// restored 1234 shows the attract printout `(0000, 1234)` — and nothing in a life
 /// will reprint it (P83a's store census), so the claim holds from the first frame.
+///
+/// ★【P268a】那一对现在由导出**读**出来（口径 A，只问那 960 格），不再是骑手从外面
+/// 手里捳进去的声明：名字保留（领域那边看着仍是一条声明），但声明的来源换成了机器。
 #[test]
 fn an_adopted_session_prints_from_the_claim_alone() {
     let m = booted(1_234, false);
@@ -564,12 +575,15 @@ fn an_adopted_session_prints_from_the_claim_alone() {
         score: Bcd16::ZERO,
         high_score: Bcd16::new(0x34, 0x12),
     };
-    let mut snapshot = m.domain_snapshot();
+    let snapshot = m.domain_snapshot();
+    // ★【P268a】改口：【P90a】这里钉的是 `None`，理由写着「导出只读 RAM，而 40 列
+    // 页面不在它映射的 RAM 状态里」——后半句错了，那 960 个显示格本身就是 RAM。
+    // 导出现在**自己**从页上读出 boot 那一版，骑手不再需要声明任何它知道的东西。
     assert_eq!(
-        snapshot.printout, None,
-        "the RAM export must not claim a printout it never read"
+        snapshot.printout,
+        Some(board_pair),
+        "★P268a 口径 A：导出应当从文字页现读出 boot 那一版 (0000, 1234)，不靠谁声明"
     );
-    snapshot.printout = Some(board_pair);
     let stated = snapshot.clone();
     let game = Game::new(
         snapshot,

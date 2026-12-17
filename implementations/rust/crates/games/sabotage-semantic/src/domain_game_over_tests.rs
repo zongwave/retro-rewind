@@ -233,11 +233,17 @@ const STEER_KEY: u8 = 0xd9;
 ///   second life's opening page — byte-equal across the park and the restart
 ///   frame is the whole claim, no separate residue model;
 /// * the printout **hangs over the second life**: `init_game` does not reprint,
-///   so the score board of a live game shows the score the last run died with.
+///   so the score board of a live game shows the score the last run died with;
+/// * 【P268a】the pair the export reads off the board at adoption is the pair the
+///   boot printed (`0000`/`1234` here, though the ride has since poked a live
+///   `0500` into the score), and the domain authors that page from the claim alone.
 ///
 /// 【P86a】the ride calls **no** [`Game::warm_init`]: the reprint is asserted to
 /// be there on the death frame's own `tick`, because on the board `$400E` runs
-/// *inside* that frame, and asserted absent on every frame before it. What this
+/// *inside* that frame, and asserted **not to have moved** on every frame before
+/// it — since 【P268a】those frames are not pageless at all: the export reads the
+/// board's advertised pair out of RAM and the session mounts that page at adoption.
+/// What this
 /// still does **not** prove: the order of the reprint against the death frame's
 /// **page** writes (two different axes; the byte-equality only speaks at frame
 /// boundaries); what the key loop does with any key other than `$CE`/`$D9`
@@ -263,9 +269,17 @@ fn a_rebooted_ride_prints_its_own_score_and_carries_both_pages_into_the_second_l
         m.domain_snapshot(),
         Screen::from_page(&page_of(&m)).expect("a page-sized buffer"),
     );
-    assert!(
-        game.text().is_none(),
-        "a session adopted mid-game has no printout before the reboot"
+    // 【P268a】口径 A 之后，中途收养**不再从空白页开始**：导出从 RAM 的 `$0400-$07FF`
+    // 现读出「这一页此刻写着哪一对」，[`Game::new`] 就照这份声明把页挂上。★比原来那句
+    // 「收养时会话没有页」更强：挂出来的 960 格与机器页**逐字节相同**。
+    let adopted = game
+        .text()
+        .expect("the printout the export read off the board authors a page")
+        .displayed();
+    assert_eq!(
+        adopted,
+        displayed_of(&m),
+        "★中途收养的会话现在**带着**页上那一版：照声明挂出来的页与机器页不再逐字节相同"
     );
 
     // Life one, up to the frame that raises the restart latch. The page check
@@ -295,9 +309,10 @@ fn a_rebooted_ride_prints_its_own_score_and_carries_both_pages_into_the_second_l
             diffs.is_empty(),
             "life one frame {death_frame}: the state disagreed: {diffs:?}"
         );
-        assert!(
-            game.text().is_none(),
-            "life one frame {death_frame}: a frame that did not die printed a page"
+        assert_eq!(
+            game.text().expect("the adopted page stands").displayed(),
+            displayed_of(&m),
+            "life one frame {death_frame}: a frame that did not die reprinted the page"
         );
         assert!(death_frame < 600, "the bomber wave never ended the life");
     }

@@ -3137,10 +3137,13 @@ struct P259bReport {
     field_moves: BTreeMap<String, u32>,
     /// 【P265a】比过字段面的**帧边界**数（＝骑过的帧数 − 1；第一帧没有上一帧可比）。
     field_boundaries: u32,
-    /// 【P265a】机器侧 [`DomainSnapshot::printout`] 是 `None` 的帧数——RAM 导不出「这页
-    /// 40 列最近印过哪一对」，所以这一枚字段的逐帧相等在机器上**永远空转**（域说什么
-    /// 都没人反驳）。本批不修，只把它数成数。
-    printout_vacuous_frames: u32,
+    /// 【P265a】机器侧读不出 [`DomainSnapshot::printout`]（导出交 `None`）的帧数。
+    /// 【P265a】当时这条数是**逐帧全量**：RAM 导不出「这页 40 列最近印过哪一对」，
+    /// 于是这一枚的逐帧相等在机器上**永远空转**——域说什么都没人反驳。
+    /// ★【P268a】口径 A 把它打掉：导出现在从 `$0400-$07FF` 现读这一对，这一枚**上了尺**，
+    /// 所以这一条数的正确读数应当是 **0**。它还留着，是因为「无人反驳」这一栏从此必须是
+    /// **空集**，而空集也要有人钉着——留着数，它一旦回到非零就是口径 A 塌了的警报。
+    printout_unread_frames: u32,
 }
 
 /// 【P263a】下面那趟骑乘的 **seed-0 特例**：开机词 `$0000` ＋ 送墨表第 **21** 行 ＋
@@ -3236,9 +3239,10 @@ fn p263_ride_joint(seed: u16, law: BotLaw, cap: u32) -> P259bReport {
             frame,
             &mut NoTap,
         );
-        // 【P265a】机器侧这一枚永远 `None` ⇒ 逐帧相等在这一枚上是空转，数成数。
+        // 【P265a】数的是「机器侧读不出这一枚」的帧数。【P265a】那时它是全量；【P268a】
+        // 口径 A 之后应当一帧都不记（下面 p265a 的证人把这条钉成 0）。
         if m.domain_snapshot().printout.is_none() {
-            report.printout_vacuous_frames += 1;
+            report.printout_unread_frames += 1;
         }
         let live: Vec<usize> = (0..before.bombs.len())
             .filter(|&slot| {
@@ -4993,8 +4997,11 @@ fn p264a_the_last_mile_is_one_pixel_bit_and_the_row_gate_is_one_frame_wide() {
 
 /// 【P265a】**字段面活跃度**：这条 CI 长命（开机词 `$0000` × 送墨表行 21，death `5,491`）上，
 /// 逐帧差分那台尺 [`diff_fields`] 真能看见哪几枚字段？哪几枚整条命**一枚都没动过**？
-/// 哪一枚在机器侧**永远无人反驳**（[`DomainSnapshot::printout`] 从 RAM 导不出来，机器侧恒
-/// `None` ⇒ 这一枚的逐帧相等是空转）？
+///
+/// ★【P268a】改口：【P265a】原本还问「哪一枚在机器侧**永远无人反驳**」，答案是
+/// [`DomainSnapshot::printout`]——理由是「RAM 导不出来，机器侧恒 `None`」。那句话错在把
+/// **导出的缺口**当成了机器的事实：这一页就是 `$0400-$07FF` 的 960 格，读数层补上之后
+/// 这一栏是**空集**。现在这个函数钉的是「空集仍然成立」（①′）＋另外两栏照旧。
 ///
 /// 口径：尺子不外借——就是骑乘每帧跑的那一台，只是两份快照都取自**会话自己**
 /// （上一帧边界 vs 这一帧边界）。名单来自【P265a】那把字段面尺的同一份现采
@@ -5003,8 +5010,8 @@ fn p264a_the_last_mile_is_one_pixel_bit_and_the_row_gate_is_one_frame_wide() {
 fn p265a_the_long_life_shows_which_fields_the_frame_census_can_actually_see() {
     let r = p259b_ride_ink_over_the_board();
     println!(
-        "P265a 帧边界 {} 个／printout 机器侧空转 {} 帧",
-        r.field_boundaries, r.printout_vacuous_frames
+        "P265a 帧边界 {} 个／printout 机器侧读不出 {} 帧（口径 A 之后应为 0）",
+        r.field_boundaries, r.printout_unread_frames
     );
     let mut moves: Vec<(&String, &u32)> = r.field_moves.iter().collect();
     moves.sort_by_key(|(name, count)| (std::cmp::Reverse(**count), name.as_str()));
@@ -5016,11 +5023,15 @@ fn p265a_the_long_life_shows_which_fields_the_frame_census_can_actually_see() {
         .filter(|f| !r.field_moves.contains_key(*f))
         .collect();
     println!("P265a 整条命没动过 {} 枚 = {:?}", never.len(), never);
-    // ── ① 账的**长度**：5,492 帧骑过来 ⇒ 5,491 个可比边界；printout 机器侧一个帧都没反驳过
+    // ── ① 账的**长度**：5,492 帧骑过来 ⇒ 5,491 个可比边界
     assert_eq!(r.field_boundaries, 5_491, "这条 CI 长命的帧边界数变了");
+    // ── ①′ ★【P268a】改口的就是这一条。【P265a】写着「5,492 帧里机器侧 printout 全是
+    //        `None`」——那是**导出的缺口**，不是机器的事实：这一页本来就是 RAM。
+    //        读数层补上之后，「机器从不反驳」那一栏是**空集**：一帧都不许再读不出。
     assert_eq!(
-        r.printout_vacuous_frames, 5_492,
-        "★机器侧 printout 空转的帧数不是逐帧全量：这一枚字段在长程差分里没人反驳"
+        r.printout_unread_frames, 0,
+        "★口径 A 塌了：机器侧仍有 {0} 帧读不出 printout——那一栏又长出了无人反驳的字段",
+        r.printout_unread_frames
     );
     // ── ② 三枚记录数组是这台尺的绝对主力（**按槽计**，一枚字段一行分歧＝一个槽）
     for (name, want) in [("shells", 40_438), ("shrapnel", 21_631), ("fliers", 20_222)] {
@@ -5043,8 +5054,10 @@ fn p265a_the_long_life_shows_which_fields_the_frame_census_can_actually_see() {
             "{name} 本该每个帧边界都动过"
         );
     }
-    // ── ④ 39 枚里**动过的只有 28 枚**；没动过的 11 枚逐枚留名（除 printout 之外，
-    //        这十枚的机器侧读数都是从 RAM 现读的 ⇒ 「没动」是真读数，不是空转）
+    // ── ④ 39 枚里**动过的只有 28 枚**；没动过的 11 枚逐枚留名。★【P268a】口径 A 之后
+    //        这十一枚**全都**是机器侧现读的读数（printout 也升格了：①′）——「没动」是
+    //        真读数，一枚都不是空转。这条命没死 ⇒ 死亡重印没发生 ⇒ printout 停在原位，
+    //        与「机器读不出」是两件事，①′ 与本条分别钉这两件事。
     assert_eq!(
         r.field_moves.len(),
         28,
