@@ -24,18 +24,19 @@ use crate::ram_map::{
     GROUND_CENTRE_LEFT_COLUMN, GROUND_CENTRE_RIGHT_COLUMN, GROUND_CREST_BASE, GROUND_CREST_COLUMNS,
     GROUND_INIT_LAST_COLUMN, GROUND_TWIN_BASE, GUN_BASE_ONCE_FLAG, GUN_DESTROY_TIMER, HELI_COUNT,
     HELI_MODE_COUNTER, HELI_MODE_WRAP_COUNT, HIGH_BYTE_MASK, HIGH_SCORE_HI, HIGH_SCORE_LO,
-    HIRES_ROW_HIGH_TABLE, HIRES_ROW_LOW_TABLE, LATE_CHECK_BUTTON_AGAIN_RETURN,
-    LATE_CHECK_BUTTON_RETURN, LATE_CHECK_SABOTAGE_RETURN, LATE_DO_UPDATES_RETURN,
-    LATE_DROP_PARA_RETURN, LATE_ENTRY, LATE_EXPLODE_GUN_RETURN, LATE_MAKE_SOUNDS_RETURN,
-    LATE_NO_KEY_HIT, LATE_READ_KEYBOARD, LATE_READ_PADDLE_RETURN, LATE_SKIP_DRAW, LATE_SKIP_MOST,
-    LATE_UPDATE_BOMBS_RETURN, LATE_UPDATE_GAME, LATE_UPDATE_PARAS_RETURN,
-    LATE_UPDATE_SHELLS_RETURN, LOW_BYTE_MASK, MAIN_LOOP_ENTRY, OLD_GUN_ANGLE, PADDLE_NUM,
-    PADDLE_PREV_BASE, PADDLE_SEL_FLAG, PARA_BASE, PARA_COLLATERAL_SCORE_RETURN,
-    PARA_DRAW_BODY_RETURN, PARA_DRAW_CHUTE_RETURN, PARA_DRAW_PASS, PARA_DROP_RAMP,
-    PARA_DROP_THRESHOLD, PARA_ERASE_BODY_RETURN, PARA_ERASE_CHUTE_RETURN, PARA_ERASE_PASS,
-    PARA_EXPLOSION_ARM, PARA_EXPLOSION_RECORD_RETURN, PARA_EXPLOSION_SCORE_RETURN, PARA_EXTRA_DROP,
-    PARA_HORIZ_MVMT, PARA_NEXT_RECORD, PARA_OLD_STATUS, PARA_OLD_Y, PARA_ROW_STORE_JOIN,
-    PARA_ROW_TABLE, PARA_SPRAY_RETURN, PARA_X, PARA_Y, PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y,
+    HIRES_ROW_HIGH_TABLE, HIRES_ROW_LOW_TABLE, KBDSTRB_CLEAR, KBD_READ,
+    LATE_CHECK_BUTTON_AGAIN_RETURN, LATE_CHECK_BUTTON_RETURN, LATE_CHECK_SABOTAGE_RETURN,
+    LATE_DO_UPDATES_RETURN, LATE_DROP_PARA_RETURN, LATE_ENTRY, LATE_EXPLODE_GUN_RETURN,
+    LATE_MAKE_SOUNDS_RETURN, LATE_NO_KEY_HIT, LATE_READ_KEYBOARD, LATE_READ_PADDLE_RETURN,
+    LATE_SKIP_DRAW, LATE_SKIP_MOST, LATE_UPDATE_BOMBS_RETURN, LATE_UPDATE_GAME,
+    LATE_UPDATE_PARAS_RETURN, LATE_UPDATE_SHELLS_RETURN, LOW_BYTE_MASK, MAIN_LOOP_ENTRY,
+    OLD_GUN_ANGLE, PADDLE_BUTTON_READ_BASE, PADDLE_NUM, PADDLE_PREV_BASE, PADDLE_SEL_FLAG,
+    PADDLE_TIMER_READ_BASE, PARA_BASE, PARA_COLLATERAL_SCORE_RETURN, PARA_DRAW_BODY_RETURN,
+    PARA_DRAW_CHUTE_RETURN, PARA_DRAW_PASS, PARA_DROP_RAMP, PARA_DROP_THRESHOLD,
+    PARA_ERASE_BODY_RETURN, PARA_ERASE_CHUTE_RETURN, PARA_ERASE_PASS, PARA_EXPLOSION_ARM,
+    PARA_EXPLOSION_RECORD_RETURN, PARA_EXPLOSION_SCORE_RETURN, PARA_EXTRA_DROP, PARA_HORIZ_MVMT,
+    PARA_NEXT_RECORD, PARA_OLD_STATUS, PARA_OLD_Y, PARA_ROW_STORE_JOIN, PARA_ROW_TABLE,
+    PARA_SPRAY_RETURN, PARA_X, PARA_Y, PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y, PTRIG_READ,
     RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE, SABO_ANIM_MODE, SCORE_DELTA_HI, SCORE_DELTA_LO,
     SCORE_HI, SCORE_LO, SCORE_SHIFT_HI, SCORE_SHIFT_LO, SCORE_SIGNIFICANT, SET_TO_ONE,
     SHELL_ACTIVE, SHELL_DX_HI, SHELL_DX_LO, SHELL_DY_HI, SHELL_DY_LO, SHELL_PRE_BYTE, SHELL_X_HI,
@@ -50,9 +51,10 @@ use crate::ram_map::{
     SHRAPNEL_SPAWN_YPOS_MASK, SHRAPNEL_SPAWN_Y_VELOCITY_BIAS, SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN,
     SHRAPNEL_X_PIXEL_X8, SHRAPNEL_X_VELOCITY, SHRAPNEL_Y, SHRAPNEL_Y_VELOCITY,
     SIDE_PICK_INNER_LEFT, SIDE_PICK_INNER_RIGHT, SIDE_PICK_OUTER_LEFT, SIDE_PICK_OUTER_RIGHT,
-    SIDE_PICK_WINDOW_ADDS, SOUND_EFFECT, SOUND_STEP, STACK_PAGE, UPDATES_BUTTON_RETURN,
-    UPDATES_FLIERS_RETURN, UPDATES_SHRAPNEL_RETURN, UPDATES_SOUND_RETURN, WALK_IN_PROGRESS,
-    WARM_INIT_ENTRY, WARM_TITLE_RETURN, WAVE_COUNTER, XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
+    SIDE_PICK_WINDOW_ADDS, SOUND_EFFECT, SOUND_STEP, SPKR_TOGGLE, STACK_PAGE, TXTPAGE1_READ,
+    TXTSET_READ, UPDATES_BUTTON_RETURN, UPDATES_FLIERS_RETURN, UPDATES_SHRAPNEL_RETURN,
+    UPDATES_SOUND_RETURN, WALK_IN_PROGRESS, WARM_INIT_ENTRY, WARM_TITLE_RETURN, WAVE_COUNTER,
+    XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
 };
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
@@ -210,8 +212,8 @@ fn warm_init<B: Bus>(c: &mut Cpu, bus: &mut B) {
     if c.pc != WARM_TITLE_RETURN {
         return;
     }
-    lda_abs(c, bus, 0xC051);
-    lda_abs(c, bus, 0xC054);
+    lda_abs(c, bus, TXTSET_READ);
+    lda_abs(c, bus, TXTPAGE1_READ);
     ldy_imm(c, bus, 0x00);
     ldx_imm(c, bus, 0x00);
 }
@@ -305,7 +307,7 @@ fn read_paddle<B: Bus>(c: &mut Cpu, bus: &mut B) {
     edge(c);
 
     let _ = fetch_const(c, bus, 0xAD);
-    let v = abs_read(c, bus, 0xC070);
+    let v = abs_read(c, bus, PTRIG_READ);
     c.a = v;
     c.nz(v);
     edge(c);
@@ -326,7 +328,7 @@ fn read_paddle<B: Bus>(c: &mut Cpu, bus: &mut B) {
     let mut y_overflow = false;
     loop {
         let _ = fetch_const(c, bus, 0xBD);
-        let v = abs_x_read(c, bus, 0xC064);
+        let v = abs_x_read(c, bus, PADDLE_TIMER_READ_BASE);
         c.a = v;
         c.nz(v);
         edge(c);
@@ -522,7 +524,7 @@ fn check_button<B: Bus>(c: &mut Cpu, bus: &mut B) {
     edge(c);
 
     let _ = fetch_const(c, bus, 0xBD);
-    let v = abs_x_read(c, bus, 0xC061);
+    let v = abs_x_read(c, bus, PADDLE_BUTTON_READ_BASE);
     c.a = v;
     c.nz(v);
     edge(c);
@@ -2115,7 +2117,7 @@ fn make_sounds<B: Bus>(c: &mut Cpu, bus: &mut B) {
         let _ = branch_rel(c, bus, 0xF0, 0x03, delay, 0xAD);
         if !delay {
             let _ = fetch_const(c, bus, 0xAD);
-            let v = abs_read(c, bus, 0xC030);
+            let v = abs_read(c, bus, SPKR_TOGGLE);
             c.a = v;
             c.nz(v);
             edge(c);
@@ -3413,7 +3415,7 @@ fn update_fliers<B: Bus>(c: &mut Cpu, bus: &mut B) {
         sbc_abs(c, bus, HELI_COUNT);
         tay(c, bus, 0x2C);
         loop {
-            bit_abs(c, bus, 0xC030);
+            bit_abs(c, bus, SPKR_TOGGLE);
             nop(c, bus, 0x88);
             dey(c, bus, 0xD0);
             if !branch_rel(c, bus, 0xD0, 0xF9, !c.z, 0x60) {
@@ -5993,11 +5995,11 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
         }
     }
 
-    lda_abs(c, bus, 0xC000);
+    lda_abs(c, bus, KBD_READ);
     let taken = !c.n;
     if !branch_rel(c, bus, 0x10, 0x30, taken, 0xA2) {
         ldx_imm(c, bus, 0x00);
-        stx_abs(c, bus, 0xC010);
+        stx_abs(c, bus, KBDSTRB_CLEAR);
         cmp_imm(c, bus, 0xC4);
         let taken = !c.z;
         let mut set_new = false;

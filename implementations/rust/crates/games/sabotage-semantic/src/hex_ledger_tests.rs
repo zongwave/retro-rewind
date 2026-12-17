@@ -368,6 +368,18 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// [`crate::domain_frame_entry_naming_tests`] checks three ways at once (listing label = constant =
 /// callee). Lowering a number is the intended edit; raising one needs a sentence about why an
 /// address could not be named in [`crate::ram_map`].
+/// ★【P234a】 named the **`$C0xx` machine soft switches** — the eight latches in the I/O page
+/// the fused layer touches: the speaker (`$C030`, once read and once tested, because *either*
+/// access flips it), the keyboard pair (`$C000` data, `$C010` strobe), the two text latches
+/// (`$C051`/`$C054`), the paddle trigger (`$C070`), and the two indexed paddle reads
+/// (`$C064`/`$C061`) — **9** sites under **8** names, setting 242 and leaving the I/O page
+/// bare-free. ★What a name means here is different from every RAM family above: the question
+/// is not *which variable lives here* but *what the access does*, and six of the eight names
+/// quote the listing's own bracket word for the latch (`[SPKR …]`/`[KBD …]`/`[KBDSTRB …]`/
+/// `[TXTSET …]`/`[TXTPAGE1 …]`/`[PTRIG …]`). The two lines the listing leaves unannotated
+/// (`$421C`/`$4253`) are named for their role inside `read_paddle`/`check_button` and nothing
+/// more, and [`crate::domain_io_switch_naming_tests`] pins that absence of an annotation, so a
+/// role name cannot quietly harden into a hardware word this disk never printed.
 /// ★That is the asymmetry to remember before touching the floor below — naming always raises
 /// `named`, folding always lowers it, and only `bare` ratchets upward.
 const BUDGET: [(&str, usize); 6] = [
@@ -376,7 +388,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 251),
+    ("semantic_routines", 242),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to

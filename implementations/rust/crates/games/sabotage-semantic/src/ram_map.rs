@@ -1109,3 +1109,61 @@ pub(crate) const MAIN_LOOP_ENTRY: u16 = 0x40b4;
 /// (`$40B1 JMP $40DD`); the fused `main_loop` models that jump as a direct call, so this
 /// constant carries the dispatch key only.
 pub(crate) const LATE_ENTRY: u16 = 0x40dd;
+
+// ——————————————————————————————————————————————————————————————
+// 【P234a】the **machine soft switches**: the eight `$C0xx` addresses the fused layer
+// touches. ★These are not RAM, which is why they sit at the end of a RAM registry rather
+// than inside it. Reading one is an act, not a load: every access to `$C030` toggles the
+// speaker, every store to `$C010` clears the keyboard strobe, every read of `$C070`
+// restarts the paddle timers. A bare digit hides all of that, and the ledger counted nine
+// of them, so each gets a name that says what the access *does*.
+//
+// ★Six of the eight names take their word from the listing's own bracket annotation —
+// `[SPKR 扬声器翻转]` / `[KBD 键盘数据]` / `[KBDSTRB 清键盘选通]` / `[TXTSET 文本模式]` /
+// `[TXTPAGE1 文本页 1]` / `[PTRIG 触发桨]` — the vocabulary the tracked disassembly already
+// uses for the I/O page. The two exceptions are `$C064` and `$C061`: the listing prints
+// `$421C LDA $C064,X` and `$4253 LDA $C061,X` with **no** hardware annotation at all. Those
+// two rows therefore claim only what the listing shows — an indexed read whose index is
+// [`PADDLE_NUM`], inside `read_paddle` and inside `check_button` — and
+// [`crate::domain_io_switch_naming_tests`] pins the *absence* of the annotation, so the day
+// the listing names those switches the witness goes red and the name gets upgraded rather
+// than a manual label being pasted in from outside this disk.
+// ——————————————————————————————————————————————————————————————
+
+/// `$C030` — the speaker latch (listing `[SPKR 扬声器翻转]`). Every access flips it, which is
+/// why the fused layer's two uses are both loops: `make_sounds` reads it once per pulse
+/// (`$6CBE LDA $C030`) and `update_fliers` holds the rotor tone with a test that discards
+/// the value (`$6360 BIT $C030`). Same latch, two access shapes, one name.
+pub(crate) const SPKR_TOGGLE: u16 = 0xc030;
+/// `$C000` — the keyboard data latch (listing `[KBD 键盘数据]`), bit 7 set meaning "a key is
+/// waiting". ★Named where the fused layer actually reads it: the `LATE_READ_KEYBOARD` stage
+/// of the frame body (`$416C`). The listing's other read, `$4044`, is `warm_init`'s
+/// start-key wait and stays in the generated stream.
+pub(crate) const KBD_READ: u16 = 0xc000;
+/// `$C010` — the keyboard strobe clear (listing `[KBDSTRB 清键盘选通]`). A store consumes the
+/// key so the next read of [`KBD_READ`] cannot re-fire it. The listing strobes it three
+/// times (`$4041`/`$404B`/`$4173`); the fused layer models the frame body's (`$4173`).
+pub(crate) const KBDSTRB_CLEAR: u16 = 0xc010;
+/// `$C051` — the text-mode latch (listing `[TXTSET 文本模式]`). Read for the effect, not the
+/// value: `warm_init` latches text mode right after the title printer returns
+/// (`$402F LDA $C051`, the instruction after [`WARM_TITLE_RETURN`]).
+pub(crate) const TXTSET_READ: u16 = 0xc051;
+/// `$C054` — the text page-one latch (listing `[TXTPAGE1 文本页 1]`), read one instruction
+/// after [`TXTSET_READ`] at `$4032`. ★The listing shows a second read at `$4068`, which lies
+/// **outside** `warm_init` (`$400E`–`$4044`), so the fused layer models one of the two and
+/// the witness records that asymmetry instead of averaging it away.
+pub(crate) const TXTPAGE1_READ: u16 = 0xc054;
+/// `$C070` — the paddle trigger (listing `[PTRIG 触发桨]`). `read_paddle` reads it once
+/// (`$4215`) to start the one-shot timer for the paddle selected in [`PADDLE_NUM`], then
+/// counts until [`PADDLE_TIMER_READ_BASE`] comes back positive.
+pub(crate) const PTRIG_READ: u16 = 0xc070;
+/// `$C064` indexed by [`PADDLE_NUM`] — the discharge read whose bit 7 stays set while the
+/// paddle timer is counting, so the count *is* the paddle position. ★The listing line
+/// `$421C LDA $C064,X` carries **no** hardware annotation, so this name claims only the
+/// role the surrounding `read_paddle` lines show: read in a loop until bit 7 clears.
+pub(crate) const PADDLE_TIMER_READ_BASE: u16 = 0xc064;
+/// `$C061` indexed by [`PADDLE_NUM`] — the read whose bit 7 is the paddle button.
+/// `check_button` reads it once (`$4253 LDA $C061,X`) and calls `fire_shell` when the bit is
+/// set. ★Like [`PADDLE_TIMER_READ_BASE`], the listing line carries **no** hardware
+/// annotation, so the name stops at the role the routine shows and does not import one.
+pub(crate) const PADDLE_BUTTON_READ_BASE: u16 = 0xc061;

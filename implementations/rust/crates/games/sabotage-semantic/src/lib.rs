@@ -87,6 +87,8 @@ mod domain_gun_timer_tests;
 #[cfg(test)]
 mod domain_host_position_tests;
 #[cfg(test)]
+mod domain_io_switch_naming_tests;
+#[cfg(test)]
 mod domain_leg_arrival_tests;
 #[cfg(test)]
 mod domain_opening_tests;
