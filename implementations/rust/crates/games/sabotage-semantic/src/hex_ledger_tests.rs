@@ -380,6 +380,16 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// (`$421C`/`$4253`) are named for their role inside `read_paddle`/`check_button` and nothing
 /// more, and [`crate::domain_io_switch_naming_tests`] pins that absence of an annotation, so a
 /// role name cannot quietly harden into a hardware word this disk never printed.
+/// ★【P235a】 named the **`test_flier_shot` scratch five and the two returns that close that
+/// routine** — `$6923`–`$6927`, five bytes the ROM parks in the tail of its own routine (the
+/// listing prints each as a `.byte $00` **data row** carrying a `TestFlierShot_*` symbol, and
+/// every store/load of it repeats that symbol in the annotation), plus `$6912` and `$6921`
+/// where `add_shrapnel` and `increase_score` return — **12** sites under **7** names, setting
+/// 230. ★These are the first rows in this registry whose name is **the ROM's own word** rather
+/// than ours, so the witness [`crate::domain_flier_shot_scratch_naming_tests`] asks the strong
+/// question: the constant's words and the symbol's words must be the same set. That question is
+/// not decoration — while this batch was being written it caught `FPLIER` where the listing and
+/// this crate both say `FLIER`, which no amount of green behaviour tests would have noticed.
 /// ★That is the asymmetry to remember before touching the floor below — naming always raises
 /// `named`, folding always lowers it, and only `bare` ratchets upward.
 const BUDGET: [(&str, usize); 6] = [
@@ -388,7 +398,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 242),
+    ("semantic_routines", 230),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to

@@ -51,10 +51,12 @@ use crate::ram_map::{
     SHRAPNEL_SPAWN_YPOS_MASK, SHRAPNEL_SPAWN_Y_VELOCITY_BIAS, SHRAPNEL_STATUS, SHRAPNEL_X_COLUMN,
     SHRAPNEL_X_PIXEL_X8, SHRAPNEL_X_VELOCITY, SHRAPNEL_Y, SHRAPNEL_Y_VELOCITY,
     SIDE_PICK_INNER_LEFT, SIDE_PICK_INNER_RIGHT, SIDE_PICK_OUTER_LEFT, SIDE_PICK_OUTER_RIGHT,
-    SIDE_PICK_WINDOW_ADDS, SOUND_EFFECT, SOUND_STEP, SPKR_TOGGLE, STACK_PAGE, TXTPAGE1_READ,
-    TXTSET_READ, UPDATES_BUTTON_RETURN, UPDATES_FLIERS_RETURN, UPDATES_SHRAPNEL_RETURN,
-    UPDATES_SOUND_RETURN, WALK_IN_PROGRESS, WARM_INIT_ENTRY, WARM_TITLE_RETURN, WAVE_COUNTER,
-    XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
+    SIDE_PICK_WINDOW_ADDS, SOUND_EFFECT, SOUND_STEP, SPKR_TOGGLE, STACK_PAGE,
+    TEST_FLIER_SHOT_C_IDX, TEST_FLIER_SHOT_C_OFF, TEST_FLIER_SHOT_C_PIXEL, TEST_FLIER_SHOT_C_X_HI,
+    TEST_FLIER_SHOT_C_Y, TEST_FLIER_SHOT_SCORE_RETURN, TEST_FLIER_SHOT_SHRAPNEL_RETURN,
+    TXTPAGE1_READ, TXTSET_READ, UPDATES_BUTTON_RETURN, UPDATES_FLIERS_RETURN,
+    UPDATES_SHRAPNEL_RETURN, UPDATES_SOUND_RETURN, WALK_IN_PROGRESS, WARM_INIT_ENTRY,
+    WARM_TITLE_RETURN, WAVE_COUNTER, XC_TO_BYTE_TABLE, XC_TO_PIXEL_TABLE,
 };
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
@@ -7131,13 +7133,13 @@ fn next_para<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
 /// flier bitmap, test the sprite mask, and on a hit clear the status, push the
 /// six add_shrapnel arguments, arm the explosion sound and add score.
 fn test_flier_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
-    sta_abs(c, bus, 0x6923);
-    stx_abs(c, bus, 0x6924);
-    sty_abs(c, bus, 0x6925);
+    sta_abs(c, bus, TEST_FLIER_SHOT_C_PIXEL);
+    stx_abs(c, bus, TEST_FLIER_SHOT_C_X_HI);
+    sty_abs(c, bus, TEST_FLIER_SHOT_C_Y);
     ldx_imm(c, bus, 0x00);
     loop {
         // @Loop_6895
-        stx_abs(c, bus, 0x6926);
+        stx_abs(c, bus, TEST_FLIER_SHOT_C_IDX);
         lda_abs_x(c, bus, FLIER_BASE);
         if branch_rel(c, bus, 0xF0, 0x4F, c.z, 0xBD) {
             if !next_flier(c, bus) {
@@ -7153,7 +7155,7 @@ fn test_flier_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
             continue;
         }
         sec(c, bus, 0xAD);
-        lda_abs(c, bus, 0x6924);
+        lda_abs(c, bus, TEST_FLIER_SHOT_C_X_HI);
         sbc_abs_x(c, bus, FLIER_OLD_X_COLUMN);
         cmp_imm(c, bus, 0x04);
         if branch_rel(c, bus, 0xB0, 0x3F, c.c, 0xA8) {
@@ -7164,7 +7166,7 @@ fn test_flier_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
         }
         tay(c, bus, 0x38);
         sec(c, bus, 0xAD);
-        lda_abs(c, bus, 0x6925);
+        lda_abs(c, bus, TEST_FLIER_SHOT_C_Y);
         sbc_abs_x(c, bus, FLIER_OLD_Y);
         cmp_imm(c, bus, 0x0A);
         if branch_rel(c, bus, 0xB0, 0x33, c.c, 0x0A) {
@@ -7177,7 +7179,7 @@ fn test_flier_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
         asl_a(c, bus, 0x84);
         sty_zp(c, bus, 0x74);
         adc_zp(c, bus, 0x74);
-        sta_abs(c, bus, 0x6927);
+        sta_abs(c, bus, TEST_FLIER_SHOT_C_OFF);
         ldy_abs_x(c, bus, FLIER_OLD_X_PIXEL);
         lda_abs_y(c, bus, 0x6418);
         ldy_abs_x(c, bus, FLIER_BASE);
@@ -7192,9 +7194,9 @@ fn test_flier_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
             zp_inc(c, bus, 0x75);
             edge(c);
         }
-        ldy_abs(c, bus, 0x6927);
+        ldy_abs(c, bus, TEST_FLIER_SHOT_C_OFF);
         lda_ind_y(c, bus, 0x74);
-        and_abs(c, bus, 0x6923);
+        and_abs(c, bus, TEST_FLIER_SHOT_C_PIXEL);
         if branch_rel(c, bus, 0xF0, 0x08, c.z, 0xA9) {
             if !next_flier(c, bus) {
                 return;
@@ -7220,7 +7222,7 @@ fn test_flier_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
     pha(c, bus, 0xBD);
     lda_abs_x(c, bus, FLIER_Y_VELOCITY);
     pha(c, bus, 0x20);
-    if !jsr_to(c, bus, 0x0E, 0x51, 0x6912) {
+    if !jsr_to(c, bus, 0x0E, 0x51, TEST_FLIER_SHOT_SHRAPNEL_RETURN) {
         return;
     }
     lda_imm(c, bus, 0x08);
@@ -7228,7 +7230,7 @@ fn test_flier_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_imm(c, bus, 0x05);
     ldx_imm(c, bus, 0x00);
     stx_abs(c, bus, SOUND_STEP);
-    if !jsr_to(c, bus, 0xB8, 0x5B, 0x6921) {
+    if !jsr_to(c, bus, 0xB8, 0x5B, TEST_FLIER_SHOT_SCORE_RETURN) {
         return;
     }
     clc(c, bus, 0x60);
@@ -7239,7 +7241,7 @@ fn test_flier_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
 /// scan should continue (carry clear).
 #[inline]
 fn next_flier<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
-    lda_abs(c, bus, 0x6926);
+    lda_abs(c, bus, TEST_FLIER_SHOT_C_IDX);
     clc(c, bus, 0x69);
     adc_imm(c, bus, 0x0A);
     tax(c, bus, 0xC9);

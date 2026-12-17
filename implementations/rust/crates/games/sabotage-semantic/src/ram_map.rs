@@ -1167,3 +1167,52 @@ pub(crate) const PADDLE_TIMER_READ_BASE: u16 = 0xc064;
 /// set. ★Like [`PADDLE_TIMER_READ_BASE`], the listing line carries **no** hardware
 /// annotation, so the name stops at the role the routine shows and does not import one.
 pub(crate) const PADDLE_BUTTON_READ_BASE: u16 = 0xc061;
+
+// ——————————————————————————————————————————————————————————————
+// 【P235a】the **`test_flier_shot` scratch five** and the two returns of the calls that
+// finish that routine. ★These five are the first addresses in this registry whose **name is
+// the ROM's own symbol**: the tracked listing prints each as a data row —
+// `$6923  .byte $00 ; TestFlierShot_flier_c_pixel` — and expands that same symbol in the
+// annotation of every instruction that stores or loads it
+// (`[TestFlierShot_flier_c_pixel $6923]`). So unlike the frame-stage rows, where the name is
+// ours and only claims which call returns here, these five claim what the **disassembler**
+// called the byte, and [`crate::domain_flier_shot_scratch_naming_tests`] requires the
+// constant's words and the symbol's words to be the same set.
+//
+// ★Where they live is itself evidence: the routine table puts `test_flier_shot` at
+// `$688A`–`$6923`, so the scratch block starts on the byte immediately after the routine ends
+// — the ROM parks A/X/Y, the record index, and the mask offset in the five bytes behind its
+// own tail, because the code region is writable and this routine is the only thing that runs
+// there. `A`/`X`/`Y` are saved at the entry (`$688A`/`$688D`/`$6890`) because the shell test
+// walks four flier records through `add_shrapnel` and `increase_score` and must hand the
+// caller back what it got.
+// ——————————————————————————————————————————————————————————————
+
+/// `$6923` — the ROM's `TestFlierShot_flier_c_pixel`: the shell's own colour byte, saved at
+/// the routine's entry (`$688A STA $6923`) and read back once per flier record by the sprite
+/// test (`$68DF AND $6923`). ★A data row in the listing (`.byte $00`), not an instruction.
+pub(crate) const TEST_FLIER_SHOT_C_PIXEL: u16 = 0x6923;
+/// `$6924` — `TestFlierShot_flier_c_x_hi`: the high byte of the shell's screen address,
+/// stored at `$688D STX $6924` and reloaded at `$68A3 LDA $6924` to rebuild the pointer.
+pub(crate) const TEST_FLIER_SHOT_C_X_HI: u16 = 0x6924;
+/// `$6925` — `TestFlierShot_flier_c_y`: the shell's screen row, stored at `$6890 STY $6925`
+/// and reloaded at `$68AF LDA $6925`.
+pub(crate) const TEST_FLIER_SHOT_C_Y: u16 = 0x6925;
+/// `$6926` — `TestFlierShot_flier_c_idx`: **which** flier record this pass is testing.
+/// Stored at the top of the record loop (`$6895 STX $6926`) and read by `next_flier`
+/// (`$68EC LDA $6926`) to add one 10-byte record. ★The reason it cannot live in `X`: the
+/// record walk needs `X` as a sprite offset, and the callee it calls clobbers `X`.
+pub(crate) const TEST_FLIER_SHOT_C_IDX: u16 = 0x6926;
+/// `$6927` — `TestFlierShot_flier_c_off`: the mask-byte offset within the flier sprite,
+/// stored at `$68BF STA $6927` and reloaded at `$68DA LDY $6927` to index the mask table.
+pub(crate) const TEST_FLIER_SHOT_C_OFF: u16 = 0x6927;
+
+/// `$6912`: return point of `$690F JSR $510E` (`add_shrapnel`) — the address the shell-hit
+/// path lands on once the fragments are allocated, which is where it arms the hit sound
+/// (`$6914 STA $6CD5`, [`crate::domain_export`]'s sound event). ★The listing prints no label
+/// here, so this name is ours and claims only which call returns here.
+pub(crate) const TEST_FLIER_SHOT_SHRAPNEL_RETURN: u16 = 0x6912;
+/// `$6921`: return point of `$691E JSR $5BB8` (`increase_score`) — the **last** thing the
+/// shell test does: pay for the kill, then `CLC`/`RTS` back into the record walk. Same
+/// drawer 【P192a】 counted as the frame's score side effect.
+pub(crate) const TEST_FLIER_SHOT_SCORE_RETURN: u16 = 0x6921;
