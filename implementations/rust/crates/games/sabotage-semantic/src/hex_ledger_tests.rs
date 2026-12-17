@@ -504,6 +504,11 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// under **6** names, setting 216; four of the six are the listing's own symbols and two are
 /// label-less return points, so [`crate::domain_bomb_draw_naming_tests`] keeps the two kinds apart
 /// the way 【P236a】 did.
+/// ★**【P239a】 moved the floor by one: 216 → 215.** Not a fold and not a rename of a callee —
+/// `jmp_abs(c, bus, 0x5BDC)` was the one four-digit site in this class that had a listing symbol
+/// of its own (`DrawScore:`), so naming it removes a bare address instead of moving one into the
+/// other ruler. ★Every other conversion in this family moves `bare` by zero, which is the point of
+/// 【P238a】's note below.
 /// ★【P238a】 did not move this floor either, and for a sharper reason than 【P231a】's fold:
 /// it converted **17** calls from `jsr_push(c, bus, 0x0E, 0x51)` to
 /// `jsr_abs(c, bus, ADD_SHRAPNEL_ENTRY)`, and ★every one of those sites was already invisible
@@ -518,7 +523,7 @@ const BUDGET: [(&str, usize); 6] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 216),
+    ("semantic_routines", 215),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to
@@ -786,15 +791,19 @@ fn the_registry_spells_no_address_twice() {
 /// lowered in the same commit. The two halves are the ratchet — and on this ruler they are the
 /// *only* halves, because converting a callee moves `bare` by zero.
 ///
-/// Reading at the start of this batch: `semantic_routines` held **86** split callees; the 17
-/// calls that now go through [`crate::semantic_routines::jsr_abs`] leave **69**.
+/// Reading at the start of 【P238a】: `semantic_routines` held **86** split callees; the 17
+/// calls that now go through [`crate::semantic_routines::jsr_abs`] left **69**.
+/// ★【P239a】 took the score family next — `jsr_abs(c, bus, DO_DRAW_SCORE_ENTRY)` ×5 and
+/// `jsr_to_abs(c, bus, REDUCE_SCORE_ENTRY, …)` ×1 — and the reading is **63**. The two callees are
+/// the last two entries of the `score` group, so the ROM's three score routines
+/// (`increase_score`/`reduce_score`/`do_draw_score`) are now all called by name.
 const SPLIT_BUDGET: [(&str, usize); 6] = [
     ("cpu_ext", 0),
     ("data", 0),
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 69),
+    ("semantic_routines", 63),
 ];
 
 /// Every production file is inside its split-callee budget.

@@ -1334,3 +1334,24 @@ pub(crate) const ADD_SHRAPNEL_ENTRY: u16 = 0x510E;
 /// section header `── $5BB8  increase_score  [score] ──`, and the ROM calls it from **6** places —
 /// the same count the fused layer must reach with this name.
 pub(crate) const INCREASE_SCORE_ENTRY: u16 = 0x5BB8;
+/// `$5BE6` — entry of `reduce_score`: subtract a BCD amount from the score, clamp at zero, and
+/// redraw before and after. ★Labelled `reduce_score:`; table row
+/// `| \`$5BE6\` | \`$5C12\` | score | \`reduce_score\` |`, section header
+/// `── $5BE6  reduce_score  [score] ──`, and the ROM calls it from **1** place — `$5E7F`, inside
+/// `fire_shell`, which pays for the shell before it flies.
+pub(crate) const REDUCE_SCORE_ENTRY: u16 = 0x5BE6;
+/// `$5C12` — entry of `do_draw_score`: turn the BCD score into four digits and XOR the glyphs into
+/// the HIRES scoreboard. ★Labelled `do_draw_score:`; table row
+/// `| \`$5C12\` | \`$5C9D\` | score | \`do_draw_score\` |`, section header
+/// `── $5C12  do_draw_score  [score] ──`, and the ROM calls it from **4** places
+/// (`$5BC4`/`$5BDC`/`$5BEC`/`$5C0E`). ★The fused layer names it from **5** sites: the extra one is
+/// [`DRAW_SCORE_TRAMPOLINE`], whose `JSR` the machine reaches by a `JMP` and which this crate
+/// inlines — [`crate::domain_jsr_callee_naming_tests`] pins that arithmetic instead of pretending
+/// the two counts are the same shape.
+pub(crate) const DO_DRAW_SCORE_ENTRY: u16 = 0x5C12;
+/// `$5BDC` — the listing's own `DrawScore:` **trampoline**: two instructions, `JSR $5C12` then
+/// `RTS`, sitting between `increase_score`'s tail and the `score_tmp` bytes. The ROM reaches it
+/// from exactly one place — `$5DE6 JMP $5BDC ; 跳转 DrawScore`, the last act of `fire_shell` — so it
+/// is an entry point with a label but no `JSR` of its own. ★Naming it is what lets the fused
+/// layer's `jmp_abs` say which two-instruction block it lands in.
+pub(crate) const DRAW_SCORE_TRAMPOLINE: u16 = 0x5BDC;

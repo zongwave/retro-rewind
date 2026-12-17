@@ -23,7 +23,7 @@
 //! Not proven here: that `jsr_abs` has the same bus behaviour as the spelled-out `jsr_push` — that
 //! is the equivalence stream (`routine_equiv`, which the wrapper was written to pass, and which
 //! stays the only witness for it); nor that a burst or a score change ever happens in a real frame
-//! (the page and kill goldens pin those); nor anything about the **69** callees still spelled as
+//! (the page and kill goldens pin those); nor anything about the **63** callees still spelled as
 //! bytes, which now sit on the second ruler instead of outside every ruler.
 
 use crate::domain_bomb_dispatch_naming_tests::{
@@ -31,11 +31,18 @@ use crate::domain_bomb_dispatch_naming_tests::{
 };
 use crate::domain_flier_shot_scratch_naming_tests::words;
 use crate::domain_state_family_naming_tests::listing;
-use crate::ram_map::{ADD_SHRAPNEL_ENTRY, INCREASE_SCORE_ENTRY};
+use crate::ram_map::{
+    ADD_SHRAPNEL_ENTRY, DO_DRAW_SCORE_ENTRY, DRAW_SCORE_TRAMPOLINE, INCREASE_SCORE_ENTRY,
+    REDUCE_SCORE_ENTRY,
+};
 
 /// A callee the fused layer now calls by name: our constant, the address, the routine word the
-/// listing uses, the routine-table row that starts at that address, and how many `JSR`s the ROM
-/// itself makes into it.
+/// listing uses, the routine-table row that starts at that address, how many `JSR`s the ROM itself
+/// makes into it, and how many calls the fused layer makes with the name.
+/// ★The two counts are **measured separately**, not derived from each other: 【P239a】's
+/// `do_draw_score` is the case where they differ, because the machine also reaches it through the
+/// `DrawScore:` trampoline at `$5BDC`, which this crate inlines. `tail_note` has to explain any
+/// difference — an unexplained one is exactly what a silently duplicated call would look like.
 struct Callee {
     name: &'static str,
     addr: u16,
@@ -43,9 +50,11 @@ struct Callee {
     group: &'static str,
     table_row: &'static str,
     rom_calls: usize,
+    fused_calls: usize,
+    tail_note: &'static str,
 }
 
-const CALLEES: [Callee; 2] = [
+const CALLEES: [Callee; 4] = [
     Callee {
         name: "ADD_SHRAPNEL_ENTRY",
         addr: ADD_SHRAPNEL_ENTRY,
@@ -53,6 +62,8 @@ const CALLEES: [Callee; 2] = [
         group: "shrapnel",
         table_row: "| `$510E` | `$526C` | shrapnel | `add_shrapnel` |",
         rom_calls: 7,
+        fused_calls: 7,
+        tail_note: "",
     },
     Callee {
         name: "INCREASE_SCORE_ENTRY",
@@ -61,6 +72,28 @@ const CALLEES: [Callee; 2] = [
         group: "score",
         table_row: "| `$5BB8` | `$5BE0` | score | `increase_score` |",
         rom_calls: 6,
+        fused_calls: 6,
+        tail_note: "",
+    },
+    Callee {
+        name: "REDUCE_SCORE_ENTRY",
+        addr: REDUCE_SCORE_ENTRY,
+        routine: "reduce_score",
+        group: "score",
+        table_row: "| `$5BE6` | `$5C12` | score | `reduce_score` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "DO_DRAW_SCORE_ENTRY",
+        addr: DO_DRAW_SCORE_ENTRY,
+        routine: "do_draw_score",
+        group: "score",
+        table_row: "| `$5C12` | `$5C9D` | score | `do_draw_score` |",
+        rom_calls: 4,
+        fused_calls: 5,
+        tail_note: "one call per `JMP $5BDC`, the `DrawScore` trampoline this crate inlines",
     },
 ];
 
@@ -240,11 +273,30 @@ fn the_fused_layer_calls_each_callee_exactly_as_often_as_the_rom_does() {
         }
         let ours = fused.matches(callee.name).count();
         assert_eq!(
-            ours, callee.rom_calls,
-            "{}: the ROM calls ${:04X} {} times, so the fused layer should make {} calls with \
-             this name — it makes {ours}",
-            callee.name, callee.addr, callee.rom_calls, callee.rom_calls
+            ours,
+            callee.fused_calls,
+            "{}: the fused layer should make {} calls with this name (the ROM makes {} `JSR`s into\
+             ${:04X}{}) — it makes {ours}",
+            callee.name,
+            callee.fused_calls,
+            callee.rom_calls,
+            callee.addr,
+            if callee.tail_note.is_empty() {
+                String::new()
+            } else {
+                format!(", plus {}", callee.tail_note)
+            }
         );
+        if callee.fused_calls != callee.rom_calls {
+            assert!(
+                !callee.tail_note.is_empty(),
+                "{}: this callee's fused count ({}) is not the ROM's JSR count ({}) and nothing \
+                 explains the difference",
+                callee.name,
+                callee.fused_calls,
+                callee.rom_calls
+            );
+        }
     }
 }
 
@@ -255,7 +307,7 @@ fn each_callees_registry_doc_cites_the_rom_call_count_it_must_match() {
     let reg = registry();
     for callee in CALLEES {
         let doc = doc_of(&reg, callee.name);
-        let cited = format!("**{}** places", callee.rom_calls);
+        let cited = format!("**{}** place", callee.rom_calls);
         assert!(
             doc.contains(&cited),
             "{}: the registry doc should cite the ROM's call count (`{}`); it says: {doc}",
@@ -280,7 +332,8 @@ fn each_callees_registry_doc_cites_the_rom_call_count_it_must_match() {
 }
 
 /// ★**The anti-regression tooth.** Every address the registry names used to be reachable as two
-/// operand bytes, and this batch only converted 17 of 86 calls — so the shape is still alive in
+/// operand bytes, and 【P238a】 plus 【P239a】 converted 23 of the 86 this ruler found — so the
+/// shape is still alive in
 /// this file and a future edit can reach back for it. Nothing in the fused layer may spell a
 /// **named** address little-endian as a byte pair, which is what the second ruler reports and
 /// what `SPLIT_BUDGET` can only count, never name-check.
@@ -366,5 +419,114 @@ fn the_two_wrappers_are_defined_once_and_share_one_bus_path() {
     assert!(
         !to_abs.contains("run_to("),
         "jsr_to_abs repeating run_to would re-create the copy 【P238a】 T7 proved unchecked: {to_abs}"
+    );
+}
+
+/// ★**The arithmetic behind the one callee whose two counts differ.** `do_draw_score` is entered
+/// by four ROM `JSR`s, yet the fused layer names it five times. The extra entry is not a fifth
+/// `JSR`: it is the listing's own `DrawScore:` **trampoline** at `$5BDC` — `JSR $5C12` then `RTS`,
+/// reached from exactly one place (`$5DE6`, the tail of `fire_shell`) by a `JMP`. This crate inlines
+/// that block, so the fifth call is *this crate's* JSR, and this test is what stops the difference
+/// from being read as a discrepancy in the ROM.
+#[test]
+fn the_draw_score_trampoline_explains_the_fifth_call() {
+    let l = listing();
+    let fused = fused_layer();
+    let labels = l.labels.get(&DRAW_SCORE_TRAMPOLINE).unwrap_or_else(|| {
+        panic!(
+            "DRAW_SCORE_TRAMPOLINE exists because the listing labels ${:04X}; it no longer prints a \
+             label there, so the name has lost the only word it was taken from",
+            DRAW_SCORE_TRAMPOLINE
+        )
+    });
+    assert!(
+        labels.iter().any(|seen| seen == "DrawScore"),
+        "the listing labels ${:04X} {labels:?}, not `DrawScore`",
+        DRAW_SCORE_TRAMPOLINE
+    );
+
+    // The word ruler, with the one role word this shape needs. ★Not the equality ruler of
+    // 【P235a】: the trampoline's own word is ours, because the block has no JSR of its own to name.
+    let mut ours = words("DRAW_SCORE_TRAMPOLINE");
+    let mut theirs = words("DrawScore");
+    ours.sort_unstable();
+    ours.dedup();
+    theirs.sort_unstable();
+    theirs.dedup();
+    let extra: Vec<&str> = ours
+        .iter()
+        .filter(|word| !theirs.contains(word))
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        extra,
+        ["trampoline"],
+        "DRAW_SCORE_TRAMPOLINE may add the role word `trampoline` to the listing's own words \
+         ({ours:?} over {theirs:?}) and nothing else",
+    );
+    let missing: Vec<&str> = theirs
+        .iter()
+        .filter(|word| !ours.contains(word))
+        .map(String::as_str)
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "DRAW_SCORE_TRAMPOLINE lost a word the listing's label carries: {missing:?}"
+    );
+
+    // The ROM reaches it exactly once, by JMP, and the row's own note names the block.
+    let mut jumps: Vec<u16> = l
+        .mentions
+        .get(&DRAW_SCORE_TRAMPOLINE)
+        .map(|rows| {
+            rows.iter()
+                .filter(|(_, line)| line.mnemonic == "JMP")
+                .map(|(from, _)| *from)
+                .collect()
+        })
+        .unwrap_or_default();
+    jumps.sort_unstable();
+    assert_eq!(
+        jumps,
+        vec![0x5DE6],
+        "the listing should print exactly one `JMP ${:04X}`, at $5DE6",
+        DRAW_SCORE_TRAMPOLINE
+    );
+    let row = l.at(0x5DE6, "the DrawScore trampoline's only in-edge");
+    assert!(
+        row.is("JMP", &format!("${:04X}", DRAW_SCORE_TRAMPOLINE)),
+        "$5DE6 should be the JMP into the trampoline, got `{} {}`",
+        row.mnemonic,
+        row.operand
+    );
+    assert!(
+        row.note.contains("DrawScore"),
+        "the JMP at $5DE6 should be annotated with the label it enters: {:?}",
+        row.note
+    );
+
+    // The fused layer's inlining: one named JMP, and immediately the block that label stands for.
+    let needle = "jmp_abs(c, bus, DRAW_SCORE_TRAMPOLINE);";
+    assert_eq!(
+        fused.matches(needle).count(),
+        1,
+        "the fused layer should reach the trampoline exactly once, the way $5DE6 does"
+    );
+    let at = fused.find(needle).expect("the named jump");
+    let after: Vec<&str> = fused[at + needle.len()..]
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with("//"))
+        .take(3)
+        .collect();
+    assert_eq!(
+        after,
+        [
+            "jsr_abs(c, bus, DO_DRAW_SCORE_ENTRY);",
+            "do_draw_score(c, bus);",
+            "do_rts(c, bus, 0x60, 0x00);"
+        ],
+        "the trampoline is two instructions and a return: naming the jump means nothing unless the \
+         block it lands in is the named callee's call and the RTS that hands back to it"
     );
 }
