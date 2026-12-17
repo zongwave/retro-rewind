@@ -1333,3 +1333,21 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **回归门**：纯取证零引擎改动，js/game.js/index.html/_tests 未触碰（smoke hash f074635e 口径不受影响）。
 - **写域/提交**：新增 `workshop/evidence/p41_source_panasonic_1217/`（4 件）＋本 HANDOFF 段。
   提交前缀 `Swashbuckler`，走 sab_commit.sh 单路径。
+
+## 33. P42 D-move 帧 310 失配归因结案（重启锚尾项复跑闭环）+ P40 手绘资产与红线冲突挂起（2026-12-17 本会话）✅
+- **接入**：续 §32（P41 已 push `9e9cd28b`）。重启锚尾项"D-move 帧 310 处不匹配待归因（跨 run 背景差 vs 未画左人形）"
+  系 coord 依 §15o 旧状态所写——账本 §15q/§15r 其实已判过；本 P 不复述旧账，**本会话复跑两证人以现跑证据闭环**：
+  1. `node workshop/evidence/p25_bgcross_1215/p25_recount.js`：RAW=310；**非线性重清实体列后跨 run 背景差异=0/8192**
+     （"跨 run 背景差"候选排除）；310 全在 y64-127 实体带、方向全为 idle 有值/D 侧 0x00、
+     **左人形列区 c9-15 差异=0**（"没画左人形"候选排除）⇒ 310＝实机进实战首帧 f0"已清页未画精灵"空带帧
+     与 f1"已画上玩家(134)+右敌(176)"的**抓帧帧位伪影**，非渲染 bug。
+  2. `node workshop/evidence/p30_dmove_transient_1216/p30_cmp_pages.js`：真机双页 pin 命中
+     （P1F2/P2F2/P1F3）+ **JS dfN↔golden fN f1..f11 全量 0/8192** + 旧单页 37 字节洞复现 ⇒ JS 引擎侧 D-move 无残留缺口。
+- **回归门（本会话实跑）**：`_smoke.js` PASS score=46 kills=46 rounds=4 **hash=f074635e**（与 §30/§31 同值，引擎零改动）。
+- **⚠️ 红线冲突挂起（待用户裁决，未擅动）**：本轮红线"**一切内容不许手绘、必须与原盘字节匹配**"与
+  P40（§31）落地的**蝎子 pose 36/37（`gen/sprites.gen.js` `src:"hand"` 手绘 clean-room 扩展）直接冲突**
+  ——P38 已证盘内无蝎子精灵，手绘资产不可能"与原盘字节匹配"。长枪兵皮肤不在此列（渲染源＝盘内 pose22 `$8A14`
+  真实字节，行为门槛属扩展非素材）。若红线从严执行＝**摘除蝎子**（回退 r1A36/r14C2/r1680 的 SCORP 分叉 +
+  sprites.gen.js pose36/37 + flowsim 第 17 组蝎子段），回退后需全门回归＋可能重钉 smoke hash；
+  本 P 按纪律不擅自回退用户已验收功能，挂起等裁决。
+- **写域/提交**：仅本 HANDOFF 段；引擎/测试/证据零改动。提交前缀 `Swashbuckler`，sab_commit.sh 单路径。
