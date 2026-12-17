@@ -1,0 +1,144 @@
+{
+ "schema": "dd2-p5b135-inc422-sithook/v2",
+ "tape": "tape_L06.json",
+ "srcSha": "9e569d8c8b5be4e66082d32b632b4475ef9f362f2f08190109e62453a874b98a",
+ "from": 25900,
+ "frames": 700,
+ "mode": "idle",
+ "bootedBoots": 2,
+ "pokeTotal": 1,
+ "pokeInWindow": 0,
+ "pokeApplied": 1,
+ "pokeBad": 0,
+ "stations": [
+  {
+   "ph": "ph$194c8",
+   "text": "sta $0422",
+   "rout": "stage_advance_94a7",
+   "compiled": true,
+   "dispatches": 0,
+   "changes": 0
+  },
+  {
+   "ph": "ph$194e7",
+   "text": "inc $0422",
+   "rout": "stage_advance_94a7",
+   "compiled": true,
+   "dispatches": 0,
+   "changes": 0
+  },
+  {
+   "ph": "ph$1ed63",
+   "text": "sta $0422",
+   "rout": "main_init_ed0d",
+   "compiled": true,
+   "dispatches": 1,
+   "changes": 0
+  },
+  {
+   "ph": "ph$1ee33",
+   "text": "sta $0422",
+   "rout": "attract_screen_init_ee28",
+   "compiled": true,
+   "dispatches": 0,
+   "changes": 0
+  },
+  {
+   "ph": "ph$1f2f5",
+   "text": "sta $0422",
+   "rout": "attract_stream_init_f2e9",
+   "compiled": true,
+   "dispatches": 0,
+   "changes": 0
+  },
+  {
+   "ph": "ph$1f468",
+   "text": "sta $0422",
+   "rout": "scene_init_seq_f3df",
+   "compiled": true,
+   "dispatches": 0,
+   "changes": 0
+  },
+  {
+   "ph": "ph$194a7",
+   "text": "(shell entry) stage_advance_94a7",
+   "rout": "stage_advance_94a7",
+   "extra": true,
+   "compiled": true,
+   "dispatches": 0,
+   "changes": 0
+  }
+ ],
+ "pokesInWindow": [],
+ "changes": [
+  {
+   "f": 26099,
+   "pre": 0,
+   "post": 255
+  },
+  {
+   "f": 26103,
+   "pre": 255,
+   "post": 0
+  }
+ ],
+ "events": [],
+ "traj50": [
+  [
+   25900,
+   0
+  ],
+  [
+   25950,
+   0
+  ],
+  [
+   26000,
+   0
+  ],
+  [
+   26050,
+   0
+  ],
+  [
+   26100,
+   255
+  ],
+  [
+   26150,
+   0
+  ],
+  [
+   26200,
+   0
+  ],
+  [
+   26250,
+   0
+  ],
+  [
+   26300,
+   0
+  ],
+  [
+   26350,
+   0
+  ],
+  [
+   26400,
+   0
+  ],
+  [
+   26450,
+   0
+  ],
+  [
+   26500,
+   0
+  ],
+  [
+   26550,
+   0
+  ]
+ ]
+}
