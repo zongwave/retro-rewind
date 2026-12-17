@@ -3862,24 +3862,33 @@ fn p271a_the_player_who_survives_two_bomber_resets_reaches_difficulty_two() {
 ///
 /// ★为什么这一条升成 CI 而【P259a】那条 10,210 帧还停在 `#[ignore]`：那条列探针的理由是
 /// **成本还没量**，本批量出来了——整条 24.32 s（域内那条腿 1.15 s，全套逐帧契约那 11,074 帧
-/// 才是大头），闸门从 202.57 s 走到 227 s 一级。拿这道门换一个「机器逐帧跟到难度 2」的常驻
+/// 才是大头），整条闸门实测从 202.57 s 走到 **205.46 s**（并行线程吃掉了大半）。拿这道门换一个「机器逐帧跟到难度 2」的常驻
 /// 证人，本批判它划算；★要降级只需把 `#[ignore]` 加回来，读数都印在自己的 stdout 里。
 ///
 /// ★它比【P259a】多要一件事：那条只比死亡帧同帧，这里比 [`RampLog`] 的**三本账整段相等**——
 /// 难度台阶、炸弹机重置、杂翻。谁在某一帧头里少跑了一遍 `$40C9`，两本账当场分叉。
 #[test]
 fn p271a_the_board_follows_the_player_who_reaches_difficulty_two() {
-    const SEED: u16 = 2;
-    const DEATH: u32 = 11_074;
-    // 域内那条腿的读数：证人刚钉过，这里当**预言**用，不是当输入喂给棋盘。
-    let (domain_death, domain_log) = domain_life_ramp(21, SEED, 14_000);
-    let mut ride = start_a_bot_ride(SEED);
+    the_board_rides_a_row_21_life(2, 11_074);
+}
+
+/// 【P272a】[`p271a_the_board_follows_the_player_who_reaches_difficulty_two`] 的**身子**：
+/// 抽出来是为了让第二个 seed 也走同一套逐帧契约，而不用抄第二条骑乘循环（【P256a】口径）。
+///
+/// 两条腿各自跑：域内 [`domain_life_ramp`] 给**预言**，棋盘 [`ride_to_death`] 给结果，比的是
+/// [`RampLog`] 的三本账整段相等（难度台阶／炸弹机重置／杂翻）＋死亡帧同帧。★棋盘那条腿每帧都过
+/// `bot_ride_frame` 的全套（两个读数器／设备口／8,192 字节页面／全部导出字段／文本 960 格／
+/// 净页面与 spkr 结账），耗时按帧数线性走；`death_pin + 3_000` 只是防挂护栏，不是玩法规则。
+fn the_board_rides_a_row_21_life(seed: u16, death_pin: u32) {
+    let cap = death_pin + 3_000;
+    let (domain_death, domain_log) = domain_life_ramp(21, seed, cap);
+    let mut ride = start_a_bot_ride(seed);
     ride.4.law = Some(aim_at_the_lowest_bomb);
     let mut log = RampLog::at_opening(ride.1.snapshot());
-    let (death, _) = ride_to_death(&mut ride, 0, SEED, 14_000, &mut log);
+    let (death, _) = ride_to_death(&mut ride, 0, seed, cap, &mut log);
     assert_eq!(
-        death, DEATH,
-        "★棋盘对同一条律给出的命不是 {DEATH} 帧而是 {death} 帧（域内 {domain_death:?}）"
+        death, death_pin,
+        "★棋盘对行 21 seed {seed:#06x} 给出的命不是 {death_pin} 帧而是 {death} 帧（域内 {domain_death:?}）"
     );
     assert_eq!(
         (
@@ -3901,7 +3910,62 @@ fn p271a_the_board_follows_the_player_who_reaches_difficulty_two() {
         domain_log.strays
     );
     println!(
-        "p271a 棋盘跟上：death {death}｜重置 {:?}｜摸过的页面字节 {}｜spkr 边界 {}／读 {}｜净变化字节 {}",
+        "棋盘跟上 seed {seed:#06x}：death {death}｜重置 {:?}｜摸过的页面字节 {}｜spkr 边界 {}／读 {}｜净变化字节 {}",
         log.resets, ride.4.touched, ride.4.spkr_boundaries, ride.4.spkr_reads, ride.4.net_changed_bytes
     );
+}
+
+/// 【P272a】★台账里**最长的一条机器逐帧对账单条命**：行 21 × seed `0x000F` ⇒ **16,971** 帧
+/// （比【P271a】那条 11,074 帧长 53%），路上两枚重置、难度到 2。
+///
+/// ★现采读数（本批普查 **36** 条轨迹，`p272a_probe_how_deep_the_ramp_goes_on_a_keyboard_player`）：
+/// 难度这条斜坡在键盘玩家律上**最深就到 2**——没有一条在 cap 40,000 帧内走到第三枚 `$40C9`；
+/// 走到 2 的三条是行 21 seed 2（11,074）／行 21 seed 15（**16,971**）／行 22 seed 9（11,119）；
+/// 而 18 条拿到第一枚重置的轨迹里有 **15** 条没跨过第二枚（★口径＝`resets.len() < 2`），死亡帧聚在
+/// 10.2k–11.3k 这一簇（跨过的那三条里两条也死在同一簇：11,074／11,119）⇒
+/// ★「难度 2 本身在杀人」这个形状第一次有了普查支撑。
+///
+/// ★留在 `#[ignore]`：棋盘这条腿按帧数线性贵（11,074 帧实测 24.32 s ⇒ 这条 ~37 s），本批把它
+/// 当**长程对账资产**跑一次并留下现采耗时，不占 CI。
+#[test]
+#[ignore = "P272a：16,971 帧的棋盘逐帧对账（台账最长的一条命），成本约 CI 那条的 1.5 倍"]
+fn p272a_the_board_reconciles_the_longest_life_on_the_ramp() {
+    the_board_rides_a_row_21_life(15, 16_971);
+}
+
+/// 【P272a】★难度斜坡在这类键盘玩家律上**能走多深**——普查第三次（及以后）重置存不存在。
+///
+/// 【P271a】只跑了两个 seed 族各五条轨迹，最好的一条走到难度 2（第二次步进之后只活了 145 帧就死）。
+/// 于是斜坡这条轴留下一个没量的问题：`$40D9` 那顶「难度 5 跳过自增」的封顶在玩家轨迹上从未触及，
+/// 但**难度 3、4** 呢？一次重置一级、重开清零 ⇒「难度到 3」＝同一条命活过**三枚** `$40C9`。
+///
+/// ★为什么这一批还是普查而不是证人：证人需要一条**钉得住**的轨迹，而这里先要回答的是「网格上
+/// 有没有这种轨迹」。网格与口径都照【P271a】——同一把尺 [`RampLog`]、同一条便宜的纯域内腿
+/// [`domain_life_ramp`]，只是把 seed 铺开、cap 抬到 40,000 帧（★cap 是防挂护栏：`death == None`
+/// 这一行本身就是读数，意思是「这条律在这台机器上活过了 40,000 帧」）。
+#[test]
+#[ignore = "P272a 探针：36 条轨迹的斜坡普查（cap 40,000 帧），比一条 CI 证人贵一个数量级"]
+fn p272a_probe_how_deep_the_ramp_goes_on_a_keyboard_player() {
+    const CAP: u32 = 40_000;
+    let mut best: Vec<(usize, u8, u16, Option<u32>, usize)> = Vec::new();
+    for variant in [21u8, 22] {
+        for seed in 0u16..17 {
+            let (death, log) = domain_life_ramp(variant, seed, CAP);
+            let depth = log.resets.len();
+            best.push((
+                depth,
+                variant,
+                seed,
+                death,
+                log.resets.last().map_or(0, |reset| reset.frame) as usize,
+            ));
+            println!(
+                "p272a 行 {variant} seed {seed:>2}：death {death:?}｜重置 {depth} 枚 \
+                 {:?}｜难度台阶 {:?}｜杂翻 {:?}",
+                log.resets, log.steps, log.strays
+            );
+        }
+    }
+    best.sort_by(|a, b| b.cmp(a));
+    println!("p272a 按重置枚数排序（枚数／行／seed／death／最后一枚重置帧）：{best:?}");
 }
