@@ -1351,3 +1351,19 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   sprites.gen.js pose36/37 + flowsim 第 17 组蝎子段），回退后需全门回归＋可能重钉 smoke hash；
   本 P 按纪律不擅自回退用户已验收功能，挂起等裁决。
 - **写域/提交**：仅本 HANDOFF 段；引擎/测试/证据零改动。提交前缀 `Swashbuckler`，sab_commit.sh 单路径。
+
+## 34. P43 红线执行：手绘蝎子全量摘除（§33 挂起项裁决落地）（2026-12-17 本会话）✅
+- **接入**：续 §33。用户裁决＝"把手绘的动物删了"，与红线"一切内容不许手绘、必须与原盘字节匹配"一致。
+- **摘除（js/game.js + gen/sprites.gen.js + _tests/_flowsim.js）**：`APOSE.SCORP_A/B`、`SCORP_AT` 删除；
+  `r14C2` 恢复犬 LLOW_A/B 恒交替、`r1A36` 恒 `$09D3=LLOW_A`、`r1680` 恒计 `lowKills.dog`（`scorp` 计数退役）；
+  `sprites.gen.js` pose 36/37（`src:"hand"`）删除 → 恢复 `$1700` 表纯 36 项（p0..p35），
+  `extract_sprites.js --gen` 重跑恢复安全（§31 维护注意随之失效）。
+- **保留**：长枪兵皮肤（`SPEAR_AT=0x14` 渲染层顶替 pose 22＝盘内 `$8A14` 真实字节，素材合规；行为门槛属扩展非素材）。
+- **测试**：flowsim 第 17 组蝎子段摘除，17a 改押**红线守卫**＝score≥30 左低位 spawn 仍翻犬 B 帧；17d 长枪皮肤 159B/bbox 断言原样保留。
+- **回归门（本会话实跑全绿）**：`_smoke` PASS hash=**f074635e** 零漂移（低分轨迹不经蝎子态）｜`_flowsim`｜`_fx`｜`_tone`[5,2]｜
+  `_bot` 27 跑零掉命｜`_autoplay` 8 断言｜`_browsim` rc=0｜`p30_cmp_pages` 0/8192。
+- **盘内生物盘点口径（回答用户提问，全部盘级证据）**：runtime 视角全库 36 精灵（P38）＝敌人两类人形
+  （右 pose17-21＋击杀帧 22/23=P38b；左 pose24-28＋击杀帧 29/30＝`APOSE.L_DEAD1/2=$1D/$1E`，$1402/$1407 击杀路径，与 P38b 同型，非死格）＋动物参战 2 种（蛇=右低位 31/32、犬=左低位 33/34）
+  ＋库内不出场动物 1 种（蜘蛛 pose 0）；蝎子不存在。源盘（P41）另证作者侧敌人分 6 种武器职业源（FENCER/CLUB/PEG/AXE/STICK/SPEAR）。
+- **写域/提交**：`js/game.js`＋`gen/sprites.gen.js`＋`_tests/_flowsim.js`＋`README.md`＋`docs/P8_DYNAMIC.md`（§7.18/§7.25 叠层勘正）＋本段。
+  提交前缀 `Swashbuckler`，sab_commit.sh 单路径。
