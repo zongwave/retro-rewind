@@ -37,6 +37,7 @@
 //! motion left it at; the shell-clash witness pinned the *other* mirror order for a shell-leg
 //! kill, and the draw-kill order is the one under test here).
 
+use crate::domain_bomb_frame_tests::scan_window_from_machine;
 use crate::domain_export;
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::booted_machine_seeded;
@@ -45,12 +46,14 @@ use crate::domain_paddle_band_tests::{
     p159_watched_bytes, ride_life_frame_fused, steer_zigzag_port, HandView, P156Write, TriggerView,
     LATE_ENTRY, STEER_KEY,
 };
+use crate::domain_state_family_naming_tests::listing;
 use crate::domain_survival_bot_tests::{decide, BotHistory, BotView, Latch};
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    add_score, read_paddle_count_in_window, Bcd16, DomainSnapshot, Fixed8x8, Game, GunInput,
-    Screen, Shell, Sighting, BOMB_CONTACT_FLOOR, GUN_ANGLE_MIN, SHELL_DELTA_TABLE,
+    add_score, read_paddle_count_in_window, x_pixel_mask, x_pixel_to_column, Bcd16, BombScanWindow,
+    DomainSnapshot, Fixed8x8, Game, GunInput, Screen, Shell, Sighting, BOMB_CONTACT_FLOOR,
+    GUN_ANGLE_MIN, SHELL_DELTA_TABLE,
 };
 
 /// The nine bytes of shell slot 0 at `$42F5`: active, then `x`/`y`/`dx`/`dy` as lo/hi pairs.
@@ -872,78 +875,151 @@ fn p213a_the_densest_firing_life_hands_the_draw_pass_nothing() {
     );
 }
 
-// ── 【P250a】行闸门的整局普查：把「从没观察到」换成「逐帧量过它差在哪」──────────
+// ── 【P251a】★收回【P250a】那条「口径改正」：闸门在**调用点**，不在扫描体内 ──────
 
-/// The eight views the machine's mid-draw scan walks (`$6AE0 ldx #$00` … `cpx #$28`, five bytes
-/// apart) read off the shell table at [`SHELL_RECORD_0`].
-const P250_SCAN_VIEWS: usize = 8;
-/// The stride the scan pays for the record-width mismatch: records are nine bytes, the scan
-/// steps five ([`sabotage_domain::shell_record_bytes`] order — active, x.hi, x.lo, y.hi, y.lo).
-const P250_SCAN_STRIDE: usize = 5;
+/// 【P251a】The machine's **entry** condition for the mid-draw scan, which 【P250a】 walked past:
+///
+/// ```text
+/// $6AA0 lda $6BCE,X     ; the sprite byte this leg merges (left byte; $6AB0 for the right one)
+/// $6AA3 eor ($7D),Y     ; XOR it with the page
+/// $6AA5 sta ($7D),Y     ; store the merge
+/// $6AA7 cmp $6BCE,X     ; merged == sprite  ⇔  the page byte held $00 before
+/// $6AAA beq $6AAF       ; ★dark → the scan is never called for this byte
+/// $6AAC jsr $6AC9       ; ★lit  → enter the scan with $7C = the sprite byte
+/// ```
+///
+/// So the scan body (`$6AE2`..`$6B0F`) indeed reads no page byte — 【P250a】 was right about
+/// *that*, and wrong about what followed: `lit_before != 0` is the machine's own gate, one
+/// instruction *outside* the body. A merge byte the page had not already lit never walks the
+/// window at all, so counting its eight views measures comparisons the machine never makes.
+const P251_DARK_ENTRY_PC: u16 = 0x6AAA;
+/// The `jsr` the lit branch takes; `$6AAA`'s own target `$6AAF` is the skip.
+const P251_SCAN_CALL_PC: u16 = 0x6AAC;
 
-/// One whole life's worth of the row-gate census. `views_*` count **scan views** (a frame can
-/// light several merge bytes, each against all eight views); `frames_*` count frames.
+/// One ride's funnel, in the machine's own gate order.
+///
+/// `merge_bytes` counts sprite bytes the **armed** (draw) pass was about to paint;
+/// `scan_entries` is the subset whose page byte was already lit, i.e. the times the machine
+/// would really `jsr $6AC9`/`jsr $6ACF`; `views` counts `(scan entry, window slot)` pairs;
+/// then `status_live`/`row_pass`/`column_pass`/`mask_pass` are how far each view got through
+/// `$6AE5 beq` / `$6AEA cpy $77` / `$6AF2 cmp $7B` / `$6AFB and $7C`. A `mask_pass` **is** the
+/// machine's kill condition, so `candidates` lists the frames that reached it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct P250Census {
-    /// frames the ride completed before the death
+struct P251Funnel {
     frames: u32,
-    /// frames that began with at least one live bomb above the contact floor
     live_bomb_frames: u32,
-    /// frames where a live bomb **gained a byte column** (`x_hi == old_x_hi + 1`) — the only
-    /// shape where the draw scan can see a contact the shell pass could not already have eaten
     gained_frames: u32,
-    /// merge bytes the gained-column leg was about to paint at all (sprite non-zero)
     merge_bytes: u32,
-    /// of those, the bytes the page had already inked — 【P210a】's supply gate, kept separate
-    /// because the machine's scan at `$6AE2` never reads the page
-    lit_bytes: u32,
-    /// (lit merge byte, scan view) pairs actually compared
+    scan_entries: u32,
     views: u32,
-    /// views that passed the row gate (`y.hi == row_after`) but not the pixel gate
-    row_only: u32,
-    /// views that passed the pixel gate but not the row gate — 【P210a】's off-by-one lives here
-    pixel_only: u32,
-    /// views that passed **both**: the machine would have run `$6B01` and then `$6B06`
-    both: u32,
-    /// over **every** live view of every painted byte: the smallest |shell row − `row_after`|
-    /// (`$6AE7`'s distance) ...
-    closest_row_dy: Option<u16>,
-    /// ... and the smallest |shell pixel − the compared pixel| (`$6AF1`'s distance, on 【P210a】's
-    /// pixel口径, which is *stricter* than the machine's byte-lo compare). Together these two
-    /// are the census' answer to "how close did the world come": a draw kill needs **both** at 0.
-    closest_pixel_dy: Option<u16>,
-    /// frames with a both-matching view, in order — a natural draw kill would appear here
+    status_live: u32,
+    row_pass: u32,
+    column_pass: u32,
+    mask_pass: u32,
+    /// smallest |record.row − `row_after`| over live-window views
+    closest_row_gap: Option<u16>,
+    /// smallest |`x_pixel_to_column(record.pixel)` − the merge byte's page column| over
+    /// row-passing views
+    closest_column_gap: Option<u16>,
     candidates: Vec<u32>,
 }
 
-/// Read the eight scan views the way `$6AE2`/`$6AE7`/`$6AEB` read them: status at +0, the
-/// **pixel** at +1 (x.hi, not x.lo), the **row** at +3 (y.hi).
-fn p250_scan_views(m: &SemanticMachine) -> [(u8, u8, u8); P250_SCAN_VIEWS] {
-    let mut views = [(0u8, 0u8, 0u8); P250_SCAN_VIEWS];
-    for (index, view) in views.iter_mut().enumerate() {
-        let base = SHELL_RECORD_0 + (index * P250_SCAN_STRIDE) as u16;
-        *view = (m.peek(base), m.peek(base + 1), m.peek(base + 3));
-    }
-    views
+/// The eight merge bytes of one slot's **armed** pass, page feed exactly as the board holds it.
+///
+/// 【P210a】's [`p210_merge_time_bytes`] zeroes shell 0 first because that batch was about to
+/// poke it; for a funnel that asks *"was this byte already lit"* that bias is the wrong
+/// direction — shell 0's own ink is one of the things that could have lit it. The geometry
+/// (which addresses, which sprite bytes) does not depend on the shells at all, so this is the
+/// same eight bytes with the ink left in.
+#[must_use]
+fn p251_merge_time_bytes(
+    m: &SemanticMachine,
+    snap: &DomainSnapshot,
+    slot: usize,
+) -> Vec<MergeByte> {
+    let bomb = snap.bombs[slot];
+    let mut page = Screen::from_page(&page_of(m)).expect("the board's own page is 8,192 bytes");
+    page.arm_bomb_draw_log();
+    let mut game = Game::new(snap.clone(), page);
+    game.tick(0, [false, false]);
+    game.page()
+        .bomb_draw_log()
+        .arrivals()
+        .iter()
+        .filter(|arrival| arrival.arm && arrival.row == bomb.y && arrival.col == bomb.x_hi)
+        .flat_map(|arrival| {
+            (0..8).filter_map(move |index| {
+                (arrival.sprite[index] != 0).then_some(MergeByte {
+                    row_off: (index / 2) as u8,
+                    side: (index % 2) as u8,
+                    sprite: arrival.sprite[index],
+                    lit_before: arrival.page_before[index],
+                })
+            })
+        })
+        .collect()
 }
 
-/// Ride one seed on 【P213a】's hand (the `decide` bot — the densest firing life the board has)
-/// and compare, **every frame**, the merge bytes the bomb leg is about to paint against the
-/// eight views the mid-draw scan will walk.
-///
-/// Nothing here writes: no poked shell, no armed fixture, no second world. The only borrowed
-/// machinery is 【P210a】's neutral dry run, which exists to learn what the leg merges and had
-/// already been justified there. The shell table is read at the frame boundary — the shells move
-/// inside the frame too, and `closest_pixel_dy` is what the census reports *because* of that,
-/// not despite it.
-fn p250_census_seeded(rng_seed: u32) -> P250Census {
+/// Walk one scan entry over the window [`sabotage_domain::BombScanWindow`] and count how far
+/// each view gets. The gates are [`sabotage_domain`]'s own resolvers
+/// (`x_pixel_to_column`/`x_pixel_mask`, i.e. `$4EDE`/`$4FF6`), so this is the machine's
+/// comparison, not 【P250a】's synthetic "record pixel == the sprite's lowest set bit's pixel".
+fn p251_walk(
+    entry: &MergeByte,
+    row_after: u8,
+    column: u8,
+    window: &BombScanWindow,
+    frame: u32,
+    into: &mut P251Funnel,
+) {
+    for record in &window.slots {
+        into.views += 1;
+        if record.status == 0 {
+            continue;
+        }
+        into.status_live += 1;
+        let row_gap = i32::from(record.row) - i32::from(row_after);
+        let row_gap = row_gap.unsigned_abs() as u16;
+        if into.closest_row_gap.is_none_or(|best| row_gap < best) {
+            into.closest_row_gap = Some(row_gap);
+        }
+        if record.row != row_after {
+            continue;
+        }
+        into.row_pass += 1;
+        let gap = i32::from(x_pixel_to_column(u16::from(record.pixel))) - i32::from(column);
+        let gap = gap.unsigned_abs() as u16;
+        if into.closest_column_gap.is_none_or(|best| gap < best) {
+            into.closest_column_gap = Some(gap);
+        }
+        if x_pixel_to_column(u16::from(record.pixel)) != column {
+            continue;
+        }
+        into.column_pass += 1;
+        if x_pixel_mask(u16::from(record.pixel)) & entry.sprite == 0 {
+            continue;
+        }
+        into.mask_pass += 1;
+        if !into.candidates.contains(&frame) {
+            into.candidates.push(frame);
+        }
+    }
+}
+
+/// Ride one seed on 【P213a】's hand and fill **two** funnels: `every` (every armed bomb draw
+/// pass of a live record) and `gained` (only the passes where the record gained a byte column,
+/// the shape 【P160a】 identified as the only one where the shell pass cannot have eaten the
+/// overlap one pass earlier). Zero pokes, zero construction; the page is still compared against
+/// the board every frame, so both funnels describe the board's own deaths.
+fn p251_funnel_seeded(rng_seed: u32) -> (P251Funnel, P251Funnel) {
     let mut m = boot_quiet_game(rng_seed);
     let snapshot = domain_export::snapshot(&m.bus);
     let page = Screen::from_page(&page_of(&m)).expect("the board's page is a page");
     let mut game = Game::new(snapshot, page);
     let mut latch = Latch::new(0x59);
     let mut history = BotHistory::default();
-    let mut found = P250Census::default();
+    let mut every = P251Funnel::default();
+    let mut gained = P251Funnel::default();
     loop {
         let view = BotView::from_snapshot(game.snapshot());
         let key = decide(&view, &mut history, latch.frame);
@@ -954,64 +1030,35 @@ fn p250_census_seeded(rng_seed: u32) -> P250Census {
         }
         let buttons = [m.bus.button[0], m.bus.button[1]];
         let before = game.snapshot().clone();
+        let frame = every.frames;
 
-        let frame = found.frames;
         let live: Vec<usize> = (0..before.bombs.len())
             .filter(|&s| before.bombs[s].status != 0 && before.bombs[s].y < BOMB_CONTACT_FLOOR)
             .collect();
         if !live.is_empty() {
-            found.live_bomb_frames += 1;
-        }
-        let views = p250_scan_views(&m);
-        for slot in &live {
-            let bomb = before.bombs[*slot];
-            // The gained-column shape only. Any other frame the shell pass had the same
-            // geometry one pass earlier, so the draw scan has nothing the shell pass missed.
-            if u16::from(bomb.x_hi) != u16::from(bomb.old_x_hi) + 1 {
-                continue;
-            }
-            found.gained_frames += 1;
-            for merge in p210_merge_time_bytes(&m, &before, *slot) {
-                if merge.sprite & 0x7f == 0 {
-                    continue;
+            every.live_bomb_frames += 1;
+            gained.live_bomb_frames += 1;
+            let window = scan_window_from_machine(&m);
+            for slot in &live {
+                let bomb = before.bombs[*slot];
+                let is_gained = u16::from(bomb.x_hi) == u16::from(bomb.old_x_hi) + 1;
+                if is_gained {
+                    every.gained_frames += 1;
+                    gained.gained_frames += 1;
                 }
-                found.merge_bytes += 1;
-                if merge.lit_before != 0 {
-                    found.lit_bytes += 1;
-                }
-                let bit = (merge.sprite & 0x7f).trailing_zeros() as u16;
-                let gained = u16::from(bomb.x_hi) + u16::from(merge.side);
-                let scan_pixel = gained * 7 - 7 + bit;
-                let row_after = u16::from(bomb.y) + u16::from(merge.row_off) + 1;
-                if scan_pixel > 255 {
-                    continue;
-                }
-                for (status, pixel, row) in views {
-                    if status == 0 {
-                        continue;
-                    }
-                    found.views += 1;
-                    let rows_match = u16::from(row) == row_after;
-                    let pixels_match = u16::from(pixel) == scan_pixel;
-                    let row_dy = i32::from(row) - i32::from(row_after);
-                    let pixel_dy = i32::from(pixel) - i32::from(scan_pixel);
-                    let row_gap = row_dy.unsigned_abs() as u16;
-                    let pixel_gap = pixel_dy.unsigned_abs() as u16;
-                    if found.closest_row_dy.is_none_or(|best| row_gap < best) {
-                        found.closest_row_dy = Some(row_gap);
-                    }
-                    if found.closest_pixel_dy.is_none_or(|best| pixel_gap < best) {
-                        found.closest_pixel_dy = Some(pixel_gap);
-                    }
-                    if rows_match && pixels_match {
-                        found.both += 1;
-                        if !found.candidates.contains(&frame) {
-                            found.candidates.push(frame);
+                for entry in p251_merge_time_bytes(&m, &before, *slot) {
+                    let row_after = bomb.y + entry.row_off + 1;
+                    let column = bomb.x_hi + entry.side;
+                    for (funnel, count) in [(&mut every, true), (&mut gained, is_gained)] {
+                        if !count {
+                            continue;
                         }
-                    } else if rows_match {
-                        found.row_only += 1;
-                    } else if pixels_match {
-                        found.pixel_only += 1;
+                        funnel.merge_bytes += 1;
+                        if entry.lit_before == 0 {
+                            continue;
+                        }
+                        funnel.scan_entries += 1;
+                        p251_walk(&entry, row_after, column, &window, frame, funnel);
                     }
                 }
             }
@@ -1022,117 +1069,161 @@ fn p250_census_seeded(rng_seed: u32) -> P250Census {
         let pc = m.run_frame(400_000);
         m.key_up();
         if pc != MAIN {
-            assert_eq!(
-                pc, KEYLOOP,
-                "frame {}: left MAIN to {pc:#06X}",
-                found.frames
-            );
+            assert_eq!(pc, KEYLOOP, "frame {frame}: left MAIN to {pc:#06X}");
             break;
         }
         assert_eq!(
             game.page().page().as_slice(),
             page_of(&m).as_slice(),
-            "frame {}: the page drifted — the census below would no longer be the board's",
-            found.frames
+            "frame {frame}: the page drifted — the funnel below would no longer be the board's"
         );
-        found.frames += 1;
+        every.frames += 1;
+        gained.frames += 1;
     }
-    found
+    (every, gained)
 }
 
-/// 【P250a】the draw-kill funnel, in gate: 【P213a】 said the densest firing life hands the draw
-/// pass **nothing**; this measures **where** it stops, every frame, on the world's own bytes.
+/// 【P251a】the funnel, counted at the machine's gates — and the retraction of 【P250a】.
 ///
-/// The funnel it pins (seed `$8ACE`, the `decide` bot, one whole life to its 5,128th frame):
+/// 【P250a】 read the scan body correctly (it touches no page byte) and then drew the wrong
+/// conclusion from it, writing that `lit_before` is only the domain model's supply condition.
+/// It is not: `$6AA7 cmp $6BCE,X` / `$6AAA beq` / `$6AAC jsr $6AC9` put that test on the **call
+/// site**, so a dark merge byte never enters the window. Re-counted with the entry gate back in
+/// place and with the domain's own resolvers for the other two gates, the densest firing life
+/// (seed `$8ACE`, 5,128 frames, the same ride 【P213a】 pins) says:
 ///
-/// * **77** frames began with a live bomb above the contact floor;
-/// * **10** of those had a bomb that gained a byte column (`x_hi == old_x_hi + 1`) — the only
-///   shape where the mid-draw scan can see a contact the shell pass had not eaten first;
-/// * those passes painted **48** sprite bytes, and the eight-view scan walked **298** live
-///   views against them (a byte with fewer than eight live slots compares fewer times);
-/// * **0** views passed `$6AE7 cpy $77`, **0** matched the compared column, so **0** reached
-///   the mask AND and the kill store — and **0** merge byte had been inked beforehand either.
+/// * [`P251Funnel::merge_bytes`] sprite bytes were about to be painted by an armed pass, and
+///   [`P251Funnel::scan_entries`] of them were already lit ⇒ **that many** calls into the scan;
+/// * the views walked got as far as `status_live` → `row_pass` → `column_pass` → `mask_pass`,
+///   and `mask_pass == 0`: no frame of this life reaches `$6AFF`/`$6B01`/`$6B06`;
+/// * the closest approaches (`closest_row_gap` on the row gate, `closest_column_gap` on the
+///   page-column gate, both on the machine's own tables) say by how much the world missed it.
 ///
-/// The two `closest_*_dy` readings are the part that is not a zero: over those 298 views the
-/// world came within **one row** of the compared row and within **two pixel columns** of the
-/// compared column. One row is exactly the size of 【P210a】's off-by-one (`$6A9C inc $77` steps
-/// the row *before* the store, so a shell sitting on the sprite byte can never equal the row the
-/// scan compares) — measured now rather than argued.
+/// **What the densest firing life actually measures** (pinned by the asserts below, not printed
+/// as prose): 608 painted bytes, **one** lit among them ⇒ the machine called the scan **once** in
+/// 5,128 frames. That call walked all eight window slots, six held a live record, and **none**
+/// passed `$6AEA cpy $77` — the closest sat **one row** away, which is exactly 【P210a】's
+/// off-by-one (`$6A9C inc $77` steps the row before the store). So the story this life tells is
+/// not "the spray missed the column": it is that the byte under a falling bomb is essentially
+/// never inked, so the scan is barely ever entered — and in the ten gained-column passes, where
+/// only the draw pass could have seen the contact, it is entered **zero** times.
 ///
-/// ★The reading that changed this batch's口径: **the scan never reads the page.** Its gates are
-/// `shell.y.hi == $77`, `XC_TO_BYTE[shell.pixel] == $7B`, `XC_TO_PIXEL[shell.pixel] & $7C`;
-/// 【P210a】's `lit_before` is the *domain* model's supply condition, not a machine gate — so the
-/// census counts both (`merge_bytes` all painted bytes vs `lit_bytes` pre-inked ones) instead of
-/// filtering on the ink. Filtering on it would have hidden 48 bytes and 298 views.
-///
-/// What it does **not** prove: that no legal stimulus anywhere reaches the kill — one bot law,
-/// one seed, the shell table read at the frame boundary rather than at scan time, and the column
-/// gate measured on 【P210a】's pixel口径, which is **stricter** than the machine's byte-lo
-/// compare (that one repeats every page line, so a column match the census can miss exists only
-/// 40 pixels away). It does not re-derive the merge geometry (【P210a】 owns it) and it does not
-/// say whether the domain's own kill rule matches the machine's three gates — the zeros are the
-/// same either way, which is exactly why the natural witness still has to be chased.
+/// What it does **not** prove: that no legal stimulus reaches the kill — one bot law, one seed,
+/// and the window is read at the frame boundary rather than at scan time. And the retraction is
+/// not a free pass for 【P210a】 either: its "the witness needs a boundary where the rest of the
+/// world already lit the byte" is now *restated as the machine's own entry gate* — a stronger
+/// claim than the one 【P250a】 printed, and still weaker than "unreachable". The next question
+/// is who could ink a byte under a falling bomb (the other bomb's own trail, a para, the
+/// ground, a shell's own residue), not how to aim at a column.
 #[test]
-fn p250a_the_row_gate_census_counts_a_whole_life() {
-    let found = p250_census_seeded(0x8ACE);
-    if std::env::var("P250A_TRACE").is_ok() {
-        println!("census {found:?}");
+fn p251a_the_scan_entry_gate_counts_a_whole_life() {
+    let (every, gained) = p251_funnel_seeded(0x8ACE);
+    if std::env::var("P251A_TRACE").is_ok() {
+        println!("every  {every:?}");
+        println!("gained {gained:?}");
     }
-    assert_eq!(found.frames, 5_128, "the firing life changed shape");
+    assert_eq!(every.frames, 5_128, "the firing life changed shape");
     assert_eq!(
         (
-            found.live_bomb_frames,
-            found.gained_frames,
-            found.merge_bytes,
-            found.views
+            every.merge_bytes,
+            every.scan_entries,
+            every.views,
+            every.status_live,
+            every.row_pass,
+            every.column_pass,
+            every.mask_pass
         ),
-        (77, 10, 48, 298),
-        "the funnel moved — live-bomb frames / gained-column frames / painted bytes / scan views: \
-         {found:?}"
+        (608, 1, 8, 6, 0, 0, 0),
+        "the funnel moved — painted bytes / scan entries / views / live / row / column / mask: \
+         {every:?}"
     );
     assert_eq!(
-        found.lit_bytes, 0,
-        "something inked a merge byte before the leg reached it: {found:?}"
+        every.closest_row_gap,
+        Some(1),
+        "the one scan entry of this life no longer misses the row gate by exactly the off-by-one \
+         【P210a】 names: {every:?}"
     );
     assert_eq!(
-        (found.row_only, found.pixel_only),
-        (0, 0),
-        "a view passed a gate the funnel said nobody reached: {found:?}"
+        (gained.merge_bytes, gained.scan_entries, gained.views),
+        (80, 0, 0),
+        "the gained-column subset moved — the shape 【P160a】 identified no longer behaves: \
+         {gained:?}"
     );
     assert_eq!(
-        (found.closest_row_dy, found.closest_pixel_dy),
-        (Some(1), Some(2)),
-        "the closest approach moved off the one-row off-by-one: {found:?}"
+        every.mask_pass, 0,
+        "a frame reached the machine's kill condition: {every:?} — 【P210a】's construction is no \
+         longer the only witness, re-run it against this ride"
     );
     assert_eq!(
-        (found.both, found.candidates.len()),
-        (0, 0),
-        "the world handed the draw pass a kill-shaped view after all: {found:?} — 【P210a】's \
-         construction is no longer the only witness; re-run it against this ride"
+        every.candidates, gained.candidates,
+        "the two funnels disagree"
+    );
+    assert!(
+        gained.scan_entries <= gained.merge_bytes && every.scan_entries <= every.merge_bytes,
+        "scan entries cannot exceed the bytes that could call them: {every:?} / {gained:?}"
+    );
+    assert!(
+        every.views >= every.status_live
+            && every.status_live >= every.row_pass
+            && every.row_pass >= every.column_pass
+            && every.column_pass >= every.mask_pass,
+        "the gate ladder is not monotone — a gate is being counted out of order: {every:?}"
     );
 }
 
-/// 【P250a】probe: the same census over more lives, so the "never" is not one seed's.
+/// 【P251a】probe: the same two funnels over more lives.
 #[test]
-#[ignore = "P250a probe"]
-fn p250a_probe_census_across_seeds() {
+#[ignore = "P251a probe"]
+fn p251a_probe_funnel_across_seeds() {
     for seed in [0x8ACEu32, 0x0000, 0x291B, 0x1234] {
         let started = std::time::Instant::now();
-        let found = p250_census_seeded(seed);
+        let (every, gained) = p251_funnel_seeded(seed);
         println!(
-            "seed {seed:#06x}  frames {:5}  live {:5}  gained {:5}  lit {:5}  views {:6}  \
-             row_only {:4}  pixel_only {:4}  both {}  closest_dy {:?}  candidates {:?}  {:.1}s",
-            found.frames,
-            found.live_bomb_frames,
-            found.gained_frames,
-            found.lit_bytes,
-            found.views,
-            found.row_only,
-            found.pixel_only,
-            found.both,
-            found.closest_pixel_dy,
-            found.candidates,
+            "seed {seed:#06x}  frames {:5}  live {:5}  gained {:5}  |  every: bytes {:5} entries \
+             {:4} views {:6} live {:5} row {:4} col {:4} mask {:3}  rowgap {:?} colgap {:?}  \
+             cand {:?}  |  gained: bytes {:4} entries {:3} views {:5} mask {:3}  {:.1}s",
+            every.frames,
+            every.live_bomb_frames,
+            every.gained_frames,
+            every.merge_bytes,
+            every.scan_entries,
+            every.views,
+            every.status_live,
+            every.row_pass,
+            every.column_pass,
+            every.mask_pass,
+            every.closest_row_gap,
+            every.closest_column_gap,
+            every.candidates,
+            gained.merge_bytes,
+            gained.scan_entries,
+            gained.views,
+            gained.mask_pass,
             started.elapsed().as_secs_f64(),
         );
     }
+}
+
+/// 【P251a】the retraction, quoted from the listing: the scan's entry **is** a branch on the
+/// merge, for both sprite bytes. This is the line 【P250a】 did not read before concluding that
+/// `lit_before` was only the domain's business — and it is why the two addresses the funnel
+/// names ([`P251_DARK_ENTRY_PC`] the test, [`P251_SCAN_CALL_PC`] the call) are load-bearing
+/// rather than decoration.
+#[test]
+fn p251a_the_scan_entry_is_a_branch_on_the_merge_in_the_listing() {
+    let l = listing();
+    let asked = "p251a scan entry gate";
+    // left sprite byte: merge, compare against the sprite, branch over the call when dark
+    assert!(l.at(0x6AA5, asked).is("STA", "($7D),Y"));
+    assert!(l.at(0x6AA7, asked).is("CMP", "$6BCE,X"));
+    assert!(l.at(P251_DARK_ENTRY_PC, asked).is("BEQ", "$6AAF"));
+    assert!(l.at(P251_SCAN_CALL_PC, asked).is("JSR", "$6AC9"));
+    // right sprite byte: the same three lines with the other table byte and the other entry
+    assert!(l.at(0x6AB5, asked).is("STA", "($7D),Y"));
+    assert!(l.at(0x6AB7, asked).is("CMP", "$6BCF,X"));
+    assert!(l.at(0x6ABA, asked).is("BEQ", "$6ABF"));
+    assert!(l.at(0x6ABC, asked).is("JSR", "$6ACF"));
+    // and the call target really is the scan, whose first job is to publish $7C
+    assert!(l.at(0x6AC9, asked).is("LDA", "$6BCE,X"));
+    assert!(l.at(0x6AD2, asked).is("STA", "$7C"));
 }
