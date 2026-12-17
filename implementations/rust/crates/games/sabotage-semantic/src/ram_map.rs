@@ -1645,3 +1645,84 @@ pub(crate) const UPDATE_FLIERS_ERASE_DRAW_RETURN: u16 = 0x6304;
 /// four-line scan through the bail, **not** through the next-shell edge, which is why the fused layer
 /// bails out of its loop on this byte instead of continuing.
 pub(crate) const DRAW_BOMB_BOMB_FX_RETURN: u16 = 0x6B0C;
+
+// ── 【P248a】 two entries the routine table never booked, plus the five landings they left ──
+// ★Both addresses live **inside** somebody else's booked range and carry nothing but the
+// disassembler's synthetic label, so 【P233a】's word ruler cannot run here: `L_5402:`/`L_5460:` say
+// only "a branch target lives here". They are named by role, after 【P241a】 — and the role words are
+// not even ours: this crate has called them `GetShrapnelBitmap` (`rules.rs`/`updates.rs`) and "the
+// `$5460` gate" (`game.rs`'s `Screen::gate_probe`) since the screen-fed differentials. ★Five calls,
+// five label-less landings, and for once **no** dispatch arm: neither address is a pc the machine ever
+// sat on at a frame boundary, so this batch moves the split ruler five times and the four-digit ruler
+// five times, and leaves the key count alone.
+
+/// `$5402` — `GetShrapnelBitmap`. ★A shared helper the routine table never booked: its own bytes
+/// `$5402`–`$541F` sit **inside** `update_shrapnel`'s row
+/// `| `$52EE` | `$5420` | shrapnel | `update_shrapnel` |`, and the listing prints only the synthetic
+/// `L_5402:` here — ★while the byte right before it, `$5401 60 RTS`, is that routine's own labelled
+/// `UpdateShrapnel_Return`. One byte apart, and the difference is the whole claim: `$5401` is where
+/// `update_shrapnel` ends, `$5402` is a helper that lives in its shadow.
+/// ★It is not a second way into its caller's routine (【P241a】's shape) but a helper that takes its
+/// **arguments in zero page**: its first instruction is `A5 86 LDA $86`, and every one of its four
+/// callers stores that byte **two** bytes before its `JSR` (`$52FD`/`$533C`/`$554B`/`$563F`), each after
+/// putting the fragment's column into `$83`. It indexes the status pair `shrapnel_addrs $5658,X` into
+/// `($80,$81)`, takes the fine offset from `shrapnel_offsets $5651,X`, and copies **10 bytes** down
+/// into the sprite buffer `$76..$7F` — ★the very buffer `draw_shrap_frag` reads at `$5447 LDA $76,X`.
+/// The ROM calls it from **4** places, and ★those four sit in **three different routines** — `$52FF`
+/// (erase pass, `shrp_old_status`) and `$533E` (draw pass, `shrp_status`) in `update_shrapnel`,
+/// `$554D` in `test_shrp_hit_para`, `$5641` in `test_shrp_hit_flier` — the last two on their **hit
+/// tails**, right after the burst and the score have been paid, staging the fragment's next-frame
+/// image. ★Four `JSR` rows, no table row, no label of its own: the same three readings that would
+/// name a routine all come back empty here, which is why the name says only what the byte does.
+pub(crate) const GET_SHRAPNEL_BITMAP_ENTRY: u16 = 0x5402;
+/// `$5460` — ★the **gate** entry of `draw_shrap_frag`: the second way into the routine the table
+/// books as `| `$5420` | `$5491` | shrapnel | `draw_shrap_frag` |`, marked by the listing only with
+/// the synthetic `L_5460:`. ★Same walk, different question: both entries carry `X` into `$84`, walk
+/// ten bytes over the same `hires_addr_hi $4D5E,X`/`hires_addr_lo $4E1E,X` row pair and stop at
+/// `CPX #$0A`; the drawing entry masks with the parity colours and **writes** the page back
+/// (`AND $8D`/`EOR ($80),Y`/`STA ($80),Y`), while this one only **asks**
+/// (`AND #$7F`/`AND ($80),Y`/`BNE $548F`) and answers **in the carry** — walking off the end leaves C
+/// set (the `CPX #$0A` that breaks the loop), while a hit of ink runs `$548F CLC` before its `RTS`.
+/// ★That carry is exactly what its caller reads: the landing `$534D` is `B0 13 BCS $5362`, so "the
+/// gate is shut" means "skip the collision tail". The ROM calls it from **1** place — `$534A`, inside
+/// `update_shrapnel`'s own second pass — and this crate's own oldest word for it is
+/// `Screen::gate_probe`, the `$5460` gate.
+pub(crate) const SHRAP_FRAG_GATE_ENTRY: u16 = 0x5460;
+
+/// `$5302` — the return of `$52FF JSR $5402 GetShrapnelBitmap`, in `update_shrapnel`'s **erase** pass:
+/// the caller has just put `shrp_old_status` into `$86`, so the bitmap staged here is the one the
+/// fragment is wearing **now**, which is what an XOR erase needs. ★No label; `UpdateShrapnel_Loop_52F2`
+/// (`$52F2`) is printed before it and `UpdateShrapnel_Loop_531D` (`$531D`) after. The landing byte is
+/// `A6 85 LDX $85 ; X ← [$0085]` — ★the pass reloads the slot index at the byte it returns to, the
+/// same byte its twin below returns to, which is why the ruler asks for the call site, not for a
+/// unique landing.
+pub(crate) const UPDATE_SHRAPNEL_ERASE_BITMAP_RETURN: u16 = 0x5302;
+/// `$5341` — the return of `$533E JSR $5402 GetShrapnelBitmap`, in `update_shrapnel`'s **draw** pass
+/// (`shrp_status` went into `$86` three bytes earlier). ★Same landing instruction as
+/// [`UPDATE_SHRAPNEL_ERASE_BITMAP_RETURN`] (`A6 85 LDX $85`) and no label of its own; the two are told
+/// apart only by which `JSR` reached them — ★that is the whole reason this ruler keys on the call site.
+/// The pass reads `shrp_xhi $585E,X` from here, where the erase pass reads `shrp_old_xhi $58C0,X`.
+pub(crate) const UPDATE_SHRAPNEL_DRAW_BITMAP_RETURN: u16 = 0x5341;
+/// `$534D` — the return of `$534A JSR $5460` (`SHRAP_FRAG_GATE_ENTRY`, the gate entry of
+/// `draw_shrap_frag`), in `update_shrapnel`'s draw pass. ★The only landing byte in this registry whose
+/// **value is the answer**: `B0 13 BCS $5362` reads the carry the gate left behind, so the name claims
+/// the call *and* says where the gate's answer is consumed — C set (no ink) jumps to
+/// `UpdateShrapnel_NoColl` (`$5362`). No label; `UpdateShrapnel_Loop_531D` (`$531D`) is printed before
+/// it and `UpdateShrapnel_NoColl` (`$5362`) after.
+pub(crate) const UPDATE_SHRAPNEL_GATE_RETURN: u16 = 0x534D;
+/// `$5550` — the return of `$554D JSR $5402 GetShrapnelBitmap`, on `test_shrp_hit_para`'s **hit tail**
+/// (the burst `$553B JSR $510E` has been paid and the live status/column re-staged). The landing byte
+/// is `18 CLC` and the byte after it is `60 RTS` — ★the tail stages the fragment's next-frame image and
+/// then returns to `update_shrapnel` with **carry clear**, which is how the caller learns the hit was
+/// consumed. ★No label; `TestShrpHitPara_Explode` (`$5527`) is printed before it and the neighbour
+/// routine's own entry `test_shrp_hit_flier` (`$5552`) immediately after — one byte separates this
+/// return from the next routine starting, which is why the ruler wants the call site.
+pub(crate) const TEST_SHRP_HIT_PARA_BITMAP_RETURN: u16 = 0x5550;
+/// `$5644` — the return of `$5641 JSR $5402 GetShrapnelBitmap`, on `test_shrp_hit_flier`'s **hit tail**
+/// (score paid at `$562F JSR $5BB8 increase_score`, then the live status/column re-staged). ★Its last
+/// three bytes are the same `18 CLC` / `60 RTS` tail as [`TEST_SHRP_HIT_PARA_BITMAP_RETURN`], one
+/// routine over: the two shrapnel hit tests answer their caller the same way. ★No label; the last word
+/// the listing prints before it is `TestShrpHitPara_Clash_560B` (`$560B`) — the disassembler keeps the
+/// `TestShrpHitPara_*` prefix clean through this routine's tail, so a reader hunting `TestShrpHitFlier_*`
+/// finds nothing here — and the data table `colors_even` (`$5646`) begins where this row ends.
+pub(crate) const TEST_SHRP_HIT_FLIER_BITMAP_RETURN: u16 = 0x5644;

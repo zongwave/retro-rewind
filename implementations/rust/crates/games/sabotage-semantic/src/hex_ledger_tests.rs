@@ -565,13 +565,20 @@ const EXCLUDED: [&str; 1] = ["generated"];
 /// this ruler moved four times for two names: two dispatch arms plus two label-less landing bytes
 /// (`$6304`/`$6B0C`); the operand bytes themselves belong to the split ruler below, which is why
 /// 4 and not 6.
+/// ★**【P248a】 took five more (175 → 170)**, all five of them label-less landing bytes, and ★this is
+/// the first batch where the address being named never opened a routine-table row: `$5402`
+/// (`GetShrapnelBitmap`) and `$5460` (the `draw_shrap_frag` gate) are booked **inside** someone
+/// else's range, so the callee book `CALLEES` gains **no** entry even though both rulers move five
+/// places — the word ruler cannot run there, and 【P241a】's role witnesses run instead. ★Neither
+/// address is a pc the machine sits on at a frame boundary either, so unlike 【P246a】/【P247a】 this
+/// batch moves **no** dispatch arm: five names, five steps on this ruler, five on the one below.
 const BUDGET: [(&str, usize); 6] = [
     ("cpu_ext", 0),
     ("data", 0),
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 175),
+    ("semantic_routines", 170),
 ];
 
 /// Every production file is inside its budget, and the named sites have not been deleted to
@@ -860,13 +867,20 @@ fn the_registry_spells_no_address_twice() {
 /// `JSR $6B1D` rows exactly), while `erase_draw_flier` was spelled once. ★One name per routine, one
 /// call per ROM `JSR` row — the equality the callee witness checks, and the reason a count of 2 here
 /// is not a duplicate but the machine's own two calls.
+/// ★**【P248a】 took five more (36 → 31)**: four hand-spelled `JSR $5402` rows (two in
+/// `update_shrapnel`'s erase and draw passes, one on each shrapnel hit tail — ★the same entry
+/// spelled four times because four routines ask it) plus the one `JSR $5460` gate call. ★For the
+/// first time the callee behind them is an address the routine table never booked, so this ruler
+/// drops five while [`CALLEES`](crate::domain_jsr_callee_naming_tests) stays exactly as long as it
+/// was: a lower number here is not always a new entry there, and the five role witnesses are what
+/// say why.
 const SPLIT_BUDGET: [(&str, usize); 6] = [
     ("cpu_ext", 0),
     ("data", 0),
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 36),
+    ("semantic_routines", 31),
 ];
 
 /// Every production file is inside its split-callee budget.

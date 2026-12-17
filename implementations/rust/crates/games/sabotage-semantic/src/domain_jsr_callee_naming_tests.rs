@@ -36,14 +36,17 @@ use crate::ram_map::{
     DRAW_BOMB_BOMB_FX_RETURN, DRAW_GUN_BASE_ENTRY, DRAW_PARA_BODY_ENTRY, DRAW_PARA_CHUTE_ENTRY,
     DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE, DRAW_SHRAP_FRAG_ENTRY, ERASE_DRAW_FLIER_ENTRY,
     EXPLODE_GUN_BASE_RETURN, EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN,
-    EXPLODE_GUN_SHRAPNEL_RETURN, EXPLODE_PARA_ENTRY, FIRE_SHELL_SCORE_RETURN, INCREASE_SCORE_ENTRY,
-    MAKE_SOUNDS_ENTRY, REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY, TEST_BOMB_SHOT_ENTRY,
-    TEST_FLIER_SHOT_ENTRY, TEST_PARA_SHOT_ENTRY, TEST_PARA_SHOT_SCORE_RETURN,
-    TEST_PARA_SHOT_SHRAPNEL_RETURN, TEST_SHRP_HIT_FLIER_ENTRY, TEST_SHRP_HIT_FLIER_SCORE_RETURN,
-    TEST_SHRP_HIT_FLIER_SHRAPNEL_RETURN, TEST_SHRP_HIT_PARA_ENTRY, TEST_SHRP_HIT_PARA_SCORE_RETURN,
-    TEST_SHRP_HIT_PARA_SHRAPNEL_RETURN, UPDATE_FLIERS_ERASE_DRAW_RETURN,
-    UPDATE_SHELLS_TEST_BOMB_RETURN, UPDATE_SHELLS_TEST_FLIER_RETURN,
-    UPDATE_SHELLS_TEST_PARA_RETURN, UPDATE_SHRAPNEL_ERASE_FRAG_RETURN,
+    EXPLODE_GUN_SHRAPNEL_RETURN, EXPLODE_PARA_ENTRY, FIRE_SHELL_SCORE_RETURN,
+    GET_SHRAPNEL_BITMAP_ENTRY, INCREASE_SCORE_ENTRY, MAKE_SOUNDS_ENTRY, REDRAW_GUN_ENTRY,
+    REDUCE_SCORE_ENTRY, SHRAP_FRAG_GATE_ENTRY, TEST_BOMB_SHOT_ENTRY, TEST_FLIER_SHOT_ENTRY,
+    TEST_PARA_SHOT_ENTRY, TEST_PARA_SHOT_SCORE_RETURN, TEST_PARA_SHOT_SHRAPNEL_RETURN,
+    TEST_SHRP_HIT_FLIER_BITMAP_RETURN, TEST_SHRP_HIT_FLIER_ENTRY, TEST_SHRP_HIT_FLIER_SCORE_RETURN,
+    TEST_SHRP_HIT_FLIER_SHRAPNEL_RETURN, TEST_SHRP_HIT_PARA_BITMAP_RETURN,
+    TEST_SHRP_HIT_PARA_ENTRY, TEST_SHRP_HIT_PARA_SCORE_RETURN, TEST_SHRP_HIT_PARA_SHRAPNEL_RETURN,
+    UPDATE_FLIERS_ERASE_DRAW_RETURN, UPDATE_SHELLS_TEST_BOMB_RETURN,
+    UPDATE_SHELLS_TEST_FLIER_RETURN, UPDATE_SHELLS_TEST_PARA_RETURN,
+    UPDATE_SHRAPNEL_DRAW_BITMAP_RETURN, UPDATE_SHRAPNEL_ERASE_BITMAP_RETURN,
+    UPDATE_SHRAPNEL_ERASE_FRAG_RETURN, UPDATE_SHRAPNEL_GATE_RETURN,
     UPDATE_SHRAPNEL_NO_COLL_FRAG_RETURN, UPDATE_SHRAPNEL_TEST_FLIER_RETURN,
     UPDATE_SHRAPNEL_TEST_PARA_RETURN,
 };
@@ -473,6 +476,67 @@ const RETURNS: [ReturnPoint; 19] = [
         callee_addr: 0x6B1D,
         landing: ("JMP", "$6B18"),
         needle: "jsr_to_abs(c, bus, BOMB_SHOT_FX_ENTRY, DRAW_BOMB_BOMB_FX_RETURN)",
+    },
+];
+
+/// ★**Five return points whose callee carries no section header** (【P248a】). 【P240a】's ruler asks
+/// the listing for `── $ADDR  callee  [group] ──` at the callee, because that header is what makes a
+/// return point's word lookup-able. `$5402` and `$5460` have neither a header nor a routine-table
+/// row: they sit **inside** `update_shrapnel`'s and `draw_shrap_frag`'s booked ranges carrying only
+/// the synthetic `L_5402:`/`L_5460:`, exactly like 【P241a】's `DRAW_PARA_CHUTE_ENTRY` (which is why
+/// it, too, is absent from `CALLEES`). So the shared ruler above cannot speak about them at all —
+/// and instead of weakening it for everyone, these five keep the same struct and the same machine
+/// questions (three-byte `JSR`, opcode `$20`, operand equal to the entry, `addr == call_site + 3`,
+/// the landing byte verbatim, ★no label here), run by [`the_header_less_return_points_still_get_a_full_ruler`],
+/// and they join the provenance ruler below through this array.
+const HELPER_RETURNS: [ReturnPoint; 5] = [
+    ReturnPoint {
+        name: "UPDATE_SHRAPNEL_ERASE_BITMAP_RETURN",
+        addr: UPDATE_SHRAPNEL_ERASE_BITMAP_RETURN,
+        call_site: 0x52FF,
+        callee: "GetShrapnelBitmap",
+        callee_addr: 0x5402,
+        landing: ("LDX", "$85"),
+        needle:
+            "jsr_to_abs(c, bus, GET_SHRAPNEL_BITMAP_ENTRY, UPDATE_SHRAPNEL_ERASE_BITMAP_RETURN)",
+    },
+    ReturnPoint {
+        name: "UPDATE_SHRAPNEL_DRAW_BITMAP_RETURN",
+        addr: UPDATE_SHRAPNEL_DRAW_BITMAP_RETURN,
+        call_site: 0x533E,
+        callee: "GetShrapnelBitmap",
+        callee_addr: 0x5402,
+        landing: ("LDX", "$85"),
+        needle: "jsr_to_abs(c, bus, GET_SHRAPNEL_BITMAP_ENTRY, UPDATE_SHRAPNEL_DRAW_BITMAP_RETURN)",
+    },
+    ReturnPoint {
+        name: "UPDATE_SHRAPNEL_GATE_RETURN",
+        addr: UPDATE_SHRAPNEL_GATE_RETURN,
+        call_site: 0x534A,
+        callee: "draw_shrap_frag",
+        callee_addr: 0x5460,
+        // ★the only landing in this registry whose value **is** the answer the callee left: the
+        // gate replies in the carry, and this byte reads it.
+        landing: ("BCS", "$5362"),
+        needle: "jsr_to_abs(c, bus, SHRAP_FRAG_GATE_ENTRY, UPDATE_SHRAPNEL_GATE_RETURN)",
+    },
+    ReturnPoint {
+        name: "TEST_SHRP_HIT_PARA_BITMAP_RETURN",
+        addr: TEST_SHRP_HIT_PARA_BITMAP_RETURN,
+        call_site: 0x554D,
+        callee: "GetShrapnelBitmap",
+        callee_addr: 0x5402,
+        landing: ("CLC", ""),
+        needle: "jsr_to_abs(c, bus, GET_SHRAPNEL_BITMAP_ENTRY, TEST_SHRP_HIT_PARA_BITMAP_RETURN)",
+    },
+    ReturnPoint {
+        name: "TEST_SHRP_HIT_FLIER_BITMAP_RETURN",
+        addr: TEST_SHRP_HIT_FLIER_BITMAP_RETURN,
+        call_site: 0x5641,
+        callee: "GetShrapnelBitmap",
+        callee_addr: 0x5402,
+        landing: ("CLC", ""),
+        needle: "jsr_to_abs(c, bus, GET_SHRAPNEL_BITMAP_ENTRY, TEST_SHRP_HIT_FLIER_BITMAP_RETURN)",
     },
 ];
 
@@ -1154,7 +1218,9 @@ fn the_p246a_shrapnel_windows_still_print_their_labels() {
 fn the_fused_layer_hands_each_return_point_to_the_call_it_belongs_to() {
     let fused = fused_uses();
     let reg = registry();
-    for point in RETURNS.iter() {
+    // ★【P248a】: the five header-less landings ride this ruler too — every claim it makes is about
+    // the call and the doc, none of it about a section header.
+    for point in RETURNS.iter().chain(HELPER_RETURNS.iter()) {
         assert_eq!(
             fused.matches(point.name).count(),
             1,
@@ -1507,6 +1573,460 @@ fn the_p247a_flier_and_bomb_windows_still_print_their_labels() {
                 "the window ${lo:04X}-${hi:04X} should still print the label `{label}` — it prints \
                  {kept:?}, and if the reader lost its labels then the two label-less flier/bomb \
                  returns of 【P247a】 are a statement about this file, not about the listing"
+            );
+        }
+    }
+}
+
+/// ★**The header-less five, on the same five machine questions** (【P248a】). Everything
+/// [`each_label_less_return_point_sits_where_the_jsr_leaves_it`] asks is asked here, except the one
+/// question these two entries cannot answer — a section header at the callee. What replaces it is
+/// the weaker but still checkable half: ★the **owning** routine's header still prints, so the role
+/// word "the erase-pass bitmap of `update_shrapnel`" still points at something the listing books.
+#[test]
+fn the_header_less_return_points_still_get_a_full_ruler() {
+    let l = listing();
+    let text = listing_text();
+    for point in HELPER_RETURNS.iter() {
+        let call = l.at(point.call_site, point.name);
+        assert_eq!(
+            call.bytes.first(),
+            Some(&0x20),
+            "{}: ${:04X} must be a JSR (opcode $20) for a return point to exist there: {:?}",
+            point.name,
+            point.call_site,
+            call.bytes
+        );
+        assert_eq!(
+            call.bytes.len(),
+            3,
+            "{}: a JSR is three bytes; a wider instruction at ${:04X} moves the return",
+            point.name,
+            point.call_site
+        );
+        assert!(
+            call.is("JSR", &format!("${:04X}", point.callee_addr)),
+            "{}: ${:04X} should call ${:04X} (`{}`), got `{} {}`",
+            point.name,
+            point.call_site,
+            point.callee_addr,
+            point.callee,
+            call.mnemonic,
+            call.operand
+        );
+        assert_eq!(
+            point.call_site + 3,
+            point.addr,
+            "{}: the return point of a three-byte JSR is the address + 3",
+            point.name
+        );
+        let land = l.at(point.addr, point.name);
+        assert!(
+            land.is(point.landing.0, point.landing.1),
+            "{}: ${:04X} should be `{} {}`, got `{} {}`",
+            point.name,
+            point.addr,
+            point.landing.0,
+            point.landing.1,
+            land.mnemonic,
+            land.operand
+        );
+        assert!(
+            !l.labels.contains_key(&point.addr),
+            "the listing now labels ${:04X} with {:?} — this name is ours and claims only which \
+             call returns here, so switch it to the listing's word instead of leaving the two apart",
+            point.addr,
+            l.labels.get(&point.addr)
+        );
+    }
+    // ★The stand-in for the header the callee cannot show: the routine that **books** these bytes is
+    // still opened by its own header, which is what makes a role word like "the erase-pass bitmap"
+    // or "the `$5460` gate" something a later reader can look up.
+    for (addr, word) in [
+        (0x52EEu16, "update_shrapnel"),
+        (0x5420, "draw_shrap_frag"),
+        (0x5491, "test_shrp_hit_para"),
+        (0x5552, "test_shrp_hit_flier"),
+    ] {
+        assert!(
+            text.contains(&format!("── ${addr:04X}  {word}  [")),
+            "the routine that books `${addr:04X}` (`{word}`) should still be opened by a section \
+             header — the five 【P248a】 return points have no header of their own, so this is the \
+             only lookup left to them"
+        );
+    }
+}
+
+/// ★**A shared helper the routine table never booked** (【P248a】). `$5402` is called from four
+/// places in three different routines, so it is a helper rather than 【P241a】's second way into a
+/// routine — and yet the listing gives it nothing but `L_5402:`, ★while the byte immediately before
+/// it carries `update_shrapnel`'s own labelled `UpdateShrapnel_Return`. One byte apart, and that is
+/// the whole claim: the table books `$52EE`–`$5420` as one routine, and this helper lives in its
+/// shadow. Seven facts, machine first:
+/// 1. the synthetic label at `$5402`, the real one at `$5401`;
+/// 2. no table row starts here, and the row that owns it still prints;
+/// 3. ★it takes its argument in zero page — `LDA $86` first, and each of the four callers writes
+///    `$86` two bytes before its `JSR`;
+/// 4. exactly four `JSR` rows, sitting in **three** different booked routines;
+/// 5. it writes the sprite buffer `$76,X`, which `draw_shrap_frag` reads back at `$5447`;
+/// 6. ★it has a real label **inside** itself (`UpdateShrapnel_Loop_5417`) and none at its own entry;
+/// 7. our layer names the entry four times, leaves no operand pair, and the doc cites the count.
+#[test]
+fn the_shrapnel_bitmaps_shared_helper_entry_is_named_by_role() {
+    let l = listing();
+    let text = listing_text();
+    let entry = 0x5402u16;
+    assert_eq!(
+        GET_SHRAPNEL_BITMAP_ENTRY, entry,
+        "every address below is written out by hand, so the constant this witness is about has to \
+         be the address they were read against"
+    );
+
+    // 1. synthetic here, real one byte earlier.
+    assert_eq!(
+        l.labels.get(&entry).cloned().unwrap_or_default(),
+        vec!["L_5402".to_string()],
+        "★the only label the listing prints at `$5402` should be its synthetic `L_5402:` — this \
+         name is a role, and it stops being one the moment the listing has a word of its own here"
+    );
+    assert!(
+        l.labels
+            .get(&(entry - 1))
+            .map(|seen| seen.iter().any(|word| word == "UpdateShrapnel_Return"))
+            .unwrap_or(false),
+        "`$5401` should carry `update_shrapnel`'s own `UpdateShrapnel_Return` — ★one byte separates \
+         the end of that routine from a helper nobody booked, and if the listing stops printing \
+         that, the shadow this name lives in has changed shape"
+    );
+
+    // 2. no table row of its own; the row that owns it still prints.
+    assert!(
+        !text.contains("| `$5402` |"),
+        "the routine table now books a row starting at `$5402` — if the listing has come to call \
+         this a routine of its own, this constant should carry its word instead of a role"
+    );
+    assert!(
+        text.contains("| `$52EE` | `$5420` | shrapnel | `update_shrapnel` |"),
+        "the row that owns `$5402` (the `$52EE`–`$5420` range) should still be printed"
+    );
+
+    // 3. the argument travels in zero page.
+    assert!(
+        l.at(entry, "GET_SHRAPNEL_BITMAP_ENTRY").is("LDA", "$86"),
+        "the helper's first instruction should read its argument out of `$86`, got `{} {}`",
+        l.at(entry, "GET_SHRAPNEL_BITMAP_ENTRY").mnemonic,
+        l.at(entry, "GET_SHRAPNEL_BITMAP_ENTRY").operand
+    );
+
+    // 4. four JSR rows, in three booked routines.
+    let mut calls: Vec<u16> = l
+        .mentions
+        .get(&entry)
+        .map(|rows| {
+            rows.iter()
+                .filter(|(_, line)| line.mnemonic == "JSR")
+                .map(|(from, _)| *from)
+                .collect()
+        })
+        .unwrap_or_default();
+    calls.sort_unstable();
+    assert_eq!(
+        calls,
+        vec![0x52FF, 0x533E, 0x554D, 0x5641],
+        "the ROM should call `$5402` from the two shrapnel passes and the two hit tails, and \
+         nothing else; it prints {calls:?}"
+    );
+    for site in calls.iter().copied() {
+        let store = l.at(site - 2, "GET_SHRAPNEL_BITMAP_ENTRY");
+        assert!(
+            store.is("STA", "$86"),
+            "`${site:04X} JSR $5402` should be preceded by `STA $86` at ${:04X} — the argument is \
+             zero page, so a caller that stopped staging it would make this helper read a stale \
+             status; the listing shows `{} {}`",
+            site - 2,
+            store.mnemonic,
+            store.operand
+        );
+    }
+    let owners: Vec<&str> = calls
+        .iter()
+        .map(|site| {
+            if *site < 0x5420 {
+                "update_shrapnel"
+            } else if *site < 0x5552 {
+                "test_shrp_hit_para"
+            } else {
+                "test_shrp_hit_flier"
+            }
+        })
+        .collect();
+    let mut distinct = owners.clone();
+    distinct.sort_unstable();
+    distinct.dedup();
+    assert_eq!(
+        distinct,
+        vec!["test_shrp_hit_flier", "test_shrp_hit_para", "update_shrapnel"],
+        "★the four calls should be spread over **three** booked routines ({owners:?}) — that spread \
+         is what makes `$5402` a shared helper rather than a second entry into one of them"
+    );
+
+    // 5. the buffer it stages is the buffer the drawing routine reads.
+    assert!(
+        l.at(0x5419, "GET_SHRAPNEL_BITMAP_ENTRY").is("STA", "$76,X"),
+        "the helper should copy its ten bytes down through `STA $76,X`, got `{} {}`",
+        l.at(0x5419, "GET_SHRAPNEL_BITMAP_ENTRY").mnemonic,
+        l.at(0x5419, "GET_SHRAPNEL_BITMAP_ENTRY").operand
+    );
+    assert!(
+        l.at(0x5447, "GET_SHRAPNEL_BITMAP_ENTRY").is("LDA", "$76,X"),
+        "`draw_shrap_frag` should read that same buffer back at `$5447 LDA $76,X`, got `{} {}`",
+        l.at(0x5447, "GET_SHRAPNEL_BITMAP_ENTRY").mnemonic,
+        l.at(0x5447, "GET_SHRAPNEL_BITMAP_ENTRY").operand
+    );
+
+    // 6. a booked-looking label inside, none at the entry.
+    assert!(
+        l.labels
+            .get(&0x5417)
+            .map(|seen| seen.iter().any(|word| word == "UpdateShrapnel_Loop_5417"))
+            .unwrap_or(false),
+        "★the helper's own copy loop carries a real label (`UpdateShrapnel_Loop_5417`) while its \
+         entry carries only a synthetic one — that asymmetry is the disassembler's own evidence \
+         that it walked these bytes as part of `update_shrapnel`"
+    );
+
+    // 7. our layer.
+    let fused = fused_layer();
+    assert_eq!(
+        fused_uses().matches("GET_SHRAPNEL_BITMAP_ENTRY").count(),
+        4,
+        "the fused layer should call this entry exactly as often as the ROM does"
+    );
+    assert!(
+        !fused.contains("0x02, 0x54") && !fused.contains("0x02, 0x54;"),
+        "`$5402` should now travel as GET_SHRAPNEL_BITMAP_ENTRY, still spelled as operand bytes above"
+    );
+    assert!(
+        !fused.contains("0x5402"),
+        "the four-digit spelling of `$5402` should be gone from the fused layer too"
+    );
+    let doc = doc_of(&registry(), "GET_SHRAPNEL_BITMAP_ENTRY");
+    for cite in ["**4** place", "$5402", "L_5402", "$52EE"] {
+        assert!(
+            doc.contains(cite),
+            "the registry doc should cite {cite} — the call count, the synthetic label and the \
+             routine whose range books it are the only way a later reader can re-find this: {doc}"
+        );
+    }
+}
+
+/// ★**The same routine's second entry, which asks instead of drawing** (【P248a】). `$5460` is the
+/// gate entry of `draw_shrap_frag`, booked nowhere, printed only as `L_5460:`. What makes it the
+/// *same routine* is the walk — the same `hires_addr_hi`/`hires_addr_lo` row pair, the same `CPX
+/// #$0A` bound — and what makes it a *different question* is everything that touches the page:
+/// 1. synthetic label, no table row, owning row still printed;
+/// 2. ★both entries load the same two row tables with the same addressing;
+/// 3. both stop at the same ten-byte bound;
+/// 4. ★the drawing entry masks with the parity colours and **writes** the page; this one masks
+///    `#$7F`, **reads** the page, and branches out on ink;
+/// 5. ★the answer travels in the carry: walking off the end leaves C set, ink runs `$548F CLC`, and
+///    the caller's landing byte `$534D BCS $5362` is the consumer;
+/// 6. one `JSR` in the ROM, one named call in our layer, and the doc cites the count.
+#[test]
+fn the_draw_shrap_frags_gate_entry_is_named_by_role() {
+    let l = listing();
+    let text = listing_text();
+    let gate = 0x5460u16;
+    assert_eq!(
+        SHRAP_FRAG_GATE_ENTRY, gate,
+        "every address below is written out by hand, so the constant this witness is about has to \
+         be the address they were read against"
+    );
+
+    // 1. booked nowhere, labelled by nothing.
+    assert_eq!(
+        l.labels.get(&gate).cloned().unwrap_or_default(),
+        vec!["L_5460".to_string()],
+        "★the only label the listing prints at `$5460` should be its synthetic `L_5460:`"
+    );
+    assert!(
+        !text.contains("| `$5460` |"),
+        "the routine table now books a row starting at `$5460` — if the listing has come to call \
+         this a routine of its own, this constant should carry its word instead of a role"
+    );
+    assert!(
+        text.contains("| `$5420` | `$5491` | shrapnel | `draw_shrap_frag` |"),
+        "the row that owns `$5460` (the `$5420`–`$5491` range) should still be printed"
+    );
+
+    // 2. same row tables, same addressing, from both entries.
+    for table in ["$4D5E", "$4E1E"] {
+        for (addr, asked) in [
+            (0x5439u16, "the drawing entry"),
+            (0x543E, "the drawing entry"),
+            (0x5468u16, "the gate entry"),
+            (0x546D, "the gate entry"),
+        ] {
+            let line = l.at(addr, "SHRAP_FRAG_GATE_ENTRY");
+            let want_hi = table == "$4D5E";
+            let is_hi = matches!(addr, 0x5439 | 0x5468);
+            if want_hi != is_hi {
+                continue;
+            }
+            assert!(
+                line.mnemonic == "LDA"
+                    && line.operand.contains(table)
+                    && line.operand.ends_with(",X"),
+                "{asked}: expected the `{table}` row load at ${addr:04X}, got `{} {}`",
+                line.mnemonic,
+                line.operand
+            );
+        }
+    }
+
+    // 3. the same ten-byte bound.
+    for (addr, asked) in [(0x545Bu16, "the drawing entry"), (0x548A, "the gate entry")] {
+        assert!(
+            l.at(addr, "SHRAP_FRAG_GATE_ENTRY").is("CPX", "#$0A"),
+            "{asked} should stop at `CPX #$0A` at ${addr:04X} — the walk is what makes these two \
+             entries one routine, got `{} {}`",
+            l.at(addr, "SHRAP_FRAG_GATE_ENTRY").mnemonic,
+            l.at(addr, "SHRAP_FRAG_GATE_ENTRY").operand
+        );
+    }
+
+    // 4. what each entry does to the page.
+    for (addr, mn, op) in [
+        (0x5449u16, "AND", "$8D"),
+        (0x544B, "EOR", "($80),Y"),
+        (0x544D, "STA", "($80),Y"),
+    ] {
+        assert!(
+            l.at(addr, "SHRAP_FRAG_GATE_ENTRY").is(mn, op),
+            "the drawing entry should hold `{mn} {op}` at ${addr:04X} — ★it is the writer, the gate \
+             is not; the listing prints `{} {}`",
+            l.at(addr, "SHRAP_FRAG_GATE_ENTRY").mnemonic,
+            l.at(addr, "SHRAP_FRAG_GATE_ENTRY").operand
+        );
+    }
+    for (addr, mn, op) in [
+        (0x5478u16, "AND", "#$7F"),
+        (0x547A, "AND", "($80),Y"),
+        (0x547C, "BNE", "$548F"),
+    ] {
+        assert!(
+            l.at(addr, "SHRAP_FRAG_GATE_ENTRY").is(mn, op),
+            "the gate entry should hold `{mn} {op}` at ${addr:04X} — ★it only asks the page, it \
+             never writes it; the listing prints `{} {}`",
+            l.at(addr, "SHRAP_FRAG_GATE_ENTRY").mnemonic,
+            l.at(addr, "SHRAP_FRAG_GATE_ENTRY").operand
+        );
+    }
+
+    // 5. the carry contract, read at both ends.
+    assert!(
+        l.at(0x548C, "SHRAP_FRAG_GATE_ENTRY").is("BCC", "$5464"),
+        "walking off the ten bytes should leave the gate by falling through with C set (the loop \
+         back-edge is `BCC $5464`), got `{} {}`",
+        l.at(0x548C, "SHRAP_FRAG_GATE_ENTRY").mnemonic,
+        l.at(0x548C, "SHRAP_FRAG_GATE_ENTRY").operand
+    );
+    assert!(
+        l.at(0x548F, "SHRAP_FRAG_GATE_ENTRY").is("CLC", "")
+            && l.at(0x5490, "SHRAP_FRAG_GATE_ENTRY").is("RTS", ""),
+        "the ink exit should be `CLC`/`RTS` — ★the answer is the carry, not a byte",
+    );
+    assert!(
+        l.at(UPDATE_SHRAPNEL_GATE_RETURN, "SHRAP_FRAG_GATE_ENTRY").is("BCS", "$5362"),
+        "★the caller reads that carry at `$534D`: `BCS $5362` skips the collision tail when the gate \
+         is shut, got `{} {}`",
+        l.at(UPDATE_SHRAPNEL_GATE_RETURN, "SHRAP_FRAG_GATE_ENTRY").mnemonic,
+        l.at(UPDATE_SHRAPNEL_GATE_RETURN, "SHRAP_FRAG_GATE_ENTRY").operand
+    );
+
+    // 6. one JSR in the ROM, one named call in our layer.
+    let mut calls: Vec<u16> = l
+        .mentions
+        .get(&gate)
+        .map(|rows| {
+            rows.iter()
+                .filter(|(_, line)| line.mnemonic == "JSR")
+                .map(|(from, _)| *from)
+                .collect()
+        })
+        .unwrap_or_default();
+    calls.sort_unstable();
+    assert_eq!(
+        calls,
+        vec![0x534A],
+        "the ROM should call `$5460` from `update_shrapnel`'s draw pass only; it prints {calls:?}"
+    );
+    let fused = fused_layer();
+    assert_eq!(
+        fused_uses().matches("SHRAP_FRAG_GATE_ENTRY").count(),
+        1,
+        "the fused layer should call the gate exactly as often as the ROM does"
+    );
+    assert!(
+        !fused.contains("0x60, 0x54") && !fused.contains("0x5460"),
+        "`$5460` should now travel as SHRAP_FRAG_GATE_ENTRY, with no operand pair or four-digit \
+         spelling left above"
+    );
+    let doc = doc_of(&registry(), "SHRAP_FRAG_GATE_ENTRY");
+    for cite in ["**1** place", "$5460", "L_5460", "$5420"] {
+        assert!(
+            doc.contains(cite),
+            "the registry doc should cite {cite} — the single call site, the synthetic label and the \
+             routine whose range books it are the only way a later reader can re-find this: {doc}"
+        );
+    }
+}
+
+/// ★【P248a】's copy of the label-window guard: five landings carry no label, and four of those \
+/// claims are "the labels **around** this byte still print". If the reader lost its labels, every
+/// one of those claims would be a statement about this file instead of about the listing.
+#[test]
+fn the_p248a_shrapnel_windows_still_print_their_labels() {
+    let l = listing();
+    let cases: [(u16, u16, &[&str]); 4] = [
+        (
+            0x52F2,
+            0x531D,
+            &["UpdateShrapnel_Loop_52F2", "UpdateShrapnel_Loop_531D"],
+        ),
+        (
+            0x531D,
+            0x5362,
+            &["UpdateShrapnel_Loop_531D", "UpdateShrapnel_NoColl"],
+        ),
+        (
+            0x5527,
+            0x5552,
+            &["TestShrpHitPara_Explode", "test_shrp_hit_flier"],
+        ),
+        (
+            0x560B,
+            0x5646,
+            &["TestShrpHitPara_Clash_560B", "colors_even"],
+        ),
+    ];
+    for (lo, hi, wanted) in cases {
+        let range = lo..=hi;
+        let mut kept: Vec<String> = l
+            .labels
+            .iter()
+            .filter(|(addr, _)| range.contains(*addr))
+            .flat_map(|(_, seen)| seen.iter().cloned())
+            .collect();
+        kept.sort();
+        kept.dedup();
+        for label in wanted.iter().copied() {
+            assert!(
+                kept.iter().any(|seen| seen == label),
+                "the window ${lo:04X}-${hi:04X} should still print the label `{label}` — it prints \
+                 {kept:?}, and if the reader lost its labels then the five label-less shrapnel \
+                 bitmap/gate returns of 【P248a】 are a statement about this file, not about the \
+                 listing"
             );
         }
     }
