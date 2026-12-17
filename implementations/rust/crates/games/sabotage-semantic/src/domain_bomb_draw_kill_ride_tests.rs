@@ -2571,7 +2571,7 @@ type P256Row = (u8, u32, u32, Option<u32>, u32, u32, u32, u32);
 #[test]
 fn p256a_the_ink_table_across_the_variant_sweep() {
     let mut rows: Vec<P256Row> = Vec::new();
-    for variant in 0..10u8 {
+    for variant in 0..18u8 {
         let ink = p256_variant_ink_census(6_000, variant);
         assert_eq!(ink.variant, variant, "行标签必须是自己那条律");
         assert_eq!(
@@ -2609,6 +2609,17 @@ fn p256a_the_ink_table_across_the_variant_sweep() {
             (7, 3_151, 0, None, 0, 0, 0, 0),
             (8, 3_348, 0, None, 0, 0, 0, 0),
             (9, 719, 0, None, 0, 0, 0, 0),
+            // 【P257a】三条新族：开火相位 δ=0/1（10/11）、开火速率 extra=1/2/3（12/13/14）、
+            // 扫瞄相位 σ=5/10/15（15/16/17）——全部以变体 4（p=20 那一族）为基准；
+            // ★行 10 是行 4 的 δ=0 对照（按键流逐帧全等），行 15..17 全部死在首枚炸弹之前
+            (10, 5_128, 77, Some(4_943), 608, 1, 1, 1),
+            (11, 3_958, 0, None, 0, 0, 0, 0),
+            (12, 1_285, 0, None, 0, 0, 0, 0),
+            (13, 2_045, 0, None, 0, 0, 0, 0),
+            (14, 2_362, 0, None, 0, 0, 0, 0),
+            (15, 4_833, 0, None, 0, 0, 0, 0),
+            (16, 3_769, 0, None, 0, 0, 0, 0),
+            (17, 3_454, 0, None, 0, 0, 0, 0),
         ]
         .as_slice(),
         "送墨表：(变体, 死亡帧, 有活炸弹的帧数, 首枚活炸弹帧, merge 字节, 本帧送墨, 活到落笔, 落笔时亮)"
@@ -2620,8 +2631,8 @@ fn p256a_the_ink_table_across_the_variant_sweep() {
         .collect();
     assert_eq!(
         blind.as_slice(),
-        [0u8, 1, 3, 5, 6, 7, 8, 9].as_slice(),
-        "★八条律整条命没碰过一枚接触地板之上的炸弹——它们的 merge 零是空转，不是证据"
+        [0u8, 1, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17].as_slice(),
+        "★十八条律里有**十五条**整条命没碰过一枚接触地板之上的炸弹——它们的 merge 零是空转，不是证据"
     );
     for row in rows.iter().filter(|row| row.2 == 0) {
         assert_eq!(
@@ -2638,10 +2649,145 @@ fn p256a_the_ink_table_across_the_variant_sweep() {
     }
     for row in rows.iter().filter(|row| row.2 > 0) {
         assert_eq!(
-            (row.3, row.4, row.6),
-            (Some(4_943), 608, 1),
-            "变体 {}：活得过 f4,943 的两条律落在同一批炸弹、同一格墨上（变体 4 与出厂律在这把尺子上不可分辨）",
+            (row.3, row.4, row.5, row.6, row.7),
+            (Some(4_943), 608, 1, 1, 1),
+            "变体 {}：★三条活得过 f4,943 的律（出厂律 2／p=20 的 4／开火相位 δ=0 的 10＝4 的对照）在这把尺子上逐字相同 ⇒ ★送墨次数在这三条激励轴上**从来没离开过 1**",
             row.0
+        );
+    }
+    let sampling: Vec<u8> = rows
+        .iter()
+        .filter(|row| row.2 > 0)
+        .map(|row| row.0)
+        .collect();
+    assert_eq!(
+        sampling.as_slice(),
+        [2u8, 4, 10].as_slice(),
+        "★只有这三条律给得出读数（其中 10 是 4 的 δ=0 对照）；其余十五条连取样都不成立"
+    );
+    let blind_death_max = rows
+        .iter()
+        .filter(|row| row.2 == 0)
+        .map(|row| row.1)
+        .max()
+        .unwrap_or(0);
+    assert_eq!(
+        blind_death_max, 4_833,
+        "★最长寿的那条盲律（扫瞄相位 σ=5，变体 15）也只跑到 f4,833，比首枚活炸弹还早 110 帧"
+    );
+}
+
+/// 【P257a】★相位族的对照证人：δ = 0 那道开火相位门必须是**空操作**，必须与变体 4（p = 20
+/// 那一族的原律）逐字同读数。★这条不是装饰——我第一版把模写成 `FIRE_COOLDOWN + 1`（以为弹列
+/// 周期是 3 帧），探针当场给出 **1,285 ≠ 5,128**，才现采出**实测周期是 2 帧**（减 1 与判 0 挤在
+/// 同一帧 ⇒ 发射落在 0/2/4…）；门修成 `% FIRE_COOLDOWN` 之后这条对照才立起来。
+#[test]
+fn p257a_the_volley_phase_gate_at_zero_is_exactly_variant_fours_law() {
+    let gated = p256_variant_ink_census(6_000, 10);
+    let plain = p256_variant_ink_census(6_000, 4);
+    assert_eq!(
+        (
+            gated.frames,
+            gated.bomb_frames,
+            gated.first_bomb_frame,
+            gated.merge_bytes,
+            gated.unmatched,
+            gated.inked_in_frame,
+            gated.inked_alive_at_merge,
+            gated.inked_then_erased,
+            gated.inked_between_passes,
+            gated.lit_at_merge,
+            gated.cases.as_slice()
+        ),
+        (
+            plain.frames,
+            plain.bomb_frames,
+            plain.first_bomb_frame,
+            plain.merge_bytes,
+            plain.unmatched,
+            plain.inked_in_frame,
+            plain.inked_alive_at_merge,
+            plain.inked_then_erased,
+            plain.inked_between_passes,
+            plain.lit_at_merge,
+            plain.cases.as_slice()
+        ),
+        "δ = 0 的相位门必须一个字节都不改；若这条红了，说明相位族量的不是相位而是射速"
+    );
+}
+
+/// 【P257a】探针：并排骑两条律，逐帧比**按键**与**整张快照**——「两条律读数相同」这句话到底该
+/// 信到哪一层？现采三条答案（都需要 `--nocapture` 看打印）：① 行 10（δ=0 的相位门）与行 4
+/// ⇒ 按键 **0** 处分歧、快照 **0** 处分歧 ⇒ 那道门在 δ=0 上确实是空操作，这条对照立得住；
+/// ② 变体 15／16（σ=5／10）与变体 4 ⇒ 按键各差 **360**／**470** 帧、快照从 **f35**／**f31** 就
+/// 分岔（先动的是 `desired_gun_angle` 与 `current_gun_angle`）⇒ σ 族确实换了一条律，不是把
+/// 变体 4 抄一遍（★这一条就是抓出「σ 下标少加 1」那次口误的尺子）；③ 出厂闭环律 2 与开环
+/// p=20 的 4 ⇒ 整条 5,128 帧只有 **99** 帧按键不同、**63** 帧快照不同，且直到 **f5,030** 才
+/// 第一次分岔 ⇒ 这两条律几乎就是同一条命，闭环那部分只在最后九十几帧里说话。
+#[test]
+#[ignore = "P257a 探针：并排骑两条律逐帧比快照，需要 --ignored 手动跑"]
+fn p257a_probe_how_deep_the_two_laws_agree() {
+    for (a, b) in [(4u8, 15u8), (4u8, 16u8), (2u8, 4u8), (4u8, 10u8)] {
+        let mut ga =
+            crate::domain_opening_tests::domain_opening(sabotage_domain::Bcd16::new(0x34, 0x12));
+        let mut gb =
+            crate::domain_opening_tests::domain_opening(sabotage_domain::Bcd16::new(0x34, 0x12));
+        let mut la = Latch::new(0x59);
+        let mut lb = Latch::new(0x59);
+        let mut ha = BotHistory::default();
+        let mut hb = BotHistory::default();
+        let mut first_key: Option<u32> = None;
+        let mut first_state: Option<u32> = None;
+        let mut state_diffs: u32 = 0;
+        let mut key_diffs: u32 = 0;
+        let mut fields: Vec<String> = Vec::new();
+        for frame in 0..6_000u32 {
+            let ka = crate::domain_survival_bot_tests::variant_key(
+                a,
+                &BotView::from_snapshot(ga.snapshot()),
+                &mut ha,
+                frame,
+                la.frame,
+            );
+            let kb = crate::domain_survival_bot_tests::variant_key(
+                b,
+                &BotView::from_snapshot(gb.snapshot()),
+                &mut hb,
+                frame,
+                lb.frame,
+            );
+            if ka != kb {
+                key_diffs += 1;
+                if first_key.is_none() {
+                    first_key = Some(frame);
+                }
+            }
+            if let Some(key) = ka {
+                la.issue(key);
+                ga.press_key(key);
+            }
+            if let Some(key) = kb {
+                lb.issue(key);
+                gb.press_key(key);
+            }
+            la.advance();
+            ga.tick(0, [false, false]);
+            lb.advance();
+            gb.tick(0, [false, false]);
+            let diff = crate::domain_tick_frame_tests::diff_fields(ga.snapshot(), gb.snapshot());
+            if !diff.is_empty() {
+                state_diffs += 1;
+                if first_state.is_none() {
+                    first_state = Some(frame);
+                    fields = diff.iter().take(6).cloned().collect();
+                }
+            }
+            if ga.snapshot().awaits_key || gb.snapshot().awaits_key {
+                break;
+            }
+        }
+        println!(
+            "law {a} vs {b}: 按键分歧 {key_diffs} 帧（首帧 {first_key:?}）| 快照分歧 {state_diffs} 帧（首帧 {first_state:?}）| 头几处字段差 {fields:?}"
         );
     }
 }
@@ -2651,7 +2797,7 @@ fn p256a_the_ink_table_across_the_variant_sweep() {
 #[test]
 #[ignore = "P256a 探针：逐变体打印送墨分布，需要 --ignored 手动跑"]
 fn p256a_probe_ink_across_policy_variants() {
-    for variant in 0..10u8 {
+    for variant in 0..18u8 {
         let ink = p256_variant_ink_census(6_000, variant);
         println!(
             "variant {variant}: frames {} | bomb_frames {} first_bomb {:?} | merge {} | unmatched {} | lit_at_merge {} | inked {} | alive {} | erased {} | between {}",

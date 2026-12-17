@@ -634,6 +634,16 @@ fn the_policy_variant_sweep() {
 /// of `match (frame / p) % 4` that agree today and drift tomorrow. The behaviour is what the
 /// ride already did; the only textual change is that [`decide`] takes the latch clock as a
 /// parameter instead of reading it off the latch.
+/// The open-loop fan triangle: two quarter-steps down, two up, full period `4 * p`.
+/// Shared by the period family and by the 【P257a】 phase families so a second copy of
+/// `match (frame / p) % 4` cannot drift away from the first.
+fn sweep_key(frame: u32, p: u32) -> u8 {
+    match (frame / p) % 4 {
+        0 | 1 => KEY_LOWER,
+        _ => KEY_RAISE,
+    }
+}
+
 pub(crate) fn variant_key(
     variant: u8,
     view: &BotView,
@@ -681,12 +691,53 @@ pub(crate) fn variant_key(
                 history.fire_cooldown = FIRE_COOLDOWN;
                 Some(0x20)
             } else {
-                Some(match (frame / p) % 4 {
-                    0 => KEY_LOWER,
-                    1 => KEY_LOWER,
-                    2 => KEY_RAISE,
-                    _ => KEY_RAISE,
-                })
+                Some(sweep_key(frame, p))
+            }
+        }
+        10..=11 => {
+            // 【P257a】 ★volley-phase family: variant 4's p = 20 fan, but the whole train of
+            // volleys sits on the other frames. The cadence measured on the ride is
+            // `FIRE_COOLDOWN` frames (shot at 0, 2, 4 ... — the decrement and the zero test
+            // share a frame), so the phase gate uses that modulus: δ = 0 is then a **no-op**
+            // and row 10 must read exactly like row 4 (the control for this family), while
+            // δ = 1 keeps the same rate on the opposite parity.
+            let delta = u32::from(variant - 10);
+            history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
+            if history.fire_cooldown == 0 && frame % FIRE_COOLDOWN == delta {
+                history.fire_cooldown = FIRE_COOLDOWN;
+                Some(0x20)
+            } else {
+                Some(sweep_key(frame, 20))
+            }
+        }
+        12..=14 => {
+            // 【P257a】 ★volley-rate family: the same fan, but this player pulls the trigger
+            // every `FIRE_COOLDOWN + extra` frames (extra = 1/2/3 ⇒ every 3/4/5 frames).
+            // Firing *less* often is always legal — the shipped constant is a floor, not a
+            // mandate — so this is an axis of the incentive, not a mutation of the machine.
+            let extra = u32::from(variant - 12) + 1;
+            history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
+            if history.fire_cooldown == 0 {
+                history.fire_cooldown = FIRE_COOLDOWN + extra;
+                Some(0x20)
+            } else {
+                Some(sweep_key(frame, 20))
+            }
+        }
+        15..=17 => {
+            // 【P257a】 ★sweep-phase family: variant 4's cadence, but the fan triangle starts
+            // σ frames late (σ = 5/10/15 = a quarter / half / three quarters of the 20-frame
+            // quarter-period). Which angle is under the sky when a bomb falls changes; the
+            // rate of fire does not. ★The +1 is load-bearing: without it row 15 is σ = 0, i.e.
+            // a copy of variant 4 — the side-by-side probe caught that (0 key differences over
+            // the whole ride), so this family is indexed from one, not from zero.
+            let sigma = (u32::from(variant - 15) + 1) * 5;
+            history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
+            if history.fire_cooldown == 0 {
+                history.fire_cooldown = FIRE_COOLDOWN;
+                Some(0x20)
+            } else {
+                Some(sweep_key(frame + sigma, 20))
             }
         }
         _ => {
@@ -694,10 +745,7 @@ pub(crate) fn variant_key(
             // trigger. If this survives, the steering alone is doing the
             // work and the volley is decoration; it does not.
             history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
-            Some(match (frame / SWEEP_QUARTER) % 4 {
-                0 | 1 => KEY_LOWER,
-                _ => KEY_RAISE,
-            })
+            Some(sweep_key(frame, SWEEP_QUARTER))
         }
     }
 }
