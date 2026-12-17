@@ -38,7 +38,7 @@ use std::path::Path;
 
 /// The frame body's fifteen call stages, in the order the frame runs them: `(name, return
 /// point, callee address, callee symbol as the listing writes it)`.
-const STAGES: [(&str, u16, u16, &str); 15] = [
+pub(crate) const STAGES: [(&str, u16, u16, &str); 15] = [
     (
         "LATE_CHECK_SABOTAGE_RETURN",
         LATE_CHECK_SABOTAGE_RETURN,

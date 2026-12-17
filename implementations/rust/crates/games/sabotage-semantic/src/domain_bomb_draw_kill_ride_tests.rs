@@ -1884,3 +1884,240 @@ fn p253a_probe_erasers_across_seeds() {
         println!("  lit     {:?}", eaten.lit_events);
     }
 }
+
+/// 【P254a】`update_bombs`（`$69D6`）到它的 `RTS` 为止的全部地址范围。终点不另抄一个裸址：
+/// [`DRAW_BOMB_ENTRY`] 是紧随其后的那一段例程的入口，本 routine 一定停在它前一字节。
+const P254_BOMB_ROUTINE_END: u16 = crate::ram_map::DRAW_BOMB_ENTRY - 1;
+
+/// 从 listing 的一行操作数里取出它点名的地址（`$6A87` / `$6B49,X` / `#$02` 都不成问题）。
+fn p254_operand_addr(operand: &str) -> u16 {
+    let hex: String = operand
+        .trim()
+        .trim_start_matches('$')
+        .chars()
+        .take_while(|c| c.is_ascii_hexdigit())
+        .collect();
+    u16::from_str_radix(&hex, 16)
+        .unwrap_or_else(|e| panic!("operand {operand:?} names no address: {e}"))
+}
+
+/// 沿 listing 走 `[lo, hi]`，按地址升序把里面每一条 `JSR` 点名成 `(调用点, 目标)`。
+fn p254_calls_in(
+    l: &crate::domain_state_family_naming_tests::Listing,
+    lo: u16,
+    hi: u16,
+) -> Vec<(u16, u16)> {
+    let mut out: Vec<(u16, u16)> = l
+        .rows
+        .iter()
+        .filter(|(addr, line)| **addr >= lo && **addr <= hi && !line.data && line.mnemonic == "JSR")
+        .map(|(addr, line)| (*addr, p254_operand_addr(&line.operand)))
+        .collect();
+    out.sort_unstable();
+    out
+}
+
+/// 【P254a】把【P253a】那句「擦的一遍与画的一遍之间挤不进别的画手」从**语料里数出来的**
+/// 升级成**机器上没有这条路**：沿 listing 把 `update_bombs` 全程的调用逐条点名 ⇒ 整个 routine
+/// 只有**三条**调用，顺序钉死：
+///
+/// * [`crate::ram_map::UPDATE_BOMBS_ERASE_RETURN`] 前一字节 → [`DRAW_BOMB_ENTRY`]：**擦的一遍**
+///   （进门前 `$7F` 已由 `$69DB` 清零）；
+/// * [`crate::ram_map::UPDATE_BOMBS_DRAW_RETURN`] 前一字节 → [`DRAW_BOMB_ENTRY`]：**画的一遍**
+///   （`$6A01` 先 `INC $7F` 再进门）；
+/// * [`crate::ram_map::UPDATE_BOMBS_SHRAPNEL_RETURN`] 前一字节 →
+///   [`ADD_BOMB_SHRAPNEL_ENTRY`]：起爆尾巴，只在触地/触炮判定之后才走。
+///
+/// ★两条 `$6A87` 是同一段例程的两次进入，不是一段例程的两个入口 —— 这正是【P253a】里
+/// 「176 处全归 `BombErase`」的来处：本枚记录擦完到落笔之间那 `[` 擦除返回 `, 落笔地址 `]`
+/// 一截（左闭右开，到那条 `JSR` 之前；现采 **10 条**指令）**零条调用**、**零条 `JMP`**、**零笔页面写**，只有这枚记录自己的
+/// 字段搬运和两个零页刻度 ⇒ 别的画手要在这两遍中间留墨**没有通路**，不是"这一局恰好没碰上"。
+///
+/// 没证什么：没证任何一帧真会走到这两遍（可达性是【P250a】的漏斗在管），也没证 `$6B06` 能自然
+/// 发生 —— 本批只把【P253a】的"没碰上"改成"没有通路"，剩下那一格靠的是
+/// [`the_shell_stage_paints_before_the_bomb_stage_in_the_frame_body`] 那条相邻阶段。
+#[test]
+fn the_bomb_routine_calls_exactly_three_routines_and_in_this_order() {
+    let l = listing();
+    let erase_site = crate::ram_map::UPDATE_BOMBS_ERASE_RETURN - 3;
+    let draw_site = crate::ram_map::UPDATE_BOMBS_DRAW_RETURN - 3;
+    let shrapnel_site = crate::ram_map::UPDATE_BOMBS_SHRAPNEL_RETURN - 3;
+    let want = vec![
+        (erase_site, crate::ram_map::DRAW_BOMB_ENTRY),
+        (draw_site, crate::ram_map::DRAW_BOMB_ENTRY),
+        (shrapnel_site, crate::ram_map::ADD_BOMB_SHRAPNEL_ENTRY),
+    ];
+    assert_eq!(
+        p254_calls_in(
+            &l,
+            crate::ram_map::UPDATE_BOMBS_ENTRY,
+            P254_BOMB_ROUTINE_END
+        ),
+        want,
+        "update_bombs 的调用表换了形状 —— 多一条少一条顺序挪一位，都会改掉\
+         「别的画手能否挤进这两遍之间」的答案"
+    );
+    // 一个返回点必须落在一条三字节 JSR 之后，且注记里写着它调用的例程名：钉住"名字对得上地址"
+    for (site, entry, symbol) in [
+        (erase_site, crate::ram_map::DRAW_BOMB_ENTRY, "draw_bomb"),
+        (draw_site, crate::ram_map::DRAW_BOMB_ENTRY, "draw_bomb"),
+        (
+            shrapnel_site,
+            crate::ram_map::ADD_BOMB_SHRAPNEL_ENTRY,
+            "add_bomb_shrapnel",
+        ),
+    ] {
+        let line = l.at(site, "P254a 调用点");
+        assert_eq!(line.mnemonic, "JSR", "每 ${site:04X} 得是一条 JSR");
+        assert_eq!(
+            p254_operand_addr(&line.operand),
+            entry,
+            "每 ${site:04X} 调的必须是 ${entry:04X}"
+        );
+        assert!(
+            line.note.contains(symbol),
+            "${site:04X} 的反汇编注记里没有 {symbol}：地址认错人了"
+        );
+    }
+}
+
+/// 【P254a】★本批的主张：同一枚记录**擦完到落笔之间**那一截，机器上没有任何写页面的通路。
+///
+/// 三条独立的小断言，缺一条就退化成"数了一下没数到"：**①** 这一截里零条 `JSR`（连跳板都没有）；
+/// **②** 零条 `JMP`；**③** 真正改内存的只有三条（`STA` 这枚记录的旧状态、`INC $7F` 的层闸刻度、
+/// `STA` 画例程的行刻度），且**没有一条落在 HiRES 页上**。
+///
+/// 牙：把这一截的起点从「擦除返回」挪到「routine 入口」⇒ 会立刻变红，因为那里面含了擦的一遍
+/// 自己那条 `JSR $6A87`。
+#[test]
+fn nothing_between_the_bomb_erase_and_its_draw_can_write_the_page() {
+    let l = listing();
+    let lo = crate::ram_map::UPDATE_BOMBS_ERASE_RETURN;
+    // 右界取到「画的一遍」那条 JSR **之前**：那条 JSR 本身是这一截的终点，不算在中间
+    let hi = crate::ram_map::UPDATE_BOMBS_DRAW_RETURN - 4;
+    let rows: Vec<(u16, crate::domain_state_family_naming_tests::Line)> = {
+        let mut v: Vec<_> = l
+            .rows
+            .iter()
+            .filter(|(addr, line)| **addr >= lo && **addr <= hi && !line.data)
+            .map(|(addr, line)| (*addr, line.clone()))
+            .collect();
+        v.sort_unstable_by_key(|(addr, _)| *addr);
+        v
+    };
+    assert_eq!(
+        rows.len(),
+        10,
+        "擦除返回到落笔之间现采 10 条指令；条数变了说明这一截的形状被改过，\
+         下面的断言就不再是在说同一件事"
+    );
+    assert!(
+        p254_calls_in(&l, lo, hi).is_empty(),
+        "这一截里出现了 JSR：那就有人能挤在擦的一遍与画的一遍中间，\
+         【P253a】176/176 的解释要整个重写"
+    );
+    assert!(
+        rows.iter().all(|(_, line)| line.mnemonic != "JMP"),
+        "这一截里出现了 JMP：可能有跳板绕进别的画手"
+    );
+    let stores: Vec<(u16, u16)> = rows
+        .iter()
+        .filter(|(_, line)| {
+            matches!(
+                line.mnemonic.as_str(),
+                "STA" | "STX" | "STY" | "INC" | "DEC"
+            )
+        })
+        .map(|(addr, line)| (*addr, p254_operand_addr(&line.operand)))
+        .collect();
+    assert_eq!(
+        stores.len(),
+        3,
+        "这一截里改内存的必须只有三条（这枚记录的旧状态 + 两个零页刻度），\
+         现采 {stores:?}"
+    );
+    let page_hi = HIRES_PAGE_BASE + sabotage_domain::HIRES_PAGE_SIZE as u16 - 1;
+    assert!(
+        stores
+            .iter()
+            .all(|(_, target)| !(HIRES_PAGE_BASE..=page_hi).contains(target)),
+        "这一截里竟有一笔写向 HiRES 页：{stores:?}"
+    );
+}
+
+/// 【P254a】两枚记录之间（本枚画完 → 回边 → 下一枚擦之前）唯一的调用是破片：
+/// [`ADD_BOMB_SHRAPNEL_ENTRY`]，且它排在**本枚落笔之后**。⇒ 破片是唯一有机会挤在两枚记录中间的
+/// 写者，而它对【P253a】那 176 格**永远在下游**，喂不到同一枚的落笔前。
+/// 顺带把循环上限钉成域常量的来处：`CPX #$02` = 域里两枚记录位。
+#[test]
+fn the_bomb_loop_holds_two_records_and_shrapnel_is_the_only_call_between_records() {
+    let l = listing();
+    let calls = p254_calls_in(
+        &l,
+        crate::ram_map::UPDATE_BOMBS_DRAW_RETURN,
+        P254_BOMB_ROUTINE_END,
+    );
+    assert_eq!(
+        calls,
+        vec![(
+            crate::ram_map::UPDATE_BOMBS_SHRAPNEL_RETURN - 3,
+            crate::ram_map::ADD_BOMB_SHRAPNEL_ENTRY
+        )],
+        "本枚落笔之后到 routine 末尾之间的调用表变了：破片之外的写者一旦进来，\
+         下一枚记录的擦除遍就可能读到别人的墨"
+    );
+    let rts = crate::ram_map::DRAW_BOMB_ENTRY - 1;
+    assert_eq!(l.at(rts, "P254a routine 末尾").mnemonic, "RTS");
+    assert!(
+        l.at(rts - 7, "P254a 循环上限").is("CPX", "#$02"),
+        "循环上限不再是 #$02：域里的记录位数与机器不再同源"
+    );
+    assert_eq!(
+        sabotage_domain::BOMB_SLOTS,
+        2,
+        "机器用 CPX #$02 数两枚记录，域里的记录位数必须是同一个 2"
+    );
+    assert!(
+        l.at(rts - 3, "P254a 回边").is(
+            "JMP",
+            &format!("${:04X}", crate::ram_map::UPDATE_BOMBS_LOOP)
+        ),
+        "回边不再跳回循环头：两枚记录的先后关系要重新推"
+    );
+}
+
+/// 【P254a】★把两遍之间的"没有通路"接到**帧体阶段表**上（【P232a】的 15 阶段次序）：
+/// `update_shells`（`$5EAC`）与 `update_bombs`（`$69D6`）在帧体里**紧邻**，弹壳在前。
+/// ⇒ 同一帧里能赶在炸弹落笔之前上墨的画手，按机器次序只剩：弹壳像素，以及比弹壳更早的
+/// 地面带／伞兵／分数／炮座这些**静态**位置 —— 这正好对上【P253a】帧 **4,974** 那一格
+/// 的归因（`ShellPixel` 在同帧这遍之前点亮）。★于是"自然 `$6B06` 要什么激励"从一句愿望
+/// 缩成一句可检查的话：**弹壳像素必须落在下落中这枚炸弹这一遍要合并的那一格上**。
+///
+/// 牙：把帧体阶段表里这两行的次序调换 ⇒ 本证人立刻变红（阶段表与域帧序不再同源）。
+#[test]
+fn the_shell_stage_paints_before_the_bomb_stage_in_the_frame_body() {
+    use crate::domain_frame_stage_naming_tests::STAGES;
+    let stage_of = |ret: u16| {
+        STAGES
+            .iter()
+            .position(|row| row.1 == ret)
+            .unwrap_or_else(|| panic!("帧体阶段表里没有返回点 ${ret:04X}"))
+    };
+    let shells = stage_of(crate::ram_map::LATE_UPDATE_SHELLS_RETURN);
+    let bombs = stage_of(crate::ram_map::LATE_UPDATE_BOMBS_RETURN);
+    assert!(
+        shells < bombs,
+        "弹壳阶段必须排在炸弹阶段之前：否则帧 4,974 那格的归因要重新解释"
+    );
+    assert_eq!(
+        bombs,
+        shells + 1,
+        "★这两阶段在帧体里必须紧邻（中间不插别的画手）——「弹壳是同一帧里唯一赶得上\
+         炸弹落笔的写者」这句就靠这个紧邻"
+    );
+    assert_eq!(
+        STAGES[shells].3, "update_shells",
+        "阶段表的行序没变但callee 换了人？"
+    );
+    assert_eq!(STAGES[bombs].3, "update_bombs");
+}
