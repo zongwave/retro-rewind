@@ -7382,3 +7382,156 @@ struct NamedContact {
     /// `true` = the owner wrote **this** frame, before the pass; `false` = carried over from an earlier frame.
     same_frame: bool,
 }
+/// 【P283e】排队①(c) 兑现——词空间续篇：【P278a】/【P281a】的普查空间 `$0001..$000C`（十六命）→
+/// `$000D..$0014`（十六命）→ 本批 `$0015..$001C`（八命），全部行 22（`aim_at_the_lowest_bomb_and_fire_only_when_aimed`），
+/// 同一台漏斗（[`p263_ride_joint`]）、同一把候选检测器（`geometry_green` 里槽 0 且墨亮＝三闸同帧全绿
+/// 且合并时刻合并格已亮＝门槛①自然证人的域侧前提）。
+///
+/// ★为什么续普查而不是转发射帧轴：【P283e】的读数把「破片×合并帧对齐」路线量化成差 2 帧
+/// （$0012 命里最近的破片写 f5,277 在合并帧之后 2 帧），且那簇破片归属 f5,275 那枚炸弹还只是
+/// 时间邻近推断；发射帧对齐搜索（【P283c】原岔 (a''')）动工之前，词空间这一维自己还有没有候选
+/// 是更便宜的一问——32 命空集不是空集的证明（RNG 耦合，换发射计划＝换世界，【P277a】口径），
+/// 普查是唯一 oracle。
+///
+/// ★守卫两枚（防空转，【P281a】模式）：
+/// 1. 复确认 pin——重骑一遍 $0012 行 22：死亡必须仍是 5,632、三闸同帧全绿必须仍是【P282a】
+///    钉住的那一条 (5275, $2F3C, 槽 0, 墨暗)——漏斗漂了，本批普查就没有参照；
+/// 2. 漏斗不变量——每条命 `views == cells * 8`（同【P278a】/【P281a】）；超上限的读数经
+///    `catch_unwind` 记下、不吞（【P263a】原话）。
+///
+/// ★两种读数都是答案：命里出现候选，下一批建证人（机器侧 pc 迹：`$6B06` 退役＋`$6B09 JSR $6B1D`
+/// 落地）；全空则本批八命并入空集（40 命），新墨缺口（槽 0 三闸全绿而格暗）进下一批「先问」
+/// 尺的排队（$0012 模式：【P281a】普查→【P282a】先问→【P283a】..【P283e】五批深读）。
+#[test]
+#[ignore = "P283f 探针：词空间续篇普查（八条新命＋一枚复确认 pin，每条约 12~25 s），成本高于一条 CI 证人"]
+fn p283f_the_word_space_sequel_census_over_eight_more_words_on_row_22() {
+    /// 【P278a】/【P281a】普查空间的再续篇：`$0001..$000C`（十六命）→ `$000D..$0014`（十六命）
+    /// → 本批 `$0015..$001C`（八命），全部行 22（`aim_at_the_lowest_bomb_and_fire_only_when_aimed`）。
+    const CAP: u32 = 20_000;
+    /// `geometry_green` 的一条：`(帧, 地址, 槽, 墨亮不亮)`。
+    type Green = (u32, u16, usize, bool);
+    /// 普查汇总表的一行：`(律, 词, 死亡帧或 None, 落笔格, 行列同帧, 三闸全绿)`。
+    /// ★别名口径同【P281a】——`type_complexity` 这把尺不进新账。
+    type Row = (&'static str, u16, Option<u32>, u32, u32, u32);
+
+    // —— 守卫一：复确认 pin——漏斗必须还读出【P282a】/【P283e】钉住的那条命 ——
+    let pin = p263_ride_joint(
+        0x0012,
+        aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+        CAP,
+        None,
+    );
+    assert_eq!(
+        pin.death, 5_632,
+        "★词 $0012 的死亡帧必须仍是【P282a】/【P283e】钉住的 5,632——漏斗漂了，本批普查失去参照"
+    );
+    assert_eq!(
+        pin.joint.geometry_green,
+        vec![(5275, 12092, 0, false)],
+        "★词 $0012 的三闸同帧全绿必须仍是【P282a】钉住的那一条 (f5,275, $2F3C, 槽 0, 墨暗)"
+    );
+    println!(
+        "P283f 守卫 $0012 复确认 pin：死亡 {}｜三闸同帧全绿 (帧,地址,槽,墨) = {:?}——与【P282a】/【P283e】逐字同",
+        pin.death, pin.joint.geometry_green
+    );
+
+    // —— 普查：行 22 × 八个新词，同一台漏斗、同一把候选检测器 ——
+    let mut candidates: Vec<(u16, Vec<Green>)> = Vec::new();
+    let mut census: Vec<Row> = Vec::new();
+    let mut new_gaps: Vec<Green> = Vec::new();
+    for word in 0x0015u16..=0x001C {
+        let outcome = std::panic::catch_unwind(|| {
+            p263_ride_joint(
+                word,
+                aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+                CAP,
+                None,
+            )
+        });
+        match outcome {
+            Ok(r) => {
+                let j = &r.joint;
+                assert_eq!(j.views, j.cells * 8, "词 {word:#06x} 的视图口径不是八槽");
+                // ★候选检测器（【P281a】同款）：槽 0（真弹壳记录，【P261a】）且墨亮
+                // ＝三闸同帧全绿且合并时刻合并格已亮＝门槛①自然证人的域侧前提。
+                let hits: Vec<Green> = j
+                    .geometry_green
+                    .iter()
+                    .copied()
+                    .filter(|(_, _, slot, ink)| *slot == 0 && *ink)
+                    .collect();
+                println!(
+                    "P283f 词 {word:#06x} 行22：死亡 {} | 落笔格 {} | 活槽 {} | \
+                     行绿 {} | 列绿 {} | 掩码绿 {} | 行列同帧 {} | 三闸全绿 {} | \
+                     送墨 {} | 活到落笔 {}",
+                    r.death,
+                    j.cells,
+                    j.status_live,
+                    j.row_green,
+                    j.col_green,
+                    j.mask_green,
+                    j.row_col_green,
+                    j.row_col_mask_green,
+                    r.ink_events,
+                    r.ink_alive
+                );
+                if !j.geometry_green.is_empty() {
+                    println!(
+                        "P283f 词 {word:#06x}：三闸同帧全绿 (帧,地址,槽,墨) = {:?}",
+                        j.geometry_green
+                    );
+                }
+                if !j.at_row_col.is_empty() {
+                    println!(
+                        "P283f 词 {word:#06x}：行列同帧现场 (帧,地址,槽,掩码,墨) = {:?}",
+                        j.at_row_col
+                    );
+                }
+                println!(
+                    "P283f 词 {word:#06x}：行绿最近列差 {:?} @ {:?} | 列绿最近行差 {:?} @ {:?}",
+                    j.closest_col_at_row,
+                    j.closest_col_at_row_at,
+                    j.closest_row_at_col,
+                    j.closest_row_at_col_at
+                );
+                if !hits.is_empty() {
+                    println!("★★P283f 词 {word:#06x}：候选！槽 0 三闸全绿且墨亮 = {hits:?}");
+                    candidates.push((word, hits));
+                }
+                for g in &j.geometry_green {
+                    if g.2 == 0 && !g.3 {
+                        new_gaps.push(*g);
+                    }
+                }
+                census.push((
+                    "行22",
+                    word,
+                    Some(r.death),
+                    j.cells,
+                    j.row_col_green,
+                    j.row_col_mask_green,
+                ));
+            }
+            Err(_) => {
+                println!(
+                    "P283f 词 {word:#06x}：没在 {CAP} 帧内给出可读的死亡\
+                     （cap／开机／离开 MAIN 去了别处都可能）——这是读数，记进台账"
+                );
+                census.push(("行22", word, None, 0, 0, 0));
+            }
+        }
+    }
+    println!("P283f 普查汇总（律,词,死亡,落笔格,行列同帧,三闸全绿）= {census:?}");
+    if candidates.is_empty() {
+        println!(
+            "★P283f 判定：八个新词全空——槽 0 三闸同帧全绿＋墨亮一次都没出现；与【P278a】的十六命、\
+             【P281a】的十六命并案，空集至此 40 命；新墨缺口（槽 0 三闸全绿而格暗）= {new_gaps:?}\
+             ——下一批的「先问」尺挂这些格（$0012 模式：普查→先问→五批深读）"
+        );
+    } else {
+        println!(
+            "★P283f 判定：候选命 {} 条，下一批建证人（机器侧 pc 迹：$6B06 退役＋$6B09 JSR $6B1D 落地）：{candidates:?}",
+            candidates.len()
+        );
+    }
+}
