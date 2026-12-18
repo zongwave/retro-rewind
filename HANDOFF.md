@@ -9116,3 +9116,4 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 - **NEG 全已知类**：ph$1fd7d boot／ph$10490（p5b141④ 类）各带 ≤1／l12 `pred_mismatch=27`＝ph$9959 RMW 同值回写（与 p5b141 精确对上）。
 - **牙**：`p5b142_expect.json` 六带钉（counts/maxDepth/depthHist/a073/require_depth2/unlisted 归零）；切片电池 7 格＝BASE 绿＋drop_gate2/c1_plain/ring_skew/w_ph_unlisted 四红＋绿控 g_a04a5/g_scan_d0 两绿，全 PASS（电池首跑曾量到自家 rc 捕获 bug：`got=$?` 吃了 `[` 的状态——已修并照登，NotNeeded 不是放行续例）。
 - **还没验证**：「全合」需要的 `$3E` 状态；饥饿上游归属与因果；`$04A5` 写手；`$0643/$0420` 语义。零规则照旧：R-MOVE-2/3 不命名、`Game::tick()` 不接、rust/specs 未动、js 只读旧件一字未改。号段：174 我占，下一段提交时现取。
+- 勘正（P5b142 同批·push 后）：174 段抬头代码件 `1c0a664` 为变基前哈希——push 前远端进 3efc82e/ee795bf，两提交变基后**落地件＝`b332397`**（13 路径逐文件 blob 对账 13/13 SAME 已跑）；按 landed_sha 口径以 `b332397` 为准。
