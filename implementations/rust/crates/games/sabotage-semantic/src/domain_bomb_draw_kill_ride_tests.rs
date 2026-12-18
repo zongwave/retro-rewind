@@ -60,7 +60,7 @@ use sabotage_domain::{
     add_score, hires_line, is_hires_address, read_paddle_count_in_window, x_pixel_mask,
     x_pixel_to_column, Bcd16, BombScanWindow, DomainSnapshot, Fixed8x8, Game, PageWriter, Screen,
     Shell, Sighting, BOMB_CONTACT_FLOOR, GROUND_COLUMNS, GUN_ANGLE_MIN, HIRES_PAGE_BASE,
-    SHELL_DELTA_TABLE,
+    HIRES_ROWS, SHELL_DELTA_TABLE,
 };
 
 use std::collections::BTreeMap;
@@ -5911,4 +5911,262 @@ fn p282a_the_second_ink_gap_cell_asks_which_frames_it_is_lit() {
         )
     };
     println!("★P282a 判定：{shell_note}；{lit_note}");
+}
+/// 【P283a】【P282a】具名问题「记录 ≠ 像素」的读码续篇——读 `ShellPixel` 写点，
+/// 并把结构读数升级成自然命上的测量。
+///
+/// ★读码结论（本批产物，全部 file:line 钉在 `sabotage-domain/src/updates.rs`，详见台账块）：
+/// * `PageWriter::ShellPixel` 全域**唯一**写点＝`shell_pixel_pass`（updates.rs:2437，
+///   `$5EAC` 的一像素 HIRES 遍），`shell_frame`（updates.rs:2511）里恰好**两处**调用：
+///   ① 入口擦除 `$5ECA-$5ED0` @EraseShell（updates.rs:2539）：`feed.paint(shell.x.hi, shell.y.hi)`
+///   ——记录的**运动前**位置，**每个活跃槽**都跑，在步进行**之前**；
+///   ② 退出落笔 `$5F9B-$5FA0`（updates.rs:2694）：`feed.paint((x >> 8), (y >> 8))`——**最终**像素，
+///   **只有活过预算的壳**有；退休的壳（绕回／出顶／命中）`$5FBB` 只写记录（updates.rs:2688），没有退出落笔。
+///   中间步位像素**只探测不画**（`feed.lit`，`$5F72`）——弹壳的墨是**两点 XOR 翻转**，不是连续拖尾。
+/// * 击杀扫描的窗口是 9 字节记录表上的**跨步距 5 视图**（`BOMB_SCAN_STRIDE=5` updates.rs:639 vs
+///   `SHELL_RECORD_STRIDE=9` updates.rs:629）：只有扫描槽 0＝真记录 0（status=+0 active、
+///   pixel=+1 x.hi、row=+3 y.hi），槽 1..7 跨界 alias（`ScanAlias`/`scan_slot_aliases`
+///   updates.rs:731，`ScanRecord` updates.rs:591）——P261a「槽 0＝真弹壳记录、其余槽是别的记录的
+///   镜像」那句话的机制在这里。
+/// * `$6A9C inc $77` 在页存**之前**步进行 ⇒ 行闸比的是 `合并行 + 1`（【P210a】已在夹具层面钉死：
+///   坐在合并字节上的壳 `y.hi == 合并行`，永远不等于 `合并行 + 1`——行闸坐在碰撞几何的**下一行**）。
+///
+/// ★于是「记录绿而像素不画」的答案既不是偏置、也不是陈旧、也不是抑制——是**构造**：
+/// 记录（扫描的功劳视）回答「这功是谁的」（y.hi 必须＝合并行+1），像素（入口／退出两点 XOR）回答
+/// 「墨是谁的」（记录位置映射 `pixel_addr(y.hi, x.hi)`——行闸绿时恰在合并格**正下一行**）。
+/// 两套几何差着扫描的步进行，**同一帧上互斥**；入口闸的问题（「这一格有墨吗」）是第三套几何：
+/// 合并格的 tick 前字节。
+///
+/// ★本探针把结构读数升级成测量：重骑 `$0012` × 行 22 那条命（与【P282a】同起点、同律、同上限），
+/// 逐帧记 `shells[0]`（tick 前＝入口擦除口径、tick 后＝退出落笔口径），问三件事：
+/// ① 记录尺 vs 写流尺：整条命记录位置映射到合并格 `$2F3C` 的帧数（预期 0——与【P282a】的
+///    ShellPixel 0 笔互证；写流尺在本探针内**重测**，不是转抄）；
+/// ② 空间缺口的子结构：合并格行 `L` 被跨过几帧（落笔位置在行 L、任意列）、列 `C` 被跨过几帧
+///    （落笔位置在列 C、任意行）——「行没到过」还是「行到过、列没对上」；
+/// ③ f5,275 三闸帧：tick 后记录 `y.hi == L + 1` ∧ 同列 `C`（【P210a】行闸律的**第一次自然命测量**），
+///    且窗口槽 0 三字节 == 域记录 0 三字节（「槽 0＝真记录 0」上测量）。
+///
+/// 守卫（防空转）：pc == KEYLOOP；death == 5,632（【P282a】同一条命）；两本账每帧一条（含死亡帧）；
+/// ①两尺全空；③四律（status 闸／槽0＝真记录0／行闸+1／列闸）。读数走 println 进台账（P278a 模式），
+/// **不反调断言**。
+#[test]
+#[ignore = "P283a 探针：记录视 vs 像素两点翻（一条命，约 12~20 s）"]
+fn p283a_the_record_is_a_view_the_pixel_is_two_toggles() {
+    /// 【P282a】的合并格：`$2F3C`（词 `$0012` × 行 22 的 geometry_green 唯一条目）。
+    const WATCH: u16 = 12092;
+    /// 这条命的死亡帧（【P282a】原读数）。
+    const DEATH: u32 = 5_632;
+    /// 三闸同帧全绿那一帧（【P282a】原读数）。
+    const GREEN_FRAME: u32 = 5_275;
+    /// 帧上限（【P282a】原样）。
+    const CAP: u32 = 20_000;
+    // —— 合并格的行／列：从行表反推（HIRES 行交错，没有除法捷径）——
+    let mut located = None;
+    for row in 0..HIRES_ROWS {
+        let base = hires_line(row as u8);
+        if WATCH >= base && WATCH < base + 40 {
+            located = Some((
+                row as u8,
+                u8::try_from(WATCH - base).expect("行内列字节恒 < 40"),
+            ));
+            break;
+        }
+    }
+    let (line_row, column) = located.expect("$2F3C 应落在某个 HIRES 行内");
+    // —— 重骑同一条命（与【P282a】同起点、同律、同上限）——
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(0x0012);
+    state.law = Some(aim_at_the_lowest_bomb_and_fire_only_when_aimed);
+    game.arm_page_change_log();
+    let mut pre: Vec<Shell> = Vec::new();
+    let mut post: Vec<Shell> = Vec::new();
+    let mut green_window: Option<BombScanWindow> = None;
+    let mut shell_pixel_writes = 0usize;
+    let mut frame: u32 = 0;
+    loop {
+        pre.push(game.snapshot().shells[0]);
+        let out = bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+            &mut NoTap,
+        );
+        post.push(game.snapshot().shells[0]);
+        // 写流尺（本探针内重测）：这一帧 ShellPixel 写这一格几笔。
+        shell_pixel_writes += game
+            .page()
+            .page_changes()
+            .iter()
+            .filter(|c| c.addr == WATCH && c.writer == PageWriter::ShellPixel)
+            .count();
+        // 窗口尺：三闸帧上当场读机器的 `$42F5` 窗口（tick 后，与【P262a】harness 同口径）。
+        if frame == GREEN_FRAME {
+            green_window = Some(scan_window_from_machine(&m));
+        }
+        match out {
+            Some(pc) => {
+                assert_eq!(
+                    pc, KEYLOOP,
+                    "f{frame}: 离开 MAIN 去了 {pc:#06X}，不是键盘环"
+                );
+                assert_eq!(frame, DEATH, "命变了：本探针钉死在【P282a】的原读数上");
+                break;
+            }
+            None => {
+                frame += 1;
+                assert!(frame < CAP, "这条命在 {CAP} 帧内没死");
+            }
+        }
+    }
+    // —— 结构自证：两本账每帧一条，含死亡帧 ——
+    assert_eq!(
+        pre.len(),
+        DEATH as usize + 1,
+        "tick 前账应每帧一条、含死亡帧"
+    );
+    assert_eq!(post.len(), pre.len(), "tick 后账应每帧一条");
+    // —— ① 记录尺：记录位置映射到合并格的帧数（只数活跃：退休记录的 x/y 是陈旧值，入口擦除不跑）——
+    let maps_watch = |s: Shell| {
+        s.is_active() && s.y.hi == line_row && x_pixel_to_column(u16::from(s.x.hi)) == column
+    };
+    let entry_hits: Vec<u32> = pre
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| maps_watch(**s))
+        .map(|(i, _)| i as u32)
+        .collect();
+    let exit_hits: Vec<u32> = post
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| maps_watch(**s))
+        .map(|(i, _)| i as u32)
+        .collect();
+    assert!(
+        entry_hits.is_empty() && exit_hits.is_empty() && shell_pixel_writes == 0,
+        "记录尺与写流尺打架：入口口径 {:?}、出口口径 {:?}、写流 {} 笔——\
+         记录尺说在格上而写流说没画过（或反过来），「记录 ≠ 像素」这批读数就地塌方",
+        entry_hits,
+        exit_hits,
+        shell_pixel_writes
+    );
+    // —— ② 空间缺口的子结构：落笔位置（pre ∪ post）在行 L／列 C 的帧数 ——
+    let on_row = |s: Shell| s.is_active() && s.y.hi == line_row;
+    let on_col = |s: Shell| s.is_active() && x_pixel_to_column(u16::from(s.x.hi)) == column;
+    let row_frames: Vec<u32> = (0..pre.len())
+        .filter(|&i| on_row(pre[i]) || on_row(post[i]))
+        .map(|i| i as u32)
+        .collect();
+    let col_frames: Vec<u32> = (0..pre.len())
+        .filter(|&i| on_col(pre[i]) || on_col(post[i]))
+        .map(|i| i as u32)
+        .collect();
+    let active_frames: Vec<u32> = (0..pre.len())
+        .filter(|&i| pre[i].is_active())
+        .map(|i| i as u32)
+        .collect();
+    let ys: Vec<i32> = pre
+        .iter()
+        .filter(|s| s.is_active())
+        .map(|s| i32::from(s.y.hi))
+        .collect();
+    let y_min = ys.iter().min().copied();
+    let y_max = ys.iter().max().copied();
+    /// 帧号序列 → 连续段（起, 止）（【P282a】同款）。
+    fn runs(frames: &[u32]) -> Vec<(u32, u32)> {
+        let mut out: Vec<(u32, u32)> = Vec::new();
+        for &f in frames {
+            match out.last_mut() {
+                Some((_, last)) if *last + 1 == f => *last = f,
+                _ => out.push((f, f)),
+            }
+        }
+        out
+    }
+    println!(
+        "P283a 合并格 $2F3C＝行 {line_row} × 列 {column}（行表反推；HIRES_ROWS = {HIRES_ROWS}）"
+    );
+    println!(
+        "P283a ① 记录尺：入口口径（tick 前位置在格上）{} 帧 {:?}、出口口径（tick 后位置在格上）{} 帧 {:?}；写流尺（本探针内重测）：ShellPixel 写这一格 {} 笔——两尺互证，与【P282a】的 0 笔一致",
+        entry_hits.len(),
+        entry_hits,
+        exit_hits.len(),
+        exit_hits,
+        shell_pixel_writes
+    );
+    println!(
+        "P283a ② 空间缺口子结构：壳活跃帧 {}（首 {:?}、末 {:?}）；落笔位置在行 {line_row} 共 {} 帧 {:?}；在列 {column} 共 {} 帧 {:?}；行列同帧共现 {} 帧（＝①）——{}",
+        active_frames.len(),
+        active_frames.first(),
+        active_frames.last(),
+        row_frames.len(),
+        runs(&row_frames),
+        col_frames.len(),
+        runs(&col_frames),
+        entry_hits.len() + exit_hits.len(),
+        if row_frames.is_empty() {
+            "行从没有到过：整条命没踩过合并格那一行（纯高度缺口）"
+        } else if col_frames.is_empty() {
+            "行到过、列从没对：整条命的列扫避开了合并格那一列（纯列缺口）"
+        } else {
+            "行到过、列也到过、但从不同帧：两个缺口在时间上错身"
+        }
+    );
+    println!(
+        "P283a ② 壳行距（活跃帧 y.hi）：{:?}..{:?} vs 合并格行 {line_row}",
+        y_min, y_max
+    );
+    // —— ③ f5,275 三闸帧：行闸律＋槽0＝真记录0 ——
+    let window = green_window.expect("三闸帧的窗口应已当场读下");
+    let green_pre = pre[GREEN_FRAME as usize];
+    let green_post = post[GREEN_FRAME as usize];
+    let slot0 = window.slots[0];
+    // status 闸：扫描跳过 status == 0 的槽，geometry_green 出在这一帧就说明槽 0 活着。
+    assert!(
+        green_post.is_active(),
+        "f{GREEN_FRAME} tick 后记录 0 应活着（扫描的 status 闸）"
+    );
+    // 槽 0＝真记录 0：机器窗口三字节与域记录三字节逐字同。
+    assert_eq!(
+        slot0.status, green_post.active,
+        "窗口槽 0 status 应 == 记录 0 active"
+    );
+    assert_eq!(
+        slot0.pixel, green_post.x.hi,
+        "窗口槽 0 pixel 应 == 记录 0 x.hi"
+    );
+    assert_eq!(slot0.row, green_post.y.hi, "窗口槽 0 row 应 == 记录 0 y.hi");
+    // 行闸律（【P210a】）：三闸帧上记录恰在合并格正下一行。
+    assert_eq!(
+        i32::from(green_post.y.hi),
+        i32::from(line_row) + 1,
+        "行闸律：三闸帧上记录应恰在合并格正下一行"
+    );
+    // 列闸：同列。
+    assert_eq!(
+        x_pixel_to_column(u16::from(green_post.x.hi)),
+        column,
+        "列闸律：三闸帧上记录应与合并格同列"
+    );
+    println!(
+        "P283a ③ f{GREEN_FRAME} 三闸帧：tick 前记录 0（active={}、x.hi=${:02X}、y.hi={}）→ tick 后（active={}、x.hi=${:02X}、y.hi={}）；窗口槽 0（status=${:02X}、pixel=${:02X}、row={}、twin=${:02X}）== 域记录 0 三字节；行闸 y.hi == L+1 = {}、列闸 column == {}——【P210a】「行闸坐在碰撞几何的下一行」第一次自然命测量",
+        green_pre.active,
+        green_pre.x.hi,
+        green_pre.y.hi,
+        green_post.active,
+        green_post.x.hi,
+        green_post.y.hi,
+        slot0.status,
+        slot0.pixel,
+        slot0.row,
+        slot0.twin,
+        i32::from(line_row) + 1,
+        column
+    );
+    println!(
+        "★P283a 判定：记录是扫描的功劳视（跨步距 5 的窗口、槽 0＝真记录 0、行闸＝合并行+1），像素是入口／退出两点 XOR（中间步只探不画）；两套几何差着扫描的步进行、同一帧互斥——$2F3C 整条命记录从没坐在这一格上（行 {} 帧／列 {} 帧／同帧共现 0），两尺互证",
+        row_frames.len(),
+        col_frames.len()
+    );
 }
