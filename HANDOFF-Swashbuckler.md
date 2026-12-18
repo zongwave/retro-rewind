@@ -1490,3 +1490,14 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   README＋P8 §7.27＋本段。前缀 `Swashbuckler`，sab_commit.sh dry→go。
 - **下一步候选**：①capture_kill3 加 park 停止检测（小工具修，顺手）；②"能续命"长跑带补 n=4/3 档（需 bot 带尾自保或人工键）；
   ③蜘蛛零新素材接线（仍须用户点头）；④archive.org 可达后异镜像复跑 p46 判据。
+
+## 42. P48b capture_kill3 停止机制真相与修复（onI return true 从不传播）（2026-12-18 本会话）✅
+- **触发**：§41 候选①加 park 检测时，mini 验证带（8 键）复跑暴露：`onI` 里 `return iter>=tape+TAIL` **从未真正停止过采集**
+  ——`stepCyclesDebug(2M, onI)` 不因回调 true 中断（mini 实测 ticks=915 照跑，靠 --wall 收尾）。
+- **连锁勘正**：p47e 的 `1041=240+801` 之谜结案＝**当年 840s 墙钟收尾**（0.81s/拍×1041），`--tail` 语义从未生效；
+  但 golden 数据本体经 p47_cmp6/p48_cmp 全域全等**结论不受影响**（只是"复跑命令"口径变了，两份 evidence README 已勘正：
+  今日复跑需 --tail 801 且新 park 停止可能提前收尾，以 /tmp 指纹为准）。
+- **修复（capture_kill3.ts，P48b 注记）**：停止一律 `stopReq` 标志＋外层 break；新增 park 停止＝带尽且 pc∈{$1B49,$1B4C}。
+  验证：mini 带复跑 `done=true ticks=36 blits=60 ms=362` 干净退出（13 拍停止+当前 2M 周期块尾巴多记，符合设计）。
+- **写域**：`p47_killrun_1217/capture_kill3.ts`＋两份 evidence README 勘正＋双目录 SHA256SUMS 重签＋本段。
+  引擎/测试零改动（全门不动）。前缀 `Swashbuckler`，sab_commit.sh。

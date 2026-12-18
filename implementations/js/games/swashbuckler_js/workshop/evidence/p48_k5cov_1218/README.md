@@ -14,9 +14,10 @@
 ## 素材链（全部可复跑）
 - `gen_tape_k5.js`：自含探针版带生成器（从仓库 js/game.js 现做临时副本挂 `w.__k5ev`），
   输出 366 键带＝本次采集实际所用（复现校验 IDENTICAL）。预测三事件 K5=6/7/8（n=6,n=6,n=5）。
-- 采集（**半成品勿引用**）：`capture_kill3.ts`（p47 目录）跑至游戏结束后停驻 $1B49，
-  `onI` 停止条件依赖 $0C16 命中，park 态永不返回 ⇒ 靠 --wall 兜底（本次手动叫停，数据早已齐）。
-  已登记工具缺陷：停止条件应加 park 检测（`pc==0x1b49||0x1b4c`）。
+- 采集（**半成品勿引用**）：`capture_kill3.ts`（p47 目录）跑至游戏结束后停驻 $1B49（park），
+  数据早已齐，本次手动叫停。**P48b 已修工具**：真凶是 `onI` 的 `return true` 根本不会中断 `stepCyclesDebug`
+  （mini 复跑实证 ticks=915 不停）⇒ p47e 的 1041=240+801 之谜＝**当年实为墙钟收尾**。
+  现已改 stopReq 标志+外层 break，并加 park 停止（带尽+pc∈{1b49,1b4c}）；mini 验证 done=true 干净退出。
 - golden（/tmp，不入库）：`p48_k5.json`（1876 blit）+ `p48_k5.ticks.json`（560）+ `p48_k5.b1_f{0..1875}.bin/b2_*`。
   **注意**：/tmp 里 b1/b2 文件共 1892 个/页，index 1876..1891 系 12-17 中断残尾，不属本 golden（cmp 按 JSON 计数自然不碰）。
 - 对拍：`node p48_cmp.js`（cmp6 参数化变体：GOLD=/tmp/p48_k5、TAPE=/tmp/p48_tape.json，含 P48 专项押注）。

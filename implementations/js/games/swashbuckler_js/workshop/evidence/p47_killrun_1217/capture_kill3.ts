@@ -57,13 +57,20 @@ async function main() {
   const onI = (c: any) => {
     const pc = c.getPC();
     if (pc === 0x0c16) {
+      // (P48 修) 游戏结束会 park 在 $1B49/$1B4C，$0C16 永不再命中，下方 iter 停止条件失效只能靠 --wall 兜底。
+      // 带子已尽且 park ⇒ 视为自然收尾（p48_k5 实战教训：数据早已齐，进程空转到墙钟）。
       sys.io.keyUp();
       const k = iter < tape.length ? tape[iter] : "";
       if (k) sys.io.keyDown(keyCode(k));
       ticks.push(Object.assign({ i: iter, c: c.getCycles() }, fld()));
       iter++;
       if (iter % 40 === 0) { fs.writeFileSync(OUT + ".ticks.json", JSON.stringify(ticks)); fs.writeFileSync(OUT + ".json", JSON.stringify(blits)); }
-      return iter >= tape.length + TAIL;
+      if (iter >= tape.length + TAIL) stopReq = true;
+      return false;
+    }
+    if (iter >= tape.length && (pc === 0x1b49 || pc === 0x1b4c)) {
+      console.error("park 检测：带尽且停驻 $1B49/$1B4C（游戏结束/标题驻停），自然收尾");
+      stopReq = true;
     }
     if (pc === 0x0c1b) { c1b++; return false; }
     if (pc !== 0x0a8f) return false;
@@ -75,10 +82,14 @@ async function main() {
     blit++;
     return false;
   };
+  // P48b 勘正：onI 的 return true 并不会让 stepCyclesDebug 中断（实证：p47e 跑到 1041=墙钟收尾，
+  // 远超 tape240+TAIL40；本次 mini 复跑 ticks 915 次不停）。停止一律走 stopReq 标志 + 外层 break。
+  let stopReq = false;
   const wall0 = Date.now();
   let guard = 0, done = false;
   while (guard++ < 900_000) {
-    if (sys.cpu.stepCyclesDebug(2_000_000, onI)) { done = true; break; }
+    sys.cpu.stepCyclesDebug(2_000_000, onI);
+    if (stopReq) { done = true; break; }
     if (Date.now() - wall0 > WALL * 1000) { console.error("wallcap " + WALL + "s"); break; }
   }
   fs.writeFileSync(OUT + ".ticks.json", JSON.stringify(ticks));

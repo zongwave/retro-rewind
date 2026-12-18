@@ -23,6 +23,9 @@
 - 复跑采集（**~13 分钟，别轻易重跑**）：
   `node ../../../../../machines/apple2-golden/build-run.js capture_kill3.ts --frames 240 --out /tmp/p47e_kill --dsk /tmp/swashld/Swashbuckler_crack.dsk --tape /tmp/p47_tape.json`
 - 复跑对拍：`node p47_cmp6.js`（FRAMES/GOLD 可覆）；输出快照 `p47_cmp6_out.txt`。
+- **复跑口径勘正（P48b）**：本目录 golden 当时靠墙钟收尾（`onI return true` 传播失效，`--tail` 从未生效，
+  1041=840s÷0.81s）；capture_kill3 已修（stopReq+park 停止），今日复跑需 `--tail 801` 且可能因 park 提前收尾，
+  产物不必等于本 golden——**以 /tmp/p47e_kill* 指纹为准，勿因复跑差异重锤既有结论**。
 
 ## 输入指纹（/tmp 产物完好性自检）
 ```
