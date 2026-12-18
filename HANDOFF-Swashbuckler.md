@@ -1448,3 +1448,26 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   提交前缀 `Swashbuckler`，sab_commit.sh dry→go，push 拒则重跑。
 - **下一步候选（未做）**：k≥5 双开分支的 golden 覆盖（需一局长 K5≥5 的 kill-run，重采 ~13 分钟+）；
   spider 零新素材接线扩展（须用户点头，§38 边界）；archive.org 可达后异镜像复跑 p46 判据。
+
+## 40. P48 进行中——k≥5 双开支 golden 覆盖采集（§39 候选①），用户令暂停，现场锚点如下（2026-12-18）⏸
+- **目标**：把 flowsim 6c/§39 登记的"仅反汇编实证"分支（$1A78 k≥5 级联 → $1AB6→$1ABC `jsr $0B43`）升格为 golden 实证。
+- **已完成（全部零引擎改动，仓库未提交任何 P48 内容）**：
+  1. 探针副本 `/tmp/p47h/js/game.js`（r1A78 三段采样挂 `w.__k5ev`；**临时取证工具，勿入库**）＋预演脚本
+     `/tmp/p47h/preview{,2}.js`、`/tmp/p47h/gen_tape_k5.js`。
+  2. JS 预演事实：bot 轨迹**种子无关**（引擎无 RNG）；长跑 120k 帧 K5=18，五档 n=6/5/4/3/2 的可达 K5=6..18；
+     K5=13 是**死值**（$19D5 里程碑入场即 ++，实战不可能在 k=13 双开）；n=2 档需 K5≥20，bot 长跑约 15 万 poll 帧，**实机采集不现实，放弃覆盖**。
+  3. **带子已生成**：`/tmp/p48_tape.json` 366 键（cmp6 harness 语义＝poll 帧喂；前 2 帧 boot/title 已按 p47 口径裁切）。
+     预测 3 个 k≥5 事件：K5=6/7/8（n=6,n=6,n=5 档），df≈1096/1276/1360。
+  4. **判据已定（三态可分辨）**：事件 blit 起 **L08 = 1**（级联 DEC→255 回绕→$0BC5 bmi 环→$0BBE 下限 1 全链）；
+     L08=255＝级联有但尾 jsr 无（P26 平行宇宙，判 JS 错）；L08 恒 5＝无级联。
+     注意 **R08=36/L08=255 本就不该出现在任何 blit 字段**（$1AB6→$1ABC 连 instruction，中间无 $0A8F 入口）——
+     "现场不可见性"本身也是该反汇编结构的检验点。
+- **⏸ 中断点**：实机采集已启动即被用户叫停（~4.5 分钟处）。`/tmp/p48_k5.b1_f*.bin`/`b2_f*`（~1892 个）**系半成品，作废勿引用**；
+  续跑直接用同 `--out` 覆盖重采。`workshop/evidence/p48_k5cov_1218/`（空目录，未跟踪）为预定证据目录。
+- **续跑命令（约 5-6 分钟，前台跑，勿后台）**：
+  `cd workshop/evidence/p47_killrun_1217 && node ../../../../../machines/apple2-golden/build-run.js capture_kill3.ts --out /tmp/p48_k5 --dsk /tmp/swashld/Swashbuckler_crack.dsk --tape /tmp/p48_tape.json --tail 30 --wall 1800`
+  对拍＝p47_cmp6.js 的 TAPE/GOLD 参数化变体（新目录 `p48_k5cov_1218/p48_cmp.js`）：全域字段+双页+tick 三域等值
+  ＋专项押注"blit#≈1096 起 L08 翻 1"。全等后：p48 证据落盘（预演事实/预测/实测三段）+ 本段补结论 + §39 边界行勘正
+  + flowsim 6c 注记升级"golden 已证"＋提交（前缀 `Swashbuckler`，sab_commit.sh）。
+- **注意**：p47 的 capture 停止条件是 `iter >= tape.length + TAIL`（tape **逐迭代**索引消费）；README 里那行复跑命令未带 --tail/--wall，
+  复跑 p47e 原样请先对齐 `--tail 801`（p47e gd=1041=240+801 反推）或维持 p47e 既有产物勿重采。
