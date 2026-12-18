@@ -8,6 +8,11 @@
  * This imports the **real** `web/engine.js`; there is no copy and no stub, because
  * engine.js is pure on purpose (no DOM, no wasm). The heavier witness — driving the
  * real host and the real wasm module headlessly — is `_tests/host_engine_test.mjs`.
+ *
+ * ★【P275a】The default flipped: with no `?engine=` word (and no ROM) the page rides
+ * the **domain** core, a machine is asked for by name (`?engine=semantic`, alias
+ * `?engine=machine`), and a stale pkg falls the default back — visibly. The tests
+ * below pin all three sentences.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -27,12 +32,34 @@ function testRequestedEngine() {
   assert.equal(requestedEngine("?engines=domain"), null, "the key must be exact");
 }
 
-function testDefaultIsSemantic() {
+function testDefaultIsDomain() {
+  // ★【P275a】The product default: no word, no ROM, the domain core rides. The
+  // emulator became the thing you ask for. Tooth: flip the default branch of
+  // engine.js back to semantic and this is the test that goes red.
   const pick = pickEngine({ search: "?debug", hasDomain: true });
-  assert.equal(pick.engine, SEMANTIC);
+  assert.equal(pick.engine, DOMAIN, "the shipped default must be the domain core");
   assert.equal(pick.notice, null, "the default core owes the user no apology");
-  assert.equal(pickEngine({}).engine, SEMANTIC);
+  assert.equal(pickEngine({ hasDomain: true }).engine, DOMAIN);
+  // The machine is opt-in **by name**: both words answer with the semantic core,
+  // and a machine ask never depends on the domain capability.
+  assert.equal(pickEngine({ search: "?engine=semantic", hasDomain: true }).engine, SEMANTIC);
+  assert.equal(
+    pickEngine({ search: "?engine=machine", hasDomain: true }).engine,
+    SEMANTIC,
+    "?engine=machine is an alias of ?engine=semantic",
+  );
   assert.equal(pickEngine({ search: "?engine=semantic" }).engine, SEMANTIC);
+}
+
+function testDefaultOnAStalePkg() {
+  // ★【P275a】The default itself falls back on a stale pkg — and says so. Tooth:
+  // drop the `hasDomain` guard from the default branch in engine.js and this is
+  // the test that goes red.
+  const pick = pickEngine({});
+  assert.equal(pick.engine, SEMANTIC, "a missing constructor must never be picked");
+  assert.ok(pick.notice.includes("SabotageWasm.domain"), "the notice must name what is missing");
+  assert.ok(pick.notice.includes("semantic"), "the notice must say what the user got instead");
+  assert.equal(pick.notice, NOTICE.defaultUnsupported);
 }
 
 function testDomainAskedAndAvailable() {
@@ -69,9 +96,18 @@ function testDomainAskedOnAStalePkg() {
 }
 
 function testUnknownValue() {
+  // ★【P275a】A typo falls back to the **default** core — visibly, not silently.
   const pick = pickEngine({ search: "?engine=domian", hasDomain: true });
-  assert.equal(pick.engine, SEMANTIC);
-  assert.equal(pick.notice, NOTICE.engineUnknown, "a typo must be visible, not silently domain");
+  assert.equal(pick.engine, DOMAIN);
+  assert.equal(pick.notice, NOTICE.engineUnknown, "a typo must be visible, not silently default");
+  assert.ok(pick.notice.includes("unknown ?engine="), "the notice must name the typo");
+  const stale = pickEngine({ search: "?engine=domian", hasDomain: false });
+  assert.equal(stale.engine, SEMANTIC);
+  assert.equal(
+    stale.notice,
+    NOTICE.defaultUnsupported,
+    "a stale pkg falls back the same way, with its own notice",
+  );
 }
 
 function testRomWins() {
@@ -80,6 +116,13 @@ function testRomWins() {
   const asked = pickEngine({ search: "?engine=domain", hasDomain: true, hasRom: true });
   assert.equal(asked.engine, ROM);
   assert.equal(asked.notice, NOTICE.romOverridesEngine);
+  const machine = pickEngine({ search: "?engine=machine", hasDomain: true, hasRom: true });
+  assert.equal(machine.engine, ROM);
+  assert.equal(
+    machine.notice,
+    NOTICE.romOverridesEngine,
+    "the machine alias must be overridden visibly too",
+  );
   const plain = pickEngine({ search: "?debug", hasRom: true });
   assert.equal(plain.engine, ROM);
   assert.equal(plain.notice, null);
@@ -119,7 +162,8 @@ function testDeployCoversHostImports() {
 
 for (const t of [
   testRequestedEngine,
-  testDefaultIsSemantic,
+  testDefaultIsDomain,
+  testDefaultOnAStalePkg,
   testDomainAskedAndAvailable,
   testDomainAskedOnAStalePkg,
   testUnknownValue,

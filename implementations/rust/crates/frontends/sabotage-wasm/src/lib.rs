@@ -29,6 +29,14 @@
 //!     sub-frame timing picks a machine backend (same honesty note as
 //!     `sabotage-native --domain --wav`).
 //!
+//! ★【P275a】The product stance: the **domain core is the shipped default**. The web
+//! host (`web/engine.js`) rides it unless the user asks for a machine
+//! (`?engine=semantic`, alias `?engine=machine`) or drops in a ROM image. What
+//! licenses the default is the equality witness this crate already carries:
+//! `tests/domain.rs` rides both cores frame for frame and compares their
+//! framebuffers byte for byte. The machine backends stay in the API as the
+//! explicit witnesses they became.
+//!
 //! The API is deliberately small and pointer-based so a canvas/audio host can
 //! drive it without copying the 48K RAM or the framebuffer through JSON.
 
@@ -179,8 +187,9 @@ impl SabotageWasm {
     }
 
     /// ★【P204a】Backend with **no emulator in it**: `sabotage_domain`'s own session
-    /// rides the frames. Same API, same canvas contract; see the module header for
-    /// what this backend cannot answer (cycles, `step`, a speaker stream).
+    /// rides the frames. ★【P275a】The core the web host rides **by default**. Same
+    /// API, same canvas contract; see the module header for what this backend cannot
+    /// answer (cycles, `step`, a speaker stream).
     pub fn domain() -> SabotageWasm {
         Self {
             backend: Backend::Domain(Box::new(DomainBackend::new())),

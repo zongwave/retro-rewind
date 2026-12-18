@@ -187,22 +187,28 @@ async function boot(search) {
 
 /* ---------------------------------------------------------------------- arms */
 
-/** The default page: no `?engine=` word. The notice slot must stay empty — a core the
- * user did not ask about owes them no explanation. */
+/** The default page: no `?engine=` word. ★【P275a】The default flipped: the shipped
+ * page rides the **domain** core, and the status line names it. The notice slot must
+ * stay empty — a core the user did not ask about owes them no explanation. Tooth:
+ * flip the default branch of engine.js back and this arm goes red on the engine word. */
 async function armDefault() {
   const dom = await boot("?debug");
   const s = () => dom.win.__sabotage.stats();
-  assert.equal(s().engine, "semantic", "the shipped default is the zero-ROM semantic core");
+  assert.equal(s().engine, "domain", "the shipped default is the domain core");
   assert.equal(s().waiting, true, "the title waits for a key on every core");
-  assert.ok(dom.els.status.textContent.includes("zero-ROM semantic core"), dom.els.status.textContent);
+  assert.ok(
+    dom.els.status.textContent.includes("domain core (no emulator)"),
+    dom.els.status.textContent,
+  );
   assert.ok(!dom.els.status.textContent.includes("—"), `unexpected notice: ${dom.els.status.textContent}`);
   assert.ok(litPixels(dom.painted) > 0, "the title page must light up pixels through the host");
   press(dom, "y");
   release(dom, "y");
   pump(dom, 90);
-  assert.equal(s().waiting, false, "the semantic core must leave the key loop");
-  assert.ok(s().cycles > 0, "a machine core counts real cycles");
-  console.log("  arm default        : semantic · title lit · started");
+  assert.equal(s().waiting, false, "the domain core must leave the key loop");
+  assert.ok(s().cycles > 0, "the domain clock ticks in nominal frames");
+  assert.equal(s().cycles % 47700, 0, "a domain clock advances in whole nominal frames");
+  console.log("  arm default        : domain · title lit · started");
 }
 
 /** ★The new arm: `?engine=domain` really rides the emulator-free core through the
@@ -272,7 +278,10 @@ async function armDomain() {
 /** A `pkg/` built before 【P204a】 exports no `domain` constructor. Without the
  * capability probe `newGame()` throws and the page is a black canvas; with it the page
  * boots the semantic core and says what is missing. Tooth: replace the probe in
- * `main.js` with an unconditional `SabotageWasm.domain()` and this arm throws. */
+ * `main.js` with an unconditional `SabotageWasm.domain()` and this arm throws.
+ * ★【P275a】Both request shapes fall back: the explicit `?engine=domain` ask (the
+ * old arm) **and** the default itself — the flip must not turn a stale pkg into a
+ * dead page. */
 async function armStalePkg() {
   const real = pkg.SabotageWasm.domain;
   delete pkg.SabotageWasm.domain;
@@ -286,18 +295,35 @@ async function armStalePkg() {
     release(dom, "y");
     pump(dom, 90);
     assert.equal(s().waiting, false, "the fallback must still be playable");
-    console.log("  arm stale pkg      : fell back to semantic, notice shown, still playable");
+    // ★【P275a】The default with no `?engine=` word falls back the same way, and
+    // says so: the notice names the missing constructor and the core it substituted.
+    const def = await boot("?debug");
+    const ds = () => def.win.__sabotage.stats();
+    assert.equal(ds().engine, "semantic", "★the default must fall back on a stale pkg, not crash");
+    assert.ok(
+      def.els.status.textContent.includes("SabotageWasm.domain"),
+      def.els.status.textContent,
+    );
+    assert.ok(litPixels(def.painted) > 0, "the default fallback must still draw a title");
+    press(def, "y");
+    release(def, "y");
+    pump(def, 90);
+    assert.equal(ds().waiting, false, "the default fallback must still be playable");
+    console.log(
+      "  arm stale pkg      : asked+default fell back to semantic, notices shown, playable",
+    );
   } finally {
     pkg.SabotageWasm.domain = real;
   }
 }
 
-/** A typo must not silently become a different core. */
+/** A typo must not silently become a different core: ★【P275a】it falls back to the
+ * **default** (now the domain core), visibly. */
 async function armTypo() {
   const dom = await boot("?debug&engine=domian");
-  assert.equal(dom.win.__sabotage.stats().engine, "semantic");
+  assert.equal(dom.win.__sabotage.stats().engine, "domain");
   assert.ok(dom.els.status.textContent.includes("unknown ?engine="), dom.els.status.textContent);
-  console.log("  arm typo           : semantic + visible notice");
+  console.log("  arm typo           : domain + visible notice");
 }
 
 for (const arm of [armDefault, armDomain, armStalePkg, armTypo]) {

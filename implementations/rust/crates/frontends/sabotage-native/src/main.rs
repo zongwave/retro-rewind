@@ -1,17 +1,23 @@
-//! Native, offline Sabotage player with three backends:
-//! * ROM-free semantic core (default) — generated Rust instruction stream,
-//!   no ROM file needed;
-//! * archival ROM core (`--rom <file>`) — executes the user-supplied image;
-//! * pure-domain core (`--domain`) — the game runs on `sabotage-domain` alone:
-//!   every frame goes through the domain's own doors (`Game::tick_positions`,
-//!   restart-on-press), and **no 6502, bus, or cycle count exists at runtime**.
-//!   The HIRES page shown is the domain session's own [`sabotage_domain::Screen`]
-//!   bytes; the title screen is its own text page.
+//! Native, offline Sabotage player with three backends. ★【P275a】The standing
+//! order "remove direct hardware access" landed as the product default: the
+//! **domain core is the default**, and a machine is something the user asks for
+//! by name.
+//! * pure-domain core (**default**, no flag) — the game runs on `sabotage-domain`
+//!   alone: every frame goes through the domain's own doors
+//!   (`Game::tick_positions`, restart-on-press), and **no 6502, bus, or cycle
+//!   count exists at runtime**. The HIRES page shown is the domain session's own
+//!   [`sabotage_domain::Screen`] bytes; the title screen is its own text page.
+//!   No ROM file needed. (`--domain` is kept as a compatibility no-op: it used
+//!   to opt in to this core.)
+//! * ROM-free semantic machine (`--machine`, alias `--semantic`) — the generated
+//!   Rust instruction stream on a 6502/bus witness; an explicit ask, no ROM file;
+//! * archival ROM machine (`--rom <file>`) — executes the user-supplied image;
+//!   also an explicit ask.
 //!
 //! The game loop is paced by the Apple II CPU clock, not by the display
 //! refresh: the original `$40B4` loop takes ~47.7k cycles (about 21.4 fps at
 //! 1.023 MHz). We accumulate wall-clock cycles and run whole game-loop
-//! iterations whenever the machine has fallen behind, exactly like the web
+//! iterations whenever the core has fallen behind, exactly like the web
 //! front end. Rendering still happens at the window's 60 Hz refresh.
 
 use std::env;
@@ -44,9 +50,15 @@ fn usage() -> &'static str {
     "usage: sabotage-native [--rom <Sabotage ROM>] [--scale N]\n\
      \n\
      Headless capture:\n\
-       --headless --frames N [--wav out.wav] [--domain]\n\
+       --headless --frames N [--wav out.wav]\n\
      \n\
-     Without --rom the built-in zero-ROM semantic core is used.\n\
+     The default core is the domain engine: sabotage_domain alone plays the game,\n\
+     with no 6502, bus, or cycle count at runtime, and no ROM file needed.\n\
+     A machine backend is an explicit witness:\n\
+       --machine (alias --semantic)  zero-ROM semantic machine\n\
+       --rom <file>                  archival ROM machine (14,080-byte image)\n\
+       --domain                      compatibility no-op; domain is the default\n\
+     \n\
      The ROM is the user-supplied 14,080-byte merged Sabotage image.\n\
      Controls: D/Left and F/Right aim, Space fires, R resets, Esc quits."
 }
@@ -185,8 +197,12 @@ fn mark(boundary: Boundary) -> u16 {
 }
 
 impl Game {
-    fn new(rom: Option<&[u8]>, domain: bool) -> Result<Self, Box<dyn std::error::Error>> {
-        if domain {
+    /// ★【P275a】The default core is the domain engine: no 6502, no bus, no cycle
+    /// count at runtime. A machine backend is the user's explicit ask — a ROM image
+    /// rides the archival machine, and with no image `machine` rides the zero-ROM
+    /// semantic machine.
+    fn new(rom: Option<&[u8]>, machine: bool) -> Result<Self, Box<dyn std::error::Error>> {
+        if !machine {
             return Ok(Game::Domain(Box::new(DomainEngine::new())));
         }
         match rom {
@@ -332,8 +348,8 @@ fn write_wav(path: &str, game: &Game) -> io::Result<()> {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut rom_path: Option<String> = env::var("SABOTAGE_ROM").ok();
     let mut scale = 3usize;
-    let mut force_semantic = false;
-    let mut domain_engine = false;
+    let mut machine_witness = false;
+    let mut domain_flag = false;
     let mut headless = false;
     let mut frames = 600u64;
     let mut wav_path: Option<String> = None;
@@ -344,8 +360,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("{}", usage());
                 return Ok(());
             }
-            "--semantic" => force_semantic = true,
-            "--domain" => domain_engine = true,
+            "--semantic" | "--machine" => machine_witness = true,
+            "--domain" => domain_flag = true,
             "--headless" => headless = true,
             "--rom" => rom_path = args.next(),
             "--wav" => wav_path = args.next(),
@@ -365,15 +381,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             other => rom_path = Some(other.to_string()),
         }
     }
-    if force_semantic {
+    if machine_witness {
         rom_path = None;
     }
-    if domain_engine && rom_path.is_some() {
+    if domain_flag && rom_path.is_some() {
         return Err("--domain and --rom are mutually exclusive".into());
     }
-    if domain_engine && wav_path.is_some() {
+    if domain_flag {
+        eprintln!("note: --domain is kept for compatibility — the domain core has been the default since 【P275a】");
+    }
+    // ★【P275a】The default flipped: no flag means the domain core. A machine rides
+    // only when the user names one — `--machine`/`--semantic`, or a ROM path.
+    let machine = machine_witness || rom_path.is_some();
+    if !machine && wav_path.is_some() {
         eprintln!(
-            "warning: --wav on --domain places every strobe of a frame at that frame's nominal boundary ({} cycles): the count is the session's reading, the timing is not the board's",
+            "warning: --wav on the domain core places every strobe of a frame at that frame's nominal boundary ({} cycles): the count is the session's reading, the timing is not the board's",
             DOMAIN_FRAME_CYCLES
         );
     }
@@ -383,7 +405,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let high_path = high_score_path();
-    let mut game = Game::new(rom.as_deref(), domain_engine)?;
+    let mut game = Game::new(rom.as_deref(), machine)?;
     if wav_path.is_some() {
         game.set_capture_spkr(true);
     }
@@ -431,7 +453,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .count();
         println!(
             "headless engine={} frames={} cycles={} score={} high={} spkr={} lit={} title_lit={}",
-            if domain_engine {
+            if !machine {
                 "domain"
             } else if rom.is_some() {
                 "rom"
@@ -465,7 +487,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         fire = keys.contains(&Key::Space);
 
         if keys.contains(&Key::R) {
-            game = Game::new(rom.as_deref(), domain_engine)?;
+            game = Game::new(rom.as_deref(), machine)?;
             game.boot_to_title(load_high_score(&high_path));
             waiting = game.pc() == KEYLOOP;
             paddle = 0.5;

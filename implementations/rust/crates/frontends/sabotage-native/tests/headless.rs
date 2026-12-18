@@ -2,6 +2,12 @@
 //! emit a valid 48 kHz mono WAV from the cycle-stamped speaker stream (machine
 //! engines), and — on the pure-domain engine — play 20,000 scripted frames with
 //! **no CPU, bus, or cycle count in the process at all**.
+//!
+//! ★【P275a】The product default flipped with the standing order "remove direct
+//! hardware access": a headless run with **no engine flag** rides the domain core
+//! (`headless_default_rides_the_domain_core`), and a machine now has to be asked
+//! for by name (`--machine`, or a ROM path). The machine witnesses below say so
+//! in their arguments.
 
 use std::fs;
 use std::process::Command;
@@ -40,7 +46,7 @@ fn headless_wav_capture() {
     let high = dir.join(format!("sabotage-headless-{pid}.high"));
 
     let status = Command::new(exe)
-        .args(["--headless", "--frames", "30", "--wav"])
+        .args(["--machine", "--headless", "--frames", "30", "--wav"])
         .arg(&wav)
         .env("SABOTAGE_HIGH_SCORE", &high)
         .status()
@@ -61,6 +67,66 @@ fn headless_wav_capture() {
     );
 
     let _ = fs::remove_file(&wav);
+    let _ = fs::remove_file(&high);
+}
+
+/// ★【P275a】The product default itself: a headless run with **no engine flag**
+/// rides the domain core. The report line has to say `engine=domain`, because
+/// "the default backend is the emulator" is the sentence this batch retires.
+/// Tooth: flip the default back to a machine and this goes red on the label.
+#[test]
+fn headless_default_rides_the_domain_core() {
+    let exe = env!("CARGO_BIN_EXE_sabotage-native");
+    let dir = std::env::temp_dir();
+    let pid = std::process::id();
+    let high = dir.join(format!("sabotage-default-{pid}.high"));
+
+    let out = Command::new(exe)
+        .args(["--headless", "--frames", "60"])
+        .env("SABOTAGE_HIGH_SCORE", &high)
+        .output()
+        .expect("run sabotage-native");
+    assert!(
+        out.status.success(),
+        "default headless run failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report = String::from_utf8(out.stdout).expect("utf8 stdout");
+    assert!(
+        report.contains("engine=domain"),
+        "the default core must be the domain engine: {report}"
+    );
+
+    let _ = fs::remove_file(&high);
+}
+
+/// ★【P275a】The machine is opt-in **by name**: `--machine` reports
+/// `engine=semantic`. Together with the witness above this pins both ends of
+/// the flip — the default rides no machine, and the machine only rides when
+/// asked for.
+#[test]
+fn headless_machine_flag_asks_for_the_machine_by_name() {
+    let exe = env!("CARGO_BIN_EXE_sabotage-native");
+    let dir = std::env::temp_dir();
+    let pid = std::process::id();
+    let high = dir.join(format!("sabotage-machine-{pid}.high"));
+
+    let out = Command::new(exe)
+        .args(["--machine", "--headless", "--frames", "30"])
+        .env("SABOTAGE_HIGH_SCORE", &high)
+        .output()
+        .expect("run sabotage-native --machine");
+    assert!(
+        out.status.success(),
+        "--machine headless run failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report = String::from_utf8(out.stdout).expect("utf8 stdout");
+    assert!(
+        report.contains("engine=semantic"),
+        "--machine must ride the zero-ROM semantic machine: {report}"
+    );
+
     let _ = fs::remove_file(&high);
 }
 

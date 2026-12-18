@@ -13,24 +13,34 @@
  *                over any `?engine=` request.
  * * `semantic` — ROM-free: the generated instruction stream, executed by the 6502
  *                core. Cycles, program counter and a `$C030` speaker stream are all
- *                real readings.
+ *                real readings. ★【P275a】A machine is now something the user asks
+ *                for: `?engine=semantic`, alias `?engine=machine`.
  * * `domain`   — ★ROM-free **and emulator-free** (【P204a】): behind it sits
  *                `sabotage_domain`'s own session, which decides entity rules, the
  *                HIRES page and the text page frame by frame. What it does **not**
  *                have is exactly what the host has to stop claiming:
  *                `cycles()` is a nominal pacing figure, `step()` does nothing, and
- *                the speaker stream is structurally empty — the session records
- *                *which* frames sound, not where inside a frame the toggle landed.
+ *                speaker positions are nominal (【P212a】: the counts are real, the
+ *                timing is per frame) — the session records *which* frames sound,
+ *                not where inside a frame the toggle landed. ★【P275a】**The
+ *                default core.**
  *
- * `hasDomain` is a **capability probe**, not a version check: a `pkg/` built before
- * 【P204a】 exports no `domain` constructor at all, and calling a missing constructor
- * would take the whole page down. The host falls back to `semantic` and says so in
- * the status line instead.
+ * ★【P275a】The default flipped with the standing order "remove direct hardware
+ * access": with no `?engine=` word (and no ROM), the page rides the **domain**
+ * core — the emulator became the thing you ask for. `hasDomain` is a **capability
+ * probe**, not a version check: calling a missing constructor would take the whole
+ * page down, so a `pkg/` built before 【P204a】 that exports no `domain` falls the
+ * default back to `semantic` too — and the status line says so.
  */
 
 export const ROM = "rom";
 export const SEMANTIC = "semantic";
 export const DOMAIN = "domain";
+
+/** ★【P275a】A request word, not an engine identity: `?engine=machine` asks for the
+ * machine witness, which is the zero-ROM semantic core. Kept module-local because
+ * the answer it picks is always [`SEMANTIC`]. */
+const MACHINE = "machine";
 
 /** Status-line notes. Kept here (not inline in `main.js`) so the witness can pin the
  * exact wording a user sees when they asked for one core and got another. */
@@ -42,7 +52,11 @@ export const NOTICE = {
   domainUnsupported:
     "?engine=domain asked, but this pkg has no SabotageWasm.domain — fell back to " +
     "the zero-ROM semantic core (rebuild pkg/ to get the domain core)",
-  engineUnknown: "unknown ?engine= value — using the zero-ROM semantic core",
+  defaultUnsupported:
+    "this pkg has no SabotageWasm.domain — the default core is the domain core " +
+    "(no emulator), so the page fell back to the zero-ROM semantic core " +
+    "(rebuild pkg/ to get the domain core)",
+  engineUnknown: "unknown ?engine= value — using the default core (domain)",
   romOverridesEngine:
     "a ROM image is loaded, so the archival core runs it (?engine= applies only " +
     "without an image)",
@@ -75,15 +89,30 @@ export function pickEngine(caps) {
   if (hasRom) {
     return {
       engine: ROM,
-      notice: wanted === DOMAIN || wanted === SEMANTIC ? NOTICE.romOverridesEngine : null,
+      notice:
+        wanted === DOMAIN || wanted === SEMANTIC || wanted === MACHINE
+          ? NOTICE.romOverridesEngine
+          : null,
     };
   }
-  if (wanted === null || wanted === SEMANTIC) {
+  // ★【P275a】`machine` is an alias of `semantic`: both words are explicit machine
+  // asks, and both keep answering the way they always did.
+  if (wanted === SEMANTIC || wanted === MACHINE) {
     return { engine: SEMANTIC, notice: null };
   }
   if (wanted === DOMAIN) {
     if (hasDomain) return { engine: DOMAIN, notice: NOTICE.domain };
     return { engine: SEMANTIC, notice: NOTICE.domainUnsupported };
   }
-  return { engine: SEMANTIC, notice: NOTICE.engineUnknown };
+  if (wanted !== null) {
+    // A typo must not silently become a different core: it falls back to the
+    // default and says so out loud.
+    return hasDomain
+      ? { engine: DOMAIN, notice: NOTICE.engineUnknown }
+      : { engine: SEMANTIC, notice: NOTICE.defaultUnsupported };
+  }
+  // ★【P275a】No word, no ROM: the default is the domain core. A pkg without the
+  // domain constructor falls back to the semantic machine — and says so.
+  if (hasDomain) return { engine: DOMAIN, notice: null };
+  return { engine: SEMANTIC, notice: NOTICE.defaultUnsupported };
 }

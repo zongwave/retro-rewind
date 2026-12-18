@@ -33,6 +33,12 @@ HGR 时序、扬声器周期一个都不能少。所以它是"零 ROM 的兼容�
 两条路径目标不同，不能因为 domain 更好移植就丢掉 compatibility 的证据价值——
 后者才是"行为与原程序一致"这件事的证人。
 
+★【P275a】产品口径：**默认后端是域引擎**（无 6502、无总线、无周期计数）——
+`cargo run -p sabotage-native` 与浏览器 demo 缺省都在 `sabotage-domain` 上玩；
+机器后端（ROM 归档／零 ROM 语义）成为显式见证（`--rom`／`--machine`／
+`?engine=semantic`）。允许翻默认的依据是既有等式证人：`sabotage-wasm/tests/domain.rs`
+逐帧对拍两条后端的 framebuffer（1,400 帧＋一次死亡＋一次重启，0 字节差）。
+
 JS 版回答“这段程序重写成现代代码是什么样”；ROM 归档核心回答“十年后没有浏览器/Node
 生态时，怎样仍然把原程序原样跑起来”；零 ROM 语义后端回答“连原镜像都不再需要时，
 怎样保留可读、可维护、可跨端复用的游戏逻辑”。三条路径共用同一套帧边界与输入带，
@@ -73,11 +79,11 @@ implementations/rust/
       double-dragon-ii/        # 双截龙 II 领域模型骨架（ADR-005 P5，对拍契约见 specs/gamediff）
     frontends/                 # 前端维度：窗口/浏览器壳，不是硬件模拟
       apple2-native/           # 可复用 native 壳（minifb 窗口、键位映射）
-      sabotage-native/         # 原生离线播放器（默认语义后端，可切 ROM 后端）
-      sabotage-wasm/           # wasm-bindgen 绑定，两种后端共用一套 API
+      sabotage-native/         # 原生离线播放器（默认域后端·无模拟器；机器是显式见证：--machine／--rom）
+      sabotage-wasm/           # wasm-bindgen 绑定，三种后端共用一套 API
     testing/
       rr-testkit/              # 共享对拍夹具：tape/inject 解析、快照 diff、golden 循环
-  web/                         # Rust/WASM 浏览器 demo（默认零 ROM，可直接玩）
+  web/                         # Rust/WASM 浏览器 demo（默认域后端·零 ROM 零模拟器，可直接玩）
   tools/emit_golden.js         # JS 参考解释器 → 逐帧 golden JSON（--mask-code/--compiled/--idiom）
   tools/compare_goldens.js     # 两份 golden JSON 逐帧差分
   tools/three_way.sh           # Original ↔ JS(compiled+idiom) ↔ Rust 三方差分
@@ -109,10 +115,13 @@ implementations/rust/
 cd implementations/rust
 cargo build --release
 
-# 默认：零 ROM 语义后端，不需要任何镜像
+# 默认：域后端（sabotage-domain 自己玩，无 6502／总线／周期计数），不需要任何镜像
 cargo run --release -p sabotage-native -- --scale 3
 
-# 可选：ROM 归档后端，执行用户自备的 14,080 字节镜像
+# 可选：显式点名机器见证——零 ROM 语义机器（--machine，旧名 --semantic 同义）
+cargo run --release -p sabotage-native -- --machine --scale 3
+
+# 可选：ROM 归档后端（同为机器见证），执行用户自备的 14,080 字节镜像
 cargo run --release -p sabotage-native -- --rom /path/to/Sabotage --scale 3
 
 # 无窗口回放并导出扬声器 PCM（不需要显示器/声卡）
