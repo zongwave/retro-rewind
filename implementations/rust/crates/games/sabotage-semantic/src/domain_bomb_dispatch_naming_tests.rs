@@ -94,17 +94,59 @@ pub(crate) fn fused_layer() -> String {
 
 /// The fused layer without its `ram_map` import block, so a name count counts uses.
 pub(crate) fn fused_uses() -> String {
-    let text = fused_layer();
-    let start = text
-        .find("use crate::ram_map::{")
-        .expect("the fused layer imports its registry");
-    let end = text[start..]
-        .find("};")
-        .map(|off| start + off + 2)
-        .expect("the import block closes");
-    let mut out = String::new();
-    out.push_str(&text[..start]);
-    out.push_str(&text[end..]);
+    let mut out = fused_layer();
+    let mut groups = 0usize;
+    // ★【P273a】strip **every** `ram_map` import group, not just the first. The fused layer now keeps
+    // two of them (rustfmt splits a long `use` when a batch adds names to it), and the old
+    // find-the-first-`{`-then-the-first-`};` version left the second group's names behind — which read
+    // as a call that never happens. The case that exposed it: `PRINT_DEC16_ENTRY` is a prefix of the
+    // registry's `PRINT_DEC16_PRINT_MAYBE`, so the second group's import line counted as one
+    // "call" and the honest one at the `jsr_abs` fell out of the arithmetic.
+    while let Some(start) = out.find("use crate::ram_map::{") {
+        let Some(close) = out[start..].find("};") else {
+            panic!("a ram_map import group never closes");
+        };
+        let end = start + close + 2;
+        out = format!("{}{}", &out[..start], &out[end..]);
+        groups += 1;
+    }
+    assert!(
+        groups >= 1,
+        "the fused layer imports its registry — no group stripped"
+    );
+    out
+}
+
+/// ★【P273a】the address ranges the routine table books as a **dead copy**: rows whose own note
+/// says 未引用的重复文本例程副本 …主程序不调用 — a byte-for-byte duplicate of live code that the
+/// machine never runs and that the compiled instruction set does not contain.
+///
+/// ★Why a witness reading the listing needs this: `DISASSEMBLY.md` prints the duplicate's
+/// instructions (`$7303`–`$736B`) exactly as it prints live code, including `JSR $7155`/`$718A`/
+/// `$719A` rows. Counting those as calls would claim the machine reaches a text routine from places
+/// it never does, and it would make 【P273a】's `rom_calls` numbers disagree with the compiled
+/// instruction set (`workshop/gen/sabotage.listing.json`), which stops at `$71A2`.
+/// ★The span is read from the table rather than hard-coded, and the caller asserts it was found —
+/// an empty answer must not quietly turn this filter into a no-op.
+pub(crate) fn dead_copy_spans() -> Vec<(u16, u16)> {
+    let text = listing_text();
+    let mut out = Vec::new();
+    for line in text.lines().filter(|line| line.starts_with("| `$")) {
+        let mut cells = line.split('|').map(|cell| cell.trim());
+        let (Some(start), Some(end), Some(note)) = (cells.nth(1), cells.next(), cells.nth(3))
+        else {
+            continue;
+        };
+        if !(note.contains("未引用") || note.contains("不调用")) {
+            continue;
+        }
+        let parse = |cell: &str| -> Option<u16> {
+            u16::from_str_radix(cell.trim().trim_matches('`').trim_start_matches('$'), 16).ok()
+        };
+        if let (Some(lo), Some(hi)) = (parse(start), parse(end)) {
+            out.push((lo, hi));
+        }
+    }
     out
 }
 

@@ -1349,6 +1349,67 @@ pub(crate) const REDUCE_SCORE_ENTRY: u16 = 0x5BE6;
 /// inlines — [`crate::domain_jsr_callee_naming_tests`] pins that arithmetic instead of pretending
 /// the two counts are the same shape.
 pub(crate) const DO_DRAW_SCORE_ENTRY: u16 = 0x5C12;
+/// `$6D8C` — `print_title`. Table row `| `$6D8C` | `$7131` | text | `print_title` |`, label
+/// `print_title:`, header `── $6D8C  print_title  [text] ──`. ★The whole text page is this one
+/// routine's output: it clears `$0400-$07FF` and prints title/score/high-score/instructions, and
+/// it is the **only** thing in the ROM that calls [`PRINT_STRING_ENTRY`] (24 times) and
+/// [`PRINT_DEC16_ENTRY`] (twice) — so every word the player ever reads on the text page is drawn
+/// from inside here. The ROM calls it from **1** place (`$402C`, inside `warm_init`, whose landing
+/// this crate already books as [`WARM_TITLE_RETURN`]); the fused layer calls it exactly once.
+/// ★【P273a】: this is the entry the death re-print reaches — the same byte 【P268a】/【P269a】 read
+/// the 960 text cells *behind*, now named on the caller's side too.
+pub(crate) const PRINT_TITLE_ENTRY: u16 = 0x6D8C;
+/// `$7131` — `print_dec16`. Table row `| `$7131` | `$7166` | text | `print_dec16` |`, label
+/// `print_dec16:`, header `── $7131  print_dec16  [text] ──`. ★Prints the 16-bit BCD pair
+/// `$7C`/`$7D` as four decimal digits: it drains the two nibbles of each byte through
+/// [`PRINT_DEC16_PRINT_MAYBE`] three times and tail-`JMP`s into [`OUTPUT_CHAR_ENTRY`] for the last
+/// digit — ★that tail-jump is why the last digit costs no `RTS` and why the leading-zero
+/// suppression survives across all four digits. The ROM calls it from **2** places (`$6E05`,
+/// `$6E25`), both inside [`PRINT_TITLE_ENTRY`] (score, then high score); the fused layer calls it
+/// exactly twice.
+pub(crate) const PRINT_DEC16_ENTRY: u16 = 0x7131;
+/// `$7155` — the listing's own `PrintDec16_PrintMaybe:` **mid-routine re-entry**: leading-zero
+/// suppression plus the significant-digit latch `$7E`, five instructions that the digits of
+/// [`PRINT_DEC16_ENTRY`] reach by `JSR` rather than by falling through. ★Like
+/// [`DRAW_SCORE_TRAMPOLINE`] it is an entry point with a label but **no table row of its own** —
+/// the routine table books `$7131`–`$7166` as one range — so it carries the listing's own CamelCase
+/// symbol instead of a lowercase routine word, and it is deliberately *not* a row in
+/// [`crate::domain_jsr_callee_naming_tests`] (whose word rule asks for a lowercase start-of-routine).
+/// The ROM reaches it from **3** places (`$713B`/`$7142`/`$714B`, all inside `print_dec16`); the
+/// fused layer calls it exactly three times. ★The listing also prints `JSR $7155` rows at
+/// `$7303`–`$7313`, but those belong to `text_dup` (`$7303`–`$736B`), the row
+/// `| `$7303` | `$736B` | text | `text_dup` | span | 未引用的重复文本例程副本` calls an
+/// **unreferenced copy** — the machine never runs it, so it is not a fourth caller.
+pub(crate) const PRINT_DEC16_PRINT_MAYBE: u16 = 0x7155;
+/// `$7166` — `print_string`. Table row `| `$7166` | `$718A` | text | `print_string` |`, label
+/// `print_string:`, header `── $7166  print_string  [text] ──`. ★Prints the high-bit-terminated
+/// string that follows the `JSR` **in the caller's own instruction stream**: it reads the caller's
+/// return address as data, which is why 【P165a】's ledger calls this byte a dispatch key rather
+/// than a plain callee — the string it prints is not an argument, it is the caller's tail. The ROM
+/// calls it from **24** places, ★all of them inside [`PRINT_TITLE_ENTRY`] (`$6DA9`…`$7108`, one per
+/// printed label), because that routine is the only caller in the whole ROM; this crate implements
+/// `print_title` as one fused routine that hands the string bytes over directly, so the fused layer
+/// makes **2** calls with this name — ★the count that differs, and [`crate::domain_jsr_callee_naming_tests`]
+/// pins that arithmetic instead of pretending the two shapes are the same.
+pub(crate) const PRINT_STRING_ENTRY: u16 = 0x7166;
+/// `$718A` — `set_text_ptr`. Table row `| `$718A` | `$719A` | text | `set_text_ptr` |`, label
+/// `set_text_ptr:`, header `── $718A  set_text_ptr  [text] ──`. ★Loads the text-page row pointer
+/// for `Y` from `text_line_addrs` — the byte pair 【P268a】's口径 A read-out walks with
+/// `text_line_addr`, seen here from the routine side. The ROM calls it from **1** place (`$7166`,
+/// the *first instruction* of [`PRINT_STRING_ENTRY`], which reaches it before its own loop starts);
+/// the fused layer calls it exactly once. ★`text_dup` (`$732E`) prints a second `JSR $718A` row,
+/// but that routine is the unreferenced copy and never runs.
+pub(crate) const SET_TEXT_PTR_ENTRY: u16 = 0x718A;
+/// `$719A` — `output_char`. Table row `| `$719A` | `$71A3` | text | `output_char` |`, label
+/// `output_char:`, header `── $719A  output_char  [text] ──`. ★Stores one high-bit-set character at
+/// the pointer [`SET_TEXT_PTR_ENTRY`] loaded and advances the column — the single byte-writer that
+/// every character of the text page goes through, and therefore the write end of the 960 cells
+/// 【P268a】 reads. The ROM calls it from **2** places (`$6FBA` inside [`PRINT_TITLE_ENTRY`], `$717D`
+/// inside [`PRINT_STRING_ENTRY`]`'s loop`) and ★`JMP`s into it from one more (`$7163`,
+/// [`PRINT_DEC16_ENTRY`]`'s tail — a tail-jump, so it is not a `JSR` row and is not counted above);
+/// the fused layer calls it exactly twice. ★`text_dup` (`$7345`) prints a third `JSR $719A` row and
+/// a third tail-`JMP`, but that routine is the unreferenced copy and never runs.
+pub(crate) const OUTPUT_CHAR_ENTRY: u16 = 0x719A;
 /// `$5BDC` — the listing's own `DrawScore:` **trampoline**: two instructions, `JSR $5C12` then
 /// `RTS`, sitting between `increase_score`'s tail and the `score_tmp` bytes. The ROM reaches it
 /// from exactly one place — `$5DE6 JMP $5BDC ; 跳转 DrawScore`, the last act of `fire_shell` — so it

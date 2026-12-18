@@ -44,7 +44,14 @@
 //! the y, the animation shape) plus the live-bomber count `$42D5` and the gun-base once-flag
 //! `$6C5B` — **36** sites renamed, and eight addresses `domain_export` had been spelling a
 //! second time went to the same registry, which is why the *named* total stayed at **212**
-//! while the duplicated spellings disappeared. What is left sits on a **per-file budget**
+//! while the duplicated spellings disappeared. ★【P273a】 named the **text-printing family** —
+//! `print_title`(`$6D8C`)/`print_dec16`(`$7131`)/`print_string`(`$7166`)/`set_text_ptr`(`$718A`)/
+//! `output_char`(`$719A`) plus the listing's own `PrintDec16_PrintMaybe:`(`$7155`) — six entries
+//! whose names the listing prints, which took **6** four-digit sites out of `semantic_routines`
+//! (five dispatch keys and `print_dec16`'s tail-`JMP`) and set this ruler at **156**. ★Naming *this*
+//! family is not about the number: it is that the write end of the text page — the byte every
+//! character the player reads passes through — is now named on the caller's side too, next to the
+//! 960 cells 【P268a】's口径 A reads out on the other side. What is left sits on a **per-file budget**
 //! pinned at today's number: the gate
 //! fails on any *new* inline address, and lowering a number is the intended edit. A claim of
 //! zero here would have meant a 674-site mechanical patch in one commit, in the one layer
@@ -588,7 +595,8 @@ const BUDGET: [(&str, usize); 7] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 162),
+    // 【P273a】文本画手一族（$6D8C/$7131/$7166/$718A/$719A＋$7155 中继）具名后：162 → 156。
+    ("semantic_routines", 156),
     // 【P268a】口径 A 的读数层：它一开始就是零裸点——标签的行/列从领域的 `$6D8C`
     // 脚本表现查，行基址走 `text_line_addr`，所以这里根本没有地址可抄。
     ("text_readout", 0),
@@ -887,6 +895,16 @@ fn the_registry_spells_no_address_twice() {
 /// drops five while [`CALLEES`](crate::domain_jsr_callee_naming_tests) stays exactly as long as it
 /// was: a lower number here is not always a new entry there, and the five role witnesses are what
 /// say why.
+/// ★**【P273a】 took the whole text-printing family (22 → 13)** — 11 sites in one batch, the widest
+/// move on this ruler since 【P249a】: `JSR $6D8C`×1 (the death re-print's own callee) /
+/// `JSR $7131`×2 / `JSR $7155`×3 / `JSR $7166`×2 / `JSR $718A`×1 / `JSR $719A`×2. ★Five of the six
+/// counts equal the ROM's own `JSR` row count for that routine read from the listing; the exception
+/// is `print_string`, where the ROM prints **24** rows because `print_title` is its only caller and
+/// this crate implements `print_title` as one fused routine — [`crate::domain_jsr_callee_naming_tests`]
+/// pins that arithmetic rather than hiding it. ★`text_dup` (`$7303`–`$736B`) prints further
+/// `JSR $7155`/`$718A`/`$719A` rows and none of them counts: the routine table itself books that span
+/// as 未引用的重复文本例程副本, and [`crate::domain_page_writer_census_tests`] carries it as a
+/// drawer that has never run on any ride.
 /// ★**【P249a】 took nine more (31 → 22)**: `JSR $423F` ×3 (the widest callee on this ruler since
 /// 【P248a】's `$5402` ×4 — the fire-button debounce is reached from `late_entry` twice and from
 /// `do_updates` once) and `$5A6B` ×2, `$6A87` ×2, `$6B2F` ×2. ★For the first time every one of these
@@ -898,7 +916,9 @@ const SPLIT_BUDGET: [(&str, usize); 7] = [
     ("domain_export", 0),
     ("lib", 0),
     ("ram_map", 0),
-    ("semantic_routines", 22),
+    // 【P273a】文本打印一族 11 处全部走具名 jsr_abs：22 → 13。剩下的 13 处是帧首派发与
+    // do_updates 扇出那一批（P274a 排队①）。
+    ("semantic_routines", 13),
     // 【P268a】同上：读数层不发起任何带地址的调用。
     ("text_readout", 0),
 ];

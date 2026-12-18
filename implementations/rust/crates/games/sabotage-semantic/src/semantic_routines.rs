@@ -38,19 +38,20 @@ use crate::ram_map::{
     LATE_NO_KEY_HIT, LATE_READ_KEYBOARD, LATE_READ_PADDLE_RETURN, LATE_SKIP_DRAW, LATE_SKIP_MOST,
     LATE_UPDATE_BOMBS_RETURN, LATE_UPDATE_GAME, LATE_UPDATE_PARAS_RETURN,
     LATE_UPDATE_SHELLS_RETURN, LOW_BYTE_MASK, MAIN_LOOP_ENTRY, MAKE_SOUNDS_ENTRY, OLD_GUN_ANGLE,
-    PADDLE_BUTTON_READ_BASE, PADDLE_NUM, PADDLE_PREV_BASE, PADDLE_SEL_FLAG, PADDLE_TIMER_READ_BASE,
-    PARA_BASE, PARA_COLLATERAL_SCORE_RETURN, PARA_DRAW_BODY_RETURN, PARA_DRAW_CHUTE_RETURN,
-    PARA_DRAW_PASS, PARA_DROP_RAMP, PARA_DROP_THRESHOLD, PARA_ERASE_BODY_RETURN,
-    PARA_ERASE_CHUTE_RETURN, PARA_ERASE_PASS, PARA_EXPLOSION_ARM, PARA_EXPLOSION_RECORD_RETURN,
-    PARA_EXPLOSION_SCORE_RETURN, PARA_EXTRA_DROP, PARA_HORIZ_MVMT, PARA_NEXT_RECORD,
-    PARA_OLD_STATUS, PARA_OLD_Y, PARA_ROW_STORE_JOIN, PARA_ROW_TABLE, PARA_SPRAY_RETURN, PARA_X,
-    PARA_Y, PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y, PTRIG_READ, REDRAW_GUN_ENTRY,
+    OUTPUT_CHAR_ENTRY, PADDLE_BUTTON_READ_BASE, PADDLE_NUM, PADDLE_PREV_BASE, PADDLE_SEL_FLAG,
+    PADDLE_TIMER_READ_BASE, PARA_BASE, PARA_COLLATERAL_SCORE_RETURN, PARA_DRAW_BODY_RETURN,
+    PARA_DRAW_CHUTE_RETURN, PARA_DRAW_PASS, PARA_DROP_RAMP, PARA_DROP_THRESHOLD,
+    PARA_ERASE_BODY_RETURN, PARA_ERASE_CHUTE_RETURN, PARA_ERASE_PASS, PARA_EXPLOSION_ARM,
+    PARA_EXPLOSION_RECORD_RETURN, PARA_EXPLOSION_SCORE_RETURN, PARA_EXTRA_DROP, PARA_HORIZ_MVMT,
+    PARA_NEXT_RECORD, PARA_OLD_STATUS, PARA_OLD_Y, PARA_ROW_STORE_JOIN, PARA_ROW_TABLE,
+    PARA_SPRAY_RETURN, PARA_X, PARA_Y, PARWALK_X_HI, PARWALK_X_LO, PARWALK_Y, PRINT_DEC16_ENTRY,
+    PRINT_DEC16_PRINT_MAYBE, PRINT_STRING_ENTRY, PRINT_TITLE_ENTRY, PTRIG_READ, REDRAW_GUN_ENTRY,
     REDUCE_SCORE_ENTRY, RNG_WORD_HI, RNG_WORD_LO, SABOTAGE_SIDE, SABO_ANIM_MODE, SCORE_DELTA_HI,
     SCORE_DELTA_LO, SCORE_HI, SCORE_LO, SCORE_SHIFT_HI, SCORE_SHIFT_LO, SCORE_SIGNIFICANT,
-    SET_TO_ONE, SHELL_ACTIVE, SHELL_DX_HI, SHELL_DX_LO, SHELL_DY_HI, SHELL_DY_LO, SHELL_PRE_BYTE,
-    SHELL_X_HI, SHELL_X_LO, SHELL_Y_HI, SHELL_Y_LO, SHRAPNEL_COLOR, SHRAPNEL_OLD_COLOR,
-    SHRAPNEL_OLD_STATUS, SHRAPNEL_OLD_X_COLUMN, SHRAPNEL_OLD_X_PIXEL_X8, SHRAPNEL_OLD_Y,
-    SHRAPNEL_SPAWN_COLOR, SHRAPNEL_SPAWN_COLOR_REROLLS, SHRAPNEL_SPAWN_COLOR_SET,
+    SET_TEXT_PTR_ENTRY, SET_TO_ONE, SHELL_ACTIVE, SHELL_DX_HI, SHELL_DX_LO, SHELL_DY_HI,
+    SHELL_DY_LO, SHELL_PRE_BYTE, SHELL_X_HI, SHELL_X_LO, SHELL_Y_HI, SHELL_Y_LO, SHRAPNEL_COLOR,
+    SHRAPNEL_OLD_COLOR, SHRAPNEL_OLD_STATUS, SHRAPNEL_OLD_X_COLUMN, SHRAPNEL_OLD_X_PIXEL_X8,
+    SHRAPNEL_OLD_Y, SHRAPNEL_SPAWN_COLOR, SHRAPNEL_SPAWN_COLOR_REROLLS, SHRAPNEL_SPAWN_COLOR_SET,
     SHRAPNEL_SPAWN_COLOR_TABLE_OFFSET, SHRAPNEL_SPAWN_COL_HI, SHRAPNEL_SPAWN_COL_LO,
     SHRAPNEL_SPAWN_COUNT_TABLE, SHRAPNEL_SPAWN_ENTRY_X, SHRAPNEL_SPAWN_ENTRY_Y,
     SHRAPNEL_SPAWN_FRAGMENTS_LEFT, SHRAPNEL_SPAWN_FRAGMENT_TABLE, SHRAPNEL_SPAWN_KIND,
@@ -98,11 +99,11 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         REDUCE_SCORE_ENTRY => reduce_score(c, bus),
         DO_DRAW_SCORE_ENTRY => do_draw_score(c, bus),
         REDRAW_GUN_ENTRY => redraw_gun(c, bus),
-        0x718a => set_text_ptr(c, bus),
-        0x719a => output_char(c, bus),
-        0x7131 => print_dec16(c, bus),
-        0x7166 => print_string(c, bus),
-        0x6d8c => print_title(c, bus),
+        SET_TEXT_PTR_ENTRY => set_text_ptr(c, bus),
+        OUTPUT_CHAR_ENTRY => output_char(c, bus),
+        PRINT_DEC16_ENTRY => print_dec16(c, bus),
+        PRINT_STRING_ENTRY => print_string(c, bus),
+        PRINT_TITLE_ENTRY => print_title(c, bus),
         EXPLODE_GUN_ENTRY => explode_gun(c, bus),
         MAKE_SOUNDS_ENTRY => make_sounds(c, bus),
         DRAW_GUN_BASE_ENTRY => draw_gun_base(c, bus),
@@ -229,7 +230,7 @@ fn warm_init<B: Bus>(c: &mut Cpu, bus: &mut B) {
         lda_abs(c, bus, SCORE_LO);
         sta_abs(c, bus, HIGH_SCORE_LO);
     }
-    jsr_push(c, bus, 0x8C, 0x6D);
+    jsr_abs(c, bus, PRINT_TITLE_ENTRY);
     print_title(c, bus);
     if c.pc != WARM_TITLE_RETURN {
         return;
@@ -1371,7 +1372,7 @@ fn print_dec16_char<B: Bus>(c: &mut Cpu, bus: &mut B) {
     let _ = fetch_const(c, bus, 0x4C);
     let _ = fetch_const(c, bus, 0x9A);
     let _ = fetch_const(c, bus, 0x71);
-    c.pc = 0x719A;
+    c.pc = OUTPUT_CHAR_ENTRY;
     edge(c);
 
     output_char(c, bus);
@@ -1451,7 +1452,7 @@ fn print_dec16<B: Bus>(c: &mut Cpu, bus: &mut B) {
         edge(c);
     }
 
-    jsr_push(c, bus, 0x55, 0x71);
+    jsr_abs(c, bus, PRINT_DEC16_PRINT_MAYBE);
     print_dec16_maybe(c, bus);
 
     let _ = fetch_const(c, bus, 0xA5);
@@ -1467,7 +1468,7 @@ fn print_dec16<B: Bus>(c: &mut Cpu, bus: &mut B) {
     c.nz(c.a);
     edge(c);
 
-    jsr_push(c, bus, 0x55, 0x71);
+    jsr_abs(c, bus, PRINT_DEC16_PRINT_MAYBE);
     print_dec16_maybe(c, bus);
 
     let _ = fetch_const(c, bus, 0xA5);
@@ -1484,7 +1485,7 @@ fn print_dec16<B: Bus>(c: &mut Cpu, bus: &mut B) {
         edge(c);
     }
 
-    jsr_push(c, bus, 0x55, 0x71);
+    jsr_abs(c, bus, PRINT_DEC16_PRINT_MAYBE);
     print_dec16_maybe(c, bus);
 
     let _ = fetch_const(c, bus, 0xA5);
@@ -1513,7 +1514,7 @@ fn print_dec16<B: Bus>(c: &mut Cpu, bus: &mut B) {
 /// in the caller's instruction stream. The two PLAs read the caller's return
 /// address as data, then the loop starts one byte later.
 fn print_string<B: Bus>(c: &mut Cpu, bus: &mut B) {
-    jsr_push(c, bus, 0x8A, 0x71);
+    jsr_abs(c, bus, SET_TEXT_PTR_ENTRY);
     set_text_ptr(c, bus);
 
     let _ = fetch_const(c, bus, 0x68);
@@ -1587,7 +1588,7 @@ fn print_string<B: Bus>(c: &mut Cpu, bus: &mut B) {
         c.nz(c.a);
         edge(c);
 
-        jsr_push(c, bus, 0x9A, 0x71);
+        jsr_abs(c, bus, OUTPUT_CHAR_ENTRY);
         output_char(c, bus);
 
         let _ = fetch_const(c, bus, 0x4C);
@@ -1669,13 +1670,13 @@ fn sta_zp<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8) {
 
 #[inline]
 fn call_print_string<B: Bus>(c: &mut Cpu, bus: &mut B) {
-    jsr_push(c, bus, 0x66, 0x71);
+    jsr_abs(c, bus, PRINT_STRING_ENTRY);
     print_string(c, bus);
 }
 
 #[inline]
 fn call_print_dec16<B: Bus>(c: &mut Cpu, bus: &mut B) {
-    jsr_push(c, bus, 0x31, 0x71);
+    jsr_abs(c, bus, PRINT_DEC16_ENTRY);
     print_dec16(c, bus);
 }
 
@@ -1814,7 +1815,7 @@ fn print_title<B: Bus>(c: &mut Cpu, bus: &mut B) {
     call_print_string(c, bus);
 
     lda_imm(c, bus, 0x2C);
-    jsr_push(c, bus, 0x9A, 0x71);
+    jsr_abs(c, bus, OUTPUT_CHAR_ENTRY);
     output_char(c, bus);
 
     ldx_imm(c, bus, 0x09);

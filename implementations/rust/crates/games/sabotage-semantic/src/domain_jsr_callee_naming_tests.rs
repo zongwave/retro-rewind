@@ -27,7 +27,7 @@
 //! bytes (【P241a】 brought that count to **48**), which now sit on the second ruler instead of outside every ruler.
 
 use crate::domain_bomb_dispatch_naming_tests::{
-    doc_of, fused_calls, fused_layer, fused_uses, listing_text, registry,
+    dead_copy_spans, doc_of, fused_calls, fused_layer, fused_uses, listing_text, registry,
 };
 use crate::domain_flier_shot_scratch_naming_tests::words;
 use crate::domain_state_family_naming_tests::listing;
@@ -39,8 +39,9 @@ use crate::ram_map::{
     DRAW_SHRAP_FRAG_ENTRY, DRAW_WALKING_PARA_ENTRY, ERASE_DRAW_FLIER_ENTRY,
     EXPLODE_GUN_BASE_RETURN, EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN,
     EXPLODE_GUN_SHRAPNEL_RETURN, EXPLODE_PARA_ENTRY, FIRE_SHELL_SCORE_RETURN,
-    GET_SHRAPNEL_BITMAP_ENTRY, INCREASE_SCORE_ENTRY, MAKE_SOUNDS_ENTRY, REDRAW_GUN_ENTRY,
-    REDUCE_SCORE_ENTRY, SHRAP_FRAG_GATE_ENTRY, TEST_BOMB_SHOT_ENTRY, TEST_FLIER_SHOT_ENTRY,
+    GET_SHRAPNEL_BITMAP_ENTRY, INCREASE_SCORE_ENTRY, MAKE_SOUNDS_ENTRY, OUTPUT_CHAR_ENTRY,
+    PRINT_DEC16_ENTRY, PRINT_STRING_ENTRY, PRINT_TITLE_ENTRY, REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY,
+    SET_TEXT_PTR_ENTRY, SHRAP_FRAG_GATE_ENTRY, TEST_BOMB_SHOT_ENTRY, TEST_FLIER_SHOT_ENTRY,
     TEST_PARA_SHOT_ENTRY, TEST_PARA_SHOT_SCORE_RETURN, TEST_PARA_SHOT_SHRAPNEL_RETURN,
     TEST_SHRP_HIT_FLIER_BITMAP_RETURN, TEST_SHRP_HIT_FLIER_ENTRY, TEST_SHRP_HIT_FLIER_SCORE_RETURN,
     TEST_SHRP_HIT_FLIER_SHRAPNEL_RETURN, TEST_SHRP_HIT_PARA_BITMAP_RETURN,
@@ -71,7 +72,7 @@ struct Callee {
     tail_note: &'static str,
 }
 
-const CALLEES: [Callee; 23] = [
+const CALLEES: [Callee; 28] = [
     Callee {
         name: "ADD_SHRAPNEL_ENTRY",
         addr: ADD_SHRAPNEL_ENTRY,
@@ -316,6 +317,69 @@ const CALLEES: [Callee; 23] = [
         rom_calls: 2,
         fused_calls: 2,
         tail_note: "",
+    },
+    // ★【P273a】the text-printing family: five routine starts, one batch, because they are one
+    // family in the listing (group `text`) and one family in the machine — `print_title` is the only
+    // thing in the ROM that prints anything, and the other four are the machinery it prints through.
+    Callee {
+        name: "PRINT_TITLE_ENTRY",
+        addr: PRINT_TITLE_ENTRY,
+        routine: "print_title",
+        group: "text",
+        table_row: "| `$6D8C` | `$7131` | text | `print_title` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "PRINT_DEC16_ENTRY",
+        addr: PRINT_DEC16_ENTRY,
+        routine: "print_dec16",
+        group: "text",
+        table_row: "| `$7131` | `$7166` | text | `print_dec16` |",
+        rom_calls: 2,
+        fused_calls: 1,
+        tail_note: "both of the machine's two digit-printing `JSR`s (`$6E05`, `$6E25`) funnel \
+            through our one `call_print_dec16` helper, which `print_title` reaches twice — ★the call \
+            **count** on this name is ours, the two **call sites** are the machine's; 【P273a】 records \
+            the helper rather than duplicating the push to make the two numbers wear the same shape",
+    },
+    Callee {
+        name: "PRINT_STRING_ENTRY",
+        addr: PRINT_STRING_ENTRY,
+        routine: "print_string",
+        group: "text",
+        table_row: "| `$7166` | `$718A` | text | `print_string` |",
+        rom_calls: 24,
+        fused_calls: 1,
+        tail_note:
+            "★the machine's 24 rows all sit inside `print_title` (`$6DA9`…$7108) and our `print_title` \
+            already reaches `call_print_string` **24** times — but this name counts **1**, because the \
+            helper holds the single `jsr_abs` that pushes `JSR $7166`. ★The 24-for-24 match is a claim \
+            of its own, so 【P273a】 pins it separately in \
+            [`the_print_helpers_are_reached_exactly_as_often_as_the_rom_calls`] rather than hiding it \
+            inside a name count",
+    },
+    Callee {
+        name: "SET_TEXT_PTR_ENTRY",
+        addr: SET_TEXT_PTR_ENTRY,
+        routine: "set_text_ptr",
+        group: "text",
+        table_row: "| `$718A` | `$719A` | text | `set_text_ptr` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "OUTPUT_CHAR_ENTRY",
+        addr: OUTPUT_CHAR_ENTRY,
+        routine: "output_char",
+        group: "text",
+        table_row: "| `$719A` | `$71A3` | text | `output_char` |",
+        rom_calls: 2,
+        fused_calls: 3,
+        tail_note: "one more reach per `JMP $719A` (the `PrintDec16` tail at `$7163`, which \
+                    `print_dec16_char` compiles to `c.pc = OUTPUT_CHAR_ENTRY`)",
     },
 ];
 
@@ -732,6 +796,38 @@ fn the_two_callees_are_the_routine_starts_the_listing_prints_three_ways() {
     }
 }
 
+/// ★【P273a】the claim the name count **cannot** carry: our text-printing routines reach two
+/// helpers (`call_print_string`/`call_print_dec16`) instead of pushing the `JSR` at each of the
+/// machine's own call sites, so the callee's name count reads 1 while the machine's `JSR` rows read
+/// 24 and 2. ★That gap must not become an unmeasured gap: the arithmetic that used to live in
+/// `fused_calls` moves here, where the number being counted is the number that actually has to
+/// match — how many times our `print_title` asks the helper to do it.
+///
+/// ★Both counts are read from the same text the ledger reads, and the definition line is excluded by
+/// its `fn ` prefix rather than by a hand-written offset: a helper whose body reached itself, or whose
+/// reach count drifted from the ROM's rows, fails here and not in a comment.
+#[test]
+fn the_print_helpers_are_reached_exactly_as_often_as_the_rom_calls() {
+    let fused = fused_uses();
+    for (helper, rom_calls) in [("call_print_string", 24usize), ("call_print_dec16", 2)] {
+        let needle = format!("{helper}(c, bus);");
+        let reaches = fused.matches(&needle).count();
+        assert_eq!(
+            reaches,
+            rom_calls,
+            "`{helper}` should be reached {rom_calls} times — the ROM prints {rom_calls} `JSR` rows \
+             into the routine behind it; ours reaches it {reaches} times",
+        );
+        // ★The definition line reads `fn call_print_string<B: Bus>(c: &mut Cpu, bus: &mut B) {`, which
+        // the needle above cannot match — the count is reaches, never the definition.
+        assert!(
+            fused.contains(&format!("fn {helper}<B: Bus>")),
+            "`{helper}` should exist exactly once as a helper; if it is gone the count above is \
+             measuring nothing"
+        );
+    }
+}
+
 /// ★**Our layer calls each routine exactly as often as the machine does.** The ROM side is read
 /// from the listing's own `JSR` rows (each of which must still be annotated with the routine
 /// word); the fused side is counted as uses of the constant. ★Both numbers were measured before
@@ -739,12 +835,29 @@ fn the_two_callees_are_the_routine_starts_the_listing_prints_three_ways() {
 /// a number chosen to match whatever the source happens to say. ★【P243a】 added the third reading
 /// step: the count runs over `fused_calls()`, which drops the dispatch arms, because a key naming
 /// the same entry is not a call the machine made.
+///
+/// ★【P273a】 added the fourth step for the text family: a `JSR` row printed inside a routine the
+/// routine table itself marks **unreferenced** does not count as a call the machine made. The
+/// dead copy `text_dup` (`$7303`-`$736B`) duplicates `$7131`-`$71A2`, so it reprints `JSR $7155`/
+/// `$718A`/`$719A` rows; the semantic machine's own instruction set (`workshop/gen/
+/// sabotage.listing.json`, 3,163 rows, max `$71A2`) never reaches those bytes, and a witness
+/// about how often the ROM calls something must not count rows the ROM never runs. The filter
+/// proves itself: the batch asserts that at least one row really is excluded, so it cannot rot
+/// into a no-op if someone later trims the dead-copy column out of the table.
 #[test]
 fn the_fused_layer_calls_each_callee_exactly_as_often_as_the_rom_does() {
     let l = listing();
     let fused = fused_calls();
+    let dead = dead_copy_spans();
+    assert!(
+        !dead.is_empty(),
+        "the dead-copy filter below needs the routine table to still mark its unreferenced copies \
+         (【P273a】 reads them from the `span` rows of `DISASSEMBLY.md`)"
+    );
+    let in_dead_copy = |addr: u16| dead.iter().any(|(lo, hi)| *lo <= addr && addr <= *hi);
+    let mut dropped = 0usize;
     for callee in CALLEES {
-        let mut calls: Vec<u16> = l
+        let jsr_rows: Vec<u16> = l
             .mentions
             .get(&callee.addr)
             .map(|rows| {
@@ -754,6 +867,12 @@ fn the_fused_layer_calls_each_callee_exactly_as_often_as_the_rom_does() {
                     .collect()
             })
             .unwrap_or_default();
+        let mut calls: Vec<u16> = jsr_rows
+            .iter()
+            .copied()
+            .filter(|from| !in_dead_copy(*from))
+            .collect();
+        dropped += jsr_rows.len() - calls.len();
         calls.sort_unstable();
         assert_eq!(
             calls.len(),
@@ -811,6 +930,10 @@ fn the_fused_layer_calls_each_callee_exactly_as_often_as_the_rom_does() {
             );
         }
     }
+    assert!(
+        dropped > 0,
+        "【P273a】's dead-copy filter is supposed to exclude at least one `JSR` row belonging to an          unreferenced copy (text_dup `$7303`-`$736B` reprints `JSR $7155`/`$718A`/`$719A`); it          excluded none, which means either the table lost its dead-copy rows or the copy moved —          either way the counts above are no longer measured the way this witness claims (spans:          {dead:?})"
+    );
 }
 
 /// The registry sentence a future reader actually has is the doc above the constant, so the count

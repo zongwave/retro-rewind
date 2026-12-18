@@ -35,7 +35,8 @@ use crate::ram_map::{
     DELAY_168_ENTRY, DO_DRAW_SCORE_ENTRY, DRAW_BOMB_ENTRY, DRAW_GUN_BASE_ENTRY,
     DRAW_PARA_BODY_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SHRAP_FRAG_ENTRY, DRAW_WALKING_PARA_ENTRY,
     ERASE_DRAW_FLIER_ENTRY, EXPLODE_GUN_ENTRY, EXPLODE_PARA_ENTRY, INCREASE_SCORE_ENTRY,
-    MAKE_SOUNDS_ENTRY, REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY, TEST_BOMB_SHOT_ENTRY,
+    MAKE_SOUNDS_ENTRY, OUTPUT_CHAR_ENTRY, PRINT_DEC16_ENTRY, PRINT_STRING_ENTRY, PRINT_TITLE_ENTRY,
+    REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY, SET_TEXT_PTR_ENTRY, TEST_BOMB_SHOT_ENTRY,
     TEST_FLIER_SHOT_ENTRY, TEST_PARA_SHOT_ENTRY, TEST_SHRP_HIT_FLIER_ENTRY,
     TEST_SHRP_HIT_PARA_ENTRY,
 };
@@ -50,7 +51,7 @@ struct Key {
     arm: &'static str,
 }
 
-const KEYS: [Key; 24] = [
+const KEYS: [Key; 29] = [
     Key {
         name: "REDRAW_GUN_ENTRY",
         addr: REDRAW_GUN_ENTRY,
@@ -231,12 +232,53 @@ const KEYS: [Key; 24] = [
         table_row: "| `$6B2F` | `$6B49` | bomb | `add_bomb_shrapnel` |",
         arm: "ADD_BOMB_SHRAPNEL_ENTRY => add_bomb_shrapnel(c, bus),",
     },
+    // 【P273a】the text family: five arms whose words the listing prints itself (`print_title:` above
+    // `$6D8C` and its four friends). ★These five are also **callees** — `warm_init` calls
+    // `print_title`, `print_string` runs 24 times inside `print_title` — so each row here is the
+    // dispatch side of a call counted in
+    // [`crate::domain_jsr_callee_naming_tests::CALLEES`]. The two tables read the same address from
+    // two different machine facts (pc lands here / something `JSR`ed here), and both must hold.
+    Key {
+        name: "PRINT_TITLE_ENTRY",
+        addr: PRINT_TITLE_ENTRY,
+        routine: "print_title",
+        table_row: "| `$6D8C` | `$7131` | text | `print_title` |",
+        arm: "PRINT_TITLE_ENTRY => print_title(c, bus),",
+    },
+    Key {
+        name: "PRINT_DEC16_ENTRY",
+        addr: PRINT_DEC16_ENTRY,
+        routine: "print_dec16",
+        table_row: "| `$7131` | `$7166` | text | `print_dec16` |",
+        arm: "PRINT_DEC16_ENTRY => print_dec16(c, bus),",
+    },
+    Key {
+        name: "PRINT_STRING_ENTRY",
+        addr: PRINT_STRING_ENTRY,
+        routine: "print_string",
+        table_row: "| `$7166` | `$718A` | text | `print_string` |",
+        arm: "PRINT_STRING_ENTRY => print_string(c, bus),",
+    },
+    Key {
+        name: "SET_TEXT_PTR_ENTRY",
+        addr: SET_TEXT_PTR_ENTRY,
+        routine: "set_text_ptr",
+        table_row: "| `$718A` | `$719A` | text | `set_text_ptr` |",
+        arm: "SET_TEXT_PTR_ENTRY => set_text_ptr(c, bus),",
+    },
+    Key {
+        name: "OUTPUT_CHAR_ENTRY",
+        addr: OUTPUT_CHAR_ENTRY,
+        routine: "output_char",
+        table_row: "| `$719A` | `$71A3` | text | `output_char` |",
+        arm: "OUTPUT_CHAR_ENTRY => output_char(c, bus),",
+    },
 ];
 
 /// ★The arms still spelled as four hex digits. Pinned as a number, not assumed:
 /// "twelve keys now have names" only means something while someone can still count the ones that
 /// do not (【P236a】's anti-idle rule — a reader that silently stopped reading would pass).
-const KEYS_STILL_FOUR_DIGITS: usize = 20;
+const KEYS_STILL_FOUR_DIGITS: usize = 15;
 /// Every arm of the `match c.pc`, named or not. Together with the constant above this says the
 /// reader walked the whole table: 50 arms, 29 of them four digits, 15 in [`KEYS`], and the six
 /// below named by the batches before 【P243a】. ★【P249a】 moved four more (50 arms, ★**20** four
@@ -244,8 +286,9 @@ const KEYS_STILL_FOUR_DIGITS: usize = 20;
 /// and the first batch where a key was also a hand-spelled callee, so each of these four arms took a
 /// second site with it. ★【P246a】 moved three more of the four-digit side into
 /// [`KEYS`] (50 arms, 26 four digits, 18 here, 6 there). ★【P247a】 moved two more (50 arms, ★**24**
-/// four digits, ★**20** here, 6 there) — the arm count itself has not moved since 【P243a】 filled
-/// the last of them, so 24 + 20 + 6 is the whole table read three ways.
+/// four digits, ★**20** here, 6 there). ★【P273a】 moved five more, and every one of them is also a
+/// callee (50 arms, ★**15** four digits, ★**29** here, 6 there) — the arm count itself has not moved
+/// since 【P243a】 filled the last of them, so 15 + 29 + 6 is the whole table read three ways.
 const DISPATCH_ARMS: usize = 50;
 
 /// The arms 【P233a】/【P235a】/【P236a】 had already renamed. ★Written out rather than counted
