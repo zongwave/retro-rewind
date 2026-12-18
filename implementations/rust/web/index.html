@@ -24,7 +24,7 @@
 <body>
 <main>
   <h1>Sabotage (Apple II, 1981) · Rust/WASM</h1>
-  <p>内置零 ROM 语义后端，打开即玩。也可选择自备的 14,080 字节 Sabotage 镜像切换到原样执行归档核心；ROM 只在本地浏览器内读取，不会上传。</p>
+  <p>内置零 ROM 域核心（缺省）与零 ROM 语义机器，打开即玩。也可选择自备的 14,080 字节 Sabotage 镜像切换到原样执行归档核心；ROM 只在本地浏览器内读取，不会上传。</p>
   <div class="row">
     <input id="rom" type="file" accept=".bin,.rom,.a2,.dsk,.do,.po,application/octet-stream">
     <span id="status">loading zero-ROM semantic core…</span>
@@ -36,12 +36,16 @@
     <kbd>Space</kbd> fire · mouse/touch aim &amp; fire · <kbd>R</kbd> reset · <kbd>M</kbd> mute</span>
   </div>
   <!-- ★【P204b】?engine=domain 把画面交给 sabotage_domain::Game 自己（无 6502／无总线／无周期数）。
-       这一行必须同时说明它答不了什么，否则界面在替一个后端宣称它没有的读数。 -->
+       这一行必须同时说明它答不了什么，否则界面在替一个后端宣称它没有的读数。
+       ★【P277a】就地更正旧自述两处：缺省核心已是域核心（P275a，无词无 ROM 即 domain），
+       且域核心的喇叭轴是通的（帧粒度：哪一帧响，不合成帧内波形）——
+       旧文称语义核心为默认、称域核心没有喇叭，两处皆谎。 -->
   <div class="row">
-    <span>核心：<a href="./?engine=semantic">零 ROM 语义核心</a>（默认，跑 6502 语义流）·
-    <a href="./?engine=domain">?engine=domain</a> = 域核心，<b>连模拟器都没有</b>：
-    帧由 <code>sabotage_domain::Game</code> 自己决定，代价是没有周期数（配速是名义值）、没有喇叭。
-    载入自备镜像时一律回到归档核心。</span>
+    <span>核心：<a href="./">域核心</a>（缺省，<b>连模拟器都没有</b>：
+    帧由 <code>sabotage_domain::Game</code> 自己决定，代价是没有周期数（配速是名义值 ≈47.7k／帧）、
+    喇叭只有帧粒度（哪一帧响，不合成帧内波形））·
+    <a href="./?engine=semantic">?engine=semantic</a> = 零 ROM 语义机器（6502 语义流＋机器见证，点名才跑）·
+    载入自备镜像时一律回到归档核心（此处显式点名）。</span>
   </div>
 </main>
 <script type="module" src="./main.js"></script>
