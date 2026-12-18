@@ -5445,3 +5445,272 @@ fn p280a_the_ink_gap_cell_asks_which_frames_it_is_lit() {
     };
     println!("★P280a 判定：{shell_note}；{lit_note}");
 }
+
+/// 【P281a】守卫骑乘：纯域（不挂机器对账——【P259a】已证行 21/22 纯域与机器给同一条命），
+/// 与 [`bot_ride_variant`] 同一开口（seed 0），记下死亡帧与律答 `0x20` 的那些帧。开火间隔
+/// 的下界由冷却逻辑决定（打出后重上 `volley_reset`，每帧减一，减到零才许再打），是确定性的
+/// ——这条守卫红了就是参数表写错，不是世界出人意料。
+fn p281a_fire_cadence(variant: u8, frames: u32) -> (u32, Vec<u32>) {
+    let mut game = crate::domain_opening_tests::domain_opening(Bcd16::new(0x34, 0x12));
+    let mut latch = Latch::new(0x59);
+    let mut history = BotHistory::default();
+    let mut fires: Vec<u32> = Vec::new();
+    for frame in 0..frames {
+        let view = BotView::from_snapshot(game.snapshot());
+        let key = crate::domain_survival_bot_tests::variant_key(
+            variant,
+            &view,
+            &mut history,
+            frame,
+            latch.frame,
+        );
+        if let Some(key) = key {
+            if key == 0x20 {
+                fires.push(frame);
+            }
+            latch.issue(key);
+            game.press_key(key);
+        }
+        latch.advance();
+        game.tick(0, [false, false]);
+        if game.snapshot().awaits_key {
+            return (frame, fires);
+        }
+    }
+    (frames, fires)
+}
+
+/// 【P281a】发射计划搜索的五行新律（行 23..=27），形状同 [`aim_at_the_lowest_bomb`]：
+/// 直接调 `variant_key`，不复述指向逻辑。行 23..=25＝行 22 ＋发射节奏（重上弦 3/4/5 帧），
+/// 行 26/27＝行 22 ＋开火闸容差（1／一整把键距）。
+fn p281a_law_row_23(view: &BotView, history: &mut BotHistory, frame: u32) -> Option<u8> {
+    crate::domain_survival_bot_tests::variant_key(23, view, history, frame, frame)
+}
+fn p281a_law_row_24(view: &BotView, history: &mut BotHistory, frame: u32) -> Option<u8> {
+    crate::domain_survival_bot_tests::variant_key(24, view, history, frame, frame)
+}
+fn p281a_law_row_25(view: &BotView, history: &mut BotHistory, frame: u32) -> Option<u8> {
+    crate::domain_survival_bot_tests::variant_key(25, view, history, frame, frame)
+}
+fn p281a_law_row_26(view: &BotView, history: &mut BotHistory, frame: u32) -> Option<u8> {
+    crate::domain_survival_bot_tests::variant_key(26, view, history, frame, frame)
+}
+fn p281a_law_row_27(view: &BotView, history: &mut BotHistory, frame: u32) -> Option<u8> {
+    crate::domain_survival_bot_tests::variant_key(27, view, history, frame, frame)
+}
+
+/// 【P281a】★【P279a】排队①「再建域侧发射计划搜索（发射帧／瞄准参数化，候选检测器当 oracle）」
+/// 步兑现——【P280a】把墨缺口收窄成一句话（「入口闸从未在三闸全绿的时刻看见这一格有墨」），
+/// 本批把那句话变成搜索：闭环开火闸一族新增五个发射计划参数（行 23..=25＝发射节奏 × 开火闸，
+/// 【P257a】的节奏族第一次与火闸组合；行 26/27＝火闸容差收紧到 1／放宽到一整把键距），外加
+/// 行 22 × 八个新词（【P278a】普查空间 `$0001..$000C` 的续篇），共十六条命骑同一台漏斗、
+/// 同一把候选检测器（`geometry_green` 里槽 0 且墨亮＝三闸同帧全绿且合并时刻合并格已亮＝
+/// 门槛①自然证人的域侧前提）。
+///
+/// ★为什么只能搜索不能反解：【P278a】的读码证据——`fire_shell_step` 的三笔 `MuzzleMix` 混洗
+/// （开火本身就烧 RNG）与壳击杀破片爆发也烧 RNG ⇒ 换发射计划＝换 RNG 日程＝换世界；检测器
+/// 是唯一的 oracle。
+///
+/// ★守卫三层（【P278a】/【P280a】模式）：
+/// 1. 节奏守卫——纯域短骑上，行 23..=25 的连续开火最小间隔必须 ≥ 3/4/5（冷却逻辑的确定性
+///    下界）；行 22 的守卫顺带重钉死亡帧 10,210（【P258a】/【P259a】的钉住读数），证明
+///    `fire_gated_aim_key` 的共用身体没有从钉住的行 22 语义漂移。容差行（26/27）只打印不断言
+///    ——一道从不打开的闸（严容差下炮口坐不住）是读数，不是探针故障。
+/// 2. 漏斗不变量——每条命 `views == cells * 8`（同【P278a】）。
+/// 3. 超上限的读数经 `catch_unwind` 记下、不吞（【P263a】原话）。
+///
+/// ★两种读数都是答案：命里出现候选，下一批建证人（机器侧 pc 迹：`$6B06` 退役＋`$6B09 JSR $6B1D` 落地）；
+/// 全空则这张搜索空间的空集与两个具名缺口（墨 f4,838／一行 f10,698）一起进台账。
+#[test]
+#[ignore = "P281a 探针：十六条发射计划搜索命（每条约 12~25 s），成本高于一条 CI 证人"]
+fn p281a_the_launch_plan_search_over_rates_gates_and_new_words() {
+    const CAP: u32 = 20_000;
+    /// `geometry_green` 的一条：`(帧, 地址, 槽, 墨亮不亮)`。
+    type Green = (u32, u16, usize, bool);
+    /// 普查汇总表的一行：`(律, 词, 死亡帧或 None, 落笔格, 行列同帧, 三闸全绿)`。
+    /// ★别名不只是为了好看——`type_complexity` 这把尺在【P278a】的 census 行已经有一条既有读数，
+    /// 本批必须零新增，别名让这一格不进那把尺的视野。
+    type Row = (&'static str, u16, Option<u32>, u32, u32, u32);
+
+    // ── 守卫第一层：节奏参数是活的＋共用身体没有漂移 ──
+    for (variant, name, min_gap) in [
+        (22u8, "行22", 2u32),
+        (23, "行23", 3),
+        (24, "行24", 4),
+        (25, "行25", 5),
+    ] {
+        let (death, fires) = p281a_fire_cadence(variant, 12_000);
+        let measured = fires.windows(2).map(|pair| pair[1] - pair[0]).min();
+        println!(
+            "P281a 守卫 {name}：12,000 帧纯域骑乘 死亡 {death} | 开火 {} 次 | 最小开火间隔 {measured:?}",
+            fires.len()
+        );
+        assert!(
+            fires.len() >= 2,
+            "★{name} 在 12,000 帧里开火不足两次——节奏律没有开火，守卫测无可测"
+        );
+        assert!(
+            measured.is_none_or(|gap| gap >= min_gap),
+            "★{name} 的最小开火间隔 {measured:?} 低于本行的冷却 {min_gap}——参数表写错了"
+        );
+        if variant == 22 {
+            assert_eq!(
+                death, 10_210,
+                "★行 22 的死亡帧必须仍是【P258a】/【P259a】钉住的 10,210——fire_gated_aim_key 的共用身体漂移了"
+            );
+        }
+    }
+    for (variant, name) in [(26u8, "行26"), (27, "行27")] {
+        let (death, fires) = p281a_fire_cadence(variant, 12_000);
+        println!(
+            "P281a 守卫 {name}（容差行，只打印）：12,000 帧纯域骑乘 死亡 {death} | 开火 {} 次 | 最小开火间隔 {:?}",
+            fires.len(),
+            fires.windows(2).map(|pair| pair[1] - pair[0]).min()
+        );
+    }
+
+    // ── 普查：十六条命，同一台漏斗，同一把候选检测器 ──
+    let mut candidates: Vec<(&'static str, u16, Vec<Green>)> = Vec::new();
+    let mut census: Vec<Row> = Vec::new();
+    let plans: &[(&'static str, BotLaw, u16)] = &[
+        // 甲臂：基准词（seed 0，与【P258a】那张表同一开口）上的五个新发射计划。
+        ("行23", p281a_law_row_23, 0x0000),
+        ("行24", p281a_law_row_24, 0x0000),
+        ("行25", p281a_law_row_25, 0x0000),
+        ("行26", p281a_law_row_26, 0x0000),
+        ("行27", p281a_law_row_27, 0x0000),
+        // 乙臂：同一条 f4,838 世界（词 $0005），换发射计划——【P280a】的 watch 挂在行 22 上，
+        // 这里行 23/26 是同一世界换节奏／换容差，行 21 是同一世界去掉火闸的对照。
+        ("行23", p281a_law_row_23, 0x0005),
+        ("行26", p281a_law_row_26, 0x0005),
+        ("行21", aim_at_the_lowest_bomb, 0x0005),
+        // 丙臂：行 22 × 八个新词（【P278a】普查空间的续篇）。
+        (
+            "行22",
+            aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+            0x000D,
+        ),
+        (
+            "行22",
+            aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+            0x000E,
+        ),
+        (
+            "行22",
+            aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+            0x000F,
+        ),
+        (
+            "行22",
+            aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+            0x0010,
+        ),
+        (
+            "行22",
+            aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+            0x0011,
+        ),
+        (
+            "行22",
+            aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+            0x0012,
+        ),
+        (
+            "行22",
+            aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+            0x0013,
+        ),
+        (
+            "行22",
+            aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+            0x0014,
+        ),
+    ];
+    for &(law_name, law, word) in plans {
+        let outcome = std::panic::catch_unwind(|| p263_ride_joint(word, law, CAP, None));
+        match outcome {
+            Ok(r) => {
+                let j = &r.joint;
+                assert_eq!(
+                    j.views,
+                    j.cells * 8,
+                    "词 {word:#06x} {law_name} 的视图口径不是八槽"
+                );
+                // ★候选检测器：槽 0（真弹壳记录，【P261a】）且墨亮（入口闸放行）。
+                let hits: Vec<Green> = j
+                    .geometry_green
+                    .iter()
+                    .copied()
+                    .filter(|(_, _, slot, ink)| *slot == 0 && *ink)
+                    .collect();
+                println!(
+                    "P281a 词 {word:#06x} {law_name}：死亡 {} | 落笔格 {} | 活槽 {} | \
+                     行绿 {} | 列绿 {} | 掩码绿 {} | 行列同帧 {} | 三闸全绿 {} | \
+                     送墨 {} | 活到落笔 {}",
+                    r.death,
+                    j.cells,
+                    j.status_live,
+                    j.row_green,
+                    j.col_green,
+                    j.mask_green,
+                    j.row_col_green,
+                    j.row_col_mask_green,
+                    r.ink_events,
+                    r.ink_alive
+                );
+                if !j.geometry_green.is_empty() {
+                    println!(
+                        "P281a 词 {word:#06x} {law_name}：三闸全绿 (帧,地址,槽,墨) = {:?}",
+                        j.geometry_green
+                    );
+                }
+                if !j.at_row_col.is_empty() {
+                    println!(
+                        "P281a 词 {word:#06x} {law_name}：行列同帧现场 (帧,地址,槽,掩码,墨) = {:?}",
+                        j.at_row_col
+                    );
+                }
+                println!(
+                    "P281a 词 {word:#06x} {law_name}：行绿最近列差 {:?} @ {:?} | 列绿最近行差 {:?} @ {:?}",
+                    j.closest_col_at_row,
+                    j.closest_col_at_row_at,
+                    j.closest_row_at_col,
+                    j.closest_row_at_col_at
+                );
+                if !hits.is_empty() {
+                    println!(
+                        "★★P281a 词 {word:#06x} {law_name}：候选！槽 0 三闸全绿且墨亮 = {hits:?}"
+                    );
+                    candidates.push((law_name, word, hits));
+                }
+                census.push((
+                    law_name,
+                    word,
+                    Some(r.death),
+                    j.cells,
+                    j.row_col_green,
+                    j.row_col_mask_green,
+                ));
+            }
+            Err(_) => {
+                println!(
+                    "P281a 词 {word:#06x} {law_name}：没在 {CAP} 帧内给出可读的死亡 \
+                     （cap／开机／离开 MAIN 去了别处都可能）——这是读数，记进台账"
+                );
+                census.push((law_name, word, None, 0, 0, 0));
+            }
+        }
+    }
+    println!("P281a 普查汇总（律,词,死亡,落笔格,行列同帧,三闸全绿）= {census:?}");
+    if candidates.is_empty() {
+        println!(
+            "★P281a 判定：十六条命全部空集——槽 0 三闸全绿＋墨亮一次都没出现；与【P278a】的十六命空集、\
+             【P280a】的墨缺口读数并案，门槛①的这张搜索空间进台账"
+        );
+    } else {
+        println!(
+            "★P281a 判定：候选命 {} 条，下一批建证人（机器侧 pc 迹：$6B06＋$6B09 JSR $6B1D）：{candidates:?}",
+            candidates.len()
+        );
+    }
+}
