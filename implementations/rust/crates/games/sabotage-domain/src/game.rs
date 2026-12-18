@@ -37,10 +37,9 @@
 use crate::clock::{tick_with_screen, update_game_with_screen, FrameSound, PageFrame};
 use crate::flier_art::{flier_bitmaps, flier_leg_arts};
 use crate::input::{paddle_count_for_position, paddle_counts_for_positions, GunInput, KeyLatch};
-use crate::restart::restart_late_entry;
+use crate::machine_shape::MachineShape;
 use crate::restart::{
-    late_entry_step, restart_step_with_page, LateEntryInput, RestartInput, RestartOutcome,
-    RELOAD_TAIL_BODY_PADDLE,
+    late_entry_step, LateEntryInput, RestartInput, RestartOutcome, RELOAD_TAIL_BODY_PADDLE,
 };
 use crate::rules::promote_high_score;
 use crate::score::Bcd16;
@@ -58,8 +57,8 @@ use crate::updates::CityEdgeEscape;
 /// [`Game::into_parts`] is there for a caller that genuinely has to hold the
 /// world itself.
 pub struct Game {
-    snapshot: DomainSnapshot,
-    page: Screen,
+    pub(crate) snapshot: DomainSnapshot,
+    pub(crate) page: Screen,
     /// The 40-column text page, when this session has one to show.
     ///
     /// `Some` only for a session opened at the **attract** boundary, because that
@@ -110,24 +109,7 @@ pub struct Game {
     /// is the program's RAM and is diffed field by field against the machine; the
     /// latch lives in the bus, outside the 48 KiB, and dies with the session rather
     /// than with the run.
-    keyboard: KeyLatch,
-}
-
-/// What the opening frame reads from the outside world.
-///
-/// All three are the same kind of thing [`GunInput`] is: hardware readings the
-/// program takes without producing them. `restart` is the `$C000` strobe byte
-/// the key loop accepts plus the two paddle calibration counts, `late` is the
-/// X and A the reload tail leaves at `$40DD`, and `frame` is that frame's
-/// in-frame readings.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OpeningInput {
-    /// The key-loop pass: the accepted steer key and the paddle counts.
-    pub restart: RestartInput,
-    /// The register values `late_entry_step` enters with.
-    pub late: LateEntryInput,
-    /// The readings the frame body sees.
-    pub frame: GunInput,
+    pub(crate) keyboard: KeyLatch,
 }
 
 /// 【P192a】One frame's side effects read out of the session's own observability
@@ -303,135 +285,6 @@ impl Game {
         self.keyboard.clear_strobe();
     }
 
-    /// The first frame boundary of a fresh game, produced without a board.
-    ///
-    /// This is not a convenience wrapper around [`Game::attract`]: it is the
-    /// machine's own shape. The frame that leaves the attract loop is the frame
-    /// that leaves a destroyed gun - `$4044` key loop, `init_game` (`$5CEC`),
-    /// the reload tail, the late-entry header `$40DD`, and the frame body
-    /// **without the frame head**,
-    /// (`update_game_with_screen`, no head) - so one code path opens both a
-    /// first game and a restarted one, and the witnesses that hold for
-    /// [`Game::restart_frame`] hold here for the same reason.
-    ///
-    /// # Panics
-    ///
-    /// If `input.restart` does not carry a key the loop accepts (`$CE`/`$D9`
-    /// with bit 7 set): asking to open a game while declining to press the
-    /// steer key has no machine counterpart. The waiting case is
-    /// [`Game::attract`] plus [`Game::restart_frame`], which reports
-    /// [`RestartOutcome::StillWaiting`].
-    pub fn opening(high_score: Bcd16, input: OpeningInput) -> Self {
-        let mut game = Self::attract(high_score);
-        let OpeningInput {
-            restart,
-            late,
-            frame,
-        } = input;
-        assert_eq!(
-            game.restart_frame(restart, late, frame),
-            RestartOutcome::Restarted,
-            "opening() needs a key the key loop accepts; with a key it declines the
-             machine keeps spinning in the key loop, so the caller wants
-             Game::attract plus Game::restart_frame instead"
-        );
-        game
-    }
-
-    /// ★【P136a】The opening frame a **player** can be given: the same frame as
-    /// [`Game::opening`], but with the late-entry latch **derived** the way
-    /// [`Game::restart_after_death`] derives it ([`crate::restart_late_entry`]) instead of
-    /// handed in by a caller holding a live 6502.
-    ///
-    /// This closes 【P134a】’s sibling gap on the side that mattered more: [`Game::opening`]
-    /// is how **every** board-free session in this workspace is built
-    /// (`domain_opening_tests::domain_opening` and `domain_opening_seeded`, and through
-    /// them every pure-domain ride and the standalone replay), and until now each of those
-    /// began by being handed `{ x: $FF, a: $34 }` — two bytes of a machine that was not
-    /// there. The two constructors now differ only in where the latch comes from, which is
-    /// what makes their agreement a witness instead of a tautology
-    /// (`lifecycle_tests::the_opening_frame_needs_no_cpu_registers`).
-    ///
-    /// Note **when** the A half is read: after the key loop accepted the steer key and the
-    /// reload tail ran its paddle calibration, which is where the machine’s `A` comes
-    /// from. This is not a detail a caller may move earlier: [`Game::attract`]’s snapshot
-    /// has `paddle_prev` = `[0, 0]` there, because no `read_paddle` has run yet, so a latch
-    /// read from the state the constructor *starts* with would arm the first drop budget
-    /// with 0 — 【P132a】 measured that an empty budget lets the bomber reset run on the
-    /// frame body, i.e. it opens the game on difficulty 1. Both halves of that are pinned in
-    /// `lifecycle_tests::the_opening_frame_needs_no_cpu_registers`, which also pokes uneven
-    /// paddle counts to show the header takes the **second** calibration reading.
-    ///
-    /// # Panics
-    ///
-    /// Exactly as [`Game::opening`] does: a key the loop declines has no machine
-    /// counterpart here, and the waiting shape is [`Game::attract`] plus
-    /// [`Game::restart_after_death`].
-    pub fn opening_after_keyloop(
-        high_score: Bcd16,
-        restart: RestartInput,
-        frame: GunInput,
-    ) -> Self {
-        let mut game = Self::attract(high_score);
-        assert_eq!(
-            game.restart_after_death(restart, frame),
-            RestartOutcome::Restarted,
-            "opening_after_keyloop() needs a key the key loop accepts; with a key it
-             declines the machine keeps spinning at $4044, so the caller wants
-             Game::attract plus Game::restart_after_death instead"
-        );
-        game
-    }
-
-    /// ★【P177a】/【P180a】The opening a **hand** can be given: the same first frame as
-    /// [`Game::opening_after_keyloop`], built by pressing the steer **code** and holding two knobs,
-    /// so the opening names **no** `$C000` byte at all — the press, the two calibration counts, and
-    /// the frame's paddle half are the whole input.
-    ///
-    /// The point is not the sugar — it is that the opening runs through the same door as every
-    /// later life: the press goes into the session's own [`KeyLatch`] and
-    /// [`Game::restart_from_press_by_hand`] reads it back at `$4044`'s moment, so a front end is
-    /// built out of one kind of event only (a press between frames, plus what the hand holds on the
-    /// two knobs). The board-free ride in `lifecycle_tests` is the witness that
-    /// attract-play-die-restart needs nothing else: its six lives all open on presses, the first one
-    /// included.
-    ///
-    /// `steer_code` is a seven-bit code — `$D9`/`$CE`'s other half, `0x59` or `0x4E`. Handing a
-    /// strobed byte is the hardware's direction, not the hand's ([`KeyLatch::press`] masks it for
-    /// exactly that reason). ★【P186a】 deleted the byte-shaped sibling this door grew from
-    /// (`opening_from_press`, which no caller outside the crate had left), so the doors that still
-    /// let a caller name a `$C000` reading are exactly the machine-shaped ones —
-    /// [`Game::opening`]/[`Game::opening_after_keyloop`]/[`Game::restart_after_death`] — whose docs
-    /// say they are reproducing a run rather than being played.
-    ///
-    /// # Panics
-    ///
-    /// Exactly as [`Game::opening_after_keyloop`] does, when `steer_code` is not a code the loop
-    /// accepts: the waiting shape is [`Game::attract`] plus [`Game::press_key`] and
-    /// [`Game::restart_from_press_by_hand`].
-    /// # Panics
-    ///
-    /// Exactly as [`Game::opening_after_keyloop`] does, when `steer_code` is not a code the loop
-    /// accepts.
-    pub fn opening_from_press_by_hand(
-        high_score: Bcd16,
-        steer_code: u8,
-        paddle_counts: [u8; 2],
-        paddle_count: u8,
-        paddle_buttons: [bool; 2],
-    ) -> Self {
-        let mut game = Self::attract(high_score);
-        game.press_key(steer_code);
-        assert_eq!(
-            game.restart_from_press_by_hand(paddle_counts, paddle_count, paddle_buttons),
-            RestartOutcome::Restarted,
-            "opening_from_press_by_hand() needs a code the key loop accepts; with one it declines
-             the machine keeps spinning at $4044, so the caller wants Game::attract plus
-             Game::press_key and Game::restart_from_press_by_hand"
-        );
-        game
-    }
-
     /// ★【P185a】[`Game::opening_from_press_by_hand`] with the whole paddle half arriving as the
     /// two **knob positions** a host holds: no count anywhere, and no port named by the caller.
     ///
@@ -489,7 +342,7 @@ impl Game {
     /// already raised is parked at `$4044`, where the machine has **no frame
     /// body**: the next call there is [`Game::restart_frame`], and the
     /// `debug_assert` says so instead of drawing a frame the board never drew.
-    fn tick_on(&mut self, input: GunInput) {
+    pub(crate) fn tick_on(&mut self, input: GunInput) {
         debug_assert!(
             !self.snapshot.awaits_key,
             "the key loop has no frame body: answer a parked session with Game::restart_frame"
@@ -550,44 +403,6 @@ impl Game {
         self.keyboard.press(ascii);
     }
 
-    /// One machine frame, driven by a **hand**: the caller supplies the paddle half —
-    /// a count and the two button states — and the keyboard half comes out of this
-    /// session's own [`KeyLatch`]. ★【P181a】this is the **only** door into a frame body,
-    /// and it replaced [`Game::tick`] (【P175a】) outright: the board-level byte
-    /// door that used to sit next to it (`tick(GunInput)`) is gone, so there is no way
-    /// left to name a frame's `$C000` reading. What a caller can say is that a key was
-    /// **pressed** ([`Game::press_key`]) and where the paddle was.
-    ///
-    /// The paddle half stays a reading for a measured reason, not an unfinished one: a
-    /// paddle count belongs to a `read_paddle` *call* and one frame makes two of them
-    /// against two ports (【P137a】, recorded on `SemanticMachine::device_readings`),
-    /// whereas a key press belongs to a **frame** and can therefore be modelled. A front
-    /// end that knows the port *position* turns it into a count with
-    /// [`crate::read_paddle_count_in_window`], which is how the rides feed this call
-    /// without ever reading a CPU.
-    ///
-    /// Returns the [`GunInput`] the frame ran on — the record of what the latch answered
-    /// and what the ports were polled at — so a ride can log the event instead of
-    /// reconstructing it afterwards. The `sabotage-semantic` rides compare that keyboard
-    /// byte against the emulator's own `$C000` on every boundary they cross
-    /// (`SemanticMachine::key_latch_byte`; 【P178a】/【P179a】). It is deliberately **not**
-    /// `#[must_use]`: a caller that only wants the frame to run has said everything it
-    /// knows already (it pressed the keys and named the paddle), so the record is an
-    /// excerpt for the witness, not an obligation on the hand.
-    ///
-    /// A frame body runs only where the board runs one: a session whose latch is already
-    /// raised is parked at `$4044`, where the machine has no frame body, and the
-    /// `debug_assert` inside says so instead of drawing a frame the board never drew.
-    pub fn tick(&mut self, paddle_count: u8, paddle_buttons: [bool; 2]) -> GunInput {
-        let input = GunInput {
-            keyboard: self.keyboard.reading(),
-            paddle_count,
-            paddle_buttons,
-        };
-        self.tick_on(input);
-        input
-    }
-
     /// ★【P184a】One frame driven by the two **trimpot positions** a host holds and one button —
     /// the input a front end actually has, with no count, no window, and no emulator to read a
     /// scale constant from.
@@ -614,148 +429,6 @@ impl Game {
         let num = usize::from(self.snapshot.paddle_num);
         let count = paddle_count_for_position(position[num]);
         self.tick(count, [fire, fire])
-    }
-
-    /// The restart frame: the key-loop pass, the late-entry latch, and the
-    /// frame body - one call, with the same domain-resolved flier supply
-    /// [`Game::tick`] uses. The session is **reset in place**: the same `Game`
-    /// value goes on riding, because on the machine the same program restarts
-    /// rather than a new one being loaded.
-    ///
-    /// This is the machine's shape, not a convenience. `$4044` spins in the key
-    /// loop until a steer key arrives; on `$CE`/`$D9` it runs `init_game` (which
-    /// is the only author a fresh game's opening page has), the reload tail
-    /// falls into the late-entry header `$40DD`, and *that* falls through to the
-    /// frame body `$412A`. So the restart frame takes the body **without** the
-    /// frame head: the head's mode counters do not run on it, which is the one
-    /// `heli_mode_counter` step that separates this from [`Game::tick`] (pinned
-    /// by the frame-level restart test in `sabotage-semantic`). A restart is also
-    /// not a clean slate, but not in the way it first looks: `init_game` zeroes
-    /// the mode counter and the late entry's `INC $42E2` puts it back to `1`, so
-    /// every restart leaves `1` and the counter carries nothing. What survives
-    /// the clear is the RNG latch `$42E5:$42E4` (and with it the shape of the
-    /// next ride), plus the saboteur's walk record, the high score and the sound
-    /// latch; `domain_game_restart_tests` censuses all eight restart boundaries it
-    /// rides and pins the latch so that two restarted rides come out identical.
-    ///
-    /// The two inputs are device state, not board data - the same kind of thing
-    /// [`GunInput`] carries. `restart` is the `$C000` strobe byte and the two
-    /// paddle counter counts the calibration reads; `late` is the X and A the
-    /// reload tail leaves at `$40DD` (X=`$FF`, A = the last paddle reading). A
-    /// caller reproducing a machine run supplies the measured values, and they do
-    /// not change from one restart to the next: `domain_game_restart_tests`
-    /// measures the latch mid-frame on every restart of two seeds and reads the
-    /// same 46 instructions with `X=$FF`/`A=$34` each time. ★【P134a】A caller that is not
-    /// reproducing a machine run — which is what the 去模拟器 end state is about — reaches for
-    /// [`Game::restart_after_death`] instead and lets the session derive that pair itself.
-    ///
-    /// A pass that accepts no steer key returns [`RestartOutcome::StillWaiting`]
-    /// and runs nothing after the key loop, because the machine does not: the
-    /// loop spins without writing, and there is no frame body that frame.
-    pub fn restart_frame(
-        &mut self,
-        restart: RestartInput,
-        late: LateEntryInput,
-        input: GunInput,
-    ) -> RestartOutcome {
-        // 【P193a】the restart frame's page work starts here, **before** the frame
-        // body: close-then-anchor at the state the key loop left, so the frame's net
-        // count covers the opening picture *and* the body — the unit the board's two
-        // page images measure across a restart frame. Both restart doors run this
-        // same pair, and `tick_on` inside the same frame finds the window open.
-        self.page.close_net_window();
-        self.page.anchor_net();
-        let outcome = restart_step_with_page(&mut self.snapshot, restart, &mut self.page);
-        self.note_key_loop_reading(restart);
-        if outcome != RestartOutcome::Restarted {
-            return outcome;
-        }
-        self.finish_restart(late, input)
-    }
-
-    /// ★【P134a】The restart a **player** can be given: the same restart frame as
-    /// [`Game::restart_frame`], but with the late-entry latch derived from the session's
-    /// own state ([`restart_late_entry`]) instead of handed in by a caller who read it off
-    /// a live 6502.
-    ///
-    /// This is the seam the 去模拟器 end state needs, because it is the last place in the
-    /// public API where restarting a game required CPU registers: [`Game::tick`] already
-    /// takes nothing but [`GunInput`], and the flier art has been domain-owned since
-    /// P77r. After this call a session is a program again — attract, play, die, restart,
-    /// play — with no emulator behind it. The pair it derives is the measured latch
-    /// (`{ x: $FF, a: $34 }` at a resting paddle), and `domain_game_restart_tests`
-    /// witnesses that deriving it and handing it produce one and the same session, while
-    /// `cross_the_boundary` checks the derivation against the board's own registers on
-    /// every death of every band.
-    pub fn restart_after_death(
-        &mut self,
-        restart: RestartInput,
-        input: GunInput,
-    ) -> RestartOutcome {
-        // 【P193a】the restart frame's page work starts here, **before** the frame
-        // body: close-then-anchor at the state the key loop left, so the frame's net
-        // count covers the opening picture *and* the body — the unit the board's two
-        // page images measure across a restart frame. Both restart doors run this
-        // same pair, and `tick_on` inside the same frame finds the window open.
-        self.page.close_net_window();
-        self.page.anchor_net();
-        let outcome = restart_step_with_page(&mut self.snapshot, restart, &mut self.page);
-        self.note_key_loop_reading(restart);
-        if outcome != RestartOutcome::Restarted {
-            return outcome;
-        }
-        let late = restart_late_entry(&self.snapshot);
-        self.finish_restart(late, input)
-    }
-
-    /// ★【P176a】/【P180a】The restart a **hand** gives from beginning to end: the paddle half
-    /// arrives as a count and two button states, and **both** `$C000` halves — the byte the key loop
-    /// sees and the byte the frame's body reads — come out of this session's own [`KeyLatch`]
-    /// instead of from a byte the caller names.
-    ///
-    /// ★【P186a】 closed the last gap on this seam: its sibling `restart_from_press` took the frame
-    /// body's byte from the caller, so even a *press* door could be handed a `$C000` reading. Nothing
-    /// outside this crate called it, so it is deleted rather than deprecated, and the byte now has
-    /// exactly one home — [`Game::restart_after_death`], the machine-shaped door whose doc says it
-    /// is reproducing a run.
-    ///
-    /// ★**When** the latch is read is part of this call, not an implementation detail. The key loop's
-    /// `LDA $C000` at `$4044` runs **before** `$404B` clears the strobe, so a press that arrived
-    /// while the session was parked is seen by the very pass it opens. Reading the latch after the
-    /// pass instead would report the spent byte (`0x59`, not `0xD9`) and answer
-    /// [`RestartOutcome::StillWaiting`] to a press the board accepts. The pass then spends the press
-    /// exactly once, whether or not the code was one it accepts: `$4049/$404B` run before the
-    /// `$CE`/`$D9` compares, so a declined key is spent too (see `note_key_loop_reading`).
-    ///
-    /// Why the body needs its own derivation: the accepted key's strobe is spent by the wait loop
-    /// (`$404B`) and again inside the body (`$4173`), so for the rest of that frame the board's
-    /// `$C000` answers with the **bare code**, and the latch is the thing that knows that. Naming the
-    /// byte is what [`Game::restart_after_death`] still allows — the difference is not cosmetic: a
-    /// strobed byte reaching the body asks for a shot (`_ => fire_requested`), while the bare code
-    /// the latch hands back asks for nothing, which is why
-    /// `lifecycle_tests::the_restart_bodies_on_the_latch_not_on_the_callers_byte` keeps the pair.
-    ///
-    /// The paddle half stays a reading for the measured reason recorded on [`Game::tick`]: a count
-    /// belongs to a `read_paddle` call, not to a frame.
-    pub fn restart_from_press_by_hand(
-        &mut self,
-        paddle_counts: [u8; 2],
-        paddle_count: u8,
-        paddle_buttons: [bool; 2],
-    ) -> RestartOutcome {
-        let loop_keyboard = self.keyboard.reading();
-        let body_keyboard = self.keyboard.code();
-        self.restart_after_death(
-            RestartInput {
-                keyboard: loop_keyboard,
-                paddle_counts,
-            },
-            GunInput {
-                keyboard: body_keyboard,
-                paddle_count,
-                paddle_buttons,
-            },
-        )
     }
 
     /// ★【P185a】The restart frame a **hand on two knobs** can be given: the calibration pair comes
@@ -797,7 +470,7 @@ impl Game {
     /// compares, so a wrong key is spent, not left over for the next frame. A
     /// reading without the strobe is the loop spinning on nothing, which clears
     /// nothing.
-    fn note_key_loop_reading(&mut self, restart: RestartInput) {
+    pub(crate) fn note_key_loop_reading(&mut self, restart: RestartInput) {
         if restart.keyboard & crate::input::KEY_STROBE_BIT != 0 {
             self.keyboard.clear_strobe();
         }
@@ -806,7 +479,11 @@ impl Game {
     /// The half of a restart that runs once the key loop has accepted a steer key: the
     /// late-entry header, then the frame body — with no frame head, which is the machine's
     /// shape (see [`Game::restart_frame`]).
-    fn finish_restart(&mut self, late: LateEntryInput, input: GunInput) -> RestartOutcome {
+    pub(crate) fn finish_restart(
+        &mut self,
+        late: LateEntryInput,
+        input: GunInput,
+    ) -> RestartOutcome {
         // `$404B`: the key loop clears the strobe the moment it sees one, before it
         // compares the code, and the restart frame's body clears it again at
         // `$4173`. Either way the accepted key is spent — it does not also fire or

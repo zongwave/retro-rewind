@@ -53,7 +53,8 @@ use crate::domain_survival_bot_tests::{decide, BotHistory, BotView, Latch, RIDE_
 use crate::domain_tick_frame_tests::quiet_input;
 use crate::domain_tick_frame_tests::tick_on_record;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
-use sabotage_domain::{LateEntryInput, RestartInput, RestartOutcome};
+use sabotage_domain::machine_shape::{LateEntryInput, MachineShape, RestartInput};
+use sabotage_domain::RestartOutcome;
 
 /// One watched store site: where it is, what it stores through, whose routine it
 /// is, and which domain drawer answers for it. `drawer` = `"UNMATCHED"` is a

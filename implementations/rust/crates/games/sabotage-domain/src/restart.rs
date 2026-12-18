@@ -6,7 +6,7 @@
 //! (`$400E`), whose prologue copies the score into the high score (the tick
 //! mirrors that copy) and then parks in the key loop (`$4044`). The tick
 //! cannot leave the frame, so the caller runs the restart transition when
-//! the game restarts; [`restart_step`] is that transition: one pass of the
+//! the game restarts; [`restart_step`](crate::machine_shape::restart_step) is that transition: one pass of the
 //! key loop, then — on a steer key — `init_game` (`$5CEC`) plus the reload
 //! tail (`$405F-$40B1`).
 //!
@@ -67,23 +67,9 @@
 //!   `read_paddle` result, the difficulty-progression path enters with
 //!   X = difficulty.
 
-use crate::entities::{Flier, Shell};
-use crate::input::read_paddle_value;
-use crate::rules::{FLIER_THRESHOLDS, PARA_THRESHOLDS};
-use crate::score::Bcd16;
-use crate::screen::Screen;
-use crate::state::{store_low_byte, DomainSnapshot, FLIER_SLOTS, SHELL_SLOTS};
+use crate::state::DomainSnapshot;
 
-/// What one restart pass consumes: the key-loop key and the two paddle
-/// counter counts the calibration reads, in machine order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RestartInput {
-    /// The `$C000` byte (bit 7 = strobe). Bit 7 clear means the machine is
-    /// still waiting in the key loop — the pass writes nothing.
-    pub keyboard: u8,
-    /// The `$C064`/`$C065` counter counts: paddle 0 first, then paddle 1.
-    pub paddle_counts: [u8; 2],
-}
+pub(crate) use crate::machine_shape::{late_entry_step, LateEntryInput, RestartInput};
 
 /// The key-loop verdict.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,155 +81,6 @@ pub enum RestartOutcome {
     /// The steer key was accepted: `init_game` cleared the board and the
     /// tail reloaded the counters. The next frame is the new game.
     Restarted,
-}
-
-/// `$4044-$40B1`: one key-loop pass, then — on `$CE`/`$D9` — the
-/// `init_game` board reset and the reload tail. Consumes the sticky
-/// `awaits_key` flag the tick raises on the gun timer's restart.
-/// `$4044-$40B1` with the page in hand: the same transition, and the page
-/// writes that belong to it (`$5D8B-$5DE6`).
-///
-/// This is the only author a fresh game's page has. Before it, the domain could
-/// say the pedestal is lit on a new game (P77h read that off the listing) but
-/// could not produce it; with it, the clear, the ground strip, the turret block,
-/// the ungated pedestal and the score glyphs all come out of the domain, in the
-/// machine's order, so the fresh page is a prediction rather than an assumption.
-///
-/// The two branches that do not reach `init_game` (no key, or a key that is not
-/// a steer key) leave the page exactly as they found it, which is the machine's
-/// behaviour too: the key loop spins without writing.
-pub fn restart_step_with_page(
-    snapshot: &mut DomainSnapshot,
-    input: RestartInput,
-    page: &mut Screen,
-) -> RestartOutcome {
-    restart_inner(snapshot, input, Some(page))
-}
-
-/// The records-and-zero-page half of the transition, for callers that hold no
-/// page. See [`restart_step_with_page`] for the page-owning form.
-pub fn restart_step(snapshot: &mut DomainSnapshot, input: RestartInput) -> RestartOutcome {
-    restart_inner(snapshot, input, None)
-}
-
-fn restart_inner(
-    snapshot: &mut DomainSnapshot,
-    input: RestartInput,
-    page: Option<&mut Screen>,
-) -> RestartOutcome {
-    // `$4044-$4047`: bit 7 clear — the wait loop spins without writing.
-    if input.keyboard & 0x80 == 0 {
-        return RestartOutcome::StillWaiting;
-    }
-    // `$404B` KBDSTRB (out of domain) + `$404E`: any keyed press latches
-    // is_steerable to 0.
-    snapshot.is_steerable = 0;
-    // `$4051-$4059`: `$CE` proceeds as-is; `$D9` arms steering; anything
-    // else re-enters the wait loop.
-    let steer_right = match input.keyboard {
-        0xd9 => true,
-        0xce => false,
-        _ => return RestartOutcome::StillWaiting,
-    };
-    if steer_right {
-        snapshot.is_steerable = 1;
-    }
-
-    // `init_game` (`$5CEC-$5DE9`), in-domain surface.
-    // `$5CF0`: the shell records (`$42F4+X`, X=`$48..0`).
-    snapshot.shells = [Shell::default(); SHELL_SLOTS];
-    // `$5CF8`: the bombs' eight fields per slot (`$6B49-$6B58`); the
-    // velocity-index pair survives.
-    for bomb in snapshot.bombs.iter_mut() {
-        bomb.old_status = 0;
-        bomb.old_x_lo = 0;
-        bomb.old_x_hi = 0;
-        bomb.old_y = 0;
-        bomb.status = 0;
-        bomb.x_lo = 0;
-        bomb.x_hi = 0;
-        bomb.y = 0;
-    }
-    // `$5D17`: the flier records (`$4344+X`, X=`$28..0`).
-    snapshot.fliers = [Flier::default(); FLIER_SLOTS];
-    // `$5D1F-$5D48`: the twelve shrapnel arrays — velocities, status and
-    // colors clear; the position fields preset to 3; the x-pixel ×8 array
-    // survives.
-    for fragment in snapshot.shrapnel.iter_mut() {
-        fragment.x_velocity = 0;
-        fragment.y_velocity = 0;
-        fragment.status = 0;
-        fragment.color = 0;
-        fragment.old_status = 0;
-        fragment.old_color = 0;
-        fragment.x_column = 3;
-        fragment.y = 3;
-        fragment.old_x_pixel_x8 = 3;
-        fragment.old_x_column = 3;
-        fragment.old_y = 3;
-    }
-    // `$5D4A-$5D5A`: the gun timer, the sabotage side and the
-    // walk-in-progress flag. The gun angle also lands here (`$34`) but the
-    // tail overwrites it to 4, so the domain keeps the net value.
-    snapshot.exploding_gun_counter = 0;
-    snapshot.sabotage_side = 0;
-    snapshot.saboteur.walk_in_progress = 0;
-    // `$5D4F LDA #$00` … `$5D5A STA $6C5B`: the same `LDA #$00` also clears
-    // `explode_gun`'s pedestal once flag, so a restarted game may paint the
-    // pedestal again on its first explosion. What stays out of the domain is
-    // the *ungated* pedestal draw further down this same pass at `$5DDB` —
-    // `restart_step` owns records and zero page, not a page.
-    snapshot.gun_base_drawn = false;
-    // `$5D61-$5D80`: the ground columns 1..=36 clear (the store loop writes
-    // X=`$24..$01` before its BNE stops, so column 0 and columns 37..=39
-    // survive), then the turret-base bump. The `$43BD` pre-ground array
-    // clears beside them (from its second byte) and has no snapshot field.
-    for column in &mut snapshot.ground[1..37] {
-        *column = 0;
-    }
-    snapshot.ground[16] = 3;
-    snapshot.ground[17] = 4;
-    snapshot.ground[18] = 4;
-    snapshot.ground[19] = 4;
-    snapshot.ground[20] = 4;
-    snapshot.ground[21] = 3;
-    // `$5DDE`: the score clears, and `$5DE6` tails into DrawScore. The page
-    // tail runs here because that is where its reader is: the four writes before
-    // `$5DE6` never look at the score, and the DrawScore glyph does, so running
-    // [`Screen::init_page_pass`] against the cleared value reproduces the
-    // machine's order exactly. `$405F-$40B1` (the reload tail) writes no page
-    // byte at all, which is what lets the whole tail sit inside this function.
-    snapshot.score = Bcd16::ZERO;
-    if let Some(page) = page {
-        page.init_page_pass(snapshot.score);
-    }
-
-    // The reload tail (`$405F-$40B1`), in-domain surface. The video-mode
-    // soft switches and the two `delay_41k` calls stay out.
-    snapshot.flier_create_counter = 0x1e;
-    snapshot.drop_event_counter = 0x1e;
-    // `$4077`: the net gun angle — the tail overwrites init_game's `$34`.
-    snapshot.current_gun_angle = 4;
-    snapshot.desired_gun_angle = 4;
-    snapshot.button_fire_counter = 0;
-    snapshot.wave_counter = 0;
-    snapshot.delay_counter = 0;
-    snapshot.bomber_mode = 0;
-    snapshot.heli_mode_counter = 0;
-    snapshot.difficulty = 0;
-    snapshot.paddle_sel_flag = 0;
-    // `$4094-$40A9`: paddle calibration — paddle_num ← 0, read paddle 0,
-    // paddle_num ← 1, read paddle 1; the byte ends at 1.
-    snapshot.paddle_num = 1;
-    snapshot.paddle_prev = [
-        read_paddle_value(input.paddle_counts[0]),
-        read_paddle_value(input.paddle_counts[1]),
-    ];
-    // The machine tails into late_entry (`$40DD`) with X=`$FF` and the last
-    // paddle reading in A; the first-frame entry (the difficulty restack and
-    // the `$42DB` ← A store) belongs to the next frame — pending slice.
-    snapshot.awaits_key = false;
-    RestartOutcome::Restarted
 }
 
 /// ★【P134a】The X the reload tail hands the late-entry header at `$40DD`.
@@ -298,7 +135,7 @@ pub const RELOAD_TAIL_BODY_PADDLE: u8 = 1;
 /// ★【P134a】Derive the late-entry latch from the session's **own** state, so that restarting
 /// a game is no longer an operation that requires a 6502 to be standing next to it.
 ///
-/// Every caller of [`crate::Game::restart_frame`] had to arrive holding the X and A
+/// Every caller of [`Game::restart_frame`](crate::machine_shape::MachineShape::restart_frame) had to arrive holding the X and A
 /// registers of a live CPU: the harness read them mid-frame at `$40DD` and handed them
 /// over, so the pair was a measured latch (the replay's `LATE_ENTRY_LATCH = { x: $FF,
 /// a: $34 }`) rather than something the model could produce. Both halves are already
@@ -307,7 +144,7 @@ pub const RELOAD_TAIL_BODY_PADDLE: u8 = 1;
 /// * **X** is [`RESTART_LATE_ENTRY_X`]; its doc says why it is one below the difficulty
 ///   the restart stores.
 /// * **A** is the **last** `read_paddle` of the calibration pair at `$4094-$40A9`, which
-///   [`restart_inner`] stores into [`DomainSnapshot::paddle_prev`] — paddle 1, because
+///   `restart_inner` stores into [`DomainSnapshot::paddle_prev`] — paddle 1, because
 ///   the tail reads paddle 0 first and paddle 1 second, and `A` keeps the second
 ///   reading. That is the same byte 【P131a】 found arming the drop budget on 18 of 18
 ///   crossings: at a resting paddle it is `read_paddle_value(0)` = `$34`, and the
@@ -323,11 +160,12 @@ pub const RELOAD_TAIL_BODY_PADDLE: u8 = 1;
 /// 【P137a】one caution that only shows up once the ports move: `paddle_prev` is a *shared*
 /// byte. The first frame body reads a port again and overwrites both halves of it, while
 /// `$42DB` keeps the calibration byte — so this function reports the latch only until a
-/// frame body has run, which is exactly the moment [`crate::Game::restart_after_death`]
+/// frame body has run, which is exactly the moment
+/// [`Game::restart_after_death`](crate::machine_shape::MachineShape::restart_after_death)
 /// reads it. Handing it a snapshot from further along reports the frame's own reading.
 ///
 /// Read it **after** the restart step (that is when the calibration pair exists), which
-/// is how [`crate::Game::restart_after_death`] uses it.
+/// is how [`Game::restart_after_death`](crate::machine_shape::MachineShape::restart_after_death) uses it.
 #[must_use]
 pub fn restart_late_entry(snapshot: &DomainSnapshot) -> LateEntryInput {
     LateEntryInput {
@@ -336,75 +174,12 @@ pub fn restart_late_entry(snapshot: &DomainSnapshot) -> LateEntryInput {
     }
 }
 
-/// What the late-entry header consumes: the X and A register values at
-/// `$40DD` entry. The restart tail leaves X=`$FF` and A = the last
-/// `read_paddle` result; the difficulty-progression path leaves
-/// X = difficulty.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LateEntryInput {
-    /// The X register at `$40DD` (before the `INX`).
-    pub x: u8,
-    /// The A register at `$40DD` (the last paddle reading).
-    pub a: u8,
-}
-
-/// `$40DD-$4127`: the late-entry header that runs between the restart
-/// tail (or the difficulty-progression dispatch) and the frame's
-/// UpdateGame entry. The machine always falls through to `$412A`;
-/// this function applies the in-domain writes and returns.
-pub fn late_entry_step(snapshot: &mut DomainSnapshot, input: LateEntryInput) {
-    // `$40DD`: INX (X ← X+1).
-    let x = input.x.wrapping_add(1);
-    // `$40DE`: STX $42E0 (difficulty ← X).
-    snapshot.difficulty = x;
-    // `$40E1`: STA $42DB (bomb_drop_counter ← A).
-    snapshot.bomb_drop_counter = input.a;
-    // `$40E4/$40E7`: para_drop_threshold ← para_thresholds[X].
-    snapshot.para_drop_threshold = PARA_THRESHOLDS[x as usize % 6];
-    // `$40EA/$40ED`: flier_create_threshold ← flier_thresholds[X].
-    snapshot.flier_create_threshold = FLIER_THRESHOLDS[x as usize % 6];
-    // `$40F0`: INC $42E2 (heli_mode lo ← +1).
-    let lo = ((snapshot.heli_mode_counter & 0xFF) as u8).wrapping_add(1);
-    snapshot.heli_mode_counter = store_low_byte(snapshot.heli_mode_counter, lo);
-    // `$40F3`: BNE $412A — if lo != 0 the wave logic is skipped.
-    if lo != 0 {
-        return;
-    }
-    // `$40F5`: INC $42E3 (heli_mode hi ← +1).
-    let hi = (((snapshot.heli_mode_counter >> 8) & 0xFF) as u8).wrapping_add(1);
-    snapshot.heli_mode_counter = (hi as u16) << 8;
-    // `$40FB/$40FD`: CMP #$03 / BCC $412A — if hi < 3, skip the wave reset.
-    if hi < 3 {
-        return;
-    }
-    // `$40FF-$4101`: hi ← 0 (the counter wraps to zero).
-    snapshot.heli_mode_counter = 0;
-    // `$4104-$4106`: delay ← 6.
-    snapshot.delay_counter = 6;
-    // `$4109`: INC $42EF (wave ← +1).
-    snapshot.wave_counter = snapshot.wave_counter.wrapping_add(1);
-    // `$410F/$4111`: CMP #$06 / BCC $412A — if wave < 6, skip the reset.
-    if snapshot.wave_counter < 6 {
-        return;
-    }
-    // `$4113-$4115`: wave ← 1.
-    snapshot.wave_counter = 1;
-    // `$4118-$411D`: delay ← 100, bomber_mode ← 100.
-    snapshot.delay_counter = 100;
-    snapshot.bomber_mode = 100;
-    // `$4120-$4127`: bomb_drop ← (difficulty+1) * 4 (the difficulty
-    // restack value doubled twice).
-    snapshot.bomb_drop_counter = x.wrapping_add(1).wrapping_mul(4);
-}
-
 #[cfg(test)]
 mod restart_tests {
-    use super::{
-        late_entry_step, restart_step, restart_step_with_page, LateEntryInput, RestartInput,
-        RestartOutcome,
-    };
+    use super::{late_entry_step, LateEntryInput, RestartInput, RestartOutcome};
     use crate::entities::{Bomb, Flier, Para, Shell, Shrapnel};
     use crate::input::read_paddle_value;
+    use crate::machine_shape::{restart_step, restart_step_with_page};
     use crate::score::Bcd16;
     use crate::screen::{
         hires_line, Screen, GUN_BASE_FIRST_COLUMN, GUN_BASE_FIRST_ROW, GUN_BASE_MASKS,

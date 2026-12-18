@@ -44,6 +44,7 @@ use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, seed_bomber_w
 use crate::MAIN;
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
+use sabotage_domain::machine_shape::MachineShape;
 use sabotage_domain::{gate_probe_fold, page_digest_of, Game, Screen};
 use std::cell::{Cell, RefCell};
 

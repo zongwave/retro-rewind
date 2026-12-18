@@ -66,11 +66,11 @@ use crate::domain_opening_tests::{
 use crate::domain_tick_frame_tests::diff_fields;
 use crate::domain_title_screen_tests::{off_screen_of, OffScreenAxis, TextAxis};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::machine_shape::{GunInput, LateEntryInput, MachineShape};
 use sabotage_domain::{
     next_cadence_only_key, next_volley_key, paddle_count_for_position, read_paddle_value,
-    restart_late_entry, text_line_addr, Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput,
-    RestartOutcome, VolleyMemory, VolleySight, OFF_SCREEN_BYTES, RELOAD_TAIL_BODY_PADDLE,
-    RESTART_LATE_ENTRY_X, TEXT_COLS,
+    restart_late_entry, text_line_addr, Bcd16, DomainSnapshot, Game, RestartOutcome, VolleyMemory,
+    VolleySight, OFF_SCREEN_BYTES, RELOAD_TAIL_BODY_PADDLE, RESTART_LATE_ENTRY_X, TEXT_COLS,
 };
 
 /// The gun's screen position: the walker boundary sits at ground columns 16/21
@@ -1444,7 +1444,8 @@ mod flight_probe_tests {
     use super::{GUN_X, GUN_Y, PARA_BYTE_PX, SHELL_KEY, UP_ANGLE};
     use crate::domain_opening_tests::domain_opening;
     use crate::domain_tick_frame_tests::{board_answer, tick_on_record};
-    use sabotage_domain::{Bcd16, Game, GunInput, Screen};
+    use sabotage_domain::machine_shape::{GunInput, MachineShape};
+    use sabotage_domain::{Bcd16, Game, Screen};
 
     /// A **bare** lit pixel is not a target. Planting a lit byte directly in the
     /// vertical flight line, with no sprite behind it, does not retire the

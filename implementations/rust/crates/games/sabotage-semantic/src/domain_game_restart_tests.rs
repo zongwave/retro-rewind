@@ -94,9 +94,10 @@ use crate::domain_opening_tests::domain_opening_seeded;
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
 use crate::domain_title_screen_tests::TextAxis;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::machine_shape::{LateEntryInput, MachineShape, RestartInput};
 use sabotage_domain::{
-    read_paddle_value, restart_late_entry, Bcd16, DomainSnapshot, Game, LateEntryInput,
-    RestartInput, RestartOutcome, Screen, RESTART_LATE_ENTRY_X,
+    read_paddle_value, restart_late_entry, Bcd16, DomainSnapshot, Game, RestartOutcome, Screen,
+    RESTART_LATE_ENTRY_X,
 };
 
 const SEEDS: [u32; 2] = [0, 2];

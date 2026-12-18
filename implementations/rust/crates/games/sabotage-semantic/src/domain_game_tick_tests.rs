@@ -13,6 +13,7 @@
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, seed_bomber_wave};
 use crate::MAIN;
+use sabotage_domain::machine_shape::MachineShape;
 use sabotage_domain::Game;
 
 const SEEDS: [u32; 8] = [0, 1, 2, 3, 4, 5, 6, 7];

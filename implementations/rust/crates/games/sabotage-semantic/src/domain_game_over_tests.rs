@@ -33,9 +33,9 @@ use crate::domain_ground_band_tests::page_of;
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
 use crate::domain_title_screen_tests::displayed_of;
 use crate::{SemanticMachine, KEYLOOP, MAIN, WARM_INIT};
+use sabotage_domain::machine_shape::{LateEntryInput, MachineShape, RestartInput};
 use sabotage_domain::{
-    promote_high_score, Bcd16, DomainSnapshot, Game, LateEntryInput, Printout, RestartInput,
-    RestartOutcome, Screen, TextPage,
+    promote_high_score, Bcd16, DomainSnapshot, Game, Printout, RestartOutcome, Screen, TextPage,
 };
 
 const SCORE_LO: u16 = 0x42eb;

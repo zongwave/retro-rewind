@@ -78,11 +78,11 @@
 //!    explain why [`crate::SemanticMachine::device_readings`] cannot name a moved count by
 //!    pointing out that one frame makes two calls with two port indices — which is true of
 //!    the *restart* frame, whose tail calibrates both ports. The frame *body* makes
-//!    exactly one call, so [`sabotage_domain::GunInput::paddle_count`] handed that one
+//!    exactly one call, so [`sabotage_domain::machine_shape::GunInput::paddle_count`] handed that one
 //!    number is enough to author the frame: on all five bands the domain's snapshot and
 //!    the board's agree field for field, and the page agrees byte for byte. The restart's
 //!    calibration pair rides separately, on
-//!    [`sabotage_domain::RestartInput::paddle_counts`] — the seam between the two inputs
+//!    [`sabotage_domain::machine_shape::RestartInput::paddle_counts`] — the seam between the two inputs
 //!    is not a compromise, it is the machine's own split.
 //! 3. **a moved port does not steer the gun on the opening frame.** `paddle_sel_flag`
 //!    (`$42DF`, "the paddle has driven the gun at least once") stays `0` on every band,
@@ -441,6 +441,7 @@ use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::{booted_machine, booted_machine_seeded, RNG_STEP};
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::machine_shape::MachineShape;
 use sabotage_domain::{
     read_paddle_count_in_window, read_paddle_value, Bcd16, DomainSnapshot, Game, RestartOutcome,
     BOMB_CONTACT_FLOOR, BOMB_SLOTS,
@@ -1295,7 +1296,7 @@ fn the_dead_band_is_exactly_one_pixel_wide() {
                 band.label
             );
             let count = band.calls[frame].1;
-            let input = sabotage_domain::GunInput {
+            let input = sabotage_domain::machine_shape::GunInput {
                 paddle_count: count,
                 ..quiet_input()
             };
@@ -1555,7 +1556,7 @@ fn the_gun_lands_on_the_target_instead_of_stepping_past_it() {
                 band.label
             );
             let count = band.calls[frame].1;
-            let input = sabotage_domain::GunInput {
+            let input = sabotage_domain::machine_shape::GunInput {
                 paddle_count: count,
                 ..quiet_input()
             };
@@ -1767,7 +1768,7 @@ fn the_reload_tail_re_calibrates_the_paddle_and_wipes_the_gun() {
     loop {
         let (calls, pc) = ride_one_frame(&mut m, steer_zigzag_port(frame));
         let count = calls.last().map(|(_, c)| *c).unwrap_or(0);
-        let input = sabotage_domain::GunInput {
+        let input = sabotage_domain::machine_shape::GunInput {
             paddle_count: count,
             ..quiet_input()
         };
@@ -2260,7 +2261,7 @@ fn the_gun_lands_on_the_remainder_going_down_and_on_both_clamps() {
                 "{}: frame {frame} of the board's own landing walk moved",
                 band.label
             );
-            let input = sabotage_domain::GunInput {
+            let input = sabotage_domain::machine_shape::GunInput {
                 paddle_count: calls[0].1,
                 ..quiet_input()
             };
@@ -2456,7 +2457,7 @@ fn the_paddle_count_the_frame_loop_needs_no_longer_comes_from_the_board() {
         }
         let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
         let count = count_of(if num_before == 1 { PORTS[frame] } else { PORT0 });
-        let input = sabotage_domain::GunInput {
+        let input = sabotage_domain::machine_shape::GunInput {
             paddle_count: count,
             ..quiet_input()
         };
@@ -2605,7 +2606,7 @@ fn ride_clamp_band(ports: &[f64]) -> ClampBandCols {
         }
         let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
         let count = count_of(if num_before == 1 { ports[frame] } else { 0.0 });
-        let input = sabotage_domain::GunInput {
+        let input = sabotage_domain::machine_shape::GunInput {
             paddle_count: count,
             ..quiet_input()
         };
@@ -3471,7 +3472,7 @@ fn a_second_death_and_the_third_life_also_run_on_derived_counts() {
             let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
             let pair = (num_before, count_of(port_for(num_before, port)));
             let pc = ride_life_frame_fused(&mut m, port);
-            let input = sabotage_domain::GunInput {
+            let input = sabotage_domain::machine_shape::GunInput {
                 paddle_count: pair.1,
                 ..quiet_input()
             };
@@ -3874,7 +3875,7 @@ fn firing_the_button_buys_the_gun_four_hundred_and_eighty_more_frames() {
         let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
         let count = count_of(port_for(num_before, port));
         let pc = ride_life_frame_fused(&mut m, port);
-        let input = sabotage_domain::GunInput {
+        let input = sabotage_domain::machine_shape::GunInput {
             paddle_count: count,
             paddle_buttons: [pressed, pressed],
             ..quiet_input()
@@ -4360,7 +4361,7 @@ fn opening_from_press_seeded(
 /// frame `f` and `rule` chooses whether frame `f` presses, each decided from the boundary at
 /// `f - 1` the way a player reads the screen, and each decision reaches the board through
 /// `LDA $C061,X` / `LDA $C061,X`-adjacent `LDA $C062` and the domain through
-/// [`sabotage_domain::GunInput`] on the same frame. Counts stay derived from the port
+/// [`sabotage_domain::machine_shape::GunInput`] on the same frame. Counts stay derived from the port
 /// position, the port choice from the **domain's** `paddle_num`, the fused layer stays on,
 /// and the ride ends at the first `KEYLOOP`. Every boundary still carries the full
 /// `diff_fields` plus the 8,192-byte page.
@@ -4677,7 +4678,7 @@ fn ride_with_laws(
 /// 【P147a】's fused ride with the trigger handed to `rule`: the press for frame `f` is
 /// decided from the boundary at `f - 1`, the way a player reads the screen, and that one
 /// decision reaches the board through `LDA $C061,X` and the domain through
-/// [`sabotage_domain::GunInput::paddle_buttons`] on the same frame. Counts stay derived
+/// [`sabotage_domain::machine_shape::GunInput::paddle_buttons`] on the same frame. Counts stay derived
 /// from the port position, the port from the **domain's** `paddle_num`, the fused layer
 /// stays on, and the ride ends at the first `KEYLOOP`.
 ///
@@ -6220,7 +6221,7 @@ fn p155_probe_seed_axis() {
 /// A deliberate fork of [`ride_with_laws_seeded`] rather than a flag on it: that ride's job is
 /// to count a whole life, and a witness that wants the machine mid-life would have to drag a
 /// `Ride` through it. Fidelity is not assumed — the frame the caller runs afterwards is checked
-/// against the domain's own `tick` on the same [`sabotage_domain::GunInput`], under the standing
+/// against the domain's own `tick` on the same [`sabotage_domain::machine_shape::GunInput`], under the standing
 /// contract (`diff_fields` empty, the whole 8,192-byte page byte-identical), so a fork that
 /// drifted would fail there rather than silently measure a different frame.
 ///
@@ -6236,7 +6237,7 @@ pub(crate) fn p156_ride_to_boundary(
     Game,
     Command,
     bool,
-    sabotage_domain::GunInput,
+    sabotage_domain::machine_shape::GunInput,
     u32,
 ) {
     let count_of = |pos: f64| {
@@ -6268,7 +6269,7 @@ pub(crate) fn p156_ride_to_boundary(
         let command = hand(&hand_view);
         let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
         let count = count_of(port_for(num_before, command.port));
-        let input = sabotage_domain::GunInput {
+        let input = sabotage_domain::machine_shape::GunInput {
             paddle_count: count,
             paddle_buttons: [pressed, pressed],
             ..quiet_input()
@@ -6522,7 +6523,7 @@ pub(crate) fn p156_trace_from(
     mut game: Game,
     command: Command,
     pressed: bool,
-    input: sabotage_domain::GunInput,
+    input: sabotage_domain::machine_shape::GunInput,
     watch_bytes: impl Fn(&[u8]) -> Vec<(usize, u8)>,
     tap: &mut dyn FnMut(&SemanticMachine, u16, u64),
 ) -> (P156Frame, SemanticMachine, Game) {
@@ -8237,7 +8238,7 @@ fn port_for_count(count: u8) -> f64 {
 /// 【P164a】The 【P147a】 ride to the death frame with the **player inside the domain**.
 ///
 /// The hand and the trigger are the domain's own laws, the readings they take are the domain's
-/// own snapshot, and the frame's [`GunInput`](sabotage_domain::GunInput) comes from
+/// own snapshot, and the frame's [`GunInput`](sabotage_domain::machine_shape::GunInput) comes from
 /// [`Game::policy_input`] — the function [`Game::tick_with_policy`] uses, called here in two
 /// steps only because the board needs the same input before the domain consumes it. The port the
 /// 6502 is handed is then the window that count names, so the machine is steered by a number the
@@ -8589,7 +8590,7 @@ fn p166_search_seeded(rng_seed: u16, fuse: bool) -> P166Search {
         let command = p156_bombs_first_hand(&hand_view);
         let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
         let count = count_of(port_for(num_before, command.port));
-        let input = sabotage_domain::GunInput {
+        let input = sabotage_domain::machine_shape::GunInput {
             paddle_count: count,
             paddle_buttons: [pressed, pressed],
             ..quiet_input()
@@ -9784,7 +9785,7 @@ fn p169_ride_tracing_frames_from(
         let command = hand(&hand_view);
         let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
         let count = count_of(port_for(num_before, command.port));
-        let input = sabotage_domain::GunInput {
+        let input = sabotage_domain::machine_shape::GunInput {
             paddle_count: count,
             paddle_buttons: [pressed, pressed],
             ..quiet_input()

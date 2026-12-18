@@ -71,6 +71,7 @@ use crate::domain_leg_arrival_tests::{
     arrival_at, defused_pair, Arrival, FRAME_CAP, MERGE_ENTRY, SEED_ZERO_END,
 };
 use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::machine_shape::MachineShape;
 use sabotage_domain::{page_digest_of, Screen};
 
 /// `$81`: the bomb routine's video-contact flag — cleared per slot at `$69DF`,

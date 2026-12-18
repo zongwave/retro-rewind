@@ -45,13 +45,14 @@
 //! `clock` tests cover the same ground from the tick's side.
 
 use crate::SemanticMachine;
+use sabotage_domain::machine_shape::GunInput;
 use sabotage_domain::rules::BOMB_IMAGES;
 use sabotage_domain::{
     bomb_frame_with_screen, bomb_frame_with_screen_and_scan, hires_line, tick, tick_with_screen,
     Bcd16, Bomb, BombDetonationWorld, BombFrameWorld, BombScanFrame, BombScanWindow,
-    BombScreenFrame, DomainSnapshot, GunInput, PageFrame, ScanRecord, Screen, Shrapnel,
-    BOMB_SCAN_SLOTS, BOMB_SLOTS, GUN_BASE_FIRST_COLUMN, GUN_BASE_FIRST_ROW, GUN_BASE_MASKS,
-    GUN_BASE_ROWS, HIRES_PAGE_BASE, HIRES_PAGE_SIZE, SHRAPNEL_SLOTS,
+    BombScreenFrame, DomainSnapshot, PageFrame, ScanRecord, Screen, Shrapnel, BOMB_SCAN_SLOTS,
+    BOMB_SLOTS, GUN_BASE_FIRST_COLUMN, GUN_BASE_FIRST_ROW, GUN_BASE_MASKS, GUN_BASE_ROWS,
+    HIRES_PAGE_BASE, HIRES_PAGE_SIZE, SHRAPNEL_SLOTS,
 };
 
 /// The whole `$69D6-$6A86` routine as the backend exports it: one step, one

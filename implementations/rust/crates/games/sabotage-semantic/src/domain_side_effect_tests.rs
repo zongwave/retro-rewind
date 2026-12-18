@@ -40,6 +40,7 @@ use crate::domain_rng_arrival_tests::{
 use crate::domain_survival_bot_tests::{decide, BotHistory, BotView, Latch};
 use crate::domain_tick_frame_tests::boot_quiet_game;
 use crate::{KEYLOOP, MAIN};
+use sabotage_domain::machine_shape::MachineShape;
 use sabotage_domain::{EffectKind, Game, Screen};
 use std::collections::BTreeMap;
 

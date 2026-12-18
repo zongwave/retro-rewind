@@ -3005,7 +3005,7 @@ pub struct GunTimerWorld<'a> {
 ///
 /// Out of the domain here: the six `PHA` spawn parameters' effect on the
 /// machine's stack, and the `$5DDB` call's own pedestal paint, which belongs
-/// to the init path ([`crate::restart_step`]) rather than to this tail.
+/// to the init path ([`crate::machine_shape::restart_step`]) rather than to this tail.
 pub fn gun_timer_step(world: &mut GunTimerWorld<'_>) -> GunTimerOutcome {
     // `$41E8-$41ED`: a zero timer returns without writing anything — the
     // DEC itself is skipped.

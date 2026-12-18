@@ -89,7 +89,9 @@
 //!   second life is charged on its own ledger.
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
-use sabotage_domain::{hires_line, Game, LateEntryInput, RestartInput, RestartOutcome, Screen};
+use sabotage_domain::machine_shape::{LateEntryInput, MachineShape, RestartInput};
+use sabotage_domain::{hires_line, Game, RestartOutcome, Screen};
+
 use std::collections::BTreeMap;
 
 const SCREEN_BASE: u16 = 0x2000;

@@ -72,7 +72,7 @@
 //!   high-score copy, the `$402C` reprint **claim** (【P268a】
 //!   [`DomainSnapshot::printout`](crate::DomainSnapshot::printout)) and the
 //!   sticky `awaits_key` flag — the board
-//!   reset that consumes it is [`restart_step`](crate::restart::restart_step),
+//!   reset that consumes it is [`restart_step`](crate::machine_shape::restart_step),
 //!   run by the caller (the tick cannot leave the frame).
 //!
 //! Every domain slice has now landed. The score path needs no slice: the
@@ -82,7 +82,7 @@
 //! wired (para landing `+2`, fire-shell cost `-1`) or out of the domain (the
 //! HIRES collision probes, the `bomb_shot_fx` `+25` tail, the
 //! `do_draw_score` screen write). The restart transition is
-//! [`restart_step`](crate::restart::restart_step) (key loop + `init_game`
+//! [`restart_step`](crate::machine_shape::restart_step) (key loop + `init_game`
 //! board reset + reload tail, diffed as full snapshots, run by the caller);
 //! the late-entry header is [`late_entry_step`](crate::restart::late_entry_step)
 //! (its frame-level machine diff rides the restart-boundary test in

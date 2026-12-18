@@ -75,11 +75,12 @@ use crate::domain_survival_bot_tests::{
     start_a_bot_ride_parked, BotPolicy, FrameTruth, RideTap,
 };
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
+use sabotage_domain::machine_shape::{GunInput, LateEntryInput, MachineShape, RestartInput};
 use sabotage_domain::rules::{FLIER_THRESHOLDS, PARA_THRESHOLDS};
 use sabotage_domain::{
     next_cadence_only_key, next_volley_key, read_paddle_value, Bcd16, DomainSnapshot, Game,
-    GunInput, LateEntryInput, Printout, RestartInput, RestartOutcome, TextPage, VolleyMemory,
-    DISPLAYED_CELLS, HIRES_PAGE_SIZE, KEY_CODE_BITS, KEY_STROBE_BIT, TEXT_COLS,
+    Printout, RestartOutcome, TextPage, VolleyMemory, DISPLAYED_CELLS, HIRES_PAGE_SIZE,
+    KEY_CODE_BITS, KEY_STROBE_BIT, TEXT_COLS,
 };
 
 const LIFE4_FRAMES: u32 = 400;

@@ -2458,10 +2458,10 @@ impl Screen {
     ///
     /// It exists for the **restart frame**, whose page work begins before the frame
     /// body: the opening picture is painted by
-    /// [`crate::restart::restart_step_with_page`] — which never calls
+    /// [`crate::machine_shape::restart_step_with_page`] — which never calls
     /// [`Screen::begin_frame`] — while [`crate::clock::frame_body`] will open its
     /// window again later in the same frame. Anchoring at the top of
-    /// [`crate::game::Game::restart_frame`] makes the window cover *paint plus body*,
+    /// [`crate::machine_shape::MachineShape::restart_frame`] makes the window cover *paint plus body*,
     /// which is the unit the board's two page images measure across that frame.
     ///
     /// [`Screen::begin_frame`] deliberately does **not** call this: the frame body

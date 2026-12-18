@@ -69,6 +69,7 @@ use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::booted_machine;
 use crate::domain_tick_frame_tests::diff_fields;
 use crate::{KEYLOOP, MAIN};
+use sabotage_domain::machine_shape::MachineShape;
 use sabotage_domain::{
     paddle_count_for_position, paddle_counts_for_positions, read_paddle_count_in_window, Bcd16,
     Game, RestartOutcome, PADDLE_FULL_TRAVEL_WINDOW_ACCESS, RELOAD_TAIL_BODY_PADDLE,

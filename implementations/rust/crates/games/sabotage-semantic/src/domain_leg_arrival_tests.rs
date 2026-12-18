@@ -50,6 +50,7 @@
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, seed_bomber_wave};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::machine_shape::MachineShape;
 use sabotage_domain::{
     line_address_raw, page_digest_of, BombDrawArrival, Game, Screen, BOMB_SPRITE_BYTES,
 };

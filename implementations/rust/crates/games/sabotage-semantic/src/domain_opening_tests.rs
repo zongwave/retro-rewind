@@ -55,9 +55,10 @@ use crate::domain_tick_frame_tests::tick_on_record;
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input, seed_bomber_wave};
 use crate::domain_title_screen_tests::TextAxis;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::machine_shape::{GunInput, LateEntryInput, MachineShape, RestartInput};
 use sabotage_domain::{
     paddle_count_for_position, read_paddle_value, restart_late_entry, Bcd16, DomainSnapshot, Game,
-    GunInput, LateEntryInput, RestartInput, RestartOutcome, Screen, RELOAD_TAIL_BODY_PADDLE,
+    RestartOutcome, Screen, RELOAD_TAIL_BODY_PADDLE,
 };
 
 /// The steer key the key loop accepts: `$D9` ("Y").

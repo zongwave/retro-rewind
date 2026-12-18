@@ -55,12 +55,14 @@ use crate::domain_survival_bot_tests::{
 };
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::machine_shape::{GunInput, MachineShape};
 use sabotage_domain::{
     add_score, hires_line, is_hires_address, read_paddle_count_in_window, x_pixel_mask,
-    x_pixel_to_column, Bcd16, BombScanWindow, DomainSnapshot, Fixed8x8, Game, GunInput, PageWriter,
-    Screen, Shell, Sighting, BOMB_CONTACT_FLOOR, GROUND_COLUMNS, GUN_ANGLE_MIN, HIRES_PAGE_BASE,
+    x_pixel_to_column, Bcd16, BombScanWindow, DomainSnapshot, Fixed8x8, Game, PageWriter, Screen,
+    Shell, Sighting, BOMB_CONTACT_FLOOR, GROUND_COLUMNS, GUN_ANGLE_MIN, HIRES_PAGE_BASE,
     SHELL_DELTA_TABLE,
 };
+
 use std::collections::BTreeMap;
 
 /// The nine bytes of shell slot 0 at `$42F5`: active, then `x`/`y`/`dx`/`dy` as lo/hi pairs.

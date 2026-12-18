@@ -56,11 +56,12 @@
 //! lives, pinned to the frame, but never machine-verified at that length, because no
 //! board is in the room here by design.
 
-use crate::game::{Game, OpeningInput};
+use crate::game::Game;
 use crate::input::{
     paddle_count_for_position, paddle_counts_for_positions, read_paddle_value, GunInput, KeyLatch,
     KEY_CODE_BITS,
 };
+use crate::machine_shape::{MachineShape, OpeningInput};
 use crate::restart::{
     restart_late_entry, LateEntryInput, RestartInput, RestartOutcome, RELOAD_TAIL_BODY_PADDLE,
     RESTART_LATE_ENTRY_X,

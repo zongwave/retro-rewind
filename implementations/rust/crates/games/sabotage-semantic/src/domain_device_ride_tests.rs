@@ -43,6 +43,7 @@ use crate::domain_tick_frame_tests::tick_on_record;
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, seed_bomber_wave};
 use crate::domain_title_screen_tests::TextAxis;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::machine_shape::MachineShape;
 
 const RNG_LO: u16 = 0x42e4;
 const RNG_HI: u16 = 0x42e5;
@@ -615,11 +616,11 @@ fn a_hand_that_presses_into_the_domain_keeps_the_boards_latch() {
         );
         assert_eq!(
             game.restart_after_death(
-                sabotage_domain::RestartInput {
+                sabotage_domain::machine_shape::RestartInput {
                     keyboard: parked,
                     paddle_counts: [0, 0],
                 },
-                sabotage_domain::GunInput::default(),
+                sabotage_domain::machine_shape::GunInput::default(),
             ),
             sabotage_domain::RestartOutcome::StillWaiting,
             "seed {seed}: the domain should decline the byte the board declines"
@@ -636,11 +637,11 @@ fn a_hand_that_presses_into_the_domain_keeps_the_boards_latch() {
         assert_eq!(m.device_readings().keyboard, 0xd9);
         assert_eq!(
             game.restart_after_death(
-                sabotage_domain::RestartInput {
+                sabotage_domain::machine_shape::RestartInput {
                     keyboard: 0xd9,
                     paddle_counts: [0, 0],
                 },
-                sabotage_domain::GunInput::default(),
+                sabotage_domain::machine_shape::GunInput::default(),
             ),
             sabotage_domain::RestartOutcome::Restarted,
             "seed {seed}: a fresh press is what the loop was waiting for"

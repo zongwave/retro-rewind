@@ -78,6 +78,7 @@ use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, seed_bomber_w
 use crate::MAIN;
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
+use sabotage_domain::machine_shape::MachineShape;
 use sabotage_domain::{
     is_hires_address, line_address_raw, page_digest_of, para_gate_fold, Game, Screen,
     PARA_BODY_MASKS, PARA_BODY_ROW_OFFSET, PARA_CHUTE_MASKS, PARA_PROBE_STORES,

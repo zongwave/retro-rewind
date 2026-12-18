@@ -52,6 +52,7 @@
 use crate::domain_rng_arrival_tests::Ridden;
 use crate::domain_tick_frame_tests::boot_quiet_game;
 use crate::{KEYLOOP, MAIN};
+use sabotage_domain::machine_shape::MachineShape;
 use sabotage_domain::{Game, PageWriter, Screen};
 use std::collections::BTreeMap;
 

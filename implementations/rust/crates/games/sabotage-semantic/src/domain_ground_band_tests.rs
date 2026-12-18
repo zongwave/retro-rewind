@@ -34,6 +34,7 @@
 
 use crate::domain_tick_frame_tests::boot_quiet_game;
 use crate::{SemanticMachine, MAIN};
+use sabotage_domain::machine_shape::MachineShape;
 use sabotage_domain::{Game, Screen};
 use std::collections::BTreeMap;
 

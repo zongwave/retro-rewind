@@ -23,7 +23,8 @@
 //! reading `$04`. The domain side gets the same count through `GunInput`.
 
 use crate::{SemanticMachine, MAIN};
-use sabotage_domain::{turret_input_step, GunInput, TurretInputWorld};
+use sabotage_domain::machine_shape::{turret_input_step, GunInput};
+use sabotage_domain::TurretInputWorld;
 
 const DESIRED_GUN_ANGLE: u16 = 0x42e1;
 const PADDLE_PREV: u16 = 0x42dc;

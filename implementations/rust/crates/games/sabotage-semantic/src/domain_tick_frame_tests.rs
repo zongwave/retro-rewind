@@ -84,11 +84,13 @@
 //! bomb drops and the budget stays untouched.
 use crate::flier_windows::{flier_bmp_windows, flier_leg_art};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::machine_shape::{
+    late_entry_step, restart_step, GunInput, LateEntryInput, MachineShape, RestartInput,
+};
 use sabotage_domain::{
-    late_entry_step, restart_step, tick, tick_with_screen, update_flier_create, update_game, Bcd16,
-    DomainSnapshot, Flier, GunInput, LateEntryInput, PageFrame, RestartInput, RestartOutcome,
-    SaboteurWalk, Screen, BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_RNG_STEP,
-    SHRAPNEL_SLOTS,
+    tick, tick_with_screen, update_flier_create, update_game, Bcd16, DomainSnapshot, Flier,
+    PageFrame, RestartOutcome, SaboteurWalk, Screen, BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS,
+    SHELL_SLOTS, SHRAPNEL_RNG_STEP, SHRAPNEL_SLOTS,
 };
 
 /// Boot to the title, start a game with `Y`, and settle the input hardware

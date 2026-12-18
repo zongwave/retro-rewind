@@ -25,15 +25,21 @@
 //! `[bool; 2]` buttons, an `x`/`a` register pair), as an **input**. Counted at
 //! P274a: **4** types, **7** `Game` doors, **4** free stepping-stone functions.
 //!
+//! 【P276a】 moved the counted surface into the [`machine_shape`] module — the
+//! four types and four free steps verbatim, the seven doors as [`MachineShape`]
+//! trait methods. The count is unchanged; the door pins below now name the
+//! trait path, so a door that disappears, is renamed or is retyped turns this
+//! file red at build time.
+//!
 //! This is a **census, not yet a ratchet**: it pins the surface so a removal
 //! batch has an exact before/after, and so any *new* machine-shape door has to be
 //! added to this list — and argued with in the ledger — to be visible. The teeth
 //! below pin the field sets by construction and the door signatures by coercion,
 //! so deleting or retyping any of them turns this file red.
 
-use crate::game::{Game, OpeningInput};
-use crate::input::{GunInput, TurretInputWorld};
-use crate::restart::{LateEntryInput, RestartInput};
+use crate::game::Game;
+use crate::input::TurretInputWorld;
+use crate::machine_shape::{GunInput, LateEntryInput, MachineShape, OpeningInput, RestartInput};
 use crate::score::Bcd16;
 use crate::RestartOutcome;
 
@@ -107,25 +113,26 @@ fn the_machine_shape_data_surface_is_exactly_four_types() {
 #[test]
 fn the_machine_shape_doors_are_exactly_this_list() {
     pin_game_door_signatures(
-        Game::opening,
-        Game::opening_after_keyloop,
-        Game::tick,
-        Game::restart_frame,
-        Game::restart_after_death,
-        Game::restart_from_press_by_hand,
-        Game::opening_from_press_by_hand,
+        <Game as MachineShape>::opening,
+        <Game as MachineShape>::opening_after_keyloop,
+        <Game as MachineShape>::tick,
+        <Game as MachineShape>::restart_frame,
+        <Game as MachineShape>::restart_after_death,
+        <Game as MachineShape>::restart_from_press_by_hand,
+        <Game as MachineShape>::opening_from_press_by_hand,
     );
 
     // The four free stepping stones resolve; a deleted one stops this compiling.
     // (Their signatures are pinned where the harness uses them; here existence is
     // the claim, and `TurretInputWorld`'s lifetime keeps the coercion out.)
     let _free_steps = (
-        crate::turret_input_step,
-        crate::restart_step,
-        crate::restart_step_with_page,
-        crate::late_entry_step,
+        crate::machine_shape::turret_input_step,
+        crate::machine_shape::restart_step,
+        crate::machine_shape::restart_step_with_page,
+        crate::machine_shape::late_entry_step,
     );
-    let _: fn(&mut TurretInputWorld<'_>, GunInput) -> bool = crate::turret_input_step;
+    let _: fn(&mut TurretInputWorld<'_>, GunInput) -> bool =
+        crate::machine_shape::turret_input_step;
 
     assert_eq!(MACHINE_SHAPE_GAME_DOORS, 7, "opening/opening_after_keyloop/tick/restart_frame/restart_after_death/restart_from_press_by_hand/opening_from_press_by_hand");
     assert_eq!(

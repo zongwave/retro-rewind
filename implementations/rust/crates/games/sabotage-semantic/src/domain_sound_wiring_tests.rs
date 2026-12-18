@@ -122,8 +122,9 @@
 use crate::domain_export::snapshot;
 use crate::domain_gate_forensics_tests::{apply, make_tape};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::machine_shape::GunInput;
 use sabotage_domain::{
-    advance_sound, tick, DomainSnapshot, GunInput, ShellTailKind, SoundGate, SoundTick, BOMB_SLOTS,
+    advance_sound, tick, DomainSnapshot, ShellTailKind, SoundGate, SoundTick, BOMB_SLOTS,
     FLIER_SLOTS, PARA_SLOTS, SHELL_SLOTS,
 };
 

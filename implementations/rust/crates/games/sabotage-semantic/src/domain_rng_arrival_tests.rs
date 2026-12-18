@@ -85,6 +85,7 @@ use crate::ram_map::{RNG_WORD_HI, RNG_WORD_LO};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use apple2_machine::bus::{Apple2Bus, Bus};
 use apple2_machine::cpu::Cpu;
+use sabotage_domain::machine_shape::MachineShape;
 use sabotage_domain::{Game, RngWriter, Screen, HIRES_PAGE_SIZE};
 use std::collections::BTreeMap;
 

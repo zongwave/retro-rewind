@@ -45,9 +45,9 @@
 
 use crate::domain_tick_frame_tests::diff_fields;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::machine_shape::GunInput;
 use sabotage_domain::{
-    tick, tick_with_screen, GunInput, PageFrame, Screen, HIRES_PAGE_BASE, HIRES_PAGE_SIZE,
-    SHELL_SLOTS,
+    tick, tick_with_screen, PageFrame, Screen, HIRES_PAGE_BASE, HIRES_PAGE_SIZE, SHELL_SLOTS,
 };
 
 const SHELL_BASE: u16 = 0x42f5;

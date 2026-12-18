@@ -472,16 +472,16 @@ impl SemanticMachine {
     /// iteration. What still stops this function from naming a moved count is a shape
     /// problem, not a missing model: a count belongs to a *call*, and one frame can make
     /// two of them against two different ports (`$42DE` walks 0 then 1 on the restart
-    /// tail), while [`sabotage_domain::GunInput::paddle_count`] carries one number per
+    /// tail), while [`sabotage_domain::machine_shape::GunInput::paddle_count`] carries one number per
     /// frame. The assert stays, for that reason instead of the old one.
-    pub fn device_readings(&self) -> sabotage_domain::GunInput {
+    pub fn device_readings(&self) -> sabotage_domain::machine_shape::GunInput {
         debug_assert!(
             self.bus.paddle[0] == 0.0 && self.bus.paddle[1] == 0.0,
             "device_readings names one count per frame, but a moved port's count belongs \
              to a read_paddle call, and a frame can make two of them against two ports \
              (P137a measured $42DE walking 0 then 1 on the restart tail)"
         );
-        sabotage_domain::GunInput {
+        sabotage_domain::machine_shape::GunInput {
             keyboard: self.bus.key,
             paddle_count: 0,
             paddle_buttons: [self.bus.button[0], self.bus.button[1]],

@@ -28,6 +28,7 @@
 
 use crate::game::Game;
 use crate::input::{paddle_count_for_angle, GunInput};
+use crate::machine_shape::MachineShape;
 use crate::score::Fixed8x8;
 use crate::screen::HIRES_ROWS;
 use crate::state::DomainSnapshot;
@@ -836,11 +837,11 @@ mod tests {
         // one field and no other.
         let mut game = crate::Game::opening_after_keyloop(
             crate::Bcd16::ZERO,
-            crate::RestartInput {
+            crate::machine_shape::RestartInput {
                 keyboard: 0xd9,
                 paddle_counts: [0, 0],
             },
-            crate::GunInput::default(),
+            crate::machine_shape::GunInput::default(),
         );
         assert_eq!(game.keyboard_reading(), KEYBOARD_AT_REST);
 
@@ -877,11 +878,11 @@ mod tests {
         // actually consumed comes back out rather than having to be re-derived.
         let mut game = crate::Game::opening_after_keyloop(
             crate::Bcd16::ZERO,
-            crate::RestartInput {
+            crate::machine_shape::RestartInput {
                 keyboard: 0xd9,
                 paddle_counts: [0, 0],
             },
-            crate::GunInput::default(),
+            crate::machine_shape::GunInput::default(),
         );
         let before = game.snapshot().clone();
         let expected = game.policy_input(

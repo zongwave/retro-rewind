@@ -21,9 +21,11 @@
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use crate::flier_windows::{flier_bmp_windows, flier_leg_art};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::machine_shape::{
+    late_entry_step, restart_step, restart_step_with_page, LateEntryInput, RestartInput,
+};
 use sabotage_domain::{
-    hires_line, late_entry_step, restart_step, restart_step_with_page, tick_with_screen,
-    update_game_with_screen, LateEntryInput, PageFrame, RestartInput, RestartOutcome, Screen,
+    hires_line, tick_with_screen, update_game_with_screen, PageFrame, RestartOutcome, Screen,
     HIRES_PAGE_BASE, HIRES_PAGE_SIZE, HIRES_ROWS,
 };
 

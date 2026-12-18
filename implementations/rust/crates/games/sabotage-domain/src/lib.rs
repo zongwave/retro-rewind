@@ -28,6 +28,7 @@ pub mod flier_art;
 pub mod front_end;
 pub mod game;
 pub mod input;
+pub mod machine_shape;
 pub mod player_policy;
 pub mod restart;
 pub mod rules;
@@ -49,12 +50,12 @@ pub use flier_art::{
     flier_bitmaps, flier_leg_arts, flier_sprite_ptr, flier_sprite_window, FLIER_ADDRS_TABLE,
     FLIER_ART, FLIER_ART_BASE, FLIER_ART_BYTES, FLIER_BMP_OFF_TABLE,
 };
-pub use game::{Game, OpeningInput};
+pub use game::Game;
 pub use input::{
     check_button_step, paddle_count_for_angle, paddle_count_for_position,
     paddle_counts_for_positions, paddle_window_for_count, read_paddle_count_in_window,
-    read_paddle_value, turret_input_step, ButtonWorld, GunInput, KeyLatch, TurretInputWorld,
-    KEY_CODE_BITS, KEY_STROBE_BIT, PADDLE_COUNT_BAND_MID, PADDLE_COUNT_CEILING, PADDLE_COUNT_SHIFT,
+    read_paddle_value, ButtonWorld, KeyLatch, TurretInputWorld, KEY_CODE_BITS, KEY_STROBE_BIT,
+    PADDLE_COUNT_BAND_MID, PADDLE_COUNT_CEILING, PADDLE_COUNT_SHIFT,
     PADDLE_FULL_TRAVEL_WINDOW_ACCESS, PADDLE_NORMALIZE_CEILING, PADDLE_NORMALIZE_DROP,
     PADDLE_POLL_LOOP_ACCESS, PADDLE_READING_TOP, PADDLE_WINDOW_BAND_MID,
 };
@@ -69,8 +70,7 @@ pub use player_policy::{
     STEERING_PADDLE, SWEEP_QUARTER_FRAMES, VOLLEY_COOLDOWN_FRAMES,
 };
 pub use restart::{
-    late_entry_step, restart_late_entry, restart_step, restart_step_with_page, LateEntryInput,
-    RestartInput, RestartOutcome, RELOAD_TAIL_BODY_PADDLE, RESTART_LATE_ENTRY_X,
+    restart_late_entry, RestartOutcome, RELOAD_TAIL_BODY_PADDLE, RESTART_LATE_ENTRY_X,
 };
 pub use rules::{
     add_score, adjust_gun_angle, bomb_drop_gate_open, flier_create_gate_open, gun_turn_step,

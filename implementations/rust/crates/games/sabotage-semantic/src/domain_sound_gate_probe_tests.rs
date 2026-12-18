@@ -887,6 +887,7 @@ use crate::domain_survival_bot_tests::{
     RideState, RideTap,
 };
 use crate::domain_tick_frame_tests::diff_fields;
+use sabotage_domain::machine_shape::MachineShape;
 use sabotage_domain::{read_paddle_value, Bcd16, Game};
 
 /// One perturbed ride. Plain counters: the census is printed, and the riding band's

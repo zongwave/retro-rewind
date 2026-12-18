@@ -36,32 +36,7 @@
 //! check_button only runs while `$42DF` is set, and nothing but a paddle
 //! big move or a warm init ever writes that latch.
 
-/// The raw input readings of one machine frame.
-///
-/// `keyboard` is the byte the machine reads from `$C000` (KBD): bit 7 set
-/// means a key is strobed and bits 0-6 carry its ASCII code; bit 7 clear
-/// is the machine's "no key" case (`BPL` at `$416F`) and the low bits are
-/// ignored then, exactly like the hardware.
-///
-/// `paddle_count` is the value the `$C064`/`$C065` busy-wait loop leaves in
-/// Y when it exits (the count the backend observes after triggering the
-/// paddle through `$C070`), capped at `$FF` when the count wraps. Since
-/// 【P144a】 the loop's timing is modelled too: [`read_paddle_count_in_window`]
-/// turns a paddle *position*'s one-shot window into that count, and
-/// [`read_paddle_value`] consumes the count the way `$4225` does.
-///
-/// `paddle_buttons` carries the `$C061`/`$C062` button states (bit 7 set =
-/// pressed); [`check_button_step`] reads the entry the selected paddle
-/// number (`$42DE`) indexes, exactly like the machine's `LDA $C061,X`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct GunInput {
-    /// The `$C000` byte (bit 7 = strobe).
-    pub keyboard: u8,
-    /// The paddle counter count (0..=$FF).
-    pub paddle_count: u8,
-    /// The `$C061`/`$C062` button states, indexed by paddle number.
-    pub paddle_buttons: [bool; 2],
-}
+pub(crate) use crate::machine_shape::{turret_input_step, GunInput};
 
 /// `$4225`–`$423E`: the normalization half of read_paddle (`$4212`) — turn
 /// the raw paddle counter count into a gun angle.
@@ -257,89 +232,6 @@ pub struct TurretInputWorld<'a> {
     /// init; it gates the paddle-number flip and whether the fire button
     /// is live at all ([`check_button_step`]).
     pub paddle_sel_flag: &'a mut u8,
-}
-
-/// `$416C`–`$41BA`: the turret input ports — the keyboard scan and the
-/// paddle movement detection the machine runs between the flier-create
-/// gate and the turret rotation step of every frame.
-///
-/// The keyboard section runs first: a strobed `$C4` raises the desired
-/// angle by six (clamped at `$34`), a strobed `$C6` lowers it by six
-/// (clamped at `$04`), and any other strobed key requests a shell — the
-/// request runs [`fire_shell_step`](crate::updates::fire_shell_step). The
-/// arithmetic is the machine's 8-bit
-/// `ADC`/`SBC` — wrapping, so a desired angle seeded outside the
-/// `4..=$34` play range wraps exactly like the hardware would (unreachable
-/// in normal play, pinned by the unit tests anyway).
-///
-/// The paddle section runs unconditionally after it: the normalized
-/// reading ([`read_paddle_value`]) is compared against the selected
-/// paddle's previous reading; a difference of 2..=$FE (a real move — 0, 1
-/// and the backwards one-step `$FF` are the small cases) latches the
-/// reading as the new previous value, drives the desired angle to it and
-/// sets the sel flag. A small move flips the paddle number instead — but
-/// only while the sel flag is clear.
-///
-/// Returns whether a strobed key requested a shell (a key that is neither
-/// `$C4` nor `$C6` with bit 7 set).
-pub fn turret_input_step(world: &mut TurretInputWorld<'_>, input: GunInput) -> bool {
-    // `$416C-$419E`: the keyboard scan. The strobe bit is the machine's
-    // `BPL` test — a byte without bit 7 is "no key", however the low bits
-    // look.
-    let mut fire_requested = false;
-    if input.keyboard & KEY_STROBE_BIT != 0 {
-        match input.keyboard {
-            // `$4176-$4185`: left — +6 (the `ADC #$05` rides the carry the
-            // equal `CMP #$C4` set), clamped at $34.
-            0xC4 => {
-                let raised = world.desired_gun_angle.wrapping_add(6);
-                *world.desired_gun_angle = if raised >= 0x35 { 0x34 } else { raised };
-            }
-            // `$4187-$4196`: right — −6 (the `SBC #$06` rides the carry
-            // the equal `CMP #$C6` set), clamped at $04 — a borrow (result
-            // ≥ $80) counts as "below the floor" too.
-            0xC6 => {
-                let lowered = world.desired_gun_angle.wrapping_sub(6);
-                // `$4190` BMI: the subtraction borrowed (result ≥ $80) —
-                // the floor. `$4192-$4194` CMP #$04/BCS keeps $04..=$7F;
-                // the fall-through (`$4196`) clamps the rest.
-                *world.desired_gun_angle = if lowered >= 0x80 {
-                    4
-                } else if lowered >= 4 {
-                    lowered
-                } else {
-                    4
-                };
-            }
-            // `$419E`: any other key — JSR $5DEA fire_shell (the machine's
-            // fire_shell is gated on $42E8 == 0 and writes shell records,
-            // the RNG and the score).
-            _ => fire_requested = true,
-        }
-    }
-
-    // `$41A1-$41BA`: the paddle movement detection. read_paddle (`$4212`)
-    // loaded X with the paddle number; the domain indexes the previous
-    // readings the same way.
-    let reading = read_paddle_value(input.paddle_count);
-    debug_assert!(
-        *world.paddle_num < 2,
-        "machine invariant: $42DE only ever holds 0 or 1"
-    );
-    let selected = usize::from(*world.paddle_num);
-    let diff = reading.wrapping_sub(world.paddle_prev[selected]);
-    if (2..=0xFE).contains(&diff) {
-        // `$41B1-$41BA`: a real move — latch the reading, drive the
-        // desired angle to it, set the sel flag.
-        world.paddle_prev[selected] = reading;
-        *world.desired_gun_angle = reading;
-        *world.paddle_sel_flag = 1;
-    } else if *world.paddle_sel_flag == 0 {
-        // `$41BD-$41C7` (SmallMove): the sel flag gates the flip — with
-        // it set (the paddle has driven the gun), the paddle number stays.
-        *world.paddle_num ^= 1;
-    }
-    fire_requested
 }
 
 /// The state the paddle fire button debounce owns: the "the paddle has
