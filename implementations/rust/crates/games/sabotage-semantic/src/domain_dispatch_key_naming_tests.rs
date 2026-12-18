@@ -32,13 +32,16 @@ use crate::domain_bomb_dispatch_naming_tests::{doc_of, fused_layer, listing_text
 use crate::domain_state_family_naming_tests::listing;
 use crate::ram_map::{
     ADD_BOMB_SHRAPNEL_ENTRY, ADD_SHRAPNEL_ENTRY, BOMB_SHOT_FX_ENTRY, CHECK_BUTTON_ENTRY,
-    DELAY_168_ENTRY, DO_DRAW_SCORE_ENTRY, DRAW_BOMB_ENTRY, DRAW_GUN_BASE_ENTRY,
+    CHECK_FALL_HIT_ENTRY, CHECK_SABOTAGE_ENTRY, DELAY_168_ENTRY, DELAY_41K_ENTRY,
+    DO_DRAW_SCORE_ENTRY, DO_UPDATES_ENTRY, DRAW_BOMB_ENTRY, DRAW_GUN_BASE_ENTRY,
     DRAW_PARA_BODY_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SHRAP_FRAG_ENTRY, DRAW_WALKING_PARA_ENTRY,
-    ERASE_DRAW_FLIER_ENTRY, EXPLODE_GUN_ENTRY, EXPLODE_PARA_ENTRY, INCREASE_SCORE_ENTRY,
-    MAKE_SOUNDS_ENTRY, OUTPUT_CHAR_ENTRY, PRINT_DEC16_ENTRY, PRINT_STRING_ENTRY, PRINT_TITLE_ENTRY,
+    DROP_PARA_ENTRY, ERASE_AND_START_ENTRY, ERASE_DRAW_FLIER_ENTRY, EXPLODE_GUN_ENTRY,
+    EXPLODE_PARA_ENTRY, FIRE_SHELL_ENTRY, INCREASE_SCORE_ENTRY, INIT_GAME_ENTRY, MAKE_SOUNDS_ENTRY,
+    OUTPUT_CHAR_ENTRY, PRINT_DEC16_ENTRY, PRINT_STRING_ENTRY, PRINT_TITLE_ENTRY, READ_PADDLE_ENTRY,
     REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY, SET_TEXT_PTR_ENTRY, TEST_BOMB_SHOT_ENTRY,
     TEST_FLIER_SHOT_ENTRY, TEST_PARA_SHOT_ENTRY, TEST_SHRP_HIT_FLIER_ENTRY,
-    TEST_SHRP_HIT_PARA_ENTRY,
+    TEST_SHRP_HIT_PARA_ENTRY, TRY_CREATE_FLIER_ENTRY, TRY_DROP_PARA_ENTRY, UPDATE_FLIERS_ENTRY,
+    UPDATE_PARAS_ENTRY, UPDATE_SHELLS_ENTRY, UPDATE_SHRAPNEL_ENTRY,
 };
 
 /// A dispatch key that has a name: our constant, the address it holds, the routine word the
@@ -51,7 +54,7 @@ struct Key {
     arm: &'static str,
 }
 
-const KEYS: [Key; 29] = [
+const KEYS: [Key; 44] = [
     Key {
         name: "REDRAW_GUN_ENTRY",
         addr: REDRAW_GUN_ENTRY,
@@ -273,12 +276,128 @@ const KEYS: [Key; 29] = [
         table_row: "| `$719A` | `$71A3` | text | `output_char` |",
         arm: "OUTPUT_CHAR_ENTRY => output_char(c, bus),",
     },
+    // ── 【P279a】 the naming-debt close 【P273a】's queue ① booked: the last **fifteen** bare
+    // arms, each one a routine whose word the listing prints itself (a label line above the
+    // address, a range row starting at it). ★Twelve of them are **also** the split-byte callees
+    // this batch converts, so each of those addresses travels as a name on both sides — the key
+    // says "pc lands here", the callee table says "the ROM `JSR`s here"; three are dispatch-only
+    // (`delay_41k`/`init_game` are called from `warm_init_key_loop`, which this crate does not
+    // re-implement, and `erase_and_start` is reached by the boot `JMP` alone), and ★`self_destruct`
+    // is the mirror image — a callee with no key at all, because nothing lands pc on it except
+    // the `JSR` from `do_updates`.
+    Key {
+        name: "DELAY_41K_ENTRY",
+        addr: DELAY_41K_ENTRY,
+        routine: "delay_41k",
+        table_row: "| `$4207` | `$4212` | input | `delay_41k` |",
+        arm: "DELAY_41K_ENTRY => delay_41k(c, bus),",
+    },
+    Key {
+        name: "READ_PADDLE_ENTRY",
+        addr: READ_PADDLE_ENTRY,
+        routine: "read_paddle",
+        table_row: "| `$4212` | `$423F` | input | `read_paddle` |",
+        arm: "READ_PADDLE_ENTRY => read_paddle(c, bus),",
+    },
+    Key {
+        name: "DO_UPDATES_ENTRY",
+        addr: DO_UPDATES_ENTRY,
+        routine: "do_updates",
+        table_row: "| `$427A` | `$42BB` | input | `do_updates` |",
+        arm: "DO_UPDATES_ENTRY => do_updates(c, bus),",
+    },
+    Key {
+        name: "ERASE_AND_START_ENTRY",
+        addr: ERASE_AND_START_ENTRY,
+        routine: "erase_and_start",
+        table_row: "| `$42BC` | `$42D5` | init | `erase_and_start` |",
+        arm: "ERASE_AND_START_ENTRY => erase_and_start(c, bus),",
+    },
+    Key {
+        name: "TRY_DROP_PARA_ENTRY",
+        addr: TRY_DROP_PARA_ENTRY,
+        routine: "try_drop_para",
+        table_row: "| `$441C` | `$454D` | para | `try_drop_para` |",
+        arm: "TRY_DROP_PARA_ENTRY => try_drop_para(c, bus),",
+    },
+    Key {
+        name: "DROP_PARA_ENTRY",
+        addr: DROP_PARA_ENTRY,
+        routine: "drop_para",
+        table_row: "| `$454D` | `$4571` | para | `drop_para` |",
+        arm: "DROP_PARA_ENTRY => drop_para(c, bus),",
+    },
+    Key {
+        name: "UPDATE_PARAS_ENTRY",
+        addr: UPDATE_PARAS_ENTRY,
+        routine: "update_paras",
+        table_row: "| `$4ABE` | `$4BC3` | para | `update_paras` |",
+        arm: "UPDATE_PARAS_ENTRY => update_paras(c, bus),",
+    },
+    Key {
+        name: "CHECK_FALL_HIT_ENTRY",
+        addr: CHECK_FALL_HIT_ENTRY,
+        routine: "check_fall_hit",
+        table_row: "| `$4CE6` | `$4D36` | para | `check_fall_hit` |",
+        arm: "CHECK_FALL_HIT_ENTRY => check_fall_hit(c, bus),",
+    },
+    Key {
+        name: "UPDATE_SHRAPNEL_ENTRY",
+        addr: UPDATE_SHRAPNEL_ENTRY,
+        routine: "update_shrapnel",
+        table_row: "| `$52EE` | `$5420` | shrapnel | `update_shrapnel` |",
+        arm: "UPDATE_SHRAPNEL_ENTRY => update_shrapnel(c, bus),",
+    },
+    Key {
+        name: "CHECK_SABOTAGE_ENTRY",
+        addr: CHECK_SABOTAGE_ENTRY,
+        routine: "check_sabotage",
+        table_row: "| `$58F8` | `$5A6B` | sabotage | `check_sabotage` |",
+        arm: "CHECK_SABOTAGE_ENTRY => check_sabotage(c, bus),",
+    },
+    Key {
+        name: "INIT_GAME_ENTRY",
+        addr: INIT_GAME_ENTRY,
+        routine: "init_game",
+        table_row: "| `$5CEC` | `$5DE9` | init | `init_game` |",
+        arm: "INIT_GAME_ENTRY => init_game(c, bus),",
+    },
+    Key {
+        name: "FIRE_SHELL_ENTRY",
+        addr: FIRE_SHELL_ENTRY,
+        routine: "fire_shell",
+        table_row: "| `$5DEA` | `$5E83` | shells | `fire_shell` |",
+        arm: "FIRE_SHELL_ENTRY => fire_shell(c, bus),",
+    },
+    Key {
+        name: "UPDATE_SHELLS_ENTRY",
+        addr: UPDATE_SHELLS_ENTRY,
+        routine: "update_shells",
+        table_row: "| `$5EAC` | `$5FCF` | shells | `update_shells` |",
+        arm: "UPDATE_SHELLS_ENTRY => update_shells(c, bus),",
+    },
+    Key {
+        name: "TRY_CREATE_FLIER_ENTRY",
+        addr: TRY_CREATE_FLIER_ENTRY,
+        routine: "try_create_flier",
+        table_row: "| `$619A` | `$6277` | flier | `try_create_flier` |",
+        arm: "TRY_CREATE_FLIER_ENTRY => try_create_flier(c, bus),",
+    },
+    Key {
+        name: "UPDATE_FLIERS_ENTRY",
+        addr: UPDATE_FLIERS_ENTRY,
+        routine: "update_fliers",
+        table_row: "| `$628A` | `$6368` | flier | `update_fliers` |",
+        arm: "UPDATE_FLIERS_ENTRY => update_fliers(c, bus),",
+    },
 ];
 
 /// ★The arms still spelled as four hex digits. Pinned as a number, not assumed:
 /// "twelve keys now have names" only means something while someone can still count the ones that
 /// do not (【P236a】's anti-idle rule — a reader that silently stopped reading would pass).
-const KEYS_STILL_FOUR_DIGITS: usize = 15;
+/// ★【P279a】 the naming-debt close leaves this at **zero**: the last fifteen bare arms are named
+/// above, so the dispatch table reads 44 named in this file + 6 named before 【P243a】 + 0 bare.
+const KEYS_STILL_FOUR_DIGITS: usize = 0;
 /// Every arm of the `match c.pc`, named or not. Together with the constant above this says the
 /// reader walked the whole table: 50 arms, 29 of them four digits, 15 in [`KEYS`], and the six
 /// below named by the batches before 【P243a】. ★【P249a】 moved four more (50 arms, ★**20** four
@@ -289,6 +408,8 @@ const KEYS_STILL_FOUR_DIGITS: usize = 15;
 /// four digits, ★**20** here, 6 there). ★【P273a】 moved five more, and every one of them is also a
 /// callee (50 arms, ★**15** four digits, ★**29** here, 6 there) — the arm count itself has not moved
 /// since 【P243a】 filled the last of them, so 15 + 29 + 6 is the whole table read three ways.
+/// ★【P279a】 moved the last fifteen (50 arms, ★**0** four digits, ★**44** here, 6 there) — the
+/// table's bare side is empty, and 44 + 0 + 6 is the whole table read three ways for the first time.
 const DISPATCH_ARMS: usize = 50;
 
 /// The arms 【P233a】/【P235a】/【P236a】 had already renamed. ★Written out rather than counted

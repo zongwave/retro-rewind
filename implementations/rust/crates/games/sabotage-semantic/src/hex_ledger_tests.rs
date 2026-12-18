@@ -596,7 +596,9 @@ const BUDGET: [(&str, usize); 7] = [
     ("lib", 0),
     ("ram_map", 0),
     // 【P273a】文本画手一族（$6D8C/$7131/$7166/$718A/$719A＋$7155 中继）具名后：162 → 156。
-    ("semantic_routines", 156),
+    // 【P279a】命名债收尾：最后 15 枚四位派发键具名后 156 → 141（拆字节那 13 处走两位数字，
+    // 本尺从一开始就看不见它们，见 [`SPLIT_BUDGET`]）。
+    ("semantic_routines", 141),
     // 【P268a】口径 A 的读数层：它一开始就是零裸点——标签的行/列从领域的 `$6D8C`
     // 脚本表现查，行基址走 `text_line_addr`，所以这里根本没有地址可抄。
     ("text_readout", 0),
@@ -918,7 +920,9 @@ const SPLIT_BUDGET: [(&str, usize); 7] = [
     ("ram_map", 0),
     // 【P273a】文本打印一族 11 处全部走具名 jsr_abs：22 → 13。剩下的 13 处是帧首派发与
     // do_updates 扇出那一批（P274a 排队①）。
-    ("semantic_routines", 13),
+    // 【P279a】命名债收尾：那 13 处全部走具名 jsr_abs／jsr_to_abs；check_button 里一处手内联的
+    // fire_shell 总线序列也 lift 成同一枚具名调用：13 → 0，本尺到底。
+    ("semantic_routines", 0),
     // 【P268a】同上：读数层不发起任何带地址的调用。
     ("text_readout", 0),
 ];

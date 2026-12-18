@@ -33,25 +33,27 @@ use crate::domain_flier_shot_scratch_naming_tests::words;
 use crate::domain_state_family_naming_tests::listing;
 use crate::ram_map::{
     ADD_BOMB_SHRAPNEL_ENTRY, ADD_SHRAPNEL_ENTRY, BOMB_SHOT_FX_ENTRY, CHECK_BUTTON_ENTRY,
-    CHECK_SABOTAGE_ANIM_WALK_RETURN, CHECK_SABOTAGE_DRAW_WALK_RETURN, DELAY_168_ENTRY,
-    DO_DRAW_SCORE_ENTRY, DRAW_BOMB_BOMB_FX_RETURN, DRAW_BOMB_ENTRY, DRAW_GUN_BASE_ENTRY,
-    DRAW_PARA_BODY_ENTRY, DRAW_PARA_CHUTE_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE,
-    DRAW_SHRAP_FRAG_ENTRY, DRAW_WALKING_PARA_ENTRY, ERASE_DRAW_FLIER_ENTRY,
-    EXPLODE_GUN_BASE_RETURN, EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN,
-    EXPLODE_GUN_SHRAPNEL_RETURN, EXPLODE_PARA_ENTRY, FIRE_SHELL_SCORE_RETURN,
-    GET_SHRAPNEL_BITMAP_ENTRY, INCREASE_SCORE_ENTRY, MAKE_SOUNDS_ENTRY, OUTPUT_CHAR_ENTRY,
-    PRINT_DEC16_ENTRY, PRINT_STRING_ENTRY, PRINT_TITLE_ENTRY, REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY,
+    CHECK_FALL_HIT_ENTRY, CHECK_SABOTAGE_ANIM_WALK_RETURN, CHECK_SABOTAGE_DRAW_WALK_RETURN,
+    CHECK_SABOTAGE_ENTRY, DELAY_168_ENTRY, DO_DRAW_SCORE_ENTRY, DO_UPDATES_ENTRY,
+    DRAW_BOMB_BOMB_FX_RETURN, DRAW_BOMB_ENTRY, DRAW_GUN_BASE_ENTRY, DRAW_PARA_BODY_ENTRY,
+    DRAW_PARA_CHUTE_ENTRY, DRAW_PARA_NO_CHUTE_ENTRY, DRAW_SCORE_TRAMPOLINE, DRAW_SHRAP_FRAG_ENTRY,
+    DRAW_WALKING_PARA_ENTRY, DROP_PARA_ENTRY, ERASE_DRAW_FLIER_ENTRY, EXPLODE_GUN_BASE_RETURN,
+    EXPLODE_GUN_ENTRY, EXPLODE_GUN_REDRAW_RETURN, EXPLODE_GUN_SHRAPNEL_RETURN, EXPLODE_PARA_ENTRY,
+    FIRE_SHELL_ENTRY, FIRE_SHELL_SCORE_RETURN, GET_SHRAPNEL_BITMAP_ENTRY, INCREASE_SCORE_ENTRY,
+    MAKE_SOUNDS_ENTRY, OUTPUT_CHAR_ENTRY, PRINT_DEC16_ENTRY, PRINT_STRING_ENTRY, PRINT_TITLE_ENTRY,
+    READ_PADDLE_ENTRY, REDRAW_GUN_ENTRY, REDUCE_SCORE_ENTRY, SELF_DESTRUCT_ENTRY,
     SET_TEXT_PTR_ENTRY, SHRAP_FRAG_GATE_ENTRY, TEST_BOMB_SHOT_ENTRY, TEST_FLIER_SHOT_ENTRY,
     TEST_PARA_SHOT_ENTRY, TEST_PARA_SHOT_SCORE_RETURN, TEST_PARA_SHOT_SHRAPNEL_RETURN,
     TEST_SHRP_HIT_FLIER_BITMAP_RETURN, TEST_SHRP_HIT_FLIER_ENTRY, TEST_SHRP_HIT_FLIER_SCORE_RETURN,
     TEST_SHRP_HIT_FLIER_SHRAPNEL_RETURN, TEST_SHRP_HIT_PARA_BITMAP_RETURN,
     TEST_SHRP_HIT_PARA_ENTRY, TEST_SHRP_HIT_PARA_SCORE_RETURN, TEST_SHRP_HIT_PARA_SHRAPNEL_RETURN,
-    UPDATE_FLIERS_ERASE_DRAW_RETURN, UPDATE_SHELLS_TEST_BOMB_RETURN,
-    UPDATE_SHELLS_TEST_FLIER_RETURN, UPDATE_SHELLS_TEST_PARA_RETURN,
-    UPDATE_SHRAPNEL_DRAW_BITMAP_RETURN, UPDATE_SHRAPNEL_ERASE_BITMAP_RETURN,
-    UPDATE_SHRAPNEL_ERASE_FRAG_RETURN, UPDATE_SHRAPNEL_GATE_RETURN,
-    UPDATE_SHRAPNEL_NO_COLL_FRAG_RETURN, UPDATE_SHRAPNEL_TEST_FLIER_RETURN,
-    UPDATE_SHRAPNEL_TEST_PARA_RETURN,
+    TRY_CREATE_FLIER_ENTRY, TRY_DROP_PARA_ENTRY, UPDATE_FLIERS_ENTRY,
+    UPDATE_FLIERS_ERASE_DRAW_RETURN, UPDATE_PARAS_ENTRY, UPDATE_SHELLS_ENTRY,
+    UPDATE_SHELLS_TEST_BOMB_RETURN, UPDATE_SHELLS_TEST_FLIER_RETURN,
+    UPDATE_SHELLS_TEST_PARA_RETURN, UPDATE_SHRAPNEL_DRAW_BITMAP_RETURN, UPDATE_SHRAPNEL_ENTRY,
+    UPDATE_SHRAPNEL_ERASE_BITMAP_RETURN, UPDATE_SHRAPNEL_ERASE_FRAG_RETURN,
+    UPDATE_SHRAPNEL_GATE_RETURN, UPDATE_SHRAPNEL_NO_COLL_FRAG_RETURN,
+    UPDATE_SHRAPNEL_TEST_FLIER_RETURN, UPDATE_SHRAPNEL_TEST_PARA_RETURN,
 };
 
 /// A callee the fused layer now calls by name: our constant, the address, the routine word the
@@ -72,7 +74,7 @@ struct Callee {
     tail_note: &'static str,
 }
 
-const CALLEES: [Callee; 28] = [
+const CALLEES: [Callee; 41] = [
     Callee {
         name: "ADD_SHRAPNEL_ENTRY",
         addr: ADD_SHRAPNEL_ENTRY,
@@ -380,6 +382,144 @@ const CALLEES: [Callee; 28] = [
         fused_calls: 3,
         tail_note: "one more reach per `JMP $719A` (the `PrintDec16` tail at `$7163`, which \
                     `print_dec16_char` compiles to `c.pc = OUTPUT_CHAR_ENTRY`)",
+    },
+    // ── 【P279a】 the naming-debt close 【P273a】's queue ① booked: the last **thirteen** split-byte
+    // callees, every one of them a routine the listing labels and books. ★Eleven of the thirteen are
+    // called exactly as often as the ROM `JSR`s them (one row, one fused call); the two that are not
+    // carry their arithmetic in `tail_note` — `check_fall_hit` folds the ROM's four unrolled quadrant
+    // rows into one loop call, and `read_paddle` keeps its two `warm_init_key_loop` rows on the
+    // dispatch-key side of the ledger. ★`fire_shell` is the one callee whose second fused call 【P279a】
+    // had to lift first: `check_button`'s copy was a hand-inlined bus sequence the split ruler could
+    // not see, and it became the named call the machine's own `$4258 JSR` row asks for.
+    Callee {
+        name: "DROP_PARA_ENTRY",
+        addr: DROP_PARA_ENTRY,
+        routine: "drop_para",
+        group: "para",
+        table_row: "| `$454D` | `$4571` | para | `drop_para` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "CHECK_FALL_HIT_ENTRY",
+        addr: CHECK_FALL_HIT_ENTRY,
+        routine: "check_fall_hit",
+        group: "para",
+        table_row: "| `$4CE6` | `$4D36` | para | `check_fall_hit` |",
+        rom_calls: 4,
+        fused_calls: 1,
+        tail_note: "the fused layer folds the four unrolled rows into one call inside the four-iteration loop of `draw_para_body_check`",
+    },
+    Callee {
+        name: "UPDATE_FLIERS_ENTRY",
+        addr: UPDATE_FLIERS_ENTRY,
+        routine: "update_fliers",
+        group: "flier",
+        table_row: "| `$628A` | `$6368` | flier | `update_fliers` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "UPDATE_SHRAPNEL_ENTRY",
+        addr: UPDATE_SHRAPNEL_ENTRY,
+        routine: "update_shrapnel",
+        group: "shrapnel",
+        table_row: "| `$52EE` | `$5420` | shrapnel | `update_shrapnel` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "SELF_DESTRUCT_ENTRY",
+        addr: SELF_DESTRUCT_ENTRY,
+        routine: "self_destruct",
+        group: "protection",
+        table_row: "| `$4266` | `$427A` | protection | `self_destruct` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "CHECK_SABOTAGE_ENTRY",
+        addr: CHECK_SABOTAGE_ENTRY,
+        routine: "check_sabotage",
+        group: "sabotage",
+        table_row: "| `$58F8` | `$5A6B` | sabotage | `check_sabotage` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "UPDATE_PARAS_ENTRY",
+        addr: UPDATE_PARAS_ENTRY,
+        routine: "update_paras",
+        group: "para",
+        table_row: "| `$4ABE` | `$4BC3` | para | `update_paras` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "UPDATE_SHELLS_ENTRY",
+        addr: UPDATE_SHELLS_ENTRY,
+        routine: "update_shells",
+        group: "shells",
+        table_row: "| `$5EAC` | `$5FCF` | shells | `update_shells` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "TRY_DROP_PARA_ENTRY",
+        addr: TRY_DROP_PARA_ENTRY,
+        routine: "try_drop_para",
+        group: "para",
+        table_row: "| `$441C` | `$454D` | para | `try_drop_para` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "DO_UPDATES_ENTRY",
+        addr: DO_UPDATES_ENTRY,
+        routine: "do_updates",
+        group: "input",
+        table_row: "| `$427A` | `$42BB` | input | `do_updates` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "TRY_CREATE_FLIER_ENTRY",
+        addr: TRY_CREATE_FLIER_ENTRY,
+        routine: "try_create_flier",
+        group: "flier",
+        table_row: "| `$619A` | `$6277` | flier | `try_create_flier` |",
+        rom_calls: 1,
+        fused_calls: 1,
+        tail_note: "",
+    },
+    Callee {
+        name: "FIRE_SHELL_ENTRY",
+        addr: FIRE_SHELL_ENTRY,
+        routine: "fire_shell",
+        group: "shells",
+        table_row: "| `$5DEA` | `$5E83` | shells | `fire_shell` |",
+        rom_calls: 2,
+        fused_calls: 2,
+        tail_note: "",
+    },
+    Callee {
+        name: "READ_PADDLE_ENTRY",
+        addr: READ_PADDLE_ENTRY,
+        routine: "read_paddle",
+        group: "input",
+        table_row: "| `$4212` | `$423F` | input | `read_paddle` |",
+        rom_calls: 3,
+        fused_calls: 1,
+        tail_note: "the other two rows sit in `warm_init_key_loop`, which this crate does not re-implement; those two `JSR`s land pc on the dispatch key instead",
     },
 ];
 
@@ -701,6 +841,31 @@ fn body_of(text: &str, signature: &str) -> String {
     rest[..end + 2].to_string()
 }
 
+/// ★【P279a】Count the occurrences of `name` that stand **alone**: a hit counts only when neither
+/// neighbouring byte is one a longer registry name is built from (`[A-Z0-9_]`). ★Why the count
+/// witness cannot read with plain `str::matches`: that is a substring scan, and 【P279a】 added the
+/// first pair of registry names where one is the tail of the other — `DROP_PARA_ENTRY` sits inside
+/// `TRY_DROP_PARA_ENTRY` — so the scan charged the short name with the long name's call site as
+/// well. Hits are found left to right and never overlap, the contract `str::matches` has; only the
+/// border rule is new.
+fn standalone_matches(text: &str, name: &str) -> usize {
+    let bytes = text.as_bytes();
+    let built_from = |b: u8| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_';
+    let mut hits = 0usize;
+    let mut from = 0usize;
+    while let Some(at) = text[from..].find(name) {
+        let start = from + at;
+        let end = start + name.len();
+        let before_clear = start == 0 || !built_from(bytes[start - 1]);
+        let after_clear = end == bytes.len() || !built_from(bytes[end]);
+        if before_clear && after_clear {
+            hits += 1;
+        }
+        from = end;
+    }
+    hits
+}
+
 /// ★**The name is the listing's word, seen three ways** — plus the word ruler, weakened in exactly
 /// one documented way: these entries carry no CamelCase symbol, so the only word the constant may
 /// add to the listing's own is the role word `ENTRY`. A constant renamed to something else keeps
@@ -844,6 +1009,12 @@ fn the_print_helpers_are_reached_exactly_as_often_as_the_rom_calls() {
 /// about how often the ROM calls something must not count rows the ROM never runs. The filter
 /// proves itself: the batch asserts that at least one row really is excluded, so it cannot rot
 /// into a no-op if someone later trims the dead-copy column out of the table.
+///
+/// ★【P279a】 added the fifth step for the registry's own growth: the fused side now counts with
+/// [`standalone_matches`], not `str::matches`. This batch added the first pair of names where one
+/// is the tail of the other — `DROP_PARA_ENTRY` sits inside `TRY_DROP_PARA_ENTRY` — and a
+/// substring scan charged the short name with the long name's call site as well, reading 2 for a
+/// routine the fused layer calls once. The self-witness below pins the rule both ways.
 #[test]
 fn the_fused_layer_calls_each_callee_exactly_as_often_as_the_rom_does() {
     let l = listing();
@@ -903,7 +1074,7 @@ fn the_fused_layer_calls_each_callee_exactly_as_often_as_the_rom_does() {
                 line.note
             );
         }
-        let ours = fused.matches(callee.name).count();
+        let ours = standalone_matches(&fused, callee.name);
         assert_eq!(
             ours,
             callee.fused_calls,
@@ -934,6 +1105,56 @@ fn the_fused_layer_calls_each_callee_exactly_as_often_as_the_rom_does() {
         dropped > 0,
         "【P273a】's dead-copy filter is supposed to exclude at least one `JSR` row belonging to an          unreferenced copy (text_dup `$7303`-`$736B` reprints `JSR $7155`/`$718A`/`$719A`); it          excluded none, which means either the table lost its dead-copy rows or the copy moved —          either way the counts above are no longer measured the way this witness claims (spans:          {dead:?})"
     );
+}
+
+/// ★**The anti-regression tooth for the reader itself.** 【P279a】's registry grew past the point
+/// where every name is a substring-free island: `DROP_PARA_ENTRY` is the tail of
+/// `TRY_DROP_PARA_ENTRY`, and the count above reads with [`standalone_matches`] so the short name
+/// is not charged with the long name's call. This witness pins the rule on sample text in both
+/// directions — each name counts exactly once in the same sentence — and pins the border on every
+/// shape a longer all-caps name is built from, so the reader cannot quietly rot back into a
+/// substring scan.
+#[test]
+fn the_callee_count_reads_standalone_names_so_two_routines_do_not_share_one_call() {
+    let sample = "jsr_abs(c, bus, DROP_PARA_ENTRY); jsr_abs(c, bus, TRY_DROP_PARA_ENTRY);";
+    assert_eq!(
+        standalone_matches(sample, "DROP_PARA_ENTRY"),
+        1,
+        "the short name must not count the tail inside the long name"
+    );
+    assert_eq!(
+        standalone_matches(sample, "TRY_DROP_PARA_ENTRY"),
+        1,
+        "the long name counts its own use"
+    );
+    assert_eq!(
+        sample.matches("DROP_PARA_ENTRY").count(),
+        2,
+        "the collision is real: the old substring reader would have read this sample as two calls"
+    );
+    // The border rule, one shape at a time: a name touching an upper-case letter, a digit, or an
+    // underscore is part of a longer word, not a use of this one.
+    assert_eq!(standalone_matches("DROP_PARA_ENTRYX", "DROP_PARA_ENTRY"), 0);
+    assert_eq!(standalone_matches("XDROP_PARA_ENTRY", "DROP_PARA_ENTRY"), 0);
+    assert_eq!(standalone_matches("DROP_PARA_ENTRY2", "DROP_PARA_ENTRY"), 0);
+    assert_eq!(standalone_matches("2DROP_PARA_ENTRY", "DROP_PARA_ENTRY"), 0);
+    assert_eq!(standalone_matches("_DROP_PARA_ENTRY", "DROP_PARA_ENTRY"), 0);
+    assert_eq!(standalone_matches("DROP_PARA_ENTRY_", "DROP_PARA_ENTRY"), 0);
+    // A name at either edge of the text, or between punctuation, is standalone.
+    assert_eq!(standalone_matches("DROP_PARA_ENTRY", "DROP_PARA_ENTRY"), 1);
+    assert_eq!(standalone_matches("DROP_PARA_ENTRY;", "DROP_PARA_ENTRY"), 1);
+    assert_eq!(standalone_matches("(DROP_PARA_ENTRY", "DROP_PARA_ENTRY"), 1);
+    assert_eq!(
+        standalone_matches("DROP_PARA_ENTRY, DROP_PARA_ENTRY.", "DROP_PARA_ENTRY"),
+        2
+    );
+    // The collision pair really travels in the registry together — the sample is not hypothetical.
+    assert!(CALLEES
+        .iter()
+        .any(|callee| callee.name == "DROP_PARA_ENTRY"));
+    assert!(CALLEES
+        .iter()
+        .any(|callee| callee.name == "TRY_DROP_PARA_ENTRY"));
 }
 
 /// The registry sentence a future reader actually has is the doc above the constant, so the count

@@ -1850,3 +1850,104 @@ pub(crate) const CHECK_SABOTAGE_ANIM_WALK_RETURN: u16 = 0x59FC;
 /// this byte are five bytes apart in the same routine and are told apart only by which `JSR` reached
 /// them.
 pub(crate) const CHECK_SABOTAGE_DRAW_WALK_RETURN: u16 = 0x5A6A;
+
+// ── 【P279a】 the naming-debt close 【P273a】's queue ① booked: the last **thirteen** split-byte
+// callees and the last **fifteen** four-digit dispatch keys. ★Every word below is the listing's
+// own — a label line above the address, a routine-table row starting at it, a section header
+// quoting both — and ★this is the batch that takes the split ruler to **0** and leaves the
+// dispatch table with no arm spelled in four digits (50 arms read three ways: the 44 named here
+// and before, the 6 of 【P243a】's oldest batch, and 0 bare).
+/// `$4207` — `delay_41k`. Table row `| `$4207` | `$4212` | input | `delay_41k` |`, label
+/// `delay_41k:`, header `── $4207  delay_41k  [input] ──`. ★Busy-wait loop used by paddle/button
+/// timing. The ROM calls it from **2** places (`$40A3`, `$40AC`), both inside `warm_init_key_loop`
+/// (`$4044`-…), which this crate does **not** re-implement — the generated stream's `JSR`s land pc
+/// on this dispatch key instead, so the fused layer names it but never calls it: ★a dispatch-only
+/// entry, and why 【P279a】's callee table stops short of it.
+pub(crate) const DELAY_41K_ENTRY: u16 = 0x4207;
+/// `$4212` — `read_paddle`. Table row `| `$4212` | `$423F` | input | `read_paddle` |`, label
+/// `read_paddle:`, header `── $4212  read_paddle  [input] ──`. ★Reads the selected paddle and
+/// normalizes it to gun angle 4..$34. The ROM calls it from **3** places (`$409A`, `$40A6` inside
+/// `warm_init_key_loop`, and `$41A1` inside `late_entry`); ★the fused layer calls it once — from
+/// `late_entry` — because `warm_init_key_loop` is not re-implemented and those two `JSR`s land pc
+/// on this dispatch key instead.
+pub(crate) const READ_PADDLE_ENTRY: u16 = 0x4212;
+/// `$4266` — `self_destruct`. Table row `| `$4266` | `$427A` | protection | `self_destruct` |
+/// `span` row: the copy-protection failure path overwrites the program with `$00` and loops.
+/// Label `self_destruct:`, header `── $4266  self_destruct  [protection] ──`. The ROM calls it
+/// from **1** place (`$42A2`, inside `do_updates`' every-256th-frame hole check); the fused layer
+/// calls it exactly once, on `do_updates`' failure branch. ★No dispatch arm carries it: the span
+/// row books a `JSR`-only entry, so it sits in the callee table and not in the key table.
+pub(crate) const SELF_DESTRUCT_ENTRY: u16 = 0x4266;
+/// `$427A` — `do_updates`. Table row `| `$427A` | `$42BB` | input | `do_updates` |`, label
+/// `do_updates:`, header `── $427A  do_updates  [input] ──`. ★Per-frame update fan-out plus the
+/// copy-protection hole check every 256th frame. The ROM calls it from **1** place (`$4151`,
+/// inside `late_entry`); the fused layer calls it exactly once, from `late_entry`.
+pub(crate) const DO_UPDATES_ENTRY: u16 = 0x427A;
+/// `$42BC` — `erase_and_start`. Table row `| `$42BC` | `$42D5` | init | `erase_and_start` |`
+/// (the table books it a second time as a `boot`/`span` row), label `erase_and_start:`, header
+/// `── $42BC  erase_and_start  [boot] ──`. ★Startup stub: clears `$1D00`-`$1FFF`, then jumps to
+/// `cold_init` at `$4000`. ★Reached by the boot `JMP $42BC` at `$1DB2` and by **no** `JSR` row at
+/// all — a dispatch-only entry with zero ROM call rows, and why it sits in the key table and not
+/// in the callee table.
+pub(crate) const ERASE_AND_START_ENTRY: u16 = 0x42BC;
+/// `$441C` — `try_drop_para`. Table row `| `$441C` | `$454D` | para | `try_drop_para` |`, label
+/// `try_drop_para:`, header `── $441C  try_drop_para  [para] ──`. ★Scans fliers/lanes and decides
+/// whether to spawn a paratrooper this frame. The ROM calls it from **1** place (`$414B`, inside
+/// `late_entry`); the fused layer calls it exactly once, from `late_entry`.
+pub(crate) const TRY_DROP_PARA_ENTRY: u16 = 0x441C;
+/// `$454D` — `drop_para`. Table row `| `$454D` | `$4571` | para | `drop_para` |`, label
+/// `drop_para:`, header `── $454D  drop_para  [para] ──`. ★Allocates a para slot at the chosen
+/// ground column. The ROM calls it from **1** place (`$453C`, the tail of `try_drop_para`); the
+/// fused layer calls it exactly once, from `try_drop_slot`.
+pub(crate) const DROP_PARA_ENTRY: u16 = 0x454D;
+/// `$4ABE` — `update_paras`. Table row `| `$4ABE` | `$4BC3` | para | `update_paras` |`, label
+/// `update_paras:`, header `── $4ABE  update_paras  [para] ──`. ★Advances parachutes, handles
+/// landing/collateral, erases old sprites. The ROM calls it from **1** place (`$4132`, inside
+/// `late_entry`); the fused layer calls it exactly once, from `late_entry`.
+pub(crate) const UPDATE_PARAS_ENTRY: u16 = 0x4ABE;
+/// `$4CE6` — `check_fall_hit`. Table row `| `$4CE6` | `$4D36` | para | `check_fall_hit` |`, label
+/// `check_fall_hit:`, header `── $4CE6  check_fall_hit  [para] ──`. ★Collision test for a falling
+/// para against the gun/ground. The ROM calls it from **4** places (`$4C9C`, `$4CB2`, `$4CC8`,
+/// `$4CDE` — the four unrolled quadrant gates of `draw_para_body`); ★the fused layer spells the
+/// call once, inside the four-iteration loop of `draw_para_body_check`, whose `RET` table
+/// `[0x4C9F, 0x4CB5, 0x4CCB, 0x4CE1]` is the four `DrawParaBody_NoColl` landings.
+pub(crate) const CHECK_FALL_HIT_ENTRY: u16 = 0x4CE6;
+/// `$52EE` — `update_shrapnel`. Table row `| `$52EE` | `$5420` | shrapnel | `update_shrapnel` |`,
+/// label `update_shrapnel:`, header `── $52EE  update_shrapnel  [shrapnel] ──`. ★Moves/erases
+/// shrapnel, tests ground and entity collisions. The ROM calls it from **1** place (`$4283`,
+/// inside `do_updates`); the fused layer calls it exactly once, from `do_updates`.
+pub(crate) const UPDATE_SHRAPNEL_ENTRY: u16 = 0x52EE;
+/// `$58F8` — `check_sabotage`. Table row `| `$58F8` | `$5A6B` | sabotage | `check_sabotage` |`,
+/// label `check_sabotage:`, header `── $58F8  check_sabotage  [sabotage] ──`. ★Detects breached
+/// ground and walks a saboteur toward the gun. The ROM calls it from **1** place (`$412F`, inside
+/// `late_entry`); the fused layer calls it exactly once, from `late_entry`.
+pub(crate) const CHECK_SABOTAGE_ENTRY: u16 = 0x58F8;
+/// `$5CEC` — `init_game`. Table row `| `$5CEC` | `$5DE9` | init | `init_game` |`, label
+/// `init_game:`, header `── $5CEC  init_game  [init] ──`. ★Clears entities, ground, playfield and
+/// draws the initial score. The ROM calls it from **1** place (`$405C`, inside
+/// `warm_init_key_loop`); ★that loop is not re-implemented, so the fused layer never calls it —
+/// the generated stream's `JSR` lands pc on this dispatch key. Dispatch-only, like
+/// [`DELAY_41K_ENTRY`].
+pub(crate) const INIT_GAME_ENTRY: u16 = 0x5CEC;
+/// `$5DEA` — `fire_shell`. Table row `| `$5DEA` | `$5E83` | shells | `fire_shell` |`, label
+/// `fire_shell:`, header `── $5DEA  fire_shell  [shells] ──`. ★Allocates a shell, sets velocity
+/// from gun angle, draws muzzle. The ROM calls it from **2** places (`$419E`, inside `late_entry`,
+/// and `$4258`, inside `check_button`); the fused layer calls it exactly twice — once from
+/// `late_entry`, and once from `check_button`, ★whose copy 【P279a】 lifted out of a hand-inlined
+/// bus sequence into the same named call the machine's own rows ask for.
+pub(crate) const FIRE_SHELL_ENTRY: u16 = 0x5DEA;
+/// `$5EAC` — `update_shells`. Table row `| `$5EAC` | `$5FCF` | shells | `update_shells` |`, label
+/// `update_shells:`, header `── $5EAC  update_shells  [shells] ──`. ★Moves shells, tests
+/// para/bomb/flier collisions, erases old pixels. The ROM calls it from **1** place (`$413B`,
+/// inside `late_entry`); the fused layer calls it exactly once, from `late_entry`.
+pub(crate) const UPDATE_SHELLS_ENTRY: u16 = 0x5EAC;
+/// `$619A` — `try_create_flier`. Table row `| `$619A` | `$6277` | flier | `try_create_flier` |`,
+/// label `try_create_flier:`, header `── $619A  try_create_flier  [flier] ──`. ★Spawns a
+/// helicopter/bomber in a free flier slot. The ROM calls it from **1** place (`$4169`, inside
+/// `late_entry`); the fused layer calls it exactly once, from `late_entry`.
+pub(crate) const TRY_CREATE_FLIER_ENTRY: u16 = 0x619A;
+/// `$628A` — `update_fliers`. Table row `| `$628A` | `$6368` | flier | `update_fliers` |`, label
+/// `update_fliers:`, header `── $628A  update_fliers  [flier] ──`. ★Moves fliers, updates bomber
+/// counters, emits heli sound. The ROM calls it from **1** place (`$427A`, the first instruction
+/// of `do_updates`); the fused layer calls it exactly once, from `do_updates`.
+pub(crate) const UPDATE_FLIERS_ENTRY: u16 = 0x628A;
