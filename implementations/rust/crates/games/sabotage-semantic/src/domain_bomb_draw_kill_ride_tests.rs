@@ -6170,3 +6170,360 @@ fn p283a_the_record_is_a_view_the_pixel_is_two_toggles() {
         col_frames.len()
     );
 }
+
+#[test]
+#[ignore = "P283c 探针：交点之问——近失口径＋槽 0 发射盘点（一条命，约 12~20 s）"]
+fn p283c_the_intersection_question_asks_near_miss_and_angle_repertoire() {
+    /// 【P282a】的合并格：`$2F3C`（词 `$0012` × 行 22 的 geometry_green 唯一条目）。
+    const WATCH: u16 = 12092;
+    /// 这条命的死亡帧（【P282a】原读数，【P283a】复测）。
+    const DEATH: u32 = 5_632;
+    /// 三闸同帧全绿那一帧（【P282a】原读数）。
+    const GREEN_FRAME: u32 = 5_275;
+    /// 帧上限（【P282a】原样）。
+    const CAP: u32 = 20_000;
+    /// 近失窗的行半宽：【P159a】`test_bomb_shot` 的行窗宽到 4 行。
+    const ROW_NEAR: i32 = 4;
+    /// 近失窗的列半宽：【P159a】列容差 2 字节。
+    const COL_NEAR: i32 = 2;
+    // —— 合并格的行／列：从行表反推（与【P283a】同款）——
+    let mut located = None;
+    for row in 0..HIRES_ROWS {
+        let base = hires_line(row as u8);
+        if WATCH >= base && WATCH < base + 40 {
+            located = Some((
+                row as u8,
+                u8::try_from(WATCH - base).expect("行内列字节恒 < 40"),
+            ));
+            break;
+        }
+    }
+    let (line_row, column) = located.expect("$2F3C 应落在某个 HIRES 行内");
+    // —— 重骑同一条命（与【P283a】同起点、同律、同上限）——
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(0x0012);
+    state.law = Some(aim_at_the_lowest_bomb_and_fire_only_when_aimed);
+    game.arm_page_change_log();
+    let mut pre: Vec<Shell> = Vec::new();
+    let mut post: Vec<Shell> = Vec::new();
+    let mut green_window: Option<BombScanWindow> = None;
+    let mut shell_pixel_writes = 0usize;
+    let mut frame: u32 = 0;
+    loop {
+        pre.push(game.snapshot().shells[0]);
+        let out = bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+            &mut NoTap,
+        );
+        post.push(game.snapshot().shells[0]);
+        // 写流尺（本探针内重测，与【P283a】互证）：这一帧 ShellPixel 写这一格几笔。
+        shell_pixel_writes += game
+            .page()
+            .page_changes()
+            .iter()
+            .filter(|c| c.addr == WATCH && c.writer == PageWriter::ShellPixel)
+            .count();
+        // 窗口尺：三闸帧上当场读机器的 `$42F5` 窗口（tick 后，与【P283a】同口径）。
+        if frame == GREEN_FRAME {
+            green_window = Some(scan_window_from_machine(&m));
+        }
+        match out {
+            Some(pc) => {
+                assert_eq!(
+                    pc, KEYLOOP,
+                    "f{frame}: 离开 MAIN 去了 {pc:#06X}，不是键盘环"
+                );
+                assert_eq!(
+                    frame, DEATH,
+                    "命变了：本探针钉死在【P282a】/【P283a】的原读数上"
+                );
+                break;
+            }
+            None => {
+                frame += 1;
+                assert!(frame < CAP, "这条命在 {CAP} 帧内没死");
+            }
+        }
+    }
+    // —— 结构自证：两本账每帧一条，含死亡帧（与【P283a】同款）——
+    assert_eq!(
+        pre.len(),
+        DEATH as usize + 1,
+        "tick 前账应每帧一条、含死亡帧"
+    );
+    assert_eq!(post.len(), pre.len(), "tick 后账应每帧一条");
+    // —— 距离尺：记录位置到合并格的行／列距离 ——
+    let row_dist = |s: Shell| (i32::from(s.y.hi) - i32::from(line_row)).abs();
+    let col_dist =
+        |s: Shell| (x_pixel_to_column(u16::from(s.x.hi)) as i32 - i32::from(column)).abs();
+    // —— ① 槽 0 发射盘点：每一次 inactive→active 都是一位槽 0 住户（扫描的功劳视只认记录 0，【P283a】）——
+    let mut fires: Vec<(u32, Shell)> = Vec::new();
+    let mut retires: Vec<(u32, Shell)> = Vec::new();
+    let mut fires_at = vec![false; pre.len()];
+    let mut retires_at = vec![false; pre.len()];
+    for i in 0..pre.len() {
+        if !pre[i].is_active() && post[i].is_active() {
+            fires.push((i as u32, post[i]));
+            fires_at[i] = true;
+        }
+        if pre[i].is_active() && !post[i].is_active() {
+            retires.push((i as u32, pre[i]));
+            retires_at[i] = true;
+        }
+    }
+    assert!(
+        fires.len() == retires.len() || fires.len() == retires.len() + 1,
+        "槽 0 应占用／退休交替：{} 发、{} 退（最后一位住户可随命死）",
+        fires.len(),
+        retires.len()
+    );
+    assert!(
+        !fires.is_empty(),
+        "槽 0 整条命应至少住过一位住户，否则盘点空转"
+    );
+    let mut angles: BTreeMap<(u8, u8, u8, u8), Vec<u32>> = BTreeMap::new();
+    for (f, s) in &fires {
+        angles
+            .entry((s.dx.hi, s.dx.lo, s.dy.hi, s.dy.lo))
+            .or_default()
+            .push(*f);
+    }
+    // —— ② 近失口径：「轨迹接近过合并格」的帧数（对【P283a】的严口径「记录坐在格上」）——
+    // 每帧看 tick 前（入口擦除位）与 tick 后（退出落笔位）两口径，只数活跃；两种读数都是答案。
+    let mut row_hist = [0usize; 5];
+    let mut col_hist = [0usize; 3];
+    let mut near_frames: Vec<u32> = Vec::new();
+    let mut strict_views = 0usize;
+    let mut best: Option<(i32, i32, i32, u32, &'static str)> = None;
+    for i in 0..pre.len() {
+        let mut frame_near = false;
+        for (view, label) in [(pre[i], "tick前"), (post[i], "tick后")] {
+            if !view.is_active() {
+                continue;
+            }
+            let rd = row_dist(view);
+            let cd = col_dist(view);
+            if rd < 5 {
+                row_hist[rd as usize] += 1;
+            }
+            if cd < 3 {
+                col_hist[cd as usize] += 1;
+            }
+            if rd == 0 && cd == 0 {
+                strict_views += 1;
+            }
+            if rd <= ROW_NEAR && cd <= COL_NEAR {
+                frame_near = true;
+            }
+            let combined = rd.max(cd);
+            if best.map(|(bm, _, _, _, _)| combined < bm).unwrap_or(true) {
+                best = Some((combined, rd, cd, i as u32, label));
+            }
+        }
+        if frame_near {
+            near_frames.push(i as u32);
+        }
+    }
+    // 与【P283a】互证：严共现 0 视＋ShellPixel 这一格整条命 0 笔——变了就是世界不再是同一条命。
+    assert_eq!(
+        strict_views, 0,
+        "严共现应为 0 视（【P283a】读数）：非零就是世界漂移了"
+    );
+    assert_eq!(
+        shell_pixel_writes, 0,
+        "ShellPixel 写这一格应仍是 0 笔（【P282a】/【P283a】读数）"
+    );
+    // —— ②′ 行步尺：同一住户连续帧间 |Δy.hi|（「快壳跳行」的机制读数）——
+    // pre[i+1] == post[i]（两次 tick 之间无人动槽 0），故活跃且未换住户的相邻帧即同一发壳的步。
+    let mut step_hist: BTreeMap<i32, usize> = BTreeMap::new();
+    for i in 0..pre.len() - 1 {
+        if pre[i].is_active() && pre[i + 1].is_active() {
+            let dy_step = (i32::from(pre[i + 1].y.hi) - i32::from(pre[i].y.hi)).abs();
+            *step_hist.entry(dy_step).or_insert(0) += 1;
+        }
+    }
+    // —— ③ 每位槽 0 住户到交点的最近接近（角度→接近的对应）——
+    let mut occupants: Vec<Occupant> = Vec::new();
+    for (k, &(fire_f, fire_shell)) in fires.iter().enumerate() {
+        let end = retires.get(k).map(|&(rf, _)| rf).unwrap_or(DEATH);
+        let mut min_row = i32::MAX;
+        let mut min_col = i32::MAX;
+        let mut best = i32::MAX;
+        let mut best_frame = fire_f;
+        let mut near = false;
+        for i in fire_f as usize..=end as usize {
+            for view in [pre[i], post[i]] {
+                if !view.is_active() {
+                    continue;
+                }
+                let rd = row_dist(view);
+                let cd = col_dist(view);
+                min_row = min_row.min(rd);
+                min_col = min_col.min(cd);
+                if rd.max(cd) < best {
+                    best = rd.max(cd);
+                    best_frame = i as u32;
+                }
+                if rd <= ROW_NEAR && cd <= COL_NEAR {
+                    near = true;
+                }
+            }
+        }
+        occupants.push(Occupant {
+            start: fire_f,
+            end,
+            angle: (
+                fire_shell.dx.hi,
+                fire_shell.dx.lo,
+                fire_shell.dy.hi,
+                fire_shell.dy.lo,
+            ),
+            min_row,
+            min_col,
+            best,
+            best_frame,
+            near,
+        });
+    }
+    let mut order: Vec<usize> = (0..occupants.len()).collect();
+    order.sort_by_key(|&i| occupants[i].best);
+    // —— ④ 三闸帧距离视（【P283a】三闸＋【P210a】行闸律复测）——
+    let window = green_window.expect("三闸帧的窗口应已当场读下");
+    let green_pre = pre[GREEN_FRAME as usize];
+    let green_post = post[GREEN_FRAME as usize];
+    let slot0 = window.slots[0];
+    assert!(
+        green_post.is_active(),
+        "f{GREEN_FRAME} tick 后记录 0 应活着（扫描的 status 闸）"
+    );
+    assert_eq!(
+        slot0.status, green_post.active,
+        "窗口槽 0 status 应 == 记录 0 active"
+    );
+    assert_eq!(
+        slot0.pixel, green_post.x.hi,
+        "窗口槽 0 pixel 应 == 记录 0 x.hi"
+    );
+    assert_eq!(slot0.row, green_post.y.hi, "窗口槽 0 row 应 == 记录 0 y.hi");
+    let green_row_dist = row_dist(green_post);
+    let green_col_dist = col_dist(green_post);
+    assert_eq!(
+        (green_row_dist, green_col_dist),
+        (1, 0),
+        "行闸律（【P210a】）：三闸帧上记录应恰在合并格正下一行、同列"
+    );
+    // —— 帧号序列 → 连续段（起, 止）（【P282a】/【P283a】同款）——
+    fn runs(frames: &[u32]) -> Vec<(u32, u32)> {
+        let mut out: Vec<(u32, u32)> = Vec::new();
+        for &f in frames {
+            match out.last_mut() {
+                Some((_, last)) if *last + 1 == f => *last = f,
+                _ => out.push((f, f)),
+            }
+        }
+        out
+    }
+    // —— 读数 ——
+    println!(
+        "P283c 合并格 $2F3C＝行 {line_row} × 列 {column}（行表反推，同【P283a】；近失窗＝行 ≤{ROW_NEAR} 行 × 列 ≤{COL_NEAR} 字节，【P159a】口径）"
+    );
+    println!(
+        "P283c ① 槽 0 发射盘点：{} 发（首 f{}、末 f{}）、{} 退；distinct 角度 (dx.hi,dx.lo,dy.hi,dy.lo) {} 种",
+        fires.len(),
+        fires.first().map(|(f, _)| *f).unwrap_or(0),
+        fires.last().map(|(f, _)| *f).unwrap_or(0),
+        retires.len(),
+        angles.len()
+    );
+    for (angle, frames) in &angles {
+        println!(
+            "    角度 {:?} × {} 发：发帧 {:?}",
+            angle,
+            frames.len(),
+            runs(frames)
+        );
+    }
+    println!(
+        "P283c ② 近失口径（tick前∪tick后、活跃、视数）：行距 0/1/2/3/4 视数 {:?}；列距 0/1/2 视数 {:?}；近失同帧共现 {} 帧 {:?}；严共现 {} 视（与【P283a】的 0 互证）；全局最近 max(行距,列距)＝{}（f{}、{}口径、行距 {}、列距 {}）",
+        row_hist,
+        col_hist,
+        near_frames.len(),
+        runs(&near_frames),
+        strict_views,
+        best.map(|(b, _, _, _, _)| b).unwrap_or(-1),
+        best.map(|(_, _, _, f, _)| f).unwrap_or(0),
+        best.map(|(_, _, _, _, l)| l).unwrap_or("?"),
+        best.map(|(_, r, _, _, _)| r).unwrap_or(-1),
+        best.map(|(_, _, c, _, _)| c).unwrap_or(-1),
+    );
+    let step_total: usize = step_hist.values().sum();
+    let step_small: usize = step_hist.range(..=12).map(|(_, &c)| c).sum();
+    println!(
+        "P283c ②′ 行步尺：活跃帧间 |Δy.hi| 共 {} 步，≤12 的 {} 步：{:?}；>12 的 {} 步（换住户／退休伪影）",
+        step_total,
+        step_small,
+        step_hist.range(..=12).collect::<Vec<_>>(),
+        step_total - step_small
+    );
+    let near_occ = occupants.iter().filter(|o| o.near).count();
+    println!(
+        "P283c ③ 逐住户最近接近：{} 位槽 0 住户，{} 位到过近失窗；最近的五位（按 max(行距,列距) 升序）——",
+        occupants.len(),
+        near_occ
+    );
+    for &i in order.iter().take(5) {
+        let o = &occupants[i];
+        println!(
+            "    f{}..f{} 角度 {:?}：行距 min {}、列距 min {}、最近 {}（f{}）{}",
+            o.start,
+            o.end,
+            o.angle,
+            o.min_row,
+            o.min_col,
+            o.best,
+            o.best_frame,
+            if o.near { "，到过近失窗" } else { "" }
+        );
+    }
+    println!(
+        "P283c ④ f{GREEN_FRAME} 三闸帧距离视：tick 前 (active={}、x.hi=${:02X}、y.hi={}) → tick 后 (active={}、x.hi=${:02X}、y.hi={})；行距 {}、列距 {}——行闸恰坐合并格下一行（【P210a】律复测），退出落笔在 ({}, {})，合并格在笔位正上一行",
+        green_pre.active,
+        green_pre.x.hi,
+        green_pre.y.hi,
+        green_post.active,
+        green_post.x.hi,
+        green_post.y.hi,
+        green_row_dist,
+        green_col_dist,
+        i32::from(green_post.y.hi),
+        x_pixel_to_column(u16::from(green_post.x.hi)),
+    );
+    println!(
+        "★P283c 判定：交点（行 {}、列 {}）被快壳跳过——近失共现 {} 帧、严共现 {} 视、ShellPixel {} 笔；角度库 {} 种、{} 位住户最近 {}；三闸帧记录恰坐合并格下一行（行闸认 L+1），合并格本身从没被任何一笔落笔坐过",
+        line_row,
+        column,
+        near_frames.len(),
+        strict_views,
+        shell_pixel_writes,
+        angles.len(),
+        occupants.len(),
+        order.first().map(|&i| occupants[i].best).unwrap_or(-1),
+    );
+}
+
+/// One slot-0 occupant's flight summary for 【P283c】: where it was fired from, at
+/// what angle, and how close its two inked positions ever got to the merge cell.
+struct Occupant {
+    start: u32,
+    end: u32,
+    angle: (u8, u8, u8, u8),
+    min_row: i32,
+    min_col: i32,
+    best: i32,
+    best_frame: u32,
+    near: bool,
+}
