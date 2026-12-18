@@ -1501,3 +1501,20 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   验证：mini 带复跑 `done=true ticks=36 blits=60 ms=362` 干净退出（13 拍停止+当前 2M 周期块尾巴多记，符合设计）。
 - **写域**：`p47_killrun_1217/capture_kill3.ts`＋两份 evidence README 勘正＋双目录 SHA256SUMS 重签＋本段。
   引擎/测试零改动（全门不动）。前缀 `Swashbuckler`，sab_commit.sh。
+
+## 43. P49 $1A78 级联全档 golden 实证——等值 poke 法结案 n=4/3/2（2026-12-18 本会话）✅
+- **接入**：§41 候选②"能续命长跑带"改道：n=4/3/2 不再等 20h 级自然轨迹。
+- **方法（红线自证见 p49 README）**：等值 poke——真机 $0C16 ticks.push 后 iter==1 与 JS JS_T.push 后
+  length==1（=gd[i]↔js[i-1] 全等时刻）写同值 $09C5=0x0C；golden 仍由原盘原生 6502 级联跑出，
+  之后 $1120 INC 自然升档 C..F→n=4、10..13→n=3、≥14→n=2。一条 470 键带全收。
+- **实测**：/tmp/p49_poke 1888 blit/529 tick（**P48b 停止机制实采生效：纯采集仅 9s，旧分钟级口径系 park 空转**）；
+  p49_cmp 三域全等＝字段 1888/1888、双页 1886/1886 各 8192B 零差、tick 528/528；
+  档位事件 n=4×2(K5=14,15)/n=3×4(16..19)/n=2×1(20)；全程无 255。**五档 6/5/4/3/2 全档 golden 实证**。
+- **工具坑（已修+登记 p49 README）**：mkdtemp 探针副本必须全拷 gen/——hires_bg 双路径 try/catch 静默 fallback
+  ⇒ 症状＝字段/tick 域全等+页面域每帧恒定 ~3671B 差（第一轮 cmp 误判来源）。
+- **回归门**：smoke 037d707d 零漂移、flowsim PASS（6c 注记升格"五档全实证"仅改注释）；引擎/gen/其余门零触碰。
+- **产物/写域**：`workshop/evidence/p49_k5tiers_1218/`（README/gen_tape_p49.js/capture_kill4.ts/p49_cmp.js/
+  p49_cmp_out.txt/SHA256SUMS；golden 在 /tmp 带指纹，镜像不入库）＋README 条＋P8 §7.28＋flowsim 6c 注＋本段。
+  前缀 `Swashbuckler`，sab_commit.sh dry→go。
+- **剩余候选（均挂起）**：①蜘蛛零新素材接线（须用户点头）；②archive.org 异镜像 p46 判据复跑
+  （2026-12-18 复测仍 000，仅 mirrors.apple2.org.za 通）。
