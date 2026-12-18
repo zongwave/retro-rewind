@@ -1,0 +1,14 @@
+P5b142 stage_gate 输入侧探针·六带运行摘要（tools/p142_runs.sh 产出，本文件＝带元信息＋尾计数；全量 jsonl 留在 /tmp，账本读数全部可由此复算）
+
+== play1 band: {"t":"band","tape":"tapes/tape_play1.json","win":[3227,3827],"frames":3827,"resetFrames":[],"pokesIn":0}
+   tail: {"t":"tail","boots":1,"REHOOK":0,"REHOOK_IN":0,"reentry":0,"nohook":0}
+== fuzzL band: {"t":"band","tape":"tapes/tape_fuzz_long.json","win":[0,20000],"frames":20000,"resetFrames":[],"pokesIn":0}
+   tail: {"t":"tail","boots":1,"REHOOK":0,"REHOOK_IN":0,"reentry":0,"nohook":0}
+== advL4 band: {"t":"band","tape":"tapes/tape_advL4.json","win":[2500,13700],"frames":13700,"resetFrames":[],"pokesIn":12}
+   tail: {"t":"tail","boots":1,"REHOOK":0,"REHOOK_IN":0,"reentry":0,"nohook":0}
+== advL2 band: {"t":"band","tape":"tapes/tape_advL2.json","win":[0,50000],"frames":50000,"resetFrames":[23504],"pokesIn":3}
+   tail: {"t":"tail","boots":2,"REHOOK":0,"REHOOK_IN":0,"reentry":0,"nohook":0}
+== boss band: {"t":"band","tape":"evidence/p5b113_tape_bossinj_s3.json","win":[0,60000],"frames":60000,"resetFrames":[34214],"pokesIn":6}
+   tail: {"t":"tail","boots":2,"REHOOK":0,"REHOOK_IN":0,"reentry":0,"nohook":0}
+== l12 band: {"t":"band","tape":"tapes/tape_play_l12.json","win":[0,100000],"frames":100000,"resetFrames":[48584,82110],"pokesIn":11}
+   tail: {"t":"tail","boots":3,"REHOOK":0,"REHOOK_IN":0,"reentry":0,"nohook":0}

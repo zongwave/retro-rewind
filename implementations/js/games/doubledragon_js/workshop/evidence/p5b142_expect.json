@@ -1,0 +1,142 @@
+{
+ "t": "p5b142_expect",
+ "note": "六带 BASE 读数钉；口径见 p5b142_gates_probe.md；由 p142_summarize.js --expect 消费",
+ "bands": [
+  {
+   "tag": "play1",
+   "counts": {
+    "chain": 300,
+    "gate": 300,
+    "gate2": 300,
+    "ring": 300,
+    "g8048": 0,
+    "g802f": 0,
+    "g803c": 0,
+    "Wc1": 0,
+    "W3e": 300,
+    "W4c": 25,
+    "W0420": 2,
+    "W0643": 0
+   },
+   "maxDepth": 1,
+   "depthHist": {
+    "1": 300
+   },
+   "a073_mismatch": 0
+  },
+  {
+   "tag": "fuzzL",
+   "counts": {
+    "chain": 4818,
+    "gate": 4931,
+    "gate2": 4931,
+    "ring": 4931,
+    "g8048": 0,
+    "g802f": 0,
+    "g803c": 0,
+    "Wc1": 4,
+    "W3e": 1221,
+    "W4c": 91,
+    "W0420": 19,
+    "W0643": 2
+   },
+   "maxDepth": 1,
+   "depthHist": {
+    "1": 4931
+   },
+   "a073_mismatch": 0
+  },
+  {
+   "tag": "advL4",
+   "counts": {
+    "chain": 3614,
+    "gate": 3614,
+    "gate2": 3614,
+    "ring": 3614,
+    "g8048": 0,
+    "g802f": 0,
+    "g803c": 0,
+    "Wc1": 15,
+    "W3e": 2480,
+    "W4c": 211,
+    "W0420": 42,
+    "W0643": 13
+   },
+   "maxDepth": 2,
+   "depthHist": {
+    "1": 3611,
+    "2": 3
+   },
+   "a073_mismatch": 0,
+   "require_depth2": true
+  },
+  {
+   "tag": "advL2",
+   "counts": {
+    "chain": 18561,
+    "gate": 18767,
+    "gate2": 18767,
+    "ring": 18767,
+    "g8048": 0,
+    "g802f": 0,
+    "g803c": 0,
+    "Wc1": 13,
+    "W3e": 13694,
+    "W4c": 2068,
+    "W0420": 34,
+    "W0643": 9
+   },
+   "maxDepth": 1,
+   "depthHist": {
+    "1": 18767
+   },
+   "a073_mismatch": 0
+  },
+  {
+   "tag": "boss",
+   "counts": {
+    "chain": 19694,
+    "gate": 19900,
+    "gate2": 19900,
+    "ring": 19900,
+    "g8048": 0,
+    "g802f": 0,
+    "g803c": 0,
+    "Wc1": 17,
+    "W3e": 15968,
+    "W4c": 2875,
+    "W0420": 84,
+    "W0643": 9
+   },
+   "maxDepth": 1,
+   "depthHist": {
+    "1": 19900
+   },
+   "a073_mismatch": 0
+  },
+  {
+   "tag": "l12",
+   "counts": {
+    "chain": 36710,
+    "gate": 37024,
+    "gate2": 37024,
+    "ring": 37024,
+    "g8048": 0,
+    "g802f": 0,
+    "g803c": 0,
+    "Wc1": 33,
+    "W3e": 25227,
+    "W4c": 5648,
+    "W0420": 160,
+    "W0643": 18
+   },
+   "maxDepth": 2,
+   "depthHist": {
+    "1": 37021,
+    "2": 3
+   },
+   "a073_mismatch": 0,
+   "require_depth2": true
+  }
+ ]
+}

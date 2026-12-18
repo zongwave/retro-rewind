@@ -1,0 +1,30 @@
+{
+ "t": "p5b142_expect_slice",
+ "note": "l12 饥饿窗切片 f∈[9000,9500) BASE 钉；电池输入",
+ "bands": [
+  {
+   "tag": "l12win",
+   "counts": {
+    "chain": 71,
+    "gate": 71,
+    "gate2": 71,
+    "ring": 71,
+    "g8048": 0,
+    "g802f": 0,
+    "g803c": 0,
+    "Wc1": 6,
+    "W3e": 63,
+    "W4c": 9,
+    "W0420": 3,
+    "W0643": 6
+   },
+   "maxDepth": 2,
+   "depthHist": {
+    "1": 68,
+    "2": 3
+   },
+   "a073_mismatch": 0,
+   "require_depth2": true
+  }
+ ]
+}
