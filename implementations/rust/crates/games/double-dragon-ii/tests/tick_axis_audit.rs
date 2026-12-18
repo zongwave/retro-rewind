@@ -56,13 +56,13 @@ use double_dragon_ii::golden_audit::{
     default_manifest_path, frozen_coordinate_frames, gap_histogram, golden_field_keys, mev_frames,
     pad_bit_edges, pad_bit_frames, reconcile_axis_reads, resolve, runs_of_consecutive_frames,
     station_decouple_findings, station_gap_delta, AxisFinding, AxisReading, AxisRequirement,
-    AxisRows, ByteTransition, ContractField, TickAxisCalibre, AXIS_BAND, AXIS_FIELD_CONTRACT,
-    AXIS_OPEN_BAND_FROM, AXIS_REQUIREMENTS, AXIS_SLOTS, CHANNELS, MOTION_GATE_BIT, PAD_FLIP_BIT,
-    SCAN_GATE_BIT, SCAN_GATE_BIT5, TICK_AXIS_AUTHORITY_FRAMES, TICK_AXIS_AUTHORITY_GAPS,
-    TICK_AXIS_AUTHORITY_RING_EVENTS, TICK_AXIS_AUTHORITY_SLOT_READS,
-    TICK_AXIS_BOOT_PREFIX_LAST_FRAME, TICK_AXIS_CALIBRES, TICK_AXIS_JUMP_FRAMES,
-    TICK_AXIS_JUMP_GAPS, TICK_AXIS_RING_WITHOUT_CHAIN, TICK_AXIS_SPLIT_TICKS,
-    TICK_AXIS_STATION_GAP_DELTA, VECTOR_TABLE_ALIASES,
+    AxisRows, ByteTransition, ContractField, MachineStatus, TickAxisCalibre, AXIS_BAND,
+    AXIS_FIELD_CONTRACT, AXIS_OPEN_BAND_FROM, AXIS_REQUIREMENTS, AXIS_SLOTS, CHANNELS,
+    MOTION_GATE_BIT, PAD_FLIP_BIT, RING_ROW_CONTEST, SCAN_GATE_BIT, SCAN_GATE_BIT5,
+    TICK_AXIS_AUTHORITY_FRAMES, TICK_AXIS_AUTHORITY_GAPS, TICK_AXIS_AUTHORITY_RING_EVENTS,
+    TICK_AXIS_AUTHORITY_SLOT_READS, TICK_AXIS_BOOT_PREFIX_LAST_FRAME, TICK_AXIS_CALIBRES,
+    TICK_AXIS_JUMP_FRAMES, TICK_AXIS_JUMP_GAPS, TICK_AXIS_RING_WITHOUT_CHAIN,
+    TICK_AXIS_SPLIT_TICKS, TICK_AXIS_STATION_GAP_DELTA, VECTOR_TABLE_ALIASES,
 };
 use double_dragon_ii::golden_audit::{frames_all_slots_set, frames_any_slot_set};
 use double_dragon_ii::trace::{default_trace_path, default_trace_v2_path, default_trace_v3_path};
@@ -1580,6 +1580,91 @@ fn the_scan_ring_and_the_chain_station_are_two_stations_that_decouple() {
         assert_ne!(
             alias, target,
             "an alias of itself states nothing about the routing table"
+        );
+    }
+}
+
+/// What it takes to un-say a contested row, published as a state rather than as a plan.
+///
+/// The three rows came from an instrument their own line put under challenge on
+/// 2026-12-18 (P5b140 §1: the p137 family's `cpu.compiled` hooks are adopted as "the
+/// original" by the next boot, so a station counter can go silent after a reset — and a
+/// silent counter is exactly what `chain_entries: 0` looks like). That challenge was
+/// answered the same day by a repair fork plus a re-run of all three windows (their P5b141
+/// §1/§2), so [`RING_ROW_CONTEST`] is withdrawn and every row says
+/// [`MachineStatus::Reverified`]. Five teeth keep the withdrawal from being a mood:
+///
+/// - withdrawal and row flip are one state: no row is still `Contested`, and no challenge
+///   may be registered while the rows claim to be clean — both directions are also
+///   [`station_decouple_findings`] arms, so a half-change cannot pass either leg;
+/// - every clearing citation names a **landed** file at full sha length, because twice
+///   that day a prose sha did not match the file or commit it described (a batch quoting
+///   `9dd22efe…` for a file whose own checksums line says `9644b113…`, and a section
+///   header naming a commit that is not on `main`);
+/// - clearing does not erase provenance: each row still cites where the numbers were read
+///   from (P5b137 §2, sha prefix `6cfd30db`) **and** the run that cleared it, so a row can
+///   be re-cut if that run is itself challenged later;
+/// - each clearing citation says something about the boot count of the run it points at —
+///   the published number, or that it is not published there — since crossing a reset is
+///   exactly what the challenge was about;
+/// - each row label still carries its window and its boot count, the discipline that made
+///   the challenge answerable in the first place (P5c74's prefix lesson, applied to a row).
+///
+/// Proves nothing about the numbers themselves: this crate ran no tape, and the answering
+/// instrument is the same line's tooling rather than an independent one — what is held
+/// here is a citation. The numbers did not move between the challenged run and the clean
+/// re-run (115 laps / 805 reads / chain 0 in both), which is why the register was
+/// corrected in place instead of deleted. Re-running a multi-boot window with **another**
+/// hook tool puts these rows back under the original challenge: register it and flip the
+/// rows in the same change. `R-MOVE-2`/`R-MOVE-3` stay unnamed and `Game::tick()` gains
+/// nothing.
+#[test]
+fn a_cleared_row_cites_a_landed_run_and_keeps_its_provenance() {
+    assert!(
+        RING_ROW_CONTEST.is_none(),
+        "a challenge is registered while the rows below claim to be clean: withdrawing the \
+         challenge and flipping the rows is one change \
+         (StationDecoupleFinding::RowClaimsCleanWhileInstrumentContested)"
+    );
+    for row in TICK_AXIS_RING_WITHOUT_CHAIN {
+        let MachineStatus::Reverified(by) = row.machine else {
+            panic!(
+                "{}: still marked Contested with no challenge registered — answer the \
+                 challenge or re-register it, do not leave a bare flag",
+                row.band
+            );
+        };
+        assert!(
+            row.machine.clearing_sha().is_some(),
+            "{:?}: a cleared row has to name the document that cleared it with a full \
+             sha256, not a batch number or a short prefix: {:?}",
+            row.band,
+            by,
+        );
+        assert!(
+            row.cites.contains("P5b137") && row.cites.contains("6cfd30db"),
+            "{}: clearing a row must not erase where the numbers came from ({})",
+            row.band,
+            row.cites,
+        );
+        assert!(
+            by.contains("P5b141"),
+            "{}: the clearing citation does not name the run that cleared it ({:?})",
+            row.band,
+            by,
+        );
+        assert!(
+            by.contains("boots"),
+            "{}: the clearing citation says nothing about the boot count of the run it \
+             cites ({:?}) — either name it or say it is not published there, because a \
+             window that crosses a reset is a different object",
+            row.band,
+            by,
+        );
+        assert!(
+            row.window_declared_in_band_label(),
+            "{}: a count without its window and boot count is a different object",
+            row.band
         );
     }
 }

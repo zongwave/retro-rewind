@@ -3047,6 +3047,11 @@ pub struct RingWithoutChain {
     pub chain_entries: usize,
     /// Document, section, and pin key the row is copied from.
     pub cites: &'static str,
+    /// Whether the instrument that published this row is under a registered challenge
+    /// ([`MachineStatus`], [`RING_ROW_CONTEST`]). Per row rather than per register: the
+    /// day one window is re-run through a clean channel that row flips and the others
+    /// do not.
+    pub machine: MachineStatus,
 }
 
 impl RingWithoutChain {
@@ -3059,12 +3064,134 @@ impl RingWithoutChain {
     }
 }
 
-/// The three bands P5b137 §2 ran with one in-window reset each (`boots: 2`), post
-/// boot. Every one lands on the same signature: 115 laps, 805 reads, zero chain
-/// entries — and a leftover window of 901/1416/1496 frames, so the 115 is a
-/// fixed-length boot→title transition, not a duration. A fourth band (bossinj)
-/// reproduces the ring/scan/route signature in P5b138 §4, where that batch does not
-/// publish a chain column, so it is deliberately **not** a row here.
+/// Whether the instrument that published a row is under challenge from the line that
+/// owns it. The status is a field on the row instead of a sentence in a doc comment
+/// because the challenge arrived **after** publication, and the challenged failure mode
+/// is exactly what this register is made of: P5b140 §1 shows the p137 family's
+/// `cpu.compiled` hooks being adopted as "the original" by the next boot's
+/// `applyIdioms` (the compile table survives machines; the wrappers carry no
+/// `__idioShell` marker), so inside a window that crosses a reset a station counter can
+/// go **silent** — and a silent counter is precisely what `chain_entries: 0` looks like.
+///
+/// `Contested` does not mean "wrong": a contested row still multiplies out on the scan
+/// side and its signature may reproduce across runs. It means the row is quotable only as
+/// *as published by an instrument under challenge*, and that clearing it takes a re-run
+/// the challenge cannot reach, cited. The reverse direction is the one that actually
+/// happened here: the challenge was answered, so the rows flipped — see
+/// [`RING_ROW_CONTEST`]'s record of the exchange.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MachineStatus {
+    /// The instrument has a registered defect and this row has not been re-run.
+    Contested,
+    /// Re-run through a channel the registered challenge does not reach, citing where.
+    /// The citation has to name a **landed** file ([`landed_sha`]): "the warning is
+    /// withdrawn" is prose, and prose has twice on 2026-12-18 disagreed with the file or
+    /// commit it described. A row may not claim this while [`RING_ROW_CONTEST`] is
+    /// registered — see [`station_decouple_findings`].
+    Reverified(&'static str),
+}
+
+impl MachineStatus {
+    /// The file sha a cleared row points at, if its citation names one at full length.
+    #[must_use]
+    pub fn clearing_sha(&self) -> Option<&'static str> {
+        match self {
+            MachineStatus::Contested => None,
+            MachineStatus::Reverified(by) => landed_sha(by),
+        }
+    }
+}
+
+/// The sha a citation has to **name** before it counts as pointing at a landed file:
+/// sixty-four hex characters after a `sha256 ` marker. Counting hex characters anywhere
+/// in the string is not the same test — a path like `p5b137_paramlife_boot.js` already
+/// supplies plenty of them. Two prose-vs-disk disagreements landed in one day of this
+/// exchange (a batch quoting `9dd22efe…` for a file whose own checksums line says
+/// `9644b113…`, and a section header naming a commit that is not on `main`), which is why
+/// the shape of the citation is pinned rather than trusted.
+#[must_use]
+pub fn landed_sha(cites: &str) -> Option<&str> {
+    let token = cites.rsplit("sha256 ").next()?.split_whitespace().next()?;
+    (token.len() == 64 && token.chars().all(|c| c.is_ascii_hexdigit())).then_some(token)
+}
+
+/// A published instrument whose readings this crate quotes, under a challenge its own
+/// line registered. The three text fields exist so the challenge can be **answered**:
+/// the instrument says which readings are affected, the citation says who registered it
+/// and against what control, and the channel says what a clean re-run must go through.
+/// Without the last one "contested" is a mood rather than a to-do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InstrumentContest {
+    /// Instrument file plus the hook class that carries the defect.
+    pub instrument: &'static str,
+    /// Document, section, and full file sha that registered the challenge.
+    pub cites: &'static str,
+    /// Channel a re-run has to use before the challenge stops applying.
+    pub channel: &'static str,
+    /// Rows this crate currently carries from that instrument.
+    pub affects: usize,
+}
+
+impl InstrumentContest {
+    /// Does the challenge name all three things a re-run needs, and point at a real
+    /// sha? Blank fields would keep the shape of a tooth while saying nothing anyone
+    /// could act on.
+    #[must_use]
+    pub fn is_actionable(&self) -> bool {
+        !self.instrument.is_empty()
+            && !self.channel.is_empty()
+            && self.affects > 0
+            && landed_sha(self.cites).is_some()
+    }
+}
+
+/// The challenge that was registered against [`TICK_AXIS_RING_WITHOUT_CHAIN`], now
+/// **answered** — kept as `None` with its record so the mechanism stays visible and the
+/// next challenge has a shape to copy.
+///
+/// Registered 2026-12-18 by the instrument's own line (P5b140 §1/§6,
+/// `evidence/p5b140_c1_writer.md` sha256 `9644b113d55fa0b4a5e2199e595f8a820c682af05dfa2434a5851382329ab8cf`): the p137 family's
+/// `cpu.compiled` hooks survive machines (the compile table is a shared module cache) and
+/// carry no `__idioShell` marker, so the next boot's `applyIdioms` adopts the wrapper as
+/// "the original" — a station counter can go silent after a reset, and a silent counter is
+/// exactly what `chain_entries: 0` looks like. Their own decisive control was a `--nohook 1`
+/// replay (instance-level `bus.write` / `cpu.onEnd` / `frame` / `boot` hooks only) of
+/// advL2 50000f / boss 60000f / l12 100000f at 2/2/3 boots with no negative rows.
+///
+/// Answered the same day (P5b141, `evidence/p5b141_bootclean.md` sha256 `c55038889dacdf02a243f8ec50d4e3069e2eaad7b33c1a2c77a15095422fde05`
+/// §1/§2): a repair fork that strips its own wrappers back to the pristine original before
+/// each boot, published (a) a behavior-preservation witness — hooked run vs `--nohook` run
+/// identical on 50000/60000/100000 frame columns, so the hook is not the measurement — and
+/// (b) all three windows re-published with the **same** numbers (115 / 805 / chain 0 / enter
+/// 115 / K 0) inside a run whose chain column demonstrably counts elsewhere (their health
+/// window: advL2 boot1 tail ring = chain = 752, `chain x 7 == scan == 5264`). So the numbers
+/// never moved; what moved was the instrument's status, which is why the register was
+/// corrected in place instead of being deleted.
+///
+/// Two limits stated plainly. The answering instrument is the **same line's** tooling, not
+/// an independent one — this crate ran no tape and holds the citation, not a re-measurement.
+/// And their §5 leaves the marker fix (`__idioShell`) as an upstream to-do, so the repair is
+/// in that fork's bookkeeping, not in the engine: a *different* hook tool re-running a
+/// multi-boot window is back under the original challenge. Re-registering that challenge
+/// means flipping these rows in the same change — [`StationDecoupleFinding::
+/// RowClaimsCleanWhileInstrumentContested`] is the tooth.
+pub const RING_ROW_CONTEST: Option<InstrumentContest> = None;
+
+/// The three bands P5b137 §2 ran with one in-window reset each (`boots: 2`), **post
+/// boot** — the segment their own table labels `boot 后`. Every one lands on the same
+/// signature: 115 laps, 805 reads, zero chain entries — and a leftover window of
+/// 901/1416/1496 frames, so the 115 is a fixed-length boot→title transition, not a
+/// duration. A fourth band (bossinj) reproduces the ring/scan/route signature in
+/// P5b138 §4, where that batch does not publish a chain column, so it is deliberately
+/// **not** a row here.
+///
+/// Each row sits after a reset, so each one was inside the range of the challenge
+/// [`RING_ROW_CONTEST`] records; each was re-run clean by their P5b141 fork, and each row
+/// now carries the citation for that. The numbers are unchanged across the whole
+/// exchange — 115 / 805 / 0 in the challenged run and in the clean re-run — which is the
+/// reason the register was corrected in place rather than deleted. Its job is arithmetic,
+/// not testimony: it stops a `7 x` product being read as a driver witness whatever the
+/// instrument's status is.
 pub const TICK_AXIS_RING_WITHOUT_CHAIN: &[RingWithoutChain] = &[
     RingWithoutChain {
         band: "tape_L06 window [26099,27000) boots 2 (post boot)",
@@ -3072,6 +3199,10 @@ pub const TICK_AXIS_RING_WITHOUT_CHAIN: &[RingWithoutChain] = &[
         slot_reads: 805,
         chain_entries: 0,
         cites: "P5b137 s2 row L06 (sha 6cfd30db)",
+        machine: MachineStatus::Reverified(
+            "P5b141 s2 clean rerun, win [25900,27400) cut to this row (boots for that run: \
+             not published there), evidence/p5b141_bootclean.md sha256 c55038889dacdf02a243f8ec50d4e3069e2eaad7b33c1a2c77a15095422fde05",
+        ),
     },
     RingWithoutChain {
         band: "tape_play_l12 window [48584,50000) boots 2 (post boot)",
@@ -3079,6 +3210,10 @@ pub const TICK_AXIS_RING_WITHOUT_CHAIN: &[RingWithoutChain] = &[
         slot_reads: 805,
         chain_entries: 0,
         cites: "P5b137 s2 row play_l12 (sha 6cfd30db)",
+        machine: MachineStatus::Reverified(
+            "P5b141 s2 clean rerun, full 100000f boots 3 (bootclean@f48584/f82110), \
+             evidence/p5b141_bootclean.md sha256 c55038889dacdf02a243f8ec50d4e3069e2eaad7b33c1a2c77a15095422fde05",
+        ),
     },
     RingWithoutChain {
         band: "tape_advL2 window [23504,26000) boots 2 (post boot)",
@@ -3086,6 +3221,10 @@ pub const TICK_AXIS_RING_WITHOUT_CHAIN: &[RingWithoutChain] = &[
         slot_reads: 805,
         chain_entries: 0,
         cites: "P5b137 s2 row advL2 (sha 6cfd30db)",
+        machine: MachineStatus::Reverified(
+            "P5b141 s2 clean rerun, full 50000f boots 2, evidence/p5b141_bootclean.md \
+             sha256 c55038889dacdf02a243f8ec50d4e3069e2eaad7b33c1a2c77a15095422fde05",
+        ),
     },
 ];
 
@@ -3666,6 +3805,27 @@ pub enum StationDecoupleFinding {
         alias: u8,
         target: u8,
     },
+    /// A row claims [`MachineStatus::Reverified`] while [`RING_ROW_CONTEST`] is still
+    /// registered. This crate runs no tape, so a row cannot certify its own instrument
+    /// by changing a word: retiring the challenge means withdrawing the challenge and
+    /// flipping the rows **in the same change**, and doing only the second half is a
+    /// row asserting that someone else's challenge was answered.
+    RowClaimsCleanWhileInstrumentContested {
+        band: &'static str,
+        reverified_by: &'static str,
+    },
+    /// The inverse direction: rows still say [`MachineStatus::Contested`] but the
+    /// challenge has been deleted from the file. A status flag with nothing behind it
+    /// is decoration, and the honest way to retire a challenge is to answer it.
+    ContestedRowsWithoutRegisteredChallenge { rows: usize },
+    /// A row flipped to [`MachineStatus::Reverified`] and its citation names no landed
+    /// file. "The warning is withdrawn" is a sentence; the withdrawal has to point at the
+    /// document that says it, at full sha length, because on 2026-12-18 two prose shas in
+    /// this exchange did not match the file or commit they described.
+    ReverifiedRowWithoutLandedCitation {
+        band: &'static str,
+        reverified_by: &'static str,
+    },
 }
 
 /// Coherence of the two registers above, checked against the scan-gate rows this
@@ -3678,6 +3838,7 @@ pub fn station_decouple_findings() -> Vec<StationDecoupleFinding> {
             rows: TICK_AXIS_RING_WITHOUT_CHAIN.len(),
         });
     }
+    let contest = RING_ROW_CONTEST;
     for row in TICK_AXIS_RING_WITHOUT_CHAIN {
         if row.slot_reads != row.ring_laps * AXIS_SLOTS {
             findings.push(StationDecoupleFinding::ScanProductBroken {
@@ -3692,6 +3853,38 @@ pub fn station_decouple_findings() -> Vec<StationDecoupleFinding> {
                 chain_entries: row.chain_entries,
             });
         }
+        match (contest, row.machine) {
+            (Some(_), MachineStatus::Reverified(by)) => {
+                findings.push(
+                    StationDecoupleFinding::RowClaimsCleanWhileInstrumentContested {
+                        band: row.band,
+                        reverified_by: by,
+                    },
+                );
+            }
+            (None, MachineStatus::Contested) | (Some(_), MachineStatus::Contested) => {}
+            (None, MachineStatus::Reverified(by)) => {
+                if row.machine.clearing_sha().is_none() {
+                    findings.push(StationDecoupleFinding::ReverifiedRowWithoutLandedCitation {
+                        band: row.band,
+                        reverified_by: by,
+                    });
+                }
+            }
+        }
+    }
+    // The missing-challenge direction is a property of the file, not of a row, so it
+    // is reported once rather than once per row.
+    if contest.is_none()
+        && TICK_AXIS_RING_WITHOUT_CHAIN
+            .iter()
+            .any(|row| matches!(row.machine, MachineStatus::Contested))
+    {
+        findings.push(
+            StationDecoupleFinding::ContestedRowsWithoutRegisteredChallenge {
+                rows: TICK_AXIS_RING_WITHOUT_CHAIN.len(),
+            },
+        );
     }
     for set in SCAN_GATE_BIT5_SETS {
         for (alias, target) in VECTOR_TABLE_ALIASES {

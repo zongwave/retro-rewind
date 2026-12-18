@@ -82,6 +82,67 @@ pub const SCAN_GATE_ARMED_CELL: usize = 0x00c1_usize - CELL_BASE as usize;
 /// probed" and "the byte we read" goes red instead of quietly agreeing.
 pub const SCAN_GATE_ARMED_SAMPLE: (&str, u8) = ("tape_play1", 0x02);
 
+/// How far each of the three bands was replayed from frame `0`, read from the file's own
+/// `meta.framesRun` and asserted in
+/// `the_scan_gate_finds_nothing_to_match_in_the_cell_it_reads`. Why a constant and not a
+/// comment: the claim this module publishes is window-scoped ("between the writes this
+/// file holds, `0x11` never appears"), and the forensic line's own two corrections in one
+/// week were both of this kind — P5b127 §4, where `for (f = 0; f < from + frames;
+/// f++)` made a published "window" column mean a prefix, and P5b135 §1, where a poke
+/// format bug emptied a run without any error.
+///
+/// Honest overlap: the test's `FILE_ID` already pins each file's bytes, so a re-record
+/// reddens there first. This pin adds the part a sha cannot say — the *meaning* of those
+/// bytes, i.e. the window length the domain sentence is scoped by — so re-pinning a sha
+/// after a longer run still has to confront a number that changed. It also fails closed
+/// if a producer renames the key: `framesRun` becomes a load-time panic rather than an
+/// unknown window. These files are prefix runs, and the reset-free status of each is read
+/// from the tape by [`crate::bandprovenance`] rather than assumed.
+pub const SCAN_GATE_DOMAIN_FRAMES: [(&str, u64); 3] = [
+    ("tape_play1", 6000),
+    ("tape_advL4", 4200),
+    ("tape_fuzz_long", 2600),
+];
+
+/// Every station ever observed writing this cell, as the bus-level probe closed it
+/// (P5b140 §3: four stations over five bands, `Wc1` = play1 4 / fuzz 4 / advL2 13 /
+/// boss 17 / l12 33). Spellings here are this channel's `ip` labels, because that is what
+/// `BfWriteRow::station` carries. Two of the four (`ph$19049`, `ph$18b19`) are
+/// `LDY #$0B` / `LDA ($2B),Y` / `STA $c1,X`, i.e. the cell's value is **record byte `$0B`
+/// of the current script record** — which is why the domain is per-band: the byte comes
+/// out of a record, not out of arithmetic.
+///
+/// The leg checks the direction a domain claim needs: `na = 0` in all three files, so an
+/// unnamed writer is impossible, and every row for this cell must carry one of these four
+/// labels. A fifth label stops the leg instead of quietly joining the domain. The
+/// overlap with their probe is partial and stated as such: our three bands share
+/// `tape_play1` / `tape_fuzz_long` with their five and add `tape_advL4`, which their
+/// probe did not run — so this is agreement on the two shared bands plus one band where
+/// this roster is an extrapolation this crate checks but they do not.
+pub const SCAN_GATE_C1_WRITERS: [&str; 4] = ["ph$1d7fb", "ph$09804", "ph$19049", "ph$18b19"];
+
+/// Their positive sample for the arm value, kept as data with its band attached:
+/// `tape_play_l12`, boot 1, frame 9096, the `sta $c1,X` at `ph$19049` wrote `$04 → $11`
+/// and held it 233 frames until frame 9328 (P5b140 §4, sha `9644b113…`).
+///
+/// Four fields, because the two instruments label one write two ways. Their §4 quotes the
+/// `ph` field their probe records (their §0 labels it `ph(post-PC)`); this channel's
+/// `station` is `ip`. Both labels sit in the **same row** of our own files, and the offset
+/// between them is checkable rather than asserted: in all eleven `$00C1` rows across the
+/// three files, `ph` is `ip + 2`, which is the shape of a three-byte `sta abs,X` (§0's
+/// look-back is what turns the recorded pc into the instruction start). So the fourth field
+/// is this channel's spelling of the station their third field names, and the leg verifies
+/// it against rows we hold.
+///
+/// **That band is not one of the three this crate reads**, and the leg asserts exactly
+/// that. This file's claim is “not `0x11` in the domain of these three windows”, theirs is
+/// “`$11` happens, on a fourth band, from one of the four stations above”. Both stand side
+/// by side — what is no longer allowed is the inference “so `$00C1` never holds `$11`”.
+/// Adding a fourth band to [`SCAN_GATE_DOMAIN_FRAMES`] forces that assertion to be
+/// re-decided by whoever adds it.
+pub const SCAN_GATE_ARM_VALUE_SAMPLE_ELSEWHERE: (&str, u64, &str, &str) =
+    ("tape_play_l12", 9096, "ph$1904b", "ph$19049");
+
 /// play1 (band 0).
 #[must_use]
 pub fn default_bf_channel_play1_path() -> PathBuf {
@@ -127,6 +188,12 @@ pub struct BfChannelMeta {
     /// them is recomputed by [`BfChannel::load`] and a mismatch is a panic, not a
     /// warning.
     pub counts: BTreeMap<String, u64>,
+    /// `meta.framesRun`: how many frames from frame `0` the producer replayed. Carried
+    /// as data because every domain claim in this module is a statement about a
+    /// **window**, and [`SCAN_GATE_DOMAIN_FRAMES`] pins the number so a re-record that
+    /// runs longer cannot widen a published domain while the sentence next to it still
+    /// reads "absent from the domain".
+    pub frames_run: u64,
 }
 
 /// One write into the branch-input family.
@@ -183,6 +250,7 @@ impl BfChannel {
             src_schema: text_of(&head, "srcSchema", &where_),
             src_sha: text_of(&head, "srcSha", &where_),
             counts: count_map(&head, &where_),
+            frames_run: num(&head, "framesRun", &where_),
         };
         if meta.schema != BF_CHANNEL_SCHEMA {
             panic!(

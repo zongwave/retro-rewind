@@ -28,7 +28,8 @@ use std::sync::OnceLock;
 
 use double_dragon_ii::bf_branch::{
     BfChannel, BAND_ADVL4, BAND_FUZZ_LONG, BAND_PLAY1, BF_CHANNEL_SCHEMA, BRANCH_ARM_VALUE,
-    SCAN_GATE_ARMED_CELL, SCAN_GATE_ARMED_SAMPLE, SCAN_GATE_FIRST_ARM_VALUE,
+    SCAN_GATE_ARMED_CELL, SCAN_GATE_ARMED_SAMPLE, SCAN_GATE_ARM_VALUE_SAMPLE_ELSEWHERE,
+    SCAN_GATE_C1_WRITERS, SCAN_GATE_DOMAIN_FRAMES, SCAN_GATE_FIRST_ARM_VALUE,
 };
 
 /// Identity pins: band, sha256 of the file, its byte count. Identity, not correctness —
@@ -2536,10 +2537,24 @@ fn a_sum_row_reporting_orphan_pairings_stops_the_reader() {
 /// **inside** that same domain, which is what keeps the two readings about one byte
 /// instead of past each other.
 ///
-/// Does **not** prove `$00C1` can never hold `0x11` (three bands, `pokes` bypass this
-/// channel, and the fill byte `255` is in the domain without ever being written); does
-/// not prove the gate is dead code — their §2 calls the all-match branch **unobserved**,
-/// not impossible, and §3 leaves "what writes `$11`" open; and says nothing about who
+/// Now also checks the two things that make the sentence above the only sentence
+/// available: the **window** it is scoped by (`meta.framesRun`, pinned in
+/// [`SCAN_GATE_DOMAIN_FRAMES`], so a longer re-record cannot widen the domain while the
+/// wording stays), and the **writer roster** the value can come from
+/// ([`SCAN_GATE_C1_WRITERS`], which their bus-level probe closed to four stations). Two
+/// of those four are `LDY #$0B` / `LDA ($2B),Y` / `STA $c1,X`, i.e. they copy a script
+/// record byte — which is exactly why a fourth band can hold `0x11` while these three do
+/// not: the byte comes out of a record, and the records differ. Their positive sample
+/// ([`SCAN_GATE_ARM_VALUE_SAMPLE_ELSEWHERE`]) is registered with its band, and the band is
+/// asserted **not** to be one of ours.
+///
+/// Does **not** prove `$00C1` can never hold `0x11` — it has been observed, on
+/// `tape_play_l12` (P5b140 §4: `ph$1904b` wrote `$04 → $11` for 233 frames), so "never"
+/// is off the table independent of this leg; the three windows here only say it did not
+/// happen between their writes. `pokes` bypass this channel, and the fill byte `255` is
+/// in the domain without ever being written. Does not prove the gate is dead code — their
+/// §2 calls the all-match branch **unobserved**, not impossible, and the four-station
+/// roster does not explain what selects a record carrying `$11`. Says nothing about who
 /// drives the ring. `R-MOVE-2`/`R-MOVE-3` stay unnamed and `Game::tick()` gains nothing.
 #[test]
 fn the_scan_gate_finds_nothing_to_match_in_the_cell_it_reads() {
@@ -2558,6 +2573,39 @@ fn the_scan_gate_finds_nothing_to_match_in_the_cell_it_reads() {
             "{name}: the seven-cell union gained {:#04x} while the per-cell domain did not: \
              one of the two readings is mis-slotted",
             SCAN_GATE_FIRST_ARM_VALUE
+        );
+    }
+    // Window, not vibes: the domain claim is scoped by how far the file ran, and that
+    // number is the file's own `meta.framesRun`. A re-record that runs further lands
+    // here before it can land on the sha pin, because the sentence "absent from the
+    // domain" is only ever true of a prefix.
+    for (name, frames) in SCAN_GATE_DOMAIN_FRAMES {
+        let channel = band(name);
+        assert_eq!(
+            channel.meta.frames_run, frames,
+            "{name}: the channel now replays {} frames, not {frames}: this leg's domain              claim is a statement about a window, so widening it is a decision, not a              side effect of re-recording",
+            channel.meta.frames_run,
+        );
+    }
+    // Writer roster: `na = 0` in these files, so every row carries a station, and none
+    // of them may be outside the set their bus-level probe closed. A new label is a new
+    // source of values for this cell and has to be read, not absorbed.
+    for name in [BAND_PLAY1, BAND_ADVL4, BAND_FUZZ_LONG] {
+        let seen: BTreeSet<&str> = band(name)
+            .writes
+            .iter()
+            .filter(|row| row.slot as usize == SCAN_GATE_ARMED_CELL)
+            .map(|row| row.station.as_str())
+            .collect();
+        for station in &seen {
+            assert!(
+                SCAN_GATE_C1_WRITERS.contains(station),
+                "{name}: $00C1 row from {station}, outside the closed writer roster                  {SCAN_GATE_C1_WRITERS:?} — a new source of values for this cell",
+            );
+        }
+        assert!(
+            !seen.is_empty(),
+            "{name}: no row for $00C1 at all, so the roster check above is vacuous",
         );
     }
     let (sampled_band, sampled_value) = SCAN_GATE_ARMED_SAMPLE;
@@ -2583,5 +2631,48 @@ fn the_scan_gate_finds_nothing_to_match_in_the_cell_it_reads() {
     assert!(
         play1[SCAN_GATE_ARMED_CELL] != play1[5],
         "$00C1 and $00C4 report the same domain: the per-cell split collapsed"
+    );
+    // Their positive sample lives on a band this crate does not read, so the two claims
+    // cannot be collapsed into one another from inside this file. If someone adds that
+    // band to the domain table, the absence assertion at the top of this leg becomes a
+    // real assertion about a real `0x11` and has to be re-decided on purpose.
+    // Their positive sample lives on a band this crate does not read, so the two claims
+    // cannot be collapsed into one another from inside this file. If someone adds that
+    // band to the domain table, the absence assertion at the top of this leg becomes a
+    // claim about a band where `0x11` is known to occur, and has to be re-decided.
+    let (foreign_band, foreign_frame, their_label, our_label) =
+        SCAN_GATE_ARM_VALUE_SAMPLE_ELSEWHERE;
+    assert!(
+        ![BAND_PLAY1, BAND_ADVL4, BAND_FUZZ_LONG].contains(&foreign_band),
+        "{foreign_band} is now read here, so `{:#04x} absent from the domain` and \
+         `{:#04x} written at frame {foreign_frame}` describe the same band and cannot \
+         both stay as they are",
+        SCAN_GATE_FIRST_ARM_VALUE,
+        SCAN_GATE_FIRST_ARM_VALUE,
+    );
+    assert!(
+        SCAN_GATE_C1_WRITERS.contains(&our_label),
+        "their sample station {their_label} maps to {our_label}, which is not in the \
+         writer roster {SCAN_GATE_C1_WRITERS:?}: the sample would need a fifth writer",
+    );
+    // The label mapping is not taken on faith: a row we hold must name the station the
+    // sample is attributed to, and it must be the same store instruction.
+    let mapped = [BAND_PLAY1, BAND_ADVL4, BAND_FUZZ_LONG]
+        .iter()
+        .flat_map(|name| band(name).writes.iter())
+        .filter(|row| row.slot as usize == SCAN_GATE_ARMED_CELL && row.station == *our_label)
+        .inspect(|row| {
+            assert_eq!(
+                row.text, "sta $c1,X",
+                "the station their sample is attributed to carries a different \
+                 instruction here: their probe and this channel are not naming one store",
+            );
+        })
+        .count();
+    assert!(
+        mapped > 0,
+        "no row on our three bands carries station {our_label}, so their sample station \
+         {their_label} is not the instruction this channel's roster member {our_label} \
+         labels after all",
     );
 }

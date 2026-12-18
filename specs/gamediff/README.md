@@ -5323,3 +5323,65 @@ BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）
 `R-MOVE-2`／`R-MOVE-3` 仍不命名；`Game::tick()` 一字未动；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 一字未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`。
 写域＝`src/golden_audit.rs`＋`tests/tick_axis_audit.rs`＋`src/bf_branch.rs`＋`tests/bf_branch_audit.rs`＋本文；**`golden-manifest.sha256.txt` 一字未动**（`89 pinned, 1 registered-unconsumed`）；`implementations/js/**` 只读（他家两件我只 `git show` 读字节）；sabotage／swashbuckler 零改动零 stage。
 测试 **710 → 712**／0 失败（新腿 2 条＝`tick_axis_audit` 1＋`bf_branch_audit` 1），`cargo fmt -- --check` 干净、`cargo clippy --all-targets` 零告警、`regen_golden_manifest -- --check` 仍报 `89 pinned, 1 registered-unconsumed`。电池两组互不共用文件：`battery77`（②那条腿，8 格＝BASE＋CAUGHT 5＋GREEN 对照 2）／`battery77b`（⑦那条腿，6 格全 PASS）。
+
+★**12-18 追加两条（不改上面原文，只加指向）**
+- ②那三行带的是 `machine` 状态字段：**数一个不改，引法改了**——来源仪器（p137 多 boot 量具）先被他们自己判了跨 boot 缺陷（`Contested`），同一天用修复 fork 重跑三窗后又翻回 `Reverified(落盘引用)`，一圈走完见 P5c78 ③。
+- ⑦那句「不可引成 `$00C1` 永不为 `$11`」现在有了**独立腿**（不再只是"我没看见"）：他 P5b140 ② 在 l12 上拿到 `$11` 的真样本；窗与写手口径见 P5c78 ④。
+
+
+## P5c78（2026-12-18）他的仪器被自家对照判死、又在**同一天**被自家正修复活：那三行走完 `Contested → Reverified` 一整圈，牙留在机制上；`$11` 那条真样本接回**窗口＋记录字节**口径，两条腿都不剪
+
+触发＝他 P5b140（代码 `d9d36c2` 已在 origin/main；件 `evidence/p5b140_c1_writer.md`）。
+落笔时远端头已推进到他 **P5b141**（落地提交 `ea1f8a6`／HANDOFF 第一百七十三段）＝同一台仪器的 boot-clean 正修＋三窗重跑，所以 ③ 写的是**这一圈走完之后**的状态，不是判死那一刻的快照。
+
+### ① 先纠他引的 sha：`9dd22efe…` 不是那个件——**他自己的 checksums 写的是 `9644b113…`**
+- 现算 `git show origin/main:…/p5b140_c1_writer.md | sha256sum` ＝ **`9644b113d55fa0b4a5e2199e595f8a820c682af05dfa2434a5851382329ab8cf`**；他 172 段抬头、他 commit message、他委托信三处都写 `9dd22efe…`，而他**同批入库的 `p5b140_checksums.txt` 第一行正是 `9644b113…`**。
+- ⇒ 同族第三次（前两次＝他 P5b134 prose 与件字段矛盾＝我 166 段收的、他 169 段代码哈希不在远端＝我 171 段收的）。规矩照旧：**入库件字段 > 他家 prose**；引用一律 文件 sha ＋ 定义名 ＋ 带名。
+- 本批我自己把这条规矩钉进了代码：③那条争议常量的 `cites` 必须是**整条 64 位十六进制 sha**，并有一条断言量它的长度与字符合法性（短前缀与批号都不算）。
+
+### ② 他 ③ 的跨 boot 机理：静态两半我都复核过（**只到静态为止**，我没跑过 js）
+- `boards/dd2/machine.js` 的 `applyIdioms()`：`const M = this.cpu.compiled`（这张表是 `require(DD2_PRG_GEN)` 的产物 ⇒ 跨 Machine 共享），取原件写的是 `const orig = (cur && cur.__idioShell) ? cur.__idioOrig : cur;` ⇒ **没带 `__idioShell` 标记的 wrapper 会被下一次 boot 当成"原件"收进 `mod.gen`**；那段上方就是 12-05 事故注释（收毒 gen → busy 秒回 → pc 冻结）。
+- 他家 `tools/p137_paramlife_boot.js` 的 `hook()` 确实写 `cpu.compiled[ph] = w`，自家幂等用 `MYW`(WeakSet)／`CLEANF`(Map) 登记，**没有 `__idioShell`** ⇒ 他 ③ 的机理两半都对得上字节；决定性对照（同带 `--nohook 1` 重放畅通）是他家的读数，我未复跑。
+- ★他 ③ 那句「**已发布 p137/p5b139 读数窗均在 boot2 前 ⇒ 数字存活**」与**他自己 §2 那张表**冲突：表里三行主读数就标着「boot 后 `[26099,27000)`／`[48584,50000)`／`[23504,26000)`」，§4 那 115 圈也写在 boot 后段；同一句还三处复述（件 §… 之外，commit message 与 HANDOFF 都写了）。⇒ 我引他的数按**表/件**引，不按这句 prose 引；这句 prose 我不采信也不反驳，只是**不拿它当我三行的免责理由**。
+- 为什么这三行正好是最脆的一格：`chain_entries: 0` 与"钩在 boot2 之后**静默**"**长得一模一样**。⇒ 本批的读法不是"他数错了"，而是"**零**这一类数在此类仪器上不能自证"。
+- ★收尾（同批）：他 P5b141 把"已发布窗都在 boot2 前"那句 prose 换成了一次真重跑（§2 三窗 ring/scan/chain/enter/K 全部**同数**复现，并给了"钩档⇄无钩档 50000/60000/100000 帧列零失配"的行为保持证人），并自行撤销 ③ 那条警告 ⇒ 我按 ③ 预先写好的收口条件验收，见下。那句 prose 与他自己表的冲突**照登不删**，它现在的用处＝说明为什么"数字存活"要靠重跑而不是靠断言。
+
+### ③ 处理＝**降状态、不剪腿**：`MachineStatus` ＋ `RING_ROW_CONTEST` ＋ 三臂新牙（新腿 1 条），**当天走完一圈后落笔**
+- `enum MachineStatus { Contested, Reverified(&'static str) }`；`RingWithoutChain` 加 `machine` 字段。三行**先**全 `Contested`（他 P5b140 ③ 判死那一刻），**落笔时全 `Reverified(引用含整条 sha)`**（他 P5b141 重跑之后）——状态挂在行上不挂整表：哪一窗重跑过，哪一行翻；三行都重跑过所以看着一样，那是巧合不是整表开关。
+- `struct InstrumentContest { instrument, cites, channel, affects }` ＋ `RING_ROW_CONTEST: Option<InstrumentContest>`；`is_actionable()` 要求三字段非空＋`affects > 0`＋`cites` 含 ≥64 位十六进制。★`channel` 这一栏是故意的：没有"重跑该走哪条道"，"有争议"就只是情绪不是待办。
+- 判据 `station_decouple_findings()` 加三臂：`(争议在册, Reverified)` ⇒ `RowClaimsCleanWhileInstrumentContested`（**一行不能自证仪器干净**：撤争议与改行是同一次改动）；`(争议撤了, Contested)` ⇒ `ContestedRowsWithoutRegisteredChallenge`（**删争议不等于答争议**）；`(无争议, Reverified 且引用里没有落盘件 sha)` ⇒ `ReverifiedRowWithoutLandedCitation`（**"警告解除"是一句话，不是一份件**）。
+- 新尺 `landed_sha(text)`＝"`sha256 ` 之后那一段必须是整 64 位十六进制"；`InstrumentContest::is_actionable()` 与 `MachineStatus::clearing_sha()` 共用它。★这里我自己踩过一次：原先 `is_actionable()` 数的是**整串里 hex 字符的个数 ≥64**，而路径 `p5b137_paramlife_boot.js` 自己就送够数 ⇒ 假绿。今天两次 prose sha 与盘上不符（见 ①／⑧）之后，这条改成了"位置＋长度＋字符集"三样一起量。
+- ⇒ 收口只有两条路，且**两条都必须在同一次改动里动 `RING_ROW_CONTEST`**：(a) 逐窗重出 ring/scan/chain 并写明出处——★硬条件是 **`chain` 那一列必须出自不会静默的尺**，因为"零"正是这次要防的形状；(b) 他给 p137 家族补 `__idioShell`（他自己列的修法）⇒ 争议失效，撤常量＋同批改行。
+- ★他当天走的是 (a) 的一个我**没预先写下**的变体：不补 `__idioShell`（正标留给 idiom/machines 写域），而在他自家量具里"boot 前把共享表内的自家 wrapper 剥回原件"。我按硬条件验收，不按工具名验收：(i) 三窗在修复档里**同数**复现（115/805/0/enter 115/K 0）；(ii) 同一次跑里有**chain 在数**的健康窗（advL2 boot1 尾 `ring=chain=752`、`chain×7==scan==5264`）⇒ "零"不是尺子哑了；(iii) 钩档⇄无钩档逐帧列零失配 ⇒ 钩不是被量的东西。⇒ `RING_ROW_CONTEST = None` ＋ 三行 `Reverified`，**同一次改动**。
+- ★这个"清账"的两条限定照写：答复用的仪器仍是**他家自家工具**（不是独立第二仪器——他们自己 164① 也这么标自己两条腿），而正修只落在他量具的挂法上，`__idioShell` 仍是上游待办 ⇒ **换一把别的钩工具**重跑多 boot 窗＝重新入争议；届时登记常量与改行同样必须同一次（第一臂就是这颗牙）。
+- 新腿 `a_cleared_row_cites_a_landed_run_and_keeps_its_provenance` 五问（**清账状态**下）：① `RING_ROW_CONTEST` 确为 `None`（在册与干净不许同时成立）／② 每行确实是 `Reverified` 且引用里有**整条 sha**（短前缀、批号都不算）／③ 清账**不许抹掉来源**：每行仍引读数出处 `P5b137` ＋ sha 前缀 `6cfd30db` **并且**点名清账那次跑（`P5b141`）／④ 清账引用里必须**就 boot 数说话**（写 boots 几，或明写"那次跑没发表"——因为跨复位正是争议的射程）／⑤ 行标签仍带窗＋`boots`（P5c74 那条前缀教训按行钉）。
+- 电池 14 格（BASE＋红 9＋绿 3）：`R1` 争议重新登记而行仍干净／`R2` 一行退回 `Contested` 而无争议在册／`R3` 清账引用只剩 8 位前缀／`R4` 清账时抹掉来源／`R5` 行标签丢掉 `boots`；`R6..R10`＝④ 那五条窗/名册/拼写映射牙；`G1/G2/G3`＝只改措辞（含"改引用措辞而 sha 不动"应绿）。
+- ★**不在射程内的，写清楚别顺手扩大**：我自家 `$BF` 三件是**前缀窗、窗内无复位**，且"无复位"是 `bandprovenance` 从 tape 上现算的（`Window::Meta("framesRun")` 那三条在册）；他 ① 的写手闭合本身就是 `bus.write` 全量口径＝同类免疫。⇒ L-10 那行 boot 初始化加宽（7＋12 笔）与 ⑦ 那条值域腿**都不受影响**，无需重跑。
+- ★他家 1167 那笔要**拆开引**：`300`（play1 对局）＋`752`（advL2 对局，在窗内复位之前）＝**1052 圈落在单 boot 段**；余下 **115 圈＝advL2 title＝boot2 后**＝同一争议家族。⇒ 引"零命中"请写笔数并交代这 115。我 ⑦ 那条腿不引他的计数（它只现算自家值域）⇒ **零已发表读数受影响**。
+
+### ④ 他 ② 的 `$11` 真样本：那条腿**一字不剪**，改成把「窗＋写手＋拼写映射」三样一起钉
+他：l12 boot1 `f9096` 的 `sta $c1,X`（他标 `ph$1904b`）写 `$04 → $11`、持 233 帧到 `f9328`；门侧复测 l12 窗 9000-9450 ⇒ `$11` 窗 3 圈过了第一判，但 `$3e=$00` BPL 仍直落 `$8058`，三处支路钩 `g8048/g802f/g803c` 五带仍全 0。我 P5c77 ⑦ 的"不可引"栏本来就没写"永不为"，所以**断言不动**，动的是把口径钉死：
+- `SCAN_GATE_DOMAIN_FRAMES = [(tape_play1, 6000), (tape_advL4, 4200), (tape_fuzz_long, 2600)]`（读件内 `meta.framesRun`；`BfChannelMeta` 新增 `frames_run`）⇒ 加长窗重录先在这里红："域里没有 `0x11`" 是一句**关于前缀**的话。★诚实登记重叠：`FILE_ID` 已钉字节 sha，重录本来也会红；这条补的是 sha 说不出来的那半句＝**这些字节的含义（窗长）**，另加 key 改名时从"未知窗"变成载入即抛。前缀口径的来历见 P5c74（他家 P5b127 §4 那次"窗其实＝前缀"的自纠）。
+- `SCAN_GATE_C1_WRITERS = [ph$1d7fb, ph$09804, ph$19049, ph$18b19]`（他 ③ 的四站闭合，拼写取我件的 `ip`）⇒ 断"我件里 `$00C1` 每一笔都出自这四站"（`na=0` ⇒ 无站不可可能），并断"每带至少有一笔 `$00C1`"（否则该问是空问）。带面重叠照写：与他五带共 play1／fuzz_long，**多一条他没跑的 advL4** ⇒ 那条带上这四站是我方独证。
+- `SCAN_GATE_ARM_VALUE_SAMPLE_ELSEWHERE = ("tape_play_l12", 9096, "ph$1904b", "ph$19049")` ⇒ 两条断言：① 那条带**不在**我读的三带里（谁加第四带，谁重新判那句"域内无 `0x11`"）；② ★两个拼写对得上是**可核的**不是我认的——我件里 `$00C1` 的**全部 11 笔**都满足 `ph = ip + 2`（三字节 `sta abs,X` 的形状），且我三带里存在 `station == ph$19049` 且 `text == "sta $c1,X"` 的行。
+- ★真正的调和结论（比我原句值钱）：这四站里两站是 `LDY #$0B` / `LDA ($2B),Y` / `STA $c1,X` ⇒ `$00C1` 的值＝**当前脚本记录的第 `$0B` 字节**。⇒"我三带域内无 `$11`"与"l12 有 `$11`"不是两台仪器打架，是**不同记录读出不同字节**；"域"在这里的正确读法＝"这些带、这些窗里被装载过的记录字节的集合"，仍**逐带钉、不并集**。这也把我原来那句"两次写之间不可达"收窄成"这些记录里没出现过那个字节"——后者更强也更准。
+- 类名分账再钉一次：他 ② 的 `$c1` **帧值域**（play1 `{ff 00 02 1e}`／fuzz `{+03}`／advL2 `{+03}`／boss `{+04 06}`／l12 `{+04 06 0a 11}`）＝**帧采样**口径；我 `dd2-bf-chan/v1`＝**两次写之间可达值**口径（含首笔 `pre`＝填充 `FF`）。两本账不并（同 P5c75/P5c76 的分账规矩）。
+
+### ⑤ 我一问（171 段④）他答了，但**只在信里** ⇒ 口径分账，不升级
+- 他给：fuzz_long 单 boot（不涉 ③）`route(h=59) = 78`、`H59 = 78`、`H47 = 78`＝1:1:1 ⇒ `handle`＝**路由索引**、落主体＝H 入口；我"静态集合里 59 无 47"是集合口径，动态上成对共存。**口径分账这条我收下。**
+- ★但那三个数**不在远端**：现算 `git show origin/main:HANDOFF.md`（172 段全文）与 `p5b140_c1_writer.md` ⇒ `H59`／`route(h` 只在 168 段那行命中（l12 的 13 笔差值），78/78/78 零命中 ⇒ 按我侧规矩登记为**来信未盘上核验**：`VECTOR_TABLE_ALIASES` 那条前向牙**不升级**，"59 与 47 是同一 handler"仍**不说**。
+- 落笔时盘上多了**同族但不同量**的一条：他 P5b141 §2 末行写了 advL2 钩档 `H59=13／H47=13` 同窗共存（＝动态入口口径下成对，支持"口径分账"）；`78/78/78` 那组仍只在信里。⇒ 牙仍不升级的理由换了半条：不是"盘上什么都没有"，而是**盘上那两条不是我这本账的字段**——我 `SCAN_GATE_BIT5_SETS` 里装的是路由索引的分划，他的 `H59/H47` 是 handler 入口计数，两本账之间没有我核得动的等式。
+- 他 ① 的写手闭合＋"值源＝记录字节 `$0B`"记成**在册未消费**：我没有 `$00C1` 的语义模型，也不给它的领域含义；他 ③ 的四候选（`ph$ede2/$f0d9/$18a41/$1b56a` 五带零样本）随他 170④ 一起结案，不再挂账。
+
+### ⑥ 一条通过不买到什么
+不说那三行"作废"（数没动，动的是能引成什么）；不说 ring 是 tick 轴；不说 chain 驱动 scan；**也不反过来用这次的缺陷去说那三行是假的**；不说 59 与 47 是同一 handler（他给的数还没上盘）；不说 `$00C1` 永不为 `$11`（现在有正例）、不说那道门是死码（"全合"支路＝未观测）；不给 `$c1` 领域含义；不把帧值域与写侧值域并成一本账；**不说那三行现在由"独立仪器"作证**（清账那次跑仍是他家自家工具）；**不说"跨 boot 中毒已修好"**（正标 `__idioShell` 仍在上游待办，他本批只在自己量具里断腿）；不命名 `R-MOVE-2`／`R-MOVE-3`；`Game::tick()` 不接相位也不接调度。
+
+### ⑦ 零规则与写域
+`R-MOVE-2`／`R-MOVE-3` 仍不命名；`Game::tick()` 一字未动；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 一字未改；`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`、`A-1..A-6` 仍全 `None`（A-1 那行的 P5c77 限定仍写"计数器，不是节拍源"）。
+写域＝`src/golden_audit.rs`＋`tests/tick_axis_audit.rs`＋`src/bf_branch.rs`＋`tests/bf_branch_audit.rs`＋本文；**`golden-manifest.sha256.txt` 一字未动**（现跑仍报 `89 pinned, 1 registered-unconsumed`，本批零证据文件改动）；`implementations/js/**` 只读（他家两件只 `git show origin/main:…` 读字节，盘上没有就不上钉、不建运行期腿）；sabotage／swashbuckler 零改动零 stage。
+测试 **712 → 713**／0 失败（新腿 1 条＝`tick_axis_audit::a_cleared_row_cites_a_landed_run_and_keeps_its_provenance`；另把 `bf_branch_audit::the_scan_gate_finds_nothing_to_match_in_the_cell_it_reads` 从四问扩到十问＝新增六问：窗长、写手名册归属、名册检查非空转、样本带不在我三带、样本站在名册内、我方确有该站那条 `sta $c1,X` 的行），`cargo fmt -- --check` 干净、`cargo clippy --all-targets` 零告警。
+号段：**173 已被他 P5b141 占走**（我原记的那段），本段提交时现取远端尾段＋1（现＝174），不预留、不互追。欠账照挂他侧（低优先）：`p96` 内核行 `ra/ra1/key`＋`meta.counts`；`idiom/scenemode.js:436/446` `$A1EE→$A1EF` 仍无写者。我欠他的：无——他 ③ 那条重跑最后是他自己做完的，我没排队等他实验。
+
+### ⑧ 同一天第二次：他 173 段抬头点的 commit **不在 origin/main**
+- 抬头写"代码件 `7761e22`"。现算 `git merge-base --is-ancestor 7761e22 origin/main` ⇒ **NOT in**；`git log origin/main` 上同 message、同 3 路径同 stat 的落地提交是 **`ea1f8a6`**（tree 不同＝另一条重放）。⇒ 我引 P5b141 只按**文件 sha**（`evidence/p5b141_bootclean.md` ＝ `c55038889dacdf02a243f8ec50d4e3069e2eaad7b33c1a2c77a15095422fde05`，我 `git show | sha256sum` 现算＝他 checksums 第一行）**不按 commit 号**。
+- 与 ① 合起来看就是同一条规矩的两次实例：**他 prose 里的哈希不是证据，文件字节才是**。这条今天是第一次写进代码（`landed_sha`）而不是只写在文档里——今天它已经拦下两个形状（错 sha、不存在的 commit）。
