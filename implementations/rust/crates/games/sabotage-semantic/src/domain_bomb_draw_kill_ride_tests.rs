@@ -6527,3 +6527,431 @@ struct Occupant {
     best_frame: u32,
     near: bool,
 }
+
+#[test]
+#[ignore = "P283d 探针：kill 链之问——cmp 之前谁能把这一格点亮（一条命，约 13~25 s）"]
+fn p283d_the_kill_chain_asks_who_lights_the_cell_before_the_cmp() {
+    /// 【P282a】的合并格：`$2F3C`（词 `$0012` × 行 22 的 geometry_green 唯一条目）。
+    const WATCH: u16 = 12092;
+    /// 这条命的死亡帧（【P282a】原读数，【P283a】/【P283c】复测）。
+    const DEATH: u32 = 5_632;
+    /// 三闸同帧全绿那一帧（【P282a】原读数）。
+    const GREEN_FRAME: u32 = 5_275;
+    /// 帧上限（【P282a】原样）。
+    const CAP: u32 = 20_000;
+    /// 接触账详单至多列几条，其余只进总数与地址直方。
+    const CONTACT_PRINT_CAP: usize = 40;
+    // —— 合并格的行／列：从行表反推（与【P283a】/【P283c】同款）——
+    let mut located = None;
+    for row in 0..HIRES_ROWS {
+        let base = hires_line(row as u8);
+        if WATCH >= base && WATCH < base + 40 {
+            located = Some((
+                row as u8,
+                u8::try_from(WATCH - base).expect("行内列字节恒 < 40"),
+            ));
+            break;
+        }
+    }
+    let (line_row, column) = located.expect("$2F3C 应落在某个 HIRES 行内");
+    // —— 重骑同一条命（与【P283c】同起点、同律、同上限）——
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(0x0012);
+    state.law = Some(aim_at_the_lowest_bomb_and_fire_only_when_aimed);
+    // 墨侧账挂上：arrivals 是机器 `$6A87` 逐遍看到的八格合并地址快照，`page_before` 就是
+    // 接触条件（`$6AA7 cmp $6BCE,X`：非零＝合并前这格亮着）的字节因。挂账不写一个字节。
+    game.arm_bomb_draw_log();
+    // —— ① 接触账：(帧, 合并地址, page_before, sprite, own, 炸弹槽) ——
+    let mut contacts: Vec<(u32, u16, u8, u8, bool, Option<usize>)> = Vec::new();
+    // —— ② 匹配账（槽 0 四门绿，不要求接触）：(帧, 地址, 字节号, sprite, 接触否, page_before, 合并行) ——
+    let mut greens: Vec<(u32, u16, usize, u8, bool, u8, u8)> = Vec::new();
+    // —— ④ 单行偏移：四门绿字节上 record.row − 合并行 的直方 ——
+    let mut offset_hist: BTreeMap<i32, usize> = BTreeMap::new();
+    // —— ③′ 任意槽共现（机器本会在这里扣火）——
+    let mut co_any_frames: Vec<u32> = Vec::new();
+    // —— 整条命：有 ≥1 接触字节的 draw 遍数（`$6ADA sta $81` 类比，【P166a】的尺）——
+    let mut passes_contacted = 0usize;
+    // —— ⑤ f5275 现场：每一笔 draw 的八格，逐格一条 ——
+    let mut green_bytes: Vec<GreenByte> = Vec::new();
+    // —— ⑤ f5275 现场：整帧 draw 日志的每笔一笔（擦／画、位置、有没有亮格）——
+    let mut green_arrivals_log: Vec<(bool, u8, u8, bool)> = Vec::new();
+    let mut green_pre: Option<Shell> = None;
+    let mut green_post: Option<Shell> = None;
+    let mut green_window: Option<BombScanWindow> = None;
+    let mut frame: u32 = 0;
+    loop {
+        let pre = game.snapshot().clone();
+        game.clear_bomb_draw_log();
+        let out = bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+            &mut NoTap,
+        );
+        // tick 后读窗口＝扫描所见（【P283a】/【P283c】口径：kill 只动 twin，不动 status/pixel/row）。
+        let window = scan_window_from_machine(&m);
+        let log = game.bomb_draw_log();
+        assert_eq!(
+            log.overflow(),
+            0,
+            "f{frame}: 两槽×两遍＝每帧至多四笔，draw 日志不该溢出"
+        );
+        if frame == GREEN_FRAME {
+            for arrival in log.arrivals() {
+                green_arrivals_log.push((
+                    arrival.arm,
+                    arrival.row,
+                    arrival.col,
+                    arrival.page_before.iter().any(|&byte| byte != 0),
+                ));
+            }
+        }
+        let mut frame_contacts = 0usize;
+        let mut frame_own = 0usize;
+        for arrival in log.arrivals() {
+            if !arrival.arm {
+                continue;
+            }
+            // 这一遍是哪枚炸弹的：tick 前同列同高的活炸弹（【P263a】同款归属）。
+            let bomb_slot = pre
+                .bombs
+                .iter()
+                .enumerate()
+                .filter(|(_, bomb)| bomb.status != 0)
+                .find(|(_, bomb)| bomb.y == arrival.row && bomb.x_hi == arrival.col)
+                .map(|(slot, _)| slot);
+            if arrival.page_before.iter().any(|&byte| byte != 0) {
+                passes_contacted += 1;
+            }
+            for (index, &sprite) in arrival.sprite.iter().enumerate() {
+                let row_off = u8::try_from(index / 2).expect("four rows per sprite");
+                let side = u8::try_from(index % 2).expect("two bytes per row");
+                let merged_row = arrival.row.wrapping_add(row_off);
+                let row_after = merged_row.wrapping_add(1);
+                let column_here = arrival.col.wrapping_add(side);
+                let addr = hires_line(merged_row).wrapping_add(u16::from(column_here));
+                let page_before = arrival.page_before[index];
+                // ① 接触：`page_before != 0` 就是 `$6AA7 cmp` 的字节因——合并前这格亮着。
+                if page_before != 0 {
+                    frame_contacts += 1;
+                    if page_before == sprite {
+                        frame_own += 1;
+                    }
+                    contacts.push((
+                        frame,
+                        addr,
+                        page_before,
+                        sprite,
+                        page_before == sprite,
+                        bomb_slot,
+                    ));
+                    // ③′ 任意槽共现：这一笔接触且八槽里任一枚过四门，机器就会在这里扣火。
+                    if window.slots.iter().any(|slot_record| {
+                        slot_record.status != 0
+                            && slot_record.row == row_after
+                            && x_pixel_to_column(u16::from(slot_record.pixel)) == column_here
+                            && x_pixel_mask(u16::from(slot_record.pixel)) & sprite != 0
+                    }) && !co_any_frames.contains(&frame)
+                    {
+                        co_any_frames.push(frame);
+                    }
+                }
+                if !is_hires_address(addr) {
+                    continue;
+                }
+                // ② 槽 0 四门，机器序：status≠0 → record.row==row_after → 列同 → 掩码∩sprite≠0。
+                let record = window.slots[0];
+                let status_green = record.status != 0;
+                let row_green = status_green && record.row == row_after;
+                let col_green =
+                    row_green && x_pixel_to_column(u16::from(record.pixel)) == column_here;
+                let mask_green = col_green && x_pixel_mask(u16::from(record.pixel)) & sprite != 0;
+                // ⑤ f5275 八格逐格（无论过没过闸都留档）。
+                if frame == GREEN_FRAME {
+                    green_bytes.push(GreenByte {
+                        bomb_slot,
+                        row: arrival.row,
+                        col: arrival.col,
+                        index,
+                        row_off,
+                        side,
+                        sprite,
+                        page_before,
+                        addr,
+                        contact: page_before != 0,
+                        status_green,
+                        row_green,
+                        col_green,
+                        mask_green,
+                    });
+                }
+                // ② 匹配账＋④ 偏移直方（只记四门绿的字节）。
+                if mask_green {
+                    greens.push((
+                        frame,
+                        addr,
+                        index,
+                        sprite,
+                        page_before != 0,
+                        page_before,
+                        merged_row,
+                    ));
+                    *offset_hist
+                        .entry(i32::from(record.row) - i32::from(merged_row))
+                        .or_insert(0) += 1;
+                }
+            }
+        }
+        // 与【P115a】的账互证：本探针的 page_before 盘点必须与 contacts_draw 逐帧逐字节一致——
+        // 不一致就是世界漂了，或者 pass 中途有 repaint（kill 尾只写分数行，结构上到不了这八格）。
+        assert_eq!(
+            frame_contacts,
+            log.contacts_draw() as usize,
+            "f{frame}: page_before 盘点 vs contacts_draw"
+        );
+        assert_eq!(
+            frame_own,
+            log.contacts_draw_own() as usize,
+            "f{frame}: own/mixed 分账 vs contacts_draw_own"
+        );
+        if frame == GREEN_FRAME {
+            green_pre = Some(pre.shells[0]);
+            green_post = Some(game.snapshot().shells[0]);
+            green_window = Some(window);
+        }
+        match out {
+            Some(pc) => {
+                assert_eq!(
+                    pc, KEYLOOP,
+                    "f{frame}: 离开 MAIN 去了 {pc:#06X}，不是键盘环"
+                );
+                assert_eq!(
+                    frame, DEATH,
+                    "命变了：本探针钉死在【P282a】/【P283a】/【P283c】的原读数上"
+                );
+                break;
+            }
+            None => {
+                frame += 1;
+                assert!(frame < CAP, "这条命在 {CAP} 帧内没死");
+            }
+        }
+    }
+    // —— 帧号序列 → 连续段（起, 止）（【P282a】/【P283a】/【P283c】同款）——
+    fn runs(frames: &[u32]) -> Vec<(u32, u32)> {
+        let mut out: Vec<(u32, u32)> = Vec::new();
+        for &f in frames {
+            match out.last_mut() {
+                Some((_, last)) if *last + 1 == f => *last = f,
+                _ => out.push((f, f)),
+            }
+        }
+        out
+    }
+    // —— 守卫：f5275 现场（与【P283c】④同款）——
+    let green_window = green_window.expect("三闸帧的窗口应已当场读下");
+    let green_pre = green_pre.expect("三闸帧的 tick 前 shell 0 应已当场读下");
+    let green_post = green_post.expect("三闸帧的 tick 后 shell 0 应已当场读下");
+    let slot0 = green_window.slots[0];
+    assert_eq!(
+        slot0.status, green_post.active,
+        "窗口槽 0 status 应 == 记录 0 active"
+    );
+    assert_eq!(
+        slot0.pixel, green_post.x.hi,
+        "窗口槽 0 pixel 应 == 记录 0 x.hi"
+    );
+    assert_eq!(slot0.row, green_post.y.hi, "窗口槽 0 row 应 == 记录 0 y.hi");
+    assert_eq!(
+        (
+            i32::from(slot0.row),
+            i32::from(x_pixel_to_column(u16::from(slot0.pixel)))
+        ),
+        (i32::from(line_row) + 1, i32::from(column)),
+        "f{GREEN_FRAME} 槽 0 应恰坐合并格正下一行、同列"
+    );
+    // —— ① 接触账汇总 ——
+    let mut contact_frames: Vec<u32> = contacts.iter().map(|c| c.0).collect();
+    contact_frames.sort_unstable();
+    contact_frames.dedup();
+    let own_total = contacts.iter().filter(|c| c.4).count();
+    let mut contact_addr_hist: BTreeMap<u16, usize> = BTreeMap::new();
+    for c in &contacts {
+        *contact_addr_hist.entry(c.1).or_insert(0) += 1;
+    }
+    let mut addr_order: Vec<(u16, usize)> =
+        contact_addr_hist.iter().map(|(&a, &n)| (a, n)).collect();
+    addr_order.sort_by_key(|&(_, count)| std::cmp::Reverse(count));
+    // —— ①′ 合并格 `$2F3C` 当过接触地址没有 ——
+    let watch_details: Vec<(u32, u8, u8, bool)> = contacts
+        .iter()
+        .filter(|c| c.1 == WATCH)
+        .map(|c| (c.0, c.2, c.3, c.4))
+        .collect();
+    // —— ② 匹配账汇总 ——
+    let mut green_frame_list: Vec<u32> = greens.iter().map(|g| g.0).collect();
+    green_frame_list.sort_unstable();
+    green_frame_list.dedup();
+    // —— ③ 槽 0 共现：四门绿字节里接触的那些帧 ——
+    let mut co_frames: Vec<u32> = greens.iter().filter(|g| g.4).map(|g| g.0).collect();
+    co_frames.sort_unstable();
+    co_frames.dedup();
+    // —— 读数 ——
+    println!(
+        "P283d 合并格 $2F3C＝行 {line_row} × 列 {column}（行表反推，同【P283a】/【P283c】）；kill 链＝接触 ∧ 扫描匹配，四门机器序：status≠0 → record.row==row_after → 列同 → 掩码∩sprite≠0（updates.rs scan_for_kill，即 `$6AE2-$6B0F`）"
+    );
+    println!(
+        "P283d ① 接触盘点（只 draw 遍，整条命）：{} 字节 / {} 帧 {:?}；own {} / mixed {}（与 contacts_draw/contacts_draw_own 逐帧互证，环内断言）；有 ≥1 接触字节的 draw 遍 {} 笔（`$6ADA sta $81` 类比，【P166a】seed 0 那条命是 9）",
+        contacts.len(),
+        contact_frames.len(),
+        runs(&contact_frames),
+        own_total,
+        contacts.len() - own_total,
+        passes_contacted
+    );
+    for (addr, count) in addr_order.iter().take(8) {
+        println!("    接触地址 ${:04X} × {}", addr, count);
+    }
+    for c in contacts.iter().take(CONTACT_PRINT_CAP) {
+        println!(
+            "    f{} addr=${:04X}: page_before=${:02X} sprite=${:02X}（{}）炸弹槽 {:?}",
+            c.0,
+            c.1,
+            c.2,
+            c.3,
+            if c.4 { "own" } else { "mixed" },
+            c.5
+        );
+    }
+    println!(
+        "P283d ①′ 合并格 $2F3C 当过接触地址：{} 帧（【P282a】：这一格破片墨 44/23 笔、壳墨 0 笔、BombDraw f5275 `00->F8`——draw 遍碰到过它没有，本尺第一次直答）",
+        watch_details.len()
+    );
+    for (f, before, sprite, own) in &watch_details {
+        println!(
+            "    f{f}: page_before=${before:02X} sprite=${sprite:02X}（{}）",
+            if *own { "own" } else { "mixed" }
+        );
+    }
+    println!(
+        "P283d ② 匹配盘点（槽 0 四门绿，整条命，不要求接触）：{} 帧 {:?}——期望【P282a】唯一条目 f{GREEN_FRAME}（geometry_green 口径含 status 闸，逐字节同构 scan_for_kill）",
+        green_frame_list.len(),
+        runs(&green_frame_list)
+    );
+    for g in greens.iter().take(24) {
+        println!(
+            "    f{} addr=${:04X} 字节 {} sprite=${:02X} page_before=${:02X} 合并行 {} 接触={}",
+            g.0, g.1, g.2, g.3, g.5, g.6, g.4
+        );
+    }
+    println!(
+        "P283d ③ 共现（接触 ∧ 槽 0 四门绿，同字节）：{} 帧 {:?}；任意槽共现（机器本会扣火）：{} 帧 {:?}——【P166a】的 `$6B01`/`$6B06` 整命 0 是另一条命（seed 0、5,283 帧），这一条命（0x0012、5,632 帧）是第一次直测",
+        co_frames.len(),
+        runs(&co_frames),
+        co_any_frames.len(),
+        runs(&co_any_frames)
+    );
+    println!(
+        "P283d ④ 单行偏移：四门绿字节的 record.row − 合并行 直方 {:?}——cmp 格（合并行）恒在记录（墨）行正上一行；扫描壳自己的墨永远点不亮它自己的行闸所测之格，要点亮 cmp 格只能靠别的墨（【P210a】行闸律 L+1 的字节级机制命名）",
+        offset_hist
+    );
+    println!(
+        "P283d ⑤ f{GREEN_FRAME} 现场：draw 日志 {} 笔（arm/行/列/有无亮格）{:?}；八格逐格——",
+        green_arrivals_log.len(),
+        green_arrivals_log
+    );
+    for g in &green_bytes {
+        println!(
+            "    炸弹槽 {:?} 顶行 {} 左列 ${:02X} 字节 {}（行 +{} 列 +{}）: sprite=${:02X} page_before=${:02X} addr=${:04X} 接触={} status闸={} 行闸={} 列闸={} 掩码闸={}{}",
+            g.bomb_slot,
+            g.row,
+            g.col,
+            g.index,
+            g.row_off,
+            g.side,
+            g.sprite,
+            g.page_before,
+            g.addr,
+            g.contact,
+            g.status_green,
+            g.row_green,
+            g.col_green,
+            g.mask_green,
+            if g.addr == WATCH {
+                "  ← 合并格 $2F3C"
+            } else {
+                ""
+            }
+        );
+    }
+    println!(
+        "    窗口槽 0：status={} pixel=${:02X} row={} twin=${:02X}；shell 0 tick 前 (active={}、x.hi=${:02X}、y.hi={}) → tick 后 (active={}、x.hi=${:02X}、y.hi={})；墨位 ({}, {}) 坐在 cmp 格 ({}, {}) 正下一行",
+        slot0.status,
+        slot0.pixel,
+        slot0.row,
+        slot0.twin,
+        green_pre.active,
+        green_pre.x.hi,
+        green_pre.y.hi,
+        green_post.active,
+        green_post.x.hi,
+        green_post.y.hi,
+        i32::from(green_post.y.hi),
+        x_pixel_to_column(u16::from(green_post.x.hi)),
+        line_row,
+        column
+    );
+    println!(
+        "★P283d 判定：kill 链两把尺整命实测——接触 {} 字节 / {} 帧（own {} / mixed {}、{} 笔 draw 遍），槽 0 四门绿 {} 帧、同字节共现 {} 帧、任意槽共现 {} 帧；$2F3C 当过接触地址 {} 帧；单行偏移直方 {:?} 恒为 1：扫描壳自己的墨永远坐在 cmp 格正下一行，能点亮 cmp 格的只能是别的墨（退休壳残墨／破片墨／另一发壳的墨）{}；门槛①{}",
+        contacts.len(),
+        contact_frames.len(),
+        own_total,
+        contacts.len() - own_total,
+        passes_contacted,
+        green_frame_list.len(),
+        co_frames.len(),
+        co_any_frames.len(),
+        watch_details.len(),
+        offset_hist,
+        if watch_details.is_empty() {
+            "——这一命的 draw 遍从没碰过 $2F3C，那格上的亮暗问题连被扫描问过的机会都没有"
+        } else {
+            "——$2F3C 被 draw 遍碰到过，见 ①′ 详单"
+        },
+        if co_frames.is_empty() && co_any_frames.is_empty() {
+            "仍开：接触与匹配从没同帧，机器从没通过这条链扣过火"
+        } else {
+            "★共现非零：机器本会通过这条链扣火，现场见 ②/③——世界不再是同一条命或新律出现"
+        }
+    );
+}
+
+/// One merge byte's scene for 【P283d】⑤: which draw pass it belongs to, which cell it
+/// merges into, what that cell held before the merge, and the four gates' verdicts one
+/// by one.
+struct GreenByte {
+    /// Which bomb slot owns this draw pass (pre-tick same row/col); `None` = no live
+    /// bomb matched this arrival.
+    bomb_slot: Option<usize>,
+    /// The sprite's top row at pass entry (`$77`).
+    row: u8,
+    /// The sprite's left column at pass entry (`Y`).
+    col: u8,
+    /// The byte's index in the sprite (0..8): row = index / 2, column = index % 2.
+    index: usize,
+    row_off: u8,
+    side: u8,
+    sprite: u8,
+    /// The page byte at the merge address before the merge — `!= 0` is the contact
+    /// condition (`$6AA7 cmp $6BCE,X`).
+    page_before: u8,
+    /// The merge address: `hires_line(row + row_off) + (col + side)`.
+    addr: u16,
+    contact: bool,
+    status_green: bool,
+    row_green: bool,
+    col_green: bool,
+    mask_green: bool,
+}
