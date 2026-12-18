@@ -1213,6 +1213,241 @@ fn p251a_probe_funnel_across_seeds() {
     }
 }
 
+/// 【P283f】排队①★新岔兑现——`$3064` 两世界对照：【P283f】的普查在词 `$0015` 骑出
+/// `(f4,964, $3064, 槽 0, 墨暗)`——与【P280a】缺口一（`$0005` × 行 22、f4,838、`$3064`、
+/// 死 10,483）**同址**；复现格是结构常数的假设第一次有跨世界样本。本批把【P282a】/【P280a】
+/// 的「先问」尺原样挂到 `$0015` 侧：这一格在这一世界里哪些帧亮、写流四槽账什么形状、
+/// f4,964 合并那一刻什么现场、距最近亮帧多远——与【P280a】台账参考值逐轴对照。
+///
+/// ★关键判别问：`$3064` 的缺口签名在 `$0015` 侧是**时间**还是**空间**——`$0005` 侧壳墨
+/// 20 笔／9 帧段（弹壳来过、没在合并帧＝时间缺口）；`$2F3C`（`$0012` 侧）壳墨 0 笔
+/// （弹壳路径从没来过＝空间缺口）。`$0015` 侧壳墨几笔，把 `$3064` 钉进哪一种签名，
+/// 就是本批的核心读数。
+///
+/// ★守卫三枚（防空转，【P280a】原样）：death == 10,231（【P283f】普查原读数）；
+/// `geometry_green` 恰是 `(4964, $3064, 0, false)` 那一条；写流非空。结构一致性（仪表自证，
+/// 【P280a】同款含那次跳过环修后的写法）：帧数 = death + 1；tick 前字节帧间连续；每笔写
+/// before == 上一笔 after（首笔 == 该帧 tick 前字节）；tick 后 == 写流累计。
+#[test]
+#[ignore = "P283g 探针：$3064 两世界对照——先问尺挂 $0015 侧（一条命，约 12~25 s）"]
+fn p283g_the_recurring_gap_cell_asks_the_second_world_about_3064() {
+    /// f4,964 的合并格：`$3064`（词 `$0015` × 行 22 长命的 geometry_green 唯一条目，
+    /// 与【P280a】缺口一同址）。
+    const WATCH: u16 = 12388;
+    /// 这条命的死亡帧（【P283f】普查原读数）。
+    const DEATH: u32 = 10_231;
+    /// 三闸同帧全绿那一帧（【P283f】普查原读数）。
+    const GREEN_FRAME: u32 = 4964;
+    let r = p263_ride_joint(
+        0x0015,
+        aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+        20_000,
+        Some(WATCH),
+    );
+    // —— 守卫三枚（防空转）：这条命必须是【P283f】原读数的那条，watch 钩子不许空转 ——
+    assert_eq!(
+        r.death, DEATH,
+        "命变了：本探针钉死在【P283f】的普查原读数上"
+    );
+    assert_eq!(
+        r.joint.geometry_green,
+        vec![(GREEN_FRAME, WATCH, 0, false)],
+        "geometry_green 不再是【P283f】那一条"
+    );
+    assert!(
+        !r.watch_writes.is_empty(),
+        "这一格的写流是空的——watch 钩子在空转"
+    );
+    // —— 结构一致性（仪表自证，【P280a】同款）——
+    assert_eq!(
+        r.watch_frames.len(),
+        DEATH as usize + 1,
+        "watch_frames 应每帧一条，含死亡帧"
+    );
+    for i in 1..r.watch_frames.len() {
+        assert_eq!(
+            r.watch_frames[i].0,
+            r.watch_frames[i - 1].1,
+            "f{i}：tick 前字节与上一帧 tick 后不连续——写流漏了一笔"
+        );
+    }
+    let mut writes = r.watch_writes.iter();
+    let mut current = writes.next();
+    for (index, &(pre, post)) in r.watch_frames.iter().enumerate() {
+        let frame = index as u32;
+        let mut byte = pre;
+        while let Some(&(wframe, before, after, _)) = current {
+            assert!(wframe >= frame, "写流帧号倒退：f{frame} 遇到 f{wframe}");
+            if wframe > frame {
+                break;
+            }
+            assert_eq!(
+                before, byte,
+                "f{frame}：这笔写的 before 与上一笔／tick 前字节不连续"
+            );
+            byte = after;
+            current = writes.next();
+        }
+        assert_eq!(post, byte, "f{frame}：tick 后字节与写流对不上");
+    }
+    assert!(current.is_none(), "有写落在帧程之外");
+    // —— 读数（进台账，【P280a】同款）——
+    /// 帧号序列 → 连续段（起, 止）。
+    fn runs(frames: &[u32]) -> Vec<(u32, u32)> {
+        let mut out: Vec<(u32, u32)> = Vec::new();
+        for &f in frames {
+            match out.last_mut() {
+                Some((_, last)) if *last + 1 == f => *last = f,
+                _ => out.push((f, f)),
+            }
+        }
+        out
+    }
+    let show = |label: &str, frames: &[u32]| {
+        let segs = runs(frames);
+        println!(
+            "P283g {label}亮帧：共 {} 帧｜首 {:?}｜末 {:?}｜段（至多列 64 段，共 {} 段）{:?}",
+            frames.len(),
+            frames.first(),
+            frames.last(),
+            segs.len(),
+            &segs[..segs.len().min(64)]
+        );
+    };
+    let pre_lit: Vec<u32> = r
+        .watch_frames
+        .iter()
+        .enumerate()
+        .filter(|(_, (pre, _))| *pre != 0)
+        .map(|(i, _)| i as u32)
+        .collect();
+    let post_lit: Vec<u32> = r
+        .watch_frames
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, post))| *post != 0)
+        .map(|(i, _)| i as u32)
+        .collect();
+    show("tick 前（入口闸口径）", &pre_lit);
+    show("tick 后（本帧擦／画遍之后）", &post_lit);
+    println!(
+        "P283g f{GREEN_FRAME}（三闸同帧全绿）本帧：watch (tick 前, tick 后)={:?}｜geometry_green 口径墨亮=false｜本帧写流={:?}",
+        r.watch_frames[GREEN_FRAME as usize],
+        r.watch_writes
+            .iter()
+            .filter(|w| w.0 == GREEN_FRAME)
+            .collect::<Vec<_>>()
+    );
+    for (label, frames) in [("tick 前", &pre_lit), ("tick 后", &post_lit)] {
+        println!(
+            "P283g f{GREEN_FRAME} 距最近亮帧（{label}口径）＝{:?}",
+            frames.iter().map(|f| f.abs_diff(GREEN_FRAME)).min()
+        );
+    }
+    let mut count: BTreeMap<usize, u32> = BTreeMap::new();
+    for w in &r.watch_writes {
+        *count.entry(w.3).or_insert(0) += 1;
+    }
+    for (&slot, &n) in &count {
+        let frames: Vec<u32> = r
+            .watch_writes
+            .iter()
+            .filter(|w| w.3 == slot)
+            .map(|w| w.0)
+            .collect();
+        println!(
+            "P283g 写流槽 {slot}（{:?}）：共 {n} 笔，帧段 {:?}",
+            PageWriter::ALL[slot],
+            runs(&frames)
+        );
+    }
+    let shell_frames: Vec<u32> = r
+        .watch_writes
+        .iter()
+        .filter(|w| w.3 == p252_slot(PageWriter::ShellPixel))
+        .map(|w| w.0)
+        .collect();
+    let shrapnel_frames: Vec<u32> = r
+        .watch_writes
+        .iter()
+        .filter(|w| w.3 == p252_slot(PageWriter::Shrapnel))
+        .map(|w| w.0)
+        .collect();
+    let bomb_writes: Vec<(u32, String, PageWriter)> = r
+        .watch_writes
+        .iter()
+        .filter(|w| {
+            w.3 == p252_slot(PageWriter::BombErase) || w.3 == p252_slot(PageWriter::BombDraw)
+        })
+        .map(|w| {
+            (
+                w.0,
+                format!("{:02X}->{:02X}", w.1, w.2),
+                PageWriter::ALL[w.3],
+            )
+        })
+        .collect();
+    println!("P283g 炸弹自己对这一格的写（帧, before→after, 写者）＝{bomb_writes:?}");
+    // —— ★破片×合并帧（【P283e】尺）——
+    let nearest = shrapnel_frames
+        .iter()
+        .min_by_key(|f| (*f).abs_diff(GREEN_FRAME))
+        .copied();
+    println!(
+        "P283g 破片×合并帧：破片写 {} 笔；离绿帧 f{GREEN_FRAME} 最近的破片写＝{nearest:?}（差 {} 帧）；破片在绿帧本身写过这格＝{}",
+        shrapnel_frames.len(),
+        nearest.map(|f| f.abs_diff(GREEN_FRAME)).unwrap_or(0),
+        shrapnel_frames.contains(&GREEN_FRAME)
+    );
+    // —— ★两世界对照（【P280a】台账参考值硬编码，本批计算值并列打印）——
+    let n_shell = shell_frames.len();
+    let n_shrapnel = shrapnel_frames.len();
+    let n_bomb_draw = count
+        .get(&p252_slot(PageWriter::BombDraw))
+        .copied()
+        .unwrap_or(0);
+    let n_bomb_erase = count
+        .get(&p252_slot(PageWriter::BombErase))
+        .copied()
+        .unwrap_or(0);
+    let others =
+        r.watch_writes.len() - n_shell - n_shrapnel - n_bomb_draw as usize - n_bomb_erase as usize;
+    println!(
+        "P283g 两世界对照（$3064）：$0005 侧（【P280a】台账）＝亮帧 57/57（首 f145／f144、末 f10395／f10394）、ShellPixel 20 笔／9 段、Shrapnel 98 笔／52 段（不去重）、BombDraw 2（f4838 00->E0／f10379 00->80）、BombErase 2（f4839 E0->00／f10380 80->00）；$0015 侧（本批算）＝亮帧 {} / {}（首 {:?}／{:?}）、ShellPixel {} 笔、Shrapnel {} 笔、BombDraw {} 笔、BombErase {} 笔、其余写者 {} 笔",
+        pre_lit.len(),
+        post_lit.len(),
+        pre_lit.first(),
+        post_lit.first(),
+        n_shell,
+        n_shrapnel,
+        n_bomb_draw,
+        n_bomb_erase,
+        others
+    );
+    let lit_note = if pre_lit.contains(&GREEN_FRAME) {
+        format!(
+            "f{GREEN_FRAME} 合并那一刻（tick 前口径）其实是亮的（{:02X}）——geometry_green 的暗与 watch 打架，先查这个",
+            r.watch_frames[GREEN_FRAME as usize].0
+        )
+    } else {
+        format!(
+            "f{GREEN_FRAME} 合并那一刻（tick 前口径）这一格是暗的（{:02X}）；整条命 tick 前亮帧共 {} 帧——入口闸从未在三闸全绿的时刻看见这一格有墨",
+            r.watch_frames[GREEN_FRAME as usize].0,
+            pre_lit.len()
+        )
+    };
+    let shell_note = if shell_frames.is_empty() {
+        "ShellPixel（弹壳墨）整条命一笔都没写过这一格——空间缺口签名（$2F3C 同款）".to_string()
+    } else {
+        format!(
+            "ShellPixel 写过这一格 {} 笔，帧段 {:?}",
+            shell_frames.len(),
+            runs(&shell_frames)
+        )
+    };
+    println!("★P283g 判定：{shell_note}；{lit_note}");
+}
+
 /// 【P251a】the retraction, quoted from the listing: the scan's entry **is** a branch on the
 /// merge, for both sprite bytes. This is the line 【P250a】 did not read before concluding that
 /// `lit_before` was only the domain's business — and it is why the two addresses the funnel
