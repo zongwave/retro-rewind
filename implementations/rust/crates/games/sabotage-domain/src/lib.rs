@@ -149,4 +149,6 @@ mod hex_budget_tests;
 #[cfg(test)]
 mod lifecycle_tests;
 #[cfg(test)]
+mod machine_shape_census_tests;
+#[cfg(test)]
 mod page_stream_tests;
