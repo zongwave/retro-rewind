@@ -3146,12 +3146,21 @@ struct P259bReport {
     /// 所以这一条数的正确读数应当是 **0**。它还留着，是因为「无人反驳」这一栏从此必须是
     /// **空集**，而空集也要有人钉着——留着数，它一旦回到非零就是口径 A 塌了的警报。
     printout_unread_frames: u32,
+    /// 【P280a】watched 格（[`p263_ride_joint`] 的 `watch` 参数）逐帧两枚字节：
+    /// `(tick 前, tick 后)`，下标＝帧号。tick 前＝入口闸在 merge 那一刻读到的字节
+    /// （`alive = before != 0` 同口径）；tick 后＝本帧擦遍／画遍跑完之后的字节。
+    /// `watch = None` 时恒空。
+    watch_frames: Vec<(u8, u8)>,
+    /// 【P280a】watched 格的写流：`(帧, before, after, 写者槽)`——写者槽＝[`PageWriter::ALL`]
+    /// 里的位置（[`p252_slot`] 口径，11＝`ShellPixel`）。帧内多笔按写流原序；
+    /// `before == after` 的空写不进 [`Screen::page_changes`]，这里也就没有。
+    watch_writes: Vec<(u32, u8, u8, usize)>,
 }
 
 /// 【P263a】下面那趟骑乘的 **seed-0 特例**：开机词 `$0000` ＋ 送墨表第 **21** 行 ＋
 /// [`P259B_CAP`] 帧上限。【P259b】/【P261a】/【P262a】三批钉下的每一位读数都骑在这一趟上。
 fn p259b_ride_ink_over_the_board() -> P259bReport {
-    p263_ride_joint(0, aim_at_the_lowest_bomb, P259B_CAP)
+    p263_ride_joint(0, aim_at_the_lowest_bomb, P259B_CAP, None)
 }
 
 /// 骑【P259a】那条「先打最低那枚炸弹」的对账命，逐 merge 字节问两件事：
@@ -3169,7 +3178,10 @@ fn p259b_ride_ink_over_the_board() -> P259bReport {
 ///
 /// 【P263a】把三个从没动过的自由度（**开机词／律／帧上限**）摊开成参数：★除此之外函数体
 /// 逐字未动，故 `seed = 0` 这一趟的读数必须与【P262a】钉下的每一位相同（第一颗牙就在这条上）。
-fn p263_ride_joint(seed: u16, law: BotLaw, cap: u32) -> P259bReport {
+/// 【P280a】第四个参数 `watch`：`Some(addr)` 时每帧加记这一格的 tick 前／tick 后字节与写流
+/// （[`P259bReport::watch_frames`]／[`P259bReport::watch_writes`]）；`None` 时两本账恒空，
+/// 其余逐字不动。
+fn p263_ride_joint(seed: u16, law: BotLaw, cap: u32, watch: Option<u16>) -> P259bReport {
     let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
     state.law = Some(law);
     game.arm_page_change_log();
@@ -3241,6 +3253,24 @@ fn p263_ride_joint(seed: u16, law: BotLaw, cap: u32) -> P259bReport {
             frame,
             &mut NoTap,
         );
+        // 【P280a】watched 格：这一帧的 tick 前／tick 后字节＋写流都记上。钩子在 `match out`
+        // **之前**——死亡帧（第一次离开 MAIN 的那一帧）也骑过 tick，同样记。
+        if let Some(watch) = watch {
+            let index = usize::from(watch - HIRES_PAGE_BASE);
+            let pre = page_before_tick[index];
+            let post = game.page().page()[index];
+            report.watch_frames.push((pre, post));
+            for change in game.page().page_changes() {
+                if change.addr == watch {
+                    report.watch_writes.push((
+                        frame,
+                        change.before,
+                        change.after,
+                        p252_slot(change.writer),
+                    ));
+                }
+            }
+        }
         // 【P265a】数的是「机器侧读不出这一枚」的帧数。【P265a】那时它是全量；【P268a】
         // 口径 A 之后应当一帧都不记（下面 p265a 的证人把这条钉成 0）。
         if m.domain_snapshot().printout.is_none() {
@@ -4118,7 +4148,7 @@ const P263A_PROBE_CAP: u32 = 16_000;
 /// 交汇」——那是「任何合法激励都不行」这句话里唯一还没被机器问过的那一半。
 #[test]
 fn p263a_a_second_word_never_brings_the_three_gates_together() {
-    let r = p263_ride_joint(P263A_WORD, aim_at_the_lowest_bomb, P259B_CAP);
+    let r = p263_ride_joint(P263A_WORD, aim_at_the_lowest_bomb, P259B_CAP, None);
     let j = &r.joint;
     println!(
         "P263a 词 {P263A_WORD:#06x} 死亡 {} | 落笔格 {} | 视图 {} | 活槽视图 {} | 行闸绿 {} \
@@ -4258,7 +4288,7 @@ fn p263a_joint_funnel_over_four_words() {
                 aim_at_the_lowest_bomb_and_fire_only_when_aimed as BotLaw,
             ),
         ] {
-            let r = p263_ride_joint(seed, law, P263A_PROBE_CAP);
+            let r = p263_ride_joint(seed, law, P263A_PROBE_CAP, None);
             let j = &r.joint;
             println!(
                 "P263a 词 {seed:#06x} {name}：死亡 {} | 落笔格 {} | 视图 {} | 活槽 {} \
@@ -4329,7 +4359,7 @@ fn p266a_do_the_static_fields_ever_move_on_another_life() {
                 aim_at_the_lowest_bomb_and_fire_only_when_aimed as BotLaw,
             ),
         ] {
-            let r = p263_ride_joint(seed, law, P263A_PROBE_CAP);
+            let r = p263_ride_joint(seed, law, P263A_PROBE_CAP, None);
             let moved: Vec<&str> = WATCH
                 .iter()
                 .copied()
@@ -4385,7 +4415,7 @@ fn p266a_a_life_nobody_plays_walks_the_saboteur_into_the_frame_diff() {
     let quiet = [(0x0000u16, 719_u32, 8_u32, 1_u32), (0x291B, 1_130, 68, 217)];
     let mut walked = Vec::new();
     for (seed, death, ground_moves, saboteur_moves) in quiet {
-        let r = p263_ride_joint(seed, nobody_pulls_the_trigger, P263A_PROBE_CAP);
+        let r = p263_ride_joint(seed, nobody_pulls_the_trigger, P263A_PROBE_CAP, None);
         println!(
             "P266a 词 {seed:#06x} 没人玩：死亡 {} | 帧边界 {} | 动过 {} 枚 | ground {:?} \
              | saboteur {:?} | sabotage_side {:?} | 计时器 {:?}",
@@ -4747,6 +4777,7 @@ fn p263a_the_longer_life_meets_all_three_gates_once_on_a_dark_mirror_cell() {
         0,
         aim_at_the_lowest_bomb_and_fire_only_when_aimed,
         P259B_CAP,
+        None,
     );
     let j = &r.joint;
     println!(
@@ -4882,6 +4913,7 @@ fn p264a_the_last_mile_is_one_pixel_bit_and_the_row_gate_is_one_frame_wide() {
         0,
         aim_at_the_lowest_bomb_and_fire_only_when_aimed,
         P259B_CAP,
+        None,
     );
     let j = &r.joint;
     println!(
@@ -5132,7 +5164,7 @@ fn p278a_the_draw_kill_census_over_sixteen_new_lives() {
         ),
     ] {
         for word in words {
-            let outcome = std::panic::catch_unwind(|| p263_ride_joint(word, law, CAP));
+            let outcome = std::panic::catch_unwind(|| p263_ride_joint(word, law, CAP, None));
             match outcome {
                 Ok(r) => {
                     let j = &r.joint;
@@ -5219,4 +5251,197 @@ fn p278a_the_draw_kill_census_over_sixteen_new_lives() {
             candidates.len()
         );
     }
+}
+
+/// 【P280a】【P264a】排队②原话：「**同一格在哪一帧是亮的**」——词 `$0005` × 行 22
+/// （律 `aim_at_the_lowest_bomb_and_fire_only_when_aimed`，长命 death **10,483** 帧）的
+/// 合并格 addr 12388（`$3064`，f4,838）：【P278a】普查里槽 0 三闸同帧全绿、但合并那一刻
+/// 格是**暗**的唯一一条（`geometry_green = [(4838, 12388, 0, false)]`）——几何能交汇，
+/// 墨缺席。本探针给这一格挂 watch 骑同一条命，逐帧记 tick 前／tick 后字节＋写流，
+/// 答三问：
+///
+/// 1. 这一格的墨这一辈子里**哪些帧亮着**（tick 前／tick 后两套口径都算）；
+/// 2. 每笔墨是**谁送的、谁擦的**（写者槽点名），`ShellPixel` 可曾到过这一格；
+/// 3. f4,838（三闸同帧全绿那帧）这一格的字节是什么、距最近的亮帧多远。
+///
+/// ★守卫三枚（防空转）：death == 10,483；`geometry_green` 恰是 P278a 那一条；写流非空。
+/// 结构一致性（仪表自证）：帧数 = death + 1；tick 前字节帧间连续；每笔写的 before ==
+/// 上一笔的 after（首笔 == 该帧 tick 前字节）；tick 后字节 == 该帧及之前最后一笔的
+/// after（无笔 == tick 前字节）。其余读数走 println 进台账（P278a 模式），**不反调断言**。
+#[test]
+#[ignore = "P280a 探针：f4,838 合并格逐帧扫描（一条命，约 15~30 s）"]
+fn p280a_the_ink_gap_cell_asks_which_frames_it_is_lit() {
+    /// f4,838 的合并格：`$3064`（词 `$0005` × 行 22 长命的 geometry_green 唯一条目）。
+    const WATCH: u16 = 12388;
+    /// 这条命的死亡帧（P278a 普查原读数）。
+    const DEATH: u32 = 10_483;
+    /// 三闸同帧全绿那一帧（geometry_green 的帧号）。
+    const GREEN_FRAME: u32 = 4838;
+    let r = p263_ride_joint(
+        0x0005,
+        aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+        20_000,
+        Some(WATCH),
+    );
+    // —— 守卫三枚（防空转）：这条命必须是 P278a 原读数的那条，watch 钩子不许空转 ——
+    assert_eq!(r.death, DEATH, "命变了：本探针钉死在 P278a 的原读数上");
+    assert_eq!(
+        r.joint.geometry_green,
+        vec![(GREEN_FRAME, WATCH, 0, false)],
+        "geometry_green 不再是 P278a 那一条"
+    );
+    assert!(
+        !r.watch_writes.is_empty(),
+        "这一格的写流是空的——watch 钩子在空转"
+    );
+    // —— 结构一致性（仪表自证）——
+    assert_eq!(
+        r.watch_frames.len(),
+        DEATH as usize + 1,
+        "watch_frames 应每帧一条，含死亡帧"
+    );
+    for i in 1..r.watch_frames.len() {
+        assert_eq!(
+            r.watch_frames[i].0,
+            r.watch_frames[i - 1].1,
+            "f{i}：tick 前字节与上一帧 tick 后不连续——写流漏了一笔"
+        );
+    }
+    // 写流按帧序推进，帧也按序迭代：`current` 恒指向第一笔未消费的写
+    // （wframe ≥ frame）。★第一版在这里栽过跟头：跳过环写成「wframe ≠ frame
+    // 就推进」，于是 f0 一趟把整本写流丢光，此后每帧都拿 pre 当期望——
+    // f144 那格字节真变了一笔（有记录的写），却报成「写流对不上」。
+    let mut writes = r.watch_writes.iter();
+    let mut current = writes.next();
+    for (index, &(pre, post)) in r.watch_frames.iter().enumerate() {
+        let frame = index as u32;
+        let mut byte = pre;
+        while let Some(&(wframe, before, after, _)) = current {
+            assert!(wframe >= frame, "写流帧号倒退：f{frame} 遇到 f{wframe}");
+            if wframe > frame {
+                break;
+            }
+            assert_eq!(
+                before, byte,
+                "f{frame}：这笔写的 before 与上一笔／tick 前字节不连续"
+            );
+            byte = after;
+            current = writes.next();
+        }
+        assert_eq!(post, byte, "f{frame}：tick 后字节与写流对不上");
+    }
+    assert!(current.is_none(), "有写落在帧程之外");
+    // —— 读数（进台账）——
+    /// 帧号序列 → 连续段（起, 止）。
+    fn runs(frames: &[u32]) -> Vec<(u32, u32)> {
+        let mut out: Vec<(u32, u32)> = Vec::new();
+        for &f in frames {
+            match out.last_mut() {
+                Some((_, last)) if *last + 1 == f => *last = f,
+                _ => out.push((f, f)),
+            }
+        }
+        out
+    }
+    let show = |label: &str, frames: &[u32]| {
+        let segs = runs(frames);
+        println!(
+            "P280a {label}亮帧：共 {} 帧｜首 {:?}｜末 {:?}｜段（至多列 64 段，共 {} 段）{:?}",
+            frames.len(),
+            frames.first(),
+            frames.last(),
+            segs.len(),
+            &segs[..segs.len().min(64)]
+        );
+    };
+    let pre_lit: Vec<u32> = r
+        .watch_frames
+        .iter()
+        .enumerate()
+        .filter(|(_, (pre, _))| *pre != 0)
+        .map(|(i, _)| i as u32)
+        .collect();
+    let post_lit: Vec<u32> = r
+        .watch_frames
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, post))| *post != 0)
+        .map(|(i, _)| i as u32)
+        .collect();
+    show("tick 前（入口闸口径）", &pre_lit);
+    show("tick 后（本帧擦／画遍之后）", &post_lit);
+    println!(
+        "P280a f{GREEN_FRAME}（三闸同帧全绿）本帧：watch (tick 前, tick 后)={:?}｜geometry_green 口径墨亮=false｜本帧写流={:?}",
+        r.watch_frames[GREEN_FRAME as usize],
+        r.watch_writes
+            .iter()
+            .filter(|w| w.0 == GREEN_FRAME)
+            .collect::<Vec<_>>()
+    );
+    for (label, frames) in [("tick 前", &pre_lit), ("tick 后", &post_lit)] {
+        println!(
+            "P280a f{GREEN_FRAME} 距最近亮帧（{label}口径）＝{:?}",
+            frames.iter().map(|f| f.abs_diff(GREEN_FRAME)).min()
+        );
+    }
+    let mut count: BTreeMap<usize, u32> = BTreeMap::new();
+    for w in &r.watch_writes {
+        *count.entry(w.3).or_insert(0) += 1;
+    }
+    for (slot, n) in count {
+        let frames: Vec<u32> = r
+            .watch_writes
+            .iter()
+            .filter(|w| w.3 == slot)
+            .map(|w| w.0)
+            .collect();
+        println!(
+            "P280a 写流槽 {slot}（{:?}）：共 {n} 笔，帧段 {:?}",
+            PageWriter::ALL[slot],
+            runs(&frames)
+        );
+    }
+    let shell_frames: Vec<u32> = r
+        .watch_writes
+        .iter()
+        .filter(|w| w.3 == p252_slot(PageWriter::ShellPixel))
+        .map(|w| w.0)
+        .collect();
+    let shell_note = if shell_frames.is_empty() {
+        "ShellPixel（弹壳墨）整条命一笔都没写过这一格".to_string()
+    } else {
+        format!(
+            "ShellPixel 写过这一格 {} 笔，帧段 {:?}",
+            shell_frames.len(),
+            runs(&shell_frames)
+        )
+    };
+    let bomb_writes: Vec<(u32, String, PageWriter)> = r
+        .watch_writes
+        .iter()
+        .filter(|w| {
+            w.3 == p252_slot(PageWriter::BombErase) || w.3 == p252_slot(PageWriter::BombDraw)
+        })
+        .map(|w| {
+            (
+                w.0,
+                format!("{:02X}->{:02X}", w.1, w.2),
+                PageWriter::ALL[w.3],
+            )
+        })
+        .collect();
+    println!("P280a 炸弹自己对这一格的写（帧, before→after, 写者）＝{bomb_writes:?}");
+    let lit_note = if pre_lit.contains(&GREEN_FRAME) {
+        format!(
+            "f{GREEN_FRAME} 合并那一刻（tick 前口径）其实是亮的（{:02X}）——geometry_green 的暗与 watch 打架，先查这个",
+            r.watch_frames[GREEN_FRAME as usize].0
+        )
+    } else {
+        format!(
+            "f{GREEN_FRAME} 合并那一刻（tick 前口径）这一格是暗的（{:02X}）；整条命 tick 前亮帧共 {} 帧——入口闸从未在三闸全绿的时刻看见这一格有墨",
+            r.watch_frames[GREEN_FRAME as usize].0,
+            pre_lit.len()
+        )
+    };
+    println!("★P280a 判定：{shell_note}；{lit_note}");
 }
