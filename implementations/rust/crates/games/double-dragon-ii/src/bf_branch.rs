@@ -121,9 +121,9 @@ pub const SCAN_GATE_DOMAIN_FRAMES: [(&str, u64); 3] = [
 /// this roster is an extrapolation this crate checks but they do not.
 pub const SCAN_GATE_C1_WRITERS: [&str; 4] = ["ph$1d7fb", "ph$09804", "ph$19049", "ph$18b19"];
 
-/// Their positive sample for the arm value, kept as data with its band attached:
-/// `tape_play_l12`, boot 1, frame 9096, the `sta $c1,X` at `ph$19049` wrote `$04 → $11`
-/// and held it 233 frames until frame 9328 (P5b140 §4, sha `9644b113…`).
+/// Their positive samples for the arm value, kept as data with band and frame attached.
+/// Each is one `sta $c1,X` at `ph$19049` writing `$04 → $11` and holding it: l12 for 233
+/// frames (until 9328), advL4 for 266 (until 10028).
 ///
 /// Four fields, because the two instruments label one write two ways. Their §4 quotes the
 /// `ph` field their probe records (their §0 labels it `ph(post-PC)`); this channel's
@@ -134,14 +134,29 @@ pub const SCAN_GATE_C1_WRITERS: [&str; 4] = ["ph$1d7fb", "ph$09804", "ph$19049",
 /// is this channel's spelling of the station their third field names, and the leg verifies
 /// it against rows we hold.
 ///
-/// **That band is not one of the three this crate reads**, and the leg asserts exactly
-/// that. This file's claim is “not `0x11` in the domain of these three windows”, theirs is
-/// “`$11` happens, on a fourth band, from one of the four stations above”. Both stand side
-/// by side — what is no longer allowed is the inference “so `$00C1` never holds `$11`”.
-/// Adding a fourth band to [`SCAN_GATE_DOMAIN_FRAMES`] forces that assertion to be
-/// re-decided by whoever adds it.
-pub const SCAN_GATE_ARM_VALUE_SAMPLE_ELSEWHERE: (&str, u64, &str, &str) =
-    ("tape_play_l12", 9096, "ph$1904b", "ph$19049");
+/// There are **two** samples, and they test different things — which is the point.
+///
+/// 1. `tape_play_l12` / frame 9096 (their P5b140 §4, sha `9644b113…`): a band this crate
+///    does **not** read. Their claim and mine sit side by side; what is no longer allowed
+///    is the inference “so `$00C1` never holds `$11`”.
+/// 2. `tape_advL4` / frame 9762 (their P5b142 §4, sha `3dc3d43e…` — `sta $c1,X` wrote
+///    `$04 → $11`, held 266 frames, chain starved for the same window): **this band is one
+///    of the three this crate reads**, and `0x11` genuinely occurs in it — at frame 9762,
+///    inside their window `[2500,13700)` and outside our pinned prefix of 4200 frames. So
+///    the second entry is not a contradiction of the domain sentence, it is the case the
+///    window pin exists for: the leg checks `frame >= window`, which is what separates
+///    “different window” from “different instrument”. Shorten our advL4 window and both
+///    sentences stand; lengthen it past 9762 and this leg stops the reader before the
+///    domain claim can quietly become false.
+///
+/// Registering the second entry also forces the two registers to stay honest about which
+/// bands this crate reads: an entry whose band is read but absent from
+/// [`SCAN_GATE_DOMAIN_FRAMES`] has no window to be compared against, and that is an error
+/// rather than a free pass.
+pub const SCAN_GATE_ARM_VALUE_SAMPLES: [(&str, u64, &str, &str); 2] = [
+    ("tape_play_l12", 9096, "ph$1904b", "ph$19049"),
+    ("tape_advL4", 9762, "ph$1904b", "ph$19049"),
+];
 
 /// play1 (band 0).
 #[must_use]

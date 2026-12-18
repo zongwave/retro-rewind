@@ -28,7 +28,7 @@ use std::sync::OnceLock;
 
 use double_dragon_ii::bf_branch::{
     BfChannel, BAND_ADVL4, BAND_FUZZ_LONG, BAND_PLAY1, BF_CHANNEL_SCHEMA, BRANCH_ARM_VALUE,
-    SCAN_GATE_ARMED_CELL, SCAN_GATE_ARMED_SAMPLE, SCAN_GATE_ARM_VALUE_SAMPLE_ELSEWHERE,
+    SCAN_GATE_ARMED_CELL, SCAN_GATE_ARMED_SAMPLE, SCAN_GATE_ARM_VALUE_SAMPLES,
     SCAN_GATE_C1_WRITERS, SCAN_GATE_DOMAIN_FRAMES, SCAN_GATE_FIRST_ARM_VALUE,
 };
 
@@ -2545,13 +2545,15 @@ fn a_sum_row_reporting_orphan_pairings_stops_the_reader() {
 /// of those four are `LDY #$0B` / `LDA ($2B),Y` / `STA $c1,X`, i.e. they copy a script
 /// record byte — which is exactly why a fourth band can hold `0x11` while these three do
 /// not: the byte comes out of a record, and the records differ. Their positive sample
-/// ([`SCAN_GATE_ARM_VALUE_SAMPLE_ELSEWHERE`]) is registered with its band, and the band is
-/// asserted **not** to be one of ours.
+/// ([`SCAN_GATE_ARM_VALUE_SAMPLES`]) is registered with its band and frame. The l12 one is
+/// on a band we do not read; the advL4 one (frame 9762, their P5b142 §4) is on a band we
+/// **do** read — and the leg asserts its frame is outside our pinned 4200-frame prefix, so
+/// the two readings stay a window difference rather than an instrument disagreement.
 ///
-/// Does **not** prove `$00C1` can never hold `0x11` — it has been observed, on
-/// `tape_play_l12` (P5b140 §4: `ph$1904b` wrote `$04 → $11` for 233 frames), so "never"
-/// is off the table independent of this leg; the three windows here only say it did not
-/// happen between their writes. `pokes` bypass this channel, and the fill byte `255` is
+/// Does **not** prove `$00C1` can never hold `0x11` — it has been observed on `tape_play_l12`
+/// (P5b140 §4) **and** on `tape_advL4` at frame 9762 (P5b142 §4, outside the 4200 frames this
+/// channel holds), so "never" is off the table independent of this leg; the three windows
+/// here only say it did not happen between the writes these files hold. `pokes` bypass this channel, and the fill byte `255` is
 /// in the domain without ever being written. Does not prove the gate is dead code — their
 /// §2 calls the all-match branch **unobserved**, not impossible, and the four-station
 /// roster does not explain what selects a record carrying `$11`. Says nothing about who
@@ -2583,7 +2585,9 @@ fn the_scan_gate_finds_nothing_to_match_in_the_cell_it_reads() {
         let channel = band(name);
         assert_eq!(
             channel.meta.frames_run, frames,
-            "{name}: the channel now replays {} frames, not {frames}: this leg's domain              claim is a statement about a window, so widening it is a decision, not a              side effect of re-recording",
+            "{name}: the channel now replays {} frames, not {frames}: this leg's domain claim \
+             is a statement about a window, so widening it is a decision, not a side effect of \
+             re-recording",
             channel.meta.frames_run,
         );
     }
@@ -2600,7 +2604,8 @@ fn the_scan_gate_finds_nothing_to_match_in_the_cell_it_reads() {
         for station in &seen {
             assert!(
                 SCAN_GATE_C1_WRITERS.contains(station),
-                "{name}: $00C1 row from {station}, outside the closed writer roster                  {SCAN_GATE_C1_WRITERS:?} — a new source of values for this cell",
+                "{name}: $00C1 row from {station}, outside the closed writer roster \
+                 {SCAN_GATE_C1_WRITERS:?} — a new source of values for this cell",
             );
         }
         assert!(
@@ -2632,47 +2637,72 @@ fn the_scan_gate_finds_nothing_to_match_in_the_cell_it_reads() {
         play1[SCAN_GATE_ARMED_CELL] != play1[5],
         "$00C1 and $00C4 report the same domain: the per-cell split collapsed"
     );
-    // Their positive sample lives on a band this crate does not read, so the two claims
-    // cannot be collapsed into one another from inside this file. If someone adds that
-    // band to the domain table, the absence assertion at the top of this leg becomes a
-    // real assertion about a real `0x11` and has to be re-decided on purpose.
-    // Their positive sample lives on a band this crate does not read, so the two claims
-    // cannot be collapsed into one another from inside this file. If someone adds that
-    // band to the domain table, the absence assertion at the top of this leg becomes a
-    // claim about a band where `0x11` is known to occur, and has to be re-decided.
-    let (foreign_band, foreign_frame, their_label, our_label) =
-        SCAN_GATE_ARM_VALUE_SAMPLE_ELSEWHERE;
-    assert!(
-        ![BAND_PLAY1, BAND_ADVL4, BAND_FUZZ_LONG].contains(&foreign_band),
-        "{foreign_band} is now read here, so `{:#04x} absent from the domain` and \
-         `{:#04x} written at frame {foreign_frame}` describe the same band and cannot \
-         both stay as they are",
-        SCAN_GATE_FIRST_ARM_VALUE,
-        SCAN_GATE_FIRST_ARM_VALUE,
-    );
-    assert!(
-        SCAN_GATE_C1_WRITERS.contains(&our_label),
-        "their sample station {their_label} maps to {our_label}, which is not in the \
-         writer roster {SCAN_GATE_C1_WRITERS:?}: the sample would need a fifth writer",
-    );
-    // The label mapping is not taken on faith: a row we hold must name the station the
-    // sample is attributed to, and it must be the same store instruction.
-    let mapped = [BAND_PLAY1, BAND_ADVL4, BAND_FUZZ_LONG]
+    // Their positive samples: one band we do not read, one band we **do** read but only as
+    // a prefix that stops before their frame. Each entry is checked against the window
+    // register, so "different window" and "different instrument" cannot be confused, and so
+    // that the two registers cannot disagree about which bands this crate reads.
+    let read_here = |band_name: &str| {
+        SCAN_GATE_DOMAIN_FRAMES
+            .iter()
+            .any(|(name, _)| *name == band_name)
+    };
+    let inside = SCAN_GATE_ARM_VALUE_SAMPLES
         .iter()
-        .flat_map(|name| band(name).writes.iter())
-        .filter(|row| row.slot as usize == SCAN_GATE_ARMED_CELL && row.station == *our_label)
-        .inspect(|row| {
-            assert_eq!(
-                row.text, "sta $c1,X",
-                "the station their sample is attributed to carries a different \
-                 instruction here: their probe and this channel are not naming one store",
-            );
-        })
+        .filter(|(band_name, ..)| read_here(band_name))
         .count();
     assert!(
-        mapped > 0,
-        "no row on our three bands carries station {our_label}, so their sample station \
-         {their_label} is not the instruction this channel's roster member {our_label} \
-         labels after all",
+        inside >= 1 && inside < SCAN_GATE_ARM_VALUE_SAMPLES.len(),
+        "the sample register has {inside} of {} entries on bands this crate reads: at least \
+         one of each kind is what makes the two checks below mean something",
+        SCAN_GATE_ARM_VALUE_SAMPLES.len(),
     );
+    for (foreign_band, foreign_frame, their_label, our_label) in SCAN_GATE_ARM_VALUE_SAMPLES {
+        match SCAN_GATE_DOMAIN_FRAMES
+            .iter()
+            .find(|(name, _)| *name == foreign_band)
+        {
+            // A band we read: the sample must sit **outside** our pinned prefix, otherwise
+            // "absent from the domain" and "written at frame N" talk about the same rows.
+            Some((name, window)) => assert!(
+                foreign_frame >= *window,
+                "{foreign_band}: their `$11` sample is at frame {foreign_frame}, inside the \
+                 {name} prefix this crate reads ({window} frames) — `absent from the domain` \
+                 is then false, not merely window-scoped. Either re-cut the window or \
+                 re-derive the domain sentence; do not leave both sentences as they are.",
+            ),
+            // A band we do not read: it must be absent from **both** registers, or a band
+            // quietly entered the read set without a window pin.
+            None => assert!(
+                ![BAND_PLAY1, BAND_ADVL4, BAND_FUZZ_LONG].contains(&foreign_band),
+                "{foreign_band} is read by this crate but missing from \
+                 SCAN_GATE_DOMAIN_FRAMES: the window register and the band register disagree \
+                 about what we read, so no window-scoped sentence here is pinned",
+            ),
+        }
+        assert!(
+            SCAN_GATE_C1_WRITERS.contains(&our_label),
+            "their sample station {their_label} maps to {our_label}, which is not in the \
+             writer roster {SCAN_GATE_C1_WRITERS:?}: the sample would need a fifth writer",
+        );
+        // The label mapping is not taken on faith: a row we hold must name the station the
+        // sample is attributed to, and it must be the same store instruction.
+        let mapped = [BAND_PLAY1, BAND_ADVL4, BAND_FUZZ_LONG]
+            .iter()
+            .flat_map(|name| band(name).writes.iter())
+            .filter(|row| row.slot as usize == SCAN_GATE_ARMED_CELL && row.station == *our_label)
+            .inspect(|row| {
+                assert_eq!(
+                    row.text, "sta $c1,X",
+                    "the station their sample is attributed to carries a different \
+                     instruction here: their probe and this channel are not naming one store",
+                );
+            })
+            .count();
+        assert!(
+            mapped > 0,
+            "no row on our three bands carries station {our_label}, so their sample station \
+             {their_label} is not the instruction this channel's roster member {our_label} \
+             labels after all",
+        );
+    }
 }
