@@ -5090,3 +5090,133 @@ fn p265a_the_long_life_shows_which_fields_the_frame_census_can_actually_see() {
         "动过的＋没动的不等于公开字段全集：口径漏了"
     );
 }
+
+/// 【P278a】★门槛①普查：【P263a】/【P264a】那台三闸联合漏斗此前只跑过**四词×两律**
+/// （词 $0000／$291B／$8ACE／$FFFF × 行 21／22，共八条命），「画遍的击杀 store 从不自己
+/// 开口」这句结论只在那八条命上量过。反解排队（【P211a】点名、【P277a】顺延）钉不住世界：
+/// [`fire_shell_step`] 的三笔 `MuzzleMix` 混洗（`$5E38`／`$5E4A`／`$5E55`：`rng ^= x_hi`、
+/// `rng ^= screen_hi << 8`、`rng ^= screen_lo`）写明**开火本身就烧 RNG**——激励是随机日程，
+/// 与【P93a】那句「kill burns RNG」是同一把火。所以本批不做反解、做普查：十六个新词
+/// （行 22 × 十二词 ＋ 行 21 × 四词）骑上同一台漏斗（同一把尺、同一套逐帧对账契约）。
+///
+/// ★唯一的新读数是候选检测器：`geometry_green` 里**槽 0 且墨亮**的一条——三闸同帧全绿
+/// （行＝列＝掩码相交）且合并格在合并时刻已经亮着（入口闸不认送墨者：亮就进扫描）⇒
+/// 域侧 `scan_for_kill` 在那一帧真的回了 `Some(0)` ⇒ 炸弹被画遍自己的弹壳检查退役
+/// （`$6B06`）——门槛①要的「自然证人」就是这一条。
+///
+/// ★两种读数都是答案（【P259a】原话）：命中候选的命立即建证人（机器侧 pc 迹：`$6B06`
+/// 退役＋`$6B09 JSR $6B1D` 落地）；全空则这张空集进台账，门槛①的问法从「没见过」升级为
+/// 「这张普查空间的空集＋具名缺口」。
+#[test]
+#[ignore = "P278a 探针：十六个新词的漏斗普查（每条约 12~25 s），成本高于一条 CI 证人"]
+fn p278a_the_draw_kill_census_over_sixteen_new_lives() {
+    /// 普查的帧上限：行 22 在 seed 0 上的长命 10,210 帧，新词没有理由更短；20,000 给长命
+    /// 留余量。★超上限不算吞掉——[`std::panic::catch_unwind`] 把它记成「cap 内没死」的读数
+    /// （【P263a】原话：「这条命比 16,000 帧还长」本身就是要抄进台账的读数）。
+    const CAP: u32 = 20_000;
+    /// `geometry_green` 的一条：`(帧, 地址, 槽, 墨亮不亮)`。
+    type Green = (u32, u16, usize, bool);
+    let mut candidates: Vec<(u16, &'static str, Vec<Green>)> = Vec::new();
+    // (词, 律, 死亡帧或 None, 落笔格, 行列同帧, 三闸全绿)——汇总表的行。
+    let mut census: Vec<(u16, &'static str, Option<u32>, u32, u32, u32)> = Vec::new();
+    for (law_name, law, words) in [
+        (
+            "行22",
+            aim_at_the_lowest_bomb_and_fire_only_when_aimed as BotLaw,
+            (0x0001u16..=0x000Cu16).collect::<Vec<_>>(),
+        ),
+        (
+            "行21",
+            aim_at_the_lowest_bomb as BotLaw,
+            (0x0001u16..=0x0004u16).collect::<Vec<_>>(),
+        ),
+    ] {
+        for word in words {
+            let outcome = std::panic::catch_unwind(|| p263_ride_joint(word, law, CAP));
+            match outcome {
+                Ok(r) => {
+                    let j = &r.joint;
+                    assert_eq!(
+                        j.views,
+                        j.cells * 8,
+                        "词 {word:#06x} {law_name} 的视图口径不是八槽"
+                    );
+                    // ★候选检测器：槽 0（真弹壳记录，【P261a】）且墨亮（入口闸放行）。
+                    let hits: Vec<Green> = j
+                        .geometry_green
+                        .iter()
+                        .copied()
+                        .filter(|(_, _, slot, ink)| *slot == 0 && *ink)
+                        .collect();
+                    println!(
+                        "P278a 词 {word:#06x} {law_name}：死亡 {} | 落笔格 {} | 活槽 {} | \
+                         行绿 {} | 列绿 {} | 掩码绿 {} | 行列同帧 {} | 三闸全绿 {} | \
+                         送墨 {} | 活到落笔 {}",
+                        r.death,
+                        j.cells,
+                        j.status_live,
+                        j.row_green,
+                        j.col_green,
+                        j.mask_green,
+                        j.row_col_green,
+                        j.row_col_mask_green,
+                        r.ink_events,
+                        r.ink_alive
+                    );
+                    if !j.geometry_green.is_empty() {
+                        println!(
+                            "P278a 词 {word:#06x} {law_name}：三闸全绿 (帧,地址,槽,墨) = {:?}",
+                            j.geometry_green
+                        );
+                    }
+                    if !j.at_row_col.is_empty() {
+                        println!(
+                            "P278a 词 {word:#06x} {law_name}：行列同帧现场 (帧,地址,槽,掩码,墨) = {:?}",
+                            j.at_row_col
+                        );
+                    }
+                    println!(
+                        "P278a 词 {word:#06x} {law_name}：行绿最近列差 {:?} @ {:?} | 列绿最近行差 {:?} @ {:?}",
+                        j.closest_col_at_row,
+                        j.closest_col_at_row_at,
+                        j.closest_row_at_col,
+                        j.closest_row_at_col_at
+                    );
+                    if !hits.is_empty() {
+                        println!(
+                            "★★P278a 词 {word:#06x} {law_name}：候选！槽 0 三闸全绿且墨亮 = {hits:?}"
+                        );
+                        candidates.push((word, law_name, hits));
+                    }
+                    census.push((
+                        word,
+                        law_name,
+                        Some(r.death),
+                        j.cells,
+                        j.row_col_green,
+                        j.row_col_mask_green,
+                    ));
+                }
+                Err(_) => {
+                    println!(
+                        "P278a 词 {word:#06x} {law_name}：没在 {CAP} 帧内给出可读的死亡 \
+                         （cap／开机／离开 MAIN 去了别处都可能）——这是读数，记进台账"
+                    );
+                    census.push((word, law_name, None, 0, 0, 0));
+                }
+            }
+        }
+    }
+    println!("P278a 普查汇总（词,律,死亡,落笔格,行列同帧,三闸全绿）= {census:?}");
+    if candidates.is_empty() {
+        println!(
+            "★P278a 判定：十六个新词全部空集——槽 0 三闸全绿＋墨亮一次都没出现；\
+             门槛①的问法从「没见过」升级为「这张普查空间的空集＋具名缺口」"
+        );
+    } else {
+        println!(
+            "★P278a 判定：候选命 {} 条，下一批建证人（机器侧 pc 迹：$6B06＋$6B09 JSR $6B1D）：{candidates:?}",
+            candidates.len()
+        );
+    }
+}
