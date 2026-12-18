@@ -70,3 +70,8 @@
   **`_smoke.js` 基线换代 `f074635e`→`hash=037d707d`（score=39 kills=39 rounds=3）**——r1854 尾 blit 等仿真级修复
   改动了 blit 节拍→wait→bot 轨迹，属预期换代；全门复跑绿（smoke/flowsim/fx/tone[5,2]/bot27 零掉命/autoplay8/browsim/p30 0对8192）。
   详见 `docs/P8_DYNAMIC.md` §7.26 与 `HANDOFF-Swashbuckler.md` §39。
+- [x] **P48 k≥5 双开支 golden 覆盖 + 根因 E（2026-12-18）**：专采 366 键 p48_k5 golden（1876 blit）把"仅反汇编实证"级联支升格为 golden 实证
+  （三域全等 1876/1876、1876/1876 双页零差、559/559；含**死亡×3→GAME OVER 全序列**首次进 golden）。
+  归因出根因 E：$0B43 的 $08D1「bmi 归正环」与「下限 1」是**互斥分支**（负值 INC 恒落 $00、下限只碰非负 0），JS 顺路两段模型在 wrap 现场多 +1——已修。
+  回归门全绿且 smoke hash **037d707d 零漂移**（该轨迹不经 wrap），p47e 复跑仍三域 0。详见 `docs/P8_DYNAMIC.md` §7.27、
+  `workshop/evidence/p48_k5cov_1218/`、HANDOFF §41。

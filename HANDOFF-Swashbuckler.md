@@ -1471,3 +1471,22 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   + flowsim 6c 注记升级"golden 已证"＋提交（前缀 `Swashbuckler`，sab_commit.sh）。
 - **注意**：p47 的 capture 停止条件是 `iter >= tape.length + TAIL`（tape **逐迭代**索引消费）；README 里那行复跑命令未带 --tail/--wall，
   复跑 p47e 原样请先对齐 `--tail 801`（p47e gd=1041=240+801 反推）或维持 p47e 既有产物勿重采。
+
+## 41. P48 结案——k≥5 双开支升格 golden 实证 + 根因 E（$08D1 BMI/下限互斥）（2026-12-18 本会话）✅
+- **接入**：续 §40 锚点原样重启采集（366 键带 5-6 分钟；带尾玩家无键三连阵亡→GAME OVER→park $1B49，
+  capture_kill3 停止条件在 park 态失效⇒数据齐后手停，缺陷已登记 p48 README，下次修脚本加 park 检测）。
+- **三域全等（`p48_k5cov_1218/p48_cmp_out.txt`）**：字段 **1876/1876**、双页 **1876/1876（b1/b2 各 8192B 零字节差）**、
+  tick **559/559**；判据达成＝全程无 255、wrap 事件 blit#1096/#1276 现场 L08=$00→下一拍才升 1。
+  额外覆盖：**三条命耗尽→GAME OVER 全序列**首次进 golden（双页级全等）。
+- **根因 E（本会话唯一引擎改动，js/game.js r0B43）**：$0BB9-$0BCA 真结构=BMI 跳 $0BC2 直 INC（**绕过** $0BBE CMP 下限）
+  + $0BC8 回边只回 INC ⇒ 负值 INC 到 bit7 清零恒落 $00 即完、下限 1 只处理"非负且 0"；旧 JS 顺路两段在 wrap 现场多 +1。
+  p47e 之 k<5 现场（0→1）两读等价故前测不出——p48 wrap 事件一锤定音。flowsim 6c 边界注记已升格。
+- **覆盖边界（勘正 §39 候选①）**：golden 实收 k=6,7（n=6，含 wrap 判据）+k=8（n=5）；n=4/3/2 未覆盖
+  （同段代码仅成对数不同；需"能续命"长跑带，K5=13 系 $19D5 里程碑死值，n=2 需 K5≥20 实机时长不可行）。
+- **回归门**：smoke hash=**037d707d 零漂移**（轨迹不经 wrap，README 基线无需再动）｜flowsim/fx/tone[5,2]/autoplay8/
+  bot27 零掉命/browsim rc=0/p30 0/8192 全绿｜**p47e 复跑仍三域 0**（其 K5≤2 无 wrap，自洽）。
+- **产物**：`p48_k5cov_1218/`（README/SHA256SUMS/gen_tape_k5.js 自含可复跑+p48_cmp.js+out；golden 在 /tmp 带指纹，
+  注意 b1/b2 文件 1876..1891 系昨日中断残尾不属本 golden）；`js/game.js` r0B43 勘正；flowsim 6c 注记；
+  README＋P8 §7.27＋本段。前缀 `Swashbuckler`，sab_commit.sh dry→go。
+- **下一步候选**：①capture_kill3 加 park 停止检测（小工具修，顺手）；②"能续命"长跑带补 n=4/3 档（需 bot 带尾自保或人工键）；
+  ③蜘蛛零新素材接线（仍须用户点头）；④archive.org 可达后异镜像复跑 p46 判据。

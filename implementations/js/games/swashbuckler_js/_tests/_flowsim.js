@@ -137,7 +137,8 @@ function distL(w, d) { w.z.$08D1 = (w.z.$ED - d) & 0xFF; }   // $08D8 = $ED - $0
   assert.strictEqual(w.z.$09CD & 0x80, 0x80, '双开：左人形旗 $09CD 置位');
   // P47g 勘正（推翻 P26 口径）：$1A92 级联尾 $1AB6 jmp $1ABC → jsr $0B43 反汇编实证，
   // $0B43 的 $08D0 上限钳位（$0B9F-$0BA8）在级联**之后**再跑一遍 ⇒ $24 被钳回 $1E。
-  // 边界登记：本分支 k≥5 在 p47e golden（K5 max=2）未触发，属"仅反汇编实证"，非 golden 覆盖。
+  // 边界勘正（P48，2026-12-18）：本分支已在 p48_k5 golden 实证（K5=6/7 两次 n=6 级联+回绕，
+  // p48_cmp 三域全等）——升格为 golden 覆盖；勘正连带 $0B43 $08D1 支 BMI/下限互斥（根因 E，见 HANDOFF §41）。
   assert.strictEqual(w.z.$08D0, 0x1E, '$09C5=7 → 6 对外推：$1E 起 +6=$24，级联尾 jsr $0B43 又钳回 $1E（$1ABC 实证）');
   assert.strictEqual(w.z.$08D1, (0x0B - 6) & 0xFF, '$08D1 同退 6 步（8 位回绕口径）');
   const v = live(); freeze(v); face(v, false);

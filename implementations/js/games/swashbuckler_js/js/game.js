@@ -233,8 +233,14 @@ function r0B43(w) {
     z.$08D1 = (z.$08D1 - 1) & 0xFF;                             // $0BB2 dec
     if (z.$08D1 === 0) z.$ED = (z.$ED + 1) & 0xFF;              // $0BB5/$0BB7：DEC 归零才拉回玩家
   }
-  while ((z.$08D1 & 0x80) !== 0) z.$08D1 = (z.$08D1 + 1) & 0xFF; // $0BC5 bmi 环：负值 INC 到非负
-  if (z.$08D1 < 1) z.$08D1 = (z.$08D1 + 1) & 0xFF;              // $0BBE/$0BC2 下限 1
+  // P48 勘正（p48 golden blit#1096/#1276 实锤 + $0BB9-$0BCA 反汇编）：BMI 支跳 $0BC2 直接 INC，
+  // **绕过 $0BBE CMP 下限**；$0BC8 回边也只回 INC。⇒ 负值 INC 到 bit7 清零（恒落在 $00）即完，下限不再碰；
+  // 只有非负且 =0 才走 CMP#1→BCS 不成立→INC 到 1。旧模型两段顺跑，wrap 现场会多 +1（JS=1 vs 真机=0）。
+  if ((z.$08D1 & 0x80) !== 0) {                                  // $0BBC BMI → $0BC2；$0BC8 BMI 回边
+    do { z.$08D1 = (z.$08D1 + 1) & 0xFF; } while ((z.$08D1 & 0x80) !== 0);
+  } else if (z.$08D1 < 1) {                                      // $0BBE/$0BC0/$0BC2：仅 0 → INC
+    z.$08D1 = (z.$08D1 + 1) & 0xFF;
+  }
   if (z.$08D9 <= 2) {                                           // $0BD1-$0BE2 右低位贴脸推它
     z.$08D2 = (z.$08D2 + 1) & 0xFF;                             // $0BD8 inc
     if (z.$08D2 >= 0x1E) z.$ED = (z.$ED - 1) & 0xFF;            // $0BDB-$0BE2：顶右边界玩家被拉回
