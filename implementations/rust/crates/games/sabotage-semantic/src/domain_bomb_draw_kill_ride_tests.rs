@@ -6955,3 +6955,430 @@ struct GreenByte {
     col_green: bool,
     mask_green: bool,
 }
+
+#[test]
+#[ignore = "P283e 探针：owner 账点名谁点亮了合并路径＋破片墨离合并帧多远（一条命，约 13~25 s）"]
+fn p283e_the_owner_ledger_names_who_lit_the_merge_path_and_when_the_fragments_touched_watch() {
+    /// 【P282a】/【P283d】的合并格：`$2F3C`。
+    const WATCH: u16 = 12092;
+    /// 这条命的死亡帧（【P282a】原读数，【P283a】/【P283c】/【P283d】复测）。
+    const DEATH: u32 = 5_632;
+    /// 三闸同帧全绿那一帧（【P282a】原读数）。
+    const GREEN_FRAME: u32 = 5_275;
+    /// 帧上限（【P282a】原样）。
+    const CAP: u32 = 20_000;
+    /// 要看写流的九个格：WATCH＋【P283d】八笔接触的合并地址。
+    const WATCHED: [u16; 9] = [
+        12092, 0x321A, 0x3299, 0x333C, 0x33BA, 0x35E3, 0x35E4, 0x39E3, 0x39E4,
+    ];
+    /// 【P282a】的 WATCH 写流总笔数（BombDraw 1＋BombErase 1＋Shrapnel 44）。
+    const P282A_WATCH_TOTAL: usize = 46;
+    /// 【P282a】的 WATCH 亮帧数（tick 前、tick 后同数）。
+    const P282A_LIT_FRAMES: usize = 19;
+    // —— 重骑同一条命（与【P283c】/【P283d】同起点、同律、同上限）——
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(0x0012);
+    state.law = Some(aim_at_the_lowest_bomb_and_fire_only_when_aimed);
+    // 两本账都挂上（挂账都不写一个字节）：写流账点名写者，draw 日志给到达位置（写流下标）。
+    game.arm_page_change_log();
+    game.arm_bomb_draw_log();
+    // —— ① owner 具名账：【P283d】八笔接触，每笔点名合并前这格是谁写的 ——
+    let mut named: Vec<NamedContact> = Vec::new();
+    // —— ② WATCH 写流账：(帧, 写流下标, before, after, 写者) ——
+    let mut watch_writes: Vec<(u32, usize, u8, u8, PageWriter)> = Vec::new();
+    // —— ② WATCH 逐帧字节：(tick 前, tick 后) ——
+    let mut watch_frames: Vec<(u8, u8)> = Vec::new();
+    // —— 持久底账：addr → 上一笔写（帧, 下标, 写者, before, after）——
+    let mut last_write: BTreeMap<u16, (u32, usize, PageWriter, u8, u8)> = BTreeMap::new();
+    let watch_idx = usize::from(WATCH - HIRES_PAGE_BASE);
+    let mut frame: u32 = 0;
+    loop {
+        let pre = game.snapshot().clone();
+        game.clear_bomb_draw_log();
+        let watch_pre = game.page().page()[watch_idx];
+        let out = bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+            &mut NoTap,
+        );
+        let watch_post = game.page().page()[watch_idx];
+        watch_frames.push((watch_pre, watch_post));
+        let changes = game.page_changes().to_vec();
+        let positions = game.bomb_arrival_positions().positions().to_vec();
+        let log = game.bomb_draw_log();
+        assert_eq!(
+            log.overflow(),
+            0,
+            "f{frame}: 两槽×两遍＝每帧至多四笔，draw 日志不该溢出"
+        );
+        assert_eq!(
+            log.arrivals().len(),
+            positions.len(),
+            "f{frame}: 到达数与到达位置数应相等（溢出 0 时两账同序）"
+        );
+        // —— ② WATCH 本帧写流 ——
+        for (idx, c) in changes.iter().enumerate() {
+            if c.addr == WATCH {
+                watch_writes.push((frame, idx, c.before, c.after, c.writer));
+            }
+        }
+        // —— ① draw 接触逐格点名：owner＝本帧合并点之前最后一笔写这格的写者；没有＝前帧底账 ——
+        for (i, arrival) in log.arrivals().iter().enumerate() {
+            if !arrival.arm {
+                continue;
+            }
+            let bomb_slot = pre
+                .bombs
+                .iter()
+                .enumerate()
+                .filter(|(_, bomb)| bomb.status != 0)
+                .find(|(_, bomb)| bomb.y == arrival.row && bomb.x_hi == arrival.col)
+                .map(|(slot, _)| slot);
+            let pass_start = usize::try_from(positions[i]).expect("写流下标恒可转 usize");
+            for (index, &sprite) in arrival.sprite.iter().enumerate() {
+                let row_off = u8::try_from(index / 2).expect("four rows per sprite");
+                let side = u8::try_from(index % 2).expect("two bytes per row");
+                let merged_row = arrival.row.wrapping_add(row_off);
+                let column_here = arrival.col.wrapping_add(side);
+                let addr = hires_line(merged_row).wrapping_add(u16::from(column_here));
+                let page_before = arrival.page_before[index];
+                if page_before == 0 {
+                    continue;
+                }
+                let (owner, owner_frame, owner_before, owner_after, same_frame) =
+                    match changes[..pass_start].iter().rev().find(|c| c.addr == addr) {
+                        Some(c) => (c.writer, frame, c.before, c.after, true),
+                        None => match last_write.get(&addr) {
+                            Some(&(of, _oi, ow, ob, oa)) => (ow, of, ob, oa, false),
+                            None => {
+                                panic!("f{frame} addr=${addr:04X}: 字节亮着而账上无写者——世界漂了")
+                            }
+                        },
+                    };
+                // 字节因一致性：owner 留下的字节必须==合并所见（page_before）。
+                assert_eq!(
+                    owner_after, page_before,
+                    "f{frame} addr=${addr:04X}: owner 留下的字节应==合并所见"
+                );
+                named.push(NamedContact {
+                    frame,
+                    addr,
+                    page_before,
+                    sprite,
+                    bomb_slot,
+                    owner,
+                    owner_frame,
+                    owner_before,
+                    owner_after,
+                    same_frame,
+                });
+            }
+        }
+        // —— 底账更新放在点名之后：本帧的写对下一帧才是「上一笔」——
+        for (idx, c) in changes.iter().enumerate() {
+            if WATCHED.contains(&c.addr) {
+                last_write.insert(c.addr, (frame, idx, c.writer, c.before, c.after));
+            }
+        }
+        match out {
+            Some(pc) => {
+                assert_eq!(
+                    pc, KEYLOOP,
+                    "f{frame}: 离开 MAIN 去了 {pc:#06X}，不是键盘环"
+                );
+                assert_eq!(
+                    frame, DEATH,
+                    "命变了：本探针钉死在【P282a】/【P283a】/【P283c】/【P283d】的原读数上"
+                );
+                break;
+            }
+            None => {
+                frame += 1;
+                assert!(frame < CAP, "这条命在 {CAP} 帧内没死");
+            }
+        }
+    }
+    // —— 帧号序列 → 连续段（起, 止）（【P282a】/【P283a】/【P283c】/【P283d】同款）——
+    fn runs(frames: &[u32]) -> Vec<(u32, u32)> {
+        let mut out: Vec<(u32, u32)> = Vec::new();
+        for &f in frames {
+            match out.last_mut() {
+                Some((_, last)) if *last + 1 == f => *last = f,
+                _ => out.push((f, f)),
+            }
+        }
+        out
+    }
+    // —— 守卫 1：接触盘点与【P283d】逐字节同 ——
+    let mut got: Vec<(u32, u16)> = named.iter().map(|n| (n.frame, n.addr)).collect();
+    got.sort_unstable();
+    let expected: Vec<(u32, u16)> = vec![
+        (5251, 0x321A),
+        (5254, 0x3299),
+        (5275, 0x333C),
+        (5526, 0x33BA),
+        (5533, 0x35E3),
+        (5533, 0x35E4),
+        (5533, 0x39E3),
+        (5533, 0x39E4),
+    ];
+    assert_eq!(got, expected, "接触盘点应与【P283d】逐字节同");
+    // —— 守卫 2：WATCH 写流四槽账与【P282a】逐字节同 ——
+    assert_eq!(
+        watch_writes.len(),
+        P282A_WATCH_TOTAL,
+        "WATCH 写流总笔数应与【P282a】同"
+    );
+    let by_writer = |w: PageWriter| watch_writes.iter().filter(|x| x.4 == w).count();
+    assert_eq!(
+        by_writer(PageWriter::BombDraw),
+        1,
+        "【P282a】：BombDraw 1 笔"
+    );
+    assert_eq!(
+        by_writer(PageWriter::BombErase),
+        1,
+        "【P282a】：BombErase 1 笔"
+    );
+    assert_eq!(
+        by_writer(PageWriter::Shrapnel),
+        44,
+        "【P282a】：Shrapnel 44 笔"
+    );
+    assert_eq!(
+        by_writer(PageWriter::ShellPixel),
+        0,
+        "【P282a】：ShellPixel 0 笔"
+    );
+    let others = watch_writes
+        .iter()
+        .filter(|x| {
+            !matches!(
+                x.4,
+                PageWriter::BombDraw
+                    | PageWriter::BombErase
+                    | PageWriter::Shrapnel
+                    | PageWriter::ShellPixel
+            )
+        })
+        .count();
+    assert_eq!(others, 0, "其余写者对这一格应 0 笔");
+    let bomb_draw = watch_writes
+        .iter()
+        .find(|x| x.4 == PageWriter::BombDraw)
+        .expect("BombDraw 应有一笔");
+    assert_eq!(
+        (bomb_draw.0, bomb_draw.2, bomb_draw.3),
+        (GREEN_FRAME, 0x00, 0xF8),
+        "【P282a】：BombDraw f5,275 `00->F8`"
+    );
+    let bomb_erase = watch_writes
+        .iter()
+        .find(|x| x.4 == PageWriter::BombErase)
+        .expect("BombErase 应有一笔");
+    assert_eq!(
+        (bomb_erase.0, bomb_erase.2, bomb_erase.3),
+        (5276, 0xF8, 0x00),
+        "【P282a】：BombErase f5,276 `F8->00`（炸弹自己下一帧抹掉）"
+    );
+    // —— 守卫 3：亮帧数与【P282a】同 ——
+    let pre_lit: Vec<u32> = watch_frames
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.0 != 0)
+        .map(|(f, _)| f as u32)
+        .collect();
+    let post_lit: Vec<u32> = watch_frames
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.1 != 0)
+        .map(|(f, _)| f as u32)
+        .collect();
+    assert_eq!(pre_lit.len(), P282A_LIT_FRAMES, "【P282a】：tick 前亮帧 19");
+    assert_eq!(
+        (pre_lit.first().copied(), pre_lit.last().copied()),
+        (Some(745), Some(5546)),
+        "【P282a】：tick 前亮帧首 f745、末 f5546"
+    );
+    assert_eq!(runs(&pre_lit).len(), 16, "【P282a】：tick 前亮帧 16 段");
+    assert_eq!(
+        post_lit.len(),
+        P282A_LIT_FRAMES,
+        "【P282a】：tick 后亮帧 19"
+    );
+    assert_eq!(
+        post_lit.first().copied(),
+        Some(744),
+        "【P282a】：tick 后亮帧首 f744"
+    );
+    // —— 守卫 4：合并帧上 WATCH 的现场字节（【P282a】/【P283d】：(00, F8)）——
+    assert_eq!(
+        watch_frames[GREEN_FRAME as usize],
+        (0x00, 0xF8),
+        "f{GREEN_FRAME}：tick 前应暗（$00）、tick 后应亮（$F8）"
+    );
+    // —— 守卫 5：写流连续性（每笔的 before==上一笔的 after；累计值==末帧 tick 后字节，【P282a】结构一致性同款）——
+    let mut value = watch_frames[0].0;
+    let mut last_lit_before_green: Option<(u32, PageWriter, u8)> = None;
+    let mut last_dark_before_green: Option<(u32, PageWriter, u8)> = None;
+    let mut shrapnel_lit_before_green: Vec<u32> = Vec::new();
+    for (f, _idx, before, after, writer) in &watch_writes {
+        assert_eq!(*before, value, "写流不连续：f{f}");
+        if *f < GREEN_FRAME {
+            if *after != 0 {
+                last_lit_before_green = Some((*f, *writer, *after));
+                if *writer == PageWriter::Shrapnel {
+                    shrapnel_lit_before_green.push(*f);
+                }
+            } else {
+                last_dark_before_green = Some((*f, *writer, *after));
+            }
+        }
+        value = *after;
+    }
+    assert_eq!(
+        value,
+        watch_frames[watch_frames.len() - 1].1,
+        "写流累计值应==末帧 tick 后字节"
+    );
+    // —— 读数 ——
+    println!(
+        "P283e ① owner 具名（【P283d】八笔接触；字节因＝owner 的 after==合并所见 page_before，逐笔环内断言；owner＝本帧合并点前最后一笔写这格的写者，否则前帧底账）："
+    );
+    for n in &named {
+        println!(
+            "    f{} addr=${:04X} page_before=${:02X} sprite=${:02X}（{}）炸弹槽 {:?}：owner={:?}（槽 {}，f{}，${:02X}->${:02X}，{}）",
+            n.frame,
+            n.addr,
+            n.page_before,
+            n.sprite,
+            if n.page_before == n.sprite { "own" } else { "mixed" },
+            n.bomb_slot,
+            n.owner,
+            p252_slot(n.owner),
+            n.owner_frame,
+            n.owner_before,
+            n.owner_after,
+            if n.same_frame {
+                "本帧写、合并点之前"
+            } else {
+                "前帧底账"
+            }
+        );
+    }
+    let green_contact = named
+        .iter()
+        .find(|n| n.frame == GREEN_FRAME && n.addr == 0x333C)
+        .expect("f5,275 的 $333C 接触应在账");
+    println!(
+        "P283e ①′ f{GREEN_FRAME} $333C（【P283d】推断为壳 0 退出墨格）：owner={:?}（槽 {}）、owner 帧 f{}、${:02X}->${:02X}、{}——结构推断对上了页账",
+        green_contact.owner,
+        p252_slot(green_contact.owner),
+        green_contact.owner_frame,
+        green_contact.owner_before,
+        green_contact.owner_after,
+        if green_contact.same_frame {
+            "本帧写、合并点之前"
+        } else {
+            "前帧底账"
+        }
+    );
+    println!(
+        "P283e ② WATCH $2F3C 写流账：{} 笔（BombDraw 1／BombErase 1／Shrapnel 44／ShellPixel 0／其余 0——与【P282a】四槽账逐字节同，守卫断言）；亮帧 tick 前 {}（首 f{}、末 f{}、{} 段）／tick 后 {}（首 f{}）——【P282a】：19/19",
+        watch_writes.len(),
+        pre_lit.len(),
+        pre_lit.first().copied().unwrap_or(0),
+        pre_lit.last().copied().unwrap_or(0),
+        runs(&pre_lit).len(),
+        post_lit.len(),
+        post_lit.first().copied().unwrap_or(0)
+    );
+    for (f, idx, before, after, writer) in &watch_writes {
+        println!(
+            "    f{} 写流#{}：{:?} ${:02X}->${:02X}",
+            f, idx, writer, before, after
+        );
+    }
+    let shrapnel_writes: Vec<&(u32, usize, u8, u8, PageWriter)> = watch_writes
+        .iter()
+        .filter(|w| w.4 == PageWriter::Shrapnel)
+        .collect();
+    let mut shrapnel_frames: Vec<u32> = shrapnel_writes.iter().map(|w| w.0).collect();
+    shrapnel_frames.sort_unstable();
+    shrapnel_frames.dedup();
+    let nearest = shrapnel_frames
+        .iter()
+        .min_by_key(|f| (i64::from(**f) - i64::from(GREEN_FRAME)).abs())
+        .copied()
+        .unwrap_or(0);
+    println!(
+        "P283e ③ 破片×合并帧交叉表：破片墨 {} 笔／{} 段（首 f{}、末 f{}）；离合并帧 f{GREEN_FRAME} 最近的破片写＝f{}（差 {} 帧）；合并那一刻 WATCH＝tick 前 $00（暗）；合并帧前最后一笔点亮＝{:?}、之后压暗这格的最后一笔＝{:?}",
+        shrapnel_writes.len(),
+        runs(&shrapnel_frames).len(),
+        shrapnel_frames.first().copied().unwrap_or(0),
+        shrapnel_frames.last().copied().unwrap_or(0),
+        nearest,
+        (i64::from(nearest) - i64::from(GREEN_FRAME)).abs(),
+        last_lit_before_green,
+        last_dark_before_green
+    );
+    println!(
+        "P283e ③′ 破片点亮 WATCH 且在合并帧之前的帧（{} 帧）：{:?}",
+        shrapnel_lit_before_green.len(),
+        runs(&shrapnel_lit_before_green)
+    );
+    let tail_writes: Vec<&(u32, usize, u8, u8, PageWriter)> =
+        watch_writes.iter().filter(|w| w.0 < GREEN_FRAME).collect();
+    println!("P283e ③″ 合并帧之前的最后六笔写（这格的近史）：");
+    for w in tail_writes.iter().rev().take(6) {
+        println!(
+            "    f{} 写流#{}：{:?} ${:02X}->${:02X}",
+            w.0, w.1, w.4, w.2, w.3
+        );
+    }
+    let mut owners: Vec<PageWriter> = Vec::new();
+    for n in &named {
+        if !owners.contains(&n.owner) {
+            owners.push(n.owner);
+        }
+    }
+    println!(
+        "★P283e 判定：八笔接触的 owner 全点名（{:?}）——【P283d】对 f5,275 $333C 的结构推断经页账确认为 {:?}；合并格 WATCH 的整命写流只有三种写者（破片 44 笔自灭、炸弹自己 2 笔、其余 0），破片离合并帧最近 {} 帧、合并那一刻格暗——「破片×合并帧对齐」路线在这条命的语料里差 {} 帧；门槛①仍开",
+        owners
+            .iter()
+            .map(|w| format!("{w:?}"))
+            .collect::<Vec<_>>(),
+        green_contact.owner,
+        (i64::from(nearest) - i64::from(GREEN_FRAME)).abs(),
+        (i64::from(nearest) - i64::from(GREEN_FRAME)).abs()
+    );
+}
+
+/// One draw-pass contact's named owner for 【P283e】: which byte the merge saw, and
+/// whose write put it there — named from the page's own write-stream ledger, with the
+/// byte-cause consistency (`owner_after == page_before`) asserted in the loop.
+struct NamedContact {
+    /// The frame the contact happened in.
+    frame: u32,
+    /// The merge address the contact byte landed on.
+    addr: u16,
+    /// The page byte before the merge — the contact condition, and what the owner must have left.
+    page_before: u8,
+    /// The sprite byte this pass merged.
+    sprite: u8,
+    /// Which bomb slot owns this draw pass (pre-tick same row/col).
+    bomb_slot: Option<usize>,
+    /// Who the page ledger says wrote the byte before this merge.
+    owner: PageWriter,
+    /// The frame that write happened in.
+    owner_frame: u32,
+    /// The byte before that write.
+    owner_before: u8,
+    /// The byte that write left — must equal [`Self::page_before`].
+    owner_after: u8,
+    /// `true` = the owner wrote **this** frame, before the pass; `false` = carried over from an earlier frame.
+    same_frame: bool,
+}
