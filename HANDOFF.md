@@ -9094,3 +9094,12 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ④ **arg() 严格化**：p140 见 `--名=值` 形直接抛（本批首轮四带全变 play1 的静默降级坑＝实锤在案）；`--win` 必须连字符形。
 ⑤ **对领域线 \$00C1 证人**：其写侧值域三带不含 0x11 与 l12 有 0x11 不矛盾（逐带钉不并集是既有口径）；「\$00C1 永不为 \$11」不可引。\$c1 语义仍未归属——本批只闭合"谁写/值从哪来/\$11 能否出现"；读者面在册两条（stage_gate 比 #\$11、cmd_input_wait_8fdf 比 #\$0C）系引用 idiom 非本批新增。
 ⑥ **零规则与写域**：`R-MOVE-2`／`R-MOVE-3` 仍不命名，`Game::tick()` 不接；rust/specs 零触碰（领域线独占），tapes/idiom/machines 零触碰，旧 evidence/量具一字未改。号段不预留：下一段＝提交时远端尾段＋1。
+
+## 第一百七十三段（取证线 · P5b141：**boot-clean 正修落地——p137 家族跨 boot 中毒从"绕行档"变"可修缺陷"，钩档行为保持拿到三带零失配证人；TICK_AXIS 三行窗在干净机器上全部复现，我给领域线的"坏机器"警告解除**）2026-12-18；代码件 `7761e22`（3 路径 blob 对账见 push 后回执，基线 origin/main＝172 段头）；证据 `implementations/js/games/doubledragon_js/workshop/evidence/p5b141_bootclean.md`（sha256 见 p5b141_checksums.txt）。
+
+① **正修两腿**（`tools/p141_bootclean_writer.js`＝p140 fork，旧件零改动）：leg1＝boot() 在 new Machine 前 `require(genPath)` 取回同一 module-cache 共享表，把 MYW 认识的自家 wrapper 逐格剥回 CLEANF 原件（`bootclean` 事件：advL2 n=138@f23504、l12 n=138×2@f48584/f82110）⇒ boot2 的 applyIdioms 见表如新，从真原件正常装载（machine.js:133-140 的 12-05 同型中毒在我量具侧断根）。leg2＝hook() 见非自家壳的 orig 无条件刷新 CLEANF（boot2 装的是新一批 idiom fn，旧 memo＝boot1 代际会变陈旧引用）。
+② **行为保持证人（决定性）**：同带同窗钩档 vs 无钩档（p140 --nohook）——advL2 Wc1 13/13 逐笔等＋frame \$c1 列 50000/50000 零失配；boss 17/17＋60000/60000；l12 33/33＋100000/100000（boots=3）。⇒ 钩对机器行为零侵入，钩档读数与无钩重放同权威；旧钩档冻结带（advL2 f29385 起 ph\$8370 自环）p141 全窗通过。
+③ **TICK_AXIS_RING_WITHOUT_CHAIN 三行窗全部干净复现**：advL2[23504,26000)／L06[26099,27000)／l12[48584,50000) 均 **ring=115／chain=0／scan=805=7×115／enter=115／K=0**；boss boot2 标题窗 [34214,34700) 同形＝第四证人；L06 两侧窗 [25900,26099)/[27000,27400) 全 0＝115/0/805 非选窗运气。中毒冻结点＝advL2 boot2+5881f，在三行窗之后 ⇒ 领域线已引用值未被污染，**P5b140 ③ 的"可能坐在坏机器上"警告解除，无需重跑**；日后带钩复核直接用 p141。健康对照窗 advL2[22000,23504)：ring=chain=752（1:1）、chain×7==scan==5264 精确等式（7× 只在扫描侧成立，与领域线 P5c77 ① 同口径）。
+④ **NEG 全解释（advL2 15／boss 15／l12 48）**：7×boot 条 ph\$1fd7d＝boot memset 扫 \$0316..（p5b137 §3 同款）；advL2/boss 各 1 条 ph\$1048d＝`A9 00; 9D 16 03`（LDA #\$00; STA \$0316,x）＝paramlife_static 在册 18 站表**外**的置零站（原表＝运动 handler 窗口口径）⇒ 登记覆盖缺口，不动 R-PARAM-1 站数口径（19 站表以 P5b104 为准）。l12 27 条 ph\$9959 `LSR \$0316,x` pred_mismatch＝RMW 双笔口径首笔同值回写：每条的同(帧,槽)都有 post==pred 的配对 ok 笔（27/27 全配对）＝真折半 27 笔，机制与领域线 P5c77 ① 同族。l12 ph\$9959 W 事件 982 笔＝绝大多数 0→0（"逐帧衰减"旧修正口径不变）。
+⑤ **上游待办**：`__idioShell` 正标（idiom 侧打标记＋machine.js 收 orig 逻辑加固）在 idiom/machines 写域＝非我侧可修，登记待办；p137/p138/p139 用户切 p141 或 `--nohook`。
+⑥ **零规则与写域**：R-MOVE-2/3 不命名、`Game::tick()` 不接；rust/specs 零触碰（领域线独占），tapes/idiom/machines 零触碰，旧 evidence/量具一字未改。号段不预留：下一段＝提交时远端尾段＋1。
