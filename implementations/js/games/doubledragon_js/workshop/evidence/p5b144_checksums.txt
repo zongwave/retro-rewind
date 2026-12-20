@@ -3,7 +3,7 @@
 4299d07d5655532f45061b6213dfed29941304c2b77594db37918500726d6911  tools/p144_script_pump.js
 329d98867657ed58994b190da724fde1c5b8a5db7437f1e037c04a5441e3d760  tools/p144_runs.sh
 d39572094734a36b99b203d1d3fb3c6ebd00145e8c6d8cb3253c9e9a55c6b83c  tools/p144b_trampoline.js
-e4aec5ee6306c5f144d39afc02044d9711276f2e4772062c78cdcd1bb2ad21fd  tools/p144_summarize.js
+44f85a78a2548bcdbc0424d977c021906d9cae1f7ef0dc5df469cb8ffaaf4cca  tools/p144_summarize.js
 f1aff3f09bff592d6c1c308fce476ec2290ba43d0e8197466cc787a427f776f5  tools/p144_battery.sh
 540becc2382b333d749d88fe815c4a33bd3787adf8f5aa9bc17a3d33923a74a2  tools/p144_bat_mut.js
 587ab5f010d6b843dc014096ee82b95848f3d942f72c33c89b0ba28cde52f322  evidence/p5b144_expect.json
@@ -21,3 +21,4 @@ aa3c9274e0f2bcc4eaa88542199722332652ed16ba42d273fc17e029c5c11046  evidence/p5b14
 # raw 2503464f393adf53182f80ce61127d397843888c42cb3d5451c6bd746983a394  t144_boss.jsonl：gunzip -c evidence/p5b144_runs/t144_boss.jsonl.gz | sha256sum 应相等
 # raw 44888af4802fc9dbd15d70fea1fae7a397bdb3873208df14d27fb410566adeb5  t144b3_l12.jsonl：gunzip -c evidence/p5b144_runs/t144b3_l12.jsonl.gz | sha256sum 应相等
 # raw a821b4f40f146b83f84193494f27d9d7150119bb2a2c33daada7ff6f475dd284  t144b3_advL4.jsonl：gunzip -c evidence/p5b144_runs/t144b3_advL4.jsonl.gz | sha256sum 应相等
+# P5b149 修改 tools/p144_summarize.js（C7 d0exit 改 canon 比较＋空钉牙，见 evidence/p5b149_d0exit_keyorder.md）；修前 sha e4aec5ee6306c5f144d39afc02044d9711276f2e4772062c78cdcd1bb2ad21fd 留档

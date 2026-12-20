@@ -5,6 +5,7 @@ kind：
   p147_c3_stringify  canon(...) → JSON.stringify(...)（键序重新进断言）
   p147_c4_skipempty  恢复"钉值集为空即放行"的 STA 分支
   p146_shallow_sk    恢复浅排序 sk()（只排顶层键）
+  p144_c7_stringify  P5b149：恢复 C7 d0exit 的 JSON.stringify 直出比＋空钉放行（无钉值集不报）
 模式不落地＝报错退出（不是静默跳过）。"""
 import sys, io
 
@@ -17,6 +18,12 @@ PAT = {
       else if(!allow.includes(l.post)){""",
    """if(false){bad++;fail("disabled");}
       else if(allow.length&&!allow.includes(l.post)){""")],
+ "p144_c7_stringify": [(
+   """ const pin=canon(E.d0exit||[]), got=canon(d0.map(l=>({f:l.f,fev:l.fev,a:l.a,e0:l.e0,e1:l.e1,fdd:l.fdd,cmd:l.cmd})));
+ if(!(E.d0exit&&E.d0exit.length)) fail("C7 d0exit 无钉值集（空钉不放行＝P5b149 补的牙）");
+ else got===pin?ok("C7 d0exit 逐字段全等 n="+d0.length+"（键序不参与断言）"):fail("C7 d0exit "+got+"≠"+pin);""",
+   """ const pin=JSON.stringify(E.d0exit), got=JSON.stringify(d0.map(l=>({f:l.f,fev:l.fev,a:l.a,e0:l.e0,e1:l.e1,fdd:l.fdd,cmd:l.cmd})));
+ got===pin?ok("C7 d0exit 逐字段全等 n="+d0.length):fail("C7 d0exit "+got+"≠"+pin);""")],
  "p146_shallow_sk": [(
    """const sk=(v)=>Array.isArray(v)?("["+v.map(sk).join(",")+"]")
   :(v&&typeof v==="object")?("{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+sk(v[k])).join(",")+"}")

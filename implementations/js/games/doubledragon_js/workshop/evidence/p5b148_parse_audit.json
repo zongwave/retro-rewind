@@ -207,7 +207,7 @@
   "p143_tick_upstream.js": 9,
   "p144_bat_mut.js": 4,
   "p144_script_pump.js": 9,
-  "p144_summarize.js": 10,
+  "p144_summarize.js": 8,
   "p144b_trampoline.js": 4,
   "p145_nmi_chain.js": 3,
   "p145_summarize.js": 3,
@@ -220,7 +220,7 @@
   "p147_w4a5_sites.js": 11,
   "p147_w4a5_static.js": 3,
   "p148_parse_audit.js": 2,
-  "p148_revert.py": 1,
+  "p148_revert.py": 3,
   "p5b76_bit7_intervene.js": 10,
   "p81_hislot_intervene.js": 15,
   "p82_pairscan.js": 12,
@@ -10615,43 +10615,37 @@
   },
   {
    "file": "p144_summarize.js",
-   "line": 52,
+   "line": 58,
    "cls": "B_defaultOnParse",
    "snip": "if(E.class===\"main\"){const got=cs.pump||0;got===(E.pump??0)?ok(\"C2 pump=\"+got):fail(`C2 pump ${got}≠${E.pump??0}`);}"
   },
   {
    "file": "p144_summarize.js",
-   "line": 64,
+   "line": 70,
    "cls": "B_defaultOnParse",
    "snip": "const ms=(k)=>{const m={};for(const l of w)m[l[k]]=(m[l[k]]||0)+1;return m;};"
   },
   {
    "file": "p144_summarize.js",
-   "line": 68,
+   "line": 74,
    "cls": "B_defaultOnParse",
    "snip": "if(E.wf1_hist){const h={};for(const l of by.Wf1||[]){const k=\"ph$\"+l.ph.toString(16);h[k]=(h[k]||0)+1;}"
   },
   {
    "file": "p144_summarize.js",
-   "line": 72,
+   "line": 78,
    "cls": "B_defaultOnParse",
    "snip": "let bad=0;for(const k of ks){const g=cs[k]||0,e=p[k]??null;"
   },
   {
    "file": "p144_summarize.js",
-   "line": 84,
+   "line": 90,
    "cls": "C_lookupDeref",
    "snip": "const tl=L.find(l=>l.t===\"tail\"); (tl&&tl.WRAMN===0)?ok(\"C7 tail.WRAMN=0\"):fail(\"C7 tail.WRAMN=\"+(tl&&tl.WRAMN));"
   },
   {
    "file": "p144_summarize.js",
-   "line": 87,
-   "cls": "A2_stringifyViaVar",
-   "snip": "const pin=JSON.stringify(E.d0exit), got=JSON.stringify(d0.map(l=>({f:l.f,fev:l.fev,a:l.a,e0:l.e0,e1:l.e1,fdd:l.fdd,cmd:l"
-  },
-  {
-   "file": "p144_summarize.js",
-   "line": 100,
+   "line": 107,
    "cls": "C_lookupDeref",
    "snip": "if(E.class===\"boss\"){const tl=L.find(l=>l.t===\"tail\");"
   },
@@ -11083,9 +11077,15 @@
   },
   {
    "file": "p148_revert.py",
-   "line": 14,
+   "line": 15,
    "cls": "A2_stringifyViaVar",
    "snip": "\"{ const pk=JSON.stringify(tail.pinfail||{}), pe=JSON.stringify(E.pinfail||{});\")],"
+  },
+  {
+   "file": "p148_revert.py",
+   "line": 25,
+   "cls": "A2_stringifyViaVar",
+   "snip": "\"\"\" const pin=JSON.stringify(E.d0exit), got=JSON.stringify(d0.map(l=>({f:l.f,fev:l.fev,a:l.a,e0:l.e0,e1:l.e1,fdd:l.fdd,c"
   },
   {
    "file": "p5b76_bit7_intervene.js",
@@ -15720,16 +15720,16 @@
    "snip": "if(a!==b){ bad++; console.log(\"[FAIL] C10 钉值不符 \"+k+\" 钉=\"+a+\" 实=\"+b); } }"
   },
   {
-   "file": "p144_summarize.js",
-   "line": 88,
-   "cls": "A_pairCompare",
-   "snip": "got===pin?ok(\"C7 d0exit 逐字段全等 n=\"+d0.length):fail(\"C7 d0exit \"+got+\"≠\"+pin);"
-  },
-  {
    "file": "p147_summarize.js",
    "line": 79,
    "cls": "A_pairCompare",
    "snip": "a===b?ok(\"C5 带口径与钉全等\"):fail(`C5 带口径 ${a} ≠ ${b}`); }"
+  },
+  {
+   "file": "p148_revert.py",
+   "line": 26,
+   "cls": "A_pairCompare",
+   "snip": "got===pin?ok(\"C7 d0exit 逐字段全等 n=\"+d0.length):fail(\"C7 d0exit \"+got+\"≠\"+pin);\"\"\")],"
   },
   {
    "file": "station_guard.js",

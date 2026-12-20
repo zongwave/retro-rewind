@@ -30,6 +30,12 @@ const fails=[];const fail=(m)=>{fails.push(m);console.log("FAIL "+m);};
 const ok=(m)=>console.log("PASS "+m);
 const inw=(l)=>l.f>=E.win[0]&&l.f<E.win[1];
 const sk=(o)=>JSON.stringify(Object.fromEntries(Object.entries(o).sort((a,b)=>a[0]<b[0]?-1:1)));
+/* P5b149：C7 的 d0exit 比较两侧由不同代码产生（钉件＝mkexpect 写盘顺序；投影＝本件 map 字面量顺序），
+   键序不是我要断言的东西；直出 JSON.stringify 比＝把两边的发射顺序都钉进去了（exp_canon 实测假红）。
+   sk() 的两处用法是扁平直方（键->计数），键序不影响，故本批不动它。 */
+const canon=(v)=>Array.isArray(v)?("["+v.map(canon).join(",")+"]")
+  :(v&&typeof v==="object")?("{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canon(v[k])).join(",")+"}")
+  :JSON.stringify(v);
 /* C0 */
 {const fl=by.flood_suppress||[];const bad=fl.filter(l=>l.tag!=="spin");
  bad.length?fail("C0 flood_suppress 非 spin 站 "+bad.slice(0,3).map(l=>l.tag).join(",")):ok("C0 限流仅 spin n="+fl.length);
@@ -84,8 +90,9 @@ if(E.class==="b"){const land=by.land||[];
  const tl=L.find(l=>l.t==="tail"); (tl&&tl.WRAMN===0)?ok("C7 tail.WRAMN=0"):fail("C7 tail.WRAMN="+(tl&&tl.WRAMN));
  const r=by.ram12||[]; (r.length===1&&/^f{1024}$/.test(r[0].d))?ok("C7 ram12 全 ff"):fail("C7 ram12 n="+r.length);
  const d0=by.d0exit||[];
- const pin=JSON.stringify(E.d0exit), got=JSON.stringify(d0.map(l=>({f:l.f,fev:l.fev,a:l.a,e0:l.e0,e1:l.e1,fdd:l.fdd,cmd:l.cmd})));
- got===pin?ok("C7 d0exit 逐字段全等 n="+d0.length):fail("C7 d0exit "+got+"≠"+pin);
+ const pin=canon(E.d0exit||[]), got=canon(d0.map(l=>({f:l.f,fev:l.fev,a:l.a,e0:l.e0,e1:l.e1,fdd:l.fdd,cmd:l.cmd})));
+ if(!(E.d0exit&&E.d0exit.length)) fail("C7 d0exit 无钉值集（空钉不放行＝P5b149 补的牙）");
+ else got===pin?ok("C7 d0exit 逐字段全等 n="+d0.length+"（键序不参与断言）"):fail("C7 d0exit "+got+"≠"+pin);
  let chain=0;for(let i=1;i<d0.length;i++)if(d0[i].fev!==d0[i-1].a)chain++;
  chain===0?ok("C7 fev≡上一笔 a（到达时 $FE 为旧值）"):fail("C7 fev 链断 "+chain);
  const latch=d0.filter(l=>(l.a&0xd0)!==0&&(((l.e0|l.e1)&0xd0)!==l.a));

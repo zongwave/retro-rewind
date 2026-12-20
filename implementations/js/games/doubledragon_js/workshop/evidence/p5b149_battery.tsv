@@ -1,0 +1,36 @@
+p144	base	BASE-GREEN	语义不变的键序归一后仍可跑
+p147	base	BASE-GREEN	语义不变的键序归一后仍可跑
+p146	base	BASE-GREEN	语义不变的键序归一后仍可跑
+p145	base	BASE-GREEN	语义不变的键序归一后仍可跑
+p144	upper_hex	NO-CONSUMER	判据一行没变＝改到的字段不进任何判据（登记，非缺陷）
+p147	upper_hex	CAUGHT	9 行红
+p146	upper_hex	CAUGHT	14 行红
+p145	upper_hex	CAUGHT	16 行红
+p144	hex_suffix	NO-CONSUMER	判据一行没变＝改到的字段不进任何判据（登记，非缺陷）
+p147	hex_suffix	CAUGHT	2 行红
+p146	hex_suffix	CAUGHT	17 行红
+p145	hex_suffix	CAUGHT	16 行红
+p144	num_to_str	NO-CONSUMER	判据一行没变＝改到的字段不进任何判据（登记，非缺陷）
+p147	num_to_str	CAUGHT	23 行红
+p146	num_to_str	CAUGHT	17 行红
+p145	num_to_str	CAUGHT	19 行红
+p144	tail_drop	CAUGHT	1 行红
+p147	tail_drop	CAUGHT	1 行红
+p146	tail_drop	NO-CONSUMER	判据一行没变＝改到的字段不进任何判据（登记，非缺陷）
+p145	tail_drop	NO-CONSUMER	判据一行没变＝改到的字段不进任何判据（登记，非缺陷）
+p144b	base	BASE-GREEN	语义不变的键序归一后仍可跑
+p147	pin_empty:staPost	CAUGHT	1 行红
+p144	pin_empty:d0exit	SKIP	expect 侧：expect 无钉键 d0exit
+p146	pin_empty:wCmd	CAUGHT	1 行红
+p145	pin_empty:wEc	CAUGHT	1 行红
+p144b	pin_empty:d0exit	CAUGHT	1 行红
+scanner	fixture_selftest	CAUGHT	夹具六类各≥1 命中
+p144	exp_canon	GREEN-OK	expect 键序不参与断言
+p145	exp_canon	GREEN-OK	expect 键序不参与断言
+p146	exp_canon	GREEN-OK	expect 键序不参与断言
+p147	exp_canon	GREEN-OK	expect 键序不参与断言
+p144b	exp_canon	GREEN-OK	expect 键序不参与断言
+regress	p147/base_NEED_RED	REINSTATED	退回修前形状即红（与 §4/§4b 修前读数一致）
+regress	p147/pin_empty:staPost	REINSTATED	退回修前形状即全绿（与 §5 修前 MISSED 一致）
+regress	p146/exp_canon_NEED_RED	REINSTATED	退回修前形状即红（与 §4/§4b 修前读数一致）
+regress	p144/c7_NEED_RED	REINSTATED	退回修前形状即红（与 §4/§4b 修前读数一致）

@@ -13,6 +13,7 @@ gunzip -c evidence/p5b146_runs/p146_l12.jsonl.gz  > "$OUT/run/p146_l12.jsonl"
 gunzip -c evidence/p5b146_runs/p146_advL4.jsonl.gz > "$OUT/run/p146_advL4.jsonl"
 cp evidence/p5b147_run_play1.jsonl "$OUT/run/p147_play1.jsonl"
 gunzip -c evidence/p5b144_runs/t144_l12.jsonl.gz > "$OUT/run/p144_l12.jsonl"
+gunzip -c evidence/p5b144_runs/t144b3_l12.jsonl.gz > "$OUT/run/p144b_bl12.jsonl"   # P5b149：class b 带才带 d0exit 钉
 
 f147(){ node tools/p147_summarize.js "$1" --expect evidence/p5b147_expect.json --band play1 2>&1; }
 f146(){ node tools/p146_summarize.js "$1" --expect evidence/p5b146_expect.json --band l12 --cross "$OUT/run/p146_advL4.jsonl" 2>&1; }
@@ -23,6 +24,9 @@ g147(){ node tools/p147_summarize.js "$OUT/run/p147_play1.jsonl" --expect "$1" -
 g146(){ node tools/p146_summarize.js "$OUT/run/p146_l12.jsonl" --expect "$1" --band l12 --cross "$OUT/run/p146_advL4.jsonl" 2>&1; }
 g144(){ node tools/p144_summarize.js "$OUT/run/p144_l12.jsonl" --expect "$1" --band l12 2>&1; }
 g145(){ node tools/p145_summarize.js "$OUT/run/p145_l12.jsonl" --expect "$1" --band l12 --cross "$OUT/run/p145_advL4.jsonl" 2>&1; }
+# P5b149：bl12 的 cross 必须取 E.cross 指向的主件（l12），用错带＝7 条 C8 交叉假红（照登见证据文档）
+f144b(){ node tools/p144_summarize.js "$1" --expect evidence/p5b144_expect.json --band bl12 --cross "$OUT/run/p144_l12.jsonl" 2>&1; }
+g144b(){ node tools/p144_summarize.js "$OUT/run/p144b_bl12.jsonl" --expect "$1" --band bl12 --cross "$OUT/run/p144_l12.jsonl" 2>&1; }
 
 RES="$OUT/result.tsv"; : > "$RES"
 runq(){ BODY=$("$1" "$2" 2>&1); RC=$?; }   # 取正文也取退出码：崩≠没红
@@ -52,6 +56,8 @@ for k in base upper_hex hex_suffix num_to_str tail_drop; do
   cell p146 f146 "$OUT/run/p146_l12.jsonl" $k
   cell p145 f145 "$OUT/run/p145_l12.jsonl" $k
 done
+# P5b149：p144 的 d0exit 裁决格（p148 主档带没有这个钉＝那格 SKIP；bl12 钉 4 笔）
+cell p144b f144b "$OUT/run/p144b_bl12.jsonl" base
 
 # ---- expect 侧：把某项钉换成 {}（空钉让 if(pin.length) 型判据整段跳过）----
 ecell(){ local chk="$1" fn="$2" expf="$3" band="$4" pin="$5"
@@ -65,6 +71,7 @@ ecell p147 g147 evidence/p5b147_expect.json play1 staPost
 ecell p144 g144 evidence/p5b144_expect.json l12 d0exit
 ecell p146 g146 evidence/p5b146_expect.json l12 wCmd
 ecell p145 g145 evidence/p5b145_expect.json l12 wEc
+ecell p144b g144b evidence/p5b144_expect.json bl12 d0exit
 
 # ---- 扫描器自己的正对照：五类＋成对判定必须在夹具上各命中 ≥1 ----
 fx=$(node tools/p148_parse_audit.js evidence/p5b148_fixture 2>/dev/null | node -e \
@@ -85,6 +92,7 @@ xcell p144 g144 evidence/p5b144_expect.json
 xcell p145 g145 evidence/p5b145_expect.json
 xcell p146 g146 evidence/p5b146_expect.json
 xcell p147 g147 evidence/p5b147_expect.json
+xcell p144b g144b evidence/p5b144_expect.json
 
 # ---- 装回去（reinstatement）：修完就绿不证明修前有问题；在副本上退回修前形状，必须复现修前读数 ----
 mkdir -p "$OUT/reg/work" && ln -sfn "$PWD/evidence" "$OUT/reg/evidence" && ln -sfn "$PWD/tools" "$OUT/reg/tools"
@@ -101,6 +109,7 @@ rcell(){ local name="$1" kind="$2" srcjs="$3"; shift 3      # 其余参数＝nod
 rcell "p147/base_NEED_RED"      p147_c3_stringify tools/p147_summarize.js "$OUT/mut/p147.base.jsonl" --expect evidence/p5b147_expect.json --band play1
 rcell "p147/pin_empty:staPost"  p147_c4_skipempty tools/p147_summarize.js "$OUT/run/p147_play1.jsonl" --expect "$OUT/exp/p147.staPost.json" --band play1
 rcell "p146/exp_canon_NEED_RED" p146_shallow_sk   tools/p146_summarize.js "$OUT/run/p146_l12.jsonl" --expect "$OUT/exp/p146.canon.json" --band l12 --cross "$OUT/run/p146_advL4.jsonl"
+rcell "p144/c7_NEED_RED"          p144_c7_stringify tools/p144_summarize.js "$OUT/run/p144b_bl12.jsonl" --expect "$OUT/exp/p144b.canon.json" --band bl12 --cross "$OUT/run/p144_l12.jsonl"
 
 echo "--- 汇总 ---"
 for s in BASE-GREEN GREEN-OK CAUGHT MISSED NO-CONSUMER FRAGILE REINSTATED SKIP BAD; do echo "$s=$(awk -F'\t' -v s=$s '$3==s' "$RES" | wc -l)"; done
