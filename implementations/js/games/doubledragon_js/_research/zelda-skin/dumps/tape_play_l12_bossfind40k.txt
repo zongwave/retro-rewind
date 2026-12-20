@@ -1,0 +1,67 @@
+  bossfind 重放 5000/40000
+  bossfind 重放 10000/40000
+  bossfind 重放 15000/40000
+  bossfind 重放 20000/40000
+  bossfind 重放 25000/40000
+  bossfind 重放 30000/40000
+  bossfind 重放 35000/40000
+  bossfind 重放 40000/40000
+# $042A(boss倒计时)!=0 区间: [0..3] [133..172]
+
+=== frame 1  spriteSize=8x8 spTable=$1000 mmc3.chr(1K)=[0,1,2,3,64,65,66,67]
+  槽态: 0[scr1 x32 y213 $43=0x81] 1· 2[scr1 x8 y21 $43=0x81] 3· 4· 5· 6·
+  调色板 $3F10-1F: 0f 0f 16 36 0f 0f 12 22 0f 06 16 26 0f 0f 1a 37
+  可见OAM件 21:
+    #43 Y=142 tile=0x41 attr=0x40(pal0 H) X=20 CHR1K=1K#5(slot5) romOff=0x30420
+    #44 Y=142 tile=0x40 attr=0x40(pal0 H) X=29 CHR1K=1K#5(slot5) romOff=0x30410
+    #45 Y=134 tile=0x51 attr=0x41(pal1 H) X=21 CHR1K=1K#5(slot5) romOff=0x30520
+    #46 Y=134 tile=0x50 attr=0x41(pal1 H) X=29 CHR1K=1K#5(slot5) romOff=0x30510
+    #47 Y=126 tile=0x15 attr=0x40(pal0 H) X=25 CHR1K=1K#4(slot4) romOff=0x30160
+    #48 Y=126 tile=0x21 attr=0x41(pal1 H) X=21 CHR1K=1K#4(slot4) romOff=0x30220
+    #49 Y=126 tile=0x20 attr=0x41(pal1 H) X=29 CHR1K=1K#4(slot4) romOff=0x30210
+    #50 Y=118 tile=0x11 attr=0x40(pal0 H) X=22 CHR1K=1K#4(slot4) romOff=0x30120
+    #51 Y=118 tile=0x10 attr=0x40(pal0 H) X=30 CHR1K=1K#4(slot4) romOff=0x30110
+    #52 Y=110 tile=0x01 attr=0x40(pal0 H) X=22 CHR1K=1K#4(slot4) romOff=0x30020
+    #53 Y=110 tile=0x00 attr=0x40(pal0 H) X=30 CHR1K=1K#4(slot4) romOff=0x30010
+    #54 Y=133 tile=0xc1 attr=0x43(pal3 H) X=1 CHR1K=1K#7(slot7) romOff=0x30c20
+    #55 Y=133 tile=0xc0 attr=0x43(pal3 H) X=9 CHR1K=1K#7(slot7) romOff=0x30c10
+    #56 Y=125 tile=0xb1 attr=0x43(pal3 H) X=1 CHR1K=1K#6(slot6) romOff=0x30b20
+    #57 Y=125 tile=0xb0 attr=0x43(pal3 H) X=9 CHR1K=1K#6(slot6) romOff=0x30b10
+    #58 Y=117 tile=0xa1 attr=0x40(pal0 H) X=1 CHR1K=1K#6(slot6) romOff=0x30a20
+    #59 Y=117 tile=0xa0 attr=0x40(pal0 H) X=9 CHR1K=1K#6(slot6) romOff=0x30a10
+    #60 Y=109 tile=0x91 attr=0x40(pal0 H) X=2 CHR1K=1K#6(slot6) romOff=0x30920
+    #61 Y=109 tile=0x90 attr=0x40(pal0 H) X=10 CHR1K=1K#6(slot6) romOff=0x30910
+    #62 Y=101 tile=0x81 attr=0x40(pal0 H) X=2 CHR1K=1K#6(slot6) romOff=0x30820
+    #63 Y=101 tile=0x80 attr=0x40(pal0 H) X=10 CHR1K=1K#6(slot6) romOff=0x30810
+  簇 cx≈16 件=21 槽=0 调色板槽[3,0,1] tiles=0xc1 0xb1 0xa1 0x91 0x81 0xc0 0xb0 0xa0 0x90 0x80 0x41 0x51 0x21 0x11 0x1 0x15 0x40 0x50 0x20 0x10 0x0
+     CHR文件偏移: 0x30c20 0x30b20 0x30a20 0x30920 0x30820 0x30c10 0x30b10 0x30a10 0x30910 0x30810 0x30420 0x30520 0x30220 0x30120 0x30020 0x30160 0x30410 0x30510 0x30210 0x30110 0x30010
+     PNG -> /tmp/zelda-skin-out/l12/f1_slot0.png
+
+=== frame 152  spriteSize=8x8 spTable=$1000 mmc3.chr(1K)=[0,1,2,3,64,65,66,67]
+  槽态: 0[scr1 x32 y213 $43=0x81] 1· 2[scr1 x8 y21 $43=0x81] 3· 4· 5· 6·
+  调色板 $3F10-1F: 0f 0f 16 36 0f 0f 12 22 0f 06 16 26 0f 0f 1a 37
+  可见OAM件 21:
+    #43 Y=142 tile=0x41 attr=0x40(pal0 H) X=20 CHR1K=1K#5(slot5) romOff=0x30420
+    #44 Y=142 tile=0x40 attr=0x40(pal0 H) X=29 CHR1K=1K#5(slot5) romOff=0x30410
+    #45 Y=134 tile=0x51 attr=0x41(pal1 H) X=21 CHR1K=1K#5(slot5) romOff=0x30520
+    #46 Y=134 tile=0x50 attr=0x41(pal1 H) X=29 CHR1K=1K#5(slot5) romOff=0x30510
+    #47 Y=126 tile=0x15 attr=0x40(pal0 H) X=25 CHR1K=1K#4(slot4) romOff=0x30160
+    #48 Y=126 tile=0x21 attr=0x41(pal1 H) X=21 CHR1K=1K#4(slot4) romOff=0x30220
+    #49 Y=126 tile=0x20 attr=0x41(pal1 H) X=29 CHR1K=1K#4(slot4) romOff=0x30210
+    #50 Y=118 tile=0x11 attr=0x40(pal0 H) X=22 CHR1K=1K#4(slot4) romOff=0x30120
+    #51 Y=118 tile=0x10 attr=0x40(pal0 H) X=30 CHR1K=1K#4(slot4) romOff=0x30110
+    #52 Y=110 tile=0x01 attr=0x40(pal0 H) X=22 CHR1K=1K#4(slot4) romOff=0x30020
+    #53 Y=110 tile=0x00 attr=0x40(pal0 H) X=30 CHR1K=1K#4(slot4) romOff=0x30010
+    #54 Y=133 tile=0xc1 attr=0x43(pal3 H) X=1 CHR1K=1K#7(slot7) romOff=0x30c20
+    #55 Y=133 tile=0xc0 attr=0x43(pal3 H) X=9 CHR1K=1K#7(slot7) romOff=0x30c10
+    #56 Y=125 tile=0xb1 attr=0x43(pal3 H) X=1 CHR1K=1K#6(slot6) romOff=0x30b20
+    #57 Y=125 tile=0xb0 attr=0x43(pal3 H) X=9 CHR1K=1K#6(slot6) romOff=0x30b10
+    #58 Y=117 tile=0xa1 attr=0x40(pal0 H) X=1 CHR1K=1K#6(slot6) romOff=0x30a20
+    #59 Y=117 tile=0xa0 attr=0x40(pal0 H) X=9 CHR1K=1K#6(slot6) romOff=0x30a10
+    #60 Y=109 tile=0x91 attr=0x40(pal0 H) X=2 CHR1K=1K#6(slot6) romOff=0x30920
+    #61 Y=109 tile=0x90 attr=0x40(pal0 H) X=10 CHR1K=1K#6(slot6) romOff=0x30910
+    #62 Y=101 tile=0x81 attr=0x40(pal0 H) X=2 CHR1K=1K#6(slot6) romOff=0x30820
+    #63 Y=101 tile=0x80 attr=0x40(pal0 H) X=10 CHR1K=1K#6(slot6) romOff=0x30810
+  簇 cx≈16 件=21 槽=0 调色板槽[3,0,1] tiles=0xc1 0xb1 0xa1 0x91 0x81 0xc0 0xb0 0xa0 0x90 0x80 0x41 0x51 0x21 0x11 0x1 0x15 0x40 0x50 0x20 0x10 0x0
+     CHR文件偏移: 0x30c20 0x30b20 0x30a20 0x30920 0x30820 0x30c10 0x30b10 0x30a10 0x30910 0x30810 0x30420 0x30520 0x30220 0x30120 0x30020 0x30160 0x30410 0x30510 0x30210 0x30110 0x30010
+     PNG -> /tmp/zelda-skin-out/l12/f152_slot0.png

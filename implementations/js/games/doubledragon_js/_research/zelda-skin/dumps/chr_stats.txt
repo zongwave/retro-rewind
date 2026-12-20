@@ -1,0 +1,17 @@
+# ROM 重建 md5=b83eaf48d6047101ad604c830ba44e3a CHR@0x20010 页×16×8192B
+page  0 fileoff=0x20010 md5=c9fccbe6 全空tile=109/512 去重tile=436
+page  1 fileoff=0x22010 md5=b77a813f 全空tile=113/512 去重tile=429
+page  2 fileoff=0x24010 md5=233030c2 全空tile=85/512 去重tile=416
+page  3 fileoff=0x26010 md5=8d71fecf 全空tile=97/512 去重tile=419
+page  4 fileoff=0x28010 md5=afad8368 全空tile=45/512 去重tile=493
+page  5 fileoff=0x2a010 md5=65681339 全空tile=49/512 去重tile=474
+page  6 fileoff=0x2c010 md5=d45313a6 全空tile=37/512 去重tile=484
+page  7 fileoff=0x2e010 md5=3dc6c981 全空tile=15/512 去重tile=447
+page  8 fileoff=0x30010 md5=611f5fd6 全空tile=15/512 去重tile=487
+page  9 fileoff=0x32010 md5=828d164e 全空tile=52/512 去重tile=463
+page 10 fileoff=0x34010 md5=54e4d37d 全空tile=19/512 去重tile=495
+page 11 fileoff=0x36010 md5=ab00d527 全空tile=163/512 去重tile=336
+page 12 fileoff=0x38010 md5=6990b74c 全空tile=94/512 去重tile=426
+page 13 fileoff=0x3a010 md5=92af6c6a 全空tile=27/512 去重tile=445
+page 14 fileoff=0x3c010 md5=3f132691 全空tile=145/512 去重tile=365
+page 15 fileoff=0x3e010 md5=7588b45a 全空tile=0/512 去重tile=491
