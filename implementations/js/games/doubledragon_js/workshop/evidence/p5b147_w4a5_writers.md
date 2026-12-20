@@ -48,3 +48,22 @@
 - window_label 建议（解析对象而非比较字符串）：同意，登记为他线教训；我侧比较型断言的同类自查随下批做。
 
 零规则照旧：R-MOVE-2/3 不命名、`Game::tick()` 未接、写域＝workshop/tools＋workshop/evidence。
+
+## 勘正（P5b151，2026-12-20）——本文 §1 的"变址别名候选＝20 站"与 §5 的"别名 20 站命中 0"按新件面重读
+
+来源＝领域线 P5c81③ 带 opcode 读数；我侧独立复算证实：生成器 `tools/p147_w4a5_static.js` 的变址表把
+`0xb9`（LDA abs,Y，读）误记成 `STA abs,Y`，且 `0x99`（真 STA abs,Y）缺席。
+件面直方：19 行 op=`b9`（装载）＋1 行 op=`9e`（`ph$3f9dd` STX abs,Y，真存储）。
+故 §1 那句"MMC3 影子区 `STA $0486/$0487/$0488,Y` 系列"里被引用为 STA 的 `$0aaec/$0aaf1/$0aaf6` 等是 LDA——装载，不是写手。
+
+修正后（表补 `0x99`＋RMW abs,X 六码 `1e/3e/5e/7e/de/fe`，删 `0xb9`）：
+- 窄窗 [$0485,$04A5] 存储/改类别名＝**8 站**：`ph$0be1e/$0be21/$0be26/$0bea2/$0beaf`（STA abs,Y base$0486/$0487/$0488）、
+  `ph$1c4b0`（ASL abs,X RMW base$0485）、`ph$2538d`（**STA $04a5,Y reach=$00**，Y 取零即写目标本体，旧表因缺 `0x99` 整类漏检；inRange=0）、
+  `ph$3f9dd`（STX abs,Y base$049f；inRange=0）。
+- `aliasWideCount`＝同 10 码全窗 base∈[$03A6,$04A5] 扫描计数＝**261**（P5c81③ 同数；是扫描计数，不是候选上限）。
+  base>$0480 与 base≥$0480 两窗同 8 站（$0480–$0484 无条目）。
+- 九带观测闭合不受影响：九带 census writer 各 1 站，逐带核对无一行经别名面归属（假 LDA 行从未被消费）；
+  承重腿仍是总线级枚举（寻址无关），静态漏斗形状修正不改名册外 writer 0 的结论。
+- 新牙：`p147_summarize.js` C0b 用独立 opcode 字面表逐行验 ROM 字节＋窄窗站集从 ROM 重推全等＋正对照 `ph$3f9dd`；
+  电池 `p147_static_mut.py` 三红格（relabel/bogus_line/drop_control）＋benign 绿控。
+- 教训：静态件的 mn/kind 来自生成器唯一字面表时，表错＝件面错且读不出；跨产器字面表互拍（生成器 IP ⇄ summarize ALIAS_OP 两处独立）才成腿。

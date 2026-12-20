@@ -9,8 +9,9 @@
  *     inRange  字节落在 game/gen/dd2.code.ranges.json（编译器发射的代码区间）；
  *     blockAt  落在 translated/blocks.json 某基本块跨度内（块起点＝指令边界，由 ROM→JS 翻译登记）；
  *     align    ★从"某块起点"线性反汇编能正好落在本手段（指令边界正证，种子与步数随行给出）。
- *   别名候选另立一类：基址 ≤ $04A5 的变址写（STA abs,X / STA abs,Y / STX abs,Y / STY abs,X）
+ *   别名候选另立一类：基址在窄窗 [$0485,$04A5]（ALIAS_LO＝TARGET-$20）的变址存储/改类（P5b151 勘正后 10 码）
  *     能在 X/Y 取某值时落到 $04A5 ⇒ 与"操作数就是 $04A5"不同类，只登记不并名。
+ *     aliasWideCount＝同 10 码全窗 base∈[$03A6,$04A5] 的扫描计数（261），防裸引：261 是扫描计数不是候选上限。
  * 用法：node tools/p147_w4a5_static.js [--out=evidence/p5b147_w4a5_static.json] [--json] */
 const path=require("path"),fs=require("fs");
 const W=path.join(__dirname,"..");
@@ -126,10 +127,15 @@ function traceValue(ph){ const tries=[]; const b=blockAt(ph);
 const WP={0x8d:["STA","abs",3],0x8c:["STY","abs",3],0x8e:["STX","abs",3],
   0xee:["INC","abs RMW",3],0xce:["DEC","abs RMW",3],0x0e:["ASL","abs RMW",3],
   0x2e:["ROL","abs RMW",3],0x4e:["LSR","abs RMW",3],0x6e:["ROR","abs RMW",3]};
-const IP={0x9d:["STA","abs,X"],0xb9:["STA","abs,Y"],0x9e:["STX","abs,Y"],0x9c:["STY","abs,X"]};
+/* P5b151 勘正：0xb9＝LDA abs,Y 是读，原表误记成 STA abs,Y⇒别名 20 行里 19 行是装载（Bacon P5c81③ 发现，
+   我独立复算：直方 19×b9＋1×9e；STA abs,Y＝0x99 原表反而缺席）。修正类＝存储/改类：
+   STA abs,X/Y、STX abs,Y、STY abs,X＋RMW abs,X（ASL/ROL/LSR/ROR/DEC/INC，abs 版在 WP 已普查）。 */
+const IP={0x99:["STA","abs,Y"],0x9d:["STA","abs,X"],0x9e:["STX","abs,Y"],0x9c:["STY","abs,X"],
+  0x1e:["ASL","abs,X RMW"],0x3e:["ROL","abs,X RMW"],0x5e:["LSR","abs,X RMW"],0x7e:["ROR","abs,X RMW"],
+  0xde:["DEC","abs,X RMW"],0xfe:["INC","abs,X RMW"]};
 const TARGET=0x04a5, ALIAS_LO=0x04a5-0x20;
 
-const sites=[],alias=[];
+const sites=[],alias=[];let aliasWide=0;
 for(let i=0;i<B.length-2;i++){ const op=B[i];
   if(WP[op]&&(B[i+1]|(B[i+2]<<8))===TARGET){
     const mn=WP[op][0];
@@ -143,6 +149,7 @@ for(let i=0;i<B.length-2;i++){ const op=B[i];
       attrib:attribution(logOf(i))});
   }
   if(IP[op]){ const base=B[i+1]|(B[i+2]<<8);
+    if(base<=TARGET&&base>=TARGET-0xff) aliasWide++;
     if(base>=ALIAS_LO&&base<=TARGET) alias.push({ph:i,phHex:phHex(i),bank:i>>14,log:logOf(i),
       logHex:logHex(i),mn:IP[op][0],form:IP[op][1],base:"$"+base.toString(16).padStart(4,"0"),
       reach:(TARGET-base).toString(16),inRange:!!rangeOf(i),align:alignProof(i)}); } }
@@ -151,13 +158,13 @@ const MUST=[0x1edef,0x1f434];
 for(const m of MUST) if(!sites.find(s=>s.ph===m)) throw new Error("正对照缺席：站点名册不含 "+phHex(m));
 const out={schema:"dd2-w4a5-static/v1",target:logHex(TARGET),
   note:"log＝ph&0xffff；bank＝ph>>14；三件代码性判据（inRange/block/align）分开给，不并布尔",
-  censusTotal:sites.length,sites,aliasCandidates:alias,
+  censusTotal:sites.length,sites,aliasCandidates:alias,aliasWideCount:aliasWide,
   knownPositiveControls:MUST.map(phHex),
   opcodeSet:Object.entries(WP).map(([k,v])=>v[0]+" "+v[1]).sort()};
 const argv=process.argv.slice(2);
 const OUT=(argv.find(a=>a.startsWith("--out="))||"--out=evidence/p5b147_w4a5_static.json").slice(6);
 fs.writeFileSync(path.isAbsolute(OUT)?OUT:path.join(W,OUT),JSON.stringify(out,null,1));
-console.log("普查＝"+sites.length+" 手段（操作数＝$04A5 的绝对写）；别名候选＝"+alias.length);
+console.log("普查＝"+sites.length+" 手段（操作数＝$04A5 的绝对写）；别名候选＝"+alias.length+"（全窗扫描计数 "+aliasWide+"）");
 for(const s of sites) console.log(`  ${s.phHex} bank${s.bank} log${s.logHex} ${s.mn.padEnd(3)} inRange=${s.inRange?1:0} align=${s.align?("ph$"+s.align.seedPh.toString(16)+"×"+s.align.steps+"步"):"未正证"} 写入值=${s.staticValue?(s.staticValue.v===null?"?":("$"+s.staticValue.v.toString(16)+(s.staticValue.gapClean?"(直证)":"(有前驱风险)"))):"—"} 入口候选=${s.attrib.map(a=>a.entry+"("+a.codeCallers+"/"+a.allCallers+")").join(" ")}`);
 for(const a of alias) console.log(`  别名 ${a.phHex} bank${a.bank} log${a.logHex} ${a.mn} ${a.form} base${a.base} 需 X/Y=$${a.reach} inRange=${a.inRange?1:0}`);
 console.log("写出 "+OUT);

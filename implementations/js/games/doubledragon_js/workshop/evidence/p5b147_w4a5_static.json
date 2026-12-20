@@ -1935,340 +1935,119 @@
  ],
  "aliasCandidates": [
   {
-   "ph": 43756,
-   "phHex": "ph$0aaec",
+   "ph": 48670,
+   "phHex": "ph$0be1e",
    "bank": 2,
-   "log": 43756,
-   "logHex": "$aaec",
+   "log": 48670,
+   "logHex": "$be1e",
    "mn": "STA",
    "form": "abs,Y",
    "base": "$0486",
    "reach": "1f",
    "inRange": true,
    "align": {
-    "seedPh": 43756,
-    "seedLog": "$aaec",
-    "steps": 0,
+    "seedPh": 48666,
+    "seedLog": "$be1a",
+    "steps": 2,
     "pick": "near"
    }
   },
   {
-   "ph": 43761,
-   "phHex": "ph$0aaf1",
+   "ph": 48673,
+   "phHex": "ph$0be21",
    "bank": 2,
-   "log": 43761,
-   "logHex": "$aaf1",
+   "log": 48673,
+   "logHex": "$be21",
    "mn": "STA",
    "form": "abs,Y",
    "base": "$0487",
    "reach": "1e",
    "inRange": true,
    "align": {
-    "seedPh": 43761,
-    "seedLog": "$aaf1",
-    "steps": 0,
+    "seedPh": 48666,
+    "seedLog": "$be1a",
+    "steps": 3,
     "pick": "near"
    }
   },
   {
-   "ph": 43766,
-   "phHex": "ph$0aaf6",
+   "ph": 48678,
+   "phHex": "ph$0be26",
    "bank": 2,
-   "log": 43766,
-   "logHex": "$aaf6",
+   "log": 48678,
+   "logHex": "$be26",
    "mn": "STA",
    "form": "abs,Y",
    "base": "$0488",
    "reach": "1d",
    "inRange": true,
    "align": {
-    "seedPh": 43766,
-    "seedLog": "$aaf6",
-    "steps": 0,
+    "seedPh": 48666,
+    "seedLog": "$be1a",
+    "steps": 5,
     "pick": "near"
    }
   },
   {
-   "ph": 44057,
-   "phHex": "ph$0ac19",
+   "ph": 48802,
+   "phHex": "ph$0bea2",
    "bank": 2,
-   "log": 44057,
-   "logHex": "$ac19",
-   "mn": "STA",
-   "form": "abs,Y",
-   "base": "$0488",
-   "reach": "1d",
-   "inRange": true,
-   "align": {
-    "seedPh": 44055,
-    "seedLog": "$ac17",
-    "steps": 1,
-    "pick": "near"
-   }
-  },
-  {
-   "ph": 44072,
-   "phHex": "ph$0ac28",
-   "bank": 2,
-   "log": 44072,
-   "logHex": "$ac28",
-   "mn": "STA",
-   "form": "abs,Y",
-   "base": "$0487",
-   "reach": "1e",
-   "inRange": true,
-   "align": {
-    "seedPh": 44055,
-    "seedLog": "$ac17",
-    "steps": 8,
-    "pick": "near"
-   }
-  },
-  {
-   "ph": 44091,
-   "phHex": "ph$0ac3b",
-   "bank": 2,
-   "log": 44091,
-   "logHex": "$ac3b",
-   "mn": "STA",
-   "form": "abs,Y",
-   "base": "$0487",
-   "reach": "1e",
-   "inRange": true,
-   "align": {
-    "seedPh": 44055,
-    "seedLog": "$ac17",
-    "steps": 19,
-    "pick": "near"
-   }
-  },
-  {
-   "ph": 44106,
-   "phHex": "ph$0ac4a",
-   "bank": 2,
-   "log": 44106,
-   "logHex": "$ac4a",
+   "log": 48802,
+   "logHex": "$bea2",
    "mn": "STA",
    "form": "abs,Y",
    "base": "$0486",
    "reach": "1f",
    "inRange": true,
    "align": {
-    "seedPh": 44055,
-    "seedLog": "$ac17",
-    "steps": 26,
+    "seedPh": 48802,
+    "seedLog": "$bea2",
+    "steps": 0,
     "pick": "near"
    }
   },
   {
-   "ph": 44123,
-   "phHex": "ph$0ac5b",
+   "ph": 48815,
+   "phHex": "ph$0beaf",
    "bank": 2,
-   "log": 44123,
-   "logHex": "$ac5b",
+   "log": 48815,
+   "logHex": "$beaf",
    "mn": "STA",
    "form": "abs,Y",
    "base": "$0486",
    "reach": "1f",
    "inRange": true,
    "align": {
-    "seedPh": 44055,
-    "seedLog": "$ac17",
-    "steps": 36,
-    "pick": "near"
-   }
-  },
-  {
-   "ph": 48661,
-   "phHex": "ph$0be15",
-   "bank": 2,
-   "log": 48661,
-   "logHex": "$be15",
-   "mn": "STA",
-   "form": "abs,Y",
-   "base": "$0488",
-   "reach": "1d",
-   "inRange": true,
-   "align": {
-    "seedPh": 48661,
-    "seedLog": "$be15",
+    "seedPh": 48815,
+    "seedLog": "$beaf",
     "steps": 0,
     "pick": "near"
    }
   },
   {
-   "ph": 48681,
-   "phHex": "ph$0be29",
-   "bank": 2,
-   "log": 48681,
-   "logHex": "$be29",
-   "mn": "STA",
-   "form": "abs,Y",
-   "base": "$0488",
-   "reach": "1d",
+   "ph": 115888,
+   "phHex": "ph$1c4b0",
+   "bank": 7,
+   "log": 50352,
+   "logHex": "$c4b0",
+   "mn": "ASL",
+   "form": "abs,X RMW",
+   "base": "$0485",
+   "reach": "20",
    "inRange": true,
-   "align": {
-    "seedPh": 48681,
-    "seedLog": "$be29",
-    "steps": 0,
-    "pick": "near"
-   }
+   "align": null
   },
   {
-   "ph": 48693,
-   "phHex": "ph$0be35",
-   "bank": 2,
-   "log": 48693,
-   "logHex": "$be35",
+   "ph": 152461,
+   "phHex": "ph$2538d",
+   "bank": 9,
+   "log": 21389,
+   "logHex": "$538d",
    "mn": "STA",
    "form": "abs,Y",
-   "base": "$0487",
-   "reach": "1e",
-   "inRange": true,
-   "align": {
-    "seedPh": 48693,
-    "seedLog": "$be35",
-    "steps": 0,
-    "pick": "near"
-   }
-  },
-  {
-   "ph": 48705,
-   "phHex": "ph$0be41",
-   "bank": 2,
-   "log": 48705,
-   "logHex": "$be41",
-   "mn": "STA",
-   "form": "abs,Y",
-   "base": "$0486",
-   "reach": "1f",
-   "inRange": true,
-   "align": {
-    "seedPh": 48705,
-    "seedLog": "$be41",
-    "steps": 0,
-    "pick": "near"
-   }
-  },
-  {
-   "ph": 48715,
-   "phHex": "ph$0be4b",
-   "bank": 2,
-   "log": 48715,
-   "logHex": "$be4b",
-   "mn": "STA",
-   "form": "abs,Y",
-   "base": "$0486",
-   "reach": "1f",
-   "inRange": true,
-   "align": {
-    "seedPh": 48715,
-    "seedLog": "$be4b",
-    "steps": 0,
-    "pick": "near"
-   }
-  },
-  {
-   "ph": 48721,
-   "phHex": "ph$0be51",
-   "bank": 2,
-   "log": 48721,
-   "logHex": "$be51",
-   "mn": "STA",
-   "form": "abs,Y",
-   "base": "$0487",
-   "reach": "1e",
-   "inRange": true,
-   "align": {
-    "seedPh": 48721,
-    "seedLog": "$be51",
-    "steps": 0,
-    "pick": "near"
-   }
-  },
-  {
-   "ph": 48727,
-   "phHex": "ph$0be57",
-   "bank": 2,
-   "log": 48727,
-   "logHex": "$be57",
-   "mn": "STA",
-   "form": "abs,Y",
-   "base": "$0488",
-   "reach": "1d",
-   "inRange": true,
-   "align": {
-    "seedPh": 48727,
-    "seedLog": "$be57",
-    "steps": 0,
-    "pick": "near"
-   }
-  },
-  {
-   "ph": 48741,
-   "phHex": "ph$0be65",
-   "bank": 2,
-   "log": 48741,
-   "logHex": "$be65",
-   "mn": "STA",
-   "form": "abs,Y",
-   "base": "$0486",
-   "reach": "1f",
-   "inRange": true,
-   "align": {
-    "seedPh": 48741,
-    "seedLog": "$be65",
-    "steps": 0,
-    "pick": "near"
-   }
-  },
-  {
-   "ph": 48795,
-   "phHex": "ph$0be9b",
-   "bank": 2,
-   "log": 48795,
-   "logHex": "$be9b",
-   "mn": "STA",
-   "form": "abs,Y",
-   "base": "$0486",
-   "reach": "1f",
-   "inRange": true,
-   "align": {
-    "seedPh": 48795,
-    "seedLog": "$be9b",
-    "steps": 0,
-    "pick": "near"
-   }
-  },
-  {
-   "ph": 48808,
-   "phHex": "ph$0bea8",
-   "bank": 2,
-   "log": 48808,
-   "logHex": "$bea8",
-   "mn": "STA",
-   "form": "abs,Y",
-   "base": "$0486",
-   "reach": "1f",
-   "inRange": true,
-   "align": {
-    "seedPh": 48808,
-    "seedLog": "$bea8",
-    "steps": 0,
-    "pick": "near"
-   }
-  },
-  {
-   "ph": 112892,
-   "phHex": "ph$1b8fc",
-   "bank": 6,
-   "log": 47356,
-   "logHex": "$b8fc",
-   "mn": "STA",
-   "form": "abs,Y",
-   "base": "$04a2",
-   "reach": "3",
-   "inRange": true,
+   "base": "$04a5",
+   "reach": "0",
+   "inRange": false,
    "align": null
   },
   {
@@ -2285,6 +2064,7 @@
    "align": null
   }
  ],
+ "aliasWideCount": 261,
  "knownPositiveControls": [
   "ph$1edef",
   "ph$1f434"

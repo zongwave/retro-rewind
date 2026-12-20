@@ -2,6 +2,7 @@
 /* P5b147 分析器（离线只读）。用法: node tools/p147_summarize.js <jsonl> --expect evidence/p5b147_expect.json --band 名
  * 判据：
  *  C0 census writer 归属：每个 writer ph 必落 {站点+3}∪{别名+3}∪{bootfill 观测 ph$1fd7d＝真写 ph$1fd7b sta ($04),Y}；名册外＝FAIL。
+ *  C0b 别名行字节对拍（P5b151）：逐行 ROM 字节＝(mn,form) 独立字面表＋窄窗站集从 ROM 重推全等＋正对照 ph$3f9dd；--static 可换件面供电池突变。
  *  C1 RMW/STA 笔数闭合：INC/DEC 站点 census.ph+3.n＝2×到达 且 delta 直方＝{0:a,1:a}／{0:a,ff:a}；STA＝1×到达。
  *  C2 正对照：全局两条——Σw_inc@1edef>0 且 Σw_inc@1f434>0（expect 内任一非零即可，本带按钉）。
  *  C3 站点到达/pinfail 逐带钉（含 0）；STA/DEC/spin 六站在 play1/l12/advL4/boss/fuzz/menu/pause/over 的 0 与非 0 全部由钉锁死。
@@ -9,13 +10,17 @@
  *  C5 带口径：tape/frames/boots 钉＋总量恒等 Σcensus.n＝bootfill＋Σ(mult×到达)。 */
 const fs=require("fs"),path=require("path");
 const W=path.join(__dirname,"..");
+/* P5b151：C0b 用 ROM。副本可在别的目录跑（电池 reg/work 结构），回退到 ../tools/（该结构里是符号链接）。 */
+let ROMB; try{ ROMB=require("./paramlife_static.js").prg; }
+catch(e){ ROMB=require(path.join(W,"tools","paramlife_static.js")).prg; }
 const FILE=process.argv[2];
 const getArg=(n)=>{const i=process.argv.indexOf(n); return i>=0?process.argv[i+1]:null;};
 const EXPF=getArg("--expect"); const BAND=getArg("--band")||"?";
 if(!EXPF) throw new Error("必须 --expect（无钉不跑）");
 const EXP=JSON.parse(fs.readFileSync(EXPF,"utf8"));
 const E=EXP.bands[BAND]; if(!E) throw new Error("expect 无带 "+BAND);
-const STATIC=JSON.parse(fs.readFileSync(path.join(W,"evidence/p5b147_w4a5_static.json"),"utf8"));
+const STATICF=getArg("--static")||path.join(W,"evidence/p5b147_w4a5_static.json");
+const STATIC=JSON.parse(fs.readFileSync(STATICF,"utf8"));
 const L=fs.readFileSync(FILE,"utf8").trim().split("\n").map(JSON.parse);
 const tail=L.filter(l=>l.t==="tail").pop();
 const fails=[];const fail=(m)=>{fails.push(m);console.log("FAIL "+m);};
@@ -24,6 +29,30 @@ const ROSTER=new Map(); for(const s of STATIC.sites) ROSTER.set(((s.ph+3)>>>0).t
 const ALIAS=new Set(STATIC.aliasCandidates.map(a=>(a.ph+3).toString(16)));
 const BOOT=new Set(["1fd7d"]);
 const MULT={INC:2,DEC:2,STA:1};
+/* P5b151 C0b 别名行字节对拍：P5c81③ 发现生成器 opcode 表把 0xb9＝LDA abs,Y 误记成 STA abs,Y（19 行装载混进候选），
+   修正后本腿用独立 opcode 字面表（与生成器 IP 表两处独立字面）逐行验 ROM 字节，并从 ROM 独立重推窄窗站集与件面对。
+   正对照 ph$3f9dd（唯一在旧新两表都站得住的 STX 行）缺席即红＝空表不放行。 */
+const ALIAS_OP={"STA abs,Y":0x99,"STA abs,X":0x9d,"STX abs,Y":0x9e,"STY abs,X":0x9c,
+  "ASL abs,X RMW":0x1e,"ROL abs,X RMW":0x3e,"LSR abs,X RMW":0x5e,"ROR abs,X RMW":0x7e,
+  "DEC abs,X RMW":0xde,"INC abs,X RMW":0xfe};
+{ let bad=0;
+  if(!(STATIC.aliasCandidates||[]).length) {bad++;fail("C0b 别名面为空（空面不放行）");}
+  else for(const a of STATIC.aliasCandidates){
+    const want=ALIAS_OP[a.mn+" "+a.form];
+    if(want===undefined){bad++;fail("C0b "+a.phHex+" 类别 "+a.mn+" "+a.form+" 不在对拍表");continue;}
+    if(ROMB[a.ph]!==want){bad++;fail("C0b "+a.phHex+" 字节 $"+ROMB[a.ph].toString(16)+" ≠ "+a.mn+" "+a.form+"（$"+want.toString(16)+"）");}
+    const base=ROMB[a.ph+1]|(ROMB[a.ph+2]<<8);
+    if("$"+base.toString(16).padStart(4,"0")!==a.base){bad++;fail("C0b "+a.phHex+" base "+a.base+" ≠ 件外重读 $"+base.toString(16));}
+  }
+  const TGT=0x04a5,LO=TGT-0x20; const scan=new Set();
+  for(const k of Object.values(ALIAS_OP)) for(let i=0;i<ROMB.length-2;i++) if(ROMB[i]===k){
+    const bb=ROMB[i+1]|(ROMB[i+2]<<8); if(bb>=LO&&bb<=TGT) scan.add(i.toString(16)); }
+  const art=new Set(STATIC.aliasCandidates.map(a=>(a.ph>>>0).toString(16)));
+  const miss=[...scan].filter(x=>!art.has(x)), extra=[...art].filter(x=>!scan.has(x));
+  if(miss.length||extra.length){bad++;fail("C0b 窄窗站集与 ROM 重推不符 缺="+miss.join(",")+" 多="+extra.join(",")+"（ROM 侧 "+scan.size+" 站）");}
+  if(!art.has("3f9dd")){bad++;fail("C0b 正对照 ph$3f9dd 不在别名面");}
+  if(!bad) ok("C0b 别名字节对拍 n="+art.size+" 与 ROM 重推站集全等 正对照 3f9dd 在位");
+}
 /* P5b148：递归规范化序列化（对象按键名排序）。给 C3 用——两处对象由不同代码路径产生，
    键序不是我要断言的东西；用 JSON.stringify 直出比＝把发射顺序也钉进去了。 */
 const canon=(v)=>Array.isArray(v)?("["+v.map(canon).join(",")+"]")

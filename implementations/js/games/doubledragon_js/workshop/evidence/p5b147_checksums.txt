@@ -1,16 +1,16 @@
 # p5b147 自对账：sha256 工具件＋证据件（workshop 相对路径）；复算＝sha256sum -c 本文件（在 workshop 目录）
 # 带输入：tapes/tape_play1.json 等在库件，非本批产物；boss 带＝evidence/p5b113_tape_bossinj_s3.json
-bd0ae5a903211cfca050a6f3eece7760bf9ba30cf133dc2665992f925648decf  tools/p147_w4a5_static.js
+91162e75d6af737b9aa5d212545e579dd9377118db4813ad9ab1ec8d40adfe2e  tools/p147_w4a5_static.js
 c77e4339668e85b2f9314f7e2a80a9f141baced05eaab9133cf2abbbc45a7673  tools/p147_w4a5_sites.js
 3d01b9ff35bb744543f1064535325a4d4d73e82c540bc16c94055553eebdc2c5  tools/p147_runs.sh
 8d955eb2d2f592a63028c74029377b968b623c1f2c9291c043fa495168fc8df9  tools/p147_mkexpect.js
-63d48d17f1f7f8a2cdc6f1dc9da2fd175e76dea404ba7c2ade8874b9ecbcb8f0  tools/p147_summarize.js
+6309d71ab644109ba22d842720044e6d9c616db28dc27f4e13da36ba785f39f2  tools/p147_summarize.js
 # P5b148 修改 tools/p147_summarize.js：新增 canon()＋C3 用规范化比较＋C4 STA 空钉不放行；旧值 9c819a78088f8296923880c00ac7b3cde0daf14a99363da2c9d14d6628fb79a8（expect/run/writers 三件未动，他家按 sha 引用的读数不受影响）
 32694dc414b9cae42c009525d80ad34e6b51aeff5a304030a994f5eb040c3c4d  tools/p147_bat_mut.py
-12667accfc218a8949356a28805fc8b0cead234be7076eb3e25c570d32fac119  tools/p147_battery.sh
-772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28  evidence/p5b147_w4a5_static.json
+0e5cf36ba231f4328e5fc66f24ecd168ecbffd3cbfcf710201d222645aa0a3e4  tools/p147_battery.sh
+abd5e7110837db610e597ce7a3025864e922a91a2ecff5b88570da50833b425d  evidence/p5b147_w4a5_static.json
 2e0ff10c52b0344179ca64f4fff0c0cbcc5dde11a6b79fb3d4cfc939b620d567  evidence/p5b147_expect.json
-3e20274b2effe08d1a477f4adfd1dbbaa99ea294b1c4ee1baae1f2a8ef83c38e  evidence/p5b147_w4a5_writers.md
+4d21793ac5720217c0305ae328b179ef1ad469c4766d54c49fac77b8103f1d27  evidence/p5b147_w4a5_writers.md
 22257f88995046fa1113529eca64779dec71e1b60e5aedff5d198c930c43dc1f  evidence/p5b147_run_play1.jsonl
 689cd29293b1b3bb548f14586629c062b5857460664f59a841a36806b0e4cd2f  evidence/p5b147_run_l12.jsonl
 d79350f17e4105b32d0c2679bff02676e76258602e019afa739508a9b4fa450d  evidence/p5b147_run_advL4.jsonl
@@ -20,5 +20,11 @@ a6dc3a232be465dfe08d4ba1644c2bb09beb3256816292e514bb151d070bfeb2  evidence/p5b14
 b5f03de63d7e1b7ba0c908a8e511d98e820f2c09273e243f1c10f9280c2a6b81  evidence/p5b147_run_pause.jsonl
 a1303ff229ad331ae211e40ae49de91144c81079902aa299b0b96cc1b74ebf45  evidence/p5b147_run_over.jsonl
 a2d59183f671a5be76198204b1c557264bfa5210f242a51633dccfc4e2e1bc28  evidence/p5b147_run_script.jsonl
+# P5b151 勘正：IP 表 0xb9 误标 STA（＝LDA abs,Y）修 10 码＋aliasWideCount；summarize 加 C0b 字节对拍＋--static；battery 加静态面四格＋SRC 回退；
+# 新增 tools/p147_static_mut.py。修前 sha 留档：static.js bd0ae5a903211cfca050a6f3eece7760bf9ba30cf133dc2665992f925648decf /
+# summarize 63d48d17f1f7f8a2cdc6f1dc9da2fd175e76dea404ba7c2ade8874b9ecbcb8f0 / battery 12667accfc218a8949356a28805fc8b0cead234be7076eb3e25c570d32fac119 /
+# static.json 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28 / writers.md 3e20274b2effe08d1a477f4adfd1dbbaa99ea294b1c4ee1baae1f2a8ef83c38e
+276bee8f711a9fcb7b27ca6306c88255b600ad95b710ae1134cb64553779bf06  tools/p147_static_mut.py
+94c50b01cd9a37e72dfe4882d678c3de018450eb6b3893d0c0c267d818bddb2c  evidence/p5b151_alias_opcode.md
 # expect 复算＝node tools/p147_mkexpect.js（读九带 run 件现算，勿手改）；对照＝node tools/p147_summarize.js evidence/p5b147_run_<band>.jsonl --expect evidence/p5b147_expect.json --band <band>
 # 参考＝evidence/p5b145_nmi_chain.md 63a7e24d…（本批一字未改，其 §65「sta $ec 7 站」计数笔误的勘正在本批 p5b147_w4a5_writers.md §6）
