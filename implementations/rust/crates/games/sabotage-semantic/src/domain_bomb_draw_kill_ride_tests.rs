@@ -51,8 +51,9 @@ use crate::domain_paddle_band_tests::{
 use crate::domain_state_family_naming_tests::listing;
 use crate::domain_survival_bot_tests::{
     aim_at_the_lowest_bomb, aim_at_the_lowest_bomb_and_fire_only_when_aimed,
-    aim_at_the_lowest_bomb_and_fire_only_when_aimed_odd_parity, bot_ride_frame, decide,
-    start_a_bot_ride, BotHistory, BotLaw, BotView, Latch, NoTap,
+    aim_at_the_lowest_bomb_and_fire_only_when_aimed_odd_parity,
+    aim_at_the_lowest_bomb_and_fire_only_when_aimed_with_surgical_block, bot_ride_frame, decide,
+    set_surgical_block_frame, start_a_bot_ride, BotHistory, BotLaw, BotView, Latch, NoTap,
 };
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
@@ -1212,6 +1213,457 @@ fn p251a_probe_funnel_across_seeds() {
             started.elapsed().as_secs_f64(),
         );
     }
+}
+
+/// 【P284b】排队①(a''') 续篇——外科式单发平移：挡掉一帧扳机，平移停不停在这一发上？
+///
+/// 【P284a】判了整命相位平移破坏性：行 28 的齐射相位闸把一半「已坐在 ask 上」的帧挡掉，
+/// 有效射率掉、合并事件本身被挪走、2／8 帧缺口失去参照物。本批换更小的尺——**只挡一帧**：
+/// 行 29＝行 22 的参数＋挡帧旋钮（bot 文件 `SURGICAL_BLOCK_FRAME`）指到的那一帧扣不了
+/// 扳机（冷却与节奏一位不动，那一发至少推迟一帧，其余帧的行为与行 22 完全相同）。两个问题：
+/// ①**局部性**：挡帧那发推迟后，后续发次的日程动不动？【P283c】的 122 发／5,632 帧 ≈
+///   46 帧一发——开火受瞄准闸约束，冷却闸很少绑定，理论上平移应停在这一发上；停不停得住
+///   由两本发射账（对照／阻挡）逐发对照回答。
+/// ②**世界结构**：挡帧世界在测量面（死亡帧＋三闸台账＋watch 台账）上与对照差多少？缺口
+///   （最近破片×合并帧差帧，2／8 帧）动不动？
+///
+/// ★f0 不是拍脑袋：先骑对照占用账（槽 0 逐帧 pre/post 两本账，【P283c】模式），取**合并帧
+/// 入口时刻的槽 0 住户**——green.0 前最后一发且退休帧 ≥ green.0（【P261a】槽 0＝真记录，
+/// 绿帧测的就是这位住户）；挡的就是那一发。
+///
+/// ★两种读数都是答案：日程外科（只有一发移动、其余逐字节同）⇒ 单发尺有结构，缺口读数
+/// 才有参照物；日程移动多发 ⇒ 帧轴有界——(a''') 在单发尺度也破坏，下一岔只剩角度维。
+#[test]
+#[ignore = "P284b 探针：外科式单发平移（两缺口世界×对照/阻挡×占用账，约 3~4 分钟）"]
+fn p284b_the_surgical_single_shot_shift_asks_whether_the_shift_stays_on_one_shot() {
+    const CAP: u32 = 20_000;
+    /// `geometry_green` 的一条：`(帧, 地址, 槽, 墨亮不亮)`。
+    type Green = (u32, u16, usize, bool);
+
+    /// 写流槽账：槽 → 笔数（【P283g】同款）。
+    fn slot_counts(writes: &[(u32, u8, u8, usize)]) -> BTreeMap<usize, u32> {
+        let mut count: BTreeMap<usize, u32> = BTreeMap::new();
+        for w in writes {
+            *count.entry(w.3).or_insert(0) += 1;
+        }
+        count
+    }
+
+    /// tick 前／tick 后亮帧（watch 口径，【P280a】：tick 前＝入口闸在 merge 那一刻所见）。
+    fn lit_frames(report: &P259bReport, post: bool) -> Vec<u32> {
+        report
+            .watch_frames
+            .iter()
+            .enumerate()
+            .filter(|(_, (pre, p))| if post { *p != 0 } else { *pre != 0 })
+            .map(|(i, _)| i as u32)
+            .collect()
+    }
+
+    /// watch 台账结构自证（【P283g】同款）：每帧一条含死亡帧、tick 前字节帧间连续、
+    /// 写流与 tick 前／后字节逐帧对得上。
+    fn check_watch_ledger(label: &str, report: &P259bReport) {
+        assert_eq!(
+            report.watch_frames.len(),
+            report.death as usize + 1,
+            "★{label}：watch_frames 应每帧一条，含死亡帧"
+        );
+        for i in 1..report.watch_frames.len() {
+            assert_eq!(
+                report.watch_frames[i].0,
+                report.watch_frames[i - 1].1,
+                "★{label}：f{i} tick 前字节与上一帧 tick 后不连续——写流漏了一笔"
+            );
+        }
+        let mut writes = report.watch_writes.iter();
+        let mut current = writes.next();
+        for (index, &(pre, post)) in report.watch_frames.iter().enumerate() {
+            let frame = index as u32;
+            let mut byte = pre;
+            while let Some(&(wframe, before, after, _)) = current {
+                assert!(
+                    wframe >= frame,
+                    "★{label}：写流帧号倒退：f{frame} 遇到 f{wframe}"
+                );
+                if wframe > frame {
+                    break;
+                }
+                assert_eq!(
+                    before, byte,
+                    "★{label}：f{frame}：这笔写的 before 与上一笔／tick 前字节不连续"
+                );
+                byte = after;
+                current = writes.next();
+            }
+            assert_eq!(post, byte, "★{label}：f{frame}：tick 后字节与写流对不上");
+        }
+        assert!(current.is_none(), "★{label}：有写落在帧程之外");
+    }
+
+    /// 一条世界的 pin 束（台账参照值）。
+    #[derive(Clone, Copy)]
+    struct WorldPin {
+        label: &'static str,
+        seed: u16,
+        cell: u16,
+        death: u32,
+        green: Green,
+        /// 写流总笔数 pin（【P283e】46／【P283g】116）
+        expected_total: usize,
+        /// 槽 0 发射数 pin（【P283c】钉过 122 发的那条世界才填）
+        expected_launches: Option<usize>,
+        /// 台账的最近破片×绿帧差帧（【P283e】2／【P283g】8）
+        baseline_gap: u32,
+    }
+
+    /// 手动占用骑（【P283c】模式）：槽 0 逐帧 pre/post 两本账＋发射／退休帧号＋死亡帧。
+    /// `death_pin` 钉对照命；阻挡命不钉（挡帧可能改命程）。
+    fn occupancy_ride(
+        seed: u16,
+        law: BotLaw,
+        death_pin: Option<u32>,
+        label: &str,
+    ) -> (Vec<Shell>, Vec<Shell>, Vec<u32>, Vec<u32>, u32) {
+        let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
+        state.law = Some(law);
+        game.arm_page_change_log();
+        let mut pre: Vec<Shell> = Vec::new();
+        let mut post: Vec<Shell> = Vec::new();
+        let mut frame: u32 = 0;
+        let death = loop {
+            pre.push(game.snapshot().shells[0]);
+            let out = bot_ride_frame(
+                &mut m,
+                &mut game,
+                &mut latch,
+                &mut history,
+                &mut state,
+                frame,
+                &mut NoTap,
+            );
+            post.push(game.snapshot().shells[0]);
+            match out {
+                Some(pc) => {
+                    assert_eq!(
+                        pc, KEYLOOP,
+                        "★{label}：f{frame} 离开 MAIN 去了 {pc:#06X}，不是键盘环"
+                    );
+                    if let Some(pin) = death_pin {
+                        assert_eq!(frame, pin, "★{label}：命变了——本批钉死在台账原读数上");
+                    }
+                    break frame;
+                }
+                None => {
+                    frame += 1;
+                    assert!(frame < CAP, "★{label}：这条命在 {CAP} 帧内没死");
+                }
+            }
+        };
+        // 结构自证：两本账每帧一条、含死亡帧；pre 帧间连续（tick 是帧间唯一改动点）。
+        assert_eq!(
+            pre.len(),
+            death as usize + 1,
+            "★{label}：tick 前账应每帧一条、含死亡帧"
+        );
+        assert_eq!(post.len(), pre.len(), "★{label}：tick 后账应每帧一条");
+        for i in 0..pre.len() - 1 {
+            assert_eq!(
+                pre[i + 1],
+                post[i],
+                "★{label}：f{i} tick 前与上一帧 tick 后不连续——占用账漏了一笔"
+            );
+        }
+        let launches: Vec<u32> = (0..pre.len())
+            .filter(|&i| !pre[i].is_active() && post[i].is_active())
+            .map(|i| i as u32)
+            .collect();
+        let retires: Vec<u32> = (0..pre.len())
+            .filter(|&i| pre[i].is_active() && !post[i].is_active())
+            .map(|i| i as u32)
+            .collect();
+        assert!(
+            launches.len().abs_diff(retires.len()) <= 1,
+            "★{label}：槽 0 应占用／退休交替：{} 发、{} 退",
+            launches.len(),
+            retires.len()
+        );
+        (pre, post, launches, retires, death)
+    }
+
+    /// 一条世界的研究：对照骑（pin 复确认）＋对照占用账＋f0 选点＋阻挡骑（联合／占用两把尺）。
+    /// 返回这条世界的判定行（进台账）。
+    fn study(world: &WorldPin) -> String {
+        let WorldPin {
+            label,
+            seed,
+            cell,
+            death,
+            green,
+            expected_total,
+            expected_launches,
+            baseline_gap,
+        } = *world;
+        // —— 对照骑：行 22＋watch，复确认 pin（【P283f】模式）——
+        let control = p263_ride_joint(
+            seed,
+            aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+            CAP,
+            Some(cell),
+        );
+        assert_eq!(
+            control.death, death,
+            "★{label} 对照骑的死亡帧必须仍是 {death}——漏斗漂了，本批读数失去参照"
+        );
+        assert_eq!(
+            control.joint.geometry_green,
+            vec![green],
+            "★{label} 三闸同帧全绿必须仍是 {green:?}"
+        );
+        assert_eq!(
+            control.watch_writes.len(),
+            expected_total,
+            "★{label} 写流总笔数必须仍是 {expected_total} 笔——漏斗漂了"
+        );
+        check_watch_ledger(label, &control);
+        let control_shrapnel: Vec<u32> = control
+            .watch_writes
+            .iter()
+            .filter(|w| w.3 == p252_slot(PageWriter::Shrapnel))
+            .map(|w| w.0)
+            .collect();
+        let control_gap = control_shrapnel
+            .iter()
+            .min_by_key(|f| (*f).abs_diff(green.0))
+            .map(|f| f.abs_diff(green.0));
+        assert_eq!(
+            control_gap,
+            Some(baseline_gap),
+            "★{label} 对照骑最近破片×绿帧差帧必须仍是 {baseline_gap} 帧——尺子本身漂了"
+        );
+        println!(
+            "P284b {label} 对照骑（行 22）：死亡 {}｜绿帧 f{}｜格 ${cell:04X} 写流 {} 笔｜最近破片差 {} 帧——台账 pin 逐位复现",
+            control.death,
+            green.0,
+            control.watch_writes.len(),
+            baseline_gap
+        );
+        // —— 对照占用账：槽 0 逐帧两本账（【P283c】模式）——
+        let (_, _, c_launch, c_retire, c_death) = occupancy_ride(
+            seed,
+            aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+            Some(death),
+            label,
+        );
+        assert_eq!(
+            c_death, death,
+            "★{label} 占用账的死亡帧必须仍是 {death}——与联合骑同一条命"
+        );
+        if let Some(n) = expected_launches {
+            assert_eq!(
+                c_launch.len(),
+                n,
+                "★{label} 槽 0 发射数必须仍是 {n} 发（【P283c】台账）——占用账口径漂了"
+            );
+        }
+        let steps: Vec<u32> = c_launch.windows(2).map(|w| w[1] - w[0]).collect();
+        let (lo, hi) = match steps.iter().min().zip(steps.iter().max()) {
+            Some((lo, hi)) => (*lo, *hi),
+            None => (0, 0),
+        };
+        println!(
+            "P284b {label} 对照占用账：死亡 {}｜槽 0 发射 {} 发｜首发 f{}｜末发 f{}｜发射间隔 {}~{} 帧",
+            c_death,
+            c_launch.len(),
+            c_launch.first().copied().unwrap_or(u32::MAX),
+            c_launch.last().copied().unwrap_or(u32::MAX),
+            lo,
+            hi
+        );
+        // —— f0 选点：合并帧入口时刻的槽 0 住户＝green.0 前最后一发、且退休帧 ≥ green.0
+        // （【P261a】槽 0＝真记录，绿帧测的就是这位住户）——
+        let f0 = (0..green.0).rev().find_map(|l| {
+            let r = c_retire.iter().copied().find(|&r| r > l)?;
+            (r >= green.0).then_some(l)
+        });
+        let Some(f0) = f0 else {
+            let verdict = format!("{label}：合并帧入口时刻无槽 0 住户——挡无可挡，本世界没有参照物");
+            println!("★P284b {verdict}");
+            return verdict;
+        };
+        let f0_retire = c_retire.iter().copied().find(|&r| r > f0);
+        println!(
+            "P284b {label} 挡帧选点：f0 = f{f0}（合并帧入口时刻的槽 0 住户；该发对照退休帧 = {:?}，绿帧 f{}）",
+            f0_retire, green.0
+        );
+        // —— 阻挡骑（联合口径）：行 29＋挡帧 f0，同一世界同一 watch 格 ——
+        set_surgical_block_frame(f0);
+        let blocked = std::panic::catch_unwind(|| {
+            p263_ride_joint(
+                seed,
+                aim_at_the_lowest_bomb_and_fire_only_when_aimed_with_surgical_block,
+                CAP,
+                Some(cell),
+            )
+        });
+        set_surgical_block_frame(u32::MAX);
+        let Some(block) = blocked.ok() else {
+            let verdict = format!(
+                "{label}：行 29 挡帧联合骑没在 {CAP} 帧内给出可读的死亡（cap／开机／离开 MAIN 都可能）——记读数"
+            );
+            println!("★P284b {verdict}");
+            return verdict;
+        };
+        check_watch_ledger(label, &block);
+        // —— 阻挡占用账：同一挡帧，手动骑（槽 0 两本账）——
+        set_surgical_block_frame(f0);
+        let blocked_occupancy = std::panic::catch_unwind(|| {
+            occupancy_ride(
+                seed,
+                aim_at_the_lowest_bomb_and_fire_only_when_aimed_with_surgical_block,
+                None,
+                label,
+            )
+        });
+        set_surgical_block_frame(u32::MAX);
+        let Some((_, _, b_launch, _, b_death)) = blocked_occupancy.ok() else {
+            let verdict = format!("{label}：行 29 挡帧占用骑没在 {CAP} 帧内给出可读的死亡——记读数");
+            println!("★P284b {verdict}");
+            return verdict;
+        };
+        println!(
+            "P284b {label} 阻挡占用账：死亡 {}（对照 {}）｜槽 0 发射 {} 发（对照 {} 发）｜首发 f{}｜末发 f{}",
+            b_death,
+            c_death,
+            b_launch.len(),
+            c_launch.len(),
+            b_launch.first().copied().unwrap_or(u32::MAX),
+            b_launch.last().copied().unwrap_or(u32::MAX)
+        );
+        // —— 日程尺：挡帧那发动不动、其余发动不动 ——
+        let sched = if b_launch.len() != c_launch.len() {
+            format!(
+                "挡帧改变发射数（对照 {} 发 → 阻挡 {} 发）——世界已分岔（命程／日程都变了）",
+                c_launch.len(),
+                b_launch.len()
+            )
+        } else {
+            let diffs: Vec<(u32, u32)> = c_launch
+                .iter()
+                .zip(b_launch.iter())
+                .filter(|(a, b)| a != b)
+                .map(|(a, b)| (*a, *b))
+                .collect();
+            match diffs.as_slice() {
+                [] => "knob 没挡到任何帧——日程逐发相同（挡帧无效或 f0 不在发射窗内）".to_string(),
+                [(a, b)] => format!(
+                    "★日程外科 ✓：只有一发移动 f{a}→f{b}（{} 帧），其余 {} 发逐字节同",
+                    b.saturating_sub(*a),
+                    c_launch.len() - 1
+                ),
+                examples => format!(
+                    "日程移动了 {} 发（前几例 {:?}）——局部性破坏",
+                    diffs.len(),
+                    &examples[..examples.len().min(5)]
+                ),
+            }
+        };
+        // —— 表面复制检查：测量面逐字节对照 ——
+        let surface_same = block.death == control.death
+            && block.joint.geometry_green == control.joint.geometry_green
+            && block.watch_frames == control.watch_frames
+            && block.watch_writes == control.watch_writes;
+        println!(
+            "P284b {label} 阻挡骑（行 29 挡 f{f0}）：死亡 {}｜落笔格 {}｜活槽 {}｜行绿 {}｜列绿 {}｜掩码绿 {}｜行列同帧 {}｜行列掩码 {}｜送墨 {}｜活到落笔 {}｜表面逐字节同对照 = {}",
+            block.death,
+            block.joint.cells,
+            block.joint.status_live,
+            block.joint.row_green,
+            block.joint.col_green,
+            block.joint.mask_green,
+            block.joint.row_col_green,
+            block.joint.row_col_mask_green,
+            block.ink_events,
+            block.ink_alive,
+            surface_same
+        );
+        println!(
+            "P284b {label} 阻挡骑三闸同帧全绿 (帧,地址,槽,墨) = {:?}（对照 = {green:?}）",
+            block.joint.geometry_green
+        );
+        let block_counts = slot_counts(&block.watch_writes);
+        println!(
+            "P284b {label} 阻挡骑在对照合并格 ${cell:04X}：写流 {} 笔（对照 {} 笔）｜槽账 {:?}｜tick 前/后亮 {}/{}（对照 {}/{}）",
+            block.watch_writes.len(),
+            expected_total,
+            block_counts,
+            lit_frames(&block, false).len(),
+            lit_frames(&block, true).len(),
+            lit_frames(&control, false).len(),
+            lit_frames(&control, true).len()
+        );
+        // —— 缺口尺：挡帧世界自己的槽 0 绿帧（不再跟进骑，保持单发尺度聚焦）——
+        let greens: Vec<Green> = block
+            .joint
+            .geometry_green
+            .iter()
+            .copied()
+            .filter(|g| g.2 == 0)
+            .collect();
+        let gap = if greens.is_empty() {
+            format!(
+                "挡帧世界无槽 0 三闸同帧全绿——平移把合并事件本身挪走了；对照的缺口（{baseline_gap} 帧）在这条世界没有参照物"
+            )
+        } else {
+            let mut parts: Vec<String> = Vec::new();
+            for (gf, gcell, _, _) in greens {
+                if gcell == cell {
+                    let shrapnel_frames: Vec<u32> = block
+                        .watch_writes
+                        .iter()
+                        .filter(|w| w.3 == p252_slot(PageWriter::Shrapnel))
+                        .map(|w| w.0)
+                        .collect();
+                    let near = shrapnel_frames
+                        .iter()
+                        .min_by_key(|f| (*f).abs_diff(gf))
+                        .map(|f| f.abs_diff(gf));
+                    parts.push(format!(
+                        "缺口尺：挡帧世界绿帧 f{gf}（格同对照）最近破片差 {near:?} 帧（对照基线 {baseline_gap} 帧）"
+                    ));
+                } else {
+                    parts.push(format!("绿帧移到 ${gcell:04X}——差帧尺在该格不适用"));
+                }
+            }
+            parts.join("；")
+        };
+        let verdict = format!("{label}：{sched}｜表面同对照 = {surface_same}｜{gap}");
+        println!("★P284b {verdict}");
+        verdict
+    }
+
+    // —— 世界一：词 $0012 × 合并格 $2F3C（2 帧缺口，【P283e】台账；【P283c】122 发）——
+    let v1 = study(&WorldPin {
+        label: "$0012×$2F3C",
+        seed: 0x0012,
+        cell: 12_092,
+        death: 5_632,
+        green: (5_275, 12_092, 0, false),
+        expected_total: 46,
+        expected_launches: Some(122),
+        baseline_gap: 2,
+    });
+    // —— 世界二：词 $0015 × 合并格 $3064（8 帧缺口，【P283g】台账）——
+    let v2 = study(&WorldPin {
+        label: "$0015×$3064",
+        seed: 0x0015,
+        cell: 12_388,
+        death: 10_231,
+        green: (4_964, 12_388, 0, false),
+        expected_total: 116,
+        expected_launches: None,
+        baseline_gap: 8,
+    });
+    println!("★P284b 总判定：世界一 {v1}｜世界二 {v2}");
 }
 
 /// 【P284a】排队①(a''') 第一片——发射帧对齐搜索：破片×合并帧的缺口动不动？
