@@ -1904,6 +1904,637 @@ fn p285c_the_paddle_hold_asks_whether_a_true_seat_angle_seats_the_merge_frame() 
     );
 }
 
+/// 【P285c】排队①(a)——扫瞄族共位时刻表：对照世界枪角日程×合并帧×壳轨迹，
+/// 解【P285a】普查 vs 活世界座帧命中 0 的校准点。
+///
+/// 【P285c】留下的问题：paddle 座角世界座帧命中全 0（post[发射+2] 不坐 132×20），
+/// 但 ShellPixel 墨到访 `$3064`（632/880/772 帧）——【P285a】普查「座帧 f2 严共位」
+/// 是理想化积分器轨迹读数，活世界发射帧+2 的记录位不坐合并格。本批在对照世界
+/// （行 22、词 `$0015`、死 10,231）把三列同时钉上一张时刻表——枪角日程（逐帧）×
+/// 合并帧（BombDraw 账）×壳轨迹（槽 0 占用账的逐发落点）——再骑一条 paddle 座角 24
+/// 校准命（【P285c】最富样本：40 发），用三把尺（严＝行 132∧列 20【P254a】；
+/// 绿＝行 133∧列 20【P210a】行闸认 L+1；近失窗＝行距≤4×列距≤2【P159a】）问：
+/// 活世界的记录到底坐在哪。
+///
+/// ★口径：时刻表骑乘＝【P285c】hold_world_ride 同款逐帧账（tick 前枪角／desired＋
+/// 槽 0 占用 pre/post＋`$3064` 写流），对照世界与 [`p263_ride_joint`] 锚的写流逐字节
+/// 对钉（同种同律两骑写流必须同一——不同即时刻表骑乘自身先红）；最近 approach＝
+/// 一发飞行全程（发射帧+1 起到退休）里 |行−132|＋|列−20| 最小的那一帧（k*）；
+/// 壳到访帧 k＝该帧之前最近一次发射的帧差；any-k 坐格＝飞行全程任一帧记录坐格。
+///
+/// ★两种读数都是答案：活世界记录最近 approach 坐绿几何（133×20）⇒ 校准点＝行闸口径
+/// （严共位是持管理想化读数、扫描行闸认 L+1、座帧命中 0 是口径差不是几何否定）；
+/// 最近 approach 仍离两几何都远 ⇒ 校准点＝轨迹差（发射位置／枪角日程离开普查参照）。
+/// 对照世界时刻表同时回答扫瞄族墨级共位结构：合并帧枪角在不在座角集 [24,25,26]、
+/// 发射角集合、壳墨距合并帧（【P283g】106/55 帧与破片 8 帧口径的重算）。
+#[test]
+#[ignore = "P285d 探针：扫瞄族共位时刻表（对照世界时刻表＋paddle 座角 24 校准骑），约 1~2 分钟"]
+fn p285d_the_scan_family_timetable_asks_where_the_living_world_record_really_sits() {
+    /// 帧上限——最长寿的对照命 10,231 帧，上限只是防空转。
+    const CAP: u32 = 20_000;
+    /// W2 合并格：【P283f】/【P283g】台账钉住的 `$3064`。
+    const WATCH_W2: u16 = 12_388;
+    /// W2 对照骑的死亡帧（【P283g】原读数，【P284b】复测）。
+    const W2_DEATH: u32 = 10_231;
+    /// W2 三闸同帧全绿那一帧＝第一次合并帧（【P283g】原读数）。
+    const W2_GREEN_FRAME: u32 = 4_964;
+    /// W2 第二次合并帧（【P283g】：f10,022 $00->$C0）。
+    const W2_SECOND_MERGE: u32 = 10_022;
+    /// W2 对照骑 `$3064` 写流总笔数 pin（【P284b】钉过 116）。
+    const W2_WATCH_TOTAL: usize = 116;
+    /// `PageWriter` 槽号（【P252a】口径）。
+    const SLOT_BOMB_DRAW: usize = 2;
+    const SLOT_SHELL_PIXEL: usize = 11;
+    /// W2 合并格的行×列（【P285a】① 格定位。严＝合并格本身；绿＝合并行+1【P210a】）。
+    const W2_SEAT_ROW: u8 = 132;
+    const W2_SEAT_COL: u8 = 20;
+    /// 【P283g】ShellPixel 10 帧段（runs 口径）——时刻表参照系 pin。
+    const P283G_SHELL_SEGMENTS: [(u32, u32); 10] = [
+        (460, 461),
+        (1042, 1043),
+        (2396, 2397),
+        (3043, 3044),
+        (4328, 4329),
+        (4857, 4858),
+        (5669, 5670),
+        (6854, 6859),
+        (9137, 9140),
+        (9964, 9967),
+    ];
+    /// 一发飞行跟踪上限（防空转）——一发飞行至多数十帧。
+    const FLIGHT_CAP: usize = 64;
+
+    /// 【P162b】同款反推链（local copy——原件是 [`domain_paddle_band_tests`] 的私有 fn）：
+    /// 座角 → count → 窗口 → port 位置。
+    fn port_for_angle(angle: u8) -> f64 {
+        let count = sabotage_domain::paddle_count_for_angle(angle)
+            .expect("the aiming laws only ask for angles inside the fan");
+        f64::from(sabotage_domain::paddle_window_for_count(count))
+            / apple2_machine::bus::PADDLE_SCALE
+    }
+
+    /// 记录对合并格的三把尺现场：(严行差, 严列差, 绿行差, 绿列差)——绿几何＝合并行+1
+    /// （【P210a】行闸认 L+1）。调用方保证记录活跃时才问。
+    fn seat_gaps(shell: &Shell) -> (i32, i32, i32, i32) {
+        let row = i32::from(shell.y.hi);
+        let col = i32::from(x_pixel_to_column(u16::from(shell.x.hi)));
+        (
+            row - i32::from(W2_SEAT_ROW),
+            col - i32::from(W2_SEAT_COL),
+            row - i32::from(W2_SEAT_ROW) - 1,
+            col - i32::from(W2_SEAT_COL),
+        )
+    }
+
+    /// 帧距（绝对值）。
+    fn frame_dist(a: u32, b: u32) -> u32 {
+        a.abs_diff(b)
+    }
+
+    /// f 之前（含 f）最近一次发射的帧号。
+    fn last_launch_before(ride: &TimetableRide, f: u32) -> Option<u32> {
+        let mut launch: Option<u32> = None;
+        for &l in &ride.launches {
+            if l > f {
+                break;
+            }
+            launch = Some(l);
+        }
+        launch
+    }
+
+    /// 时刻表骑乘账（【P285c】HoldRide 同款＋pre 账）：逐帧枪角／desired（tick 前口径）
+    /// ＋槽 0 占用 pre/post（【P283c】模式）＋watched 格写流（【P280a】模式）。
+    struct TimetableRide {
+        gun_angles: Vec<u8>,
+        gun_desired: Vec<u8>,
+        post: Vec<Shell>,
+        launches: Vec<u32>,
+        watch_writes: Vec<(u32, u8, u8, usize)>,
+        death: u32,
+    }
+
+    /// 一发的飞行账（flight_of 的返回）。
+    struct FlightAccount {
+        angle: u8,
+        strict_hits: Vec<u32>,
+        green_hits: Vec<u32>,
+        best: Option<(u32, i32, i32)>,
+    }
+
+    /// 时刻表骑乘：对照世界（paddle=None，行 22 律）或 paddle 座角挂板（Some(port)），
+    /// 同一种子逐帧记枪角／槽 0／写流，骑到机器自宣退休。
+    fn timetable_ride(
+        seed: u16,
+        law: BotLaw,
+        watch: u16,
+        label: &str,
+        paddle: Option<f64>,
+    ) -> TimetableRide {
+        let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
+        state.law = Some(law);
+        if let Some(port) = paddle {
+            // ★P285c 同款挂板：双 port 同挂一个位置＋Knobs::Parked 同挂（板读自己的
+            // `$42DE` port、会话 tick_positions 读自己的 `$42DE`——两侧答同一个 count）。
+            m.set_paddle(0, port);
+            m.set_paddle(1, port);
+            state.knobs = Knobs::Parked([port, port]);
+        }
+        game.arm_page_change_log();
+        let mut gun_angles: Vec<u8> = Vec::new();
+        let mut gun_desired: Vec<u8> = Vec::new();
+        let mut pre: Vec<Shell> = Vec::new();
+        let mut post: Vec<Shell> = Vec::new();
+        let mut watch_writes: Vec<(u32, u8, u8, usize)> = Vec::new();
+        let mut frame: u32 = 0;
+        let death = loop {
+            let (angle, desired, shell_before) = {
+                let snap = game.snapshot();
+                (
+                    snap.current_gun_angle,
+                    snap.desired_gun_angle,
+                    snap.shells[0],
+                )
+            };
+            gun_angles.push(angle);
+            gun_desired.push(desired);
+            pre.push(shell_before);
+            let out = bot_ride_frame(
+                &mut m,
+                &mut game,
+                &mut latch,
+                &mut history,
+                &mut state,
+                frame,
+                &mut NoTap,
+            );
+            post.push(game.snapshot().shells[0]);
+            for change in game.page().page_changes() {
+                if change.addr == watch {
+                    watch_writes.push((
+                        frame,
+                        change.before,
+                        change.after,
+                        p252_slot(change.writer),
+                    ));
+                }
+            }
+            match out {
+                Some(pc) => {
+                    assert_eq!(
+                        pc, KEYLOOP,
+                        "★{label}：f{frame} 离开 MAIN 去了 {pc:#06X}，不是键盘环"
+                    );
+                    break frame;
+                }
+                None => {
+                    frame += 1;
+                    assert!(frame < CAP, "★{label}：这条命在 {CAP} 帧内没死");
+                }
+            }
+        };
+        // 结构自证（【P283c】占用账同款）：两本账每帧一条、含死亡帧；pre 帧间连续。
+        assert_eq!(
+            pre.len(),
+            death as usize + 1,
+            "★{label}：tick 前账应每帧一条、含死亡帧"
+        );
+        assert_eq!(post.len(), pre.len(), "★{label}：tick 后账应每帧一条");
+        for i in 0..pre.len() - 1 {
+            assert_eq!(
+                pre[i + 1],
+                post[i],
+                "★{label}：f{i} tick 前与上一帧 tick 后不连续——占用账漏了一笔"
+            );
+        }
+        let launches: Vec<u32> = (0..pre.len())
+            .filter(|&i| !pre[i].is_active() && post[i].is_active())
+            .map(|i| i as u32)
+            .collect();
+        let retires: Vec<u32> = (0..pre.len())
+            .filter(|&i| pre[i].is_active() && !post[i].is_active())
+            .map(|i| i as u32)
+            .collect();
+        let n_launches = launches.len();
+        let n_retires = retires.len();
+        assert!(
+            n_launches.abs_diff(n_retires) <= 1,
+            "★{label}：槽 0 应占用／退休交替：{n_launches} 发、{n_retires} 退"
+        );
+        TimetableRide {
+            gun_angles,
+            gun_desired,
+            post,
+            launches,
+            watch_writes,
+            death,
+        }
+    }
+
+    /// 一发的飞行账：从发射帧+1 起跟踪到退休（或 FLIGHT_CAP），返回
+    /// (发射角, 严 any-k 命中帧号, 绿 any-k 命中帧号, 最近 approach (k*, 严行差, 严列差))。
+    /// 一发即退（发射+1 已不活跃）⇒ 最近 approach 为 None——单独计数，不进分布。
+    fn flight_of(ride: &TimetableRide, launch: u32) -> FlightAccount {
+        let angle = ride.gun_angles[launch as usize];
+        let mut strict_hits: Vec<u32> = Vec::new();
+        let mut green_hits: Vec<u32> = Vec::new();
+        let mut best: Option<(u32, i32, i32)> = None;
+        let start = launch as usize + 1;
+        let end = (start + FLIGHT_CAP).min(ride.post.len());
+        for (offset, shell) in ride.post[start..end].iter().enumerate() {
+            if !shell.is_active() {
+                break;
+            }
+            let (sr, sc, gr, gc) = seat_gaps(shell);
+            let k = (start + offset - launch as usize) as u32;
+            if sr == 0 && sc == 0 {
+                strict_hits.push(k);
+            }
+            if gr == 0 && gc == 0 {
+                green_hits.push(k);
+            }
+            let dist = sr.abs() + sc.abs();
+            let better = match best {
+                Some((_, bsr, bsc)) => dist < bsr.abs() + bsc.abs(),
+                None => true,
+            };
+            if better {
+                best = Some((k, sr, sc));
+            }
+        }
+        FlightAccount {
+            angle,
+            strict_hits,
+            green_hits,
+            best,
+        }
+    }
+
+    // —— ① 世界锚：W2 对照骑（行 22、词 $0015）pin 复确认（【P283g】/【P284b】/【P285c】模式）——
+    let control = p263_ride_joint(
+        0x0015,
+        aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+        CAP,
+        Some(WATCH_W2),
+    );
+    assert_eq!(
+        control.death, W2_DEATH,
+        "★W2 对照骑的死亡帧必须仍是 {W2_DEATH}——漏斗漂了，本批读数失去参照"
+    );
+    assert_eq!(
+        control.joint.geometry_green,
+        vec![(W2_GREEN_FRAME, WATCH_W2, 0, false)],
+        "★W2 三闸同帧全绿必须仍是 (f{W2_GREEN_FRAME}, $3064, 0, 暗)"
+    );
+    assert_eq!(
+        control.watch_writes.len(),
+        W2_WATCH_TOTAL,
+        "★W2 对照骑 $3064 写流必须仍是 {W2_WATCH_TOTAL} 笔——漏斗漂了"
+    );
+    let control_writes = control.watch_writes.len();
+    println!(
+        "P285d ① 世界锚：W2 对照骑（行 22、词 $0015）pin 全复现——死 {W2_DEATH}／绿帧 f{W2_GREEN_FRAME} $3064 槽 0 暗／写流 {control_writes} 笔"
+    );
+
+    // —— ② 对照世界时刻表：同种同律再骑一趟，写流与①锚逐字节对钉 ——
+    let ride = timetable_ride(
+        0x0015,
+        aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+        WATCH_W2,
+        "对照时刻表",
+        None,
+    );
+    assert_eq!(
+        ride.death, W2_DEATH,
+        "★对照时刻表骑乘的死亡帧必须仍是 {W2_DEATH}——漏斗漂了"
+    );
+    assert_eq!(
+        ride.watch_writes, control.watch_writes,
+        "★时刻表骑乘的写流必须与①锚逐字节相同——同种同律两骑不同＝时刻表骑乘自身先红"
+    );
+
+    // ②a 写流参照系 pin（【P283g】四槽账）：BombDraw 帧＋after 值＋ShellPixel 笔数/段。
+    let bomb_draws: Vec<(u32, u8, u8, usize)> = ride
+        .watch_writes
+        .iter()
+        .copied()
+        .filter(|w| w.3 == SLOT_BOMB_DRAW)
+        .collect();
+    let bomb_frames: Vec<u32> = bomb_draws.iter().map(|w| w.0).collect();
+    assert_eq!(
+        bomb_frames,
+        vec![W2_GREEN_FRAME, W2_SECOND_MERGE],
+        "★BombDraw 帧必须仍是 [f{W2_GREEN_FRAME}, f{W2_SECOND_MERGE}]（【P283g】）——时刻表参照系漂了"
+    );
+    assert_eq!(
+        bomb_draws[0].2, 0xE0,
+        "★第一次合并 after 必须仍是 $E0（【P283g】）"
+    );
+    assert_eq!(
+        bomb_draws[1].2, 0xC0,
+        "★第二次合并 after 必须仍是 $C0（【P283g】）"
+    );
+    let shell_pixel_writes: Vec<(u32, u8, u8, usize)> = ride
+        .watch_writes
+        .iter()
+        .copied()
+        .filter(|w| w.3 == SLOT_SHELL_PIXEL)
+        .collect();
+    let mut shell_frames: Vec<u32> = shell_pixel_writes.iter().map(|w| w.0).collect();
+    shell_frames.sort_unstable();
+    shell_frames.dedup();
+    let mut shell_segments: Vec<(u32, u32)> = Vec::new();
+    for &f in &shell_frames {
+        match shell_segments.last_mut() {
+            Some(last) if f == last.1 + 1 => last.1 = f,
+            _ => shell_segments.push((f, f)),
+        }
+    }
+    let n_shell_writes = shell_pixel_writes.len();
+    let n_shell_segments = shell_segments.len();
+    assert_eq!(
+        n_shell_writes, 28,
+        "★ShellPixel 必须仍是 28 笔（【P283g】）——时刻表参照系漂了"
+    );
+    assert_eq!(
+        shell_segments,
+        P283G_SHELL_SEGMENTS.to_vec(),
+        "★ShellPixel 10 帧段必须仍是【P283g】原表——时刻表参照系漂了"
+    );
+    // 其余写者槽账（【P283g】：BombErase 2＋Shrapnel 84、其余写者 0）。
+    let mut slot_ledger: BTreeMap<usize, Vec<u32>> = BTreeMap::new();
+    for w in &ride.watch_writes {
+        if w.3 != SLOT_BOMB_DRAW && w.3 != SLOT_SHELL_PIXEL {
+            slot_ledger.entry(w.3).or_default().push(w.0);
+        }
+    }
+    let slot_summary: Vec<String> = slot_ledger
+        .iter()
+        .map(|(slot, frames)| {
+            let count = frames.len();
+            let first = frames[0];
+            let last = frames[frames.len() - 1];
+            format!("槽 {slot}：{count} 笔（首 f{first}、末 f{last}）")
+        })
+        .collect();
+    let other_total: usize = slot_ledger.values().map(|v| v.len()).sum();
+    assert_eq!(
+        other_total,
+        W2_WATCH_TOTAL - bomb_draws.len() - shell_pixel_writes.len(),
+        "★其余写者笔数对不上总账——写流分解漏了一槽"
+    );
+
+    // ②b 枪角日程。
+    let mut histogram: BTreeMap<u8, u32> = BTreeMap::new();
+    for &angle in &ride.gun_angles {
+        *histogram.entry(angle).or_insert(0) += 1;
+    }
+    let distinct_angles = histogram.len();
+    let mut top: Vec<(u8, u32)> = histogram.into_iter().collect();
+    top.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
+    top.truncate(5);
+    let gun_at_merge1 = ride.gun_angles[W2_GREEN_FRAME as usize];
+    let gun_at_merge2 = ride.gun_angles[W2_SECOND_MERGE as usize];
+    let desired_at_merge1 = ride.gun_desired[W2_GREEN_FRAME as usize];
+    let desired_at_merge2 = ride.gun_desired[W2_SECOND_MERGE as usize];
+
+    // ②c 发射账×壳轨迹：发射角集合＋三把尺最近 approach＋any-k 坐格。
+    let mut launch_angles: BTreeMap<u8, u32> = BTreeMap::new();
+    let mut control_strict_any_k = 0usize;
+    let mut control_green_any_k = 0usize;
+    let mut best_k_histogram: BTreeMap<u32, u32> = BTreeMap::new();
+    let mut closest_row_gaps: BTreeMap<i32, u32> = BTreeMap::new();
+    let mut zero_flights = 0usize;
+    let mut global_best: Option<(u32, u32, i32, i32)> = None;
+    for &launch in &ride.launches {
+        let flight = flight_of(&ride, launch);
+        *launch_angles.entry(flight.angle).or_insert(0) += 1;
+        control_strict_any_k += flight.strict_hits.len();
+        control_green_any_k += flight.green_hits.len();
+        if let Some((k_star, row_gap, col_gap)) = flight.best {
+            *best_k_histogram.entry(k_star).or_insert(0) += 1;
+            *closest_row_gaps.entry(row_gap).or_insert(0) += 1;
+            let better = match global_best {
+                Some((_, _, bd_r, bd_c)) => row_gap.abs() + col_gap.abs() < bd_r.abs() + bd_c.abs(),
+                None => true,
+            };
+            if better {
+                global_best = Some((launch, k_star, row_gap, col_gap));
+            }
+        } else {
+            zero_flights += 1;
+        }
+    }
+    let launch_angle_list: Vec<u8> = launch_angles.keys().copied().collect();
+    let n_launches_control = ride.launches.len();
+    let n_launch_angles = launch_angle_list.len();
+
+    // ②d 壳到访帧结构：每个 ShellPixel 帧距最近发射的 k＋当帧记录位。
+    let mut visit_k_histogram: BTreeMap<u32, u32> = BTreeMap::new();
+    let mut visit_record_rows: BTreeMap<u8, u32> = BTreeMap::new();
+    let mut visit_on_cell = 0usize;
+    for &f in &shell_frames {
+        if let Some(l) = last_launch_before(&ride, f) {
+            *visit_k_histogram.entry(f - l).or_insert(0) += 1;
+        }
+        let shell = &ride.post[f as usize];
+        if shell.is_active() {
+            let row = shell.y.hi;
+            *visit_record_rows.entry(row).or_insert(0) += 1;
+            let col = x_pixel_to_column(u16::from(shell.x.hi));
+            if row == W2_SEAT_ROW && col == W2_SEAT_COL {
+                visit_on_cell += 1;
+            }
+        }
+    }
+
+    // ②e 合并帧现场：记录活跃性＋三把尺＋距最近发射＋壳墨最近段距离重算（【P283g】106/55）。
+    let f1 = W2_GREEN_FRAME as usize;
+    let f2 = W2_SECOND_MERGE as usize;
+    let active_m1 = ride.post[f1].is_active();
+    let active_m2 = ride.post[f2].is_active();
+    let gaps_m1: Option<(i32, i32, i32, i32)> = active_m1.then(|| seat_gaps(&ride.post[f1]));
+    let gaps_m2: Option<(i32, i32, i32, i32)> = active_m2.then(|| seat_gaps(&ride.post[f2]));
+    let ll_m1 = last_launch_before(&ride, W2_GREEN_FRAME);
+    let ll_m2 = last_launch_before(&ride, W2_SECOND_MERGE);
+    let nearest_seg_m1 = shell_segments
+        .iter()
+        .map(|seg| frame_dist(seg.0, W2_GREEN_FRAME).min(frame_dist(seg.1, W2_GREEN_FRAME)))
+        .min()
+        .expect("壳墨段非空");
+    let nearest_seg_m2 = shell_segments
+        .iter()
+        .map(|seg| frame_dist(seg.0, W2_SECOND_MERGE).min(frame_dist(seg.1, W2_SECOND_MERGE)))
+        .min()
+        .expect("壳墨段非空");
+    let shrapnel_slot = slot_ledger
+        .iter()
+        .max_by_key(|(_, frames)| frames.len())
+        .map(|(slot, _)| *slot);
+    let shrapnel_near_m1 = shrapnel_slot
+        .map(|slot| {
+            slot_ledger[&slot]
+                .iter()
+                .map(|&f| frame_dist(f, W2_GREEN_FRAME))
+                .min()
+                .expect("槽账非空")
+        })
+        .unwrap_or(u32::MAX);
+
+    println!(
+        "P285d ②a 写流参照系：BombDraw f{W2_GREEN_FRAME}($E0)·f{W2_SECOND_MERGE}($C0)／ShellPixel {n_shell_writes} 笔 {n_shell_segments} 段 pin 全复现／其余写者 {other_total} 笔 {slot_summary:?}"
+    );
+    println!(
+        "P285d ②b 枪角日程：占 {distinct_angles} 角、top {top:?}／合并帧 f{W2_GREEN_FRAME} 枪角 {gun_at_merge1}、desired {desired_at_merge1}／f{W2_SECOND_MERGE} 枪角 {gun_at_merge2}、desired {desired_at_merge2}"
+    );
+    println!(
+        "P285d ②c 发射账×壳轨迹：发射 {n_launches_control} 发（一发即退 {zero_flights}）／发射角 {n_launch_angles} 种 {launch_angle_list:?}／最近 approach 的 k* 分布 {best_k_histogram:?}／最近 approach 行差分布 {closest_row_gaps:?}／严 any-k {control_strict_any_k} 帧、绿 any-k {control_green_any_k} 帧／全局最近（发射、k*、严行差、严列差）{global_best:?}"
+    );
+    println!(
+        "P285d ②d 壳到访帧：k 分布 {visit_k_histogram:?}／到访帧记录行分布 {visit_record_rows:?}／到访帧记录坐严格 {visit_on_cell} 帧"
+    );
+    println!(
+        "P285d ②e 合并帧现场：f{W2_GREEN_FRAME} 记录活跃 {active_m1}、三把尺 {gaps_m1:?}、距最近发射 {ll_m1:?}／f{W2_SECOND_MERGE} 记录活跃 {active_m2}、三把尺 {gaps_m2:?}、距最近发射 {ll_m2:?}／壳墨最近段距 f{W2_GREEN_FRAME}＝{nearest_seg_m1} 帧、f{W2_SECOND_MERGE}＝{nearest_seg_m2} 帧（【P283g】106/55 重算）／破片最近写距 f{W2_GREEN_FRAME}＝{shrapnel_near_m1} 帧（【P283g】8 帧口径重算）"
+    );
+
+    // —— ③ 校准骑：paddle 座角 24（【P285c】最富样本：40 发）——座帧命中 0 的校准点在这条命上解 ——
+    set_hold_gun_angle(24);
+    let port = port_for_angle(24);
+    let count = sabotage_domain::paddle_count_for_position(port);
+    assert_eq!(
+        count,
+        sabotage_domain::paddle_count_for_angle(24).expect("座角在扇面内"),
+        "★paddle 座角 24：port {port} 反推出的 count {count} 不是座角的 count——反推链断了"
+    );
+    assert_eq!(
+        sabotage_domain::read_paddle_value(count),
+        24,
+        "★paddle 座角 24：count {count} 的 reading 不是座角——paddle 直驱的源头断了"
+    );
+    let hold = timetable_ride(
+        0x0015,
+        hold_gun_angle_and_fire_via_paddle,
+        WATCH_W2,
+        "paddle 座角 24 校准",
+        Some(port),
+    );
+    set_hold_gun_angle(u8::MAX);
+
+    // ③a settled 复认（【P285c】两点）＋座帧校准：any-k 严/绿坐格＋最近 approach＋发射行分布。
+    let hold_angle_10 = hold.gun_angles[10];
+    let hold_angle_50 = hold.gun_angles[50];
+    assert_eq!(
+        hold_angle_10, 24,
+        "★paddle 座角 24：第 10 帧枪角应 settled 到 24，实为 {hold_angle_10}"
+    );
+    assert_eq!(
+        hold_angle_50, 24,
+        "★paddle 座角 24：第 50 帧枪角应仍在 24，实为 {hold_angle_50}"
+    );
+    let mut hold_strict_any_k = 0usize;
+    let mut hold_green_any_k = 0usize;
+    let mut hold_strict_at_k2 = 0usize;
+    let mut hold_strict_ks: Vec<u32> = Vec::new();
+    let mut hold_best_k_histogram: BTreeMap<u32, u32> = BTreeMap::new();
+    let mut hold_zero_flights = 0usize;
+    let mut hold_launch_rows: BTreeMap<u8, u32> = BTreeMap::new();
+    let mut hold_best: Option<(u32, u32, i32, i32)> = None;
+    for &launch in &hold.launches {
+        let flight = flight_of(&hold, launch);
+        hold_strict_any_k += flight.strict_hits.len();
+        hold_green_any_k += flight.green_hits.len();
+        hold_strict_ks.extend(flight.strict_hits.iter().copied());
+        if flight.strict_hits.contains(&2) {
+            hold_strict_at_k2 += 1;
+        }
+        let launch_row = hold.post[launch as usize].y.hi;
+        *hold_launch_rows.entry(launch_row).or_insert(0) += 1;
+        if let Some((k_star, row_gap, col_gap)) = flight.best {
+            *hold_best_k_histogram.entry(k_star).or_insert(0) += 1;
+            let better = match hold_best {
+                Some((_, _, bd_r, bd_c)) => row_gap.abs() + col_gap.abs() < bd_r.abs() + bd_c.abs(),
+                None => true,
+            };
+            if better {
+                hold_best = Some((launch, k_star, row_gap, col_gap));
+            }
+        } else {
+            hold_zero_flights += 1;
+        }
+    }
+
+    // ③b 壳到访帧：k 分布＋到访帧上记录位分布（墨到访≠记录坐格？）。
+    let mut hold_shell_frames: Vec<u32> = hold
+        .watch_writes
+        .iter()
+        .filter(|w| w.3 == SLOT_SHELL_PIXEL)
+        .map(|w| w.0)
+        .collect();
+    hold_shell_frames.sort_unstable();
+    hold_shell_frames.dedup();
+    let mut hold_visit_k: BTreeMap<u32, u32> = BTreeMap::new();
+    let mut hold_visit_rows: BTreeMap<u8, u32> = BTreeMap::new();
+    let mut hold_visit_on_cell = 0usize;
+    for &f in &hold_shell_frames {
+        if let Some(l) = last_launch_before(&hold, f) {
+            *hold_visit_k.entry(f - l).or_insert(0) += 1;
+        }
+        let shell = &hold.post[f as usize];
+        if shell.is_active() {
+            let row = shell.y.hi;
+            *hold_visit_rows.entry(row).or_insert(0) += 1;
+            let col = x_pixel_to_column(u16::from(shell.x.hi));
+            if row == W2_SEAT_ROW && col == W2_SEAT_COL {
+                hold_visit_on_cell += 1;
+            }
+        }
+    }
+    let hold_death = hold.death;
+    let n_hold_launches = hold.launches.len();
+    println!(
+        "P285d ③ 校准骑（paddle 座角 24）：settled 24（f10/f50 两点）／死 {hold_death}／发射 {n_hold_launches} 发（一发即退 {hold_zero_flights}）／发射行分布 {hold_launch_rows:?}／any-k 严 {hold_strict_any_k} 帧、绿 {hold_green_any_k} 帧、发射+2 严 {hold_strict_at_k2} 发、严 k 分布 {hold_strict_ks:?}／最近 approach（发射、k*、严行差、严列差）{hold_best:?}／k* 分布 {hold_best_k_histogram:?}"
+    );
+    println!(
+        "P285d ③b 壳到访帧：k 分布 {hold_visit_k:?}／到访帧记录行分布 {hold_visit_rows:?}／到访帧记录坐严格 {hold_visit_on_cell} 帧"
+    );
+
+    // —— ④ 判定装配：校准点三分支＋对照世界墨级共位结构 ——
+    let seat_angle_hit = hold_strict_any_k > 0;
+    let green_hit = hold_green_any_k > 0;
+    let (gb_launch, gb_k, gb_row, gb_col) =
+        hold_best.unwrap_or((u32::MAX, u32::MAX, i32::MAX, i32::MAX));
+    let calibration = if seat_angle_hit {
+        format!(
+            "校准点＝帧偏移：活世界记录确实坐严合并格（any-k {hold_strict_any_k} 帧、其中发射+2 口径 {hold_strict_at_k2} 发、k 分布 {hold_strict_ks:?}），但不恰在发射+2——【P285a】f2 是普查索引口径、活世界走 k 分布"
+        )
+    } else if green_hit {
+        format!(
+            "校准点＝行闸口径：活世界记录只坐绿几何（133×20，any-k {hold_green_any_k} 帧）、从不坐严格（132×20）——座帧命中 0 是口径差不是几何否定；扫描行闸认 L+1（【P210a】），活世界共位要按绿几何读"
+        )
+    } else {
+        format!(
+            "校准点＝轨迹差：活世界记录最近 approach 合并格＝行差 {gb_row}×列差 {gb_col}（发射 {gb_launch} 的 k*＝{gb_k}），严/绿皆未坐——发射位置／枪角日程离开【P285a】普查参照，座帧命中 0 是轨迹读数"
+        )
+    };
+    let merge_gun_is_seat = gun_at_merge1 == 24
+        || gun_at_merge1 == 25
+        || gun_at_merge1 == 26
+        || gun_at_merge2 == 24
+        || gun_at_merge2 == 25
+        || gun_at_merge2 == 26;
+    let control_verdict = format!(
+        "合并帧 f{W2_GREEN_FRAME}/f{W2_SECOND_MERGE} 枪角 {gun_at_merge1}/{gun_at_merge2}（在座角集 [24,25,26] 内：{merge_gun_is_seat}）、发射角 {n_launch_angles} 种、严 any-k {control_strict_any_k} 帧、绿 any-k {control_green_any_k} 帧、壳墨最近段距合并帧 {nearest_seg_m1}/{nearest_seg_m2} 帧、破片最近写距 f{W2_GREEN_FRAME} {shrapnel_near_m1} 帧——墨级共位窗口为空（【P283g】时间签名的时刻表级复确认）"
+    );
+    let next_fork = if seat_angle_hit || green_hit {
+        "把坐格帧钉成机器侧证人（$6B06 退役＋$6B09 JSR $6B1D pc 迹，需 defuse_routines(true) 级 pc-watch——P283e 口径融合层 pc-watch 是假阴性）"
+    } else {
+        "发射帧延迟轴（备查，P281a 已判「至此为止」）或转向 W1 侧结论"
+    };
+    println!(
+        "★P285d 判定：扫瞄族共位时刻表——对照世界：{control_verdict}；校准（paddle 座角 24）：{calibration}；下一岔＝{next_fork}"
+    );
+}
+
 /// 【P285a】排队①角度维——持管轨迹普查：49 个枪角里，有没有一条持管轨迹能把合并格放上记录位？
 ///
 /// 【P284b】判了单发平移破坏性（挡一帧即世界混沌分岔），【P283g】判了墨侧三来源都差帧
