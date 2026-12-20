@@ -53,7 +53,8 @@ use crate::domain_survival_bot_tests::{
     aim_at_the_lowest_bomb, aim_at_the_lowest_bomb_and_fire_only_when_aimed,
     aim_at_the_lowest_bomb_and_fire_only_when_aimed_odd_parity,
     aim_at_the_lowest_bomb_and_fire_only_when_aimed_with_surgical_block, bot_ride_frame, decide,
-    set_surgical_block_frame, start_a_bot_ride, BotHistory, BotLaw, BotView, Latch, NoTap,
+    hold_gun_angle_and_fire, set_hold_gun_angle, set_surgical_block_frame, start_a_bot_ride,
+    BotHistory, BotLaw, BotView, Latch, NoTap, STEER_KEY_STEP,
 };
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
@@ -1214,6 +1215,326 @@ fn p251a_probe_funnel_across_seeds() {
             started.elapsed().as_secs_f64(),
         );
     }
+}
+
+/// 【P285b】排队①角度维持篇——持角律骑乘：ask 钉在座角（实测 settled 到格点邻角），弹壳会不会在合并帧坐到合并格上？
+///
+/// 【P285a】给了持管几何图：W2 `$3064`（行 132×列 20）的座角 [24,25,26]、座帧 f2（发射后
+/// 第 3 个运动切片）；W1 `$2F3C` 持管族不可共位（行 115 离格 41≠7a+8b）。【P285a】排队的
+/// 下一岔＝持角律＋合并帧对齐时机（原话：「座帧 f2 ⇒ 需 fire+2==合并帧；发射帧轴
+/// P284a/P284b 判混沌——时机是硬问题」）。本批把 ask 钉在座角上骑一条命：
+///
+/// ★持角律（行 30）＝行 22 的开火闸身体＋ask 钉死在 [`HOLD_GUN_ANGLE`]：枪管不再追炸弹，
+/// 转向座角、坐上后按节奏开火。键只动 desired（±6 格、夹 4..=52），current 每帧向 desired
+/// 收敛 ≤4（[`sabotage_domain::gun_turn_step`]）——★键格约束（本批实测结论）：desired 的
+/// ±6 格点锚在骑乘起始角（seed $0015 实测 4：{4,10,16,22,28,34,40,46,52}），座角 24/25/26
+/// 都不在格点上，半键距容差 3 下 ask 24 settled 到 22、ask 25/26 settled 到 28——键驱动
+/// 持角律被键距挡在座角之外。三个 ask（24/25/26）各骑一条 W2 命（词 `$0015`），问：
+/// settled 在格点上的枪管放出的壳，会不会在合并帧坐到合并格上？
+///
+/// ★量测（每条持角律命）：①枪角／desired 逐帧账（settled 实证＋键格约束直证：desired
+/// 全程只走 ±6 格点、从不碰 24/25/26）；②槽 0 占用账（发射／退休帧号——发射节奏）；
+/// ③`$3064` 写流（[`PageWriter`] 点名：BombDraw＝合并帧、ShellPixel＝座帧）；④对齐＝
+/// BombDraw 帧 ∩ ShellPixel 帧（合并帧上有没有壳墨）；⑤座帧命中＝post[launch+2] 坐行
+/// 132×列 20（【P285a】座帧 f2 几何的活世界尺）。对照锚一条：W2 对照骑（行 22、词
+/// `$0015`）复确认【P283g】/【P284b】pin（死 10,231、绿帧 f4,964、写流 116 笔）。
+///
+/// ★读数即答案：键格约束在枪角层已决（settled 断言钉死 22/28/28、desired 账直证格点）；
+/// 活世界读数（对齐／合并／座帧命中）复确认普查——壳从 22/28 出发坐不上 `$3064`（【P285a】：
+/// 角 22 最近 2、角 28 最近 1，皆非严共位）。下一岔＝非键持角机制（paddle 直驱 desired 或
+/// 快照直注——game.rs 无 poke seam 已核）以真持座角，或转向扫瞄族共位时刻表。
+#[test]
+#[ignore = "P285b 探针：持角律世界骑乘（3 持角×W2＋对照 pin），约 3~5 分钟"]
+fn p285b_the_hold_angle_law_asks_whether_a_pinned_barrel_seats_the_merge_frame() {
+    /// 帧上限——最长寿的对照命 10,231 帧，上限只是防空转。
+    const CAP: u32 = 20_000;
+    /// W2 合并格：【P283f】/【P283g】台账钉住的 `$3064`。
+    const WATCH_W2: u16 = 12_388;
+    /// W2 对照骑的死亡帧（【P283g】原读数，【P284b】复测）。
+    const W2_DEATH: u32 = 10_231;
+    /// W2 三闸同帧全绿那一帧（【P283g】原读数）。
+    const W2_GREEN_FRAME: u32 = 4_964;
+    /// W2 对照骑 `$3064` 写流总笔数 pin（【P284b】钉过 116）。
+    const W2_WATCH_TOTAL: usize = 116;
+    /// 持角律的三个 ask——【P285a】普查的 W2 座角。
+    const HOLDS: [u8; 3] = [24, 25, 26];
+    /// `PageWriter` 槽号（【P252a】口径）。
+    const SLOT_BOMB_DRAW: usize = 2;
+    const SLOT_SHELL_PIXEL: usize = 11;
+    /// W2 合并格的行×列（【P285a】① 格定位）。
+    const W2_SEAT_ROW: u8 = 132;
+    const W2_SEAT_COL: u8 = 20;
+
+    /// 持角律世界的骑乘账：逐帧枪角／desired（tick 前口径＝律看见的角）＋槽 0 占用后账
+    /// （【P283c】模式）＋watched 格写流（【P280a】模式）。
+    struct HoldRide {
+        gun_angles: Vec<u8>,
+        gun_desired: Vec<u8>,
+        post: Vec<Shell>,
+        launches: Vec<u32>,
+        watch_writes: Vec<(u32, u8, u8, usize)>,
+        death: u32,
+    }
+
+    /// 持角律骑乘：行 30 律＋watch `$3064`，逐帧记枪角／槽 0／写流，骑到机器自宣退休。
+    fn hold_world_ride(seed: u16, law: BotLaw, watch: u16, label: &str) -> HoldRide {
+        let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
+        state.law = Some(law);
+        game.arm_page_change_log();
+        let mut gun_angles: Vec<u8> = Vec::new();
+        let mut gun_desired: Vec<u8> = Vec::new();
+        let mut pre: Vec<Shell> = Vec::new();
+        let mut post: Vec<Shell> = Vec::new();
+        let mut watch_writes: Vec<(u32, u8, u8, usize)> = Vec::new();
+        let mut frame: u32 = 0;
+        let death = loop {
+            let (angle, desired, shell_before) = {
+                let snap = game.snapshot();
+                (
+                    snap.current_gun_angle,
+                    snap.desired_gun_angle,
+                    snap.shells[0],
+                )
+            };
+            gun_angles.push(angle);
+            gun_desired.push(desired);
+            pre.push(shell_before);
+            let out = bot_ride_frame(
+                &mut m,
+                &mut game,
+                &mut latch,
+                &mut history,
+                &mut state,
+                frame,
+                &mut NoTap,
+            );
+            post.push(game.snapshot().shells[0]);
+            for change in game.page().page_changes() {
+                if change.addr == watch {
+                    watch_writes.push((
+                        frame,
+                        change.before,
+                        change.after,
+                        p252_slot(change.writer),
+                    ));
+                }
+            }
+            match out {
+                Some(pc) => {
+                    assert_eq!(
+                        pc, KEYLOOP,
+                        "★{label}：f{frame} 离开 MAIN 去了 {pc:#06X}，不是键盘环"
+                    );
+                    break frame;
+                }
+                None => {
+                    frame += 1;
+                    assert!(frame < CAP, "★{label}：这条命在 {CAP} 帧内没死");
+                }
+            }
+        };
+        // 结构自证（【P283c】占用账同款）：两本账每帧一条、含死亡帧；pre 帧间连续。
+        assert_eq!(
+            pre.len(),
+            death as usize + 1,
+            "★{label}：tick 前账应每帧一条、含死亡帧"
+        );
+        assert_eq!(post.len(), pre.len(), "★{label}：tick 后账应每帧一条");
+        for i in 0..pre.len() - 1 {
+            assert_eq!(
+                pre[i + 1],
+                post[i],
+                "★{label}：f{i} tick 前与上一帧 tick 后不连续——占用账漏了一笔"
+            );
+        }
+        let launches: Vec<u32> = (0..pre.len())
+            .filter(|&i| !pre[i].is_active() && post[i].is_active())
+            .map(|i| i as u32)
+            .collect();
+        let retires: Vec<u32> = (0..pre.len())
+            .filter(|&i| pre[i].is_active() && !post[i].is_active())
+            .map(|i| i as u32)
+            .collect();
+        assert!(
+            launches.len().abs_diff(retires.len()) <= 1,
+            "★{label}：槽 0 应占用／退休交替：{} 发、{} 退",
+            launches.len(),
+            retires.len()
+        );
+        HoldRide {
+            gun_angles,
+            gun_desired,
+            post,
+            launches,
+            watch_writes,
+            death,
+        }
+    }
+
+    // —— ② 世界锚：W2 对照骑（行 22、词 $0015）pin 复确认（【P283g】/【P284b】模式）——
+    let control = p263_ride_joint(
+        0x0015,
+        aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+        CAP,
+        Some(WATCH_W2),
+    );
+    assert_eq!(
+        control.death, W2_DEATH,
+        "★W2 对照骑的死亡帧必须仍是 {W2_DEATH}——漏斗漂了，本批读数失去参照"
+    );
+    assert_eq!(
+        control.joint.geometry_green,
+        vec![(W2_GREEN_FRAME, WATCH_W2, 0, false)],
+        "★W2 三闸同帧全绿必须仍是 (f{W2_GREEN_FRAME}, $3064, 0, 暗)"
+    );
+    assert_eq!(
+        control.watch_writes.len(),
+        W2_WATCH_TOTAL,
+        "★W2 对照骑 $3064 写流必须仍是 {W2_WATCH_TOTAL} 笔——漏斗漂了"
+    );
+    println!(
+        "P285b ② 世界锚：W2 对照骑（行 22、词 $0015）pin 全复现——死 {}／绿帧 f{} $3064 槽 0 暗／写流 {} 笔",
+        control.death,
+        W2_GREEN_FRAME,
+        control.watch_writes.len()
+    );
+
+    // —— ①③④ 持角律世界：三个 ask 各骑一条 W2 命 ——
+    let mut verdicts: Vec<String> = Vec::new();
+    let mut any_aligned = false;
+    let mut any_merge = false;
+    for &hold in &HOLDS {
+        set_hold_gun_angle(hold);
+        let ride = hold_world_ride(
+            0x0015,
+            hold_gun_angle_and_fire,
+            WATCH_W2,
+            &format!("持角 {hold}"),
+        );
+        set_hold_gun_angle(u8::MAX);
+
+        // ① 枪角 settled 实证（★键格约束，本批结论）：键只走 ±6 格点（锚在起始角），座角
+        //    24/25/26 都不在格点上——半键距容差 3 下实测 settled：24→22、25→28、26→28。
+        let expected_settle: u8 = if hold == 24 { 22 } else { 28 };
+        assert_eq!(
+            ride.gun_angles[10], expected_settle,
+            "★持角 {hold}：第 10 帧枪角应 settled 到 {expected_settle}（键格约束），实为 {}",
+            ride.gun_angles[10]
+        );
+        assert_eq!(
+            ride.gun_angles[50], expected_settle,
+            "★持角 {hold}：第 50 帧枪角应仍在 {expected_settle}（settled 稳定），实为 {}",
+            ride.gun_angles[50]
+        );
+        // ★键格约束直证：desired 全程只走锚在起始角的 ±6 格点，从不碰座角 24/25/26。
+        let lattice_base = ride.gun_desired[0];
+        for (i, &d) in ride.gun_desired.iter().enumerate() {
+            assert_eq!(
+                d.abs_diff(lattice_base) % STEER_KEY_STEP,
+                0,
+                "★持角 {hold}：f{i} desired={d} 不在 ±{STEER_KEY_STEP} 格点上——键格约束被破坏"
+            );
+            assert!(
+                !HOLDS.contains(&d),
+                "★持角 {hold}：f{i} desired={d} 竟是座角——键格约束不该被触碰"
+            );
+        }
+        assert!(
+            !HOLDS.contains(&expected_settle),
+            "★持角 {hold}：settled 角 {expected_settle} 不该是座角"
+        );
+        let mut histogram: BTreeMap<u8, u32> = BTreeMap::new();
+        for &angle in &ride.gun_angles {
+            *histogram.entry(angle).or_insert(0) += 1;
+        }
+        let mut top: Vec<(u8, u32)> = histogram.into_iter().collect();
+        top.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
+        top.truncate(3);
+
+        // ③ $3064 写流：BombDraw（合并帧）／ShellPixel（座帧）／其余。
+        let bomb_draw_frames: Vec<u32> = ride
+            .watch_writes
+            .iter()
+            .filter(|w| w.3 == SLOT_BOMB_DRAW)
+            .map(|w| w.0)
+            .collect();
+        let shell_pixel_frames: Vec<u32> = ride
+            .watch_writes
+            .iter()
+            .filter(|w| w.3 == SLOT_SHELL_PIXEL)
+            .map(|w| w.0)
+            .collect();
+        let other_writes =
+            ride.watch_writes.len() - bomb_draw_frames.len() - shell_pixel_frames.len();
+
+        // ④ 对齐：BombDraw 帧 ∩ ShellPixel 帧（合并帧上有没有壳墨）。
+        let aligned: Vec<u32> = bomb_draw_frames
+            .iter()
+            .filter(|f| shell_pixel_frames.contains(f))
+            .copied()
+            .collect();
+
+        // 座帧 vs 发射帧+2：槽 0 每发 L，post[L+2] 是否恰坐 $3064（行 132×列 20）——
+        // 【P285a】普查几何（座帧 f2）在活世界的复现尺。
+        let mut seat_hits = 0usize;
+        let mut seat_checked = 0usize;
+        for &launch in &ride.launches {
+            let seat_frame = launch + 2;
+            if (seat_frame as usize) < ride.post.len() {
+                seat_checked += 1;
+                let shell = ride.post[seat_frame as usize];
+                if shell.is_active()
+                    && shell.y.hi == W2_SEAT_ROW
+                    && x_pixel_to_column(u16::from(shell.x.hi)) == W2_SEAT_COL
+                {
+                    seat_hits += 1;
+                }
+            }
+        }
+
+        println!(
+            "P285b ①③ 持角 {hold}：settled {expected_settle}（键格锚 {lattice_base}、desired 全程 ±{STEER_KEY_STEP} 格点不碰座角）／死 {}／槽 0 发射 {}（首 {:?}、末 {:?}）／枪角 top {top:?}／\
+             $3064 写流 {} 笔＝BombDraw {} 帧＋ShellPixel {} 帧＋其余 {other_writes}／\
+             座帧命中 {seat_hits}/{seat_checked}（发射帧+2 坐 $3064）",
+            ride.death,
+            ride.launches.len(),
+            ride.launches.first(),
+            ride.launches.last(),
+            ride.watch_writes.len(),
+            bomb_draw_frames.len(),
+            shell_pixel_frames.len(),
+        );
+        println!(
+            "P285b ④ 持角 {hold} 对齐：BombDraw 帧 ∩ ShellPixel 帧＝{} 帧 {:?}（合并帧上{}壳墨）",
+            aligned.len(),
+            aligned,
+            if aligned.is_empty() { "没有" } else { "有" },
+        );
+        any_aligned |= !aligned.is_empty();
+        any_merge |= !bomb_draw_frames.is_empty();
+        verdicts.push(format!(
+            "持角 {hold}：settled {expected_settle}、死 {}、合并帧 {}、座帧 {}、对齐 {} 帧、座帧命中 {seat_hits}/{seat_checked}",
+            ride.death,
+            bomb_draw_frames.len(),
+            shell_pixel_frames.len(),
+            aligned.len()
+        ));
+    }
+
+    println!(
+        "★P285b 判定：键格约束把键驱动持角律挡在座角之外——ask 钉座角 24/25/26，枪管实际 \
+         settled 到 ±6 格点上（逐条读数含 settled 实证）；desired 全程只走格点、从不碰座角 \
+         （直证）；活世界：{}——{}；下一岔＝非键持角机制（paddle 直驱 desired 或快照直注——\
+         game.rs 无 poke seam 已核）以真持座角 24/25/26，或转向扫瞄族共位时刻表",
+        verdicts.join("｜"),
+        if any_aligned {
+            "时机维非空：持角律世界合并帧与座帧撞上——下一岔＝把这条对齐钉成证人"
+        } else if any_merge {
+            "时机维空但合并帧在：座帧错过合并帧（与 P284a/P284b 帧轴混沌一致）"
+        } else {
+            "持角律世界不合并 $3064：合并搬走（世界分岔的又一种形态）"
+        }
+    );
 }
 
 /// 【P285a】排队①角度维——持管轨迹普查：49 个枪角里，有没有一条持管轨迹能把合并格放上记录位？
