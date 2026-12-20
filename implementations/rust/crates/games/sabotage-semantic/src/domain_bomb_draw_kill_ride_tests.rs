@@ -59,13 +59,14 @@ use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::machine_shape::{GunInput, MachineShape};
 use sabotage_domain::{
-    add_score, hires_line, is_hires_address, read_paddle_count_in_window, x_pixel_mask,
-    x_pixel_to_column, Bcd16, BombScanWindow, DomainSnapshot, Fixed8x8, Game, PageWriter, Screen,
-    Shell, Sighting, BOMB_CONTACT_FLOOR, GROUND_COLUMNS, GUN_ANGLE_MIN, HIRES_PAGE_BASE,
-    HIRES_ROWS, SHELL_DELTA_TABLE,
+    add_score, aimable_angles, flight_vector, hires_line, is_hires_address, muzzle_at,
+    read_paddle_count_in_window, update_shells, x_pixel_mask, x_pixel_to_column, Bcd16,
+    BombScanWindow, DomainSnapshot, Fixed8x8, Game, PageWriter, Screen, Shell, Sighting,
+    BOMB_CONTACT_FLOOR, GROUND_COLUMNS, GUN_ANGLE_MAX, GUN_ANGLE_MIN, HIRES_PAGE_BASE, HIRES_ROWS,
+    SHELL_DELTA_TABLE, SHELL_SLOTS,
 };
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The nine bytes of shell slot 0 at `$42F5`: active, then `x`/`y`/`dx`/`dy` as lo/hi pairs.
 const SHELL_RECORD_0: u16 = 0x42f5;
@@ -1211,6 +1212,617 @@ fn p251a_probe_funnel_across_seeds() {
             gained.views,
             gained.mask_pass,
             started.elapsed().as_secs_f64(),
+        );
+    }
+}
+
+/// 【P285a】排队①角度维——持管轨迹普查：49 个枪角里，有没有一条持管轨迹能把合并格放上记录位？
+///
+/// 【P284b】判了单发平移破坏性（挡一帧即世界混沌分岔），【P283g】判了墨侧三来源都差帧
+/// 对齐，【P284b】排队的下一岔＝角度维（原话：「20 角库里换枪角」）。【P283c】的角库只有
+/// 律用过的 20 种发射向量，量到严共现 0 视、最近 1（绿帧记录恰坐合并格下一行）——本批把
+/// 问题拆成不依赖世界的纯几何一句：**枪管若持住一个枪角不放，那条轨迹的逐帧落点里有没有
+/// 合并格？**
+///
+/// ★口径：持管飞行＝机器自己的 [`sabotage_domain::update_shells`]（steerable=1＋恒定枪角＝
+/// 每帧从 [`sabotage_domain::SHELL_DELTA_TABLE`] 重钉、8 子步一帧——与游戏循环同一把积分
+/// 器；【P261a】的重钉发现），从 [`sabotage_domain::muzzle_at`] 的枪口起跳，骑到机器自己
+/// 宣布退休（x 回卷／y 穿顶）为止。49 个枪角各一条，落点逐帧记（行, 像素）。退休帧不落
+/// 点——机器对退休记录跳过写回，它最后的可见位置就是上一帧的落点（不重记）。
+///
+/// ★持管族是扫瞄族的一个特例（真实世界枪角逐帧在动，本批不声称覆盖扫瞄族）；它给角度维
+/// 一张几何参照图：整个扇面里哪些角**能**共位、哪些角连合并格的列都盖不住。三把尺全部
+/// 用台账钉过的口径：严共位＝【P254a】「弹壳像素必须落在合并的那一格上」的几何（行==合并
+/// 行∧列==合并列）；绿几何＝【P210a】行闸律（行==合并行+1∧列==合并列——扫描行闸认 L+1，
+/// 【P283c】④ 绿帧现场 (116,20) 就是它）；近失窗＝【P159a】（行距≤4×列距≤2）。落点口径
+/// ＝每帧运动切片后的记录位置，与【P283c】pre/post 账的活跃视同 ground（pre[i+1]==post[i]，
+/// 发射帧 pre 不活跃不计——枪口本身不是边界视，两个合并格都离枪口行远，此差不影响读数）。
+///
+/// ★世界锚一条：W1 对照骑（行 22 律、词 `$0012`）复确认【P283c】全部 pin（死 5,632／槽 0
+/// 发射 122（首 f0、末 f5,528）／严共现 0 视／ShellPixel 0 笔／绿帧记录 (116,20)），另加
+/// 两把新尺——这条命枪管实际占过的枪角集合（49 角的世界子集），与 122 发发射向量→枪角的
+/// 反查映射（【P283c】20 种的重推导；发射向量在 steerable=1 下不参与飞行【P261a】，反查
+/// 只为把角库钉回 49 角坐标）。W2 侧本批不骑——普查是格几何、与世界无关；W2 对照 pin 由
+/// 【P284b】复确认过，其壳墨 10 段（时间签名）是【P283g】的公开读数。
+///
+/// ★两种读数都是答案：持管族存在共位角 ⇒ 角度维非空，下一岔＝持角律＋合并帧对齐时机；
+/// 持管族全空 ⇒ ★角度维在持管尺度为空——阈值①的壳墨路径（壳像素落在 L 行合并格）与扫描
+/// 行闸（认 L+1）在持管尺度隔一行，【P283g】W2 壳墨 10 段证明扫瞄族能共位——49 角持管图
+/// 从此是扫瞄族共位的几何参照系。
+#[test]
+#[ignore = "P285a 探针：角度维持管轨迹普查（49 角×2 格纯几何＋W1 对照骑 pin 复确认，约 20~60 s）"]
+fn p285a_the_angle_dimension_census_asks_whether_any_held_barrel_seats_the_merge_cells() {
+    /// W1 合并格：【P282a】/【P283c】台账钉住的 `$2F3C`。
+    const WATCH_W1: u16 = 12_092;
+    /// W2 合并格：【P283f】/【P283g】台账钉住的 `$3064`。
+    const WATCH_W2: u16 = 12_388;
+    /// W1 对照骑的死亡帧（【P282a】原读数，【P283a】/【P283c】/【P284b】复测）。
+    const W1_DEATH: u32 = 5_632;
+    /// W1 三闸同帧全绿那一帧（【P282a】原读数）。
+    const W1_GREEN_FRAME: u32 = 5_275;
+    /// W1 对照占用账的槽 0 发射数 pin（【P283c】/【P284b】钉过）。
+    const W1_LAUNCHES: usize = 122;
+    /// W1 发射向量 distinct 种数 pin（【P283c】：20 种）。
+    const W1_LAUNCH_ANGLES: usize = 20;
+    /// 近失窗（【P159a】口径）。
+    const ROW_NEAR: i32 = 4;
+    const COL_NEAR: i32 = 2;
+    /// 单条轨迹的飞行上限帧——最浅的角也在 ~25 帧内退休，上限只是防空转。
+    const FLIGHT_CAP: u32 = 128;
+
+    /// 一个合并格：地址＋行表反推的（行, 列）。
+    #[derive(Clone, Copy)]
+    struct Cell {
+        label: &'static str,
+        addr: u16,
+        row: u8,
+        column: u8,
+    }
+
+    /// 一条持管轨迹：逐帧落点（帧, 行, 像素）＋逐帧 |Δy.hi|（首帧从枪口行起算）。
+    struct Flight {
+        angle: u8,
+        points: Vec<(u32, u16, u16)>,
+        steps: Vec<i32>,
+    }
+
+    /// 一条轨迹对一个合并格的三把尺。
+    #[derive(Clone)]
+    struct CellReading {
+        /// 严共位帧（行==合并行∧列==合并列）。
+        seat_frames: Vec<u32>,
+        /// 绿几何帧（行==合并行+1∧列==合并列——【P210a】行闸认 L+1）。
+        green_frames: Vec<u32>,
+        /// 近失窗帧（【P159a】口径）。
+        near_frames: Vec<u32>,
+        /// 最近 max(行距, 列距) 与它的首至帧、当时的列差（带符号）。
+        closest: i32,
+        closest_at: u32,
+        closest_col_gap: i32,
+    }
+
+    /// 行表反推（【P283c】同款）：地址落在哪个 HIRES 行、行内第几列。
+    fn locate(label: &'static str, addr: u16) -> Cell {
+        for row in 0..HIRES_ROWS {
+            let base = hires_line(row as u8);
+            if addr >= base && addr < base + 40 {
+                return Cell {
+                    label,
+                    addr,
+                    row: row as u8,
+                    column: u8::try_from(addr - base).expect("行内列字节恒 < 40"),
+                };
+            }
+        }
+        panic!("{label}：{addr:#06x} 应落在某个 HIRES 行内");
+    }
+
+    /// 持管飞行：枪口起跳，steerable=1＋恒定枪角，机器自己的积分器骑到退休。
+    fn held_flight(angle: u8) -> Flight {
+        let muzzle = muzzle_at(angle).expect("aimable 角必有枪口");
+        let vector = flight_vector(angle).expect("aimable 角必有速度向量");
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = Shell {
+            active: 1,
+            x: Fixed8x8::new(u8::try_from(muzzle.pixel).expect("枪口像素 < 256"), 0),
+            y: Fixed8x8::new(u8::try_from(muzzle.row).expect("枪口行 < 256"), 0),
+            dx: vector.dx,
+            dy: vector.dy,
+        };
+        let mut points = Vec::new();
+        let mut steps = Vec::new();
+        let mut prev_row = i32::from(muzzle.row);
+        let mut frame = 0u32;
+        while shells[0].is_active() {
+            update_shells(&mut shells, 1, angle);
+            if !shells[0].is_active() {
+                // 退休帧不记：机器跳过写回，最后可见位置＝上一帧落点。
+                break;
+            }
+            let row = u16::from(shells[0].y.hi);
+            points.push((frame, row, u16::from(shells[0].x.hi)));
+            steps.push((i32::from(row) - prev_row).abs());
+            prev_row = i32::from(row);
+            frame += 1;
+            assert!(
+                frame < FLIGHT_CAP,
+                "★角 {angle}：轨迹 {FLIGHT_CAP} 帧不退休——积分器或退休判据漂了"
+            );
+        }
+        assert!(
+            !points.is_empty(),
+            "★角 {angle}：轨迹一笔不落——枪口即退休？"
+        );
+        Flight {
+            angle,
+            points,
+            steps,
+        }
+    }
+
+    /// 三把尺：严共位／绿几何（L+1 同列）／近失窗＋最近接近。
+    fn read_flight(flight: &Flight, cell: &Cell) -> CellReading {
+        let mut reading = CellReading {
+            seat_frames: Vec::new(),
+            green_frames: Vec::new(),
+            near_frames: Vec::new(),
+            closest: i32::MAX,
+            closest_at: 0,
+            closest_col_gap: 0,
+        };
+        for &(frame, row, pixel) in &flight.points {
+            let row_gap = i32::from(row) - i32::from(cell.row);
+            let col_gap = i32::from(x_pixel_to_column(pixel)) - i32::from(cell.column);
+            let combined = row_gap.abs().max(col_gap.abs());
+            if combined < reading.closest {
+                reading.closest = combined;
+                reading.closest_at = frame;
+                reading.closest_col_gap = col_gap;
+            }
+            if row_gap == 0 && col_gap == 0 {
+                reading.seat_frames.push(frame);
+            }
+            if row_gap == 1 && col_gap == 0 {
+                reading.green_frames.push(frame);
+            }
+            if row_gap.abs() <= ROW_NEAR && col_gap.abs() <= COL_NEAR {
+                reading.near_frames.push(frame);
+            }
+        }
+        reading
+    }
+
+    /// 帧号序列 → 连续段（起, 止）——【P283e】/【P283g】同款尺。
+    fn runs(frames: &[u32]) -> Vec<(u32, u32)> {
+        let mut out: Vec<(u32, u32)> = Vec::new();
+        for &f in frames {
+            match out.last_mut() {
+                Some((_, last)) if *last + 1 == f => *last = f,
+                _ => out.push((f, f)),
+            }
+        }
+        out
+    }
+
+    // —— ① 格定位（行表反推，【P283c】同款）——
+    let w1 = locate("W1", WATCH_W1);
+    let w2 = locate("W2", WATCH_W2);
+    assert_eq!(
+        (w1.row, w1.column),
+        (115, 20),
+        "★W1 合并格应仍是行 115×列 20（【P283c】台账）——行表漂了"
+    );
+    assert_eq!(
+        (w2.row, w2.column),
+        (132, 20),
+        "★W2 合并格应仍是行 132×列 20（本批首测，钉住防漂）"
+    );
+
+    // —— ② 持管轨迹普查：49 角×2 格 ——
+    let flights: Vec<Flight> = aimable_angles().map(held_flight).collect();
+    assert_eq!(
+        flights.len(),
+        usize::from(GUN_ANGLE_MAX) - usize::from(GUN_ANGLE_MIN) + 1,
+        "★扇面应是 49 角（4..=52）——角库漂了"
+    );
+    let idx = |a: u8| usize::from(a) - usize::from(GUN_ANGLE_MIN);
+    let readings_w1: Vec<CellReading> = flights.iter().map(|f| read_flight(f, &w1)).collect();
+    let readings_w2: Vec<CellReading> = flights.iter().map(|f| read_flight(f, &w2)).collect();
+
+    // 防空转：28 号角垂直 8 行/帧、x 恒 127、首帧落点 (148, 127)——bot 文件头
+    // `the_flight_at_the_two_angle_extremes` 的公开读数；4 号右上、52 号左上镜像。
+    let vertical = &flights[idx(28)];
+    assert_eq!(
+        vertical.points.first(),
+        Some(&(0, 148, 127)),
+        "★28 号角首帧落点应是 (148, 127)（文件头公开读数）——扇面几何漂了"
+    );
+    assert!(
+        vertical.points.iter().all(|&(_, _, pixel)| pixel == 127),
+        "★28 号角应垂直（x 恒 127）"
+    );
+    assert!(
+        vertical.steps.iter().all(|&s| s == 8),
+        "★28 号角应每帧 8 行（dy=1.0×8 子步）"
+    );
+    let right = flight_vector(4).expect("4 号角在库里");
+    let left = flight_vector(52).expect("52 号角在库里");
+    assert!(
+        right.dx.as_i16() > 0 && right.dy.as_i16() > 0,
+        "★4 号角应右上（dx>0, dy>0）"
+    );
+    assert!(
+        left.dx.as_i16() < 0 && left.dy.as_i16() > 0,
+        "★52 号角应左上（镜像）"
+    );
+
+    // —— ③ 世界锚：W1 对照骑（行 22 律），复确认【P283c】pin＋枪角占用新尺 ——
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(0x0012);
+    state.law = Some(aim_at_the_lowest_bomb_and_fire_only_when_aimed);
+    game.arm_page_change_log();
+    let mut pre: Vec<Shell> = Vec::new();
+    let mut post: Vec<Shell> = Vec::new();
+    let mut gun_angles: Vec<u8> = Vec::new();
+    let mut shell_pixel_writes = 0usize;
+    let mut green_record: Option<Shell> = None;
+    let mut frame: u32 = 0;
+    let death = loop {
+        let (pre_shell, gun_angle) = {
+            let snap = game.snapshot();
+            (snap.shells[0], snap.current_gun_angle)
+        };
+        pre.push(pre_shell);
+        gun_angles.push(gun_angle);
+        let out = bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+            &mut NoTap,
+        );
+        let post_shell = game.snapshot().shells[0];
+        post.push(post_shell);
+        shell_pixel_writes += game
+            .page()
+            .page_changes()
+            .iter()
+            .filter(|c| c.addr == WATCH_W1 && c.writer == PageWriter::ShellPixel)
+            .count();
+        if frame == W1_GREEN_FRAME {
+            green_record = Some(post_shell);
+        }
+        match out {
+            Some(pc) => {
+                assert_eq!(
+                    pc, KEYLOOP,
+                    "★W1：f{frame} 离开 MAIN 去了 {pc:#06X}，不是键盘环"
+                );
+                assert_eq!(
+                    frame, W1_DEATH,
+                    "★W1：命变了——本批钉死在【P283c】台账原读数上"
+                );
+                break frame;
+            }
+            None => {
+                frame += 1;
+                assert!(frame < 20_000, "★W1：这条命在 20,000 帧内没死");
+            }
+        }
+    };
+    // 结构自证（【P283c】同款）：两本账每帧一条、含死亡帧；pre 帧间连续。
+    assert_eq!(
+        pre.len(),
+        death as usize + 1,
+        "★W1：tick 前账应每帧一条、含死亡帧"
+    );
+    assert_eq!(post.len(), pre.len(), "★W1：tick 后账应每帧一条");
+    for i in 0..pre.len() - 1 {
+        assert_eq!(
+            pre[i + 1],
+            post[i],
+            "★W1：f{i} tick 前与上一帧 tick 后不连续——占用账漏了一笔"
+        );
+    }
+    let launches: Vec<(u32, Shell)> = (0..pre.len())
+        .filter(|&i| !pre[i].is_active() && post[i].is_active())
+        .map(|i| (i as u32, post[i]))
+        .collect();
+    assert_eq!(
+        launches.len(),
+        W1_LAUNCHES,
+        "★W1：槽 0 发射数应仍是 {W1_LAUNCHES}（【P283c】/【P284b】pin）"
+    );
+    assert_eq!(
+        launches.first().map(|&(f, _)| f),
+        Some(0),
+        "★W1：首发应仍是 f0（【P284b】读数）"
+    );
+    assert_eq!(
+        launches.last().map(|&(f, _)| f),
+        Some(5_528),
+        "★W1：末发应仍是 f5,528（【P284b】读数）"
+    );
+    // 发射向量 → 枪角反查表（49 角各一 (dx.raw, dy.raw)；steerable=1 下发射向量不参与
+    // 飞行【P261a】，反查只为把【P283c】的角库钉回 49 角坐标）。
+    let mut angle_of: BTreeMap<(u16, u16), Vec<u8>> = BTreeMap::new();
+    for angle in aimable_angles() {
+        let vector = flight_vector(angle).expect("aimable 角必有速度向量");
+        angle_of
+            .entry((vector.dx.raw(), vector.dy.raw()))
+            .or_default()
+            .push(angle);
+    }
+    let mut launch_tuples: BTreeMap<(u16, u16), usize> = BTreeMap::new();
+    for &(_, shell) in &launches {
+        let key = (shell.dx.raw(), shell.dy.raw());
+        assert!(
+            angle_of.contains_key(&key),
+            "★W1：发射向量 {key:?} 在 49 角反查表外——表漂了"
+        );
+        *launch_tuples.entry(key).or_insert(0) += 1;
+    }
+    assert_eq!(
+        launch_tuples.len(),
+        W1_LAUNCH_ANGLES,
+        "★W1：发射向量 distinct 种数应仍是 {W1_LAUNCH_ANGLES}（【P283c】pin）"
+    );
+    let launch_angles: BTreeSet<u8> = launch_tuples
+        .keys()
+        .flat_map(|key| angle_of[key].iter().copied())
+        .collect();
+    // 严共现（【P283c】口径：pre∪post、活跃、坐在合并格上）＋ShellPixel 写流 pin。
+    let row_dist = |s: Shell| (i32::from(s.y.hi) - i32::from(w1.row)).abs();
+    let col_dist =
+        |s: Shell| (i32::from(x_pixel_to_column(u16::from(s.x.hi))) - i32::from(w1.column)).abs();
+    let mut strict_views = 0usize;
+    for (&p, &q) in pre.iter().zip(post.iter()) {
+        if p.is_active() && row_dist(p) == 0 && col_dist(p) == 0 {
+            strict_views += 1;
+        }
+        if q.is_active() && row_dist(q) == 0 && col_dist(q) == 0 {
+            strict_views += 1;
+        }
+    }
+    assert_eq!(
+        strict_views, 0,
+        "★W1：严共现应仍是 0 视（【P283c】pin）——非零就是世界漂移了"
+    );
+    assert_eq!(
+        shell_pixel_writes, 0,
+        "★W1：ShellPixel 写 $2F3C 应仍是 0 笔（【P283c】pin）"
+    );
+    // 绿帧现场 pin（【P283c】④）：记录恰坐合并格正下一行、同列——【P210a】行闸律。
+    let green = green_record.expect("★W1：绿帧现场应已读下");
+    assert!(
+        green.is_active(),
+        "★W1：绿帧 tick 后记录 0 应活着（【P283c】④）"
+    );
+    assert_eq!(
+        (row_dist(green), col_dist(green)),
+        (1, 0),
+        "★W1：绿帧记录应仍恰坐合并格正下一行、同列（【P283c】④／【P210a】pin）"
+    );
+    // 枪角占用（新尺）：这条命枪管实际占过的角集合。契约含爆炸窗：explode_gun 在击毁
+    // 倒计时把枪角停到 0（$6C06-$6C08——tracking writers 不拥有的唯一窗口，见
+    // [`sabotage_domain::update_shells`] 契约），其余必须在 4..=52。
+    let mut visited: BTreeSet<u8> = BTreeSet::new();
+    visited.extend(gun_angles.iter().copied());
+    let outside: Vec<u8> = visited
+        .iter()
+        .copied()
+        .filter(|&a| a != 0 && !(4..=52).contains(&a))
+        .collect();
+    assert!(
+        outside.is_empty(),
+        "★W1：枪角占用有契约外值：{outside:?}（爆炸窗＝0，其余应 4..=52）"
+    );
+    let explode_frames: Vec<u32> = gun_angles
+        .iter()
+        .enumerate()
+        .filter(|(_, &a)| a == 0)
+        .map(|(i, _)| i as u32)
+        .collect();
+    let tracking: BTreeSet<u8> = visited
+        .iter()
+        .copied()
+        .filter(|&a| (4..=52).contains(&a))
+        .collect();
+
+    // —— ④ 读数 ——
+    println!(
+        "P285a ① 格定位（行表反推，【P283c】同款）：W1 $2F3C＝行 {}×列 {}；W2 $3064＝行 {}×列 {}（两格同列 20）",
+        w1.row, w1.column, w2.row, w2.column
+    );
+    println!(
+        "P285a ② 持管轨迹普查（49 角，机器积分器 update_shells steerable=1 恒定枪角；落点＝每帧运动切片后的记录位置，退休帧不记）："
+    );
+    for (i, flight) in flights.iter().enumerate() {
+        let muzzle = muzzle_at(flight.angle).expect("aimable 角必有枪口");
+        let vector = flight_vector(flight.angle).expect("aimable 角必有速度向量");
+        let mut step_set: BTreeSet<i32> = BTreeSet::new();
+        step_set.extend(flight.steps.iter().copied());
+        let r1 = &readings_w1[i];
+        let r2 = &readings_w2[i];
+        println!(
+            "    角 {:2}：枪口 ({},{}) dx={:+} dy={:+}｜步距 {:?}｜飞 {} 帧｜W1 严{}绿{}近{} 最近{}｜W2 严{}绿{}近{} 最近{}",
+            flight.angle,
+            muzzle.pixel,
+            muzzle.row,
+            vector.dx.as_i16(),
+            vector.dy.as_i16(),
+            step_set.into_iter().collect::<Vec<_>>(),
+            flight.points.len(),
+            r1.seat_frames.len(),
+            r1.green_frames.len(),
+            r1.near_frames.len(),
+            r1.closest,
+            r2.seat_frames.len(),
+            r2.green_frames.len(),
+            r2.near_frames.len(),
+            r2.closest,
+        );
+    }
+    let seat_w1: Vec<u8> = (GUN_ANGLE_MIN..=GUN_ANGLE_MAX)
+        .filter(|&a| !readings_w1[idx(a)].seat_frames.is_empty())
+        .collect();
+    let green_w1: Vec<u8> = (GUN_ANGLE_MIN..=GUN_ANGLE_MAX)
+        .filter(|&a| !readings_w1[idx(a)].green_frames.is_empty())
+        .collect();
+    let near_w1: Vec<u8> = (GUN_ANGLE_MIN..=GUN_ANGLE_MAX)
+        .filter(|&a| !readings_w1[idx(a)].near_frames.is_empty())
+        .collect();
+    let seat_w2: Vec<u8> = (GUN_ANGLE_MIN..=GUN_ANGLE_MAX)
+        .filter(|&a| !readings_w2[idx(a)].seat_frames.is_empty())
+        .collect();
+    let green_w2: Vec<u8> = (GUN_ANGLE_MIN..=GUN_ANGLE_MAX)
+        .filter(|&a| !readings_w2[idx(a)].green_frames.is_empty())
+        .collect();
+    let near_w2: Vec<u8> = (GUN_ANGLE_MIN..=GUN_ANGLE_MAX)
+        .filter(|&a| !readings_w2[idx(a)].near_frames.is_empty())
+        .collect();
+    let col_w1: Vec<u8> = flights
+        .iter()
+        .filter(|f| {
+            f.points
+                .iter()
+                .any(|&(_, _, pixel)| x_pixel_to_column(pixel) == w1.column)
+        })
+        .map(|f| f.angle)
+        .collect();
+    let col_w2: Vec<u8> = flights
+        .iter()
+        .filter(|f| {
+            f.points
+                .iter()
+                .any(|&(_, _, pixel)| x_pixel_to_column(pixel) == w2.column)
+        })
+        .map(|f| f.angle)
+        .collect();
+    let best_w1 = (GUN_ANGLE_MIN..=GUN_ANGLE_MAX)
+        .map(|a| (a, readings_w1[idx(a)].closest))
+        .min_by_key(|&(_, c)| c);
+    let best_w2 = (GUN_ANGLE_MIN..=GUN_ANGLE_MAX)
+        .map(|a| (a, readings_w2[idx(a)].closest))
+        .min_by_key(|&(_, c)| c);
+    println!(
+        "P285a ③ {} ${:04X}（行 {}×列 {}）持管三把尺：严共位 {} 角 {:?}；绿几何（L+1 同列）{} 角 {:?}；近失 {} 角；列 {} 覆盖 {} 角 {:?}；最近 max(行距,列距)={}（角 {:?}、首至 f{}、列差 {}）",
+        w1.label,
+        w1.addr,
+        w1.row,
+        w1.column,
+        seat_w1.len(),
+        seat_w1,
+        green_w1.len(),
+        green_w1,
+        near_w1.len(),
+        w1.column,
+        col_w1.len(),
+        col_w1,
+        best_w1.map(|(_, c)| c).unwrap_or(-1),
+        best_w1.map(|(a, _)| a),
+        best_w1.map(|(a, _)| readings_w1[idx(a)].closest_at).unwrap_or(0),
+        best_w1.map(|(a, _)| readings_w1[idx(a)].closest_col_gap).unwrap_or(0),
+    );
+    for &a in &green_w1 {
+        println!(
+            "P285a ③' W1 $2F3C 绿几何角 {a}：落点帧 {:?}（L+1 同列＝【P210a】行闸几何——扫描三闸帧的现场就是它）",
+            runs(&readings_w1[idx(a)].green_frames)
+        );
+    }
+    println!(
+        "P285a ④ {} ${:04X}（行 {}×列 {}）持管三把尺：严共位 {} 角 {:?}；绿几何（L+1 同列）{} 角 {:?}；近失 {} 角；列 {} 覆盖 {} 角 {:?}；最近 max(行距,列距)={}（角 {:?}、首至 f{}、列差 {}）",
+        w2.label,
+        w2.addr,
+        w2.row,
+        w2.column,
+        seat_w2.len(),
+        seat_w2,
+        green_w2.len(),
+        green_w2,
+        near_w2.len(),
+        w2.column,
+        col_w2.len(),
+        col_w2,
+        best_w2.map(|(_, c)| c).unwrap_or(-1),
+        best_w2.map(|(a, _)| a),
+        best_w2.map(|(a, _)| readings_w2[idx(a)].closest_at).unwrap_or(0),
+        best_w2.map(|(a, _)| readings_w2[idx(a)].closest_col_gap).unwrap_or(0),
+    );
+    for &a in &seat_w2 {
+        println!(
+            "P285a ④' W2 $3064 严共位角 {a}：落点帧 {:?}（发射后第 3 个运动切片落点穿合并格——时机问题＝发射帧+2 能否对上合并帧）",
+            runs(&readings_w2[idx(a)].seat_frames)
+        );
+    }
+    println!(
+        "P285a ⑤ 世界锚：W1 对照骑（行 22 律、词 $0012）pin 全复现——死 {death}／槽 0 发射 {}（首 f{}、末 f{}）／严共现 {strict_views} 视／ShellPixel {shell_pixel_writes} 笔／绿帧 f{W1_GREEN_FRAME} 记录恰坐 (L+1, 同列)；发射向量→枪角 {} 种（【P283c】pin 重推导）：{:?}；枪管 tracking 占过 {} 角（min {}、max {}——49 角的世界子集）；爆炸窗 {} 帧（枪角停 0，f{}..f{}——击毁倒计时尾）",
+        launches.len(),
+        launches.first().map(|&(f, _)| f).unwrap_or(0),
+        launches.last().map(|&(f, _)| f).unwrap_or(0),
+        launch_tuples.len(),
+        launch_angles.iter().copied().collect::<Vec<_>>(),
+        tracking.len(),
+        *tracking.first().expect("tracking 占用非空"),
+        *tracking.last().expect("tracking 占用非空"),
+        explode_frames.len(),
+        explode_frames.first().copied().unwrap_or(0),
+        explode_frames.last().copied().unwrap_or(0),
+    );
+    // 交叉参照：20 个发射角的持管预测 vs 世界实测（世界是扫瞄飞行，持管预测是参照系）。
+    let launch_seat: Vec<u8> = launch_angles
+        .iter()
+        .copied()
+        .filter(|&a| !readings_w1[idx(a)].seat_frames.is_empty())
+        .collect();
+    let launch_green: Vec<u8> = launch_angles
+        .iter()
+        .copied()
+        .filter(|&a| !readings_w1[idx(a)].green_frames.is_empty())
+        .collect();
+    let launch_near: Vec<u8> = launch_angles
+        .iter()
+        .copied()
+        .filter(|&a| !readings_w1[idx(a)].near_frames.is_empty())
+        .collect();
+    println!(
+        "P285a ⑥ 交叉参照：{} 个发射角在 W1 的持管预测——严共位 {} 角 {:?}、绿几何 {} 角 {:?}、近失 {} 角；世界实测严共现 {strict_views} 视（扫瞄飞行≠持管飞行，差值＝枪角逐帧移动的读法进判定）",
+        launch_angles.len(),
+        launch_seat.len(),
+        launch_seat,
+        launch_green.len(),
+        launch_green,
+        launch_near.len(),
+    );
+
+    // —— ⑤ ★判定（数据驱动）——
+    if seat_w1.is_empty() && seat_w2.is_empty() {
+        println!(
+            "★P285a 判定：角度维持管尺度为空——49 角没有一条持管轨迹能把任一合并格放上记录位（W1 最近 {}＝角 {:?}、W2 最近 {}＝角 {:?}）；绿几何（L+1 同列）W1 {} 角／W2 {} 角可达、列 {} 覆盖 W1 {} 角／W2 {} 角——阈值①的壳墨路径（壳像素落在 L 行合并格）与扫描行闸（认 L+1）在持管尺度隔一行；【P283g】W2 壳墨 10 段（时间签名）证明扫瞄族能共位——49 角持管图是扫瞄族共位的几何参照系；下一岔＝扫瞄族共位的时刻表（或排队①其余轴）",
+            best_w1.map(|(_, c)| c).unwrap_or(-1),
+            best_w1.map(|(a, _)| a),
+            best_w2.map(|(_, c)| c).unwrap_or(-1),
+            best_w2.map(|(a, _)| a),
+            green_w1.len(),
+            green_w2.len(),
+            w1.column,
+            col_w1.len(),
+            col_w2.len(),
+        );
+    } else {
+        println!(
+            "★P285a 判定：角度维非空——持管共位角 W1 {:?}（严共位帧 {:?}）／W2 {:?}（严共位帧 {:?}）——下一岔＝持角律＋合并帧对齐时机",
+            seat_w1,
+            seat_w1
+                .iter()
+                .map(|&a| runs(&readings_w1[idx(a)].seat_frames))
+                .collect::<Vec<_>>(),
+            seat_w2,
+            seat_w2
+                .iter()
+                .map(|&a| runs(&readings_w2[idx(a)].seat_frames))
+                .collect::<Vec<_>>(),
         );
     }
 }
