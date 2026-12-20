@@ -1,0 +1,12 @@
+# p5b146 自对账：sha256 工具件＋证据件（workshop 相对路径）；复算＝sha256sum -c 本文件（在 workshop 目录）
+# 带输入：tape_play_l12.json sha256 前缀 691ef77ce56645fe；tape_advL4.json 42c633e4d96260e2（tapes/ 在库，非本批产物）
+6d407d84f9519536401931b6a685a7038c94ca1f04cca877dac45d3288a02f9d  tools/p146_spin_context.js
+ede5f92ba0eb76f66e67f91ab8ecc140b2f64c922e7b077c96cb34c1cae66af6  tools/p146_summarize.js
+f48e969ebc84bd3b49e39066fa618852580502ed12d8666cb77a6280124a6214  tools/p146_mkexpect.js
+9543acf42ca433f48b0c9c337939f80845045d72a2d6d80f9d38964436411239  tools/p146_bat_mut.js
+c8a1f807ddef1f4a3e6bf4fe61f7e4ca8e7da48515b4526378d75dbc94dd69ef  tools/p146_battery.sh
+a1d4cc3a11e1b43573ceb186d7088dc679b012bb169a226d435b140609a7f966  evidence/p5b146_spin_loader.md
+fdfdb718eefb19ba9d2de6e8c539c6e4fd6c677df67aa3ec48af2829569707a2  evidence/p5b146_expect.json
+3aa3336cf92102b2f3f0bb3f268299a542368c9b0e01f440b843440fab346276  evidence/p5b146_runs/p146_l12.jsonl.gz
+417468636219d0623339f9a782d11dd95e30eb8dd89db1f792025753ae42d236  evidence/p5b146_runs/p146_advL4.jsonl.gz
+# 未压缩原件 sha（gunzip -c 件 | sha256sum 应相等；前缀）：7235fc94527d3fb6 p146_l12.jsonl ／ d2d59f2e8ebcb604 p146_advL4.jsonl
