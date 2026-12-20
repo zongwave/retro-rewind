@@ -3092,8 +3092,14 @@ impl RingWithoutChain {
     pub fn window_label(&self) -> Option<&'static str> {
         const MARK: &str = "window [";
         let start = self.band.find(MARK)? + MARK.len() - 1;
-        let end = start + 1 + self.band[start..].find(')')?;
-        Some(&self.band[start..end + 1])
+        // P5c80 correction, caught by `overlaps_row` rather than by prose: this used to
+        // compute `end` one byte right of the closing bracket, so the returned label
+        // carried the trailing space (`"[26099,27000) "`). Nothing that only *compares*
+        // labels could notice — two labels with a stray space are still unequal — but
+        // every *parse* of the label failed, which silently turned the overlap
+        // trip-wire into a leg that could not fire. Pinned by a leg below.
+        let end = start + self.band[start..].find(')')?;
+        Some(&self.band[start..=end])
     }
 }
 
@@ -3829,6 +3835,69 @@ pub enum TickUpstreamFinding {
         tail_log: &'static str,
         expected_phys: u32,
     },
+    /// A published starvation window's run crossed a reset, so its columns are not
+    /// single-boot and the cross-band identity between the two rows stops being a
+    /// same-machine statement (their `resetFrames` is empty on both bands today).
+    StarveRowNotSingleBoot { band: &'static str, resets: usize },
+    /// A published starvation window is no longer inside a published tick-upstream window
+    /// of the same tape, so the row that names the escape mechanism and the row that
+    /// counts the tick axis have stopped describing one stretch of one tape.
+    StarveWindowOutsideLedgerWindow {
+        band: &'static str,
+        window: &'static str,
+    },
+    /// Two published windows that their §5 states as cross-band identical disagreed on a
+    /// chain-side column. Either the identity is wrong or my transcription is.
+    CrossBandColumnDiffers {
+        field: &'static str,
+        left: usize,
+        right: usize,
+    },
+    /// The one chain-side column their §5 **excludes** from the cross-band identity
+    /// (`pB7c`) came out equal on both rows, i.e. the two rows were merged or copied
+    /// rather than read. The difference is the witness here, not the agreement.
+    CrossBandExpectedDifferenceMerged {
+        field: &'static str,
+        left: usize,
+        right: usize,
+    },
+    /// A vector this crate pins under the NMI chain no longer points where their §1 says.
+    NmiVectorTargetDiffers {
+        label: &'static str,
+        found: u16,
+        published: u16,
+    },
+    /// A pinned byte run is no longer unique, or no longer at the published offset, so the
+    /// dispatch table this crate leaves to them has moved out from under the register.
+    NmiChainRunMoved {
+        label: &'static str,
+        expected_phys: u32,
+        found: Vec<u32>,
+    },
+    /// The image no longer holds the number of call bytes their §4 roster publishes.
+    NmiRosterByteCountDiffers {
+        label: &'static str,
+        published_sites: usize,
+        found: usize,
+    },
+    /// A transcribed escape/arrival return address is not three bytes past an occurrence of
+    /// its family's `JSR`, so "the escape returns to its own call site" would be prose
+    /// without bytes under it.
+    EscapeReturnOffRosterPattern {
+        family: &'static str,
+        ret_log: &'static str,
+    },
+    /// A site on the `$EC` writer roster does not sit on an occurrence of `sta $ec`, i.e.
+    /// the decoded roster names an instruction the image does not have there.
+    RosterSiteOffBytePattern { site: &'static str },
+    /// One of my own [`RingWithoutChain`] rows now overlaps a published starvation window
+    /// on the same tape, which would make the spin escape a **candidate** reason for that
+    /// row's silent chain station. Empty today on purpose: the rows stay `inferred`, and
+    /// this arm is the trip-wire that tells me the day that changes.
+    EscapeCauseReachesRingRow {
+        row: &'static str,
+        starve_band: &'static str,
+    },
 }
 
 /// Which leg of `tests/tick_axis_audit.rs` answers for an arm of [`TickUpstreamFinding`].
@@ -3858,19 +3927,25 @@ impl TickUpstreamFinding {
             | TickUpstreamFinding::HeadEdgeBalanceBroken { .. }
             | TickUpstreamFinding::WindowSpanDisagrees { .. }
             | TickUpstreamFinding::WriterSpanBroken { .. }
-            | TickUpstreamFinding::LegacyWriterLabelOutsideSpan { .. } => {
+            | TickUpstreamFinding::LegacyWriterLabelOutsideSpan { .. }
+            | TickUpstreamFinding::StarveRowNotSingleBoot { .. }
+            | TickUpstreamFinding::StarveWindowOutsideLedgerWindow { .. }
+            | TickUpstreamFinding::CrossBandColumnDiffers { .. }
+            | TickUpstreamFinding::CrossBandExpectedDifferenceMerged { .. } => {
                 TickUpstreamArm::Transcription
             }
             TickUpstreamFinding::SiteCoordinate { .. }
             | TickUpstreamFinding::SiteBytesDiffer { .. }
             | TickUpstreamFinding::FarWrapPatternRosterDiffers { .. }
-            | TickUpstreamFinding::ObservedWriterOutsideBytePatterns { .. } => {
-                TickUpstreamArm::Bytes
-            }
+            | TickUpstreamFinding::ObservedWriterOutsideBytePatterns { .. }
+            | TickUpstreamFinding::NmiVectorTargetDiffers { .. }
+            | TickUpstreamFinding::NmiChainRunMoved { .. }
+            | TickUpstreamFinding::NmiRosterByteCountDiffers { .. }
+            | TickUpstreamFinding::EscapeReturnOffRosterPattern { .. }
+            | TickUpstreamFinding::RosterSiteOffBytePattern { .. } => TickUpstreamArm::Bytes,
             TickUpstreamFinding::UnknownDriverSite { .. }
-            | TickUpstreamFinding::SilentChainWithoutStructuralReason { .. } => {
-                TickUpstreamArm::Attribution
-            }
+            | TickUpstreamFinding::SilentChainWithoutStructuralReason { .. }
+            | TickUpstreamFinding::EscapeCauseReachesRingRow { .. } => TickUpstreamArm::Attribution,
         }
     }
 }
@@ -4061,6 +4136,536 @@ pub fn tick_writer_gap_sites(image: &crate::prgimage::PrgImage) -> (Vec<u32>, Ve
         .filter(|phys| !observed.contains(phys))
         .collect();
     (unobserved_inc, byte_pattern_sites(image, &STA_04A5_BYTES))
+}
+
+/// One **published starvation window** from their P5b145: a stretch of one tape where the
+/// scheduler parks in `JSR $FCD0` (screen off, NMI armed, `bne` self-loop) and the first
+/// NMI leaves through the dispatcher's fast exit — `$FF71` turns NMI off, reads `$2002`,
+/// eats the three-byte NMI frame plus the saved `$EC` with `4 x pla`, restores `$EC`, and
+/// the `rts` lands back on the `JSR`'s own call site. Their §2 pairs the two sides at byte
+/// level (`fcdIn.ret == stk == quickRts.pulled + 1`, seven pairs per band).
+///
+/// Two uses, and one thing this register is explicitly not.
+///
+///   * It is the only place in this whole exchange where "a video frame passed and no
+///     logical tick happened" has a **named mechanism** instead of an inference. The scope
+///     is two windows on two tapes, and the mechanism's own wording stays theirs: an
+///     escape costs a VBlank. It does not define a tick, and this crate does not let that
+///     sentence travel further than the two rows below.
+///   * It **scopes** my own three [`RingWithoutChain`] rows. None of their windows overlaps
+///     a starve window on the same tape, so this mechanism is not available as the reason
+///     those rows' chain station reads zero —
+///     [`TickUpstreamFinding::EscapeCauseReachesRingRow`] is the trip-wire, empty today on
+///     purpose, and the rows' `driver_sites` stay `inferred`.
+///   * It is **not** a fresh audit of the window-versus-prefix question that bit their
+///     p122 batch. Their own file settles it: the `typeHist.frame` row (one event per frame
+///     *inside* the window) equals the window's own span on both bands, which is pinned as
+///     [`StarveWindow::frame_events`] — a count that moved away from the span would mean
+///     these columns are prefix counts after all.
+///
+/// Cited, not recomputed: the counts are transcribed from their expect file and this crate
+/// ran no tape. The byte-level legs are in [`nmi_chain_rom_findings`].
+#[derive(Debug, Clone, Copy)]
+pub struct StarveWindow {
+    /// The key their expect file uses for the band.
+    pub band_key: &'static str,
+    /// Tape file, as their expect file's `tape` field spells it.
+    pub tape: &'static str,
+    /// The window, half-open, from their `win` field.
+    pub window: &'static str,
+    /// Their `frames` row: the window's own span, which `window_span` has to agree with.
+    pub frames_published: usize,
+    /// Their `typeHist.frame`: one event per frame **inside** the window. Equal to
+    /// `frames_published` on both bands, which is what makes these window counts rather
+    /// than prefix counts (the P5b122 shape, checked rather than assumed).
+    pub frame_events: usize,
+    /// Their `runFrames`: how far the harness ran, which is **not** what the columns count.
+    pub run_frames: usize,
+    /// Resets inside that run (`resetFrames` length). Zero on both bands, so these two rows
+    /// are single-boot: the cross-boot hook challenge of P5b140 does not reach them.
+    pub resets_in_run: usize,
+    /// Spin/escape pairs (`spins` length) — the row's headline figure.
+    pub escapes: usize,
+    /// Arrivals at the fast-exit dispatcher (`pQuick`).
+    pub quick_exits: usize,
+    /// `JSR $FEAC` arrivals in the window (`nmiOn`).
+    pub nmi_on: usize,
+    /// `JSR $FEB8` arrivals in the window (`nmiOff`).
+    pub nmi_off: usize,
+    /// `$EC` writes at the spin body's own self-clear station (`ph$1fcd8`, value `$00`).
+    pub ec_self_clear: usize,
+    /// `$EC` writes at the fast exit's restore station (`ph$1ff83`).
+    pub ec_restores: usize,
+    /// `$EC` writes from the two arming stations (`arm40` plus `armC0`).
+    pub ec_arm_writes: usize,
+    /// Every `$EC` bus write in the window (`wEc` total).
+    pub ec_writes_total: usize,
+    /// Their `pB7cCount`: kept per row because it is **not** cross-band equal (204/237) and
+    /// their §5 excludes it from the cross-band identity for that reason.
+    pub p_b7c_events: usize,
+    /// Return addresses of the escapes with counts — every one is a `JSR $FCD0` call site
+    /// plus three, which is what makes "the escape returns to the caller" a statement about
+    /// bytes and not about intent.
+    pub escape_returns: &'static [(&'static str, usize)],
+    /// The **video frame of each escape**, in table order, as their P5b146 §2 pairs them
+    /// (that table's single `f(l12/advL4)` column is read by row index). Transcribed because
+    /// it is the only column here able to say a frame lies inside the window or outside it:
+    /// the histogram above is order-free and would survive an event being moved elsewhere on
+    /// the tape, this one would not. Their loader batch's scope, not a measurement of mine.
+    pub escape_frames: &'static [u64],
+    /// `JSR $FEAC` arrival return addresses with counts.
+    pub nmi_on_returns: &'static [(&'static str, usize)],
+    /// `JSR $FEB8` arrival return addresses with counts.
+    pub nmi_off_returns: &'static [(&'static str, usize)],
+    /// Documents, sections, and full file shas the row is copied from.
+    pub cites: &'static str,
+}
+
+impl StarveWindow {
+    /// The half-open bounds of `window`, or `None` when the label is not `[a,b)`.
+    #[must_use]
+    pub fn window_bounds(&self) -> Option<(u64, u64)> {
+        let inner = self.window.strip_prefix('[')?.strip_suffix(')')?;
+        let (from, to) = inner.split_once(',')?;
+        Some((from.trim().parse().ok()?, to.trim().parse().ok()?))
+    }
+
+    /// Frames the `window` label spans. Same shape as [`TickUpstreamRun::window_span`] so a
+    /// retyped label on either register reddens the same kind of arm.
+    #[must_use]
+    pub fn window_span(&self) -> Option<usize> {
+        let (from, to) = self.window_bounds()?;
+        usize::try_from(to.checked_sub(from)?).ok()
+    }
+
+    /// Does this window cover every frame of `other` **and** name the same tape? The one
+    /// relation between these rows and [`TICK_UPSTREAM_RUNS`] that holds in both registers,
+    /// and it holds on both rows: each published starvation window sits inside a published
+    /// tick-upstream window of the same tape.
+    #[must_use]
+    pub fn contains_run(&self, other: &TickUpstreamRun) -> bool {
+        let (Some((from, to)), Some((run_from, run_to))) =
+            (self.window_bounds(), bounds_of(other.window))
+        else {
+            return false;
+        };
+        self.tape == other.tape && run_from <= from && to <= run_to
+    }
+
+    /// Same question against a [`RingWithoutChain`] row, whose tape is the first word of its
+    /// band label and whose window is the `window_label()` slice.
+    #[must_use]
+    pub fn overlaps_row(&self, row: &RingWithoutChain) -> bool {
+        let (Some((from, to)), Some((row_from, row_to))) = (
+            self.window_bounds(),
+            bounds_of(row.window_label().unwrap_or("")),
+        ) else {
+            return false;
+        };
+        row.band.split_whitespace().next() == Some(tape_key(self.tape))
+            && row_from < to
+            && from < row_to
+    }
+
+    /// The chain-side columns their §5 publishes as **cross-band identical**. `pB7c` is not
+    /// in the list: the two rows differ there (204/237) and their own batch says so.
+    #[must_use]
+    pub fn cross_band_columns(&self) -> Vec<(&'static str, usize)> {
+        vec![
+            ("escapes", self.escapes),
+            ("quick exits", self.quick_exits),
+            ("NMI-ON arrivals", self.nmi_on),
+            ("NMI-OFF arrivals", self.nmi_off),
+            ("$EC self-clears", self.ec_self_clear),
+            ("$EC restores", self.ec_restores),
+            ("$EC arming writes", self.ec_arm_writes),
+            ("$EC writes", self.ec_writes_total),
+            ("escape return sites", return_total(self.escape_returns)),
+        ]
+    }
+
+    /// `escapes = quick exits`: every spin leaves through the fast exit and nothing else.
+    /// Zero on both rows.
+    #[must_use]
+    pub fn escape_closure(&self) -> i64 {
+        i64::try_from(self.escapes).unwrap_or(i64::MAX)
+            - i64::try_from(self.quick_exits).unwrap_or(i64::MAX)
+    }
+
+    /// `wEc = 2 x escapes + arming writes`: each escape clears `$EC` once in the spin body
+    /// and restores it once in the fast exit, and the only other writers in these windows
+    /// are the two arming stations. Zero on both rows.
+    #[must_use]
+    pub fn ec_write_closure(&self) -> i64 {
+        i64::try_from(self.ec_writes_total).unwrap_or(i64::MAX)
+            - i64::try_from(2 * self.escapes + self.ec_arm_writes).unwrap_or(i64::MAX)
+    }
+
+    /// `restores = self-clears = escapes`: the clear-and-restore pair is exactly one per
+    /// escape, so a `4 x pla` that ate one frame too many cannot hide in a total. Zero on
+    /// both rows, both directions.
+    #[must_use]
+    pub fn restore_closure(&self) -> i64 {
+        i64::try_from(self.ec_restores + self.ec_self_clear).unwrap_or(i64::MAX)
+            - i64::try_from(2 * self.escapes).unwrap_or(i64::MAX)
+    }
+
+    /// `frame events = window span = frames published`: the window-scoped-versus-prefix
+    /// check described on [`StarveWindow::frame_events`]. Zero on both rows.
+    #[must_use]
+    pub fn frame_closure(&self) -> i64 {
+        i64::try_from(self.frame_events + self.frames_published).unwrap_or(i64::MAX)
+            - 2 * i64::try_from(self.window_span().unwrap_or(usize::MAX)).unwrap_or(i64::MAX)
+    }
+}
+
+/// `(log, count)` lists appear three times on a row; this is their sum.
+#[must_use]
+pub fn return_total(list: &[(&'static str, usize)]) -> usize {
+    list.iter().map(|(_, count)| *count).sum()
+}
+
+/// Parse a half-open `[a,b)` label. Shared by the registers above, and by the legs, so the
+/// same retyping mistake cannot pass one register and fail another.
+#[must_use]
+pub fn bounds_of(label: &str) -> Option<(u64, u64)> {
+    let inner = label.strip_prefix('[')?.strip_suffix(')')?;
+    let (from, to) = inner.split_once(',')?;
+    Some((from.trim().parse().ok()?, to.trim().parse().ok()?))
+}
+
+/// `tapes/tape_play_l12.json` -> `tape_play_l12`. Their registers name a tape two ways
+/// (a path in the expect file, a bare word at the head of a band label), and comparing the
+/// two registers' windows only means something once the tape names are the same string.
+#[must_use]
+pub fn tape_key(tape: &str) -> &str {
+    tape.rsplit('/')
+        .next()
+        .unwrap_or(tape)
+        .strip_suffix(".json")
+        .unwrap_or(tape)
+}
+
+/// Their two published starvation windows (P5b145 §2/§3, expect file §`bands`).
+pub const STARVE_WINDOWS: [StarveWindow; 2] = [
+    StarveWindow {
+        band_key: "l12",
+        tape: "tapes/tape_play_l12.json",
+        window: "[9118,9338)",
+        frames_published: 220,
+        frame_events: 220,
+        run_frames: 9_338,
+        resets_in_run: 0,
+        escapes: 7,
+        quick_exits: 7,
+        nmi_on: 3,
+        nmi_off: 9,
+        ec_self_clear: 7,
+        ec_restores: 7,
+        ec_arm_writes: 3,
+        ec_writes_total: 17,
+        p_b7c_events: 204,
+        escape_returns: &[("$CD29", 3), ("$CDBA", 3), ("$E217", 1)],
+        escape_frames: &[9121, 9125, 9239, 9243, 9329, 9335, 9336],
+        nmi_on_returns: &[("$FB31", 2), ("$EED5", 1)],
+        nmi_off_returns: &[
+            ("$9506", 1),
+            ("$FAB3", 1),
+            ("$FAC6", 2),
+            ("$CD2C", 3),
+            ("$FB7A", 1),
+            ("$E21A", 1),
+        ],
+        cites: "P5b145 s2/s3 plus evidence/p5b145_expect.json bands.l12, evidence/p5b145_nmi_chain.md sha256 63a7e24d08e9742b44813e2ed53c831c488fe3767c97b885d3713144b2a744c6 and evidence/p5b145_expect.json sha256 ba016ae9a19400f64022cbc5483d0e35bdd74c1d59a8aa8fe25de3db497b844c, plus their spin-upstream batch evidence/p5b146_spin_loader.md sha256 a1d4cc3a11e1b43573ceb186d7088dc679b012bb169a226d435b140609a7f966",
+    },
+    StarveWindow {
+        band_key: "advL4",
+        tape: "tapes/tape_advL4.json",
+        window: "[9784,10037)",
+        frames_published: 253,
+        frame_events: 253,
+        run_frames: 10_037,
+        resets_in_run: 0,
+        escapes: 7,
+        quick_exits: 7,
+        nmi_on: 3,
+        nmi_off: 9,
+        ec_self_clear: 7,
+        ec_restores: 7,
+        ec_arm_writes: 3,
+        ec_writes_total: 17,
+        p_b7c_events: 237,
+        escape_returns: &[("$CD29", 3), ("$CDBA", 3), ("$E217", 1)],
+        escape_frames: &[9787, 9791, 9963, 9967, 10028, 10034, 10035],
+        nmi_on_returns: &[("$FB31", 2), ("$EED5", 1)],
+        nmi_off_returns: &[
+            ("$9506", 1),
+            ("$FAB3", 1),
+            ("$FAC6", 2),
+            ("$CD2C", 3),
+            ("$FB7A", 1),
+            ("$E21A", 1),
+        ],
+        cites: "P5b145 s2/s3 plus evidence/p5b145_expect.json bands.advL4, evidence/p5b145_nmi_chain.md sha256 63a7e24d08e9742b44813e2ed53c831c488fe3767c97b885d3713144b2a744c6 and evidence/p5b145_expect.json sha256 ba016ae9a19400f64022cbc5483d0e35bdd74c1d59a8aa8fe25de3db497b844c, plus their spin-upstream batch evidence/p5b146_spin_loader.md sha256 a1d4cc3a11e1b43573ceb186d7088dc679b012bb169a226d435b140609a7f966",
+    },
+];
+
+/// The three byte runs the NMI chain rests on, each of which this crate requires to occur
+/// **exactly once** in the image and at the offset their §1/§2 publishes.
+///
+/// Why uniqueness instead of a decode: their §1 carries a self-correction (they first read
+/// `bvc` as "V set" and had the bit-6 columns of the dispatch table inverted), and their
+/// own §7 warning about linear disassembly of data regions is the reason this crate does
+/// not hand-derive branch targets. A pinned byte run cannot repeat that mistake; a leg
+/// that recomputes a branch order would just be a second reader with the same weakness.
+/// So this crate pins the runs and leaves the **table** to them.
+///
+/// `JSR $FCD0`'s own spin body run is `pha; lda $ec; pha; lda #$00; sta $ec` plus the first
+/// two bytes of the `lda $e9` that follows, and the fast-exit run is the whole `$FF71..$FF84`
+/// block including the `4 x pla` and the `rts`. The 9-byte head of that block is **not**
+/// unique (it also occurs at `ph$1feb9`), which is why these runs are the lengths they are —
+/// the shortest unique run is the claim, not a convenience.
+pub const NMI_CHAIN_RUNS: [(&str, &[u8], u32); 3] = [
+    (
+        "dispatch prologue $FF60",
+        &[
+            0x24, 0xEC, 0x10, 0x08, 0x50, 0x03, 0x4C, 0x9B, 0xEB, 0x4C, 0x6E, 0xEB, 0x50, 0x03,
+            0x4C, 0x50, 0xEB,
+        ],
+        0x1_ff60,
+    ),
+    (
+        "spin body $FCD0",
+        &[0x48, 0xA5, 0xEC, 0x48, 0xA9, 0x00, 0x85, 0xEC, 0xA5, 0xE9],
+        0x1_fcd0,
+    ),
+    (
+        "fast exit $FF71",
+        &[
+            0xA5, 0xE9, 0x29, 0x7F, 0x85, 0xE9, 0x8D, 0x00, 0x20, 0xAD, 0x02, 0x20, 0x68, 0x68,
+            0x68, 0x68, 0x85, 0xEC, 0x68, 0x60,
+        ],
+        0x1_ff71,
+    ),
+];
+
+/// Vectors their §1/§2/§4 names, as `(label, vector phys, target)`. The `$FFFA` one is the
+/// whole chain's entry point; the other two are pinned in the same arm because a wrong
+/// bridge here would put the register's offsets under the wrong code.
+pub const NMI_CHAIN_VECTORS: [(&str, u32, u16); 3] = [
+    ("NMI", 0x1_fffa, 0xFF60),
+    ("reset", 0x1_fffc, 0xFF85),
+    ("IRQ", 0x1_fffe, 0xEC34),
+];
+
+/// The NMI chain's call families, with the **site count their §4 scan publishes**. Byte
+/// occurrences, again, not decoded sites: an occurrence proves the three bytes are there.
+pub const NMI_CHAIN_ROSTERS: [(&str, &[u8], usize); 4] = [
+    ("JSR $FEB8 (NMI off)", &[0x20, 0xB8, 0xFE], 25),
+    ("JSR $FEAC (NMI on)", &[0x20, 0xAC, 0xFE], 9),
+    ("JSR $FCD0 (spin)", &[0x20, 0xD0, 0xFC], 15),
+    ("JSR $FCE3 (screen-off tail)", &[0x20, 0xE3, 0xFC], 4),
+];
+
+/// The `$EC` flag's writers **as their §4 decodes them**: the six arming sites plus the
+/// spin body's self-clear and the fast exit's restore. Eight sites under a heading that
+/// counts seven — this crate transcribes the **list**, which is what a bus station has to
+/// agree with, and the count-vs-list difference is a question back to them, not a fix here.
+///
+/// The byte pattern `85 EC` occurs **eleven** times in the image, so the roster is a strict
+/// subset of a byte class again — the same two-calibre shape as [`TICK_COUNTER_WRITERS`] and
+/// [`tick_writer_gap_sites`], on the flag that gates the dispatcher rather than on the tick
+/// counter. The extra occurrences are `ph$45e6`, `ph$1f427`, `ph$1ffce`: the ROM saying those
+/// bands never went there, **not** writers their scan missed. (The absolute form `8D EC 00`
+/// is not in this class at all.)
+pub const EC_WRITER_SITES: [&str; 8] = [
+    "$EED0", "$EF9B", "$F0DC", "$F1C5", "$F33C", "$FB28", "$FCD6", "$FF81",
+];
+
+/// `sta $ec` (zero page) as two bytes.
+pub const STA_EC_BYTES: [u8; 2] = [0x85, 0xEC];
+
+/// The gap between the image's `sta $ec` occurrences and their decoded roster, in physical
+/// offsets, ascending. A helper rather than a count so a leg can name the addresses and a
+/// reader can see the class difference in the numbers.
+#[must_use]
+pub fn ec_writer_gap_sites(image: &crate::prgimage::PrgImage) -> Vec<u32> {
+    let roster: Vec<u32> = EC_WRITER_SITES
+        .iter()
+        .filter_map(|site| log_label(site).map(u32::from))
+        .map(|log| log + 0x1_0000)
+        .collect();
+    byte_pattern_sites(image, &STA_EC_BYTES)
+        .into_iter()
+        .filter(|phys| !roster.contains(phys))
+        .collect()
+}
+
+/// Which leg owes an answer for an arm of [`TickUpstreamFinding`]? The register above adds
+/// three classes of its own, and every one of them is reachable from the same three legs,
+/// so nothing silently borrows another leg's red.
+#[must_use]
+pub fn starve_findings() -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    for row in STARVE_WINDOWS {
+        if landed_sha(row.cites).is_none() {
+            findings.push(TickUpstreamFinding::RowWithoutLandedCitation { row: row.band_key });
+        }
+        let span = row.window_span();
+        if span != Some(row.frames_published) || row.frame_events != row.frames_published {
+            findings.push(TickUpstreamFinding::WindowSpanDisagrees {
+                band: row.band_key,
+                window: row.window,
+                frames_published: row.frames_published,
+                span,
+            });
+        }
+        for (ledger, residue) in [
+            ("escapes = quick exits", row.escape_closure()),
+            ("$EC writes = 2 x escapes + arming", row.ec_write_closure()),
+            (
+                "$EC restores + self-clears = 2 x escapes",
+                row.restore_closure(),
+            ),
+            ("frame events = window span", row.frame_closure()),
+        ] {
+            if residue != 0 {
+                findings.push(TickUpstreamFinding::LedgerResidue {
+                    band: row.band_key,
+                    ledger,
+                    residue,
+                });
+            }
+        }
+        if row.resets_in_run != 0 {
+            findings.push(TickUpstreamFinding::StarveRowNotSingleBoot {
+                band: row.band_key,
+                resets: row.resets_in_run,
+            });
+        }
+        if !TICK_UPSTREAM_RUNS
+            .iter()
+            .any(|run| row.contains_run(run) && row.window != run.window)
+        {
+            findings.push(TickUpstreamFinding::StarveWindowOutsideLedgerWindow {
+                band: row.band_key,
+                window: row.window,
+            });
+        }
+    }
+    let (left, right) = (STARVE_WINDOWS[0], STARVE_WINDOWS[1]);
+    for ((name, a), (_, b)) in left
+        .cross_band_columns()
+        .into_iter()
+        .zip(right.cross_band_columns())
+    {
+        if a != b {
+            findings.push(TickUpstreamFinding::CrossBandColumnDiffers {
+                field: name,
+                left: a,
+                right: b,
+            });
+        }
+    }
+    // The excluded column is checked the other way round, and with its own arm: agreement
+    // here would mean the two rows were copied rather than read, so the **difference** is
+    // the witness. Sharing one arm with the identity check would let a reader mistake this
+    // red for "the cross-band identity broke".
+    if left.p_b7c_events == right.p_b7c_events {
+        findings.push(TickUpstreamFinding::CrossBandExpectedDifferenceMerged {
+            field: "pB7c events (excluded from the cross-band identity)",
+            left: left.p_b7c_events,
+            right: right.p_b7c_events,
+        });
+    }
+    for row in TICK_AXIS_RING_WITHOUT_CHAIN {
+        for starve in STARVE_WINDOWS {
+            if starve.overlaps_row(row) {
+                findings.push(TickUpstreamFinding::EscapeCauseReachesRingRow {
+                    row: row.band,
+                    starve_band: starve.band_key,
+                });
+            }
+        }
+    }
+    findings
+}
+
+/// The byte arms of the same register: do the pinned runs sit where their §1/§2 says, once
+/// each, and do the return addresses this crate transcribes land on `JSR` call sites?
+/// Static only. Nothing here observed an execution: the pairing of an escape with a VBlank
+/// is theirs, and the `ret == jsr + 3` check below is the byte-side half of it.
+#[must_use]
+pub fn nmi_chain_rom_findings(image: &crate::prgimage::PrgImage) -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    for (label, vector_phys, target) in NMI_CHAIN_VECTORS {
+        let bytes = image.window::<2>(vector_phys);
+        let found = u16::from_le_bytes(bytes);
+        if found != target {
+            findings.push(TickUpstreamFinding::NmiVectorTargetDiffers {
+                label,
+                found,
+                published: target,
+            });
+        }
+    }
+    for (label, run, expected) in NMI_CHAIN_RUNS {
+        let found = byte_pattern_sites(image, run);
+        if found != vec![expected] {
+            findings.push(TickUpstreamFinding::NmiChainRunMoved {
+                label,
+                expected_phys: expected,
+                found,
+            });
+        }
+    }
+    for (label, bytes, published) in NMI_CHAIN_ROSTERS {
+        let found = byte_pattern_sites(image, bytes).len();
+        if found != published {
+            findings.push(TickUpstreamFinding::NmiRosterByteCountDiffers {
+                label,
+                published_sites: published,
+                found,
+            });
+        }
+    }
+    let spin_sites = byte_pattern_sites(image, &[0x20, 0xD0, 0xFC]);
+    let on_sites = byte_pattern_sites(image, &[0x20, 0xAC, 0xFE]);
+    let off_sites = byte_pattern_sites(image, &[0x20, 0xB8, 0xFE]);
+    for row in STARVE_WINDOWS {
+        for (family, list, sites) in [
+            ("JSR $FCD0 (spin)", row.escape_returns, &spin_sites),
+            ("JSR $FEAC (NMI on)", row.nmi_on_returns, &on_sites),
+            ("JSR $FEB8 (NMI off)", row.nmi_off_returns, &off_sites),
+        ] {
+            for (ret_log, _) in list.iter().copied() {
+                let Some(ret) = log_label(ret_log).map(u32::from) else {
+                    findings.push(TickUpstreamFinding::EscapeReturnOffRosterPattern {
+                        family,
+                        ret_log,
+                    });
+                    continue;
+                };
+                if !sites.contains(&(ret - 3 + 0x1_0000)) {
+                    findings.push(TickUpstreamFinding::EscapeReturnOffRosterPattern {
+                        family,
+                        ret_log,
+                    });
+                }
+            }
+        }
+    }
+    let ec_sites = byte_pattern_sites(image, &STA_EC_BYTES);
+    for site in EC_WRITER_SITES {
+        let Some(log) = log_label(site).map(u32::from) else {
+            findings.push(TickUpstreamFinding::RosterSiteOffBytePattern { site });
+            continue;
+        };
+        if !ec_sites.contains(&(log + 0x1_0000)) {
+            findings.push(TickUpstreamFinding::RosterSiteOffBytePattern { site });
+        }
+    }
+    findings
 }
 
 /// Multiset difference `a - b` of two `(gap, count)` tables, zero entries dropped.

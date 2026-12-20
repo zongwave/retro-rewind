@@ -52,21 +52,23 @@
 //!     input) are three different things and are never compared with each other.
 
 use double_dragon_ii::golden_audit::{
-    bit_domain, bit_frames_by_slot, byte_pattern_sites, byte_transitions, calibre_findings,
-    changed_frames, default_manifest_path, frozen_coordinate_frames, gap_histogram,
-    golden_field_keys, log_label, mev_frames, pad_bit_edges, pad_bit_frames, reconcile_axis_reads,
-    resolve, runs_of_consecutive_frames, station_decouple_findings, station_gap_delta,
-    tick_upstream_findings, tick_upstream_rom_findings, tick_writer_gap_sites, AxisFinding,
-    AxisReading, AxisRequirement, AxisRows, ByteTransition, ContractField, FarWrapCallSite,
-    MachineStatus, TickAxisCalibre, TickUpstreamArm, TickUpstreamFinding, AXIS_BAND,
-    AXIS_FIELD_CONTRACT, AXIS_OPEN_BAND_FROM, AXIS_REQUIREMENTS, AXIS_SLOTS, CHANNELS,
-    FAR_WRAP_CALL_SITES, INC_04A5_BYTES, JSR_FAR_WRAP_BYTES, LEGACY_A1_SECOND_WRITER_LOG,
-    MOTION_GATE_BIT, PAD_FLIP_BIT, RING_ROW_CONTEST, SCAN_GATE_BIT, SCAN_GATE_BIT5, STA_04A5_BYTES,
-    TICK_AXIS_AUTHORITY_FRAMES, TICK_AXIS_AUTHORITY_GAPS, TICK_AXIS_AUTHORITY_RING_EVENTS,
-    TICK_AXIS_AUTHORITY_SLOT_READS, TICK_AXIS_BOOT_PREFIX_LAST_FRAME, TICK_AXIS_CALIBRES,
-    TICK_AXIS_JUMP_FRAMES, TICK_AXIS_JUMP_GAPS, TICK_AXIS_RING_WITHOUT_CHAIN,
-    TICK_AXIS_SPLIT_TICKS, TICK_AXIS_STATION_GAP_DELTA, TICK_COUNTER_WRITERS, TICK_UPSTREAM_RUNS,
-    VECTOR_TABLE_ALIASES,
+    bit_domain, bit_frames_by_slot, bounds_of, byte_pattern_sites, byte_transitions,
+    calibre_findings, changed_frames, default_manifest_path, ec_writer_gap_sites,
+    frozen_coordinate_frames, gap_histogram, golden_field_keys, log_label, mev_frames,
+    nmi_chain_rom_findings, pad_bit_edges, pad_bit_frames, reconcile_axis_reads, resolve,
+    return_total, runs_of_consecutive_frames, starve_findings, station_decouple_findings,
+    station_gap_delta, tape_key, tick_upstream_findings, tick_upstream_rom_findings,
+    tick_writer_gap_sites, AxisFinding, AxisReading, AxisRequirement, AxisRows, ByteTransition,
+    ContractField, FarWrapCallSite, MachineStatus, TickAxisCalibre, TickUpstreamArm,
+    TickUpstreamFinding, TickUpstreamRun, AXIS_BAND, AXIS_FIELD_CONTRACT, AXIS_OPEN_BAND_FROM,
+    AXIS_REQUIREMENTS, AXIS_SLOTS, CHANNELS, EC_WRITER_SITES, FAR_WRAP_CALL_SITES, INC_04A5_BYTES,
+    JSR_FAR_WRAP_BYTES, LEGACY_A1_SECOND_WRITER_LOG, MOTION_GATE_BIT, NMI_CHAIN_ROSTERS,
+    NMI_CHAIN_RUNS, NMI_CHAIN_VECTORS, PAD_FLIP_BIT, RING_ROW_CONTEST, SCAN_GATE_BIT,
+    SCAN_GATE_BIT5, STARVE_WINDOWS, STA_04A5_BYTES, STA_EC_BYTES, TICK_AXIS_AUTHORITY_FRAMES,
+    TICK_AXIS_AUTHORITY_GAPS, TICK_AXIS_AUTHORITY_RING_EVENTS, TICK_AXIS_AUTHORITY_SLOT_READS,
+    TICK_AXIS_BOOT_PREFIX_LAST_FRAME, TICK_AXIS_CALIBRES, TICK_AXIS_JUMP_FRAMES,
+    TICK_AXIS_JUMP_GAPS, TICK_AXIS_RING_WITHOUT_CHAIN, TICK_AXIS_SPLIT_TICKS,
+    TICK_AXIS_STATION_GAP_DELTA, TICK_COUNTER_WRITERS, TICK_UPSTREAM_RUNS, VECTOR_TABLE_ALIASES,
 };
 use double_dragon_ii::golden_audit::{frames_all_slots_set, frames_any_slot_set};
 use double_dragon_ii::prgimage::{default_prg_image_path, read_prg_image, PrgImage};
@@ -2071,4 +2073,369 @@ fn the_ring_rows_with_a_silent_chain_station_have_a_structural_reason() {
     );
     // Which band-run demonstrates the arrival-vs-lap distinction is a fact about the
     // ledger, not about these rows' attribution, so it is pinned in the transcription leg.
+}
+
+#[test]
+fn the_published_starvation_windows_are_windows_and_their_two_rows_agree() {
+    // This leg's arms only: the transcription and coherence of their P5b145 starvation
+    // register. Byte arms (vectors, runs, roster counts, ret == jsr + 3) belong to the leg
+    // below, so editing a count here reddens exactly one leg.
+    let findings = starve_findings();
+    let tr: Vec<&TickUpstreamFinding> = findings
+        .iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Transcription)
+        .collect();
+    assert!(
+        tr.is_empty(),
+        "the starvation register stopped transcribing coherently: {tr:?}"
+    );
+    assert_eq!(
+        STARVE_WINDOWS.len(),
+        2,
+        "their §2/§3 publishes exactly two starvation windows; a third row would make the \
+         cross-band identity a multi-band claim, which is a different statement"
+    );
+
+    for row in STARVE_WINDOWS {
+        // The label is the object: if `[a,b)` no longer spans the published frame count,
+        // then either the window moved or the columns are prefix counts wearing a window's
+        // clothing (their own p122 shape).
+        let (from, to) = row.window_bounds().unwrap_or_else(|| {
+            panic!(
+                "{}: window label {} is not a half-open [a,b)",
+                row.band_key, row.window
+            )
+        });
+        assert_eq!(
+            row.window_span(),
+            Some(row.frames_published),
+            "{}: window {} no longer spans its published frame count",
+            row.band_key,
+            row.window
+        );
+        assert_eq!(
+            row.frame_events, row.frames_published,
+            "{}: the per-frame row count no longer equals the window span, so these columns \
+             are not window-scoped any more and every count in this register has to be \
+             re-read as a prefix (their p122 lesson)",
+            row.band_key
+        );
+        assert!(
+            u64::try_from(row.run_frames).unwrap_or(u64::MAX) >= to,
+            "{}: the harness ran {} frames, which cannot have produced a window ending at {to}",
+            row.band_key,
+            row.run_frames
+        );
+        assert_eq!(
+            row.resets_in_run, 0,
+            "{}: the run crossed {} reset(s), so the columns are no longer single-boot and \
+             the cross-boot hook challenge reaches this row",
+            row.band_key, row.resets_in_run
+        );
+
+        // The four closures, asked directly as well as through the findings list.
+        assert_eq!(
+            row.escape_closure(),
+            0,
+            "{}: not every spin left via the fast exit",
+            row.band_key
+        );
+        assert_eq!(
+            row.restore_closure(),
+            0,
+            "{}: the clear/restore pair stopped being one per escape, so a `4 x pla` that \
+             ate one frame too many could hide in the total",
+            row.band_key
+        );
+        assert_eq!(
+            row.ec_write_closure(),
+            0,
+            "{}: $EC writes stopped closing against 2 x escapes + arming writes",
+            row.band_key
+        );
+        assert_eq!(
+            row.frame_closure(),
+            0,
+            "{}: the window-scoped check below and this closure disagree",
+            row.band_key
+        );
+
+        // Every escape frame their loader batch names has to land inside the window whose
+        // count it is supposed to explain. This is the one column that distinguishes a
+        // window from a prefix at the level of a single event.
+        assert_eq!(
+            row.escape_frames.len(),
+            row.escapes,
+            "{}: the escape frame list no longer has one entry per escape",
+            row.band_key
+        );
+        for frame in row.escape_frames {
+            assert!(
+                frame >= &from && frame < &to,
+                "{}: escape at frame {frame} lies outside window {} — a count that includes                  it is a prefix count, not a window count",
+                row.band_key,
+                row.window
+            );
+        }
+        // The two bands escape from the same three stations in the same order, which is the
+        // set half of their §2 cross-band table.
+        assert_eq!(
+            row.escape_returns,
+            STARVE_WINDOWS[0].escape_returns,
+            "{}: the per-escape station sequence diverged between the bands; their §2/§6              publishes it as identical once frame numbers are stripped",
+            row.band_key
+        );
+
+        // Their P5b146 §1 attributes every escape in both windows to stations inside the
+        // fifteen-site `JSR $FCD0` roster, and only three of those stations are nonzero.
+        // That is a set claim I can check against my own transcribed histogram without
+        // re-measuring anything.
+        let mut returns: Vec<&str> = row.escape_returns.iter().map(|(addr, _)| *addr).collect();
+        returns.sort_unstable();
+        assert_eq!(
+            returns,
+            vec!["$CD29", "$CDBA", "$E217"],
+            "{}: the escape return addresses moved off the three stations their spin-upstream \
+             batch leaves nonzero",
+            row.band_key
+        );
+        assert_eq!(
+            return_total(row.escape_returns),
+            row.escapes,
+            "{}: the return-address histogram no longer accounts for every escape, so the \
+             attribution covers fewer escapes than the window counts",
+            row.band_key
+        );
+    }
+
+    // Cross-band identity as their §5 states it: nine chain-side columns equal, the tenth
+    // (`pB7c`) deliberately excluded — and the exclusion is load-bearing, because equality
+    // there would mean someone copied a row instead of reading a band.
+    let (left, right) = (STARVE_WINDOWS[0], STARVE_WINDOWS[1]);
+    let diff = left.cross_band_columns();
+    assert_eq!(diff.len(), 9, "the cross-band column list changed shape");
+    for ((name, a), (_, b)) in diff.iter().zip(right.cross_band_columns()) {
+        assert_eq!(*a, b, "cross-band column {name} differs: {a} vs {b}");
+    }
+    assert_ne!(
+        left.p_b7c_events, right.p_b7c_events,
+        "the one column their §5 excludes from the cross-band identity came out equal — \
+         that is a merged/copied row, not a second witness"
+    );
+
+    // Each starvation window sits inside a tick-upstream window of the **same tape**, which
+    // is what lets the escape mechanism and the tick-axis counts describe one stretch of
+    // tape rather than two unrelated ones.
+    for row in STARVE_WINDOWS {
+        let hosts: Vec<&TickUpstreamRun> = TICK_UPSTREAM_RUNS
+            .iter()
+            .filter(|run| row.contains_run(run))
+            .collect();
+        assert_eq!(
+            hosts.len(),
+            1,
+            "{}: window {} is contained by {} tick-upstream windows of its tape, expected \
+             exactly one; containment is what makes 'the same stretch of tape' checkable",
+            row.band_key,
+            row.window,
+            hosts.len()
+        );
+        assert_ne!(
+            row.window, hosts[0].window,
+            "{}: the two registers now publish the same window label, so one of them is a \
+             copy of the other",
+            row.band_key
+        );
+    }
+}
+
+#[test]
+fn the_nmi_chain_the_starvation_windows_rest_on_is_the_bytes_the_rom_holds() {
+    let image = rom();
+    assert_eq!(
+        image.rom_md5, "b83eaf48d6047101ad604c830ba44e3a",
+        "the image this leg reads is not the ROM the goldens were recorded against"
+    );
+    let chain = nmi_chain_rom_findings(image);
+    let byte_arms: Vec<&TickUpstreamFinding> = chain
+        .iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Bytes)
+        .collect();
+    assert!(
+        byte_arms.is_empty(),
+        "the NMI-chain register no longer matches the bytes the repository carries: {byte_arms:?}"
+    );
+
+    for (label, vector_phys, target) in NMI_CHAIN_VECTORS {
+        assert_eq!(
+            u16::from_le_bytes(image.window::<2>(vector_phys)),
+            target,
+            "the {label} vector no longer points where their §1 says"
+        );
+    }
+
+    // Runs, pinned to "exactly once, at the published offset". A run that occurs twice is
+    // as bad as one that moved: the offset alone would still look right.
+    for (label, run, expected) in NMI_CHAIN_RUNS {
+        let found = byte_pattern_sites(image, run);
+        assert_eq!(
+            found,
+            vec![expected],
+            "{label}: expected this run once at ph${expected:05x}"
+        );
+    }
+    // Why the fast-exit run is as long as it is: its 9-byte head is **not** unique, so a
+    // shorter pin would land on two places and the offset would be a coin flip. This is
+    // the length-is-the-claim witness, and it is the reason this crate pins runs instead
+    // of re-deriving the dispatch table (their §1 carries a bvc-direction self-correction).
+    let head = &NMI_CHAIN_RUNS[2].1[..9];
+    let head_sites = byte_pattern_sites(image, head);
+    assert!(
+        head_sites.len() >= 2 && head_sites.contains(&NMI_CHAIN_RUNS[2].2),
+        "the fast exit's 9-byte head was supposed to be non-unique; if it became unique the \
+         length argument above has to be rewritten rather than left claiming a hazard \
+         that no longer exists: {head_sites:?}"
+    );
+
+    for (label, bytes, published) in NMI_CHAIN_ROSTERS {
+        let found = byte_pattern_sites(image, bytes).len();
+        assert_eq!(
+            found, published,
+            "{label}: byte occurrences moved off their §4 count"
+        );
+    }
+
+    // The byte half of "the escape returns to its own call site": every transcribed return
+    // address is three bytes past an occurrence of its family's JSR.
+    for row in STARVE_WINDOWS {
+        for (list, pattern) in [
+            (row.escape_returns, &[0x20u8, 0xD0, 0xFC][..]),
+            (row.nmi_on_returns, &[0x20, 0xAC, 0xFE][..]),
+            (row.nmi_off_returns, &[0x20, 0xB8, 0xFE][..]),
+        ] {
+            let sites = byte_pattern_sites(image, pattern);
+            for (ret_log, _) in list {
+                let ret = log_label(ret_log).unwrap_or_else(|| {
+                    panic!("{}: unparseable return label {ret_log}", row.band_key)
+                });
+                assert!(
+                    sites.contains(&(u32::from(ret) - 3 + 0x1_0000)),
+                    "{}: {ret_log} is not three bytes past a call byte of its family",
+                    row.band_key
+                );
+            }
+        }
+    }
+
+    // The two-calibre shape again: their decoded `$EC` roster is a strict subset of the
+    // image's `sta $ec` occurrences, and the leftover is a named list, not a dispute.
+    let occurrences = byte_pattern_sites(image, &STA_EC_BYTES);
+    for site in EC_WRITER_SITES {
+        let log = log_label(site).unwrap_or_else(|| panic!("unparseable roster site {site}"));
+        assert!(
+            occurrences.contains(&(u32::from(log) + 0x1_0000)),
+            "roster site {site} does not sit on `sta $ec`"
+        );
+    }
+    let gap = ec_writer_gap_sites(image);
+    assert_eq!(
+        occurrences.len(),
+        EC_WRITER_SITES.len() + gap.len(),
+        "the roster plus the gap no longer accounts for every occurrence of the byte class"
+    );
+    assert_eq!(
+        gap,
+        vec![0x4_5e6, 0x1_f427, 0x1_ffce],
+        "the byte-class-versus-decoded-roster gap moved: either their scan grew (the roster \
+         is then the thing to re-read) or the image moved (this pin is stale). This is NOT a \
+         count-versus-list question: 11 occurrences and an 8-site roster are two classes"
+    );
+}
+
+#[test]
+fn the_spin_escape_does_not_reach_the_rows_whose_chain_station_is_silent() {
+    // Attribution arms only. Today this leg's job is to keep a named mechanism from being
+    // borrowed: the escape explains a missing tick **inside their two windows**, and these
+    // three rows are not in those windows.
+    let findings = tick_upstream_findings();
+    let attribution: Vec<&TickUpstreamFinding> = findings
+        .iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Attribution)
+        .collect();
+    assert!(
+        attribution.is_empty(),
+        "the ring rows' attribution moved, or a row moved next to a starvation window: \
+         {attribution:?}"
+    );
+
+    // The disjointness, per pair, so the numbers are visible instead of asserted away.
+    for row in TICK_AXIS_RING_WITHOUT_CHAIN {
+        let label = row
+            .window_label()
+            .unwrap_or_else(|| panic!("{}: the band label lost its window", row.band));
+        // P5c80: this helper once returned `"[26099,27000) "`, one byte too wide. Label
+        // comparisons could not see it, and every consumer that *parsed* the label got
+        // `None` — which made this leg's own overlap question answer "no overlap" without
+        // asking it. Pinned here so the fix cannot silently decay back into a trip-wire
+        // that never fires.
+        assert!(
+            !label.chars().any(char::is_whitespace),
+            "{}: window_label() returned {label:?}, which carries whitespace and therefore \
+             cannot be parsed into bounds; an unparseable label makes the overlap check below \
+             pass for the wrong reason",
+            row.band
+        );
+        for starve in STARVE_WINDOWS {
+            let (a, b) = (bounds_of(label), starve.window_bounds());
+            let (Some((r_from, r_to)), Some((s_from, s_to))) = (a, b) else {
+                panic!("unparseable window pair: {label} vs {}", starve.window);
+            };
+            let same_tape = row.band.split_whitespace().next() == Some(tape_key(starve.tape));
+            assert!(
+                !starve.overlaps_row(row),
+                "{} window {label} now overlaps {} window {}, which makes the spin escape a \
+                 candidate reason for this row's silent chain station — the row's \
+                 `driver_sites` may then stop being inferred, but only after the chain \
+                 station is measured in the window, not from the overlap",
+                row.band,
+                starve.band_key,
+                starve.window
+            );
+            if same_tape {
+                // Same tape, disjoint: the only way this row could be about the same frames
+                // as an escape would be an overlap, so ordering is what to print.
+                let order = if r_to <= s_from {
+                    "row before"
+                } else {
+                    "row after"
+                };
+                assert!(
+                    r_to <= s_from || s_to <= r_from,
+                    "{} and {} on one tape are neither ordered nor disjoint: {order}",
+                    label,
+                    starve.window
+                );
+            }
+        }
+    }
+
+    // And the rows stay inferred: nothing in this batch turned a document into a
+    // measurement, so a row must not silently acquire the tick-head site as its driver.
+    for row in TICK_AXIS_RING_WITHOUT_CHAIN {
+        assert!(
+            row.driver_sites.iter().all(|site| FAR_WRAP_CALL_SITES
+                .iter()
+                .find(|known| known.jsr_log == *site)
+                .is_some_and(|known| !known.reaches_tick_head)),
+            "{}: driver_sites now includes the tick-head site, which contradicts this row's \
+             own silent chain station",
+            row.band
+        );
+        assert!(
+            row.window_declared_in_band_label(),
+            "{}: the label lost the window or the boot count, so this row is a bare count \
+             from a multi-boot band again",
+            row.band
+        );
+    }
 }
