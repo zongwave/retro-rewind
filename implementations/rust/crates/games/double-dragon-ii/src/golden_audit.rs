@@ -1945,9 +1945,17 @@ pub const AUDITOR_MODULE: &str = "golden_audit";
 /// Zero-argument `pub fn …() -> PathBuf` helpers the auditor module may host
 /// without being golden readers. Growing this list is a deliberate edit: any
 /// other new path helper in this crate is a reader and belongs in `CHANNELS`.
+///
+/// `evidence_dir` was added here in P5c82, and the distinction it rests on is worth
+/// writing next to the entry: the forensic `evidence/` tree is **cited documentation**,
+/// the thing a `cites:` string points at, and this module opens it only to verify a hash
+/// or read a published table back. It is not an input to any differential. If an evidence
+/// file ever became a differential input, the place that gets registered is `CHANNELS` and
+/// the golden manifest — not this list.
 pub const AUDITOR_PATH_HELPERS: &[&str] = &[
     "crate_dir",
     "default_manifest_path",
+    "evidence_dir",
     "repo_root",
     "tapes_dir",
 ];
@@ -3945,7 +3953,11 @@ pub enum TickUpstreamFinding {
         high: usize,
     },
     /// A `pinfail` row carries a key with nothing behind it: the column that separates "another
-    /// bank passed through this logical address" from "this site wrote".
+    /// bank retired at this arrival log" from "this site wrote". Their P5b154 ① settled what the
+    /// column is: it sits on `cpu.onEnd` and counts **false arrivals** — a roster site's arrival
+    /// log seen from a different bank — and the counting branch returns early, so these counts
+    /// enter neither `siteArrivals` nor `w4a5Total`. It is an arrival-channel count, never a
+    /// `$04A5` write count.
     PinFailRowWithoutCount {
         band: &'static str,
         key: &'static str,
@@ -4019,6 +4031,70 @@ pub enum TickUpstreamFinding {
     /// A store row whose value proof abstained lost its dynamic witness, so nothing in either
     /// leg says the bytes are executed at all.
     AbstainedValueWithoutDynamicWitness { ph_label: &'static str },
+    /// Their published alias table no longer lists the eight offsets this crate registered.
+    /// Either their scan moved, or their generator moved again after P5b151 — either way the
+    /// sentence "their alias face and my store register are the same eight sites" needs
+    /// re-deriving from the file rather than from memory.
+    PublishedAliasRowsDiffers { found: Vec<u32> },
+    /// One of their published rows sits at a registered offset with different geometry. The
+    /// field name is in the finding because the four fields mean four different things:
+    /// `mn`/`form` is a decoding change, `base`/`reach` is an arithmetic change, `inRange` is
+    /// a change in **their declaration** face.
+    PublishedAliasRowFieldsDiffer {
+        ph_label: String,
+        field: &'static str,
+        published: String,
+        registered: String,
+    },
+    /// Their whole-image alias count moved, either against this crate's constant or against
+    /// this crate's own recomputation of the same rule. The number is a scan count and not a
+    /// candidate ceiling, and both halves of that sentence depend on it not moving.
+    PublishedAliasWideCountDiffers { found: usize },
+    /// Their `bank` column is no longer `ph >> 14`, so the column is counting in some other
+    /// coordinate. That is the failure that silently relabels a whole table: the numbers stay
+    /// plausible and every row's address changes meaning.
+    PublishedBankCoordinateDiffers {
+        ph_label: String,
+        published: u32,
+        by_shift_14: u32,
+    },
+    /// The `pinfail` column summed over my nine band rows no longer equals the total their
+    /// P5b154 survey publishes for that key: a band or a key has been dropped or moved between
+    /// columns, and the arrival-channel readings quoted from here are stale.
+    PinFailArrivalChannelTotalDiffers {
+        key: &'static str,
+        published: usize,
+        summed: usize,
+    },
+    /// The attribution register carries a row for an offset this crate no longer publishes,
+    /// so the classification is attached to nothing.
+    AliasAttributionRowOffRegister { ph_label: String },
+    /// Their checksums file no longer archives one of the two superseded shas, so the
+    /// superseded twenty-row reading in [`W4A5_ALIAS_PUBLISHED_AS_LOAD`] has lost the only
+    /// external witness that the offsets came from their file.
+    SupersededRevisionUnarchived { which: &'static str, sha: String },
+    /// The citation scanner found nothing to check. A leg that has no pins passes for the
+    /// wrong reason, which is the failure this batch exists to close.
+    CitedEvidencePinListEmpty,
+    /// A citation names an evidence file with a hash that is not sixty-four hex digits — a
+    /// prefix, which reads like a pin to a person and is not one to a machine.
+    CitedEvidenceCitationTruncated {
+        file: String,
+        found_in: String,
+        token: String,
+    },
+    /// One evidence file is cited under two different shas inside this crate.
+    CitedEvidenceDoublePinned { file: String, shas: Vec<String> },
+    /// A cited file changed under a citation that still looked valid. The citation, the
+    /// sentences that quote it, and the numbers this crate carries from it all need rereading
+    /// before anything quotes them again.
+    CitedEvidenceMoved {
+        file: String,
+        cited: String,
+        actual: String,
+    },
+    /// A cited file cannot be read at all, so its citation cannot be checked from here.
+    CitedEvidenceUnresolvable { file: String },
 }
 
 /// Which leg of `tests/tick_axis_audit.rs` answers for an arm of [`TickUpstreamFinding`].
@@ -4063,7 +4139,15 @@ impl TickUpstreamFinding {
             | TickUpstreamFinding::PinFailRowWithoutCount { .. }
             | TickUpstreamFinding::SiteWitnessClaimDiffers { .. }
             | TickUpstreamFinding::PostWithoutArrivalWitness { .. }
-            | TickUpstreamFinding::PostWitnessWithoutArrival { .. } => {
+            | TickUpstreamFinding::PostWitnessWithoutArrival { .. }
+            | TickUpstreamFinding::AliasAttributionRowOffRegister { .. }
+            | TickUpstreamFinding::PinFailArrivalChannelTotalDiffers { .. }
+            | TickUpstreamFinding::SupersededRevisionUnarchived { .. }
+            | TickUpstreamFinding::CitedEvidencePinListEmpty
+            | TickUpstreamFinding::CitedEvidenceCitationTruncated { .. }
+            | TickUpstreamFinding::CitedEvidenceDoublePinned { .. }
+            | TickUpstreamFinding::CitedEvidenceMoved { .. }
+            | TickUpstreamFinding::CitedEvidenceUnresolvable { .. } => {
                 TickUpstreamArm::Transcription
             }
             TickUpstreamFinding::SiteCoordinate { .. }
@@ -4083,7 +4167,11 @@ impl TickUpstreamFinding {
             | TickUpstreamFinding::AliasPublishedClassDiffers { .. }
             | TickUpstreamFinding::AliasStoreSetDiffers { .. }
             | TickUpstreamFinding::AliasUnboundedCountDiffers { .. }
-            | TickUpstreamFinding::EcGapClassRowOffGapSet { .. } => TickUpstreamArm::Bytes,
+            | TickUpstreamFinding::EcGapClassRowOffGapSet { .. }
+            | TickUpstreamFinding::PublishedAliasRowsDiffers { .. }
+            | TickUpstreamFinding::PublishedAliasRowFieldsDiffer { .. }
+            | TickUpstreamFinding::PublishedAliasWideCountDiffers { .. }
+            | TickUpstreamFinding::PublishedBankCoordinateDiffers { .. } => TickUpstreamArm::Bytes,
             TickUpstreamFinding::UnknownDriverSite { .. }
             | TickUpstreamFinding::SilentChainWithoutStructuralReason { .. }
             | TickUpstreamFinding::EscapeCauseReachesRingRow { .. }
@@ -4708,7 +4796,7 @@ pub struct W4A5CensusSite {
     /// [`W4A5_BAND_CENSUS`]'s arrival columns by
     /// [`TickUpstreamFinding::SiteWitnessClaimDiffers`] — the only reason the field exists. The
     /// arrival columns are keyed by **physical** site, which is what keeps their `pinfail`
-    /// rows (another bank passing the same logical address) out of the witness set.
+    /// rows (another bank retiring at the same arrival log) out of the witness set.
     pub witness_claim: Option<&'static [&'static str]>,
     pub role: &'static str,
     /// File and full sha the row is transcribed from.
@@ -4758,7 +4846,7 @@ pub const W4A5_CENSUS_SITES: [W4A5CensusSite; 9] = [
         in_range: true,
         witness_claim: Some(&[]),
         role: "loader row: static value, no dynamic witness in nine bands",
-        cites: "P5b147 s1/s2.2, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+        cites: "P5b147 s1/s2.2, evidence/p5b147_w4a5_static.json sha256 abd5e7110837db610e597ce7a3025864e922a91a2ecff5b88570da50833b425d",
     },
     W4A5CensusSite {
         phys: 0x1_91be,
@@ -4772,7 +4860,7 @@ pub const W4A5_CENSUS_SITES: [W4A5CensusSite; 9] = [
         in_range: true,
         witness_claim: Some(&[]),
         role: "loader row: static value, no dynamic witness in nine bands",
-        cites: "P5b147 s1/s2.2, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+        cites: "P5b147 s1/s2.2, evidence/p5b147_w4a5_static.json sha256 abd5e7110837db610e597ce7a3025864e922a91a2ecff5b88570da50833b425d",
     },
     W4A5CensusSite {
         phys: 0x1_91d2,
@@ -4786,7 +4874,7 @@ pub const W4A5_CENSUS_SITES: [W4A5CensusSite; 9] = [
         in_range: true,
         witness_claim: Some(&[]),
         role: "loader row: static value, no dynamic witness in nine bands",
-        cites: "P5b147 s1/s2.2, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+        cites: "P5b147 s1/s2.2, evidence/p5b147_w4a5_static.json sha256 abd5e7110837db610e597ce7a3025864e922a91a2ecff5b88570da50833b425d",
     },
     W4A5CensusSite {
         phys: 0x1_92c2,
@@ -4800,7 +4888,7 @@ pub const W4A5_CENSUS_SITES: [W4A5CensusSite; 9] = [
         in_range: false,
         witness_claim: Some(&["l12", "advL4", "boss"]),
         role: "live, posts $40, routine and meaning unattributed; inRange=false yet compiled and executed",
-        cites: "P5b147 s1/s2.3, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+        cites: "P5b147 s1/s2.3, evidence/p5b147_w4a5_static.json sha256 abd5e7110837db610e597ce7a3025864e922a91a2ecff5b88570da50833b425d",
     },
     W4A5CensusSite {
         phys: 0x1_edef,
@@ -4814,7 +4902,7 @@ pub const W4A5_CENSUS_SITES: [W4A5CensusSite; 9] = [
         in_range: true,
         witness_claim: None,
         role: "the tickinc station: the row that moves with the beat",
-        cites: "P5b147 s2.5, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+        cites: "P5b147 s2.5, evidence/p5b147_w4a5_static.json sha256 abd5e7110837db610e597ce7a3025864e922a91a2ecff5b88570da50833b425d",
     },
     W4A5CensusSite {
         phys: 0x1_f0d7,
@@ -4828,7 +4916,7 @@ pub const W4A5_CENSUS_SITES: [W4A5CensusSite; 9] = [
         in_range: true,
         witness_claim: Some(&["play1", "l12"]),
         role: "the $F0D7 event: posts $60 in the two bands that fire it",
-        cites: "P5b147 s1/s2.2, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+        cites: "P5b147 s1/s2.2, evidence/p5b147_w4a5_static.json sha256 abd5e7110837db610e597ce7a3025864e922a91a2ecff5b88570da50833b425d",
     },
     W4A5CensusSite {
         phys: 0x1_f0f7,
@@ -4842,7 +4930,7 @@ pub const W4A5_CENSUS_SITES: [W4A5CensusSite; 9] = [
         in_range: true,
         witness_claim: None,
         role: "the countdown tail of the $F0D7 event, not an independent writer",
-        cites: "P5b147 s2.4, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+        cites: "P5b147 s2.4, evidence/p5b147_w4a5_static.json sha256 abd5e7110837db610e597ce7a3025864e922a91a2ecff5b88570da50833b425d",
     },
     W4A5CensusSite {
         phys: 0x1_f349,
@@ -4856,7 +4944,7 @@ pub const W4A5_CENSUS_SITES: [W4A5CensusSite; 9] = [
         in_range: true,
         witness_claim: Some(&[]),
         role: "wait-loop spin counter: attributed, and still not a beat source",
-        cites: "P5b147 s2.1, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+        cites: "P5b147 s2.1, evidence/p5b147_w4a5_static.json sha256 abd5e7110837db610e597ce7a3025864e922a91a2ecff5b88570da50833b425d",
     },
     W4A5CensusSite {
         phys: 0x1_f434,
@@ -4870,7 +4958,7 @@ pub const W4A5_CENSUS_SITES: [W4A5CensusSite; 9] = [
         in_range: true,
         witness_claim: None,
         role: "stage load ring: one push per VBlank while the scheduling family stays silent",
-        cites: "P5b147 s2.5, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+        cites: "P5b147 s2.5, evidence/p5b147_w4a5_static.json sha256 abd5e7110837db610e597ce7a3025864e922a91a2ecff5b88570da50833b425d",
     },
 ];
 
@@ -4912,7 +5000,7 @@ pub const W4A5_BOOT_INDIRECT: W4A5BootIndirect = W4A5BootIndirect {
     phys: 0x1_fd7b,
     bytes: [0x91, 0x04],
     station_phys: 0x1_fd7d,
-    cites: "P5b147 s2.5, evidence/p5b147_w4a5_writers.md sha256 3e20274b2effe08d1a477f4adfd1dbbaa99ea294b1c4ee1baae1f2a8ef83c38e",
+    cites: "P5b147 s2.5, evidence/p5b147_w4a5_writers.md sha256 4d21793ac5720217c0305ae328b179ef1ad469c4766d54c49fac77b8103f1d27",
 };
 
 /// Byte runs this crate pins so the **mechanism** behind several of the nine rows lives in the
@@ -5056,25 +5144,25 @@ pub const W4A5_ALIAS_STORE_SITES: [W4A5AliasStoreSite; 8] = [
     },
 ];
 
-/// Their twenty published alias candidate rows carry `mn = "STA"` for nineteen of them and
-/// `mn = "STX"` for the twentieth. This crate read the image at those twenty offsets: nineteen
-/// hold `B9 xx 04` = `LDA abs,Y`, a **load**, and one holds `9E 9F 04` = `STX abs,Y`. So the
-/// published alias face is nineteen loads plus one store, and the sentence "alias 20 sites,
-/// zero hits" is a statement about loads when it is read as "no writer came from the alias
-/// class".
-///
-/// That does **not** weaken the closure they published: the leg that closes the writer set is
-/// their bus-level enumeration ("roster-outside writer 0"), which is addressing agnostic. What
-/// it affects is the static candidate face, which needs re-deriving from stores — this crate's
-/// own attempt is [`W4A5_ALIAS_STORE_SITES`]. Recorded as a byte reading with a definition name
-/// and a window, not as a rule and not as a claim about what the machine did.
+/// The revision of their alias face this crate read in P5c81: **twenty** rows whose `mn` column
+/// said nineteen `STA` plus one `STX`. This crate read the image at those twenty offsets and got
+/// nineteen `B9 xx 04` = `LDA abs,Y` (a **load**) plus one `9E 9F 04` = `STX abs,Y`. Their P5b151
+/// recomputed the same thing and fixed the generator, whose indexed-store table carried `0xb9`
+/// and was missing `0x99`. The reading below still holds and is still reproducible, because it is
+/// a reading of the **ROM** and not of their file: the offsets in
+/// [`W4A5_ALIAS_SUPERSEDED_SITES`] are still nineteen loads plus one store in the image. What is
+/// gone is the file those offsets came from, so this constant is **history** — anchored to bytes
+/// by the pair [`W4A5_ALIAS_SUPERSEDED_SHA_STATIC_JSON`] /
+/// [`W4A5_ALIAS_SUPERSEDED_SHA_WRITERS_MD`], which their current checksums file still archives
+/// line for line, and which [`superseded_revision_findings`] keeps checking for.
 pub const W4A5_ALIAS_PUBLISHED_AS_LOAD: usize = 19;
 
-/// ...and the one published row whose mnemonic does match its opcode.
+/// ...and the one row of that superseded revision whose mnemonic did match its opcode.
 pub const W4A5_ALIAS_PUBLISHED_AS_STORE: usize = 1;
 
-/// Their twenty published alias candidate offsets, ascending: the input to the reading above.
-pub const W4A5_ALIAS_PUBLISHED_SITES: [u32; 20] = [
+/// The twenty offsets of the superseded revision, ascending: the input to the reading above.
+/// Their current file publishes eight rows instead — see [`W4A5_ALIAS_PUBLISHED_ROWS`].
+pub const W4A5_ALIAS_SUPERSEDED_SITES: [u32; 20] = [
     0x0_aaec, 0x0_aaf1, 0x0_aaf6, 0x0_ac19, 0x0_ac28, 0x0_ac3b, 0x0_ac4a, 0x0_ac5b, 0x0_be15,
     0x0_be29, 0x0_be35, 0x0_be41, 0x0_be4b, 0x0_be51, 0x0_be57, 0x0_be65, 0x0_be9b, 0x0_bea8,
     0x1_b8fc, 0x3_f9dd,
@@ -5151,7 +5239,7 @@ pub fn w4a5_indexed_store_sites(
 pub fn w4a5_published_alias_classes(image: &crate::prgimage::PrgImage) -> (usize, usize) {
     let mut loads = 0;
     let mut stores = 0;
-    for phys in W4A5_ALIAS_PUBLISHED_SITES {
+    for phys in W4A5_ALIAS_SUPERSEDED_SITES {
         let opcode = image.window::<1>(phys)[0];
         if opcode == 0xb9 {
             loads += 1;
@@ -5180,8 +5268,12 @@ pub struct W4A5BandCensus {
     /// Total `$04A5` bus writes the band's census accounts for.
     pub w4a5_total: usize,
     /// `(site phys, arrivals)` ascending, sentinel `(u32::MAX, 0)`. Keyed by the **instruction**
-    /// offset, which is what keeps another bank passing through the same logical address out of
-    /// the witness columns — those are their `pinfail` rows and live separately.
+    /// offset, which is what keeps another bank retiring at the same arrival log out of the
+    /// witness columns — those are their `pinfail` rows and live separately. Their P5b154 ②
+    /// settled which channel carries what: the nine roster arrival logs and the eight alias
+    /// stations' post-execution logs have an **empty intersection**, so the hook channel cannot
+    /// reach an alias write at all, and the alias table's "nine bands, zero" is carried by the
+    /// `bus.write` census **alone** — one channel, not two.
     pub arrivals: [(u32, usize); 5],
     /// `(station phys, n)` ascending, station = PC after the write, sentinel as above.
     /// Includes the boot row, which no census of opcodes can produce.
@@ -5192,9 +5284,12 @@ pub struct W4A5BandCensus {
     /// equal halves whose sum is the row count is the census's own statement that the row is
     /// made of RMW double-writes.
     pub dec_split: (usize, usize),
-    /// `(their pinfail key, n)`: passings of the same logical address in another bank. Kept
-    /// because their own §3 records that counting these as arrivals once produced a false
-    /// reading of four of the nine sites.
+    /// `(their pinfail key, n)`: false arrivals — the roster site's arrival log retired from
+    /// another bank. The key is `pinfail:<log>` where `<log>` is the roster site's **instruction
+    /// start + 3** truncated to 16 bits (the `onEnd` pc), so it looks like a physical address
+    /// and is not one; their survey keeps the bank behind each key separately. Kept because
+    /// their own §3 records that counting these as arrivals once produced a false reading of
+    /// four of the nine sites, and because [`W4A5_PINFAIL_ARRIVAL_TOTALS`] now sums them.
     pub pinfail: [(&'static str, usize); 2],
     pub cites: &'static str,
 }
@@ -15102,3 +15197,623 @@ pub const E0_WRITE_FORM_ROWS: &[E0WriteFormRow] = &[
                read-back mechanism",
     },
 ];
+
+// ─────────────────────────────────────────────────────────────────────────────────
+// P5c82: the cited-evidence face. Their P5b151 **regenerated** a file this crate
+// quotes, which moved the bytes under two citations that still looked valid; nothing
+// in the suite noticed, because a citation used to be checked for **shape** only
+// ([`landed_sha`] counts hex digits and nothing else). Everything below exists to
+// make that class of event loud, and to keep my own correction from being mistaken
+// for a second measurement.
+// ─────────────────────────────────────────────────────────────────────────────────
+
+/// The sha of the **superseded** revision of their static file — the twenty-row table
+/// whose `mn` column this crate read in P5c81. Written as a bare hex value, never as
+/// `evidence/<file> sha256 <hex>`: that spelling is what [`scan_cited_evidence`] reads
+/// as a live pin, and a historical value must not become one. The pair below is the
+/// proof that the reading in [`W4A5_ALIAS_PUBLISHED_AS_LOAD`] was taken from bytes
+/// somebody else had, and [`superseded_revision_findings`] keeps checking that their
+/// checksums file still archives both.
+pub const W4A5_ALIAS_SUPERSEDED_SHA_STATIC_JSON: &str =
+    "772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28";
+
+/// ...and the same for the writers document that carried the twenty-row table in prose.
+pub const W4A5_ALIAS_SUPERSEDED_SHA_WRITERS_MD: &str =
+    "3e20274b2effe08d1a477f4adfd1dbbaa99ea294b1c4ee1baae1f2a8ef83c38e";
+
+/// Their attribution register's own superseded revision, kept for the same reason as the two
+/// above and written the same way — bare, so it never becomes a live pin.
+///
+/// Unlike the two above, this one has **no external witness**: their P5b154 rewrote
+/// `p5b152_alias_attr.md` and archived only the *tool* and the *json* pre-fix hashes
+/// (`p5b152_checksums.txt` line 1), while `grep` over their whole `evidence/` tree finds the
+/// md's prior hash nowhere. So the sentence "this crate read that table before it was
+/// re-scaled, and the offsets came from their file" rests on this crate's own prose and commit
+/// message alone. [`superseded_revision_findings`] deliberately does **not** claim to check it:
+/// a check with nothing to read is a comment, not a tooth. The gap is registered in
+/// `specs/gamediff/README.md` (P5c82) and asked of them as an archive line, not papered over.
+pub const W4A5_ALIAS_SUPERSEDED_SHA_ATTR_MD: &str =
+    "14796e64de1dbd6c3fac488046e62904361a9e6dcffc32a865c6b0fec796878c";
+
+/// The file that archives those two values. Read as text by
+/// [`superseded_revision_findings`]; not itself pinned, because this crate consumes no
+/// number from it beyond the two historical hashes.
+pub const W4A5_CHECKSUMS_ARTIFACT: &str = "evidence/p5b147_checksums.txt";
+
+/// One row of their **current** published alias table, transcribed. This is their file,
+/// not this crate's derivation. [`W4A5_ALIAS_STORE_SITES`] is the crate's own scan, and
+/// the two agree because their P5b151 generator was fixed after reading this crate's
+/// finding: **adoption is not independent confirmation**. The row set is registered so
+/// the day they diverge is loud, not to claim two instruments measured the same thing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W4A5PublishedAliasRow {
+    pub phys: u32,
+    /// Their `mn` column.
+    pub mnemonic: std::borrow::Cow<'static, str>,
+    /// Their `form` column: `abs,Y`, or `abs,X RMW` for the read-modify-write family.
+    pub form: std::borrow::Cow<'static, str>,
+    pub base: u16,
+    /// Their `reach` column: the index value that would land the write on `$04A5`.
+    pub reach: u8,
+    /// Their `inRange` column — inside a declared translator code range, which is their
+    /// **declaration** face and not a statement that the bytes are code.
+    pub in_range: bool,
+    /// Their `bank` column: the 16 KiB block number `ph >> 14`, **not** this crate's
+    /// 8 KiB file-order slot `ph >> 13`; see [`crate::prgimage`]'s coordinate note.
+    pub bank: u32,
+}
+
+/// The eight rows as published by `p5b147_w4a5_static.json` at
+/// `sha256 abd5e7110837db610e597ce7a3025864e922a91a2ecff5b88570da50833b425d`.
+pub const W4A5_ALIAS_PUBLISHED_ROWS: [W4A5PublishedAliasRow; 8] = [
+    W4A5PublishedAliasRow {
+        phys: 0x0_be1e,
+        mnemonic: std::borrow::Cow::Borrowed("STA"),
+        form: std::borrow::Cow::Borrowed("abs,Y"),
+        base: 0x04_86,
+        reach: 0x1f,
+        in_range: true,
+        bank: 2,
+    },
+    W4A5PublishedAliasRow {
+        phys: 0x0_be21,
+        mnemonic: std::borrow::Cow::Borrowed("STA"),
+        form: std::borrow::Cow::Borrowed("abs,Y"),
+        base: 0x04_87,
+        reach: 0x1e,
+        in_range: true,
+        bank: 2,
+    },
+    W4A5PublishedAliasRow {
+        phys: 0x0_be26,
+        mnemonic: std::borrow::Cow::Borrowed("STA"),
+        form: std::borrow::Cow::Borrowed("abs,Y"),
+        base: 0x04_88,
+        reach: 0x1d,
+        in_range: true,
+        bank: 2,
+    },
+    W4A5PublishedAliasRow {
+        phys: 0x0_bea2,
+        mnemonic: std::borrow::Cow::Borrowed("STA"),
+        form: std::borrow::Cow::Borrowed("abs,Y"),
+        base: 0x04_86,
+        reach: 0x1f,
+        in_range: true,
+        bank: 2,
+    },
+    W4A5PublishedAliasRow {
+        phys: 0x0_beaf,
+        mnemonic: std::borrow::Cow::Borrowed("STA"),
+        form: std::borrow::Cow::Borrowed("abs,Y"),
+        base: 0x04_86,
+        reach: 0x1f,
+        in_range: true,
+        bank: 2,
+    },
+    W4A5PublishedAliasRow {
+        phys: 0x1_c4b0,
+        mnemonic: std::borrow::Cow::Borrowed("ASL"),
+        form: std::borrow::Cow::Borrowed("abs,X RMW"),
+        base: 0x04_85,
+        reach: 0x20,
+        in_range: true,
+        bank: 7,
+    },
+    W4A5PublishedAliasRow {
+        phys: 0x2_538d,
+        mnemonic: std::borrow::Cow::Borrowed("STA"),
+        form: std::borrow::Cow::Borrowed("abs,Y"),
+        base: 0x04_a5,
+        reach: 0x00,
+        in_range: false,
+        bank: 9,
+    },
+    W4A5PublishedAliasRow {
+        phys: 0x3_f9dd,
+        mnemonic: std::borrow::Cow::Borrowed("STX"),
+        form: std::borrow::Cow::Borrowed("abs,Y"),
+        base: 0x04_9f,
+        reach: 0x06,
+        in_range: false,
+        bank: 15,
+    },
+];
+
+/// Their `aliasWideCount`: the same indexed-store rule with **no** base window. Their own
+/// file notes it is a scan count and not a candidate ceiling, which is the caveat
+/// [`W4A5_ALIAS_UNBOUNDED_CANDIDATES`] carries for this crate's scan. That both instruments
+/// report 261 is arithmetic on the same image, not a second witness.
+pub const W4A5_ALIAS_PUBLISHED_WIDE_COUNT: usize = 261;
+
+/// The block coordinate their `bank` column counts in: 16 KiB blocks, `ph >> 14`.
+pub const W4A5_PUBLISHED_BANK_SHIFT: u32 = 14;
+
+/// Their published alias table as read off disk.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W4A5PublishedAliasFile {
+    /// Rows in file order.
+    pub rows: Vec<W4A5PublishedAliasRow>,
+    /// The file's `aliasWideCount`.
+    pub wide_count: usize,
+}
+
+impl W4A5PublishedAliasFile {
+    /// Read `aliasCandidates` + `aliasWideCount` out of their static file. Every field the
+    /// reader needs is required, so a renamed field is an error rather than a shorter
+    /// table: that is the difference between "the table changed" and "the table could not
+    /// be read", and only the first of those is allowed to look like a passing leg.
+    pub fn read(path: &Path) -> Result<Self, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let value: serde_json::Value = serde_json::from_str(&text)
+            .map_err(|e| format!("{}: not JSON: {e}", path.display()))?;
+        let rows_value = value
+            .get("aliasCandidates")
+            .and_then(serde_json::Value::as_array)
+            .ok_or_else(|| "no aliasCandidates array".to_string())?;
+        let mut rows = Vec::with_capacity(rows_value.len());
+        for row in rows_value {
+            let phys = row
+                .get("ph")
+                .and_then(serde_json::Value::as_u64)
+                .ok_or_else(|| "row without a numeric ph".to_string())?;
+            let hex_field = |key: &str| -> Result<u16, String> {
+                let raw = row
+                    .get(key)
+                    .and_then(serde_json::Value::as_str)
+                    .ok_or_else(|| format!("row without string {key}"))?;
+                u16::from_str_radix(raw.trim_start_matches('$'), 16)
+                    .map_err(|e| format!("{key}={raw}: {e}"))
+            };
+            let text_field = |key: &str| -> Result<std::borrow::Cow<'static, str>, String> {
+                row.get(key)
+                    .and_then(serde_json::Value::as_str)
+                    .map(|s| std::borrow::Cow::Owned(s.to_owned()))
+                    .ok_or_else(|| format!("row without string {key}"))
+            };
+            rows.push(W4A5PublishedAliasRow {
+                phys: u32::try_from(phys).map_err(|e| format!("ph={phys}: {e}"))?,
+                mnemonic: text_field("mn")?,
+                form: text_field("form")?,
+                base: hex_field("base")?,
+                reach: u8::try_from(hex_field("reach")?).map_err(|e| format!("reach: {e}"))?,
+                in_range: row
+                    .get("inRange")
+                    .and_then(serde_json::Value::as_bool)
+                    .ok_or_else(|| "row without inRange".to_string())?,
+                bank: row
+                    .get("bank")
+                    .and_then(serde_json::Value::as_u64)
+                    .and_then(|v| u32::try_from(v).ok())
+                    .ok_or_else(|| "row without numeric bank".to_string())?,
+            });
+        }
+        let wide_count = value
+            .get("aliasWideCount")
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|v| usize::try_from(v).ok())
+            .ok_or_else(|| "no numeric aliasWideCount".to_string())?;
+        Ok(Self { rows, wide_count })
+    }
+}
+
+/// Does their published alias face still say what this crate registered?
+///
+/// Four separate complaints, because they mean four different things: the **row set**
+/// moved (a candidate appeared or disappeared), a row's **geometry** moved (same offset,
+/// different base/reach/mnemonic/inRange — a decoding change), their **wide count** moved
+/// against either their published constant or this crate's recomputation, or their `bank`
+/// column stopped being `ph >> 14`, which is a coordinate change and the one failure that
+/// silently re-labels every row in the table.
+#[must_use]
+pub fn w4a5_published_alias_findings(
+    file: &W4A5PublishedAliasFile,
+    recomputed_wide_count: usize,
+) -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    let found_phys: Vec<u32> = file.rows.iter().map(|row| row.phys).collect();
+    let registered_phys: Vec<u32> = W4A5_ALIAS_STORE_SITES
+        .iter()
+        .map(|site| site.phys)
+        .collect();
+    if found_phys != registered_phys {
+        findings.push(TickUpstreamFinding::PublishedAliasRowsDiffers { found: found_phys });
+    }
+    for found in &file.rows {
+        let Some(pinned) = W4A5_ALIAS_PUBLISHED_ROWS
+            .iter()
+            .find(|row| row.phys == found.phys)
+        else {
+            continue;
+        };
+        let published = format!(
+            "{} {} base=${:04x} reach=${:02x} inRange={}",
+            found.mnemonic, found.form, found.base, found.reach, found.in_range
+        );
+        let registered = format!(
+            "{} {} base=${:04x} reach=${:02x} inRange={}",
+            pinned.mnemonic, pinned.form, pinned.base, pinned.reach, pinned.in_range
+        );
+        if published != registered {
+            findings.push(TickUpstreamFinding::PublishedAliasRowFieldsDiffer {
+                ph_label: format!("ph${:05x}", found.phys),
+                field: if found.mnemonic != pinned.mnemonic {
+                    "mn"
+                } else if found.form != pinned.form {
+                    "form"
+                } else if found.base != pinned.base {
+                    "base"
+                } else if found.reach != pinned.reach {
+                    "reach"
+                } else {
+                    "inRange"
+                },
+                published,
+                registered,
+            });
+        }
+        if found.bank != found.phys >> W4A5_PUBLISHED_BANK_SHIFT {
+            findings.push(TickUpstreamFinding::PublishedBankCoordinateDiffers {
+                ph_label: format!("ph${:05x}", found.phys),
+                published: found.bank,
+                by_shift_14: found.phys >> W4A5_PUBLISHED_BANK_SHIFT,
+            });
+        }
+    }
+    if file.wide_count != W4A5_ALIAS_PUBLISHED_WIDE_COUNT
+        || recomputed_wide_count != file.wide_count
+    {
+        findings.push(TickUpstreamFinding::PublishedAliasWideCountDiffers {
+            found: file.wide_count,
+        });
+    }
+    findings
+}
+
+/// Their `dd2-alias-attr/v1` classification (P5b152) for rows whose **byte class** this
+/// crate keeps and whose **writer eligibility** they downgraded. Registered as their
+/// reading under its definition name: the byte fact (`9e 9f 04` = `STX abs,Y`) and the
+/// attribution fact (outside the declared ranges, no caller anywhere in the ROM,
+/// data-shaped neighbours) are different questions, and only the first is arithmetic on
+/// the image. Nothing here says the bytes are not code, and nothing here says they are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct W4A5AliasAttributionRow {
+    /// Stable identifier for failure messages.
+    pub key: &'static str,
+    pub phys: u32,
+    /// Their classification string, translated from the table's last column
+    /// (「字节巧合候选」).
+    pub classification: &'static str,
+    /// Document, section, and full file sha.
+    pub cites: &'static str,
+}
+
+/// The two downgraded rows, `ph$2538d` and `ph$3f9dd`.
+pub const W4A5_ALIAS_ATTRIBUTION_ROWS: [W4A5AliasAttributionRow; 2] = [
+    W4A5AliasAttributionRow {
+        key: "dd2-alias-attr/v1 ph$2538d",
+        phys: 0x2_538d,
+        classification: "byte-coincidence candidate",
+        cites: "P5b152 s2 table as their P5b154 re-scaled it (the eight rows are byte-identical; only two field names and a value format moved), evidence/p5b152_alias_attr.md sha256 9b67401a696b3b0989aeb3b1b9b9f2906d42079a2a9f1fdb1e548602e771d6bd",
+    },
+    W4A5AliasAttributionRow {
+        key: "dd2-alias-attr/v1 ph$3f9dd",
+        phys: 0x3_f9dd,
+        classification: "byte-coincidence candidate",
+        cites: "P5b152 s2 table as their P5b154 re-scaled it (the eight rows are byte-identical; only two field names and a value format moved), evidence/p5b152_alias_attr.md sha256 9b67401a696b3b0989aeb3b1b9b9f2906d42079a2a9f1fdb1e548602e771d6bd",
+    },
+];
+
+/// Per-key totals across the bands that report one, as their P5b154 survey publishes them.
+///
+/// Two instruments, deliberately kept apart: the per-band numbers in
+/// [`W4A5_BAND_CENSUS`] are transcribed from their P5b147 expect file, and this file recomputes
+/// the same counters from the nine run `jsonl` files. The sum therefore checks **their two
+/// artefacts against each other through my transcription** — a copy that silently dropped a
+/// band or a key goes red — and it is not an independent measurement of the machine.
+///
+/// What the same survey adds that this crate did not have: the eight bands' 6,817 retirements
+/// at log `$8ca6` all resolve to bank 2's `beq ph$8cae` at `ph$08ca4`, and the 30 at `$91d5` to
+/// bank 2's `sta $0325,X` at `ph$091d2`, while the roster sites that own those logs
+/// (`ph$18ca3` / `ph$191d2`) have zero true arrivals in all nine bands. That is direct evidence
+/// the bank-2 `$8000` window is mapped and executing — and equally direct evidence that it is
+/// **not** the five bank-2 candidate stores of the alias table doing the writing.
+pub const W4A5_PINFAIL_ARRIVAL_TOTALS: [(&str, usize); 2] =
+    [("pinfail:8ca6", 6_817), ("pinfail:91d5", 30)];
+
+/// Where those two totals came from.
+// One line on purpose: the citation scanner reads `<path> sha256 <64 hex>` out of adjacent
+// whitespace-separated tokens, so a Rust line continuation between the path and its hash would
+// silently un-pin the file. Battery cell W23 puts a tooth on that through
+// [`the_evidence_citations_in_this_crate_point_at_the_bytes_on_disk`].
+pub const W4A5_PINFAIL_SURVEY_CITES: &str = "P5b154 rosterSites/physIdentities/totals, evidence/p5b154_pinfail_survey.json sha256 d60055eeec50466a1a40185e3aacf14a6036c806c576cccc847097977f55ed3d";
+
+/// Sum this crate's per-band `pinfail` column per key and compare it with the totals their
+/// survey publishes for the same keys.
+#[must_use]
+pub fn pinfail_arrival_channel_findings() -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    for (key, published) in W4A5_PINFAIL_ARRIVAL_TOTALS {
+        let summed: usize = W4A5_BAND_CENSUS
+            .iter()
+            .map(|band| {
+                band.pinfail
+                    .iter()
+                    .filter(|(k, _)| *k == key)
+                    .map(|(_, n)| *n)
+                    .sum::<usize>()
+            })
+            .sum();
+        if summed != published {
+            findings.push(TickUpstreamFinding::PinFailArrivalChannelTotalDiffers {
+                key,
+                published,
+                summed,
+            });
+        }
+    }
+    findings
+}
+
+/// Does the attribution register still describe rows this crate actually carries, and
+/// does each row still carry a landed citation? A classification attached to an offset
+/// nobody publishes, or attached to nothing checkable, is a sentence without a referent.
+#[must_use]
+pub fn w4a5_alias_attribution_findings() -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    for row in W4A5_ALIAS_ATTRIBUTION_ROWS {
+        if landed_sha(row.cites).is_none() {
+            findings.push(TickUpstreamFinding::RowWithoutLandedCitation { row: row.key });
+        }
+        if !W4A5_ALIAS_STORE_SITES
+            .iter()
+            .any(|site| site.phys == row.phys)
+        {
+            findings.push(TickUpstreamFinding::AliasAttributionRowOffRegister {
+                ph_label: format!("ph${:05x}", row.phys),
+            });
+        }
+    }
+    findings
+}
+
+/// Does their checksums file still archive the two superseded shas? That file is the only
+/// thing tying [`W4A5_ALIAS_PUBLISHED_AS_LOAD`] to bytes anybody can still fetch — the
+/// twenty-row table itself is gone from the tree. Losing the archive does not invalidate
+/// the reading (the offsets are still nineteen loads plus one store in the ROM); it
+/// removes the evidence that the offsets came from **their** file rather than from here.
+#[must_use]
+pub fn superseded_revision_findings(checksums_text: &str) -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    for (which, sha) in [
+        (
+            "p5b147_w4a5_static.json",
+            W4A5_ALIAS_SUPERSEDED_SHA_STATIC_JSON,
+        ),
+        (
+            "p5b147_w4a5_writers.md",
+            W4A5_ALIAS_SUPERSEDED_SHA_WRITERS_MD,
+        ),
+    ] {
+        if !checksums_text.contains(sha) {
+            findings.push(TickUpstreamFinding::SupersededRevisionUnarchived {
+                which,
+                sha: sha.to_string(),
+            });
+        }
+    }
+    findings
+}
+
+/// One citation of the form `evidence/<file> sha256 <64 hex>` found in this crate's own
+/// sources. The scanner reads the **source text** rather than a hand-maintained list, so
+/// deleting a citation deletes its check — which is exactly why the leg also refuses an
+/// empty set and a shrunken file list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CitedEvidencePin {
+    /// Repository-relative evidence path, as written in the citation.
+    pub file: String,
+    /// The sixty-four hex characters the citation names.
+    pub sha256: String,
+    /// Which source file carried it, for the failure message.
+    pub found_in: String,
+}
+
+/// A citation that *tried*: an evidence path and a `sha256` marker, but the token after
+/// the marker is not sixty-four hex digits. Silence here would be the whole problem again
+/// — an eight-character prefix like `9dd22efe` reads exactly like a pin to a human and is
+/// worth nothing to a machine, and this exchange already produced one of those.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CitedEvidenceTruncated {
+    pub file: String,
+    pub found_in: String,
+    pub token: String,
+}
+
+/// What one pass over the sources found.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CitedEvidenceScan {
+    pub pins: Vec<CitedEvidencePin>,
+    pub truncated: Vec<CitedEvidenceTruncated>,
+}
+
+/// Punctuation a citation may sit inside in prose: backticks, quotes, commas, brackets,
+/// sentence punctuation. `sha256=` — with an equals sign — is deliberately **not** a
+/// marker; that spelling is how this crate writes historical values it does not pin, so
+/// [`W4A5_ALIAS_SUPERSEDED_SHA_STATIC_JSON`] cannot be read back as a live one.
+fn citation_token(token: &str) -> &str {
+    token.trim_matches(|c: char| {
+        matches!(
+            c,
+            '`' | '"' | '\'' | ',' | '.' | ':' | ';' | '(' | ')' | '[' | ']' | '<' | '>'
+        )
+    })
+}
+
+/// Scan `*.rs` under the given roots for evidence citations. Doc-comment continuation
+/// tokens (`///`) are dropped before matching, because a citation wrapped across two doc
+/// lines is still one citation, and a scanner that missed those would report a smaller
+/// pin list than the tree contains — a quiet, optimistic failure.
+#[must_use]
+pub fn scan_cited_evidence(source_roots: &[PathBuf]) -> CitedEvidenceScan {
+    let mut scan = CitedEvidenceScan::default();
+    let mut files = Vec::new();
+    for root in source_roots {
+        let Ok(entries) = std::fs::read_dir(root) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) == Some("rs") {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    for path in files {
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let found_in = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        let tokens: Vec<&str> = text
+            .split_whitespace()
+            .filter(|token| !token.chars().all(|c| matches!(c, '/' | '!' | '*')))
+            .collect();
+        for index in 1..tokens.len().saturating_sub(1) {
+            let file = citation_token(tokens[index]);
+            if !file.starts_with("evidence/") || citation_token(tokens[index + 1]) != "sha256" {
+                continue;
+            }
+            let Some(raw) = tokens.get(index + 2) else {
+                continue;
+            };
+            let token = citation_token(raw).to_ascii_lowercase();
+            if token.len() == 64 && token.chars().all(|c| c.is_ascii_hexdigit()) {
+                scan.pins.push(CitedEvidencePin {
+                    file: file.to_string(),
+                    sha256: token,
+                    found_in: found_in.clone(),
+                });
+            } else if token.len() >= 6 && token.chars().take(6).all(|c| c.is_ascii_hexdigit()) {
+                scan.truncated.push(CitedEvidenceTruncated {
+                    file: file.to_string(),
+                    found_in: found_in.clone(),
+                    token,
+                });
+            }
+        }
+    }
+    scan
+}
+
+/// The directory the cited evidence lives in: their workshop's `evidence/`, the same tree
+/// the golden tapes are read from.
+#[must_use]
+pub fn evidence_dir() -> PathBuf {
+    repo_root().join("implementations/js/games/doubledragon_js/workshop/evidence")
+}
+
+/// This crate's own sources: the two directories whose text carries citations.
+#[must_use]
+pub fn cited_evidence_source_roots() -> Vec<PathBuf> {
+    vec![crate_dir().join("src"), crate_dir().join("tests")]
+}
+
+/// The cited file as it sits on disk right now, when it sits there at all.
+#[must_use]
+pub fn cited_evidence_path(pin: &CitedEvidencePin) -> PathBuf {
+    evidence_dir().join(pin.file.rsplit('/').next().unwrap_or(&pin.file))
+}
+
+/// Do the citations in this crate point at the bytes on disk?
+///
+/// * **no pins at all** → the scanner read nothing, which is the failure mode of a leg
+///   that can only pass. Their P5b148 lesson was "a register is not a tooth"; my own
+///   version of it is the [`landed_sha`] overclaim this batch corrects.
+/// * **a truncated citation** → somebody wrote a prefix. That is a citation that looks
+///   checkable and is not.
+/// * **two shas for one file** → the same file pinned to two revisions, so one of the two
+///   sentences citing it is about bytes nobody has.
+/// * **file present, hash different** → the citation moved. This is exactly what their
+///   P5b151 regeneration did to two of my rows, unnoticed by anything.
+/// * **file absent** → unresolvable, unless the caller lists it in `absent_allowed`. That
+///   list exists for one thing only: a checkout older than the file. It cannot mask a
+///   **moved** file, because the hash is compared whenever the file can be opened at all,
+///   and it is keyed by name, so renaming or misspelling a path still lands in
+///   `CitedEvidenceUnresolvable`. A run against a complete checkout — CI, or a worktree
+///   cut at `origin/main` — is expected to pass with an empty list, and
+///   `examples/check_cited_evidence.rs` is that strict form.
+#[must_use]
+pub fn cited_evidence_findings(
+    scan: &CitedEvidenceScan,
+    absent_allowed: &[&str],
+) -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    for bad in &scan.truncated {
+        findings.push(TickUpstreamFinding::CitedEvidenceCitationTruncated {
+            file: bad.file.clone(),
+            found_in: bad.found_in.clone(),
+            token: bad.token.clone(),
+        });
+    }
+    if scan.pins.is_empty() {
+        findings.push(TickUpstreamFinding::CitedEvidencePinListEmpty);
+        return findings;
+    }
+    let mut by_file: BTreeMap<&str, Vec<&CitedEvidencePin>> = BTreeMap::new();
+    for pin in &scan.pins {
+        by_file.entry(pin.file.as_str()).or_default().push(pin);
+    }
+    for (file, group) in by_file {
+        let distinct: BTreeSet<&str> = group.iter().map(|pin| pin.sha256.as_str()).collect();
+        if distinct.len() > 1 {
+            findings.push(TickUpstreamFinding::CitedEvidenceDoublePinned {
+                file: file.to_string(),
+                shas: distinct.into_iter().map(str::to_string).collect(),
+            });
+        }
+        let path = evidence_dir().join(file.rsplit('/').next().unwrap_or(file));
+        match hash_file(&path) {
+            Ok((actual, _)) => {
+                for pin in &group {
+                    if pin.sha256 != actual {
+                        findings.push(TickUpstreamFinding::CitedEvidenceMoved {
+                            file: file.to_string(),
+                            cited: pin.sha256.clone(),
+                            actual: actual.clone(),
+                        });
+                    }
+                }
+            }
+            Err(_) if absent_allowed.contains(&file) => {}
+            Err(_) => findings.push(TickUpstreamFinding::CitedEvidenceUnresolvable {
+                file: file.to_string(),
+            }),
+        }
+    }
+    findings
+}

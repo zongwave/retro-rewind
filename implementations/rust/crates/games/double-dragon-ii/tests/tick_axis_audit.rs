@@ -70,16 +70,23 @@ use double_dragon_ii::golden_audit::{
     TICK_AXIS_JUMP_GAPS, TICK_AXIS_RING_WITHOUT_CHAIN, TICK_AXIS_SPLIT_TICKS,
     TICK_AXIS_STATION_GAP_DELTA, TICK_COUNTER_WRITERS, TICK_UPSTREAM_RUNS, VECTOR_TABLE_ALIASES,
 };
-use double_dragon_ii::golden_audit::{frames_all_slots_set, frames_any_slot_set};
 use double_dragon_ii::golden_audit::{
-    w4a5_abs_write_sites, w4a5_attribution_findings, w4a5_census_findings,
-    w4a5_census_rom_findings, w4a5_indexed_store_sites, w4a5_published_alias_classes,
-    W4A5BandCensus, EC_GAP_CLASSIFICATIONS, W4A5_ALIAS_PUBLISHED_AS_LOAD,
-    W4A5_ALIAS_PUBLISHED_AS_STORE, W4A5_ALIAS_PUBLISHED_SITES, W4A5_ALIAS_STORE_MIN_BASE,
-    W4A5_ALIAS_STORE_SITES, W4A5_ALIAS_UNBOUNDED_CANDIDATES, W4A5_BAND_CENSUS, W4A5_BOOT_INDIRECT,
-    W4A5_BYTE_RUNS, W4A5_CELL, W4A5_CENSUS_SITES, W4A5_SHARED_PREAMBLE_BYTES,
+    cited_evidence_findings, cited_evidence_source_roots, evidence_dir, landed_sha,
+    pinfail_arrival_channel_findings, scan_cited_evidence, superseded_revision_findings,
+    w4a5_abs_write_sites, w4a5_alias_attribution_findings, w4a5_attribution_findings,
+    w4a5_census_findings, w4a5_census_rom_findings, w4a5_indexed_store_sites,
+    w4a5_published_alias_classes, w4a5_published_alias_findings, W4A5BandCensus,
+    W4A5PublishedAliasFile, W4A5PublishedAliasRow, EC_GAP_CLASSIFICATIONS,
+    W4A5_ALIAS_ATTRIBUTION_ROWS, W4A5_ALIAS_PUBLISHED_AS_LOAD, W4A5_ALIAS_PUBLISHED_AS_STORE,
+    W4A5_ALIAS_PUBLISHED_ROWS, W4A5_ALIAS_PUBLISHED_WIDE_COUNT, W4A5_ALIAS_STORE_MIN_BASE,
+    W4A5_ALIAS_STORE_SITES, W4A5_ALIAS_SUPERSEDED_SHA_ATTR_MD,
+    W4A5_ALIAS_SUPERSEDED_SHA_STATIC_JSON, W4A5_ALIAS_SUPERSEDED_SITES,
+    W4A5_ALIAS_UNBOUNDED_CANDIDATES, W4A5_BAND_CENSUS, W4A5_BOOT_INDIRECT, W4A5_BYTE_RUNS,
+    W4A5_CELL, W4A5_CENSUS_SITES, W4A5_CHECKSUMS_ARTIFACT, W4A5_PINFAIL_ARRIVAL_TOTALS,
+    W4A5_PINFAIL_SURVEY_CITES, W4A5_PUBLISHED_BANK_SHIFT, W4A5_SHARED_PREAMBLE_BYTES,
     W4A5_SHARED_PREAMBLE_SITES,
 };
+use double_dragon_ii::golden_audit::{frames_all_slots_set, frames_any_slot_set};
 use double_dragon_ii::prgimage::{default_prg_image_path, read_prg_image, PrgImage};
 use double_dragon_ii::trace::{default_trace_path, default_trace_v2_path, default_trace_v3_path};
 use std::collections::{BTreeMap, BTreeSet};
@@ -2687,13 +2694,15 @@ fn the_w4a5_roster_is_the_bytes_the_rom_holds_and_the_boot_writer_stays_outside_
     let shared: Vec<u32> = mine
         .iter()
         .map(|site| site.phys)
-        .filter(|phys| W4A5_ALIAS_PUBLISHED_SITES.contains(phys))
+        .filter(|phys| W4A5_ALIAS_SUPERSEDED_SITES.contains(phys))
         .collect();
     assert_eq!(
         shared,
         vec![0x3_f9dd],
-        "this crate's store set and their published alias rows are supposed to be disjoint \
-         except for ph$3f9dd; the two lists answer different questions and must not be merged"
+        "this crate's store set and their **superseded** twenty published alias rows are \
+         supposed to be disjoint except for ph$3f9dd; their current eight rows are a different \
+         list and are checked by \
+         `their_republished_alias_table_and_my_store_register_are_still_the_same_eight_sites`"
     );
     let unbounded = w4a5_indexed_store_sites(image, W4A5_CELL, 0).len();
     assert_eq!(
@@ -2834,4 +2843,366 @@ fn attributing_the_wait_loop_counter_buys_the_beat_axis_nothing() {
         a1.satisfied_by.is_none(),
         "A-1 was closed by attributing a writer instead of by sampling the field"
     );
+}
+
+/// The evidence files this crate cites by full sha, in the citation form
+/// [`scan_cited_evidence`] reads. The list is here so that **adding or dropping a
+/// citation is a deliberate edit**: a leg that only asserted "no findings" would go
+/// quietly green if a citation lost its hash, its path, or its whole sentence.
+const CITED_EVIDENCE_FILES: [&str; 14] = [
+    "evidence/p5b137_multiboot_paramlife.md",
+    "evidence/p5b138_ring_caller.md",
+    "evidence/p5b139_gate_probe.md",
+    "evidence/p5b140_c1_writer.md",
+    "evidence/p5b141_bootclean.md",
+    "evidence/p5b143_tick_upstream.md",
+    "evidence/p5b145_expect.json",
+    "evidence/p5b145_nmi_chain.md",
+    "evidence/p5b146_spin_loader.md",
+    "evidence/p5b147_expect.json",
+    "evidence/p5b147_w4a5_static.json",
+    "evidence/p5b147_w4a5_writers.md",
+    "evidence/p5b152_alias_attr.md",
+    "evidence/p5b154_pinfail_survey.json",
+];
+
+/// Cited files this checkout does not have. This working tree's `HEAD` predates these
+/// five commits while their successors were copied in beside it, so the files are in the
+/// repository and not on this disk; every one of the five was checked against
+/// `git show origin/main:<path>` and matches the citation, and the strict form of this
+/// leg — `cargo run -p double-dragon-ii --example check_cited_evidence`, no exemptions —
+/// is what a fresh checkout and a worktree cut at `origin/main` are required to pass.
+/// The list excuses **absence** only: it cannot excuse a hash that differs, because the
+/// hash is compared whenever the file can be opened, and it is keyed by name, so a
+/// renamed or misspelled path still lands in `CitedEvidenceUnresolvable`.
+const CITED_EVIDENCE_STALE_CHECKOUT_ABSENT: [&str; 5] = [
+    "evidence/p5b137_multiboot_paramlife.md",
+    "evidence/p5b138_ring_caller.md",
+    "evidence/p5b139_gate_probe.md",
+    "evidence/p5b140_c1_writer.md",
+    "evidence/p5b141_bootclean.md",
+];
+
+/// Their alias table as it stands after their P5b151 regeneration, against the store
+/// register this crate derives from the ROM.
+///
+/// The leg is a **Bytes** leg: every assertion below is arithmetic on the repository's
+/// own image plus the fields of their file, and it ran no tape.
+///
+/// What green does **not** mean: that two instruments measured the same thing. Their
+/// generator was fixed after reading this crate's P5c81 finding, so the eight-row
+/// agreement is **adoption**, and adoption is not independent confirmation. The reason to
+/// hold their rows anyway is the reverse direction: their `mn`/`base`/`reach` columns are
+/// claims about bytes, and the image is where those claims are either true or false.
+#[test]
+fn their_republished_alias_table_and_my_store_register_are_still_the_same_eight_sites() {
+    let path = evidence_dir().join("p5b147_w4a5_static.json");
+    let file = W4A5PublishedAliasFile::read(&path).unwrap_or_else(|e| {
+        panic!(
+            "{}: their published alias table could not be read: {e}",
+            path.display()
+        )
+    });
+    let image = rom();
+    let recomputed = w4a5_indexed_store_sites(image, W4A5_CELL, 0).len();
+    let byte_arms: Vec<TickUpstreamFinding> = w4a5_published_alias_findings(&file, recomputed)
+        .into_iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Bytes)
+        .collect();
+    assert!(
+        byte_arms.is_empty(),
+        "their published alias face no longer says what this crate registered: {byte_arms:?}"
+    );
+    assert_eq!(
+        file.rows.len(),
+        W4A5_ALIAS_PUBLISHED_ROWS.len(),
+        "their table is no longer the eight rows registered here: {:?}",
+        file.rows.iter().map(|r| r.phys).collect::<Vec<_>>()
+    );
+
+    // Their columns against the image itself, row by row. A `mn` that does not match the
+    // opcode at its own offset is the exact defect their P5b151 fixed, so the check is
+    // written to catch it in either direction: their table drifting, or the ROM moving.
+    let expected_opcode = |mn: &str, form: &str| -> Option<u8> {
+        match (mn, form) {
+            ("STA", "abs,Y") => Some(0x99),
+            ("STX", "abs,Y") => Some(0x9E),
+            ("STY", "abs,Y") => Some(0x9C),
+            ("ASL", "abs,X RMW") => Some(0x1E),
+            ("LSR", "abs,X RMW") => Some(0x5E),
+            ("ROL", "abs,X RMW") => Some(0x3E),
+            ("ROR", "abs,X RMW") => Some(0x7E),
+            ("INC", "abs,X RMW") => Some(0xFE),
+            ("DEC", "abs,X RMW") => Some(0xDE),
+            _ => None,
+        }
+    };
+    for row in &file.rows {
+        let opcode = image.window::<1>(row.phys)[0];
+        assert_eq!(
+            expected_opcode(&row.mnemonic, &row.form),
+            Some(opcode),
+            "their table labels ph${:05x} `{}` `{}` but the image holds opcode {:02x} there",
+            row.phys,
+            row.mnemonic,
+            row.form,
+            opcode
+        );
+        let base = u16::from_le_bytes(image.window::<2>(row.phys + 1));
+        assert_eq!(
+            base, row.base,
+            "ph${:05x} is claimed to index base ${:04x} but its operand bytes read ${:04x}",
+            row.phys, row.base, base
+        );
+        assert_eq!(
+            W4A5_CELL - u16::from(row.reach),
+            base,
+            "ph${:05x}: their reach ${:02x} does not index $04A5 from base ${:04x}",
+            row.phys,
+            row.reach,
+            base
+        );
+        assert_eq!(
+            row.bank,
+            row.phys >> W4A5_PUBLISHED_BANK_SHIFT,
+            "ph${:05x}: their bank column is {} while ph >> {W4A5_PUBLISHED_BANK_SHIFT} is {} — \
+             their `bank` is the 16 KiB block number, never this crate's 8 KiB file-order slot",
+            row.phys,
+            row.bank,
+            row.phys >> W4A5_PUBLISHED_BANK_SHIFT
+        );
+    }
+
+    // Both wide counts, and why their agreement is boring arithmetic rather than a second
+    // witness: same rule, same image, two files.
+    assert_eq!(
+        file.wide_count, W4A5_ALIAS_PUBLISHED_WIDE_COUNT,
+        "their whole-image alias count is no longer the registered number"
+    );
+    assert_eq!(
+        recomputed, file.wide_count,
+        "this crate's own windowless recomputation ({recomputed}) no longer matches the \
+         {} their file publishes — the rule or the image moved, and '261 is a scan count, \
+         not a candidate ceiling' needs rereading either way",
+        file.wide_count
+    );
+
+    // The superseded twenty-row reading stays a reading of the ROM, not of a deleted file:
+    // those offsets are still nineteen loads plus one store, whoever published them.
+    let (loads, stores) = w4a5_published_alias_classes(image);
+    assert_eq!(
+        (loads, stores),
+        (W4A5_ALIAS_PUBLISHED_AS_LOAD, W4A5_ALIAS_PUBLISHED_AS_STORE),
+        "the superseded twenty offsets are no longer nineteen loads plus one store, so the \
+         reading this crate keeps as history needs re-deriving"
+    );
+    let superseded_stores: Vec<u32> = W4A5_ALIAS_SUPERSEDED_SITES
+        .into_iter()
+        .filter(|phys| W4A5_INDEXED_STORE_OPCODES_FOR_TEST.contains(&image.window::<1>(*phys)[0]))
+        .collect();
+    assert_eq!(
+        superseded_stores,
+        vec![0x3_f9dd],
+        "the superseded table's one store-shaped offset moved; that single row is the only \
+         point where their old twenty rows and this crate's eight sites ever met"
+    );
+}
+
+/// The opcodes that make an indexed **store** family, repeated here so the leg above can
+/// ask its own question of the image instead of borrowing the library's constant.
+const W4A5_INDEXED_STORE_OPCODES_FOR_TEST: [u8; 10] =
+    [0x99, 0x9D, 0x9E, 0x9C, 0x1E, 0x3E, 0x5E, 0x7E, 0xDE, 0xFE];
+
+/// Every `evidence/<file> sha256 <hex>` citation in this crate, hashed against the tree.
+///
+/// This is the leg that should have reddened when their P5b151 regenerated a file this
+/// crate quotes. It did not exist, and `landed_sha` — which this crate's own prose
+/// described as a check that "stops a string that is not on the remote" — only counted hex
+/// digits. The overclaim is corrected in `specs/gamediff/README.md`; the leg is the fix.
+///
+/// **Transcription** arms only: nothing here reads the ROM, and nothing here re-measures
+/// a reading. It checks that a citation names a file and that the file's current bytes are
+/// the bytes named.
+#[test]
+fn the_evidence_citations_in_this_crate_point_at_the_bytes_on_disk() {
+    let scan = scan_cited_evidence(&cited_evidence_source_roots());
+    // A scan that finds nothing is a finding (`CitedEvidencePinListEmpty`), so the hash check
+    // runs *first*: it is the empty pin list that makes a leg like this one vacuous, and it has
+    // to be the thing that goes red.
+    let findings: Vec<TickUpstreamFinding> =
+        cited_evidence_findings(&scan, &CITED_EVIDENCE_STALE_CHECKOUT_ABSENT)
+            .into_iter()
+            .filter(|f| f.arm() == TickUpstreamArm::Transcription)
+            .collect();
+    assert!(
+        findings.is_empty(),
+        "a citation in this crate no longer points at the bytes on disk: {findings:?}"
+    );
+    let files: BTreeSet<&str> = scan.pins.iter().map(|pin| pin.file.as_str()).collect();
+    let expected: BTreeSet<&str> = CITED_EVIDENCE_FILES.into_iter().collect();
+    assert_eq!(
+        files,
+        expected,
+        "the set of evidence files this crate cites by full sha is no longer what is listed \
+         here ({} pins found): a citation was added, dropped, or lost its hash",
+        scan.pins.len()
+    );
+    // An exemption may only excuse a citation this crate actually makes. A name nobody cites
+    // excuses nothing, and it silently stops covering the file it was written for.
+    for absent in CITED_EVIDENCE_STALE_CHECKOUT_ABSENT {
+        assert!(
+            expected.contains(absent),
+            "the stale-checkout exemption names {absent}, which this crate does not cite by \
+             full sha, so it excuses nothing and stops covering what it was written for",
+        );
+    }
+    assert!(
+        scan.truncated.is_empty(),
+        "a citation names evidence with something shorter than a full sha256: {:?}",
+        scan.truncated
+    );
+
+    // The superseded twenty-row reading is anchored: their checksums file still archives
+    // both hashes of the revision this crate read, which is the only thing left proving the
+    // offsets came from their file rather than from this crate.
+    let checksums_path = evidence_dir().join(
+        W4A5_CHECKSUMS_ARTIFACT
+            .rsplit('/')
+            .next()
+            .unwrap_or_default(),
+    );
+    let checksums = std::fs::read_to_string(&checksums_path)
+        .unwrap_or_else(|e| panic!("{}: unreadable: {e}", checksums_path.display()));
+    assert!(
+        superseded_revision_findings(&checksums).is_empty(),
+        "the superseded revisions of the alias artefacts are no longer archived in {}, so \
+         the history in W4A5_ALIAS_PUBLISHED_AS_LOAD has lost its external witness",
+        W4A5_CHECKSUMS_ARTIFACT
+    );
+    assert!(
+        !checksums.contains(W4A5_ALIAS_SUPERSEDED_SHA_STATIC_JSON)
+            || checksums.contains("p5b147_w4a5_static.json"),
+        "an archived superseded hash is present without naming the file it belongs to"
+    );
+
+    // Their attribution register: rows this crate carries, each with a landed citation.
+    let attribution = w4a5_alias_attribution_findings();
+    assert!(
+        attribution.is_empty(),
+        "the dd2-alias-attr/v1 classification rows no longer sit on registered sites or \
+         lost their citation: {attribution:?}"
+    );
+    for row in W4A5_ALIAS_ATTRIBUTION_ROWS {
+        assert!(
+            !row.cites.contains(W4A5_ALIAS_SUPERSEDED_SHA_ATTR_MD),
+            "the attribution register is citing their attribution table again under the hash of \
+             the revision their P5b154 re-scaled: the rows would then be quoted from a file that \
+             no longer exists under that hash",
+        );
+        let registered = registered_row_of(W4A5_ALIAS_PUBLISHED_ROWS.as_slice(), row.phys);
+        assert!(
+            registered.is_some_and(|r| !r.in_range),
+            "ph${:05x} is classified as {} while the published table registered here still \
+             says it is inside a declared code range — the two readings would then \
+             contradict each other",
+            row.phys,
+            row.classification
+        );
+    }
+}
+
+fn registered_row_of(rows: &[W4A5PublishedAliasRow], phys: u32) -> Option<W4A5PublishedAliasRow> {
+    rows.iter().find(|row| row.phys == phys).cloned()
+}
+
+/// The arrival-channel column of my own nine band rows, summed and compared with the totals
+/// their P5b154 survey publishes for the same two keys.
+///
+/// Read the class name before quoting this: it is a **Transcription** leg. This crate carries
+/// the per-band counts transcribed from their P5b147 expect file; their survey recomputes the
+/// same counters from the nine run files. Green therefore means *their two artefacts agree
+/// through my copy* — a dropped band, a moved key, or a re-scaled column shows up here — and it
+/// is **not** a second measurement of the machine. What it buys is the copy check
+/// [`W4A5_ALIAS_SUPERSEDED_SHA_ATTR_MD`]'s family cannot do: their re-scaling renamed the very
+/// fields the survey reads.
+///
+/// What green does not buy: any statement about *why* those retirements happen, and any
+/// statement that the sites owning the arrival logs executed. The second half is checkable here
+/// and is checked; the first half is theirs to attribute and stays theirs.
+#[test]
+fn the_arrival_channel_column_adds_up_to_their_pinfail_survey() {
+    let findings: Vec<TickUpstreamFinding> = pinfail_arrival_channel_findings()
+        .into_iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Transcription)
+        .collect();
+    assert!(
+        findings.is_empty(),
+        "my per-band arrival-channel column no longer sums to the totals their P5b154 survey \
+         publishes for the same keys: {findings:?}"
+    );
+    assert!(
+        landed_sha(W4A5_PINFAIL_SURVEY_CITES).is_some(),
+        "the survey totals lost their landed citation, so the numbers above are mine alone",
+    );
+
+    // A total can stay right while a band moves between keys, so pin the shape too.
+    let bands_carrying = |key: &str| -> Vec<&'static str> {
+        W4A5_BAND_CENSUS
+            .iter()
+            .filter(|band| band.pinfail.iter().any(|(name, n)| *n > 0 && *name == key))
+            .map(|band| band.band_key)
+            .collect()
+    };
+    let with_8ca6 = bands_carrying("pinfail:8ca6");
+    assert_eq!(
+        with_8ca6.len(),
+        8,
+        "their survey says eight bands report a `$8ca6` arrival-channel row \
+         (bandsWithPinfail: 8); my register now reports {with_8ca6:?}",
+    );
+    assert!(
+        !with_8ca6.contains(&"script"),
+        "the script band is the one row their survey carries without an arrival-channel row, so \
+         a reading appearing there means a column moved between bands: {with_8ca6:?}",
+    );
+    assert_eq!(
+        bands_carrying("pinfail:91d5"),
+        vec!["advL4"],
+        "their survey attributes every `$91d5` retirement to advL4 alone; a second band here is \
+         a different reading, not a copy of the same one",
+    );
+    let total: usize = W4A5_PINFAIL_ARRIVAL_TOTALS
+        .iter()
+        .map(|(_, published)| published)
+        .sum();
+    assert_eq!(
+        total, 6_847,
+        "their totals file publishes pinfailGrandTotal 6847 over the two keys; the register \
+         carried here now sums to {total}",
+    );
+
+    // The other half of their reading, and the half that is mine to check: the two sites that
+    // own those arrival logs show **no** true arrival and no census station in any band, which
+    // is exactly what keeps the arrival-channel counts out of the write account.
+    for band in W4A5_BAND_CENSUS {
+        for (site, station, label) in [
+            (0x1_8ca3, 0x1_8ca6, "ph$18ca3"),
+            (0x1_91d2, 0x1_91d5, "ph$191d2"),
+        ] {
+            assert_eq!(
+                band.arrival_at(site),
+                0,
+                "{}: the owner site {label} of an arrival-channel key now shows true arrivals, \
+                 so the counts summed above are no longer only false arrivals",
+                band.band_key,
+            );
+            assert_eq!(
+                band.census_at(station),
+                0,
+                "{}: the arrival-channel log {label}+3 has become a census station, which would \
+                 mix the two channels their P5b154 ② keeps apart",
+                band.band_key,
+            );
+        }
+    }
 }

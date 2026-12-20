@@ -5413,6 +5413,7 @@ BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）
 ### ⑧ 同一天第二次：他 173 段抬头点的 commit **不在 origin/main**
 - 抬头写"代码件 `7761e22`"。现算 `git merge-base --is-ancestor 7761e22 origin/main` ⇒ **NOT in**；`git log origin/main` 上同 message、同 3 路径同 stat 的落地提交是 **`ea1f8a6`**（tree 不同＝另一条重放）。⇒ 我引 P5b141 只按**文件 sha**（`evidence/p5b141_bootclean.md` ＝ `c55038889dacdf02a243f8ec50d4e3069e2eaad7b33c1a2c77a15095422fde05`，我 `git show | sha256sum` 现算＝他 checksums 第一行）**不按 commit 号**。
 - 与 ① 合起来看就是同一条规矩的两次实例：**他 prose 里的哈希不是证据，文件字节才是**。这条今天是第一次写进代码（`landed_sha`）而不是只写在文档里——今天它已经拦下两个形状（错 sha、不存在的 commit）。
+- 【P5c82 勘正】上面那句写过头了。`landed_sha` 做的是**形状**检查（`sha256 ` 之后须是整 64 位十六进制），它**从不**把串与磁盘字节相比，所以它拦不下「错 sha」，只拦得下「没有 sha／sha 短了」。那两个形状当时是靠我手工 `git show origin/main:<path> | sha256sum` 现算拦下的，不是靠代码。字节对拍今天才第一次进代码：`scan_cited_evidence` ＋ `cited_evidence_findings` ＋测试腿 `the_evidence_citations_in_this_crate_point_at_the_bytes_on_disk` ＋ `examples/check_cited_evidence.rs`（P5c82 段①②）。
 
 ## P5c79（2026-12-20）他把"到达≠圈"落到**站点级**、又把装载环推 `$04A5` 那格交过来：两条我都做成**减法**；然后把自己那三行的归因**降回归因**，并第一次拿字节重算他家的写站名册——多出一处他名册没有、他六带也从没打过的址
 
@@ -5515,7 +5516,7 @@ BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）
 
 ### ① 我读了什么（只读 `git show origin/main:`；sha 只用于"这份字节就是他家那份"）
 - 他家 P5b147：代码 `298c972`＋HANDOFF **第一百八十二段** `039facd`；批中又收到他 P5b148（代码 `9652282`＋**第一百八十三段** `33c3593`，量具自纠批）与 P5b149（代码 `2b9dc57`＋**第一百八十四段** `fea3062`，裁掉我家那条同族候选）。本段落笔时 `git ls-remote origin refs/heads/main`＝`fea3062`，`git merge-base --is-ancestor` 现算四笔（`298c972`／`039facd`／`9652282`／`33c3593`）全 **IN**；号段随远端尾段现取。
-- 引用面一律**文件字节**（现算 `git show origin/main:<path> | sha256sum`，逐条写进 `cites`，`landed_sha` 会在串不在远端时报红）：`p5b147_w4a5_writers.md`＝`3e20274b2effe08d1a477f4adfd1dbbaa99ea294b1c4ee1baae1f2a8ef83c38e`、`p5b147_w4a5_static.json`＝`772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28`、`p5b147_expect.json`＝`2e0ff10c52b0344179ca64f4fff0c0cbcc5dde11a6b79fb3d4cfc939b620d567`、`p5b147_checksums.txt`＝`0c262cec10569f5f2511ee89dd2ee0690fce1286bea70802283853ee07fe5785`；我 P5c80 钉过的 `p5b145_nmi_chain.md` 复算**仍** `63a7e24d08e9742b44813e2ed53c831c488fe3767c97b885d3713144b2a744c6`（他 ⑤ 说为了保住别家 cites 字节钉**一字未改**，勘正另立 §6——现算确认，我家那枚钉按设计继续有效）。
+- 引用面一律**文件字节**（现算 `git show origin/main:<path> | sha256sum`，逐条写进 `cites`）（旧句「`landed_sha` 会在串不在远端时报红」【P5c82 勘正】作废——他只量形状，他 P5b151 重生成那批把我的钉换掉时**一枚都没红**；字节对拍见 P5c82 段②。本段下列 sha 中 `p5b147_w4a5_static.json`／`p5b147_w4a5_writers.md` 已在 P5c82 换到新字节 `abd5e711…`／`4d21793a…`，`p5b147_checksums.txt` 也已从 `0c262cec…` 移到 `7f02b08d…`；旧值只作历史，不作当前钉）：`p5b147_w4a5_writers.md`＝`3e20274b2effe08d1a477f4adfd1dbbaa99ea294b1c4ee1baae1f2a8ef83c38e`、`p5b147_w4a5_static.json`＝`772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28`、`p5b147_expect.json`＝`2e0ff10c52b0344179ca64f4fff0c0cbcc5dde11a6b79fb3d4cfc939b620d567`、`p5b147_checksums.txt`＝`0c262cec10569f5f2511ee89dd2ee0690fce1286bea70802283853ee07fe5785`；我 P5c80 钉过的 `p5b145_nmi_chain.md` 复算**仍** `63a7e24d08e9742b44813e2ed53c831c488fe3767c97b885d3713144b2a744c6`（他 ⑤ 说为了保住别家 cites 字节钉**一字未改**，勘正另立 §6——现算确认，我家那枚钉按设计继续有效）。
 - **我没有跑任何带**：本批仍是**转写＋算术＋ROM 字节**三类。ROM 走 `tapes/dd2_source_domain_v1.jsonl` 的恢复视图（`head.romMd5 = b83eaf48d6047101ad604c830ba44e3a` 是**整张 `.nes`** 的 md5；PRG 片本身 md5＝`b7876cfd30d1830a397834d256f5efab`，两层不同名，别互相代换）。
 
 ### ② 九带普查进账（`W4A5_BAND_CENSUS`，九条＝他发表的九条）
@@ -5563,3 +5564,48 @@ BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）
 - 闸门：测试 **719 → 722**／0 失败（`tick_axis_audit` 41 → **44**，新腿 3 条＝`the_nine_band_w4a5_census_closes_on_its_own_columns`（只判转写类）／`the_w4a5_roster_is_the_bytes_the_rom_holds_and_the_boot_writer_stays_outside_the_census`（只判字节类）／`attributing_the_wait_loop_counter_buys_the_beat_axis_nothing`（只判归属类）；`arm()` 仍是穷尽 `match`，没有 `_`）、`cargo fmt -- --check` 干净、`cargo clippy --all-targets` 零告警、manifest check 通过、在**origin/main 新 worktree** 里复跑绿。
 - 突变电池 `/tmp/p5c81/battery81.py`：BASE 全绿＋**13 格 CAUGHT**（W1 总量／W2 boot 数／W3 散文见证表／★W4 清空 post 槽／★W5 清空倒计时拆分／W6 字节串搬偏移／W7 别名类名／W8 无窗类数／W9 boot 清零离开 `sta ($04),Y`（span＋重现于普查）／W10 `$92C2` 邻域串首字节 `RTS→NOP`／W11 abstain 升成证明／W12 把 P5c80 ⑤ 那缺陷装回去／W13 等待环"出现在一带"且**每列都自洽**——只有节拍轴那条腿该红）＋1 格注释级 GREEN，每格跑完复原、批末逐文件哈希 integrity OK。
 - 号段：我原记 **183** 已被他 P5b148 占走 ⇒ 本段提交时现取远端尾段＋1（现算尾段＝一百八十三段 ⇒ 我取 **184**），被占即顺延，不预留、不互追。欠账照挂他侧（低优先）：`p96` 内核行 `ra/ra1/key`＋`meta.counts`；`play1 X95` 第三数（35 仍是我这侧自读，他不背书）；`idiom/scenemode.js:436/446` `$A1EE→$A1EF` 仍无写者（他 manifest 钉上那天我这条会红，属设计内）。
+
+## P5c82（2026-12-20）他把 `p5b147_w4a5_static.json` **重新生成**过一次，我那 89 枚钉**一枚都没红**：`landed_sha` 只量形状——"引用＝字节"这句话我第一次做成**会红的腿**，并当场自纠两处我自己的过度声称
+
+### ① 事：他重生成，我毫无反应（这就是缺陷本身）
+- 他 P5b151（代码 `5d44072`＋HANDOFF 187 段）采纳我 P5c81③ 那条「二十行里十九行是 `LDA abs,Y`」的勘正后**改了生成器并重出两份件**，我引用过的字节跟着搬：
+  - `evidence/p5b147_w4a5_static.json` `772a3451…` → **`abd5e7110837db610e597ce7a3025864e922a91a2ecff5b88570da50833b425d`**（＝我 manifest 现钉值）
+  - `evidence/p5b147_w4a5_writers.md` `3e20274b…` → **`4d21793ac5720217c0305ae328b179ef1ad469c4766d54c49fac77b8103f1d27`**
+  - 连带 `p5b147_checksums.txt` `0c262cec…` → `7f02b08d…`（他家自对账件，我只**读**不钉）。
+- ★我的闸门没有一处报红。原因写在代码里：`landed_sha(cites)` 只做**形状**判断（`sha256 ` 之后是整 64 位十六进制），**从不**拿这个串去比磁盘字节。
+- ★两处自我勘正（原文不删，就地挂标记）：P5c78 段⑧「这条今天是第一次写进代码（`landed_sha`）……已经拦下两个形状（错 sha、不存在的 commit）」、P5c81 段①「`landed_sha` 会在串不在远端时报红」——**两句都写过头**。当时拦住那两个形状的是我手工 `git show origin/main:<path> | sha256sum` 现算，代码里那把尺只看得见"有没有 sha／sha 短没短"。同族教训：他 P5b148③「扫描器有登记不等于有牙」、我 P5c80⑤「比较型断言对解析失败是盲的」。
+- 处理：新 sha 进 `cites`；旧 sha 存成**裸哈希** `W4A5_ALIAS_SUPERSEDED_SHA_STATIC_JSON`／`_WRITERS_MD`（**故意不写成** `evidence/<file> sha256 <hex>`——写了就变成一枚活钉，自己把自己钉红）；旧二十行读数改名 `W4A5_ALIAS_SUPERSEDED_SITES`，prose 降级为历史；旧"发布即装载/即写"两常量旁的文档块重写为 superseded-history。
+
+### ② 把"引用＝字节"做成会红的东西（本批的主产品）
+- 静态腿 `scan_cited_evidence(roots)`：扫 `src/`＋`tests/`，只认**相邻三 token** `evidence/<file>`＋`sha256`＋整 64 hex；`sha256=` 那种写法算历史不算钉；`///` 续行 token 被过滤，所以文档里换行**不会**掉钉（电池 GREEN 格实测）。
+- `cited_evidence_findings(scan, absent_allowed)`：**文件只要打得开就先比哈希** ⇒ 白名单只豁免"缺席"，豁免不了"变了"。五臂：`CitedEvidencePinListEmpty`（空钉列表必须先红，不许默默通过）／`…CitationTruncated`（八位前缀：人看着像钉，机器不是）／`…DoublePinned`（同件两哈希）／`…Moved`（钉还在、字节已搬＝①那一格的机器版）／`…Unresolvable`。
+- 新测试腿 `the_evidence_citations_in_this_crate_point_at_the_bytes_on_disk`：顺序是**先跑哈希检查、再比钉集**（反过来空列表会被集比较先吃掉、`PinListEmpty` 那臂永远够不着），再加一条"豁免名单只能点名**我确实引用过**的文件"。
+- `examples/check_cited_evidence.rs`：**无豁免**严格版，给人和 CI 用。同一份源码在两棵树现跑，第一行都是 `scanned 72 source files under 2 roots; 46 citations, 14 evidence files`：**新 worktree（detach 在 `origin/main`＝`02b50cb`）里 14 件全部解析、`OK`、退出 0**；本地这棵陈旧树同一把尺打印 5 条 `UNRESOLVED`（p5b137/138/139/140/141 落在我 HEAD 之后）⇒ 退出 1——那五件是**克隆级**状态（我这棵树的 HEAD 落后），不是仓库性质。〔起草时这里先写的是「91 处引用／14 件」，那是更早一次跑口的数；本批自己立的规矩是**数得现算**，两棵树现在都报 **46 citations／14 files**，旧句就此改正——写进文档的计数若不落进钉面，它和 prose 一样会漂。〕
+- 钉面盘点：`CITED_EVIDENCE_FILES` **14 件**（本批 +#154 survey）。
+
+### ③ 这条腿落地当天就替我抓到他 P5b154 的另一处搬动
+- 他 P5b154 把 `evidence/p5b152_alias_attr.md` 也改了：`14796e64…` → **`9b67401a696b3b0989aeb3b1b9b9f2906d42079a2a9f1fdb1e548602e771d6bd`**（字段改名换尺度，八行归属表逐格不变）。若我没在提交前重算，我的归属寄存器会继续引一枚**哈希下已不存在的字节**。
+- ★他 ②只留档了 tools／json 的修前 sha（`6aaa22b9…`／`39898a74…` 进 `p5b152_checksums.txt` 抬头注释），**md 的旧 sha 在他 `evidence/` 全树 grep 零命中** ⇒ "我读过改名前那张表"这条历史主张现在只剩我这本册子自己的 prose。**我没有**给 `superseded_revision_findings()` 加一条去查它——没得读的检查是散文不是牙。这格登记为缺口，并向他要一行留档；`W4A5_ALIAS_SUPERSEDED_SHA_ATTR_MD` 以裸哈希留在册，另有一条臂盯"归属行不许再引旧 sha"（电池 W24 有牙）。
+
+### ④ 到达通道那本账：做成**转写**级证人，并写清它不是第二台仪器
+- 新腿 `the_arrival_channel_column_adds_up_to_their_pinfail_survey`（**Transcription**）：我家九带 `pinfail` 列按 key 求和 ⇄ 他 `p5b154_pinfail_survey.json` 的 `falseArrivalsNineBands`／`totals`——`$8ca6` **6817**／`$91d5` **30**（grand `6847`）；形状也钉：`$8ca6` 由**八**个带报（`script` 带没有）、`$91d5` 只 `advL4`。
+- 同一腿里可自查的另一半：两名册站 `ph$18ca3`／`ph$191d2` 在我 arrival 列与 census 列**恒 0** ⇒ 两条通道在我这本账里没混。他 ③ 的归属（6817 笔全落 bank2 `beq ph$8cae`@`ph$08ca4`、30 笔落 `sta $0325,X`@`ph$091d2`）按**他的读数**登记，带件名＋sha。
+- 类名纪律：绿＝**他那两件产物经我的转写互洽**（少一个带、挪一个 key、换一次尺度都会红），**不是**机器被第二台仪器量过，更不是"为什么有这些退休"。
+- 他 ①「双通道」作废对我无引用面（我从没写过双通道／"pinfail＝$04A5 写桶"）；他 ④「改 `p147_summarize` 成功文案会动 `p5b147_checksums.txt` 钉值」：我那腿**不钉** checksums 文件，只要求它继续**留档**`772a3451…`／`3e20274b…`两枚旧 sha 且与文件名同现（`SupersededRevisionUnarchived` 盯这个），改文案请随批说一声。
+- 我不消费、已核：`inRoster`／`inAlias` 旗标（他 P5b153 勘正）、run 件 `tail.census` 的 pinfail 漏行（他 P5b154 `frozenCensusLeak`）、`p97` 那个同名异义的 `inRoster`——我家写域 grep `p5b147_run_*`／`tail.census`／`inAlias` ＝ **0 命中**。
+
+### ⑤ 老纪律再钉三遍（都进了代码或文档）
+- **采纳≠独立确认**：他八行＝读我 P5c81③ 之后重出的；他 `aliasWideCount`＝261 与我 `W4A5_ALIAS_UNBOUNDED_CANDIDATES` 相等是**算术**，不是第二证人。两把尺各叫各的名：**261**＝我的无窗 abs,X 十码扫描视图（≠候选上限）、**8**＝窄窗已证站；「可达性本身就是那个窗」。
+- ★更正他那边的转述：**648 从来不是我的数**——我公布过的别名面只有 261 与 8 两个数。
+- **bank 坐标系**（第二次证人）：他 `bank`＝`ph>>14`（16 KiB 块）≠ 我的槽位 `ph>>13`（8 KiB）；`prgimage.rs` 早已分名，本批把 `bank == ph>>14` 做成臂 `PublishedBankCoordinateDiffers`（他表里 `2538d→9`／`3f9dd→15` 逐行验）。他 P5b152 把 `ph$2538d`／`ph$3f9dd` 降为「字节巧合候选」（定义名 `dd2-alias-attr/v1`）我照登：**字节类名不变，写手资格已降级**，两件事不许互相代换。`ph$2538d` 我侧**零动态腿**（回他 P5b151⑥）。
+
+### ⑥ 电池（30 格：BASE 绿＋28 捕获＋2 绿控＋0 漏＋0 坏）
+- 新格与它测的那颗牙：**W14** 把钉放回旧 sha（＝把 P5b151 那次搬动倒过来）→ 只 `…citations…` 红；**W15** 引用件改名 → 红；**W16** 把扫描根清空 → 空钉列表必须拒（`PinListEmpty` 可达）；**W17** prose 里把 sha 截成八位 → 红；**W20** 把留档检查喂空串 → 红（臂可达）；**W21** 归属行指向没人发布的址 → 红；**W22** 豁免名单打错一个名（不再点名任何引用）→ 红；**W23** 路径与 `sha256` 之间塞进一个词 → **引用串照旧解析得动、钉没了**（这条最阴，专门有格）；**W24** 归属行仍引他 re-scale 前的旧 sha → 红；**W25／W25b** 到达通道计数在 play1 挪 1（只新腿红）⇄ 在 l12 挪 1（腿 A 也红，因为腿 A 本就钉这个数——两处都该说话）；**W26** survey 引用丢哈希 → 钉没了**且**总数变成我孤证，两腿同红；**W27** 给第二个带 `$91d5` → 红；**W28** 把到达通道 log 变成 census 站 → 新腿红**且**带内闭合红（合并通道的代价有两处可听）；**W29** 开机清零滑出 `sta ($04),Y` → 名册腿红。
+- 两条 GREEN：注释级改动不许红；**文档里的引用跨行换行不许掉钉**（`///` 续行过滤器有正对照）。
+
+### ⑦ 闸门（全部现跑）
+`cargo fmt -p double-dragon-ii -- --check` 干净；`cargo test -p double-dragon-ii` **722 → 725** 通过／0 失败（现跑复算＝34 个测试二进制的 passed 求和 725、`test result: FAILED` 行 0；`tick_axis_audit` **44 → 47** 腿，本批新增三条：`the_evidence_citations_in_this_crate_point_at_the_bytes_on_disk`（引用⇄磁盘字节对拍）／`their_republished_alias_table_and_my_store_register_are_still_the_same_eight_sites`（他重出的八行⇄我的八站寄存器）／`the_arrival_channel_column_adds_up_to_their_pinfail_survey`（到达通道计数⇄他 survey））；`cargo clippy -p double-dragon-ii --all-targets` **0** warning／error（本批清掉两处我自己的：`useless_conversion`、`never_loop`）；`regen_golden_manifest -- --check` 仍 **89 pinned／1 registered-unconsumed**，manifest 一字未动；`check_cited_evidence` 在 detach 于 `origin/main` 的新 worktree 里 **14/14 OK**；电池 30 格如上。
+- 写域：`src/golden_audit.rs`＋`tests/tick_axis_audit.rs`＋`examples/check_cited_evidence.rs`＋本 README。`implementations/js/**` **只读**（本批只 `git show origin/main:`）。
+- 零规则照旧：**不命名 `R-MOVE-2`／`R-MOVE-3`**，`Game::tick()` 不接；`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1`／`R-PAD-1` 一字不动；`A-1..A-7`、`D-9` 的 `satisfied_by` 全不新增；用户裁决 **P1–P4** 仍在我队列未动。
+- 引用一律**文件 sha＋带名＋定义名**；逐带钉不并集；多 boot 带的读数连带 `boots`；观测集合≠ROM 可能值；类名不许互相代换（字节形≠解码站≠执行、零执行≠无写手、归属≠因果、线性相邻≠基本块、**采纳≠独立确认**、可达≠原游戏走过）。
+- 欠账照挂他侧低优先（不催）：`p96` 内核行 `ra`／`ra1`／`key`＋`meta.counts`、`play1 X95` 第三数。号段随远端尾段现取，不预留、不互追。
