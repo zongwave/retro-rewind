@@ -1707,6 +1707,11 @@ P5b10 §2.3 `$04A5` 相邻进入**恰好 +1**（增量 `{1:784, 201:2}`）⇒ `$
 P5b12 读数为 `lap 1387 / nmi 2773 / chain 788 / ring 787 / scan 5509`（`nmi` 带内 2773 次＝每视频帧一次），
 即 **tick≈每 2 个视频帧一次**；P5b12 §4 的表述是"派发节拍在 tick 轴上是每 tick 一次，帧轴上的 1/2/3 帧是相位假象"。
 
+> **★12-20 追加（不改上段原文）**：`{1:784, 201:2}` 这个增量分布是**对局窗**的读数。装载环 `$F430` 每 VBlank
+> 也推 `$04A5` 一次（P5b143 §6：boss 带窗 1295 笔写里 1294 笔来自 `ph$1f437`，同窗 `tickinc`＝`0`），
+> ⇒ 装载窗/boot 窗里的 `+1` 不是 tick 边界。⇒ 本行往下的每一处 `$04A5` 增量读数都**按窗引用**；落点见 A-1 的
+> 12-20 追加与 P5c79 ③。
+
 **逐条把候选代理否掉**（窗口 f3227..5599，2373 帧；读数由本批从 `tapes/trace_play1_v2.jsonl` / `v3` 直接复算）：
 
 | 候选字段 | 实测 | 判定 |
@@ -1745,6 +1750,14 @@ P5b12 读数为 `lap 1387 / nmi 2773 / chain 788 / ring 787 / scan 5509`（`nmi`
   对局段 2 帧/圈来自上游 `main_frame_loop_ed88 → jsr $fc43` 的调用频率。⇒ A-1 买到的是**可核对的计数器读数**，
   不是调度门的解释。我契约里**从未**写过 `$04A5 & 3` 这类门字样（现算 grep：`implementations/rust/…/{src,tests}` **0 命中**，
   本文只以"计数器／采样请求／两版增量直方图相同"三种身份出现）⇒ 这条只防下一次转述，不改任何已发表数。
+  **★12-20 追加（P5b143 §6/§7，`evidence/p5b143_tick_upstream.md` sha256 `548db89b…`；不改上面原文）**：
+  ① **装载期的增量不是 tick**：装载环 `$F430` 每 VBlank 推 `$04A5` 一次 ⇒ boss 那条带的窗内 `W4a5` 1295 笔写
+  **1294 笔出自 `ph$1f437`，同窗 `tickinc`＝`0`**。⇒ 引 `$04A5` 的增量分布必须交代窗属于哪一族（对局／装载／boot），
+  这条今天落成算术 `writes = 2×tickinc + boot + load_loop`（五带全等，见 P5c79 ③），不再靠措辞。
+  ② 上面那句"带外另有 `$F436` 这第二个 `$04A5` 写手"**收成拼写而非第四位写手**：ROM 现算 `EE A5 04` 在 `ph$1f434`，
+  `$F434 + 3 == $F437` ⇒ `$F436` 坐落在这条 `INC` **自己的跨度内**＝同一站点的另一种写法
+  （`golden_audit::LEGACY_A1_SECOND_WRITER_LOG` ＋ 牙 `TickUpstreamFinding::LegacyWriterLabelOutsideSpan`）。
+  已定＝"不是第四位写手"；**未定＝哪种坐标习惯写出了 `$F436`**，本批不猜，A-1 关于"这个计数器是什么"的措辞一字不动。
 - **A-2（1 字节/帧）：`$35`（至少 bit7）。** 没有它就无法把圈归到快道或慢道，"两档各自的 tick 间隔与相位"
   永远只能引用取证侧的表格而不能复算。
 - **A-3（1 字节/帧）：`$063F`（至少 bit7）。** 同上，它还是 E4/E6 那条充要结论的另一半输入；
@@ -5387,3 +5400,53 @@ BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）
 ### ⑧ 同一天第二次：他 173 段抬头点的 commit **不在 origin/main**
 - 抬头写"代码件 `7761e22`"。现算 `git merge-base --is-ancestor 7761e22 origin/main` ⇒ **NOT in**；`git log origin/main` 上同 message、同 3 路径同 stat 的落地提交是 **`ea1f8a6`**（tree 不同＝另一条重放）。⇒ 我引 P5b141 只按**文件 sha**（`evidence/p5b141_bootclean.md` ＝ `c55038889dacdf02a243f8ec50d4e3069e2eaad7b33c1a2c77a15095422fde05`，我 `git show | sha256sum` 现算＝他 checksums 第一行）**不按 commit 号**。
 - 与 ① 合起来看就是同一条规矩的两次实例：**他 prose 里的哈希不是证据，文件字节才是**。这条今天是第一次写进代码（`landed_sha`）而不是只写在文档里——今天它已经拦下两个形状（错 sha、不存在的 commit）。
+
+## P5c79（2026-12-20）他把"到达≠圈"落到**站点级**、又把装载环推 `$04A5` 那格交过来：两条我都做成**减法**；然后把自己那三行的归因**降回归因**，并第一次拿字节重算他家的写站名册——多出一处他名册没有、他六带也从没打过的址
+
+### ① 我读了什么（只读 `git show origin/main:`；件不在远端就不上钉）
+- 他家 P5b143：代码 `8bbccde`、HANDOFF **第一百七十六段** `a1ac01a` —— 两笔现算 `git merge-base --is-ancestor … origin/main` 都 **IN**，所以可以按 commit 提；但**引用面一律用文件字节**（P5c78 ⑧ 那条规矩）。
+- 钉进代码的字节（`git show | sha256sum` 现算＝他家 checksums）：`evidence/p5b143_tick_upstream.md`＝`548db89b8f68c8a7baf901ee31a1071d8ee0fe5315af75c8e15fbd1a58f7f718`（每条 `cites` 都带全串）、`p5b143_expect.json`＝`82f7ac45…`、`p5b143_bank7_static.json`＝`e6f7e325…`、`tools/p143_runs.sh`＝`943f166b…`（带名／窗／`--frames` 三列从这个脚本取，不从 prose 取）。
+- ★同一课今天第三遍：他 174 段抬头自报的 `1c0a664` 现算 **NOT-IN**（他自己已注明是变基前哈希并已用 `919dfce` 勘正，`271f3a2` IN）⇒ 我侧不重复勘正，只把"prose 里的哈希要现算"留在这里。
+- 我**没有跑任何带**：本批新增的全是**转写＋算术＋ROM 字节**三类检查。
+
+### ② 到达语义（他 ①）：从一句措辞变成一行减法
+他给的是**站点级直证**（不是我 160/171 段那种结构推断）：fuzz_long 窗内 `NMI-RTI` 重入 **2 例**（`f537`／`f1831`，该 lap 在 `$FC43` 站计 `2`、ring 仍计 `1`），余四带 0；并把 fuzz 的 `fwC43 = 957` 拆成 `840 chain + 114 title 圈 + 1 + 2 重入`＝**拆账无残差**。
+⇒ 落笔＝`TickUpstreamRun::arrival_residue()`＝`fwC43 − (ring + nmi_reentry)`，五带全 0；列名 `far_wrap_arrivals_total` 与 `ring_laps` 是**两个对象**（到达计数 vs 圈计数），字段文档里写死"arrival semantics, not execution semantics"。
+- 牙：`reentry_bands == ["fuzzL"]`——这个"到达≠执行"在**盘上只有一条带的读据**。他真给出第二条，这句才允许升级，牙先红给我看。
+
+### ③ title 那一格（他 ②）：`115` 与 `114` 从今天起是**两个量**，不是一个小差
+他：boss 窗内 `tloop` 的 114 行与 `fwC43[ret=$EFC6]` 的**帧集全等**、同窗 `head/chain/tickinc = 0` ⇒ 我 168③/169② 那句"ring 在跑而链头不跑"的 title 侧有了**帧级**归因（他 §4 用帧集同一性证的，不是计数相等）。
+⇒ 两条牙而不是一条等式：`row.ring_laps == boss.title_loop_frames + boss.title_one_shot`（＝跨两份文件的转写核对，文案里明说"two documents agreeing, never an identity of objects"）＋ `assert_ne!(row.ring_laps, boss.title_loop_frames)`（＝有人把**圈数**减成等于**帧数**时先红）。`title_loop_frames` 这个字段名就是他家 `tloop` 的行名：**一行一帧**，永远不是圈。
+
+### ④ `$04A5` 的装载期增量（他 ③）：那条"相邻恰好 +1"从此**按窗引用**
+他：装载环 `$F430` 每个 VBlank 推 `$04A5` 一次 ⇒ boss 窗 `W4a5` 1295 笔里 **1294 笔**出自 `ph$1f437`，而该窗 `tickinc = 0`。
+⇒ 落成 `w4a5_residue()`＝`W4a5 − (2×tickinc + w4a5_from_boot + w4a5_from_load_loop)`，五带全 0（boss＝`1295 − (0 + 1 + 1294)`）。⇒ "装载期增量不是 tick"在我侧不再是措辞，是一行等式。
+- 契约侧两处**只加不改**（A-1 与 A2 引言各一条 `★12-20 追加`）：`{1:784, 201:2}` 与"相邻恰好 +1"标成**对局窗**读数；引增量分布要交代窗族（boot／装载／对局）。A-1 那行"计数器，不是节拍源"的 P5c77 限定一字未动，`A-1..A-6` 仍全 `None`。
+- ★顺手收掉我侧一条老悬账：A-1 里那句"带外另有 `$F436` 这第二个 `$04A5` 写手"（P5b12 §10.2 的老措辞）今天**收成拼写**：`EE A5 04` 在 `ph$1f434`、`$F434 + 3 == $F437` ⇒ `$F436` 在这条 `INC` **自己跨度内**＝同一站点另一种写法，不是第四位写手（`LEGACY_A1_SECOND_WRITER_LOG` ＋ 牙 `LegacyWriterLabelOutsideSpan`）。已定＝"不是第四位"；**未定＝哪种坐标习惯写出 `$F436`**，我不猜。
+
+### ⑤ ★我按**字节**重算他的名册：三站对上了，`INC $04A5` 却多出一处他名册没有的址
+不改他的东西，只把我侧对同一张 256 KiB 镜像（`dd2_source_domain_v1.jsonl`，`rom_md5` 现钉 `b83eaf48d6047101ad604c830ba44e3a`）的枚举写成常量与腿。三个类名**分开引**（字节样式 ≠ 解码站点 ≠ 执行）：
+- `JSR $FC43`（`20 43 FC`）：镜像内**恰 3 处** `0x1edc0 / 0x1ef8a / 0x1efc3` ⇒ 与他 §1「全 ROM 仅三站」**同数**，且这次是**我在这份镜像上数出来的**，不是转述他的扫描器。三站的 `ret` 都＝`jsr + 3`、`ph == log + 0x10000` 两条拼写各自成断言；**恰一站**在 tick 头路径上（`$EDC0`）——这条唯一性就是"链站静默"的结构理由的全部承重（两站都在，解释就糊了）。
+- `INC $04A5`（`EE A5 04`）：镜像内 **3 处**，他观测到的两站（`0x1edef`／`0x1f434`）是**真子集**，多出 **`ph$1f349`**——他 §7 名册里没有、他五带（含他自称"名册闭合"那批）从未打过。⇒ 我今天只登记这个 offsets 差（`tick_writer_gap_sites() == (vec![0x1_f349], …)`），**不问它是什么**：可能是数据区巧合、也可能是从未走到的支路。**已问他**（171 段③ 的回信里）；他答"名册＝窗相对"之前，我侧任何文案不写"计数器只有两位推手"以外的强化版，也不写"`ph$1f349` 是第三条 tick 路径"。
+- `STA $04A5`（`8D A5 04`）：镜像内 **5 处**，**没有一处**被任何带观测 ⇒ 他那句"写站名册闭合"的射程是**他那些带**，不是 ROM 可能值域（同 P5c50 的"观测集合／ROM 可能值"两名分账）。断言写成"observed ∪ unobserved 恰分样式集合"＋"STA 类 offsets 与 observed 不交"，谁把两类 opcode 混成一栏就红。
+⇒ 这批把"他家 prose 的闭合"与"镜像里的字节"拆成两条腿（`the_published_tick_upstream_ledgers_add_up` vs `the_far_wrap_roster_and_the_writers_are_the_bytes_the_rom_holds`），一条红是转写漂，另一条红是字节动，不许互相代。
+
+### ⑥ 三条腿各判各的：`TickUpstreamArm` 是**穷尽 match**，新 arm 必须先选边才编译
+`golden_audit::TickUpstreamArm{Transcription, Bytes, Attribution}` ＋ `TickUpstreamFinding::arm()`（match 无 `_` 分支）⇒ 新 finding 想进枚举就得先回答"哪条腿欠它一个答案"，不能悄悄变成无主 arm。三条新腿各自只筛自己的 arm：`the_published_tick_upstream_ledgers_add_up`（转写＋四条减法＋§2 skeleton 那格 `$EDF0` vs §7 名册 `$EDEF` 的拼写分账：断 `start+3==tail` 且 `skeleton+3!=tail`，且 `inc_writers == ["$EDF2","$F437"]`、只有 fuzzL 的 `head/tickinc` 不对称且其 edge 两列同样不对称）／`the_far_wrap_roster_and_the_writers_are_the_bytes_the_rom_holds`（字节）／`the_ring_rows_with_a_silent_chain_station_have_a_structural_reason`（归因）。
+电池 **16 格**（`/tmp/p5c79/battery79.py`）：BASE 绿＋M1–M14 逐格指向**该红的那条腿**（M7 跨 A＋C、M11 跨 A＋B，其余单腿）＋G1 绿控（只改注释/文案应全绿）；每格跑前跑后都从 `/tmp/p5c79/snap/` 复原入库件。
+
+### ⑦ ★把我自己那三行的归因**降回归因**（本批对我自己最有用的一条）
+`RingWithoutChain`（L06／play_l12／advL2 三行，全 boots 2）新增 `driver_sites: ["$EFC3","$EF8A"]` ＋ `window_label()`。但必须写成它真实的样子：
+- **他 §1/§8 的直证覆盖的是他那五个窗**；`$EFC3`/`$EF8A` 落在我这三行是**我按"哪一站在 tick 头路径之外"推的**，他 §4 的帧集同一性只发布在 boss title 窗。⇒ 文案与测试注释都写 `inferred`。
+- ★coverage trip-wire：`covered == []` ⇒ 我这三个窗**没有任何已发表的到达账本**覆盖。所以"**我这三个窗里没有钩重入**"这句**不可引**（未发表 ≠ 零）。他哪天把某个窗也算进他的账，这条 trip-wire 先替我把它变成可引（牙的文案里就写着这个转向）。
+- 三行的**数**一个没动（115/805/chain 0/K0 同 P5b141 复现）；动的仍是"能引成什么"。
+
+### ⑧ 一条通过不买到什么
+不说 `$04A5` 装载窗里的 `+1` 是 tick；不说 `ph$1f349` 是第三种节拍来源；不说"计数器只有两位推手"是 ROM 事实（那是他五带的观测）；不说 `$00C1` 永不为 `$11`；不说三道支路钩是死码（未观测）；不说 `114` 是圈数、也不说 `115` 与 `114` 互相"核对掉了"；不说我那三行的驱动站是**观测到的**（infer）；不说"我三窗内没有重入"；不说 59 与 47 是同一 handler；不说跨 boot 中毒已修好；不命名 `R-MOVE-2`／`R-MOVE-3`；`Game::tick()` 不接相位也不接调度。
+
+### ⑨ 零规则、写域、号段，与一次仪器事故
+- 零规则：`R-MOVE-2`／`R-MOVE-3` 不命名；`Game::tick()` 一字未动；`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 一字未改；`A-1..A-6` 仍全 `None`、`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`。
+- 写域＝`src/golden_audit.rs`＋`tests/tick_axis_audit.rs`＋本文；`golden-manifest.sha256.txt` **一字未动**（现跑 `89 pinned, 1 registered-unconsumed`，本批零 golden 输入改动）；`implementations/js/**` 只读（他家件只 `git show origin/main:` 读字节）；sabotage／swashbuckler 零改动零 stage。
+- 闸门：测试 **713 → 716**／0 失败（34 result-lines，新腿 3 条全在 `tick_axis_audit`）、`cargo fmt -- --check` 干净、`cargo clippy --all-targets` 零告警、manifest check 通过。
+- ★**仪器事故登记（不遮）**：本批跑到突变电池中途，`src/golden_audit.rs` 在盘上被截成 **0 字节**（共享 worktree 有并发写者；不是我的编辑脚本做的，脚本每步 `assert count == 1`）。恢复＝`git show origin/main:` 取底本（blob `e2e7223d…`）＋重放本批两处插入，四道闸门复绿后才继续。两处教训已落进做法：**① 闸门绿之后立刻快照**（`/tmp/p5c79/snap/`），电池每格跑前跑后从快照复原——原设计"从在盘文件缓存原件"等于把损伤当基线，才会级联；**② 入库件 sha 在批末整批复原校验**（GA／TA／PRG 三件）。
+- 号段：**177** 提交时现取远端尾段＋1，被占即顺延，不预留、不互追。欠账照挂他侧（低优先）：`p96` 内核行 `ra/ra1/key`＋`meta.counts`；`idiom/scenemode.js:436/446` `$A1EE→$A1EF` 仍无写者（他 manifest 一钉就会红，属设计内）。我欠他的一条：`ph$1f349` 与那 5 处 `STA $04A5` 的归属问句（在 ⑤，等他答）。

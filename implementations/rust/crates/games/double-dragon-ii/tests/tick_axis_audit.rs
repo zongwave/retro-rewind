@@ -52,19 +52,24 @@
 //!     input) are three different things and are never compared with each other.
 
 use double_dragon_ii::golden_audit::{
-    bit_domain, bit_frames_by_slot, byte_transitions, calibre_findings, changed_frames,
-    default_manifest_path, frozen_coordinate_frames, gap_histogram, golden_field_keys, mev_frames,
-    pad_bit_edges, pad_bit_frames, reconcile_axis_reads, resolve, runs_of_consecutive_frames,
-    station_decouple_findings, station_gap_delta, AxisFinding, AxisReading, AxisRequirement,
-    AxisRows, ByteTransition, ContractField, MachineStatus, TickAxisCalibre, AXIS_BAND,
+    bit_domain, bit_frames_by_slot, byte_pattern_sites, byte_transitions, calibre_findings,
+    changed_frames, default_manifest_path, frozen_coordinate_frames, gap_histogram,
+    golden_field_keys, log_label, mev_frames, pad_bit_edges, pad_bit_frames, reconcile_axis_reads,
+    resolve, runs_of_consecutive_frames, station_decouple_findings, station_gap_delta,
+    tick_upstream_findings, tick_upstream_rom_findings, tick_writer_gap_sites, AxisFinding,
+    AxisReading, AxisRequirement, AxisRows, ByteTransition, ContractField, FarWrapCallSite,
+    MachineStatus, TickAxisCalibre, TickUpstreamArm, TickUpstreamFinding, AXIS_BAND,
     AXIS_FIELD_CONTRACT, AXIS_OPEN_BAND_FROM, AXIS_REQUIREMENTS, AXIS_SLOTS, CHANNELS,
-    MOTION_GATE_BIT, PAD_FLIP_BIT, RING_ROW_CONTEST, SCAN_GATE_BIT, SCAN_GATE_BIT5,
+    FAR_WRAP_CALL_SITES, INC_04A5_BYTES, JSR_FAR_WRAP_BYTES, LEGACY_A1_SECOND_WRITER_LOG,
+    MOTION_GATE_BIT, PAD_FLIP_BIT, RING_ROW_CONTEST, SCAN_GATE_BIT, SCAN_GATE_BIT5, STA_04A5_BYTES,
     TICK_AXIS_AUTHORITY_FRAMES, TICK_AXIS_AUTHORITY_GAPS, TICK_AXIS_AUTHORITY_RING_EVENTS,
     TICK_AXIS_AUTHORITY_SLOT_READS, TICK_AXIS_BOOT_PREFIX_LAST_FRAME, TICK_AXIS_CALIBRES,
     TICK_AXIS_JUMP_FRAMES, TICK_AXIS_JUMP_GAPS, TICK_AXIS_RING_WITHOUT_CHAIN,
-    TICK_AXIS_SPLIT_TICKS, TICK_AXIS_STATION_GAP_DELTA, VECTOR_TABLE_ALIASES,
+    TICK_AXIS_SPLIT_TICKS, TICK_AXIS_STATION_GAP_DELTA, TICK_COUNTER_WRITERS, TICK_UPSTREAM_RUNS,
+    VECTOR_TABLE_ALIASES,
 };
 use double_dragon_ii::golden_audit::{frames_all_slots_set, frames_any_slot_set};
+use double_dragon_ii::prgimage::{default_prg_image_path, read_prg_image, PrgImage};
 use double_dragon_ii::trace::{default_trace_path, default_trace_v2_path, default_trace_v3_path};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
@@ -1667,4 +1672,403 @@ fn a_cleared_row_cites_a_landed_run_and_keeps_its_provenance() {
             row.band
         );
     }
+}
+
+/// The physical PRG image, read once for the binary.
+fn rom() -> &'static PrgImage {
+    static R: OnceLock<PrgImage> = OnceLock::new();
+    R.get_or_init(|| read_prg_image(default_prg_image_path()))
+}
+
+/// Their P5b143 five-band tick-upstream ledger, checked against itself.
+///
+/// Every number in [`TICK_UPSTREAM_RUNS`] is a transcription from their published
+/// expect file, so what a green run proves is only that the transcription is *internally*
+/// coherent: the four identities close on all five rows, each window label still spans
+/// the frame count published for it, and every row still cites a landed file. It proves
+/// nothing about the machine — this crate ran no tape, and the numbers stay theirs.
+///
+/// The arithmetic is worth a leg because it is what carries the two readings this crate
+/// actually consumes:
+///   * **arrivals are not laps.** `arrivals = ring + re-entry` closes exactly because
+///     their §8's two NMI-RTI re-entries are counted once more at the station than in the
+///     ring. That is only a station-semantics statement (the hook was reached twice; the
+///     ring lapped once) and never "the chain ran twice".
+///   * **increments are not ticks.** `writes = 2 x tickinc + boot + load loop` closes,
+///     and on the boss row the load-loop share is 1294 of 1295 writes with `tickinc` at
+///     zero. So the qualifier on "`$04A5` is a logical tick counter" is arithmetic here,
+///     not a hedge: inside a load window the counter moves and no tick happens.
+#[test]
+fn the_published_tick_upstream_ledgers_add_up() {
+    assert_eq!(
+        TICK_UPSTREAM_RUNS.len(),
+        5,
+        "their expect file is five bands wide"
+    );
+    // Only this leg's arms (see [`TickUpstreamArm`]): the ledger and roster transcription.
+    // The byte arms belong to the leg below and the attribution arms to the one after it,
+    // so a ledger edit cannot borrow their red and a red here always names its own kind of
+    // trouble.
+    let findings = tick_upstream_findings();
+    let ledger: Vec<&TickUpstreamFinding> = findings
+        .iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Transcription)
+        .collect();
+    assert!(
+        ledger.is_empty(),
+        "their published ledger no longer adds up, so the transcription drifted: {ledger:?}"
+    );
+    for run in TICK_UPSTREAM_RUNS {
+        assert_eq!(
+            run.window_span(),
+            Some(run.frames_published),
+            "{}: window {} does not span the {} frames published for it",
+            run.band_key,
+            run.window,
+            run.frames_published
+        );
+        assert_eq!(run.ring_residue(), 0, "{}: ring closure", run.band_key);
+        assert_eq!(
+            run.arrival_residue(),
+            0,
+            "{}: arrival closure",
+            run.band_key
+        );
+        assert_eq!(run.w4a5_residue(), 0, "{}: $04A5 closure", run.band_key);
+        assert_eq!(
+            run.head_edge_balance(),
+            0,
+            "{}: head/tickinc closure",
+            run.band_key
+        );
+    }
+    // The head/tickinc difference their headline publishes (fuzzL 1816 / 1815) is
+    // accounted for by their own edge-exemption column and by nothing else. Pinning which
+    // row it is stops "the two columns agree" and "they differ by one" both being
+    // quotable from the same table.
+    let asymmetric_edges: Vec<&str> = TICK_UPSTREAM_RUNS
+        .iter()
+        .filter(|r| r.edge_head_only != r.edge_tickinc_only)
+        .map(|r| r.band_key)
+        .collect();
+    // Arrival-vs-lap semantics has exactly one published witness today; if a second band
+    // run reports re-entry, "a station count is an arrival count" gains a witness and this
+    // pin has to move with it.
+    let reentry_bands: Vec<&str> = TICK_UPSTREAM_RUNS
+        .iter()
+        .filter(|run| run.nmi_reentry > 0)
+        .map(|run| run.band_key)
+        .collect();
+    assert_eq!(
+        reentry_bands,
+        vec!["fuzzL"],
+        "arrival-vs-lap semantics is demonstrated on exactly one published band-run"
+    );
+    let skewed_heads: Vec<&str> = TICK_UPSTREAM_RUNS
+        .iter()
+        .filter(|r| r.head != r.tickinc)
+        .map(|r| r.band_key)
+        .collect();
+    assert_eq!(
+        asymmetric_edges, skewed_heads,
+        "a head/tickinc difference with no published edge exemption is an unexplained count"
+    );
+    assert_eq!(
+        skewed_heads,
+        vec!["fuzzL"],
+        "exactly one published row is expected to have the window-edge asymmetry"
+    );
+    let boss = TICK_UPSTREAM_RUNS
+        .iter()
+        .find(|r| r.band_key == "boss")
+        .expect("boss row");
+    assert_eq!(
+        boss.tickinc, 0,
+        "the boss window's scheduling rows are silent"
+    );
+    assert_eq!(
+        boss.w4a5_from_load_loop, 1294,
+        "the load-loop share their §6 publishes"
+    );
+    assert_eq!(
+        boss.w4a5_writes, 1295,
+        "their W4a5 count for the boss window"
+    );
+    assert!(
+        boss.w4a5_from_load_loop * 2 > boss.w4a5_writes,
+        "the load loop has to be the majority pusher for this row to say anything about \
+         load windows at all"
+    );
+    // A-1's own note spelled the load-loop writer `$F436`; their roster has no fourth
+    // station. The reconciliation is that the label is inside the instruction's span.
+    let inc_writers: Vec<&str> = TICK_COUNTER_WRITERS
+        .iter()
+        .filter(|w| w.instr == "INC $04A5")
+        .map(|w| w.tail_log)
+        .collect();
+    assert_eq!(
+        inc_writers,
+        vec!["$EDF2", "$F437"],
+        "the observed roster holds two increments: the tickinc tail and the load-loop tail, \
+         so A-1's '$F436' cannot be a third station"
+    );
+    assert!(
+        tick_upstream_findings()
+            .iter()
+            .all(|f| !matches!(f, TickUpstreamFinding::LegacyWriterLabelOutsideSpan { .. })),
+        "{} no longer falls inside a three-byte $04A5 increment's span, so 'same station, \
+         different spelling' has stopped being the reconciliation and the A-1 note needs a \
+         real answer",
+        LEGACY_A1_SECOND_WRITER_LOG
+    );
+    // Their §7 tail for the main-loop increment is the column that has to agree with a
+    // bus station; their §2 skeleton's `$EDF0` does not. Pin which one the register
+    // follows, so the skeleton cannot be quietly re-promoted by paraphrase.
+    let tickinc = *TICK_COUNTER_WRITERS
+        .iter()
+        .find(|w| w.tail_log == "$EDF2")
+        .expect("tickinc writer");
+    assert_eq!(tickinc.start_log, Some("$EDEF"));
+    assert_eq!(tickinc.byte_len, 3);
+    // Their §2 skeleton's label for the same instruction, quoted rather than paraphrased.
+    const SKELETON_LABEL: &str = "$EDF0";
+    let start = log_label(tickinc.start_log.unwrap_or_default()).expect("roster start");
+    let tail = log_label(tickinc.tail_log).expect("roster tail");
+    let skeleton = log_label(SKELETON_LABEL).expect("skeleton label");
+    assert_ne!(
+        skeleton, start,
+        "the skeleton label and the roster start were made equal, which quietly deletes a \
+         published disagreement instead of resolving it"
+    );
+    assert_eq!(
+        u32::from(start) + u32::try_from(tickinc.byte_len).unwrap(),
+        u32::from(tail),
+        "the roster column has to be one instruction long: start plus bytes lands on the \
+         published bus station"
+    );
+    assert_ne!(
+        u32::from(skeleton) + u32::try_from(tickinc.byte_len).unwrap(),
+        u32::from(tail),
+        "the skeleton label now lands on the published station too, so both spellings are \
+         being quoted as the same instruction boundary — the exact off-by-one shape their \
+         p120b lesson is about"
+    );
+}
+
+/// The same roster checked against the **bytes the repository carries**, which is where
+/// "仅三站" stops being a sentence about somebody else's scanner.
+///
+/// This is a recomputation over shared bytes, not a second instrument: the crate reads
+/// the same 256 KiB image the forensic line recorded. Nothing here is dynamic — a byte
+/// pattern is not a decoded instruction and an instruction is not an execution. That
+/// distinction is why the second half of the leg pins a **gap** rather than closing one:
+/// the ROM holds `$04A5` write patterns that no band ever fired, so their roster's
+/// "闭合" is a statement about five windows and this crate may not quote it as a domain.
+#[test]
+fn the_far_wrap_roster_and_the_writers_are_the_bytes_the_rom_holds() {
+    let image = rom();
+    assert_eq!(
+        image.rom_md5, "b83eaf48d6047101ad604c830ba44e3a",
+        "the image this leg reads is not the ROM the goldens were recorded against"
+    );
+    // Byte and offset arms only. The coherence arms live in the leg above; letting this
+    // one answer for both would mean a ledger edit could borrow this leg's red, and then
+    // "the bytes moved" and "a transcription drifted" would be the same signal.
+    let all = tick_upstream_rom_findings(image);
+    let byte_arms: Vec<&TickUpstreamFinding> = all
+        .iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Bytes)
+        .collect();
+    assert!(
+        byte_arms.is_empty(),
+        "the register no longer matches the bytes the repository carries: {byte_arms:?}"
+    );
+    assert_eq!(
+        byte_pattern_sites(image, &JSR_FAR_WRAP_BYTES),
+        FAR_WRAP_CALL_SITES
+            .iter()
+            .map(|s| s.jsr_phys)
+            .collect::<Vec<u32>>(),
+        "their §1's exhaustiveness claim (three sites) no longer matches the image, so the \
+         ring's driver roster is neither theirs nor the bytes' — do not quote either"
+    );
+    for site in FAR_WRAP_CALL_SITES {
+        // `spelling_ok` (ret == jsr + 3) is deliberately **not** re-asked here: it compares
+        // two labels and no byte, so it is leg A's kind of claim and it already arrives as
+        // `TickUpstreamFinding::SiteSpelling`. This leg asks only label-against-byte
+        // questions, so a ret label that drifts reddens exactly one leg.
+        assert!(
+            site.coordinate_ok(),
+            "{} / ph${:05x}: the logical and physical labels no longer name the same byte",
+            site.jsr_log,
+            site.jsr_phys
+        );
+        assert_eq!(
+            image.window::<3>(site.jsr_phys),
+            JSR_FAR_WRAP_BYTES,
+            "ph${:05x} is not the JSR the roster claims",
+            site.jsr_phys
+        );
+    }
+    let main_loop_sites: Vec<&FarWrapCallSite> = FAR_WRAP_CALL_SITES
+        .iter()
+        .filter(|s| s.reaches_tick_head)
+        .collect();
+    assert_eq!(
+        main_loop_sites.len(),
+        1,
+        "the dichotomy that explains a silent chain station is 'on the tick-head path or \
+         not'; two sites on it would blur it"
+    );
+    assert_eq!(main_loop_sites[0].jsr_log, "$EDC0");
+    // The gap: patterns the ROM holds, stations the bands fired at.
+    let (unobserved_inc, sta_sites) = tick_writer_gap_sites(image);
+    assert_eq!(
+        unobserved_inc,
+        vec![0x1_f349],
+        "the byte-pattern/inc observation gap moved: either a band now fires a third \
+         increment (their roster's wording has to move with it) or the ROM image moved \
+         (this crate's pin is stale) — either way 'the counter has two pushers' is now \
+         the wrong sentence to quote"
+    );
+    assert_eq!(
+        sta_sites.len(),
+        5,
+        "the ROM's `STA $04A5` occurrences moved; five bands never fired one, and that \
+         negative reading is scoped to those bands, not to the ROM"
+    );
+    let observed: Vec<u32> = TICK_COUNTER_WRITERS
+        .iter()
+        .filter(|w| w.instr == "INC $04A5")
+        .filter_map(|w| log_label(w.start_log.unwrap_or_default()))
+        .map(|start| u32::from(start) + 0x1_0000)
+        .collect();
+    let patterns = byte_pattern_sites(image, &INC_04A5_BYTES);
+    assert_eq!(
+        observed.len(),
+        2,
+        "the observed roster must stay a strict subset of the byte patterns for the \
+         two-calibre statement to hold"
+    );
+    assert!(
+        observed.iter().all(|o| patterns.contains(o)) && patterns.len() > observed.len(),
+        "the roster {observed:?} is not a strict subset of the patterns {patterns:?}: \
+         roster closure and byte patterns are different classes and were merged somewhere"
+    );
+    assert_eq!(
+        observed.len() + unobserved_inc.len(),
+        byte_pattern_sites(image, &INC_04A5_BYTES).len(),
+        "observed plus unobserved no longer partitions the image's increment occurrences, \
+         so 'the roster is a subset of the patterns' is no longer the relation being stated"
+    );
+    assert_eq!(
+        sta_sites,
+        byte_pattern_sites(image, &STA_04A5_BYTES),
+        "the gap helper's second list is no longer exactly the `STA $04A5` class: the two \
+         opcode classes have been merged into one list somewhere"
+    );
+    assert!(
+        sta_sites.iter().all(|site| !observed.contains(site)),
+        "a `STA $04A5` occurrence and an observed `INC` station are the same offset, which \
+         means the two opcode classes have been conflated somewhere in this register"
+    );
+}
+
+/// Why a window can show a running scan ring next to a chain station reading zero, and
+/// what this crate is **not** entitled to say about its own three rows.
+///
+/// Their roster has exactly one site on the tick-head path. The two title sites reach the
+/// far wrap without passing the tick head or the increment at all (their §4, published
+/// for one window by frame-set identity), so "ring runs, chain silent" is a structural
+/// consequence of *which site* is driving, not a coincidence and not an instrument
+/// artefact. [`RingWithoutChain::driver_sites`] carries that attribution for the three
+/// rows, and the finding arms keep it from degenerating into a nameless station or into
+/// the one station that would make the silence inexplicable.
+///
+/// Two limits this leg exists to keep in words:
+///   * the attribution is **inferred** for these rows — their frame-set identity is
+///     published for the boss title window, not for L06 / play_l12 / advL2 — and this
+///     crate ran no tape;
+///   * the `115` of these rows and the `114` of their title-loop row are different
+///     objects (a lap count against a frame count, and their §4's `114` is a **frame set**
+///     compared to another frame set). The sum checked below is a transcription check
+///     between two documents that happens to land on the same number; it is not an
+///     identity of objects and must never be quoted as reconciling the two quantities.
+#[test]
+fn the_ring_rows_with_a_silent_chain_station_have_a_structural_reason() {
+    // This leg's arms only: the driver attribution. The per-row checks below re-ask the
+    // same two questions directly, so a drift shows up whether it travels through the
+    // findings list or straight through a row's fields.
+    let findings = tick_upstream_findings();
+    let attribution: Vec<&TickUpstreamFinding> = findings
+        .iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Attribution)
+        .collect();
+    assert!(
+        attribution.is_empty(),
+        "the ring's driver attribution lost its structural reason: {attribution:?}"
+    );
+    let boss = TICK_UPSTREAM_RUNS
+        .iter()
+        .find(|r| r.band_key == "boss")
+        .expect("boss row");
+    for row in TICK_AXIS_RING_WITHOUT_CHAIN {
+        assert!(
+            !row.driver_sites.is_empty(),
+            "{}: a row whose chain station reads zero names no driver at all, which leaves \
+             the silence unexplained instead of published",
+            row.band
+        );
+        for site in row.driver_sites.iter().copied() {
+            let known = FAR_WRAP_CALL_SITES
+                .iter()
+                .find(|known| known.jsr_log == site)
+                .unwrap_or_else(|| panic!("{}: driver {site} is not in their roster", row.band));
+            assert!(
+                !known.reaches_tick_head,
+                "{}: driver {site} reaches the tick head, so this row now claims a running \
+                 ring with a silent chain station on the very path that would fill it",
+                row.band
+            );
+        }
+        assert_eq!(
+            row.ring_laps,
+            boss.title_loop_frames + boss.title_one_shot,
+            "{}: this row's lap count and the boss title window's lap-side columns no \
+             longer transcribe the same figure — and even when they do, that is two \
+             documents agreeing, never an identity of objects: their s4's 114 is a FRAME \
+             count (a frame set compared with another frame set), this row's 115 is a lap \
+             count, and 114 is not a lap count of anything",
+            row.band
+        );
+        assert_ne!(
+            row.ring_laps, boss.title_loop_frames,
+            "{}: a lap count was set equal to a frame count somewhere",
+            row.band
+        );
+    }
+    // Coverage trip-wire: their five bands and this crate's three rows share no window,
+    // so everything their §8 proves about hook re-entry is outside these rows.
+    let covered: Vec<&str> = TICK_AXIS_RING_WITHOUT_CHAIN
+        .iter()
+        .filter(|row| {
+            let label = row.window_label();
+            TICK_UPSTREAM_RUNS.iter().any(|run| {
+                let tape = run.tape.rsplit('/').next().unwrap_or(run.tape);
+                let row_tape = row.band.split_whitespace().next().unwrap_or("");
+                Some(run.window) == label && !row_tape.is_empty() && row_tape == tape
+            })
+        })
+        .map(|row| row.band)
+        .collect();
+    assert_eq!(
+        covered,
+        Vec::<&str>::new(),
+        "a row of this register now sits in a window their tick-upstream ledger also \
+         publishes: good — the re-entry reading becomes quotable for it. Until then do NOT \
+         write 'no hook re-entry in these windows', which is unpublished here, and note \
+         their re-entry reading holds on exactly one published band-run (fuzzL, 2 cases)"
+    );
+    // Which band-run demonstrates the arrival-vs-lap distinction is a fact about the
+    // ledger, not about these rows' attribution, so it is pinned in the transcription leg.
 }

@@ -3052,6 +3052,26 @@ pub struct RingWithoutChain {
     /// day one window is re-run through a clean channel that row flips and the others
     /// do not.
     pub machine: MachineStatus,
+    /// The `JSR $FC43` sites this crate takes to be the ring's driver in these windows,
+    /// by logical address ([`FAR_WRAP_CALL_SITES`]).
+    ///
+    /// **Inferred, not measured here, and not measured in these three windows.** Their
+    /// P5b143 §4 publishes the attribution for one window — a boss title segment, where
+    /// the title loop's frame set and the arrivals returning to `$EFC6` are the *same set
+    /// of frames* — on top of a `JSR $FC43` roster exactly three sites wide (§1). These
+    /// rows' own labels say "post boot", the boot→title transition the same line
+    /// describes as "tick 头不跑而 far-wrap 逐圈被调", so the title sites are the only
+    /// ones in the roster that fit.
+    ///
+    /// What the field buys is a check, not an answer:
+    /// [`TickUpstreamFinding::UnknownDriverSite`] goes red when the attribution names a
+    /// site nobody has listed, and
+    /// [`TickUpstreamFinding::SilentChainWithoutStructuralReason`] goes red when it names
+    /// only sites that reach the tick head — the one attribution that would make a silent
+    /// chain station an accident instead of a structural consequence. Neither arm
+    /// re-measures anything, and neither turns their one-window attribution into a
+    /// measurement of these three windows.
+    pub driver_sites: &'static [&'static str],
 }
 
 impl RingWithoutChain {
@@ -3061,6 +3081,19 @@ impl RingWithoutChain {
     /// lesson, applied to a row instead of a file).
     pub fn window_declared_in_band_label(&self) -> bool {
         self.band.contains("window [") && self.band.contains("boots ")
+    }
+
+    /// The half-open window the band label carries (`"[26099,27000)"`), or `None` when
+    /// the label has lost it. Only here so a leg can ask whether a row's window is the
+    /// **same window** some other register publishes counts for — which, as of their
+    /// P5b143, none of them are: that ledger covers five other bands, so "no hook
+    /// re-entry inside these rows' windows" is unpublished here rather than measured.
+    #[must_use]
+    pub fn window_label(&self) -> Option<&'static str> {
+        const MARK: &str = "window [";
+        let start = self.band.find(MARK)? + MARK.len() - 1;
+        let end = start + 1 + self.band[start..].find(')')?;
+        Some(&self.band[start..end + 1])
     }
 }
 
@@ -3199,6 +3232,7 @@ pub const TICK_AXIS_RING_WITHOUT_CHAIN: &[RingWithoutChain] = &[
         slot_reads: 805,
         chain_entries: 0,
         cites: "P5b137 s2 row L06 (sha 6cfd30db)",
+        driver_sites: &["$EFC3", "$EF8A"],
         machine: MachineStatus::Reverified(
             "P5b141 s2 clean rerun, win [25900,27400) cut to this row (boots for that run: \
              not published there), evidence/p5b141_bootclean.md sha256 c55038889dacdf02a243f8ec50d4e3069e2eaad7b33c1a2c77a15095422fde05",
@@ -3210,6 +3244,7 @@ pub const TICK_AXIS_RING_WITHOUT_CHAIN: &[RingWithoutChain] = &[
         slot_reads: 805,
         chain_entries: 0,
         cites: "P5b137 s2 row play_l12 (sha 6cfd30db)",
+        driver_sites: &["$EFC3", "$EF8A"],
         machine: MachineStatus::Reverified(
             "P5b141 s2 clean rerun, full 100000f boots 3 (bootclean@f48584/f82110), \
              evidence/p5b141_bootclean.md sha256 c55038889dacdf02a243f8ec50d4e3069e2eaad7b33c1a2c77a15095422fde05",
@@ -3221,6 +3256,7 @@ pub const TICK_AXIS_RING_WITHOUT_CHAIN: &[RingWithoutChain] = &[
         slot_reads: 805,
         chain_entries: 0,
         cites: "P5b137 s2 row advL2 (sha 6cfd30db)",
+        driver_sites: &["$EFC3", "$EF8A"],
         machine: MachineStatus::Reverified(
             "P5b141 s2 clean rerun, full 50000f boots 2, evidence/p5b141_bootclean.md \
              sha256 c55038889dacdf02a243f8ec50d4e3069e2eaad7b33c1a2c77a15095422fde05",
@@ -3244,6 +3280,788 @@ pub const TICK_AXIS_RING_WITHOUT_CHAIN: &[RingWithoutChain] = &[
 /// same body. Whether the trampoline lands exactly on the target's entry cell is the
 /// batch's claim, not this crate's measurement.
 pub const VECTOR_TABLE_ALIASES: &[(u8, u8)] = &[(59, 47)];
+
+// ---------------------------------------------------------------------------
+// The tick axis's upstream: who reaches the chain entry, and who pushes the
+// counter (P5c79, over the forensic line's P5b143)
+// ---------------------------------------------------------------------------
+
+/// A logical CPU address label (`$EDC0`) as the number it names, or `None` when the
+/// text is not such a label. Sibling of [`station_label`], which parses the same
+/// line's `ph$…` **physical** labels: the two coordinate systems name the same bytes
+/// and must never be compared as text, so each gets its own parser and the bridge
+/// between them is stated as arithmetic ([`FarWrapCallSite::coordinate_ok`]).
+#[must_use]
+pub fn log_label(text: &str) -> Option<u16> {
+    let digits = text.strip_prefix('$')?;
+    u16::from_str_radix(digits, 16).ok()
+}
+
+/// A `JSR $FC43` call site: the only way the ROM reaches the far-wrap entry that
+/// carries the seven-slot scan ring, and therefore the only way the ring has a driver.
+///
+/// Their P5b143 §1 publishes this roster by **two** paths that agree: a static scan of
+/// the image for the three bytes `20 43 FC`, and the per-band `ret` histogram of a hook
+/// at the entry (l12/play1/advL4 = `{edc3}`; boss = `{efc6, ef8d}`; fuzzL = all three).
+/// This crate adds a third path over the bytes the repository itself carries
+/// ([`crate::prgimage::PrgImage`], ROM md5 `b83eaf48d6047101ad604c830ba44e3a`): scan the
+/// same image for the same three bytes and check the sites are these three, at these
+/// offsets ([`tick_upstream_rom_findings`]). That is a recomputation over shared bytes,
+/// **not** a second instrument, so it says nothing about execution — not that any site
+/// ran, and not how often. Which band reached which site stays their dynamic reading.
+///
+/// `reaches_tick_head` is where the two title sites differ from the main-loop one, and
+/// it is the structural reason a window can show a running ring next to a silent chain
+/// station: their §2 puts the main-loop site on the path `head → ring → spin → tickinc →
+/// modesel`, and their §4 says the title loop's site is reached "不经 head、不经 spin" —
+/// one `JSR` per video frame, straight into the far wrap.
+#[derive(Debug, Clone, Copy)]
+pub struct FarWrapCallSite {
+    /// Logical address of the `JSR` itself.
+    pub jsr_log: &'static str,
+    /// Logical address it returns to: the value their `ret` histogram keys on, and the
+    /// only thing that tells two sites apart in a dynamic reading.
+    pub ret_log: &'static str,
+    /// Physical offset of the `JSR` in the 256 KiB image (their `ph$1XXXX` label is
+    /// exactly that offset).
+    pub jsr_phys: u32,
+    /// Their name for the path this site sits on.
+    pub role: &'static str,
+    /// Whether this site is on a path that reaches the tick head (`$ED88`) and the
+    /// `INC $04A5` row at all. Their reading of the main loop's shape, not a
+    /// disassembly this crate ran.
+    pub reaches_tick_head: bool,
+    /// Document, section, and full sha of the file that publishes the roster.
+    pub cites: &'static str,
+}
+
+impl FarWrapCallSite {
+    /// `JSR abs` is three bytes, so a site's return address is its own address plus
+    /// three. A roster row whose `ret` disagrees with its `jsr` is a transcription
+    /// slip, and their dynamic roster is keyed on that value — a wrong `ret` label
+    /// silently moves arrivals from one site's column to another's.
+    #[must_use]
+    pub fn spelling_ok(&self) -> bool {
+        match (log_label(self.jsr_log), log_label(self.ret_log)) {
+            (Some(jsr), Some(ret)) => u32::from(ret) == u32::from(jsr) + 3,
+            _ => false,
+        }
+    }
+
+    /// The bridge between the two coordinate systems, pinned instead of assumed. All
+    /// three sites sit in the `$C000..$FFFF` half of 16 KiB block 7, where their `ph`
+    /// label is the logical address plus `$10000`. Editing one column alone — the
+    /// classic way a bank reading gets "corrected" onto different bytes — goes red here
+    /// rather than leaving this register describing other bytes.
+    #[must_use]
+    pub fn coordinate_ok(&self) -> bool {
+        log_label(self.jsr_log).is_some_and(|jsr| u32::from(jsr) + 0x1_0000 == self.jsr_phys)
+    }
+}
+
+/// Their three sites, in their own order (§1).
+pub const FAR_WRAP_CALL_SITES: [FarWrapCallSite; 3] = [
+    FarWrapCallSite {
+        jsr_log: "$EDC0",
+        ret_log: "$EDC3",
+        jsr_phys: 0x1_edc0,
+        role: "main loop: the site whose lap runs head, spin, and tickinc as well",
+        reaches_tick_head: true,
+        cites: "P5b143 s1/s2, evidence/p5b143_tick_upstream.md sha256 548db89b8f68c8a7baf901ee31a1071d8ee0fe5315af75c8e15fbd1a58f7f718",
+    },
+    FarWrapCallSite {
+        jsr_log: "$EF8A",
+        ret_log: "$EF8D",
+        jsr_phys: 0x1_ef8a,
+        role: "title entry: one arrival, not a loop",
+        reaches_tick_head: false,
+        cites: "P5b143 s1/s4, evidence/p5b143_tick_upstream.md sha256 548db89b8f68c8a7baf901ee31a1071d8ee0fe5315af75c8e15fbd1a58f7f718",
+    },
+    FarWrapCallSite {
+        jsr_log: "$EFC3",
+        ret_log: "$EFC6",
+        jsr_phys: 0x1_efc3,
+        role: "title loop: one arrival per video frame, bypassing head and spin",
+        reaches_tick_head: false,
+        cites: "P5b143 s1/s4, evidence/p5b143_tick_upstream.md sha256 548db89b8f68c8a7baf901ee31a1071d8ee0fe5315af75c8e15fbd1a58f7f718",
+    },
+];
+
+/// A **bus-observed** writer of `$04A5` — the cell requirement A-1 calls "a counter,
+/// not a beat source" — as their five-band roster publishes it.
+///
+/// Two calibres have to stay apart here, and this type is where they are kept apart in
+/// code rather than in a footnote. The roster is an *execution observation*: complete
+/// for the five windows it was recorded in, silent about the rest of the ROM. The ROM
+/// also holds occurrences of the same opcode bytes that no band ever fired
+/// ([`byte_pattern_sites`]), and those are a *byte pattern*, not a decoded site — their
+/// own §7 warns that a linear disassembly of a data region produces readable garbage
+/// lines (their p120b PHANTOM precedent). So the roster is not a domain and the pattern
+/// list is not a roster. [`tick_upstream_rom_findings`] checks the one relation that
+/// does hold in both directions — every observed `INC` writer sits on a byte-pattern
+/// occurrence — and [`tick_writer_gap_sites`] hands over the gap between the two sets as
+/// numbers, because a gap that quietly reaches zero means the roster's wording has to be
+/// revisited, not that the ROM changed.
+#[derive(Debug, Clone, Copy)]
+pub struct TickCounterWriter {
+    /// Logical address the write instruction **starts** at, where their §7 publishes
+    /// one. `None` for the boot memset, whose entry is a loop rather than a single
+    /// instruction (their roster leaves the start column blank there, and this row
+    /// carries no instruction length either).
+    pub start_log: Option<&'static str>,
+    /// Logical address of the **following** instruction: their P5b3 convention is that a
+    /// writer's station label is the PC after the write, not the address of it.
+    pub tail_log: &'static str,
+    /// The same station as a physical offset (their `ph` label).
+    pub tail_phys: u32,
+    /// Mnemonic plus operand, as their table spells it.
+    pub instr: &'static str,
+    /// Byte length of that instruction, which is what turns `start` and `tail` into one
+    /// statement rather than two unrelated labels ([`TickCounterWriter::span_ok`]).
+    pub byte_len: usize,
+    /// Their attribution for the station.
+    pub role: &'static str,
+    /// Document, section, and full sha.
+    pub cites: &'static str,
+}
+
+impl TickCounterWriter {
+    /// `start + byte_len == tail`, when a start is published; a row with no start is
+    /// only allowed to carry no length either, so the missing check cannot hide behind
+    /// a fabricated one.
+    ///
+    /// The arithmetic is also the whole content of a disagreement inside their batch:
+    /// their §2 skeleton labels the main-loop increment `$EDF0`, while their §7 roster —
+    /// the column computed from the instruction's bytes, which is the column that has to
+    /// agree with a bus station — says `$EDEF`, and only `$EDEF` plus three bytes lands
+    /// on their published tail `$EDF2`. The bytes agree with the roster: `log $EDE9` is
+    /// `AD A5 04` = `lda $04a5`, so the skeleton's line is not an instruction boundary.
+    /// That is their p120b PHANTOM shape, and this register follows the roster.
+    #[must_use]
+    pub fn span_ok(&self) -> bool {
+        match self.start_log {
+            None => self.byte_len == 0,
+            Some(start) => match (log_label(start), log_label(self.tail_log)) {
+                (Some(start), Some(tail)) => {
+                    u32::from(start) + self.byte_len as u32 == u32::from(tail)
+                }
+                _ => false,
+            },
+        }
+    }
+
+    /// The same bridge as [`FarWrapCallSite::coordinate_ok`]: every station here sits in
+    /// the `$C000..$FFFF` half of 16 KiB block 7, so `tail_phys - tail_log == $10000`.
+    #[must_use]
+    pub fn coordinate_ok(&self) -> bool {
+        log_label(self.tail_log).is_some_and(|tail| u32::from(tail) + 0x1_0000 == self.tail_phys)
+    }
+}
+
+/// The three observed writers, exactly their §7 table (their NEG account: roster-outside
+/// writes are zero in all five bands, which is what makes "closed" the right word for
+/// those windows and for those windows only).
+pub const TICK_COUNTER_WRITERS: [TickCounterWriter; 3] = [
+    TickCounterWriter {
+        start_log: Some("$EDEF"),
+        tail_log: "$EDF2",
+        tail_phys: 0x1_edf2,
+        instr: "INC $04A5",
+        byte_len: 3,
+        role: "main-loop tickinc: two bus writes per tick, the RMW pair",
+        cites: "P5b143 s7 roster row ph$1edf2 with start ph$1edef, evidence/p5b143_tick_upstream.md sha256 548db89b8f68c8a7baf901ee31a1071d8ee0fe5315af75c8e15fbd1a58f7f718",
+    },
+    TickCounterWriter {
+        start_log: Some("$F434"),
+        tail_log: "$F437",
+        tail_phys: 0x1_f437,
+        instr: "INC $04A5",
+        byte_len: 3,
+        role: "stage load loop $F430: pushes the counter once per VBlank while the whole scheduling family stays silent",
+        cites: "P5b143 s6/s7 roster row ph$1f437 with start ph$1f434, evidence/p5b143_tick_upstream.md sha256 548db89b8f68c8a7baf901ee31a1071d8ee0fe5315af75c8e15fbd1a58f7f718",
+    },
+    TickCounterWriter {
+        start_log: None,
+        tail_log: "$FD7D",
+        tail_phys: 0x1_fd7d,
+        instr: "boot memset",
+        byte_len: 0,
+        role: "reset clears the counter to 0",
+        cites: "P5b143 s7 roster row ph$1fd7d (start column blank there), evidence/p5b143_tick_upstream.md sha256 548db89b8f68c8a7baf901ee31a1071d8ee0fe5315af75c8e15fbd1a58f7f718",
+    },
+];
+
+/// How this crate's own page-6 note spells the load-loop writer: `$F436`.
+///
+/// Kept as a constant because reconciling it is a check rather than a sentence. A-1's
+/// note names a second `$04A5` writer that is not a fourth row in their roster, and the
+/// resolution is that the label sits **inside** the load-loop instruction's span:
+/// `$F434 + 3 == $F437`, three bytes, one station, one instruction (`EE A5 04`, checked
+/// against the image at offset `0x1f434` by [`tick_upstream_rom_findings`]).
+/// [`TickUpstreamFinding::LegacyWriterLabelOutsideSpan`] is the tooth. What is settled is
+/// "not a fourth writer"; what is **not** settled is which coordinate habit produced
+/// `$F436`, and the A-1 note keeps its wording about *what* the counter is.
+pub const LEGACY_A1_SECOND_WRITER_LOG: &str = "$F436";
+
+/// `JSR $FC43` as three bytes.
+pub const JSR_FAR_WRAP_BYTES: [u8; 3] = [0x20, 0x43, 0xFC];
+
+/// `INC $04A5` as three bytes.
+pub const INC_04A5_BYTES: [u8; 3] = [0xEE, 0xA5, 0x04];
+
+/// `STA $04A5` as three bytes — the other way the counter could be written, no
+/// occurrence of which any band has fired.
+pub const STA_04A5_BYTES: [u8; 3] = [0x8D, 0xA5, 0x04];
+
+/// Every offset where `pattern` occurs in the physical image, overlapping occurrences
+/// included. **Byte patterns, not sites**: an occurrence proves the bytes are there, not
+/// that a decoder or the machine treats them as an instruction. Their §7's own caution
+/// is exactly why this hands back offsets instead of stations.
+#[must_use]
+pub fn byte_pattern_sites(image: &crate::prgimage::PrgImage, pattern: &[u8]) -> Vec<u32> {
+    assert!(!pattern.is_empty(), "an empty pattern matches everywhere");
+    let bytes = &image.bytes;
+    let mut hits = Vec::new();
+    if bytes.len() < pattern.len() {
+        return hits;
+    }
+    for start in 0..=bytes.len() - pattern.len() {
+        if bytes[start..start + pattern.len()] == *pattern {
+            hits.push(u32::try_from(start).unwrap_or(u32::MAX));
+        }
+    }
+    hits
+}
+
+/// One band-run of their five-band tick-upstream ledger, transcribed.
+///
+/// Every count is theirs ([`TickUpstreamRun::cites`]); this crate ran no tape. What the
+/// type buys is the arithmetic *between* columns — four identities that close on all
+/// five rows with no slack and no exemption
+/// ([`TickUpstreamRun::ring_residue`], [`TickUpstreamRun::arrival_residue`],
+/// [`TickUpstreamRun::w4a5_residue`], [`TickUpstreamRun::head_edge_balance`], plus the
+/// window/frame agreement of [`TickUpstreamRun::window_span`]) — so a paraphrase that
+/// quietly changes one column has to break an identity to survive.
+///
+/// Two columns are labelled to block two confusions that are one step apart and both
+/// cheap to make. `title_loop_frames` is their `tloop` row, **one line per frame**: a
+/// frame count, never a lap count (their boss figure `114` next to a ring of `115` is a
+/// category error waiting to be misread, not a discrepancy). `nmi_reentry` counts
+/// **arrivals at the hook**: their §8's mechanism is an NMI landing after the `JSR` has
+/// pushed its return address and before the body runs, so the RTI re-arrives and the lap
+/// counts `2` at the station while the ring still counts `1`. Arrival semantics, not
+/// execution semantics — which is also why `far_wrap_arrivals_total` can legitimately
+/// exceed `ring_laps`, and why a station count and a lap count are different objects.
+#[derive(Debug, Clone, Copy)]
+pub struct TickUpstreamRun {
+    /// The key their expect file uses for the band.
+    pub band_key: &'static str,
+    /// Tape file, taken from the `--tape` column of their own run script
+    /// (`tools/p143_runs.sh`) rather than guessed from the short key. Note the boss band
+    /// is the P5b113 probe tape, not one of the golden tapes.
+    pub tape: &'static str,
+    /// The window they cut, half-open, as their `--win` column prints it. **Their**
+    /// window: none of this crate's own registers use these bounds (see the coverage
+    /// trip-wire in `tests/tick_axis_audit.rs`).
+    pub window: &'static str,
+    /// Their `frame` row for the run: the window's own span has to agree with it.
+    pub frames_published: usize,
+    /// Arrivals at the main-loop tick head row.
+    pub head: usize,
+    /// Arrivals at the main-loop increment row.
+    pub tickinc: usize,
+    /// Arrivals whose return address is `$EDC3`, i.e. from the main-loop site — their
+    /// `chain` column.
+    pub chain_arrivals: usize,
+    /// Ring laps of the far wrap in the window.
+    pub ring_laps: usize,
+    /// Frames in which their `tloop` station row fired (a **frame** count, see above).
+    pub title_loop_frames: usize,
+    /// Arrivals from the one-shot title site: their §4 publishes the boss row (f34234),
+    /// and their §1 `ret` roster plus the HANDOFF 176 §1 decomposition give one for
+    /// fuzzL. Zero where the roster holds only `{edc3}`.
+    pub title_one_shot: usize,
+    /// Arrivals re-counted by an NMI landing mid-`JSR` (arrival semantics).
+    pub nmi_reentry: usize,
+    /// Total `$04A5` bus writes in the window.
+    pub w4a5_writes: usize,
+    /// Those writes attributed to the boot memset station.
+    pub w4a5_from_boot: usize,
+    /// Those writes attributed to the stage load loop station.
+    pub w4a5_from_load_loop: usize,
+    /// Their `c2_exempt` column: edge laps with a `head` row and no `tickinc` row.
+    pub edge_head_only: usize,
+    /// Their `c2_exempt` column, other direction.
+    pub edge_tickinc_only: usize,
+    /// All far-wrap arrivals in the window, every return address folded in.
+    pub far_wrap_arrivals_total: usize,
+    /// Document, section, and file sha the row is copied from.
+    pub cites: &'static str,
+}
+
+impl TickUpstreamRun {
+    /// `ring = chain + title_loop + title_one_shot`: where the ring's laps come from.
+    /// Zero on all five rows, including the mixed one (fuzzL runs boot → title →
+    /// in-game, so it carries a chain column *and* a title column).
+    #[must_use]
+    pub fn ring_residue(&self) -> i64 {
+        i64::try_from(self.ring_laps).unwrap_or(i64::MAX)
+            - i64::try_from(self.chain_arrivals + self.title_loop_frames + self.title_one_shot)
+                .unwrap_or(i64::MAX)
+    }
+
+    /// `arrivals = ring + reentry`: the arrival-side closure that their §8 exemption is
+    /// exactly large enough to close. Zero on all five rows.
+    #[must_use]
+    pub fn arrival_residue(&self) -> i64 {
+        i64::try_from(self.far_wrap_arrivals_total).unwrap_or(i64::MAX)
+            - i64::try_from(self.ring_laps + self.nmi_reentry).unwrap_or(i64::MAX)
+    }
+
+    /// `writes = 2 x tickinc + boot + load_loop`: the RMW pair plus the two stations that
+    /// push the counter without being ticks. Zero on all five rows — and on the boss row
+    /// the load-loop share is 1294 of 1295 writes with `tickinc` at zero, so "increments
+    /// inside a load window are not ticks" is arithmetic here rather than a wording
+    /// choice.
+    #[must_use]
+    pub fn w4a5_residue(&self) -> i64 {
+        i64::try_from(self.w4a5_writes).unwrap_or(i64::MAX)
+            - i64::try_from(2 * self.tickinc + self.w4a5_from_boot + self.w4a5_from_load_loop)
+                .unwrap_or(i64::MAX)
+    }
+
+    /// `head - tickinc == head_only - tickinc_only`: the two main-loop columns close once
+    /// their published window-edge exemptions are folded in. Zero on all five rows; fuzzL
+    /// is the one row whose edge columns are asymmetric (`1` and `0`), which is where its
+    /// headline `1816 / 1815` difference lives.
+    #[must_use]
+    pub fn head_edge_balance(&self) -> i64 {
+        let head_side = i64::try_from(self.head).unwrap_or(i64::MAX)
+            - i64::try_from(self.tickinc).unwrap_or(i64::MAX);
+        let edge_side = i64::try_from(self.edge_head_only).unwrap_or(i64::MAX)
+            - i64::try_from(self.edge_tickinc_only).unwrap_or(i64::MAX);
+        head_side - edge_side
+    }
+
+    /// Frames the `window` label spans, or `None` when the label is not a half-open
+    /// `[a,b)`. A window that no longer spans the frame count their own file publishes
+    /// for the run means one of the two was retyped.
+    #[must_use]
+    pub fn window_span(&self) -> Option<usize> {
+        let inner = self.window.strip_prefix('[')?.strip_suffix(')')?;
+        let (from, to) = inner.split_once(',')?;
+        let from: u64 = from.trim().parse().ok()?;
+        let to: u64 = to.trim().parse().ok()?;
+        usize::try_from(to.checked_sub(from)?).ok()
+    }
+}
+
+/// Their five rows: `tools/p143_runs.sh` for the tape/window columns,
+/// `evidence/p5b143_expect.json` for the counts, and §2/§4/§6/§8 of the ledger for the
+/// decompositions the share fields read.
+pub const TICK_UPSTREAM_RUNS: [TickUpstreamRun; 5] = [
+    TickUpstreamRun {
+        band_key: "l12",
+        tape: "tapes/tape_play_l12.json",
+        window: "[9000,9500)",
+        frames_published: 500,
+        head: 70,
+        tickinc: 70,
+        chain_arrivals: 71,
+        ring_laps: 71,
+        title_loop_frames: 0,
+        title_one_shot: 0,
+        nmi_reentry: 0,
+        w4a5_writes: 140,
+        w4a5_from_boot: 0,
+        w4a5_from_load_loop: 0,
+        edge_head_only: 1,
+        edge_tickinc_only: 1,
+        far_wrap_arrivals_total: 71,
+        cites: "P5b143 s2 row l12, evidence/p5b143_tick_upstream.md sha256 548db89b8f68c8a7baf901ee31a1071d8ee0fe5315af75c8e15fbd1a58f7f718",
+    },
+    TickUpstreamRun {
+        band_key: "play1",
+        tape: "tapes/tape_play1.json",
+        window: "[3227,3827)",
+        frames_published: 600,
+        head: 300,
+        tickinc: 300,
+        chain_arrivals: 300,
+        ring_laps: 300,
+        title_loop_frames: 0,
+        title_one_shot: 0,
+        nmi_reentry: 0,
+        w4a5_writes: 600,
+        w4a5_from_boot: 0,
+        w4a5_from_load_loop: 0,
+        edge_head_only: 1,
+        edge_tickinc_only: 1,
+        far_wrap_arrivals_total: 300,
+        cites: "P5b143 s2 row play1, evidence/p5b143_tick_upstream.md sha256 548db89b8f68c8a7baf901ee31a1071d8ee0fe5315af75c8e15fbd1a58f7f718",
+    },
+    TickUpstreamRun {
+        band_key: "advL4",
+        tape: "tapes/tape_advL4.json",
+        window: "[9700,10100)",
+        frames_published: 400,
+        head: 29,
+        tickinc: 29,
+        chain_arrivals: 30,
+        ring_laps: 30,
+        title_loop_frames: 0,
+        title_one_shot: 0,
+        nmi_reentry: 0,
+        w4a5_writes: 58,
+        w4a5_from_boot: 0,
+        w4a5_from_load_loop: 0,
+        edge_head_only: 1,
+        edge_tickinc_only: 1,
+        far_wrap_arrivals_total: 30,
+        cites: "P5b143 s2 row advL4, evidence/p5b143_tick_upstream.md sha256 548db89b8f68c8a7baf901ee31a1071d8ee0fe5315af75c8e15fbd1a58f7f718",
+    },
+    TickUpstreamRun {
+        band_key: "fuzzL",
+        tape: "tapes/tape_fuzz_long.json",
+        window: "[0,4000)",
+        frames_published: 4000,
+        head: 1816,
+        tickinc: 1815,
+        chain_arrivals: 840,
+        ring_laps: 955,
+        title_loop_frames: 114,
+        title_one_shot: 1,
+        nmi_reentry: 2,
+        w4a5_writes: 3633,
+        w4a5_from_boot: 1,
+        w4a5_from_load_loop: 2,
+        edge_head_only: 1,
+        edge_tickinc_only: 0,
+        far_wrap_arrivals_total: 957,
+        cites: "P5b143 s2/s8 row fuzzL plus HANDOFF 176 s1's decomposition 957 = 840 + 114 + 1 + 2, evidence/p5b143_tick_upstream.md sha256 548db89b8f68c8a7baf901ee31a1071d8ee0fe5315af75c8e15fbd1a58f7f718",
+    },
+    TickUpstreamRun {
+        band_key: "boss",
+        tape: "evidence/p5b113_tape_bossinj_s3.json",
+        window: "[34214,35200)",
+        frames_published: 986,
+        head: 0,
+        tickinc: 0,
+        chain_arrivals: 0,
+        ring_laps: 115,
+        title_loop_frames: 114,
+        title_one_shot: 1,
+        nmi_reentry: 0,
+        w4a5_writes: 1295,
+        w4a5_from_boot: 1,
+        w4a5_from_load_loop: 1294,
+        edge_head_only: 0,
+        edge_tickinc_only: 0,
+        far_wrap_arrivals_total: 115,
+        cites: "P5b143 s4/s6 row boss (the pure title segment after the f34214 restart), evidence/p5b143_tick_upstream.md sha256 548db89b8f68c8a7baf901ee31a1071d8ee0fe5315af75c8e15fbd1a58f7f718",
+    },
+];
+
+/// What the registers above can say about each other. Empty means coherent, not proven:
+/// every input is a transcription, and no arm here re-measures a tape.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TickUpstreamFinding {
+    /// A call site's `ret` label is not its `jsr` label plus three.
+    SiteSpelling {
+        jsr_log: &'static str,
+        ret_log: &'static str,
+    },
+    /// A `ph` label and a logical label in the same row stopped naming the same byte
+    /// under the bridge this crate states in prose. Covers both tables.
+    SiteCoordinate { log: &'static str, phys: u32 },
+    /// A register row carries no landed file sha, so "their §N says" cannot be checked.
+    RowWithoutLandedCitation { row: &'static str },
+    /// An identity between published columns stopped closing.
+    LedgerResidue {
+        band: &'static str,
+        ledger: &'static str,
+        residue: i64,
+    },
+    /// `head - tickinc` disagreed with the published edge exemptions, which are the only
+    /// thing that makes the main loop's two columns agree.
+    HeadEdgeBalanceBroken { band: &'static str, imbalance: i64 },
+    /// A run's window label no longer spans the frame count published for it.
+    WindowSpanDisagrees {
+        band: &'static str,
+        window: &'static str,
+        frames_published: usize,
+        span: Option<usize>,
+    },
+    /// A writer row's start and tail are not one instruction apart. Their §2 skeleton and
+    /// §7 roster disagree by one byte on the main-loop station; the register follows the
+    /// roster, because that is the column that has to agree with a bus station.
+    WriterSpanBroken { tail_log: &'static str },
+    /// This crate's A-1 note's spelling of the load-loop writer no longer falls inside
+    /// that instruction's span, so "same station, different spelling" has stopped being
+    /// the reconciliation.
+    LegacyWriterLabelOutsideSpan { label: &'static str },
+    /// A driver site named by a [`RingWithoutChain`] row is not in their call-site
+    /// roster, so the row would attribute the ring to a station nobody has listed.
+    UnknownDriverSite {
+        band: &'static str,
+        site: &'static str,
+    },
+    /// A row says the chain station counted nothing while naming **only** driver sites
+    /// that reach the tick head, which removes the structural reason the two counters can
+    /// differ and leaves the row asserting a coincidence.
+    SilentChainWithoutStructuralReason {
+        band: &'static str,
+        site: &'static str,
+    },
+    /// The image does not hold the three bytes of a registered `JSR` at the physical
+    /// offset the roster gives, i.e. the register is describing other bytes.
+    SiteBytesDiffer {
+        jsr_log: &'static str,
+        jsr_phys: u32,
+        found: [u8; 3],
+    },
+    /// The image's occurrences of `JSR $FC43` are no longer exactly the registered sites:
+    /// their §1's "仅三站" recomputed from the bytes this repository carries.
+    FarWrapPatternRosterDiffers { found: Vec<u32>, registered: usize },
+    /// An observed writer station does not sit on an occurrence of its own opcode bytes,
+    /// i.e. the roster and the image disagree about which instruction ran.
+    ObservedWriterOutsideBytePatterns {
+        tail_log: &'static str,
+        expected_phys: u32,
+    },
+}
+
+/// Which leg of `tests/tick_axis_audit.rs` answers for an arm of [`TickUpstreamFinding`].
+///
+/// The match is **exhaustive on purpose**: a new arm has to be given an owner before the
+/// crate compiles, so it cannot join the enum and silently belong to no leg. Each leg of
+/// the three-legged tick-upstream audit judges only its own arms, which is what keeps a
+/// mutation in the byte arm from being caught by a ledger reading and vice versa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TickUpstreamArm {
+    /// The published ledgers and rosters, read as text: transcription and coherence.
+    Transcription,
+    /// The ROM image itself: do the registered sites hold the bytes their mnemonic needs.
+    Bytes,
+    /// Attribution: which driver site answers for a row whose chain station is silent.
+    Attribution,
+}
+
+impl TickUpstreamFinding {
+    /// The leg that owes this arm an answer.
+    #[must_use]
+    pub fn arm(&self) -> TickUpstreamArm {
+        match self {
+            TickUpstreamFinding::SiteSpelling { .. }
+            | TickUpstreamFinding::RowWithoutLandedCitation { .. }
+            | TickUpstreamFinding::LedgerResidue { .. }
+            | TickUpstreamFinding::HeadEdgeBalanceBroken { .. }
+            | TickUpstreamFinding::WindowSpanDisagrees { .. }
+            | TickUpstreamFinding::WriterSpanBroken { .. }
+            | TickUpstreamFinding::LegacyWriterLabelOutsideSpan { .. } => {
+                TickUpstreamArm::Transcription
+            }
+            TickUpstreamFinding::SiteCoordinate { .. }
+            | TickUpstreamFinding::SiteBytesDiffer { .. }
+            | TickUpstreamFinding::FarWrapPatternRosterDiffers { .. }
+            | TickUpstreamFinding::ObservedWriterOutsideBytePatterns { .. } => {
+                TickUpstreamArm::Bytes
+            }
+            TickUpstreamFinding::UnknownDriverSite { .. }
+            | TickUpstreamFinding::SilentChainWithoutStructuralReason { .. } => {
+                TickUpstreamArm::Attribution
+            }
+        }
+    }
+}
+
+/// Coherence of the three registers above, plus the driver attribution carried on
+/// [`TICK_AXIS_RING_WITHOUT_CHAIN`]. Nothing here reads the ROM; the byte-level arms are
+/// in [`tick_upstream_rom_findings`], which the same leg calls.
+#[must_use]
+pub fn tick_upstream_findings() -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    for site in FAR_WRAP_CALL_SITES {
+        if !site.spelling_ok() {
+            findings.push(TickUpstreamFinding::SiteSpelling {
+                jsr_log: site.jsr_log,
+                ret_log: site.ret_log,
+            });
+        }
+        if !site.coordinate_ok() {
+            findings.push(TickUpstreamFinding::SiteCoordinate {
+                log: site.jsr_log,
+                phys: site.jsr_phys,
+            });
+        }
+        if landed_sha(site.cites).is_none() {
+            findings.push(TickUpstreamFinding::RowWithoutLandedCitation { row: site.jsr_log });
+        }
+    }
+    for writer in TICK_COUNTER_WRITERS {
+        if !writer.span_ok() {
+            findings.push(TickUpstreamFinding::WriterSpanBroken {
+                tail_log: writer.tail_log,
+            });
+        }
+        if !writer.coordinate_ok() {
+            findings.push(TickUpstreamFinding::SiteCoordinate {
+                log: writer.tail_log,
+                phys: writer.tail_phys,
+            });
+        }
+        if landed_sha(writer.cites).is_none() {
+            findings.push(TickUpstreamFinding::RowWithoutLandedCitation {
+                row: writer.tail_log,
+            });
+        }
+    }
+    let legacy = log_label(LEGACY_A1_SECOND_WRITER_LOG);
+    let reconciled = legacy.is_some_and(|legacy| {
+        TICK_COUNTER_WRITERS.iter().any(|writer| {
+            match (
+                log_label(writer.start_log.unwrap_or_default()),
+                log_label(writer.tail_log),
+            ) {
+                (Some(start), Some(tail)) => {
+                    writer.instr == "INC $04A5"
+                        && writer.byte_len == 3
+                        && u32::from(start) <= u32::from(legacy)
+                        && u32::from(legacy) < u32::from(tail)
+                }
+                _ => false,
+            }
+        })
+    });
+    if !reconciled {
+        findings.push(TickUpstreamFinding::LegacyWriterLabelOutsideSpan {
+            label: LEGACY_A1_SECOND_WRITER_LOG,
+        });
+    }
+    for run in TICK_UPSTREAM_RUNS {
+        if landed_sha(run.cites).is_none() {
+            findings.push(TickUpstreamFinding::RowWithoutLandedCitation { row: run.band_key });
+        }
+        let span = run.window_span();
+        if span != Some(run.frames_published) {
+            findings.push(TickUpstreamFinding::WindowSpanDisagrees {
+                band: run.band_key,
+                window: run.window,
+                frames_published: run.frames_published,
+                span,
+            });
+        }
+        for (ledger, residue) in [
+            ("ring = chain + title loop + one-shot", run.ring_residue()),
+            ("arrivals = ring + reentry", run.arrival_residue()),
+            (
+                "writes = 2 x tickinc + boot + load loop",
+                run.w4a5_residue(),
+            ),
+        ] {
+            if residue != 0 {
+                findings.push(TickUpstreamFinding::LedgerResidue {
+                    band: run.band_key,
+                    ledger,
+                    residue,
+                });
+            }
+        }
+        let balance = run.head_edge_balance();
+        if balance != 0 {
+            findings.push(TickUpstreamFinding::HeadEdgeBalanceBroken {
+                band: run.band_key,
+                imbalance: balance,
+            });
+        }
+    }
+    for row in TICK_AXIS_RING_WITHOUT_CHAIN {
+        for site in row.driver_sites.iter().copied() {
+            let Some(found) = FAR_WRAP_CALL_SITES
+                .iter()
+                .find(|known| known.jsr_log == site)
+            else {
+                findings.push(TickUpstreamFinding::UnknownDriverSite {
+                    band: row.band,
+                    site,
+                });
+                continue;
+            };
+            if row.chain_entries == 0 && found.reaches_tick_head {
+                findings.push(TickUpstreamFinding::SilentChainWithoutStructuralReason {
+                    band: row.band,
+                    site,
+                });
+            }
+        }
+    }
+    findings
+}
+
+/// The byte-level arms: the register's addresses checked against the bytes the
+/// repository carries. Empty means the roster points where it says it points, and the
+/// image holds no `JSR $FC43` outside it. Both classes are **static** — nothing here
+/// observed an execution, and a byte pattern is not a decoded site.
+#[must_use]
+pub fn tick_upstream_rom_findings(image: &crate::prgimage::PrgImage) -> Vec<TickUpstreamFinding> {
+    let mut findings = tick_upstream_findings();
+    let jsr_sites = byte_pattern_sites(image, &JSR_FAR_WRAP_BYTES);
+    let registered: Vec<u32> = FAR_WRAP_CALL_SITES
+        .iter()
+        .map(|site| site.jsr_phys)
+        .collect();
+    if jsr_sites != registered {
+        findings.push(TickUpstreamFinding::FarWrapPatternRosterDiffers {
+            found: jsr_sites,
+            registered: registered.len(),
+        });
+    }
+    for site in FAR_WRAP_CALL_SITES {
+        let found = image.window::<3>(site.jsr_phys);
+        if found != JSR_FAR_WRAP_BYTES {
+            findings.push(TickUpstreamFinding::SiteBytesDiffer {
+                jsr_log: site.jsr_log,
+                jsr_phys: site.jsr_phys,
+                found,
+            });
+        }
+    }
+    let inc_sites = byte_pattern_sites(image, &INC_04A5_BYTES);
+    for writer in TICK_COUNTER_WRITERS {
+        let Some(start) = log_label(writer.start_log.unwrap_or_default()) else {
+            continue;
+        };
+        let expected_phys = u32::from(start) + 0x1_0000;
+        if !inc_sites.contains(&expected_phys) {
+            findings.push(TickUpstreamFinding::ObservedWriterOutsideBytePatterns {
+                tail_log: writer.tail_log,
+                expected_phys,
+            });
+        }
+    }
+    findings
+}
+
+/// The gap between the ROM's byte patterns for `$04A5` writes and what five bands
+/// observed: `(occurrences of `[`INC_04A5_BYTES`]` with no observed station, all
+/// occurrences of `[`STA_04A5_BYTES`]`)`. Returned as two lists rather than one count
+/// because the two are different classes from the roster, and neither is a domain: an
+/// unobserved occurrence is the ROM saying the band never went there, not a writer the
+/// roster missed.
+#[must_use]
+pub fn tick_writer_gap_sites(image: &crate::prgimage::PrgImage) -> (Vec<u32>, Vec<u32>) {
+    let observed: Vec<u32> = TICK_COUNTER_WRITERS
+        .iter()
+        .filter(|writer| writer.instr == "INC $04A5")
+        .filter_map(|writer| log_label(writer.start_log.unwrap_or_default()))
+        .map(|start| u32::from(start) + 0x1_0000)
+        .collect();
+    let unobserved_inc = byte_pattern_sites(image, &INC_04A5_BYTES)
+        .into_iter()
+        .filter(|phys| !observed.contains(phys))
+        .collect();
+    (unobserved_inc, byte_pattern_sites(image, &STA_04A5_BYTES))
+}
 
 /// Multiset difference `a - b` of two `(gap, count)` tables, zero entries dropped.
 pub fn station_gap_delta(a: &[(u64, usize)], b: &[(u64, usize)]) -> Vec<(u64, i64)> {
