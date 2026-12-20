@@ -71,6 +71,15 @@ use double_dragon_ii::golden_audit::{
     TICK_AXIS_STATION_GAP_DELTA, TICK_COUNTER_WRITERS, TICK_UPSTREAM_RUNS, VECTOR_TABLE_ALIASES,
 };
 use double_dragon_ii::golden_audit::{frames_all_slots_set, frames_any_slot_set};
+use double_dragon_ii::golden_audit::{
+    w4a5_abs_write_sites, w4a5_attribution_findings, w4a5_census_findings,
+    w4a5_census_rom_findings, w4a5_indexed_store_sites, w4a5_published_alias_classes,
+    W4A5BandCensus, EC_GAP_CLASSIFICATIONS, W4A5_ALIAS_PUBLISHED_AS_LOAD,
+    W4A5_ALIAS_PUBLISHED_AS_STORE, W4A5_ALIAS_PUBLISHED_SITES, W4A5_ALIAS_STORE_MIN_BASE,
+    W4A5_ALIAS_STORE_SITES, W4A5_ALIAS_UNBOUNDED_CANDIDATES, W4A5_BAND_CENSUS, W4A5_BOOT_INDIRECT,
+    W4A5_BYTE_RUNS, W4A5_CELL, W4A5_CENSUS_SITES, W4A5_SHARED_PREAMBLE_BYTES,
+    W4A5_SHARED_PREAMBLE_SITES,
+};
 use double_dragon_ii::prgimage::{default_prg_image_path, read_prg_image, PrgImage};
 use double_dragon_ii::trace::{default_trace_path, default_trace_v2_path, default_trace_v3_path};
 use std::collections::{BTreeMap, BTreeSet};
@@ -2438,4 +2447,391 @@ fn the_spin_escape_does_not_reach_the_rows_whose_chain_station_is_silent() {
             row.band
         );
     }
+}
+#[test]
+fn the_nine_band_w4a5_census_closes_on_its_own_columns() {
+    // Transcription arms only: their own columns against each other, per band. This leg never
+    // reads the ROM and never runs a tape, so green means "the transcription is coherent", not
+    // "the machine was measured to do this".
+    let census = w4a5_census_findings();
+    let transcribing: Vec<&TickUpstreamFinding> = census
+        .iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Transcription)
+        .collect();
+    assert!(
+        transcribing.is_empty(),
+        "the $04A5 census register no longer closes on itself: {transcribing:?}"
+    );
+
+    // Nine bands, and nine *separate* rows: the register's whole point is that there is no
+    // pooled $04A5 total to quote.
+    let keys: BTreeSet<&str> = W4A5_BAND_CENSUS.iter().map(|band| band.band_key).collect();
+    assert_eq!(
+        keys.len(),
+        W4A5_BAND_CENSUS.len(),
+        "two band rows now share a key, so per-band citation has become ambiguous"
+    );
+
+    for band in W4A5_BAND_CENSUS {
+        assert_eq!(
+            band.closure_residue(),
+            0,
+            "{}: total {} is not boot row + sum(multiplicand x arrivals), so the census \
+             register and their dynamic totals disagree about one writer somewhere",
+            band.band_key,
+            band.w4a5_total
+        );
+        assert_eq!(
+            band.census_sum(),
+            band.w4a5_total,
+            "{}: the published station rows do not add up to the published total",
+            band.band_key
+        );
+        assert!(
+            band.boot_row_matches_boots(),
+            "{}: the boot row is {}, but the band published {} boot(s); that row is one write \
+             per reset, which is the only place this register ties a $04A5 count to a reset",
+            band.band_key,
+            band.census_at(W4A5_BOOT_INDIRECT.station_phys),
+            band.boots
+        );
+        assert!(
+            band.keys_are_registered(),
+            "{}: a census station or arrival key is neither the boot station nor three bytes \
+             past a registered site, which means this register and their file are keyed \
+             differently and counts are silently moving between sites",
+            band.band_key
+        );
+        // Multi-boot discipline (their P5b140 warning, applied to my own citations): a number
+        // from a band that reset more than once has to carry its boot count where it is quoted.
+        if band.boots > 1 {
+            let spelled = match band.boots {
+                2 => "two",
+                3 => "three",
+                _ => "",
+            };
+            assert!(
+                band.boots < 4 && band.cites.contains(spelled),
+                "{}: this row resets {} times, so its citation has to name the boot count in \
+                 words (the P5b140 cross-boot poisoning warning is about exactly this); cites = \
+                 {:?}",
+                band.band_key,
+                band.boots,
+                band.cites
+            );
+        }
+    }
+
+    // The two pinfail rows their §4 prose left out of its list but their expect file carries.
+    // Pinned to the **file**, because that is the difference I am reporting to them: prose
+    // six bands, file nine.
+    let pinfail_of = |key: &str| -> Vec<(&'static str, usize)> {
+        W4A5_BAND_CENSUS
+            .iter()
+            .find(|band| band.band_key == key)
+            .unwrap_or_else(|| panic!("no band row {key}"))
+            .pinfail
+            .into_iter()
+            .filter(|(name, _)| !name.is_empty())
+            .collect()
+    };
+    assert_eq!(
+        pinfail_of("l12"),
+        vec![("pinfail:8ca6", 2_834)],
+        "l12's pinfail row is in their expect file but not in their §4 prose list; if this \
+         number moved, the prose is the thing that drifted"
+    );
+    assert_eq!(
+        pinfail_of("advL4"),
+        vec![("pinfail:8ca6", 238), ("pinfail:91d5", 30)],
+        "advL4 carries two pinfail keys in the file and none of them appears in the prose list"
+    );
+    // Their §3's false reading, kept impossible: bank-2 passings of the same logical address
+    // must never land in an arrival column, which is why arrivals are keyed by physical site.
+    for band in W4A5_BAND_CENSUS {
+        for (phys, label) in [(0x1_8ca3, "ph$18ca3"), (0x1_91d2, "ph$191d2")] {
+            let _ = label;
+            assert_eq!(
+                band.arrival_at(phys),
+                0,
+                "{}: bank-6 site {label} now shows arrivals while the same logical address is \
+                 also reported as a pinfail passing; that is the exact confusion their §3 says \
+                 once produced four bogus witnesses",
+                band.band_key
+            );
+        }
+    }
+}
+
+#[test]
+fn the_w4a5_roster_is_the_bytes_the_rom_holds_and_the_boot_writer_stays_outside_the_census() {
+    // Byte arms only. The census's blind spot has to be a byte fact in this repository, not a
+    // sentence in their ledger: `sta ($04),Y` is not one of the nine absolute-write opcodes, so
+    // no scan of theirs could have found the boot clear, and it is nevertheless a writer.
+    let image = rom();
+    assert_eq!(
+        image.rom_md5, "b83eaf48d6047101ad604c830ba44e3a",
+        "the image this leg reads is not the ROM the goldens were recorded against"
+    );
+    let rom_findings = w4a5_census_rom_findings(image);
+    let byte_arms: Vec<&TickUpstreamFinding> = rom_findings
+        .iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Bytes)
+        .collect();
+    assert!(
+        byte_arms.is_empty(),
+        "the $04A5 roster no longer matches the bytes the repository carries: {byte_arms:?}"
+    );
+
+    // The roster is recomputed, not transcribed: nine absolute writes, same offsets.
+    let census = w4a5_abs_write_sites(image);
+    let registered: Vec<u32> = W4A5_CENSUS_SITES.iter().map(|site| site.phys).collect();
+    assert_eq!(
+        census, registered,
+        "the image's absolute-write class for $04A5 is no longer their nine sites"
+    );
+    assert_eq!(census.len(), 9, "their census headline is nine sites");
+
+    assert_eq!(
+        image.window::<2>(W4A5_BOOT_INDIRECT.phys),
+        W4A5_BOOT_INDIRECT.bytes,
+        "ph${:05x} is no longer `sta ($04),Y`, so the indirect-store mechanism behind the \
+         census's blind spot is not what this register says it is",
+        W4A5_BOOT_INDIRECT.phys
+    );
+    assert!(
+        W4A5_BOOT_INDIRECT.outside_direct_census(),
+        "the boot clear's opcode is now inside the nine, so the blind spot this register keeps \
+         is gone and the sentence about it has to be rewritten"
+    );
+    assert!(
+        !census.contains(&W4A5_BOOT_INDIRECT.phys),
+        "ph${:05x} appeared in a direct-opcode census, which contradicts the mechanism this \
+         register documents",
+        W4A5_BOOT_INDIRECT.phys
+    );
+    assert!(
+        W4A5_BOOT_INDIRECT.span_ok(),
+        "the boot station is no longer ph+2, so the census's station convention moved"
+    );
+
+    // Runs pinned to "exactly once, at the published offset" — occurrence twice is as bad as
+    // moved, because the offset alone would still look right.
+    for (label, run, expected) in W4A5_BYTE_RUNS {
+        let found = byte_pattern_sites(image, run);
+        assert_eq!(
+            found,
+            vec![expected],
+            "{label}: expected this run once at ph${expected:05x}"
+        );
+    }
+
+    // The shared preamble, and the reason it matters: two of its three copies are identical for
+    // eighteen bytes and both contain an `INC $04A5`, so the byte class cannot separate the
+    // wait loop from the load ring — only the branch after the increment can. Pinning this
+    // stops anyone (including a future me) from reading "INC $04A5 at ph$1f349" as an identity
+    // for the wait loop.
+    let preamble = byte_pattern_sites(image, &W4A5_SHARED_PREAMBLE_BYTES);
+    assert_eq!(
+        preamble,
+        W4A5_SHARED_PREAMBLE_SITES.to_vec(),
+        "the NMI-arming preamble moved off its three sites"
+    );
+    assert_eq!(
+        image.window::<18>(0x1_f33a),
+        image.window::<18>(0x1_f425),
+        "the wait loop and the load ring were supposed to share an eighteen-byte prologue; if \
+         that stopped being true the byte class got stronger and the caveat above is stale"
+    );
+    assert_eq!(
+        0x1_f349 - 0x1_f33a,
+        0x1_f434 - 0x1_f425,
+        "the two increments are no longer at the same offset inside their shared prologue"
+    );
+
+    // Alias face, stated as a reading with its window rather than as a roster.
+    let (loads, stores) = w4a5_published_alias_classes(image);
+    assert_eq!(
+        (loads, stores),
+        (W4A5_ALIAS_PUBLISHED_AS_LOAD, W4A5_ALIAS_PUBLISHED_AS_STORE),
+        "the twenty published alias candidates are no longer nineteen loads plus one store in \
+         the image; that reading is what keeps 'alias class, zero hits' from being read as \
+         'no writer came from the alias class'"
+    );
+    let mine = w4a5_indexed_store_sites(image, W4A5_CELL, W4A5_ALIAS_STORE_MIN_BASE);
+    assert_eq!(
+        mine.len(),
+        W4A5_ALIAS_STORE_SITES.len(),
+        "this crate's own indexed-store set moved: {mine:?}"
+    );
+    for (found, pinned) in mine.iter().zip(W4A5_ALIAS_STORE_SITES) {
+        assert_eq!(
+            (
+                found.phys,
+                found.opcode,
+                found.base,
+                found.index,
+                found.reach
+            ),
+            (
+                pinned.phys,
+                pinned.opcode,
+                pinned.base,
+                pinned.index,
+                pinned.reach
+            ),
+            "indexed-store candidate ph${:05x} no longer matches the register",
+            pinned.phys
+        );
+    }
+    let shared: Vec<u32> = mine
+        .iter()
+        .map(|site| site.phys)
+        .filter(|phys| W4A5_ALIAS_PUBLISHED_SITES.contains(phys))
+        .collect();
+    assert_eq!(
+        shared,
+        vec![0x3_f9dd],
+        "this crate's store set and their published alias rows are supposed to be disjoint \
+         except for ph$3f9dd; the two lists answer different questions and must not be merged"
+    );
+    let unbounded = w4a5_indexed_store_sites(image, W4A5_CELL, 0).len();
+    assert_eq!(
+        unbounded, W4A5_ALIAS_UNBOUNDED_CANDIDATES,
+        "the windowless indexed-store class moved, so the number that gives 'the alias class' \
+         its meaning without a window is stale"
+    );
+    assert!(
+        unbounded > mine.len(),
+        "the window stopped narrowing anything, which means 'the alias class' is no longer a \
+         claim that needs a window attached"
+    );
+
+    // Their §6's answer to my P5c80 question, checked against the gap rather than against prose.
+    let gap = ec_writer_gap_sites(image);
+    for (phys, label, classification, _) in EC_GAP_CLASSIFICATIONS {
+        assert!(
+            gap.contains(&phys),
+            "{label} is classified as {classification} but is no longer in the gap between the \
+             `sta $ec` byte class and their eight-site roster: {gap:?}"
+        );
+    }
+}
+
+#[test]
+fn attributing_the_wait_loop_counter_buys_the_beat_axis_nothing() {
+    // Attribution arms only, plus the reading that makes this batch a subtraction: naming what
+    // ph$1f349 *is* removes a candidate beat source and adds nothing to my axis.
+    let image = rom();
+    let attributed = w4a5_attribution_findings(image);
+    let attribution: Vec<&TickUpstreamFinding> = attributed
+        .iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Attribution)
+        .collect();
+    assert!(
+        attribution.is_empty(),
+        "the wait-loop counter was promoted to a writer row, or an abstained value lost the \
+         only witness it had: {attribution:?}"
+    );
+
+    // The negative reading, per band and by name: nine bands, zero arrivals at the wait loop.
+    let mut named = Vec::new();
+    for band in W4A5_BAND_CENSUS {
+        assert_eq!(
+            band.arrival_at(0x1_f349),
+            0,
+            "{}: the wait-loop increment has now been observed, so 'not a beat source' is no \
+             longer a nine-band zero reading and needs re-arguing",
+            band.band_key
+        );
+        named.push(band.band_key);
+    }
+    assert_eq!(
+        named,
+        vec!["play1", "l12", "advL4", "boss", "fuzzL", "menu", "pause", "over", "script"],
+        "the nine bands are the ones their P5b147 published; a renamed row means the citation \
+         below points at a different table"
+    );
+
+    // The loop's own arithmetic, so the attribution is checkable from the image: the increment
+    // sits four bytes into the run whose head is ph$1f345, and the loop's last byte is a `beq`
+    // whose displacement lands back on that head.
+    let (label, run, head) = W4A5_BYTE_RUNS[0];
+    assert_eq!(head, 0x1_f345, "{label}: the wait-loop head moved");
+    assert_eq!(
+        &run[4..7],
+        &INC_04A5_BYTES[..],
+        "{label}: the increment inside the loop is no longer INC $04A5"
+    );
+    assert_eq!(
+        head + 4,
+        0x1_f349,
+        "the census site is not the loop's increment"
+    );
+    assert_eq!(
+        run[run.len() - 2],
+        0xF0,
+        "expected a beq as the loop's last branch"
+    );
+    // The branch's own address is head + len - 2, so the instruction after it is head + len,
+    // and its target is that plus the signed displacement.
+    let after_branch = i64::from(head) + i64::from(run.len() as u32);
+    let target = after_branch + i64::from(run[run.len() - 1]) - 256;
+    assert_eq!(
+        target,
+        i64::from(head),
+        "the loop no longer branches back onto its own head, so these bytes do not make \
+         ph$1f349 a spin counter"
+    );
+
+    // And it is still not one of my three observed writers.
+    let (unobserved_inc, _sta_sites) = tick_writer_gap_sites(image);
+    assert_eq!(
+        TICK_COUNTER_WRITERS.len(),
+        3,
+        "the writer roster grew; ph$1f349 must not be added to it on the strength of this batch"
+    );
+    assert!(
+        unobserved_inc.contains(&0x1_f349),
+        "the wait-loop increment left the unobserved class without any band ever firing it"
+    );
+
+    // The row whose witnesses do not close: three bands fire it, the walker abstains on its
+    // value, and the immediate two bytes before it follows an RTS. One bus reading plus one
+    // linear adjacency is a coincidence worth recording, not two legs.
+    let observers = W4A5BandCensus::bands_observing_site(0x1_92c2);
+    let mut sorted = observers.clone();
+    sorted.sort_unstable();
+    assert_eq!(
+        sorted,
+        vec!["advL4", "boss", "l12"],
+        "ph$192c2's band witnesses moved; its value proof still abstains, so this list is the \
+         only thing that says the byte pattern runs"
+    );
+    let abstained = W4A5_CENSUS_SITES
+        .iter()
+        .find(|site| site.phys == 0x1_92c2)
+        .unwrap_or_else(|| panic!("ph$192c2 left the roster"));
+    assert!(
+        abstained.static_value.is_none() && !abstained.in_range,
+        "their walker's abstention on ph$192c2 became a proof; then the linear-adjacency note \
+         above has to be deleted, not left beside a proof"
+    );
+    assert_eq!(
+        image.window::<2>(0x1_92bf),
+        [0x60, 0xA9],
+        "the byte before the #$40 immediate is supposed to be an RTS: that is why this crate \
+         calls the immediate linear adjacency instead of a basic block"
+    );
+
+    // What the batch did not buy: A-1 is still open, and an attributed counter is not a
+    // sampled field.
+    let a1 = AXIS_REQUIREMENTS
+        .iter()
+        .find(|row| row.id == "A-1")
+        .unwrap_or_else(|| panic!("A-1 left the axis requirements"));
+    assert!(
+        a1.satisfied_by.is_none(),
+        "A-1 was closed by attributing a writer instead of by sampling the field"
+    );
 }

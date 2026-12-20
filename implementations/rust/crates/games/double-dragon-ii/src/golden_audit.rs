@@ -3898,6 +3898,127 @@ pub enum TickUpstreamFinding {
         row: &'static str,
         starve_band: &'static str,
     },
+    /// A `$04A5` census row is keyed by an address that is neither the boot station nor one
+    /// instruction past a registered site. Silent key drift is the bad case here: the numbers
+    /// stay plausible while moving from one station to another.
+    CensusKeysUnregistered { band: &'static str },
+    /// A band's census rows no longer add up to the total published for it.
+    CensusSumDiffersFromTotal {
+        band: &'static str,
+        census_sum: usize,
+        total: usize,
+    },
+    /// `total - boot row - sum(multiplicand x arrivals)` left the band. This is the identity
+    /// that says the nine static rows plus the indirect boot write account for the tape; a
+    /// residue is either a new writer, a missing station, or a transcription slip.
+    CensusClosureResidue { band: &'static str, residue: i64 },
+    /// A band's boot-clear row is no longer one write per boot — which is also the row that
+    /// stops a multi-boot band's total from looking like a single-boot one.
+    BootRowDisagreesWithBoots {
+        band: &'static str,
+        boot_row: usize,
+        boots: usize,
+    },
+    /// A station's row is neither one nor two times its site's arrivals, i.e. the RMW
+    /// multiplicand stopped being what makes an `INC` cost two bus writes.
+    CensusMultiplicandDiffers {
+        band: &'static str,
+        ph_label: &'static str,
+        published: usize,
+        expected: usize,
+    },
+    /// A site whose value their walker could prove posted a different byte than it proves. The
+    /// arm that keeps "the dynamic reading matches the static value" a check instead of a
+    /// sentence.
+    StaticValueDisagreesWithObservedPost {
+        ph_label: &'static str,
+        band: &'static str,
+        static_value: u8,
+        post: u8,
+    },
+    /// The countdown row's delta histogram no longer accounts for its own count, or is no longer
+    /// the two equal halves that make it RMW double writes.
+    CountdownSplitDiffers {
+        band: &'static str,
+        row: usize,
+        low: usize,
+        high: usize,
+    },
+    /// A `pinfail` row carries a key with nothing behind it: the column that separates "another
+    /// bank passed through this logical address" from "this site wrote".
+    PinFailRowWithoutCount {
+        band: &'static str,
+        key: &'static str,
+    },
+    /// Their §2 named the bands where a site fires, and the arrival columns in the same batch's
+    /// expect file say something else. Both directions matter: a prose "nine bands, zero" that
+    /// the file contradicts, and a prose witness list the file no longer supports.
+    SiteWitnessClaimDiffers {
+        ph_label: &'static str,
+        claimed: &'static [&'static str],
+        observed: Vec<&'static str>,
+    },
+    /// A plain (non-RMW) store row shows arrivals in a band but that band publishes **no** post
+    /// byte for it. This is their P5b148 ②(b) class in my own instrument: `staPost` is produced
+    /// under a condition (`0 < n <= 5`) on their side and read here under `if let Some`, so an
+    /// emptied slot used to make the static-value-vs-observed comparison skip instead of fail.
+    /// A witness that went missing has to be loud, not silent.
+    PostWithoutArrivalWitness {
+        ph_label: &'static str,
+        band: &'static str,
+    },
+    /// The reverse direction of the same hole: a band publishes a post byte for a store the
+    /// arrival column says never fired.
+    PostWitnessWithoutArrival {
+        ph_label: &'static str,
+        band: &'static str,
+    },
+    /// The register of nine is no longer exactly the image's absolute-write class for `$04A5`.
+    CensusRosterDiffersFromByteCensus { found: Vec<u32>, registered: usize },
+    /// A census row does not sit on the opcode bytes its mnemonic needs.
+    CensusSiteOffOpcodeBytes {
+        ph_label: &'static str,
+        phys: u32,
+        found: [u8; 3],
+    },
+    /// The boot clear became visible to a direct-opcode census, or its span stopped adding up:
+    /// in both cases the "the census has a blind spot, and this is it" wording is now false.
+    BootIndirectCensusBlindSpotBroken { phys: u32 },
+    /// A pinned byte run moved, disappeared, or gained a second occurrence, so the mechanism it
+    /// was pinned for is no longer the one in the image.
+    CensusByteRunMoved {
+        label: &'static str,
+        expected_phys: u32,
+        found: Vec<u32>,
+    },
+    /// The shared `$EC`-arming preamble no longer occurs at exactly the three published offsets,
+    /// so the claim that the byte class cannot separate the wait loop from the load ring needs
+    /// rewriting.
+    SharedPreambleSitesDiffer { found: Vec<u32> },
+    /// The published alias candidate rows are no longer nineteen loads plus one store in the
+    /// image. Either their scan changed what it collects, or the ROM moved; the reading this
+    /// register records has to be re-derived either way.
+    AliasPublishedClassDiffers { loads: usize, stores: usize },
+    /// This crate's own indexed-store candidate set no longer recomputes to what is registered.
+    AliasStoreSetDiffers { found: Vec<u32>, registered: usize },
+    /// The whole-image alias count moved, so the window-relative wording around the alias class
+    /// has to be re-checked before anything quotes "the alias candidates".
+    AliasUnboundedCountDiffers { found: usize },
+    /// A row of the `$EC` gap classification is no longer in the recomputed gap between the
+    /// image's `sta $ec` occurrences and their eight-site roster. The classification then
+    /// describes a site that the class no longer contains.
+    EcGapClassRowOffGapSet {
+        ph_label: &'static str,
+        gap: Vec<u32>,
+    },
+    /// The `$E0` bit-4 wait loop's `INC $04A5` is now registered as a writer row, or some band
+    /// shows it firing. Today it is attributed **and** unobserved, which is exactly what lets
+    /// A-1 keep calling `$04A5` a counter rather than a beat source; either change means that
+    /// sentence has to be revisited with it.
+    WaitLoopRegisteredAsBeatSource { observed_bands: Vec<&'static str> },
+    /// A store row whose value proof abstained lost its dynamic witness, so nothing in either
+    /// leg says the bytes are executed at all.
+    AbstainedValueWithoutDynamicWitness { ph_label: &'static str },
 }
 
 /// Which leg of `tests/tick_axis_audit.rs` answers for an arm of [`TickUpstreamFinding`].
@@ -3931,7 +4052,18 @@ impl TickUpstreamFinding {
             | TickUpstreamFinding::StarveRowNotSingleBoot { .. }
             | TickUpstreamFinding::StarveWindowOutsideLedgerWindow { .. }
             | TickUpstreamFinding::CrossBandColumnDiffers { .. }
-            | TickUpstreamFinding::CrossBandExpectedDifferenceMerged { .. } => {
+            | TickUpstreamFinding::CrossBandExpectedDifferenceMerged { .. }
+            | TickUpstreamFinding::CensusKeysUnregistered { .. }
+            | TickUpstreamFinding::CensusSumDiffersFromTotal { .. }
+            | TickUpstreamFinding::CensusClosureResidue { .. }
+            | TickUpstreamFinding::BootRowDisagreesWithBoots { .. }
+            | TickUpstreamFinding::CensusMultiplicandDiffers { .. }
+            | TickUpstreamFinding::StaticValueDisagreesWithObservedPost { .. }
+            | TickUpstreamFinding::CountdownSplitDiffers { .. }
+            | TickUpstreamFinding::PinFailRowWithoutCount { .. }
+            | TickUpstreamFinding::SiteWitnessClaimDiffers { .. }
+            | TickUpstreamFinding::PostWithoutArrivalWitness { .. }
+            | TickUpstreamFinding::PostWitnessWithoutArrival { .. } => {
                 TickUpstreamArm::Transcription
             }
             TickUpstreamFinding::SiteCoordinate { .. }
@@ -3942,10 +4074,23 @@ impl TickUpstreamFinding {
             | TickUpstreamFinding::NmiChainRunMoved { .. }
             | TickUpstreamFinding::NmiRosterByteCountDiffers { .. }
             | TickUpstreamFinding::EscapeReturnOffRosterPattern { .. }
-            | TickUpstreamFinding::RosterSiteOffBytePattern { .. } => TickUpstreamArm::Bytes,
+            | TickUpstreamFinding::RosterSiteOffBytePattern { .. }
+            | TickUpstreamFinding::CensusRosterDiffersFromByteCensus { .. }
+            | TickUpstreamFinding::CensusSiteOffOpcodeBytes { .. }
+            | TickUpstreamFinding::BootIndirectCensusBlindSpotBroken { .. }
+            | TickUpstreamFinding::CensusByteRunMoved { .. }
+            | TickUpstreamFinding::SharedPreambleSitesDiffer { .. }
+            | TickUpstreamFinding::AliasPublishedClassDiffers { .. }
+            | TickUpstreamFinding::AliasStoreSetDiffers { .. }
+            | TickUpstreamFinding::AliasUnboundedCountDiffers { .. }
+            | TickUpstreamFinding::EcGapClassRowOffGapSet { .. } => TickUpstreamArm::Bytes,
             TickUpstreamFinding::UnknownDriverSite { .. }
             | TickUpstreamFinding::SilentChainWithoutStructuralReason { .. }
-            | TickUpstreamFinding::EscapeCauseReachesRingRow { .. } => TickUpstreamArm::Attribution,
+            | TickUpstreamFinding::EscapeCauseReachesRingRow { .. }
+            | TickUpstreamFinding::WaitLoopRegisteredAsBeatSource { .. }
+            | TickUpstreamFinding::AbstainedValueWithoutDynamicWitness { .. } => {
+                TickUpstreamArm::Attribution
+            }
         }
     }
 }
@@ -4499,6 +4644,1152 @@ pub fn ec_writer_gap_sites(image: &crate::prgimage::PrgImage) -> Vec<u32> {
         .into_iter()
         .filter(|phys| !roster.contains(phys))
         .collect()
+}
+
+/// Their §1 census rule as bytes: the nine **absolute** write opcodes the census accepts
+/// (their file's own `opcodeSet`). Pinned because the census's blind spot is defined *against
+/// this set* rather than in prose: [`W4A5_BOOT_INDIRECT`] is a store the census cannot see,
+/// and in the nine bands it is the only such store. "Complete roster" and "complete list of
+/// writers" are therefore two claims, and the gap between them has an address.
+pub const W4A5_ABS_WRITE_OPCODES: [u8; 9] = [0x8D, 0x8C, 0x8E, 0xEE, 0xCE, 0x0E, 0x2E, 0x4E, 0x6E];
+
+/// Indexed store/RMW forms whose operand plus `X` or `Y` could reach `$04A5`. This is the
+/// class an absolute-address census skips **by construction**, which is why the alias question
+/// is asked separately here ([`W4A5_ALIAS_STORE_SITES`]).
+pub const W4A5_INDEXED_STORE_OPCODES: [u8; 10] =
+    [0x99, 0x9D, 0x9E, 0x9C, 0x1E, 0x3E, 0x5E, 0x7E, 0xDE, 0xFE];
+
+/// The cell the whole census is about.
+pub const W4A5_CELL: u16 = 0x04_A5;
+
+/// One of the nine sites their absolute-write census finds for `$04A5`, keeping the three
+/// code-likeness judgements (`inRange` / block / alignment seed) **apart** as their file does,
+/// instead of merging them into one boolean.
+///
+/// The type also keeps two kinds of witness apart, which is where this batch tightened
+/// something of mine. `static_value` is what their restricted symbol walker could prove from
+/// the ROM alone, and `None` records an *abstention*, never a guess. The **observed** post
+/// value lives on the band rows ([`W4A5BandCensus::post_of`]), and the only place the two meet
+/// is [`TickUpstreamFinding::StaticValueDisagreesWithObservedPost`]: `ph$1f0d7` proves `$60`
+/// statically and posts `96` in the two bands that fire it.
+///
+/// `ph$192c2` is the case where the witnesses do **not** close, and it is worth reading
+/// slowly. Their walker abstains (`in_range = false`); the image does hold `A9 40` two bytes
+/// before the `STA` — but the byte before that immediate is an `RTS` at `ph$192bf`, so the
+/// immediate is *linear adjacency*, not a proven basic block, which is exactly where their
+/// walk had to stop. A bus reading of `$40` agreeing with a linear-adjacency reading of `#$40`
+/// is a coincidence worth recording, not a second leg under the same conclusion.
+#[derive(Debug, Clone, Copy)]
+pub struct W4A5CensusSite {
+    /// Physical offset of the instruction's first byte in the 256 KiB image (their `ph`).
+    pub phys: u32,
+    /// Their own printing of that offset, so a leg can name the address it is complaining
+    /// about instead of a decimal.
+    pub ph_label: &'static str,
+    /// The logical label the machine would show: their file computes it as `ph & $FFFF`, so
+    /// the two name one byte by definition and [`W4A5CensusSite::coordinate_ok`] says so.
+    pub log_label: &'static str,
+    pub opcode: u8,
+    pub mnemonic: &'static str,
+    /// Read-modify-write rows cost **two** bus writes per execution (write-back of the old
+    /// value, then the new one). That multiplicand is the whole arithmetic of
+    /// [`W4A5BandCensus::closure_residue`], so it is a field rather than a footnote.
+    pub rmw: bool,
+    /// What their §1 table publishes as the value written, `None` where the walker abstained
+    /// or where the row is an increment with no immediate.
+    pub static_value: Option<u8>,
+    /// How that value was obtained, in their words where they gave them.
+    pub value_proof: &'static str,
+    /// Their `inRange` judgement, on its own, not folded with the other two.
+    pub in_range: bool,
+    /// Their §2's witness claim for this row: `Some(bands)` means the prose names exactly the
+    /// bands that show an arrival (`Some(&[])` is an explicit "nine bands, zero"), and `None`
+    /// means the prose makes no per-band witness claim to check. Recomputed from
+    /// [`W4A5_BAND_CENSUS`]'s arrival columns by
+    /// [`TickUpstreamFinding::SiteWitnessClaimDiffers`] — the only reason the field exists. The
+    /// arrival columns are keyed by **physical** site, which is what keeps their `pinfail`
+    /// rows (another bank passing the same logical address) out of the witness set.
+    pub witness_claim: Option<&'static [&'static str]>,
+    pub role: &'static str,
+    /// File and full sha the row is transcribed from.
+    pub cites: &'static str,
+}
+
+impl W4A5CensusSite {
+    /// Bus writes per execution.
+    #[must_use]
+    pub const fn multiplicand(&self) -> usize {
+        if self.rmw {
+            2
+        } else {
+            1
+        }
+    }
+
+    /// `ph & $FFFF == log`, their own coordinate rule for this file.
+    #[must_use]
+    pub fn coordinate_ok(&self) -> bool {
+        log_label(self.log_label).is_some_and(|log| u32::from(log) == self.phys & 0xffff)
+    }
+
+    /// The image holds this site's own opcode in front of the `$04A5` operand, and that opcode
+    /// is one of the census's nine.
+    #[must_use]
+    pub fn bytes_ok(&self, image: &crate::prgimage::PrgImage) -> bool {
+        image.window::<3>(self.phys) == [self.opcode, 0xa5, 0x04]
+            && W4A5_ABS_WRITE_OPCODES.contains(&self.opcode)
+    }
+}
+
+/// The census in ascending address order: five `STA`, three `INC`, one `DEC`. Nine is the
+/// **byte census** count, recomputed independently from the repository's own ROM in
+/// [`w4a5_abs_write_sites`]; the writers the nine bands actually observed are a different set,
+/// and the arithmetic between the two is [`W4A5BandCensus`].
+pub const W4A5_CENSUS_SITES: [W4A5CensusSite; 9] = [
+    W4A5CensusSite {
+        phys: 0x1_8ca3,
+        ph_label: "ph$18ca3",
+        log_label: "$8CA3",
+        opcode: 0x8d,
+        mnemonic: "STA abs",
+        rmw: false,
+        static_value: Some(0x00),
+        value_proof: "loader ph$18c9e lda #$00, only a sta $065f between",
+        in_range: true,
+        witness_claim: Some(&[]),
+        role: "loader row: static value, no dynamic witness in nine bands",
+        cites: "P5b147 s1/s2.2, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+    },
+    W4A5CensusSite {
+        phys: 0x1_91be,
+        ph_label: "ph$191be",
+        log_label: "$91BE",
+        opcode: 0x8d,
+        mnemonic: "STA abs",
+        rmw: false,
+        static_value: Some(0x00),
+        value_proof: "loader ph$191ac",
+        in_range: true,
+        witness_claim: Some(&[]),
+        role: "loader row: static value, no dynamic witness in nine bands",
+        cites: "P5b147 s1/s2.2, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+    },
+    W4A5CensusSite {
+        phys: 0x1_91d2,
+        ph_label: "ph$191d2",
+        log_label: "$91D2",
+        opcode: 0x8d,
+        mnemonic: "STA abs",
+        rmw: false,
+        static_value: Some(0x00),
+        value_proof: "loader ph$191d0, same block one step",
+        in_range: true,
+        witness_claim: Some(&[]),
+        role: "loader row: static value, no dynamic witness in nine bands",
+        cites: "P5b147 s1/s2.2, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+    },
+    W4A5CensusSite {
+        phys: 0x1_92c2,
+        ph_label: "ph$192c2",
+        log_label: "$92C2",
+        opcode: 0x8d,
+        mnemonic: "STA abs",
+        rmw: false,
+        static_value: None,
+        value_proof: "their walker abstains (inRange=false, beyondLastBlock=$30); the image does hold lda #$40 at ph$192c0, but ph$192bf is an RTS, so that immediate is linear adjacency and not a proven basic block",
+        in_range: false,
+        witness_claim: Some(&["l12", "advL4", "boss"]),
+        role: "live, posts $40, routine and meaning unattributed; inRange=false yet compiled and executed",
+        cites: "P5b147 s1/s2.3, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+    },
+    W4A5CensusSite {
+        phys: 0x1_edef,
+        ph_label: "ph$1edef",
+        log_label: "$EDEF",
+        opcode: 0xee,
+        mnemonic: "INC abs",
+        rmw: true,
+        static_value: None,
+        value_proof: "increment: no immediate, the value is the counter's own previous byte",
+        in_range: true,
+        witness_claim: None,
+        role: "the tickinc station: the row that moves with the beat",
+        cites: "P5b147 s2.5, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+    },
+    W4A5CensusSite {
+        phys: 0x1_f0d7,
+        ph_label: "ph$1f0d7",
+        log_label: "$F0D7",
+        opcode: 0x8d,
+        mnemonic: "STA abs",
+        rmw: false,
+        static_value: Some(0x60),
+        value_proof: "lda #$60 at ph$1f0cf, ldy #$80, then a must-take bne (LDY non-zero clears Z), so the lda #$30 in between is statically unreachable",
+        in_range: true,
+        witness_claim: Some(&["play1", "l12"]),
+        role: "the $F0D7 event: posts $60 in the two bands that fire it",
+        cites: "P5b147 s1/s2.2, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+    },
+    W4A5CensusSite {
+        phys: 0x1_f0f7,
+        ph_label: "ph$1f0f7",
+        log_label: "$F0F7",
+        opcode: 0xce,
+        mnemonic: "DEC abs",
+        rmw: true,
+        static_value: None,
+        value_proof: "decrement of the value ph$1f0d7 just wrote: the 96 steps are that $60 counting down",
+        in_range: true,
+        witness_claim: None,
+        role: "the countdown tail of the $F0D7 event, not an independent writer",
+        cites: "P5b147 s2.4, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+    },
+    W4A5CensusSite {
+        phys: 0x1_f349,
+        ph_label: "ph$1f349",
+        log_label: "$F349",
+        opcode: 0xee,
+        mnemonic: "INC abs",
+        rmw: true,
+        static_value: None,
+        value_proof: "spin counter inside the $E0 bit-4 wait loop whose body starts at ph$1f345",
+        in_range: true,
+        witness_claim: Some(&[]),
+        role: "wait-loop spin counter: attributed, and still not a beat source",
+        cites: "P5b147 s2.1, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+    },
+    W4A5CensusSite {
+        phys: 0x1_f434,
+        ph_label: "ph$1f434",
+        log_label: "$F434",
+        opcode: 0xee,
+        mnemonic: "INC abs",
+        rmw: true,
+        static_value: None,
+        value_proof: "increment inside the stage load ring",
+        in_range: true,
+        witness_claim: None,
+        role: "stage load ring: one push per VBlank while the scheduling family stays silent",
+        cites: "P5b147 s2.5, evidence/p5b147_w4a5_static.json sha256 772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28",
+    },
+];
+
+/// The boot clear, which is **not** in the census: `sta ($04),Y` is an indirect store, so no
+/// absolute-write opcode scan can find it and its address comes from a pointer the census
+/// cannot enumerate. It is nevertheless a real writer — it is the row that closes every band's
+/// total, once per boot.
+///
+/// This is the crate's standing lesson stated as a register: a byte-pattern census answers a
+/// question about *opcodes*, and "the writer list is closed" is a different question, answered
+/// here by their bus leg instead. The trip-wire is
+/// [`TickUpstreamFinding::BootIndirectCensusBlindSpotBroken`] — if the boot row ever shows up
+/// inside a direct-opcode census, or its span stops adding up, the sentence above has become
+/// false and has to be rewritten rather than left claiming a blind spot that no longer exists.
+#[derive(Debug, Clone, Copy)]
+pub struct W4A5BootIndirect {
+    pub phys: u32,
+    pub bytes: [u8; 2],
+    /// The station their census keys this row by: the PC **after** the write (two bytes).
+    pub station_phys: u32,
+    pub cites: &'static str,
+}
+
+impl W4A5BootIndirect {
+    /// Its opcode is outside the nine, which is the mechanism of the blind spot.
+    #[must_use]
+    pub const fn outside_direct_census(&self) -> bool {
+        !contains_u8(&W4A5_ABS_WRITE_OPCODES, self.bytes[0])
+    }
+
+    /// `ph + len == station`, the same P5b3 convention as [`TickCounterWriter::span_ok`].
+    #[must_use]
+    pub const fn span_ok(&self) -> bool {
+        self.phys + 2 == self.station_phys
+    }
+}
+
+pub const W4A5_BOOT_INDIRECT: W4A5BootIndirect = W4A5BootIndirect {
+    phys: 0x1_fd7b,
+    bytes: [0x91, 0x04],
+    station_phys: 0x1_fd7d,
+    cites: "P5b147 s2.5, evidence/p5b147_w4a5_writers.md sha256 3e20274b2effe08d1a477f4adfd1dbbaa99ea294b1c4ee1baae1f2a8ef83c38e",
+};
+
+/// Byte runs this crate pins so the **mechanism** behind several of the nine rows lives in the
+/// repository and not only in prose. Each must occur exactly once, at the published offset.
+pub const W4A5_BYTE_RUNS: [(&str, &[u8], u32); 5] = [
+    (
+        "$E0 bit-4 wait loop body, which contains ph$1f349",
+        &[
+            0xA9, 0x00, 0x85, 0xF1, 0xEE, 0xA5, 0x04, 0x20, 0x23, 0xEE, 0xA5, 0xE0, 0x29, 0x10,
+            0xF0, 0xF0,
+        ],
+        0x1_f345,
+    ),
+    (
+        "$F0D7 value chain: lda #$60 / ldy #$80 / must-take bne / (lda #$30 skipped) / sta $04a5",
+        &[
+            0xA9, 0x60, 0xA0, 0x80, 0xD0, 0x02, 0xA9, 0x30, 0x8D, 0xA5, 0x04,
+        ],
+        0x1_f0cf,
+    ),
+    (
+        "$F0F7 countdown tail: dec $04a5 / bne back to the ring head",
+        &[0xCE, 0xA5, 0x04, 0xD0, 0xE9],
+        0x1_f0f7,
+    ),
+    (
+        "$92C2 neighbourhood: rts, then lda #$40 / sta $04a5 / rts",
+        &[0x60, 0xA9, 0x40, 0x8D, 0xA5, 0x04, 0x60],
+        0x1_92bf,
+    ),
+    (
+        "boot clear ring: sty $04 / sta ($04),Y / dey / bne / dec $05 / inx / bne / rts",
+        &[
+            0x84, 0x04, 0x91, 0x04, 0x88, 0xD0, 0xFB, 0xC6, 0x05, 0xE8, 0xD0, 0xF6, 0x60,
+        ],
+        0x1_fd79,
+    ),
+];
+
+/// `lda #$80 / sta $ec / lda #$00 / sta $f0 / jsr $feac` occurs **three** times, and the
+/// placement is worth pinning because it is why the byte class cannot separate two of the nine
+/// rows: two copies are byte-identical for eighteen bytes and both contain an `INC $04A5`, one
+/// landing inside the `$E0` bit-4 wait loop (`ph$1f349`) and one inside the stage load ring
+/// (`ph$1f434`). Only the branch **after** the increment separates them. The third copy starts
+/// at `ph$1f0da`, which is the station of the `$F0D7` store: that event arms NMI on its very
+/// next instruction, which is what their §2.4 needs before a countdown can run.
+pub const W4A5_SHARED_PREAMBLE_BYTES: [u8; 11] = [
+    0xA9, 0x80, 0x85, 0xEC, 0xA9, 0x00, 0x85, 0xF0, 0x20, 0xAC, 0xFE,
+];
+
+/// ...and its three occurrences, ascending.
+pub const W4A5_SHARED_PREAMBLE_SITES: [u32; 3] = [0x1_f0da, 0x1_f33a, 0x1_f425];
+
+/// One **indexed** store candidate: `base <= $04A5 <= base + $FF`, restricted to a window
+/// because the unrestricted class is not a usable headline (the same rule gives 261 whole-image
+/// candidates, so "the alias class" means nothing without its window).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct W4A5AliasStoreSite {
+    pub phys: u32,
+    pub opcode: u8,
+    pub mnemonic: &'static str,
+    pub base: u16,
+    /// Which index register the form uses, kept because `reach` means different things for X
+    /// and Y until someone proves which one the code loads.
+    pub index: &'static str,
+    /// The index value that would land the write on `$04A5`.
+    pub reach: u16,
+}
+
+/// The window this crate reports: `base >= $0480`, i.e. indexed stores from the page tail that
+/// contains `$04A5`. Eight sites, recomputed from the image.
+pub const W4A5_ALIAS_STORE_MIN_BASE: u16 = 0x04_80;
+
+/// This crate's own candidate set, stated **with its window** so it cannot be mistaken for a
+/// global list. **No dynamic leg covers these eight**: "unobserved" here means nobody hooked
+/// them, which is a weaker statement than the one their bus leg supports.
+pub const W4A5_ALIAS_STORE_SITES: [W4A5AliasStoreSite; 8] = [
+    W4A5AliasStoreSite {
+        phys: 0x0_be1e,
+        opcode: 0x99,
+        mnemonic: "STA $0486,Y",
+        base: 0x04_86,
+        index: "Y",
+        reach: 0x1f,
+    },
+    W4A5AliasStoreSite {
+        phys: 0x0_be21,
+        opcode: 0x99,
+        mnemonic: "STA $0487,Y",
+        base: 0x04_87,
+        index: "Y",
+        reach: 0x1e,
+    },
+    W4A5AliasStoreSite {
+        phys: 0x0_be26,
+        opcode: 0x99,
+        mnemonic: "STA $0488,Y",
+        base: 0x04_88,
+        index: "Y",
+        reach: 0x1d,
+    },
+    W4A5AliasStoreSite {
+        phys: 0x0_bea2,
+        opcode: 0x99,
+        mnemonic: "STA $0486,Y",
+        base: 0x04_86,
+        index: "Y",
+        reach: 0x1f,
+    },
+    W4A5AliasStoreSite {
+        phys: 0x0_beaf,
+        opcode: 0x99,
+        mnemonic: "STA $0486,Y",
+        base: 0x04_86,
+        index: "Y",
+        reach: 0x1f,
+    },
+    W4A5AliasStoreSite {
+        phys: 0x1_c4b0,
+        opcode: 0x1e,
+        mnemonic: "ASL $0485,X",
+        base: 0x04_85,
+        index: "X",
+        reach: 0x20,
+    },
+    W4A5AliasStoreSite {
+        phys: 0x2_538d,
+        opcode: 0x99,
+        mnemonic: "STA $04A5,Y",
+        base: 0x04_a5,
+        index: "Y",
+        reach: 0x00,
+    },
+    W4A5AliasStoreSite {
+        phys: 0x3_f9dd,
+        opcode: 0x9e,
+        mnemonic: "STX $049F,Y",
+        base: 0x04_9f,
+        index: "Y",
+        reach: 0x06,
+    },
+];
+
+/// Their twenty published alias candidate rows carry `mn = "STA"` for nineteen of them and
+/// `mn = "STX"` for the twentieth. This crate read the image at those twenty offsets: nineteen
+/// hold `B9 xx 04` = `LDA abs,Y`, a **load**, and one holds `9E 9F 04` = `STX abs,Y`. So the
+/// published alias face is nineteen loads plus one store, and the sentence "alias 20 sites,
+/// zero hits" is a statement about loads when it is read as "no writer came from the alias
+/// class".
+///
+/// That does **not** weaken the closure they published: the leg that closes the writer set is
+/// their bus-level enumeration ("roster-outside writer 0"), which is addressing agnostic. What
+/// it affects is the static candidate face, which needs re-deriving from stores — this crate's
+/// own attempt is [`W4A5_ALIAS_STORE_SITES`]. Recorded as a byte reading with a definition name
+/// and a window, not as a rule and not as a claim about what the machine did.
+pub const W4A5_ALIAS_PUBLISHED_AS_LOAD: usize = 19;
+
+/// ...and the one published row whose mnemonic does match its opcode.
+pub const W4A5_ALIAS_PUBLISHED_AS_STORE: usize = 1;
+
+/// Their twenty published alias candidate offsets, ascending: the input to the reading above.
+pub const W4A5_ALIAS_PUBLISHED_SITES: [u32; 20] = [
+    0x0_aaec, 0x0_aaf1, 0x0_aaf6, 0x0_ac19, 0x0_ac28, 0x0_ac3b, 0x0_ac4a, 0x0_ac5b, 0x0_be15,
+    0x0_be29, 0x0_be35, 0x0_be41, 0x0_be4b, 0x0_be51, 0x0_be57, 0x0_be65, 0x0_be9b, 0x0_bea8,
+    0x1_b8fc, 0x3_f9dd,
+];
+
+/// Whole-image count of indexed store forms that could reach `$04A5` with **no** window
+/// restriction. Pinned so nobody quotes "the alias class" without its window: the same rule
+/// gives 261 across the image and 8 inside [`W4A5_ALIAS_STORE_MIN_BASE`].
+pub const W4A5_ALIAS_UNBOUNDED_CANDIDATES: usize = 261;
+
+/// `slice.contains(&value)` as a `const fn`, for the const-side check above.
+#[must_use]
+const fn contains_u8(slice: &[u8], value: u8) -> bool {
+    let mut index = 0;
+    while index < slice.len() {
+        if slice[index] == value {
+            return true;
+        }
+        index += 1;
+    }
+    false
+}
+
+/// Every physical offset where an **absolute** write to `$04A5` appears as bytes: their census,
+/// recomputed from the repository's own ROM rather than transcribed.
+#[must_use]
+pub fn w4a5_abs_write_sites(image: &crate::prgimage::PrgImage) -> Vec<u32> {
+    byte_pattern_sites(image, &[0xa5, 0x04])
+        .into_iter()
+        .filter_map(|operand| operand.checked_sub(1))
+        .filter(|site| {
+            W4A5_ABS_WRITE_OPCODES
+                .contains(&image.bytes[usize::try_from(*site).unwrap_or(usize::MAX)])
+        })
+        .collect()
+}
+
+/// Indexed store forms that could reach `cell` with a base at or above `min_base`. `99`/`9E`
+/// are the `Y` forms; the rest of the class are `,X`.
+#[must_use]
+pub fn w4a5_indexed_store_sites(
+    image: &crate::prgimage::PrgImage,
+    cell: u16,
+    min_base: u16,
+) -> Vec<W4A5AliasStoreSite> {
+    let mut sites = Vec::new();
+    for phys in 0..image.bytes.len().saturating_sub(2) {
+        let opcode = image.bytes[phys];
+        if !W4A5_INDEXED_STORE_OPCODES.contains(&opcode) {
+            continue;
+        }
+        let base = u16::from_le_bytes([image.bytes[phys + 1], image.bytes[phys + 2]]);
+        if base > cell || cell - base > 0xff || base < min_base {
+            continue;
+        }
+        sites.push(W4A5AliasStoreSite {
+            phys: u32::try_from(phys).unwrap_or(u32::MAX),
+            opcode,
+            mnemonic: "indexed",
+            base,
+            index: if matches!(opcode, 0x99 | 0x9E) {
+                "Y"
+            } else {
+                "X"
+            },
+            reach: cell - base,
+        });
+    }
+    sites
+}
+
+/// How many of the twenty published alias rows are loads / stores in the image, in that order.
+#[must_use]
+pub fn w4a5_published_alias_classes(image: &crate::prgimage::PrgImage) -> (usize, usize) {
+    let mut loads = 0;
+    let mut stores = 0;
+    for phys in W4A5_ALIAS_PUBLISHED_SITES {
+        let opcode = image.window::<1>(phys)[0];
+        if opcode == 0xb9 {
+            loads += 1;
+        } else if W4A5_INDEXED_STORE_OPCODES.contains(&opcode) {
+            stores += 1;
+        }
+    }
+    (loads, stores)
+}
+
+/// One band of their nine-band `$04A5` census, transcribed from the expect file. Every number
+/// is theirs; this crate ran no tape. What the type buys is the arithmetic *between* their own
+/// columns, per band and never pooled: the closure
+/// ([`W4A5BandCensus::closure_residue`]), the account equality
+/// ([`W4A5BandCensus::census_sum`]), the RMW multiplicand, the boot row against the boot count,
+/// and the countdown row's own delta histogram against its row count.
+#[derive(Debug, Clone, Copy)]
+pub struct W4A5BandCensus {
+    pub band_key: &'static str,
+    /// Tape path, from the `tape` column of their own expect file. The boss band is the P5b113
+    /// probe tape, not a golden tape.
+    pub tape: &'static str,
+    pub frames: usize,
+    /// Their `boots` column: how many times the band reset.
+    pub boots: usize,
+    /// Total `$04A5` bus writes the band's census accounts for.
+    pub w4a5_total: usize,
+    /// `(site phys, arrivals)` ascending, sentinel `(u32::MAX, 0)`. Keyed by the **instruction**
+    /// offset, which is what keeps another bank passing through the same logical address out of
+    /// the witness columns — those are their `pinfail` rows and live separately.
+    pub arrivals: [(u32, usize); 5],
+    /// `(station phys, n)` ascending, station = PC after the write, sentinel as above.
+    /// Includes the boot row, which no census of opcodes can produce.
+    pub census: [(u32, usize); 6],
+    /// `(site phys, observed post byte)` for the store rows that fired.
+    pub sta_post: [(u32, u8); 2],
+    /// The `$F0F7` countdown row's delta histogram: `(delta 0 count, delta $FF count)`. Two
+    /// equal halves whose sum is the row count is the census's own statement that the row is
+    /// made of RMW double-writes.
+    pub dec_split: (usize, usize),
+    /// `(their pinfail key, n)`: passings of the same logical address in another bank. Kept
+    /// because their own §3 records that counting these as arrivals once produced a false
+    /// reading of four of the nine sites.
+    pub pinfail: [(&'static str, usize); 2],
+    pub cites: &'static str,
+}
+
+impl W4A5BandCensus {
+    /// Arrivals published for one census site.
+    #[must_use]
+    pub fn arrival_at(&self, site: u32) -> usize {
+        self.arrivals
+            .iter()
+            .find(|(phys, _)| *phys == site)
+            .map_or(0, |(_, n)| *n)
+    }
+
+    /// Census `n` published for one station.
+    #[must_use]
+    pub fn census_at(&self, station: u32) -> usize {
+        self.census
+            .iter()
+            .find(|(phys, _)| *phys == station)
+            .map_or(0, |(_, n)| *n)
+    }
+
+    /// Observed post byte for a site, if this band published one.
+    #[must_use]
+    pub fn post_of(&self, site: u32) -> Option<u8> {
+        self.sta_post
+            .iter()
+            .find(|(phys, _)| *phys == site)
+            .map(|(_, value)| *value)
+    }
+
+    /// Sum of the census rows: has to equal the total, or some writer is counted twice or not
+    /// at all.
+    #[must_use]
+    pub fn census_sum(&self) -> usize {
+        self.census.iter().map(|(_, n)| n).sum()
+    }
+
+    /// `total - boot row - sum(multiplicand x arrivals)`, zero on all nine rows. The one place
+    /// the static nine, the boot blind spot, and the dynamic totals meet.
+    #[must_use]
+    pub fn closure_residue(&self) -> i64 {
+        let attributed: usize = W4A5_CENSUS_SITES
+            .iter()
+            .map(|site| site.multiplicand() * self.arrival_at(site.phys))
+            .sum();
+        i64::try_from(self.w4a5_total).unwrap_or(i64::MAX)
+            - i64::try_from(self.census_at(W4A5_BOOT_INDIRECT.station_phys) + attributed)
+                .unwrap_or(i64::MAX)
+    }
+
+    /// The boot row is one write per boot: `n == boots`.
+    #[must_use]
+    pub fn boot_row_matches_boots(&self) -> bool {
+        self.census_at(W4A5_BOOT_INDIRECT.station_phys) == self.boots
+    }
+
+    /// Every census station is the boot station or sits exactly one three-byte instruction past
+    /// a registered site, and every arrival key is a registered site. A key that is neither
+    /// means this register and their file are keyed differently, which would silently move
+    /// counts between sites.
+    #[must_use]
+    pub fn keys_are_registered(&self) -> bool {
+        let boot = W4A5_BOOT_INDIRECT.station_phys;
+        let stations_ok = self
+            .census
+            .iter()
+            .filter(|(phys, _)| *phys != u32::MAX)
+            .all(|(phys, _)| {
+                *phys == boot || W4A5_CENSUS_SITES.iter().any(|site| site.phys + 3 == *phys)
+            });
+        let arrivals_ok = self
+            .arrivals
+            .iter()
+            .filter(|(phys, _)| *phys != u32::MAX)
+            .all(|(phys, _)| W4A5_CENSUS_SITES.iter().any(|site| site.phys == *phys));
+        stations_ok && arrivals_ok
+    }
+
+    /// Bands whose arrival column is positive for a site: a count of **bands**, never a sum of
+    /// writes across bands. Pooling per-band counts is the union this crate refuses.
+    #[must_use]
+    pub fn bands_observing_site(site: u32) -> Vec<&'static str> {
+        W4A5_BAND_CENSUS
+            .iter()
+            .filter(|band| band.arrival_at(site) > 0)
+            .map(|band| band.band_key)
+            .collect()
+    }
+}
+
+/// Their nine rows, per band: **no union**. A number quoted from here carries its band and its
+/// boot count, and every row here covers its whole recorded tape (`frames`), so the window is
+/// the tape itself. Two rows are multi-boot, which is what their own P5b140 warning attaches a
+/// citation requirement to; the difference is visible in the table rather than in a footnote.
+pub const W4A5_BAND_CENSUS: [W4A5BandCensus; 9] = [
+    W4A5BandCensus {
+        band_key: "play1",
+        tape: "tapes/tape_play1.json",
+        frames: 60_000,
+        boots: 1,
+        w4a5_total: 59_124,
+        arrivals: [
+            (0x1_edef, 28190), (0x1_f0d7, 1),
+            (0x1_f0f7, 96), (0x1_f434, 1275),
+            (u32::MAX, 0),        ],
+        census: [
+            (0x1_edf2, 56380), (0x1_f0da, 1),
+            (0x1_f0fa, 192), (0x1_f437, 2550),
+            (0x1_fd7d, 1), (u32::MAX, 0),        ],
+        sta_post: [
+            (0x1_f0d7, 96), (u32::MAX, 0),        ],
+        dec_split: (96, 96),
+        pinfail: [
+            ("pinfail:8ca6", 806), ("", 0),        ],
+        cites: "P5b147 s2/s4 row play1, evidence/p5b147_expect.json sha256 2e0ff10c52b0344179ca64f4fff0c0cbcc5dde11a6b79fb3d4cfc939b620d567",
+    },
+    W4A5BandCensus {
+        band_key: "l12",
+        tape: "tapes/tape_play_l12.json",
+        frames: 100_000,
+        boots: 3,
+        w4a5_total: 97_953,
+        arrivals: [
+            (0x1_92c2, 1), (0x1_edef, 42231),
+            (0x1_f0d7, 1), (0x1_f0f7, 96),
+            (0x1_f434, 6647),        ],
+        census: [
+            (0x1_92c5, 1), (0x1_edf2, 84462),
+            (0x1_f0da, 1), (0x1_f0fa, 192),
+            (0x1_f437, 13294), (0x1_fd7d, 3),        ],
+        sta_post: [
+            (0x1_92c2, 64), (0x1_f0d7, 96),        ],
+        dec_split: (96, 96),
+        pinfail: [
+            ("pinfail:8ca6", 2834), ("", 0),        ],
+        cites: "P5b147 s2/s4 row l12 (three boots: cite the boot count with the number), evidence/p5b147_expect.json sha256 2e0ff10c52b0344179ca64f4fff0c0cbcc5dde11a6b79fb3d4cfc939b620d567",
+    },
+    W4A5BandCensus {
+        band_key: "advL4",
+        tape: "tapes/tape_advL4.json",
+        frames: 60_000,
+        boots: 1,
+        w4a5_total: 55_584,
+        arrivals: [
+            (0x1_92c2, 1), (0x1_edef, 26925),
+            (0x1_f434, 866), (u32::MAX, 0),
+            (u32::MAX, 0),        ],
+        census: [
+            (0x1_92c5, 1), (0x1_edf2, 53850),
+            (0x1_f437, 1732), (0x1_fd7d, 1),
+            (u32::MAX, 0), (u32::MAX, 0),        ],
+        sta_post: [
+            (0x1_92c2, 64), (u32::MAX, 0),        ],
+        dec_split: (0, 0),
+        pinfail: [
+            ("pinfail:8ca6", 238), ("pinfail:91d5", 30),        ],
+        cites: "P5b147 s2/s4 row advL4, evidence/p5b147_expect.json sha256 2e0ff10c52b0344179ca64f4fff0c0cbcc5dde11a6b79fb3d4cfc939b620d567",
+    },
+    W4A5BandCensus {
+        band_key: "boss",
+        tape: "evidence/p5b113_tape_bossinj_s3.json",
+        frames: 60_000,
+        boots: 2,
+        w4a5_total: 55_195,
+        arrivals: [
+            (0x1_92c2, 1), (0x1_edef, 25864),
+            (0x1_f434, 1732), (u32::MAX, 0),
+            (u32::MAX, 0),        ],
+        census: [
+            (0x1_92c5, 1), (0x1_edf2, 51728),
+            (0x1_f437, 3464), (0x1_fd7d, 2),
+            (u32::MAX, 0), (u32::MAX, 0),        ],
+        sta_post: [
+            (0x1_92c2, 64), (u32::MAX, 0),        ],
+        dec_split: (0, 0),
+        pinfail: [
+            ("pinfail:8ca6", 981), ("", 0),        ],
+        cites: "P5b147 s2/s4 row boss (the P5b113 probe tape, two boots), evidence/p5b147_expect.json sha256 2e0ff10c52b0344179ca64f4fff0c0cbcc5dde11a6b79fb3d4cfc939b620d567",
+    },
+    W4A5BandCensus {
+        band_key: "fuzzL",
+        tape: "tapes/tape_fuzz_long.json",
+        frames: 20_000,
+        boots: 1,
+        w4a5_total: 19_633,
+        arrivals: [
+            (0x1_edef, 9815), (0x1_f434, 1),
+            (u32::MAX, 0), (u32::MAX, 0),
+            (u32::MAX, 0),        ],
+        census: [
+            (0x1_edf2, 19630), (0x1_f437, 2),
+            (0x1_fd7d, 1), (u32::MAX, 0),
+            (u32::MAX, 0), (u32::MAX, 0),        ],
+        sta_post: [
+            (u32::MAX, 0), (u32::MAX, 0),        ],
+        dec_split: (0, 0),
+        pinfail: [
+            ("pinfail:8ca6", 312), ("", 0),        ],
+        cites: "P5b147 s2/s4 row fuzzL, evidence/p5b147_expect.json sha256 2e0ff10c52b0344179ca64f4fff0c0cbcc5dde11a6b79fb3d4cfc939b620d567",
+    },
+    W4A5BandCensus {
+        band_key: "menu",
+        tape: "tapes/tape_menu.json",
+        frames: 17_000,
+        boots: 1,
+        w4a5_total: 17_607,
+        arrivals: [
+            (0x1_edef, 5237), (0x1_f434, 3566),
+            (u32::MAX, 0), (u32::MAX, 0),
+            (u32::MAX, 0),        ],
+        census: [
+            (0x1_edf2, 10474), (0x1_f437, 7132),
+            (0x1_fd7d, 1), (u32::MAX, 0),
+            (u32::MAX, 0), (u32::MAX, 0),        ],
+        sta_post: [
+            (u32::MAX, 0), (u32::MAX, 0),        ],
+        dec_split: (0, 0),
+        pinfail: [
+            ("pinfail:8ca6", 294), ("", 0),        ],
+        cites: "P5b147 s2/s4 row menu, evidence/p5b147_expect.json sha256 2e0ff10c52b0344179ca64f4fff0c0cbcc5dde11a6b79fb3d4cfc939b620d567",
+    },
+    W4A5BandCensus {
+        band_key: "pause",
+        tape: "tapes/tape_pause.json",
+        frames: 3_600,
+        boots: 1,
+        w4a5_total: 2_507,
+        arrivals: [
+            (0x1_edef, 1137), (0x1_f434, 116),
+            (u32::MAX, 0), (u32::MAX, 0),
+            (u32::MAX, 0),        ],
+        census: [
+            (0x1_edf2, 2274), (0x1_f437, 232),
+            (0x1_fd7d, 1), (u32::MAX, 0),
+            (u32::MAX, 0), (u32::MAX, 0),        ],
+        sta_post: [
+            (u32::MAX, 0), (u32::MAX, 0),        ],
+        dec_split: (0, 0),
+        pinfail: [
+            ("pinfail:8ca6", 69), ("", 0),        ],
+        cites: "P5b147 s2/s4 row pause, evidence/p5b147_expect.json sha256 2e0ff10c52b0344179ca64f4fff0c0cbcc5dde11a6b79fb3d4cfc939b620d567",
+    },
+    W4A5BandCensus {
+        band_key: "over",
+        tape: "tapes/tape_gameover.json",
+        frames: 20_300,
+        boots: 1,
+        w4a5_total: 19_807,
+        arrivals: [
+            (0x1_edef, 8637), (0x1_f434, 1266),
+            (u32::MAX, 0), (u32::MAX, 0),
+            (u32::MAX, 0),        ],
+        census: [
+            (0x1_edf2, 17274), (0x1_f437, 2532),
+            (0x1_fd7d, 1), (u32::MAX, 0),
+            (u32::MAX, 0), (u32::MAX, 0),        ],
+        sta_post: [
+            (u32::MAX, 0), (u32::MAX, 0),        ],
+        dec_split: (0, 0),
+        pinfail: [
+            ("pinfail:8ca6", 1283), ("", 0),        ],
+        cites: "P5b147 s2/s4 row over, evidence/p5b147_expect.json sha256 2e0ff10c52b0344179ca64f4fff0c0cbcc5dde11a6b79fb3d4cfc939b620d567",
+    },
+    W4A5BandCensus {
+        band_key: "script",
+        tape: "tapes/tape_script.json",
+        frames: 3_600,
+        boots: 1,
+        w4a5_total: 4_333,
+        arrivals: [
+            (0x1_f434, 2166), (u32::MAX, 0),
+            (u32::MAX, 0), (u32::MAX, 0),
+            (u32::MAX, 0),        ],
+        census: [
+            (0x1_f437, 4332), (0x1_fd7d, 1),
+            (u32::MAX, 0), (u32::MAX, 0),
+            (u32::MAX, 0), (u32::MAX, 0),        ],
+        sta_post: [
+            (u32::MAX, 0), (u32::MAX, 0),        ],
+        dec_split: (0, 0),
+        pinfail: [
+            ("", 0), ("", 0),        ],
+        cites: "P5b147 s2/s4 row script (the load ring only: no tickinc row, so every write in this band comes from a station that is not a tick), evidence/p5b147_expect.json sha256 2e0ff10c52b0344179ca64f4fff0c0cbcc5dde11a6b79fb3d4cfc939b620d567",
+    },
+];
+
+/// Their §6's classification of the three `$EC` byte-class occurrences that are **not** on the
+/// eight-site decoded roster — the answer to the question this crate asked in P5c80. The
+/// caveats are theirs: `ph$1f427` is a *dual-boundary candidate* whose evidence is a block
+/// start in their translator's `blocks.json`, and `ph$1ffce` is a roster candidate they
+/// deliberately did not merge into the eight, so the eight-row roster is unchanged.
+///
+/// This crate corroborated all three against the image, and separately checked the shape of the
+/// `blocks.json` claim: that file is keyed by block-start physical offset and its value is the
+/// opcode of each instruction in the block, and key `128039` (= `ph$1f427`) exists with value
+/// `[133]` = `$85`, the first opcode of `sta $ec`. Whether "block start" means "an incoming edge
+/// exists" is their translator's convention, which these bytes cannot say.
+pub const EC_GAP_CLASSIFICATIONS: [(u32, &str, &str, bool); 3] = [
+    (
+        0x4_5e6,
+        "ph$45e6",
+        "data coincidence: inRange=0, no linear-decode boundary around it",
+        false,
+    ),
+    (
+        0x1_f427,
+        "ph$1f427",
+        "dual-boundary candidate: blocks.json carries a block start here; semantics unattributed",
+        true,
+    ),
+    (
+        0x1_ffce,
+        "ph$1ffce",
+        "real code: reset init txs / lda #$80 / sta $ec / lda #$c0 / sta $ed; roster candidate, deliberately not merged",
+        true,
+    ),
+];
+
+/// Coherence of the `$04A5` census registers: their own columns against each other, per band.
+/// Nothing here reads the ROM or a tape, so an empty result is coherence and not proof.
+#[must_use]
+pub fn w4a5_census_findings() -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    for band in W4A5_BAND_CENSUS {
+        if landed_sha(band.cites).is_none() {
+            findings.push(TickUpstreamFinding::RowWithoutLandedCitation { row: band.band_key });
+        }
+        if !band.keys_are_registered() {
+            findings.push(TickUpstreamFinding::CensusKeysUnregistered {
+                band: band.band_key,
+            });
+        }
+        if band.census_sum() != band.w4a5_total {
+            findings.push(TickUpstreamFinding::CensusSumDiffersFromTotal {
+                band: band.band_key,
+                census_sum: band.census_sum(),
+                total: band.w4a5_total,
+            });
+        }
+        let residue = band.closure_residue();
+        if residue != 0 {
+            findings.push(TickUpstreamFinding::CensusClosureResidue {
+                band: band.band_key,
+                residue,
+            });
+        }
+        if !band.boot_row_matches_boots() {
+            findings.push(TickUpstreamFinding::BootRowDisagreesWithBoots {
+                band: band.band_key,
+                boot_row: band.census_at(W4A5_BOOT_INDIRECT.station_phys),
+                boots: band.boots,
+            });
+        }
+        for site in W4A5_CENSUS_SITES {
+            // The RMW multiplicand, row by row: an INC/DEC station is twice its arrivals, a
+            // plain store once. A multiplicand that stopped holding reddens one band, not a
+            // model.
+            let published = band.census_at(site.phys + 3);
+            let expected = site.multiplicand() * band.arrival_at(site.phys);
+            if published != expected {
+                findings.push(TickUpstreamFinding::CensusMultiplicandDiffers {
+                    band: band.band_key,
+                    ph_label: site.ph_label,
+                    published,
+                    expected,
+                });
+            }
+            if !site.rmw && (band.arrival_at(site.phys) > 0) != band.post_of(site.phys).is_some() {
+                if band.arrival_at(site.phys) > 0 {
+                    findings.push(TickUpstreamFinding::PostWithoutArrivalWitness {
+                        ph_label: site.ph_label,
+                        band: band.band_key,
+                    });
+                } else {
+                    findings.push(TickUpstreamFinding::PostWitnessWithoutArrival {
+                        ph_label: site.ph_label,
+                        band: band.band_key,
+                    });
+                }
+            }
+            if let (Some(static_value), Some(post)) = (site.static_value, band.post_of(site.phys)) {
+                if static_value != post {
+                    findings.push(TickUpstreamFinding::StaticValueDisagreesWithObservedPost {
+                        ph_label: site.ph_label,
+                        band: band.band_key,
+                        static_value,
+                        post,
+                    });
+                }
+            }
+        }
+        // The countdown row's own delta histogram has to account for its row count and split
+        // evenly; that is where "RMW double writes" stops being a phrase.
+        // Unconditional on purpose (their P5b148 ②(b), found in their own C4 and copied here
+        // because the same shape was in this loop): the row and the split are compared even when
+        // the split is empty, so zeroing the pin against a non-zero row fails instead of
+        // skipping. An empty pin is a reading, and readings get checked.
+        {
+            let row = band.census_at(0x1_f0fa);
+            let (low, high) = band.dec_split;
+            if low + high != row || (row > 0 && low != high) {
+                findings.push(TickUpstreamFinding::CountdownSplitDiffers {
+                    band: band.band_key,
+                    row,
+                    low,
+                    high,
+                });
+            }
+        }
+        for (key, count) in band.pinfail {
+            if !key.is_empty() && count == 0 {
+                findings.push(TickUpstreamFinding::PinFailRowWithoutCount {
+                    band: band.band_key,
+                    key,
+                });
+            }
+        }
+    }
+    // Their §2's per-site witness claims, recomputed from the arrival columns. This is the arm
+    // that catches a "nine bands, zero" prose line drifting away from the file — and the reason
+    // it can be checked at all is that the arrival columns are keyed by physical site, so a
+    // bank-2 passing of `$8CA6` cannot register as a witness for `ph$18ca3`.
+    for site in W4A5_CENSUS_SITES {
+        let Some(claimed) = site.witness_claim else {
+            continue;
+        };
+        let observed = W4A5BandCensus::bands_observing_site(site.phys);
+        if observed != claimed {
+            findings.push(TickUpstreamFinding::SiteWitnessClaimDiffers {
+                ph_label: site.ph_label,
+                claimed,
+                observed,
+            });
+        }
+    }
+    // Their §2.4's cross-band statement, as an identity instead of prose: the countdown row is
+    // field for field the same on the two bands that carry it. The difference that *is* real
+    // between those two rows — three boots against one — is checked above, in the boot row.
+    let Some(left) = W4A5_BAND_CENSUS
+        .iter()
+        .find(|band| band.band_key == "play1")
+    else {
+        return findings;
+    };
+    let Some(right) = W4A5_BAND_CENSUS.iter().find(|band| band.band_key == "l12") else {
+        return findings;
+    };
+    for (field, left_value, right_value) in [
+        (
+            "w4a5.dec_arrivals",
+            left.arrival_at(0x1_f0f7),
+            right.arrival_at(0x1_f0f7),
+        ),
+        (
+            "w4a5.dec_row",
+            left.census_at(0x1_f0fa),
+            right.census_at(0x1_f0fa),
+        ),
+        (
+            "w4a5.f0d7_post",
+            usize::from(left.post_of(0x1_f0d7).unwrap_or(0)),
+            usize::from(right.post_of(0x1_f0d7).unwrap_or(0)),
+        ),
+    ] {
+        if left_value != right_value {
+            findings.push(TickUpstreamFinding::CrossBandColumnDiffers {
+                field,
+                left: left_value,
+                right: right_value,
+            });
+        }
+    }
+    findings
+}
+
+/// The byte side of the `$04A5` census: the nine rows hold their own opcodes, the register is
+/// exactly the image's absolute-write class, the boot writer stays invisible to that class, the
+/// pinned runs have not moved, and the alias face says what this crate read.
+#[must_use]
+pub fn w4a5_census_rom_findings(image: &crate::prgimage::PrgImage) -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    let census = w4a5_abs_write_sites(image);
+    let registered: Vec<u32> = W4A5_CENSUS_SITES.iter().map(|site| site.phys).collect();
+    if census != registered {
+        findings.push(TickUpstreamFinding::CensusRosterDiffersFromByteCensus {
+            found: census.clone(),
+            registered: registered.len(),
+        });
+    }
+    for site in W4A5_CENSUS_SITES {
+        if !site.coordinate_ok() {
+            findings.push(TickUpstreamFinding::SiteCoordinate {
+                log: site.log_label,
+                phys: site.phys,
+            });
+        }
+        if !site.bytes_ok(image) {
+            findings.push(TickUpstreamFinding::CensusSiteOffOpcodeBytes {
+                ph_label: site.ph_label,
+                phys: site.phys,
+                found: image.window::<3>(site.phys),
+            });
+        }
+    }
+    if !W4A5_BOOT_INDIRECT.outside_direct_census()
+        || census.contains(&W4A5_BOOT_INDIRECT.phys)
+        || !W4A5_BOOT_INDIRECT.span_ok()
+    {
+        findings.push(TickUpstreamFinding::BootIndirectCensusBlindSpotBroken {
+            phys: W4A5_BOOT_INDIRECT.phys,
+        });
+    }
+    for (label, run, expected) in W4A5_BYTE_RUNS {
+        let found = byte_pattern_sites(image, run);
+        if found != [expected] {
+            findings.push(TickUpstreamFinding::CensusByteRunMoved {
+                label,
+                expected_phys: expected,
+                found,
+            });
+        }
+    }
+    let preamble = byte_pattern_sites(image, &W4A5_SHARED_PREAMBLE_BYTES);
+    if preamble != W4A5_SHARED_PREAMBLE_SITES {
+        findings.push(TickUpstreamFinding::SharedPreambleSitesDiffer { found: preamble });
+    }
+    let (loads, stores) = w4a5_published_alias_classes(image);
+    if loads != W4A5_ALIAS_PUBLISHED_AS_LOAD || stores != W4A5_ALIAS_PUBLISHED_AS_STORE {
+        findings.push(TickUpstreamFinding::AliasPublishedClassDiffers { loads, stores });
+    }
+    let mine = w4a5_indexed_store_sites(image, W4A5_CELL, W4A5_ALIAS_STORE_MIN_BASE);
+    let matches_register = mine.len() == W4A5_ALIAS_STORE_SITES.len()
+        && mine
+            .iter()
+            .zip(W4A5_ALIAS_STORE_SITES)
+            .all(|(found, pinned)| {
+                found.phys == pinned.phys
+                    && found.opcode == pinned.opcode
+                    && found.base == pinned.base
+                    && found.reach == pinned.reach
+                    && found.index == pinned.index
+            });
+    if !matches_register {
+        findings.push(TickUpstreamFinding::AliasStoreSetDiffers {
+            found: mine.iter().map(|site| site.phys).collect(),
+            registered: W4A5_ALIAS_STORE_SITES.len(),
+        });
+    }
+    let unbounded = w4a5_indexed_store_sites(image, W4A5_CELL, 0).len();
+    if unbounded != W4A5_ALIAS_UNBOUNDED_CANDIDATES {
+        findings.push(TickUpstreamFinding::AliasUnboundedCountDiffers { found: unbounded });
+    }
+    let gap = ec_writer_gap_sites(image);
+    for (phys, label, _classification, _candidate) in EC_GAP_CLASSIFICATIONS {
+        if !gap.contains(&phys) {
+            findings.push(TickUpstreamFinding::EcGapClassRowOffGapSet {
+                ph_label: label,
+                gap: gap.clone(),
+            });
+        }
+    }
+    findings
+}
+
+/// The attribution side of this batch: what the `$E0` bit-4 wait loop's closure buys, and what
+/// it does not.
+#[must_use]
+pub fn w4a5_attribution_findings(image: &crate::prgimage::PrgImage) -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    let (unobserved_inc, _sta_sites) = tick_writer_gap_sites(image);
+    let wait_loop = 0x1_f349;
+    let registered_as_writer = TICK_COUNTER_WRITERS.iter().any(|writer| {
+        log_label(writer.start_log.unwrap_or_default())
+            .is_some_and(|start| u32::from(start) + 0x1_0000 == wait_loop)
+    });
+    let observed_bands = W4A5BandCensus::bands_observing_site(wait_loop);
+    if registered_as_writer || !unobserved_inc.contains(&wait_loop) || !observed_bands.is_empty() {
+        findings.push(TickUpstreamFinding::WaitLoopRegisteredAsBeatSource { observed_bands });
+    }
+    // A store row whose value proof abstained keeps its "this thing runs" claim only as long as
+    // some band shows it firing. `ph$192c2` is the only such row today; if its arrival columns
+    // ever empty out, the row is back to being an unread byte pattern.
+    for site in W4A5_CENSUS_SITES {
+        if site.static_value.is_some() || site.rmw {
+            continue;
+        }
+        if W4A5BandCensus::bands_observing_site(site.phys).is_empty() {
+            findings.push(TickUpstreamFinding::AbstainedValueWithoutDynamicWitness {
+                ph_label: site.ph_label,
+            });
+        }
+    }
+    findings
 }
 
 /// Which leg owes an answer for an arm of [`TickUpstreamFinding`]? The register above adds
