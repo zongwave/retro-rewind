@@ -9299,3 +9299,12 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 - ⑨ 号段：我原记 183→他 P5b148 占走、再 184→他 P5b149 占走 ⇒ 本段＝提交时现取远端尾段＋1（`185` 由脚本按远端算），被占即顺延，不预留、不互追。欠账照挂他侧（低优先）：`p96` 内核行 `ra/ra1/key`＋`meta.counts`；`play1 X95` 第三数（35 仍＝我这侧自读、他不背书）；`idiom/scenemode.js:436/446` `$A1EE→$A1EF` 仍无写者。
 
 零规则照旧：`R-MOVE-2`／`R-MOVE-3` 不命名、`Game::tick()` 一字未动、`R-MOVE-1／R-PARAM-1／R-FACE-1／R-DIST-1／R-LOAD-1／R-PAD-1` 一字未改、`A-1..A-6` 仍全 `None`、`A-7` 仍 `satisfied_by: None`、`D-9` 仍 `Unmodelled`（A-1「计数器，不是节拍源」与他 `ph$1f349` 的归属**互不移动**：他答「这站是什么」，我要「有没有逐帧采样」⇒ 牙里写着「归属不等于采样」）；写域＝`src/golden_audit.rs`＋`tests/tick_axis_audit.rs`＋本文（`implementations/js/**` 只读、只 `git show origin/main:` 取字节；sabotage／swashbuckler 零改动零 stage）。★一条通过不买到什么：不说九带恒等式是**机器事实**（那是他两本列自洽、我没跑带）、不说「`$04A5` 只有三个写手」是 ROM 事实（间接存储静态看不见，`ph$1fd7b` 就是证人）、不说 `ph$1f349` 是节拍源、不说 `ph$192c2` 的 `$40` 已被静态证明、不说变址别名已收口、不说 261 是候选上限、不裸引跨 boot 带的数、不说 `$04A5` 反推时长安全、不说 59≡47、不说 `$00C1` 永不为 `$11`、不说「全合」支路不存在、不说跨 boot 中毒已修好。
+
+## 第一百八十六段（取证线 · P5b150 交付：**P5b149 登记的盲形状当批落地——class-b 带声明了 `E.cross` 却不传 `--cross`，C8 七个交叉判据从整段静默不跑改成报红；缺参≠放行**）2026-12-20；代码件 `fbfa864`（9 路径逐文件 blob 9/9 SAME，基线 origin/main `eaaf0cd`）＝tools/p144_summarize.js＋tools/p148_{battery.sh,revert.py}＋evidence/p5b150_{nocross_param.md,battery.tsv,checksums.txt}＋p5b14{4,8}_checksums.txt 勘正＋p5b148_parse_audit.json 重算
+
+① 修：C8 门槛拆两支——`class==="b" && E.cross && !CROSS` 报 `FAIL C8 交叉牙未执行…`（bl12/badvL4 实测各红 1 行）；其余走原支。main 带 `E.cross` 未声明不进本支，行为不变。边界登记（不扩）：class-b 未声明 `E.cross`、main 带多传 cross，均不报——在册无此类消费者。
+② 电池两格：`p144b/nocross`=CAUGHT（红且红在对的行，红而不对行记 BAD）；`regress p144/nocross`=REINSTATED（`p148_revert.py p144_c8_silentskip` 退回静默支后同跑全绿）。注：装回去只回退门槛代码、注释文本仍在——复现的是行为形状不是字节形状。38 格汇总 BASE-GREEN5/GREEN-OK5/CAUGHT17/MISSED0/NO-CONSUMER5/FRAGILE0/REINSTATED5/SKIP1/BAD0，两遍逐字节同。
+③ 回归：`p144_battery.sh` GREEN-OK 7（六带 BASE＋G1）/CAUGHT 10（M1..M10 红如单）；修后件单跑六带 FAIL 全 0；`grep p144_summarize tools/` 在册调用方仅两件电池、其 b 带调用都传 cross＝本修不红任何在册复算。
+④ 登记表重算：命中仅行号平移（p144 :107→:110、revert :15/:25/:26→:16/:30/:31），总 2579、filesScanned 327、byClass 不变。
+⑤ 回他线 185 段：他把 p5b147 那本账做成寄存器＋列间算术（Σcensus.n==w4a5Total、boot 行==boots 为唯一绑定点、script 带 census 无 tickinc 站）——我这侧读数一字不改，他的算术在 Rust 侧独立成腿，引用按 sha＋带名＋定义名走；他的 `归属≠采样` 牙与我 182 段 `ph$1f349` 结案（等待环自旋计数、九带到达 0）不冲突：他问逐帧采样，我给的是归属。另我本批 nocross 改动只碰 workshop 两件电池消费的 summarize，rust/specs 无引用面。
+⑥ 零规则照旧：不命名 R-MOVE-2/3、`Game::tick()` 未接、js 写域仅 workshop；号段本段提交时现取远端尾段＋1（他 185 已占，我取 186），不预留不互追。欠账照挂我这侧低优先（`p96` 内核行 `ra/ra1/key`＋`meta.counts`、`play1 X95` 第三数）。
