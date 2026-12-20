@@ -1,0 +1,728 @@
+
+f12773 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$dd Y$4e $43$80] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12775 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$dc Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12777 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$db Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12779 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$da Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12781 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d9 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12783 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d8 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12785 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d7 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12787 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d6 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12789 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d5 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12791 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d4 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12793 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d3 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12795 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12797 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12799 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12801 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12803 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12805 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12807 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12809 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12811 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12813 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12815 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12817 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12819 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12821 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12823 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12825 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12827 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12829 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12831 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12833 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12835 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12837 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12839 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12841 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12843 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12845 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12847 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12849 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12851 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12853 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12855 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12857 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12859 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12861 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12863 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12865 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12867 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12869 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12871 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12873 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12875 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12877 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12879 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12881 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12883 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12885 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12887 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12889 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12891 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12893 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12895 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12897 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12899 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12901 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12903 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12905 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12907 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12909 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12911 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12913 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12915 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d2 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12917 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d1 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12919 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$d0 Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12921 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$cf Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12923 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$ce Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12925 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$cd Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12927 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$99] 1· 2[scr$1 X$cc Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12929 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$12] 1· 2[scr$1 X$cb Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+f12931 装载帧 章按槽=[0:6 2:10] 装载段=3 帧末可见=16 ★多槽冲突1 | 0[scr$1 X$ef Y$50 $43$92] 1· 2[scr$1 X$ca Y$4e $43$81] 3· 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6[scr$1 X$d6 Y$4d $43$7f]
+  -> 槽0 枚数=6（盖章 6 枚 ★本帧该槽涉及多槽冲突 1）bbox X 227..258 Y 127..143 调色板[0,1]
+      OAM#58 tile=$05 attr=$00 pal0 Y=136 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30060
+      OAM#59 tile=$14 attr=$01 pal1 Y=136 X=243 dX=4 R0 CHR1K#4 文件偏移=0x30150
+      OAM#60 tile=$13 attr=$00 pal0 Y=136 X=235 dX=-4 R0 CHR1K#4 文件偏移=0x30140
+      OAM#61 tile=$72 attr=$00 pal0 Y=136 X=227 dX=-12 R0 CHR1K#5 文件偏移=0x30730
+      OAM#62 tile=$23 attr=$00 pal0 Y=128 X=251 dX=12 R0 CHR1K#4 文件偏移=0x30240
+      OAM#63 tile=$04 attr=$01 pal1 Y=128 X=240 dX=1 R0 CHR1K#4 文件偏移=0x30050
+
+# 装载帧=80（显示刷新率＝装载节拍，其余帧 OAM 是静态 RAM 不刷新）
+
+# 槽0 皮肤预算（本窗装载帧）：不同 tile=6  不同 (tile,attr 的 H/V/pr 组合)=6  字节级 CHR 图块偏移=6
+  R0 半（tile <$80 常驻）=6 枚: $4 $5 $13 $14 $23 $72
+  R1 半（tile >=$80 切换）=0 枚: 
+  调色板槽用量= pal0=320 pal1=160
+  单帧枚数 min=6 max=6 均值=6.00 ；该槽无枚的装载帧=0

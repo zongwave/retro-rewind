@@ -1,0 +1,505 @@
+{
+ "marker": "DERIVED-zelda-skin-P-Z3",
+ "source": "逐枚字典 skin_tiles.js（我们自己画的，见逐枚注释）",
+ "baseRomSha256": "0d2d2bd07613848163c7e985dba66c07ca445f955bd65174578347f7e628272b",
+ "derivedSha256": "a3dcc7f61b40d7b0877034f7a48f2e830df292dec78871af7851cd59ebd22b7d",
+ "changedBytes": 766,
+ "tiles": [
+  {
+   "tile": "00",
+   "chr1k": 4,
+   "fileOff": "0x30010",
+   "old": "002845171d752d363ffffae8620e121f",
+   "new": "71c0c1ff7f7f3f3f0e3f3f003e3a1e0c",
+   "same": false
+  },
+  {
+   "tile": "01",
+   "chr1k": 4,
+   "fileOff": "0x30020",
+   "old": "804000202020a0a00080c0c0c0c04040",
+   "new": "804040e0e0e0e0e00080c000e0c0e000",
+   "same": false
+  },
+  {
+   "tile": "02",
+   "chr1k": 4,
+   "fileOff": "0x30030",
+   "old": "3f17130b080b0c0b00080c0407070304",
+   "new": "3f19190909090f0f0006060606060000",
+   "same": false
+  },
+  {
+   "tile": "03",
+   "chr1k": 4,
+   "fileOff": "0x30040",
+   "old": "000000f8b482819000000000787c7e6f",
+   "new": "000000f88c8683ff0000000070787c00",
+   "same": false
+  },
+  {
+   "tile": "04",
+   "chr1k": 4,
+   "fileOff": "0x30050",
+   "old": "000000003c42918100000000003c7e7e",
+   "new": "000000003c4281ff00000000003c7e00",
+   "same": false
+  },
+  {
+   "tile": "05",
+   "chr1k": 4,
+   "fileOff": "0x30060",
+   "old": "4bd7efef6f6faffff4ebd6d7d7d75300",
+   "new": "ff8181818181ffff007e7e7e7e7e0000",
+   "same": false
+  },
+  {
+   "tile": "07",
+   "chr1k": 4,
+   "fileOff": "0x30080",
+   "old": "df554f3d0b0f0a07383a300206060703",
+   "new": "ff7f7f3f0f0f0f070000000000000000",
+   "same": false
+  },
+  {
+   "tile": "0d",
+   "chr1k": 4,
+   "fileOff": "0x300e0",
+   "old": "f0e8787e7d3d82fc0070fcfcfefe7c00",
+   "new": "f0f8fcfefffffefc0000000000000000",
+   "same": false
+  },
+  {
+   "tile": "0f",
+   "chr1k": 4,
+   "fileOff": "0x30100",
+   "old": "103949633f1f38300f06361c0000070f",
+   "new": "1f3f7f7f3f1f3f3f001c3c3c18000000",
+   "same": false
+  },
+  {
+   "tile": "10",
+   "chr1k": 4,
+   "fileOff": "0x30110",
+   "old": "36111f3b7d7d78230f0e001c3e3e3f1f",
+   "new": "7f3f3f3f7f7f7f23001e161e3e3e001c",
+   "same": false
+  },
+  {
+   "tile": "11",
+   "chr1k": 4,
+   "fileOff": "0x30120",
+   "old": "f8d4babebefadaf600387c7c7c3c3cd8",
+   "new": "f8fcfefefefefefe00607e7e7e607e00",
+   "same": false
+  },
+  {
+   "tile": "13",
+   "chr1k": 4,
+   "fileOff": "0x30140",
+   "old": "0bf5be4db3dfefff040ecffe7c381800",
+   "new": "0fff81818181ffff00007e7e7e7e0000",
+   "same": false
+  },
+  {
+   "tile": "14",
+   "chr1k": 4,
+   "fileOff": "0x30150",
+   "old": "2fabedc5c5c1e3ffd85c1e3e3e3e1c00",
+   "new": "ff818181ffffffff007e7e7e00000000",
+   "same": false
+  },
+  {
+   "tile": "15",
+   "chr1k": 4,
+   "fileOff": "0x30160",
+   "old": "ffbf7d221c0000007e7e3e1c00000000",
+   "new": "ff81013e18000000007e7e001c000000",
+   "same": false
+  },
+  {
+   "tile": "16",
+   "chr1k": 4,
+   "fileOff": "0x30170",
+   "old": "e0e0f8d4bafefefa000000387c7c7c7c",
+   "new": "e0e0f8fcfefefefe0000006060606000",
+   "same": false
+  },
+  {
+   "tile": "17",
+   "chr1k": 4,
+   "fileOff": "0x30180",
+   "old": "7f3f1d15193f7b7f001c0e0e060e3e00",
+   "new": "7f3f1f1f1f3f7f7f0000000000000000",
+   "same": false
+  },
+  {
+   "tile": "18",
+   "chr1k": 4,
+   "fileOff": "0x30190",
+   "old": "0038f4dcfad5fb87000018787c6e0600",
+   "new": "0038fcfcfeffff870000000000000000",
+   "same": false
+  },
+  {
+   "tile": "1b",
+   "chr1k": 4,
+   "fileOff": "0x301c0",
+   "old": "f17525241010190f0e0e1e1f0f0f0600",
+   "new": "f17121210101110f0e0e1e1e1e1e0e00",
+   "same": false
+  },
+  {
+   "tile": "20",
+   "chr1k": 4,
+   "fileOff": "0x30210",
+   "old": "1f17130b080b1c1f00080c0407070300",
+   "new": "1f11110909091f1f000e0e0606060000",
+   "same": false
+  },
+  {
+   "tile": "21",
+   "chr1k": 4,
+   "fileOff": "0x30220",
+   "old": "f8f8e8e8f09088080000101000e070f0",
+   "new": "f8f8e8c890b098880000103060c06070",
+   "same": false
+  },
+  {
+   "tile": "22",
+   "chr1k": 4,
+   "fileOff": "0x30230",
+   "old": "16153b3f0c1636260f0e1d00030f0f1f",
+   "new": "1f1f3f3f0f1f3f3f0000000000000000",
+   "same": false
+  },
+  {
+   "tile": "23",
+   "chr1k": 4,
+   "fileOff": "0x30240",
+   "old": "00000000011f6d970000000000001e78",
+   "new": "00000000011f7fff0000000000000000",
+   "same": false
+  },
+  {
+   "tile": "25",
+   "chr1k": 4,
+   "fileOff": "0x30260",
+   "old": "01284a2e3e3b636d3efff5d141043d1f",
+   "new": "bff081ff7f7f7f7f000f7f003e3a1e0c",
+   "same": false
+  },
+  {
+   "tile": "26",
+   "chr1k": 4,
+   "fileOff": "0x30270",
+   "old": "2c7fffdebf6d3f1f1300386d5e360000",
+   "new": "3f41818181433f1f003e7e7e7e3c0000",
+   "same": false
+  },
+  {
+   "tile": "27",
+   "chr1k": 4,
+   "fileOff": "0x30280",
+   "old": "fe8a7afc7418f0e01c7cfcf8f8e00000",
+   "new": "fe8e8e9c9cb8f0e00070706060400000",
+   "same": false
+  },
+  {
+   "tile": "2d",
+   "chr1k": 4,
+   "fileOff": "0x302e0",
+   "old": "734e3e3b5d7fbfbf3c31011c3e3e7e7e",
+   "new": "7f7f3f3f7f7fffff001c1c0000180000",
+   "same": false
+  },
+  {
+   "tile": "2f",
+   "chr1k": 4,
+   "fileOff": "0x30300",
+   "old": "00007cbafefeb4880000007c74787870",
+   "new": "00007cfefefefcf80000000000000000",
+   "same": false
+  },
+  {
+   "tile": "30",
+   "chr1k": 4,
+   "fileOff": "0x30310",
+   "old": "151c29334274446c0e0f1e1c3c383810",
+   "new": "1f1f3f3f7e6c6c6c0000000000101010",
+   "same": false
+  },
+  {
+   "tile": "31",
+   "chr1k": 4,
+   "fileOff": "0x30320",
+   "old": "b6b2da5a232d151f787c3c3c1c1e0e00",
+   "new": "fe8e8e6e2f2f0f1f0070701010101000",
+   "same": false
+  },
+  {
+   "tile": "32",
+   "chr1k": 4,
+   "fileOff": "0x30330",
+   "old": "030410133f3d393300030f0c0012170c",
+   "new": "0300001f3f3f3f3f00071f001e1e1e00",
+   "same": false
+  },
+  {
+   "tile": "33",
+   "chr1k": 4,
+   "fileOff": "0x30340",
+   "old": "80004090d0c4e8b000f0f87c3c3890c0",
+   "new": "80f0b8fcfcfcf8f0000040007c7c4000",
+   "same": false
+  },
+  {
+   "tile": "34",
+   "chr1k": 4,
+   "fileOff": "0x30350",
+   "old": "ff756f3d0b0f0a07181a300206060703",
+   "new": "ff7f7f3f7f7f7f23001e161e3e3e001c",
+   "same": false
+  },
+  {
+   "tile": "35",
+   "chr1k": 4,
+   "fileOff": "0x30360",
+   "old": "f0e8f4fafdb3edef0070f8fcfe7e1e1e",
+   "new": "f0f8fcfeffffffff00607c7e7f7f0000",
+   "same": false
+  },
+  {
+   "tile": "36",
+   "chr1k": 4,
+   "fileOff": "0x30370",
+   "old": "b060f0f8e8f8c870c080005050103080",
+   "new": "f0e0f0f8f8f8f8f00000006060606000",
+   "same": false
+  },
+  {
+   "tile": "40",
+   "chr1k": 5,
+   "fileOff": "0x30410",
+   "old": "171f1d1e127ef6fe0e0e0e0c0c1c7c00",
+   "new": "1f1f1f1e1e7efefe0000000000000000",
+   "same": false
+  },
+  {
+   "tile": "41",
+   "chr1k": 5,
+   "fileOff": "0x30420",
+   "old": "fc7c3a1a153d7a7c78381c0c0e1e3c00",
+   "new": "fc7c3e1e1f3f7e7c0020000000000000",
+   "same": false
+  },
+  {
+   "tile": "42",
+   "chr1k": 5,
+   "fileOff": "0x30430",
+   "old": "17171f1f353b577e0c0d06000b1f3f37",
+   "new": "1f1f1f1f3f3f7f7f0000000000000000",
+   "same": false
+  },
+  {
+   "tile": "48",
+   "chr1k": 5,
+   "fileOff": "0x30490",
+   "old": "c02010506828280c00c0e0e0f0f0f0f0",
+   "new": "c0808080888888ac0060707070707070",
+   "same": false
+  },
+  {
+   "tile": "4e",
+   "chr1k": 5,
+   "fileOff": "0x304f0",
+   "old": "03033f47a0e4a5c70000003e7f7b7a38",
+   "new": "03013971f18181ff0002060e0e7e7e00",
+   "same": false
+  },
+  {
+   "tile": "50",
+   "chr1k": 5,
+   "fileOff": "0x30510",
+   "old": "0c0d0b0a1014171b030307070f0f0e04",
+   "new": "0f0f0f0f0f0f0f0f0000000010101010",
+   "same": false
+  },
+  {
+   "tile": "51",
+   "chr1k": 5,
+   "fileOff": "0x30520",
+   "old": "c88818387cf4667ef0f0e0c080081800",
+   "new": "f88888888ccc4e4e0070707070303030",
+   "same": false
+  },
+  {
+   "tile": "52",
+   "chr1k": 5,
+   "fileOff": "0x30530",
+   "old": "01070d1b153b4ab50000060c0b07377a",
+   "new": "01070113132343ff00000e0c0c1c3c00",
+   "same": false
+  },
+  {
+   "tile": "53",
+   "chr1k": 5,
+   "fileOff": "0x30540",
+   "old": "f9fab4fcc4bafafa46447800b87c7c7c",
+   "new": "ff868c8c8c8686860078707070787878",
+   "same": false
+  },
+  {
+   "tile": "54",
+   "chr1k": 5,
+   "fileOff": "0x30550",
+   "old": "bf2df1fdfdffabff5ede0e3e56545400",
+   "new": "ff8181999981ffff007e7e7e7e7e0000",
+   "same": false
+  },
+  {
+   "tile": "55",
+   "chr1k": 5,
+   "fileOff": "0x30560",
+   "old": "fcfcfcfce4c4e69af0f0e0c018f8187c",
+   "new": "fcfc80809880fefe00007c7c7c7c0000",
+   "same": false
+  },
+  {
+   "tile": "58",
+   "chr1k": 5,
+   "fileOff": "0x30590",
+   "old": "1e760933fe7c0c0ce088fefc0080f0f0",
+   "new": "fe8eaf8f8e8ccccc0070707070703030",
+   "same": false
+  },
+  {
+   "tile": "60",
+   "chr1k": 5,
+   "fileOff": "0x30610",
+   "old": "0b0b0a0e0c0d0d0f0404050103030300",
+   "new": "0f0f0f0f0f0f0f0f0000000000000000",
+   "same": false
+  },
+  {
+   "tile": "61",
+   "chr1k": 5,
+   "fileOff": "0x30620",
+   "old": "68c8c8981070a0e0f0f0f0e0e080c000",
+   "new": "f888888880f080800070707070006060",
+   "same": false
+  },
+  {
+   "tile": "62",
+   "chr1k": 5,
+   "fileOff": "0x30630",
+   "old": "f7eef5fbfbf0fff808711b7f1f7f0000",
+   "new": "ff818181818181f8007e7e7e7e7e7e00",
+   "same": false
+  },
+  {
+   "tile": "63",
+   "chr1k": 5,
+   "fileOff": "0x30640",
+   "old": "ba34d8c8d020c0007cf8f0f0e0c00000",
+   "new": "fe80808890e0c000007c787060000000",
+   "same": false
+  },
+  {
+   "tile": "64",
+   "chr1k": 5,
+   "fileOff": "0x30650",
+   "old": "ba9adac2dbe9f13f7c7c3c3c3c9e0e00",
+   "new": "fefe8080ffffe73f00007e7e00001800",
+   "same": false
+  },
+  {
+   "tile": "68",
+   "chr1k": 5,
+   "fileOff": "0x30690",
+   "old": "0f0f0f1f396e51b1070301000e1d3e7e",
+   "new": "0f0f010101017fff00000e1e3e7e0000",
+   "same": false
+  },
+  {
+   "tile": "69",
+   "chr1k": 5,
+   "fileOff": "0x306a0",
+   "old": "efefc7b9fafad4f81e1e3e7e7c7c3800",
+   "new": "ff81818180fefcf8007e7e7e7e000000",
+   "same": false
+  },
+  {
+   "tile": "6a",
+   "chr1k": 5,
+   "fileOff": "0x306b0",
+   "old": "030f1f1d190b070000070f0f0f070000",
+   "new": "030f1f1f1f0f07000000000000000000",
+   "same": false
+  },
+  {
+   "tile": "6e",
+   "chr1k": 5,
+   "fileOff": "0x306f0",
+   "old": "f9f7fdfb7f5e231c70797b7f3f3f1c00",
+   "new": "f99f9f814343271c0060607e3c3c1800",
+   "same": false
+  },
+  {
+   "tile": "70",
+   "chr1k": 5,
+   "fileOff": "0x30710",
+   "old": "06030101010307070100000000010200",
+   "new": "07030101010307070000000000000000",
+   "same": false
+  },
+  {
+   "tile": "71",
+   "chr1k": 5,
+   "fileOff": "0x30720",
+   "old": "f070b8645cb870e0e0e070b8b870e000",
+   "new": "f0f0f8fcfcf8f0e00000000000000000",
+   "same": false
+  },
+  {
+   "tile": "72",
+   "chr1k": 5,
+   "fileOff": "0x30730",
+   "old": "303839373b2f393f001010181e1e1e00",
+   "new": "30382927272727270000101818181818",
+   "same": false
+  },
+  {
+   "tile": "73",
+   "chr1k": 5,
+   "fileOff": "0x30740",
+   "old": "f01f70c2b0a486ff0f000f3f7f7b7900",
+   "new": "ff1f7fff818181ff000000007e7e7e00",
+   "same": false
+  },
+  {
+   "tile": "76",
+   "chr1k": 5,
+   "fileOff": "0x30770",
+   "old": "7fd3df3d7d7d3bffbe3e3cfefefefc00",
+   "new": "ff818181818181ff007e7e7e7e7e7e00",
+   "same": false
+  },
+  {
+   "tile": "78",
+   "chr1k": 5,
+   "fileOff": "0x30790",
+   "old": "a387cf7f030303037c78300000010100",
+   "new": "ffff9f7f030103030000600000020000",
+   "same": false
+  },
+  {
+   "tile": "79",
+   "chr1k": 5,
+   "fileOff": "0x307a0",
+   "old": "5f5f5f7f6f0c04042d2d250200030303",
+   "new": "7f6767676700070700181818080f0000",
+   "same": false
+  }
+ ]
+}

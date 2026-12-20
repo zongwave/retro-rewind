@@ -26,7 +26,7 @@
  *   node billy_attr.js --mode=attrtrace --tape=../../workshop/tapes/tape_play1.json --lo=3990 --hi=3998
  *   node billy_attr.js --mode=seq --slots=0 --tape=../../workshop/tapes/tape_play_l4.json --lo=7080 --hi=7200 --png=/tmp/s.png
  */
-const fs = require("fs"), path = require("path"), zlib = require("zlib");
+const fs = require("fs"), path = require("path"), zlib = require("zlib"), crypto = require("crypto");
 const RD = path.join(__dirname, "..", "..", "workshop");
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith("--" + k + "=")); return a ? a.slice(k.length + 3) : d; };
 const has = k => process.argv.some(a => a === "--" + k || a.startsWith("--" + k + "="));
@@ -40,11 +40,14 @@ const pokes = new Map((doc.pokes || []).map(p => [p.frame, p.writes]));
 const resets = new Set(doc.resets || []);
 const LO = +arg("lo", "3990"), HI = +arg("hi", "4010"), SLOT = +arg("slot", "0");
 const MODE = arg("mode", "attrtrace");
+const ROMPATH = arg("rom", "") ? path.resolve(__dirname, arg("rom")) : "";
+const DMAOUT = arg("dmaout", "") ? path.resolve(__dirname, arg("dmaout")) : null;
+const h12 = (b) => crypto.createHash("sha256").update(b).digest("hex").slice(0, 16);
 let CHROFF = 0;
 
 function boot() {
-  const S = { ROM: null, m: null, ram: null, cpu: null, rec: false, abMode: arg("abmode", "screen"), abHits: 0, abAll: new Set([0, 1, 2, 3, 4, 5, 6]), runs: [], calls: [], sorts: 0, hides: 0, preHide: null, events: [], preSort: null, atDma: null, atEnd: null, ab: undefined, abSave: 0, abDirty: false };
-  S.ROM = ROMIMG.readRom([]);
+  const S = { ROM: null, m: null, ram: null, cpu: null, rec: false, abMode: arg("abmode", "screen"), abHits: 0, abAll: new Set([0, 1, 2, 3, 4, 5, 6]), runs: [], calls: [], sorts: 0, hides: 0, preHide: null, events: [], preSort: null, atDma: null, atEnd: null, ab: undefined, abSave: 0, abDirty: false, n: 0 };
+  S.ROM = ROMIMG.readRom(ROMPATH ? ["--rom", ROMPATH] : []);   // P-Z3：--rom= 可指向派生 ROM（V3 双机器对拍）
   const off = 16 + ((S.ROM[6] & 4) ? 16 : 0);
   CHROFF = off + S.ROM[4] * 16384;
   S.m = new Machine(S.ROM);
@@ -95,6 +98,7 @@ function boot() {
     S.events.length = 0; S.preSort = null; S.atDma = null;
     S.m.setButtons(1, bits1 | 0); if (bits2 !== undefined) S.m.setButtons(2, bits2 | 0);
     S.m.frame(); S.abExit(); S.atEnd = S.ram.slice(0x200, 0x300);
+    if (DMAOUT) { fs.appendFileSync(DMAOUT, `${S.n++} end=${h12(S.atEnd)} dma=${S.atDma ? h12(S.atDma) : "none"}\n`); }  // 标签＝真实帧号（S.n 从 0 计＝f）   // P-Z3：整页 OAM 摘要（全槽，不只 slot0）
   };
   return S;
 }
@@ -167,7 +171,7 @@ function replay(cb, opts = {}) {
   if (opts.abMode) S.abMode = opts.abMode;
   if (opts.ablateSlot !== undefined) S.ab = opts.ablateSlot;
   for (let f = 0; f <= HI; f++) {
-    if (resets.has(f)) { S = boot(); if (opts.abMode) S.abMode = opts.abMode; if (opts.ablateSlot !== undefined) S.ab = opts.ablateSlot; }
+    if (resets.has(f)) { S = boot(); S.n = f; if (opts.abMode) S.abMode = opts.abMode; if (opts.ablateSlot !== undefined) S.ab = opts.ablateSlot; }   // dmaout 帧号续接（重 boot 不归零）
     S.rec = f >= LO;
     S.step(tframes[f], t2 ? (t2[f] | 0) : undefined);
     if (pokes.has(f)) for (const [a, v] of pokes.get(f)) S.ram[a] = v;

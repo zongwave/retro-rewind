@@ -1,10 +1,10 @@
-# pZ2（zelda-skin）自对账：sha256 量具＋读数件＋文档（_research/zelda-skin 相对路径）；复算＝sha256sum -c 本文件（在本目录内跑）
+# pZ2/pZ3（zelda-skin）自对账：sha256 量具＋读数件＋文档＋派生产物（_research/zelda-skin 相对路径）；复算＝sha256sum -c 本文件（在本目录内跑）
 # 本文件自身不入表。字节数另列文末 "# bytes:" 段（sha256sum -c 只认 "sha256␣␣路径" 两字段）。
 # 带输入（workshop/tapes/，取证线写域，本批只读、非本批产物）sha256 前缀：tape_play_l4.json 88f9de8264222003／tape_play1.json 6919a6187a2595dd／tape_2p.json 4f5aaf2580131a5b／tape_play_l12.json 691ef77ce56645fe
 # 引用取证线读数一律带 路径＋sha256；本目录不消费未落库读数（README §七.4 隔离红线：皮肤不得污染 golden/tapes/验证体系）。
 # 引擎/ROM 依赖件与 origin/main 逐 blob 相同的清单＋ROM md5 自检＝notes-pZ2.md §1.1。
-bc0b5d31577b752aa96cfd668d0b260fdd02e10f97a32fafb9f89f18fa886e52  README.md
-fc42f414df078db530bd840fe3fc8cfdf60fbf53dbf9af96b10fd8169c053c1a  billy_attr.js
+918ee74655e478827307e0326cb89a52d41459f9c91f5452a0606558fb8c0515  README.md
+a4322ef9831b18742d0a9dafd4a38eab1ef3811080e70dd8c7f948d724210553  billy_attr.js
 97f3c649cc9d2aec86c15d62b3c8a80548eea5910f80fff79df82bc37d27b283  billy_survey.js
 e15e6bc05bc8568a3d3fa5a2e31d0bbf64902d88336707d8a02750596dab8db5  dd2-sprites.md
 096e59f533421239153b71b4bde6256959bab09c8d772eaff009d41cac0ccc32  dump_dd2_sprite.js
@@ -17,6 +17,7 @@ ed91582a9f2d7b7e675437098685f5cb04f311c1c3d0617ceb45be2cb9f5c258  dumps/l4_W1_76
 ad15812e5c0329b9a320675b948ebe4d91f64b0baa82afbccf3be009cccad635  dumps/l4_W1_teeth.txt
 a900df13cb24355f32faf148dd83fa89798aba440ebab7b3a3fe4869c52923b8  dumps/l4_W2_8500-8700_slot0_seq.txt
 ed3dfa586f2e78c5927ac0866c517c4d5998ce55c7e10865e769e1ebeb3d1209  dumps/l4_W3_jump_15090-15193_slot0_seq.txt
+c928d876a8b99f204869c53b9e65dff1ea02be27770ae8a37147447d09b77c59  dumps/l4_orient_same_tiles.txt
 587c5d8cdefeb62d3d1cfecb7d6fa1f98cec598ca7fc3ee2dee85e783f9054e2  dumps/l4_phase_slot0.txt
 f59bd811db24007da44d2ad49a9bbdb0dd93e88c3fd7d7ae007a7c146f436da4  dumps/oam_writers_l4_7600-7700.txt
 e0323b313f3e9af69fb2fcb37d94e7344e2ba9372bc1a03aa47129f6248330e9  dumps/pipeline_order_play1_3990-3999.txt
@@ -25,10 +26,33 @@ ded590c18d04ea438062247d4c6f8acb46c9fcb7291647d0557fe69a0cab0fad  dumps/tape_2p_
 e6ffb02b1f61edd82eb07bfb0c35353de16821541c5f1623ea5d5e6c8f329eb3  dumps/tape_play1_f4000.txt
 00d47eab2113bd16fb58bd00e482aa59c6e21b0704c437cc160a5c28e2c3d34b  dumps/tape_play1_slot2_anim_5000-7500.txt
 283c9557dcae1b3a3c08c6bb48bd05bbdfcc4dabca23ee25209d72008f1bb164  dumps/tape_play_l12_bossfind40k.txt
+fcc6ab99da3cb374763fec82b2eb63634da5cd2915b9945d20dbe19c1e7deea4  dumps/v1_gate.txt
+466c6041924bd201d118eaf74e7d7383ef41726e4796254cd430b61df50e22ae  dumps/v1_orig_tiles_ascii.txt
+f39d0e14d9ea41b02da2b206459c2a8522e8c6b3f4b04d52afbd4d4ef4cc9672  dumps/v1_phase_sheet_ascii.txt
+66f5dd8ba7606dc708f8d3db6bd0aa97119ae8a2ba4fe2175f739664a5709516  dumps/v1_seq_atkA_13757-13891.txt
+bef1a0936192f1de0da509d603eba0c69b168c7debda41595cccfc9b55434f36  dumps/v1_seq_atkB_8665-8681.txt
+a923285d829bbefaaec790d46c7b2e0c174098febbe3e963427e0d4aaa15f08b  dumps/v1_seq_clear_extra_15153-15193.txt
+517085294cfc91e4ac2ab20c48d137187d8c8fbf033bb4f46548eb6ef5fa1539  dumps/v1_seq_down_12773-12931.txt
+a921d5549f34b09ecf76186385b5545159aa5981d0660d52050d22df6eee5b9f  dumps/v1_seq_hit_7201-7225.txt
+feabd867da307779a05abbc18e380795bb622ed1a31eff50a08fdbd13297ae27  dumps/v1_seq_jump_extra_15111-15145.txt
+d27ce4cd5e093b32e0813ec5bcae5cdad030eacf06e361a15fca633a377a07e0  dumps/v1_seq_stand_14717-15109.txt
+554d2aa2bf40fdb7f8fc1874d5ac6d10c7817e13ab735a7e6577489f3c95b473  dumps/v1_seq_walk_7629-7691.txt
+b3cf736bc9080152d1bcc3ab5c4abb826b1abb9abc170aaa8329007a59ffac6c  dumps/v1_teeth.txt
+7a9dfcab87c81baf58f498748dd6c5daa2c62ae58063d4cabce7a423ff69c1e1  dumps/v3_base_seq_7600-7800.txt
+10eac529232c913f3033b55d7f01c54a5dd5757355061782f0fbb8593aa419c6  dumps/v3_bitswap_seq_7200-7400.txt
+8b2f0b4325f980fad3572bdb1f37203fbb45e935696d310f01deca71f46383c5  dumps/v3_der_seq_7009-15193.txt
+96520f04a4c8e91b030931120b32ddba648214d127593ce48716aeed6e0eaa28  dumps/v3_mutseq_7600-7800.txt
+8b2f0b4325f980fad3572bdb1f37203fbb45e935696d310f01deca71f46383c5  dumps/v3_orig_seq_7009-15193.txt
+81f3eebe4afd493088991e24158c4fc8338bc1c56e0dc73566ee6e4db1e72a2a  dumps/v3_report.txt
+96a2631dc3d2805556fac73b66a60376fe2d155c689d6db9dce7a360d7bdca9b  dumps/v3_teeth.txt
 c1efb680e97a43084fedcbcbcbd82160212a24c9860e3c8cc3ad558b2355d47a  mapping.md
-0dac47c9e59db2b1742928e4784aaf25af2e61d467148d9e3fc331c02d6e0808  notes-pZ2.md
+5394c97f60ba43b5a50d4047610693f17b51106f5e9a55b4a1d6639278ba0bfc  notes-pZ2.md
+7e2de7d0754f257c23bfd8a5ed331225e6e2443332c2ebcb3ecbafa4625b0e73  notes-pZ3.md
 1943985cfd4dbc6a9037a5b11459d5b3f8d346821be08f28a3e6cf54c8f3e744  o4_2p.js
-eb9bcbf4a0b2e8dcd9ce74c93ac9dcafaea859824b35899e3d793570eb03869f  phase_report.js
+84115e40c9dc70e31d459acdfc37b913b9b31fabf14ce1e974eac4c013879a82  out/DERIVED.md
+a3dcc7f61b40d7b0877034f7a48f2e830df292dec78871af7851cd59ebd22b7d  out/dd2_link_skin.nes
+be8f2176aa142d56ba60ff528039a16470374b20e39f27cca66bb63d934d059f  out/link_chr_patch.json
+830ef7866cc854973f4aafac5e2959c9e7c7e6dc221fbc49e33211b5459bc4a7  phase_report.js
 4da4dc39a846e3e55a94d9860672305420b6777ba1e2e906f6c26333e86c6166  png/2p_f6000_cluster.png
 e42f2088ab8a38b7e319ab4136b0369eeabfe07661f66fb614642f6d0494c917  png/l4_W1_walk_attack_slot0.png
 92b633a8eb29c11fa483c21e6b4265bae7e29dc73fbac579813c898200ca87f5  png/l4_W2_spec_hit_down_getup_slot0.png
@@ -36,40 +60,101 @@ ebbe5b888034c82d1ee262ebc9502d87c8104f70f75267aca2b2ea0259519e8e  png/l4_W3_jump
 4fb5352810be29edbfc6c5dd2daea625d77f25ef2b570a7c31b0535120075290  png/l4_f16038_slot0_player_11obj.png
 3d687d1ab98e4e30bc6d5d08b54a8aa7320c4c1d9cbc74a5683c90d79798dec0  png/l4_f16038_slot2_enemy_7obj.png
 45bb55e5c1fbf1b545bdc02f3c12af23f586f80137ac24b0818be36d2580a69f  png/play1_f4000_cluster.png
+e207e8037d168176de9b4d60ee53e0af68627259ca493dcd9498f9cd647264d8  png/v3_倒地_f12773.png
+c1e65e51d3139e46359be0c5e4c521b1a6e15c562477d9d6830b7df61a3bd4a7  png/v3_受击_f7201.png
+6bce18dda3dd7a62577fc43c16a9f047df5882e50718301db39c0c996c847615  png/v3_攻击A拳_f13757.png
+011f4dc8ef42f58b1d0828343d13ed6dccbfe193593db227cb2f4ef9a77fd34f  png/v3_攻击B踢_f8677.png
+dd654ca51494305d9407647929dfdaff63f0ced177feac753b0d29082f54f6a1  png/v3_站立_f14717.png
+7b9f0d954a74dfee93c1acff084f1498dc86a67e75f4faa07001cc888af21fc2  png/v3_行走_f7629.png
+ba2f4f7bb4d1500a64ab47c942ee963fcfc1728ea48c1a3916505e7eb66d288a  png/v3_跳跃附加_f15111.png
+f59b82fae4beaa8ea0a8301dd4c479458c3b4adc55b0a7da64b813975b6be35f  png/v3_过关附加_f15165.png
 fd7cfc00c8fc109243911884e10da7792bfa70159b9ee8b1c7f973a15b7e3fe8  probe_oam_writers.js
+e7d369a252f8612a71cfc99968548434b5c81c9c7f99ea59ca0ff0e6a50f4ac4  skin_asm.js
+5f7dc4962fb86b6fade582d7e6569baf27b58d89e9c2ac5b06c3ad4b796a85de  skin_check.js
+137dae3a407c1f3bc6c338fe2504b0cbecde4b9039299faf62cbabdc15317205  skin_edges.js
+5d458bf7a81ef5f8b90f7bf14aa75320d34ee9215873707e6c2ad86b2a0a0932  skin_layout.js
+86bcf3555de0e8a2f83d2b7e6b4dcb3f80747b2ca91ba4f6dd8311bf356816dc  skin_pal.js
+f95e1d6d30886068ae86c5a6ffddecd843ee7ea99339982f630989d0428aff67  skin_sheet.js
+469a19b8e22fd1025f3a853623ef61a082438f979c13909206cc68f100e54472  skin_snap.js
+db651aa6582168674d853137b7afbe74481ee21eedf19aa68924c91acd62577c  skin_tiles.js
+0705a1c33b5b86575f56aec75d8e728b37161a68ef2ff3c686257636f53def14  skin_v3.js
+ea724d79560660711ce11298fa248dc2a324e3e5ee230922fa1e42eaef5cd8d8  v1_capture.sh
 2a5d8526927c330eeb52f960fabf0bbdd26f3530c97d2cc2b26a914427c9ba6c  zelda-sprites.md
-# bytes:     13498  README.md
-# bytes:     36513  billy_attr.js
-# bytes:      3688  billy_survey.js
-# bytes:     14005  dd2-sprites.md
-# bytes:     12497  dump_dd2_sprite.js
-# bytes:      1638  dumps/2p_check_6000-6060_allslots.txt
-# bytes:       831  dumps/2p_o4_slots01.txt
-# bytes:      5903  dumps/attrtrace_play1_3990-3992.txt
-# bytes:      1200  dumps/chr_stats.txt
-# bytes:       938  dumps/l4_W1_7600-8000_ablate_slot0.txt
-# bytes:    249169  dumps/l4_W1_7600-8000_slot0_seq.txt
-# bytes:      1441  dumps/l4_W1_teeth.txt
-# bytes:    133344  dumps/l4_W2_8500-8700_slot0_seq.txt
-# bytes:     52640  dumps/l4_W3_jump_15090-15193_slot0_seq.txt
-# bytes:     20437  dumps/l4_phase_slot0.txt
-# bytes:      3235  dumps/oam_writers_l4_7600-7700.txt
-# bytes:      8069  dumps/pipeline_order_play1_3990-3999.txt
-# bytes:      1617  dumps/play1_teeth_3980-4030.txt
-# bytes:      3676  dumps/tape_2p_f6000.txt
-# bytes:      2836  dumps/tape_play1_f4000.txt
-# bytes:     31245  dumps/tape_play1_slot2_anim_5000-7500.txt
-# bytes:      4923  dumps/tape_play_l12_bossfind40k.txt
-# bytes:      7517  mapping.md
-# bytes:     22750  notes-pZ2.md
-# bytes:      5350  o4_2p.js
-# bytes:      7438  phase_report.js
-# bytes:      1460  png/2p_f6000_cluster.png
-# bytes:     25128  png/l4_W1_walk_attack_slot0.png
-# bytes:     14604  png/l4_W2_spec_hit_down_getup_slot0.png
-# bytes:      5908  png/l4_W3_jump_slot0.png
-# bytes:       459  png/l4_f16038_slot0_player_11obj.png
-# bytes:       423  png/l4_f16038_slot2_enemy_7obj.png
-# bytes:      1167  png/play1_f4000_cluster.png
-# bytes:      3125  probe_oam_writers.js
-# bytes:      5419  zelda-sprites.md
+# bytes:（与上表同序，仅供人眼；sha256sum -c 不读这段）
+# bytes:    14940  README.md
+# bytes:    37167  billy_attr.js
+# bytes:     3688  billy_survey.js
+# bytes:    14005  dd2-sprites.md
+# bytes:    12497  dump_dd2_sprite.js
+# bytes:     1638  dumps/2p_check_6000-6060_allslots.txt
+# bytes:      831  dumps/2p_o4_slots01.txt
+# bytes:     5903  dumps/attrtrace_play1_3990-3992.txt
+# bytes:     1200  dumps/chr_stats.txt
+# bytes:      938  dumps/l4_W1_7600-8000_ablate_slot0.txt
+# bytes:   249169  dumps/l4_W1_7600-8000_slot0_seq.txt
+# bytes:     1441  dumps/l4_W1_teeth.txt
+# bytes:   133344  dumps/l4_W2_8500-8700_slot0_seq.txt
+# bytes:    52640  dumps/l4_W3_jump_15090-15193_slot0_seq.txt
+# bytes:     5349  dumps/l4_orient_same_tiles.txt
+# bytes:    20437  dumps/l4_phase_slot0.txt
+# bytes:     3235  dumps/oam_writers_l4_7600-7700.txt
+# bytes:     8069  dumps/pipeline_order_play1_3990-3999.txt
+# bytes:     1617  dumps/play1_teeth_3980-4030.txt
+# bytes:     3676  dumps/tape_2p_f6000.txt
+# bytes:     2836  dumps/tape_play1_f4000.txt
+# bytes:    31245  dumps/tape_play1_slot2_anim_5000-7500.txt
+# bytes:     4923  dumps/tape_play_l12_bossfind40k.txt
+# bytes:     1794  dumps/v1_gate.txt
+# bytes:     6704  dumps/v1_orig_tiles_ascii.txt
+# bytes:     5677  dumps/v1_phase_sheet_ascii.txt
+# bytes:    72655  dumps/v1_seq_atkA_13757-13891.txt
+# bytes:    11889  dumps/v1_seq_atkB_8665-8681.txt
+# bytes:    17994  dumps/v1_seq_clear_extra_15153-15193.txt
+# bytes:    68669  dumps/v1_seq_down_12773-12931.txt
+# bytes:    15723  dumps/v1_seq_hit_7201-7225.txt
+# bytes:    21669  dumps/v1_seq_jump_extra_15111-15145.txt
+# bytes:   235341  dumps/v1_seq_stand_14717-15109.txt
+# bytes:    40815  dumps/v1_seq_walk_7629-7691.txt
+# bytes:      599  dumps/v1_teeth.txt
+# bytes:   125863  dumps/v3_base_seq_7600-7800.txt
+# bytes:   118040  dumps/v3_bitswap_seq_7200-7400.txt
+# bytes:  4683254  dumps/v3_der_seq_7009-15193.txt
+# bytes:   124232  dumps/v3_mutseq_7600-7800.txt
+# bytes:  4683254  dumps/v3_orig_seq_7009-15193.txt
+# bytes:     3092  dumps/v3_report.txt
+# bytes:     5222  dumps/v3_teeth.txt
+# bytes:     7517  mapping.md
+# bytes:    22789  notes-pZ2.md
+# bytes:    13462  notes-pZ3.md
+# bytes:     5350  o4_2p.js
+# bytes:      971  out/DERIVED.md
+# bytes:   262160  out/dd2_link_skin.nes
+# bytes:    11183  out/link_chr_patch.json
+# bytes:    14840  phase_report.js
+# bytes:     1460  png/2p_f6000_cluster.png
+# bytes:    25128  png/l4_W1_walk_attack_slot0.png
+# bytes:    14604  png/l4_W2_spec_hit_down_getup_slot0.png
+# bytes:     5908  png/l4_W3_jump_slot0.png
+# bytes:      459  png/l4_f16038_slot0_player_11obj.png
+# bytes:      423  png/l4_f16038_slot2_enemy_7obj.png
+# bytes:     1167  png/play1_f4000_cluster.png
+# bytes:      264  png/v3_倒地_f12773.png
+# bytes:      515  png/v3_受击_f7201.png
+# bytes:      451  png/v3_攻击A拳_f13757.png
+# bytes:      554  png/v3_攻击B踢_f8677.png
+# bytes:      445  png/v3_站立_f14717.png
+# bytes:      432  png/v3_行走_f7629.png
+# bytes:      422  png/v3_跳跃附加_f15111.png
+# bytes:      487  png/v3_过关附加_f15165.png
+# bytes:     3125  probe_oam_writers.js
+# bytes:     5677  skin_asm.js
+# bytes:    15276  skin_check.js
+# bytes:     3248  skin_edges.js
+# bytes:     3862  skin_layout.js
+# bytes:     2291  skin_pal.js
+# bytes:    19048  skin_sheet.js
+# bytes:     4214  skin_snap.js
+# bytes:    14213  skin_tiles.js
+# bytes:    12246  skin_v3.js
+# bytes:     1034  v1_capture.sh
+# bytes:     5419  zelda-sprites.md

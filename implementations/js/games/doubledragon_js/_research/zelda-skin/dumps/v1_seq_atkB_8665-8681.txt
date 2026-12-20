@@ -1,0 +1,137 @@
+
+f8665 装载帧 章按槽=[0:9 3:10] 装载段=2 帧末可见=19 | 0[scr$1 X$ed Y$4d $43$92] 1· 2[scr$1 X$e7 Y$4d $43$a6] 3[scr$1 X$9c Y$50 $43$81] 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6·
+  -> 槽0 枚数=9（盖章 9 枚）bbox X 223..248 Y 114..146 调色板[0,1]
+      OAM#45 tile=$18 attr=$00 pal0 Y=139 X=241 dX=4 R0 CHR1K#4 文件偏移=0x30190
+      OAM#46 tile=$1b attr=$01 pal1 Y=139 X=233 dX=-4 R0 CHR1K#4 文件偏移=0x301c0
+      OAM#47 tile=$17 attr=$00 pal0 Y=139 X=225 dX=-12 R0 CHR1K#4 文件偏移=0x30180
+      OAM#48 tile=$54 attr=$00 pal0 Y=131 X=233 dX=-4 R0 CHR1K#5 文件偏移=0x30550
+      OAM#49 tile=$4e attr=$01 pal1 Y=131 X=225 dX=-12 R0 CHR1K#5 文件偏移=0x304f0
+      OAM#50 tile=$35 attr=$00 pal0 Y=123 X=233 dX=-4 R0 CHR1K#4 文件偏移=0x30360
+      OAM#51 tile=$07 attr=$00 pal0 Y=123 X=225 dX=-12 R0 CHR1K#4 文件偏移=0x30080
+      OAM#52 tile=$01 attr=$00 pal0 Y=115 X=231 dX=-6 R0 CHR1K#4 文件偏移=0x30020
+      OAM#53 tile=$00 attr=$00 pal0 Y=115 X=223 dX=-14 R0 CHR1K#4 文件偏移=0x30010
+
+f8667 装载帧 章按槽=[0:9 3:10] 装载段=2 帧末可见=19 | 0[scr$1 X$ed Y$4d $43$92] 1· 2[scr$1 X$e7 Y$4d $43$a6] 3[scr$1 X$9d Y$50 $43$81] 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6·
+  -> 槽0 枚数=9（盖章 9 枚）bbox X 223..248 Y 114..146 调色板[0,1]
+      OAM#45 tile=$18 attr=$00 pal0 Y=139 X=241 dX=4 R0 CHR1K#4 文件偏移=0x30190
+      OAM#46 tile=$1b attr=$01 pal1 Y=139 X=233 dX=-4 R0 CHR1K#4 文件偏移=0x301c0
+      OAM#47 tile=$17 attr=$00 pal0 Y=139 X=225 dX=-12 R0 CHR1K#4 文件偏移=0x30180
+      OAM#48 tile=$54 attr=$00 pal0 Y=131 X=233 dX=-4 R0 CHR1K#5 文件偏移=0x30550
+      OAM#49 tile=$4e attr=$01 pal1 Y=131 X=225 dX=-12 R0 CHR1K#5 文件偏移=0x304f0
+      OAM#50 tile=$35 attr=$00 pal0 Y=123 X=233 dX=-4 R0 CHR1K#4 文件偏移=0x30360
+      OAM#51 tile=$07 attr=$00 pal0 Y=123 X=225 dX=-12 R0 CHR1K#4 文件偏移=0x30080
+      OAM#52 tile=$01 attr=$00 pal0 Y=115 X=231 dX=-6 R0 CHR1K#4 文件偏移=0x30020
+      OAM#53 tile=$00 attr=$00 pal0 Y=115 X=223 dX=-14 R0 CHR1K#4 文件偏移=0x30010
+
+f8669 装载帧 章按槽=[0:9 3:10] 装载段=2 帧末可见=19 | 0[scr$1 X$ed Y$4d $43$bb] 1· 2[scr$1 X$e7 Y$4d $43$a6] 3[scr$1 X$9e Y$50 $43$81] 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6·
+  -> 槽0 枚数=9（盖章 9 枚）bbox X 223..248 Y 114..146 调色板[0,1]
+      OAM#45 tile=$18 attr=$00 pal0 Y=139 X=241 dX=4 R0 CHR1K#4 文件偏移=0x30190
+      OAM#46 tile=$1b attr=$01 pal1 Y=139 X=233 dX=-4 R0 CHR1K#4 文件偏移=0x301c0
+      OAM#47 tile=$17 attr=$00 pal0 Y=139 X=225 dX=-12 R0 CHR1K#4 文件偏移=0x30180
+      OAM#48 tile=$54 attr=$00 pal0 Y=131 X=233 dX=-4 R0 CHR1K#5 文件偏移=0x30550
+      OAM#49 tile=$4e attr=$01 pal1 Y=131 X=225 dX=-12 R0 CHR1K#5 文件偏移=0x304f0
+      OAM#50 tile=$35 attr=$00 pal0 Y=123 X=233 dX=-4 R0 CHR1K#4 文件偏移=0x30360
+      OAM#51 tile=$07 attr=$00 pal0 Y=123 X=225 dX=-12 R0 CHR1K#4 文件偏移=0x30080
+      OAM#52 tile=$01 attr=$00 pal0 Y=115 X=231 dX=-6 R0 CHR1K#4 文件偏移=0x30020
+      OAM#53 tile=$00 attr=$00 pal0 Y=115 X=223 dX=-14 R0 CHR1K#4 文件偏移=0x30010
+
+f8671 装载帧 章按槽=[0:12 3:10] 装载段=2 帧末可见=22 | 0[scr$1 X$ed Y$4d $43$bb] 1· 2[scr$1 X$e7 Y$4d $43$a6] 3[scr$1 X$9e Y$50 $43$81] 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6·
+  -> 槽0 枚数=12（盖章 12 枚）bbox X 220..245 Y 109..146 调色板[0,1]
+      OAM#42 tile=$41 attr=$00 pal0 Y=139 X=238 dX=1 R0 CHR1K#5 文件偏移=0x30420
+      OAM#43 tile=$17 attr=$00 pal0 Y=139 X=228 dX=-9 R0 CHR1K#4 文件偏移=0x30180
+      OAM#44 tile=$51 attr=$01 pal1 Y=132 X=237 dX=0 R0 CHR1K#5 文件偏移=0x30520
+      OAM#45 tile=$4e attr=$01 pal1 Y=131 X=229 dX=-8 R0 CHR1K#5 文件偏移=0x304f0
+      OAM#46 tile=$58 attr=$01 pal1 Y=126 X=236 dX=-1 R0 CHR1K#5 文件偏移=0x30590
+      OAM#47 tile=$76 attr=$00 pal0 Y=126 X=228 dX=-9 R0 CHR1K#5 文件偏移=0x30770
+      OAM#48 tile=$6a attr=$80 pal0 V Y=126 X=220 dX=-17 R0 CHR1K#5 文件偏移=0x306b0
+      OAM#49 tile=$48 attr=$01 pal1 Y=118 X=236 dX=-1 R0 CHR1K#5 文件偏移=0x30490
+      OAM#50 tile=$0d attr=$00 pal0 Y=118 X=238 dX=1 R0 CHR1K#4 文件偏移=0x300e0
+      OAM#51 tile=$2d attr=$00 pal0 Y=118 X=228 dX=-9 R0 CHR1K#4 文件偏移=0x302e0
+      OAM#52 tile=$01 attr=$00 pal0 Y=110 X=234 dX=-3 R0 CHR1K#4 文件偏移=0x30020
+      OAM#53 tile=$00 attr=$00 pal0 Y=110 X=226 dX=-11 R0 CHR1K#4 文件偏移=0x30010
+
+f8673 装载帧 章按槽=[0:12 3:10] 装载段=2 帧末可见=22 | 0[scr$1 X$ed Y$4d $43$bb] 1· 2[scr$1 X$e7 Y$4d $43$a6] 3[scr$1 X$a0 Y$50 $43$81] 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6·
+  -> 槽0 枚数=12（盖章 12 枚）bbox X 220..245 Y 109..146 调色板[0,1]
+      OAM#42 tile=$41 attr=$00 pal0 Y=139 X=238 dX=1 R0 CHR1K#5 文件偏移=0x30420
+      OAM#43 tile=$17 attr=$00 pal0 Y=139 X=228 dX=-9 R0 CHR1K#4 文件偏移=0x30180
+      OAM#44 tile=$51 attr=$01 pal1 Y=132 X=237 dX=0 R0 CHR1K#5 文件偏移=0x30520
+      OAM#45 tile=$4e attr=$01 pal1 Y=131 X=229 dX=-8 R0 CHR1K#5 文件偏移=0x304f0
+      OAM#46 tile=$58 attr=$01 pal1 Y=126 X=236 dX=-1 R0 CHR1K#5 文件偏移=0x30590
+      OAM#47 tile=$76 attr=$00 pal0 Y=126 X=228 dX=-9 R0 CHR1K#5 文件偏移=0x30770
+      OAM#48 tile=$6a attr=$80 pal0 V Y=126 X=220 dX=-17 R0 CHR1K#5 文件偏移=0x306b0
+      OAM#49 tile=$48 attr=$01 pal1 Y=118 X=236 dX=-1 R0 CHR1K#5 文件偏移=0x30490
+      OAM#50 tile=$0d attr=$00 pal0 Y=118 X=238 dX=1 R0 CHR1K#4 文件偏移=0x300e0
+      OAM#51 tile=$2d attr=$00 pal0 Y=118 X=228 dX=-9 R0 CHR1K#4 文件偏移=0x302e0
+      OAM#52 tile=$01 attr=$00 pal0 Y=110 X=234 dX=-3 R0 CHR1K#4 文件偏移=0x30020
+      OAM#53 tile=$00 attr=$00 pal0 Y=110 X=226 dX=-11 R0 CHR1K#4 文件偏移=0x30010
+
+f8675 装载帧 章按槽=[0:12 2:8 3:10] 装载段=3 帧末可见=30 | 0[scr$1 X$ed Y$4d $43$bb] 1· 2[scr$1 X$e7 Y$4d $43$a6] 3[scr$1 X$a0 Y$50 $43$81] 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6·
+  -> 槽0 枚数=12（盖章 12 枚）bbox X 220..245 Y 109..146 调色板[0,1]
+      OAM#42 tile=$41 attr=$00 pal0 Y=139 X=238 dX=1 R0 CHR1K#5 文件偏移=0x30420
+      OAM#43 tile=$17 attr=$00 pal0 Y=139 X=228 dX=-9 R0 CHR1K#4 文件偏移=0x30180
+      OAM#44 tile=$51 attr=$01 pal1 Y=132 X=237 dX=0 R0 CHR1K#5 文件偏移=0x30520
+      OAM#45 tile=$4e attr=$01 pal1 Y=131 X=229 dX=-8 R0 CHR1K#5 文件偏移=0x304f0
+      OAM#46 tile=$58 attr=$01 pal1 Y=126 X=236 dX=-1 R0 CHR1K#5 文件偏移=0x30590
+      OAM#47 tile=$76 attr=$00 pal0 Y=126 X=228 dX=-9 R0 CHR1K#5 文件偏移=0x30770
+      OAM#48 tile=$6a attr=$80 pal0 V Y=126 X=220 dX=-17 R0 CHR1K#5 文件偏移=0x306b0
+      OAM#49 tile=$48 attr=$01 pal1 Y=118 X=236 dX=-1 R0 CHR1K#5 文件偏移=0x30490
+      OAM#50 tile=$0d attr=$00 pal0 Y=118 X=238 dX=1 R0 CHR1K#4 文件偏移=0x300e0
+      OAM#51 tile=$2d attr=$00 pal0 Y=118 X=228 dX=-9 R0 CHR1K#4 文件偏移=0x302e0
+      OAM#52 tile=$01 attr=$00 pal0 Y=110 X=234 dX=-3 R0 CHR1K#4 文件偏移=0x30020
+      OAM#53 tile=$00 attr=$00 pal0 Y=110 X=226 dX=-11 R0 CHR1K#4 文件偏移=0x30010
+
+f8677 装载帧 章按槽=[0:13 2:8 3:10] 装载段=3 帧末可见=31 | 0[scr$1 X$ed Y$4d $43$bb] 1· 2[scr$1 X$e7 Y$4d $43$a6] 3[scr$1 X$a1 Y$50 $43$81] 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6·
+  -> 槽0 枚数=13（盖章 13 枚）bbox X 216..245 Y 111..146 调色板[0,1]
+      OAM#41 tile=$41 attr=$00 pal0 Y=139 X=238 dX=1 R0 CHR1K#5 文件偏移=0x30420
+      OAM#42 tile=$17 attr=$00 pal0 Y=139 X=228 dX=-9 R0 CHR1K#4 文件偏移=0x30180
+      OAM#43 tile=$51 attr=$01 pal1 Y=132 X=236 dX=-1 R0 CHR1K#5 文件偏移=0x30520
+      OAM#44 tile=$4e attr=$01 pal1 Y=131 X=229 dX=-8 R0 CHR1K#5 文件偏移=0x304f0
+      OAM#45 tile=$15 attr=$00 pal0 Y=128 X=229 dX=-8 R0 CHR1K#4 文件偏移=0x30160
+      OAM#46 tile=$0f attr=$41 pal1 H Y=127 X=235 dX=-2 R0 CHR1K#4 文件偏移=0x30100
+      OAM#47 tile=$79 attr=$01 pal1 Y=128 X=227 dX=-10 R0 CHR1K#5 文件偏移=0x307a0
+      OAM#48 tile=$11 attr=$00 pal0 Y=120 X=232 dX=-5 R0 CHR1K#4 文件偏移=0x30120
+      OAM#49 tile=$69 attr=$00 pal0 Y=120 X=224 dX=-13 R0 CHR1K#5 文件偏移=0x306a0
+      OAM#50 tile=$6e attr=$00 pal0 Y=121 X=216 dX=-21 R0 CHR1K#5 文件偏移=0x306f0
+      OAM#51 tile=$01 attr=$00 pal0 Y=112 X=232 dX=-5 R0 CHR1K#4 文件偏移=0x30020
+      OAM#52 tile=$00 attr=$00 pal0 Y=112 X=224 dX=-13 R0 CHR1K#4 文件偏移=0x30010
+      OAM#53 tile=$2f attr=$00 pal0 Y=113 X=216 dX=-21 R0 CHR1K#4 文件偏移=0x30300
+
+f8679 装载帧 章按槽=[0:13 2:8 3:10] 装载段=3 帧末可见=31 | 0[scr$1 X$ed Y$4d $43$bb] 1· 2[scr$1 X$e7 Y$4d $43$a6] 3[scr$1 X$a2 Y$50 $43$81] 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6·
+  -> 槽0 枚数=13（盖章 13 枚）bbox X 216..245 Y 111..146 调色板[0,1]
+      OAM#41 tile=$41 attr=$00 pal0 Y=139 X=238 dX=1 R0 CHR1K#5 文件偏移=0x30420
+      OAM#42 tile=$17 attr=$00 pal0 Y=139 X=228 dX=-9 R0 CHR1K#4 文件偏移=0x30180
+      OAM#43 tile=$51 attr=$01 pal1 Y=132 X=236 dX=-1 R0 CHR1K#5 文件偏移=0x30520
+      OAM#44 tile=$4e attr=$01 pal1 Y=131 X=229 dX=-8 R0 CHR1K#5 文件偏移=0x304f0
+      OAM#45 tile=$15 attr=$00 pal0 Y=128 X=229 dX=-8 R0 CHR1K#4 文件偏移=0x30160
+      OAM#46 tile=$0f attr=$41 pal1 H Y=127 X=235 dX=-2 R0 CHR1K#4 文件偏移=0x30100
+      OAM#47 tile=$79 attr=$01 pal1 Y=128 X=227 dX=-10 R0 CHR1K#5 文件偏移=0x307a0
+      OAM#48 tile=$11 attr=$00 pal0 Y=120 X=232 dX=-5 R0 CHR1K#4 文件偏移=0x30120
+      OAM#49 tile=$69 attr=$00 pal0 Y=120 X=224 dX=-13 R0 CHR1K#5 文件偏移=0x306a0
+      OAM#50 tile=$6e attr=$00 pal0 Y=121 X=216 dX=-21 R0 CHR1K#5 文件偏移=0x306f0
+      OAM#51 tile=$01 attr=$00 pal0 Y=112 X=232 dX=-5 R0 CHR1K#4 文件偏移=0x30020
+      OAM#52 tile=$00 attr=$00 pal0 Y=112 X=224 dX=-13 R0 CHR1K#4 文件偏移=0x30010
+      OAM#53 tile=$2f attr=$00 pal0 Y=113 X=216 dX=-21 R0 CHR1K#4 文件偏移=0x30300
+
+f8681 装载帧 章按槽=[0:13 3:10] 装载段=2 帧末可见=23 | 0[scr$1 X$ed Y$4d $43$bb] 1· 2[scr$1 X$e7 Y$4d $43$a6] 3[scr$1 X$a4 Y$50 $43$81] 4[scr$0 X$a7 Y$5c $43$7f] 5[scr$1 X$c7 Y$50 $43$7f] 6·
+  -> 槽0 枚数=13（盖章 13 枚）bbox X 216..245 Y 111..146 调色板[0,1]
+      OAM#41 tile=$41 attr=$00 pal0 Y=139 X=238 dX=1 R0 CHR1K#5 文件偏移=0x30420
+      OAM#42 tile=$17 attr=$00 pal0 Y=139 X=228 dX=-9 R0 CHR1K#4 文件偏移=0x30180
+      OAM#43 tile=$51 attr=$01 pal1 Y=132 X=236 dX=-1 R0 CHR1K#5 文件偏移=0x30520
+      OAM#44 tile=$4e attr=$01 pal1 Y=131 X=229 dX=-8 R0 CHR1K#5 文件偏移=0x304f0
+      OAM#45 tile=$15 attr=$00 pal0 Y=128 X=229 dX=-8 R0 CHR1K#4 文件偏移=0x30160
+      OAM#46 tile=$0f attr=$41 pal1 H Y=127 X=235 dX=-2 R0 CHR1K#4 文件偏移=0x30100
+      OAM#47 tile=$79 attr=$01 pal1 Y=128 X=227 dX=-10 R0 CHR1K#5 文件偏移=0x307a0
+      OAM#48 tile=$11 attr=$00 pal0 Y=120 X=232 dX=-5 R0 CHR1K#4 文件偏移=0x30120
+      OAM#49 tile=$69 attr=$00 pal0 Y=120 X=224 dX=-13 R0 CHR1K#5 文件偏移=0x306a0
+      OAM#50 tile=$6e attr=$00 pal0 Y=121 X=216 dX=-21 R0 CHR1K#5 文件偏移=0x306f0
+      OAM#51 tile=$01 attr=$00 pal0 Y=112 X=232 dX=-5 R0 CHR1K#4 文件偏移=0x30020
+      OAM#52 tile=$00 attr=$00 pal0 Y=112 X=224 dX=-13 R0 CHR1K#4 文件偏移=0x30010
+      OAM#53 tile=$2f attr=$00 pal0 Y=113 X=216 dX=-21 R0 CHR1K#4 文件偏移=0x30300
+
+# 装载帧=9（显示刷新率＝装载节拍，其余帧 OAM 是静态 RAM 不刷新）
+
+# 槽0 皮肤预算（本窗装载帧）：不同 tile=24  不同 (tile,attr 的 H/V/pr 组合)=24  字节级 CHR 图块偏移=24
+  R0 半（tile <$80 常驻）=24 枚: $0 $1 $7 $d $f $11 $15 $17 $18 $1b $2d $2f $35 $41 $48 $4e $51 $54 $58 $69 $6a $6e $76 $79
+  R1 半（tile >=$80 切换）=0 枚: 
+  调色板槽用量= pal0=72 pal1=30
+  单帧枚数 min=9 max=13 均值=11.33 ；该槽无枚的装载帧=0
