@@ -62,11 +62,11 @@ use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::machine_shape::{GunInput, MachineShape};
 use sabotage_domain::{
     add_score, aimable_angles, flight_vector, hires_line, is_hires_address, line_address_raw,
-    muzzle_at, read_paddle_count_in_window, shrapnel_draw_leg, update_shells, x_pixel_mask,
-    x_pixel_to_column, Bcd16, BombScanWindow, DomainSnapshot, Fixed8x8, Flier, Game, PageWriter,
-    Para, Screen, Shell, Shrapnel, Sighting, BOMB_CONTACT_FLOOR, FLIER_SLOTS, GROUND_COLUMNS,
-    GUN_ANGLE_MAX, GUN_ANGLE_MIN, HIRES_PAGE_BASE, HIRES_PAGE_SIZE, HIRES_ROWS, PARA_SLOTS,
-    SHELL_DELTA_TABLE, SHELL_SLOTS, SHRAPNEL_SLOTS,
+    muzzle_at, promote_high_score, read_paddle_count_in_window, shrapnel_draw_leg, update_shells,
+    x_pixel_mask, x_pixel_to_column, Bcd16, BombScanWindow, DomainSnapshot, Fixed8x8, Flier, Game,
+    PageWriter, Para, Screen, Shell, Shrapnel, Sighting, BOMB_CONTACT_FLOOR, BOMB_GUN_FLOOR,
+    BOMB_SLOTS, FLIER_SLOTS, GROUND_COLUMNS, GUN_ANGLE_MAX, GUN_ANGLE_MIN, HIRES_PAGE_BASE,
+    HIRES_PAGE_SIZE, HIRES_ROWS, PARA_SLOTS, SHELL_DELTA_TABLE, SHELL_SLOTS, SHRAPNEL_SLOTS,
 };
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -5927,6 +5927,517 @@ fn p286b_the_thirteen_event_only_writes_and_the_x_offset_contract() {
     let n_died = n_entity - n_respawn - n_exc;
     println!(
         "★P286b 判定：仅事件 {n_rewrite}＋运动误读 {n_misread}（kind 构成 {kind_hist:?}）——⑦ 三类 kind 都机械地要求同帧 add，13 条仅事件全是同速重写、0 条误读，⑦ 的盲区是「写了但速度没变」不是「没写却响了」；X 契约 {n_alloc}/{n_alloc} 可解＝实体 {n_entity}（伞兵步长 5／飞行器步长 10，B 族勘正）＋炸弹 {n_bomb}（表偏移 0/1）＋枪炸残值 1（$A8=168=draw_gun_base 出口）；强测试 {n_entity} 笔实体 add 的解码槽全是本帧受害者——死/掉伞 {n_died}＋同帧回收 {n_respawn}（签名 old_status==0∧status≠0，写者论证封死）＋例外 {n_exc}——「X＝受害者实体表字节偏移」从弱测试（pre 活）升级为强测试（本帧死/掉伞/回收签名）"
+    );
+}
+
+/// 【P286c】排队①(c)兑现——f10,132 引爆笔与 f10,231 死亡的因果：枪定时器 `$42E8` 整命轨迹的
+/// 唯一武装源＝f10,132 炸弹引爆尾（`$6A61-$6A7C`：status 清＋type-3 破片（add `$6B2F`、
+/// caller `$6A6F`）＋`$42E8←$FF`），同帧枪定时器尾 `$41E8-$4204` 读 `$FF` 边→`explode_gun`
+/// （`$6C06-$6C30`：管角归零 `$6C06`＋旧角锁存 `$6C0B`＋6×PHA 枪炸破片（add `$510E`、
+/// caller `$6C2D`、X=`$A8`=168=draw_gun_base 循环出口残值）＋基座 XOR 吃 `$6C5B` 一次性
+/// 标志 `$6C0E-$6C18`）＋reload `$64`＋同帧 DEC→`$63`=99；此后连续 99 帧单调 DEC，恰在
+/// f10,231 DEC→0→warm_init（`$400E`：`promote_high_score` 复制＋`$402C` 重印 claim）→
+/// KEYLOOP 死帧。排队①(c)的「死前 99 帧」＝这段倒计时长度（$63=99=231−132）。
+///
+/// ★口径边界：本批证「唯一武装源＋单调倒计时＋同帧爆炸边＋落地帧＝死帧」，不是「游戏设计
+/// 意图死亡由引爆造成」——tick 不能离帧，warm_init 以 flag＋重印 claim 到达，板复位是
+/// restart transition 的事（探针死于死帧为止）；倒计时窗内管角不受 `$42E8` 门控
+/// （`gun_turn_step` 纯环绕算术），bot 持管律仍可动管，只钉爆炸边归零、轨迹作读数登记；
+/// 接触引爆路（`$9B`＋`$81`）与枪地板路（`$AC`）按退役炸弹 post.y 读数登记不作钉；
+/// 零生产码改动。
+#[test]
+#[ignore = "P286c probe：引爆↔死亡因果——$42E8 整命轨迹＋99 帧倒计时落地（defused 整命骑，约 90 s）"]
+fn p286c_the_detonation_arms_the_gun_timer_whose_ninety_nine_decs_land_on_the_death_frame() {
+    const CAP: u32 = 20_000;
+    const WATCH_W2: u16 = 12_388;
+    const W2_DEATH: u32 = 10_231;
+    const DETONATION_FRAME: u32 = 10_132;
+    const W2_WATCH_TOTAL: usize = 116;
+    const SLOT_BOMB_ERASE: usize = 1;
+    const SLOT_BOMB_DRAW: usize = 2;
+    const SLOT_SHRAPNEL: usize = 3;
+    const SLOT_SHELL_PIXEL: usize = 11;
+    const N_BOMB_DRAW: usize = 2;
+    const N_SHELL_PIXEL: usize = 28;
+    const N_BOMB_ERASE: usize = 2;
+    const N_SHRAPNEL: usize = 84;
+    const P_SHELL_KILL: u16 = 0x6010;
+    const P_SHELL_FX: u16 = 0x6013;
+    const P_FX_ENTRY: u16 = 0x6B1D;
+    const P_DETONATE_KILL: u16 = 0x6A6F;
+    const P_BOMB_SHRAPNEL: u16 = 0x6B2F;
+    const P_SHRAPNEL_ALLOC: u16 = 0x510E;
+    const P_CALL_EXPLODE_PARA: u16 = 0x4D46;
+    const P_CALL_SHRP_HIT_PARA_A: u16 = 0x553B;
+    const P_CALL_SHRP_HIT_PARA_B: u16 = 0x5628;
+    const P_CALL_PARA_SHOT: u16 = 0x6089;
+    const P_CALL_FLIER_HIT: u16 = 0x690F;
+    const P_CALL_EXPLODE_GUN: u16 = 0x6C2D;
+    const WATCH_SET: [u16; 12] = [
+        P_SHELL_KILL,
+        P_SHELL_FX,
+        P_FX_ENTRY,
+        P_DETONATE_KILL,
+        P_BOMB_SHRAPNEL,
+        P_SHRAPNEL_ALLOC,
+        P_CALL_EXPLODE_PARA,
+        P_CALL_SHRP_HIT_PARA_A,
+        P_CALL_SHRP_HIT_PARA_B,
+        P_CALL_PARA_SHOT,
+        P_CALL_FLIER_HIT,
+        P_CALL_EXPLODE_GUN,
+    ];
+    /// 【P285f】原始读数的两枚 FNV-1a 64 校验和（seq＝add 账字节串、dump＝84 笔全清单串）。
+    const P285F_SEQ_FNV: u64 = 0xa268c41a855406aa;
+    const P285F_DUMP_FNV: u64 = 0x41bfd8e768021ea4;
+    /// 枪炸 X＝draw_gun_base 循环出口残值 $A8=168（$6C31 LDX #$AE 起、DEX 至 CPX #$A9 不成立）。
+    const GUN_RESIDUE_X: u8 = 168;
+    /// explode 边 reload $64；同帧 DEC 后 $63=99；99＝231−132＝倒计时长度。
+    const TIMER_RELOAD: u8 = 0x64;
+    /// 【P285f】六枚壳杀帧——整命炸弹退役普查的其余六帧。
+    const KILL_FRAMES: [u32; 6] = [4_833, 4_848, 4_858, 4_965, 9_971, 10_023];
+
+    /// FNV-1a 64——跨批校验和的尺（与算【P285f】原始读数的那把同尺）。
+    fn fnv1a64(bytes: &[u8]) -> u64 {
+        let mut h: u64 = 0xcbf29ce484222325;
+        for b in bytes {
+            h ^= u64::from(*b);
+            h = h.wrapping_mul(0x100000001b3);
+        }
+        h
+    }
+
+    /// 前一停点名成来源名（【P285f】`caller_name` 同映射）。
+    fn caller_name(pc: u16) -> &'static str {
+        match pc {
+            p if p == P_BOMB_SHRAPNEL => "炸弹",
+            p if p == P_CALL_EXPLODE_PARA => "伞兵爆炸",
+            p if p == P_CALL_SHRP_HIT_PARA_A => "破片打伞兵A",
+            p if p == P_CALL_SHRP_HIT_PARA_B => "破片打伞兵B",
+            p if p == P_CALL_PARA_SHOT => "伞兵被击",
+            p if p == P_CALL_FLIER_HIT => "飞行器被击",
+            p if p == P_CALL_EXPLODE_GUN => "枪炸",
+            _ => "其他",
+        }
+    }
+
+    /// 每帧枪定时器侧字段＋炸弹记录 (slot,status,y)——因果链原料（pre/post 两份）。
+    #[derive(Clone, Copy)]
+    struct GunTick {
+        counter: u8,
+        angle: u8,
+        old_angle: u8,
+        gun_base_drawn: bool,
+        awaits_key: bool,
+        score: Bcd16,
+        high_score: Bcd16,
+        bombs: [(u8, u8, u8); BOMB_SLOTS],
+    }
+
+    // —— 骑乘：seed 0x0015、同律、defused、十二 pc 观察集（【P285f】②／【P286a】／【P286b】同款）——
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(0x0015);
+    state.law = Some(aim_at_the_lowest_bomb_and_fire_only_when_aimed);
+    state.watch_pcs = WATCH_SET.to_vec();
+    m.defuse_routines(true);
+    game.arm_page_change_log();
+    let mut watch_writes: Vec<(u32, u8, u8, usize)> = Vec::new();
+    let mut pre_ticks: Vec<GunTick> = Vec::new();
+    let mut post_ticks: Vec<GunTick> = Vec::new();
+    let mut frame = 0u32;
+    let death = loop {
+        let pre = {
+            let snap = game.snapshot();
+            GunTick {
+                counter: snap.exploding_gun_counter,
+                angle: snap.current_gun_angle,
+                old_angle: snap.old_gun_angle,
+                gun_base_drawn: snap.gun_base_drawn,
+                awaits_key: snap.awaits_key,
+                score: snap.score,
+                high_score: snap.high_score,
+                bombs: std::array::from_fn(|i| (i as u8, snap.bombs[i].status, snap.bombs[i].y)),
+            }
+        };
+        let out = bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+            &mut NoTap,
+        );
+        for change in game.page().page_changes() {
+            if change.addr == WATCH_W2 {
+                watch_writes.push((frame, change.before, change.after, p252_slot(change.writer)));
+            }
+        }
+        let post = {
+            let snap = game.snapshot();
+            GunTick {
+                counter: snap.exploding_gun_counter,
+                angle: snap.current_gun_angle,
+                old_angle: snap.old_gun_angle,
+                gun_base_drawn: snap.gun_base_drawn,
+                awaits_key: snap.awaits_key,
+                score: snap.score,
+                high_score: snap.high_score,
+                bombs: std::array::from_fn(|i| (i as u8, snap.bombs[i].status, snap.bombs[i].y)),
+            }
+        };
+        pre_ticks.push(pre);
+        post_ticks.push(post);
+        match out {
+            Some(pc) => {
+                assert_eq!(
+                    pc, KEYLOOP,
+                    "★defused 骑：f{frame} 离开 MAIN 去了 {pc:#06X}，不是键盘环"
+                );
+                break frame;
+            }
+            None => {
+                frame += 1;
+                assert!(frame < CAP, "★defused 骑：这条命在 {CAP} 帧内没死");
+            }
+        }
+    };
+
+    // —— ① pin 复测：死帧／帧账／写流四槽账（【P286b】①同款）——
+    assert_eq!(
+        death, W2_DEATH,
+        "★defused 骑死在 f{death} 不是 {W2_DEATH}——漏斗漂了，本批读数失去参照"
+    );
+    assert_eq!(
+        pre_ticks.len(),
+        (death + 1) as usize,
+        "★帧账必须是 death+1（0..={death} 帧）——实际 {}",
+        pre_ticks.len()
+    );
+    assert_eq!(
+        watch_writes.len(),
+        W2_WATCH_TOTAL,
+        "★W2 对照骑 $3064 写流必须仍是 {W2_WATCH_TOTAL} 笔——漏斗漂了"
+    );
+    let n_bomb_draw = watch_writes
+        .iter()
+        .filter(|w| w.3 == SLOT_BOMB_DRAW)
+        .count();
+    let n_shell_pixel = watch_writes
+        .iter()
+        .filter(|w| w.3 == SLOT_SHELL_PIXEL)
+        .count();
+    let n_bomb_erase = watch_writes
+        .iter()
+        .filter(|w| w.3 == SLOT_BOMB_ERASE)
+        .count();
+    let shrap_writes: Vec<(u32, u8, u8)> = watch_writes
+        .iter()
+        .filter(|w| w.3 == SLOT_SHRAPNEL)
+        .map(|w| (w.0, w.1, w.2))
+        .collect();
+    let n_shrapnel = shrap_writes.len();
+    assert_eq!(
+        n_bomb_draw, N_BOMB_DRAW,
+        "★BombDraw 必须仍是 {N_BOMB_DRAW} 笔"
+    );
+    assert_eq!(
+        n_shell_pixel, N_SHELL_PIXEL,
+        "★ShellPixel 必须仍是 {N_SHELL_PIXEL} 笔"
+    );
+    assert_eq!(
+        n_bomb_erase, N_BOMB_ERASE,
+        "★BombErase 必须仍是 {N_BOMB_ERASE} 笔"
+    );
+    assert_eq!(
+        n_shrapnel, N_SHRAPNEL,
+        "★Shrapnel 必须仍是 {N_SHRAPNEL} 笔——本批对账对象漂了"
+    );
+    assert_eq!(
+        n_bomb_draw + n_shell_pixel + n_bomb_erase + n_shrapnel,
+        watch_writes.len(),
+        "★四槽账加不满总笔数——$3064 上出现第五个写者是发现"
+    );
+    println!(
+        "P286c ① pin 复测：死 {death}／写流 {W2_WATCH_TOTAL} 笔＝BombDraw {n_bomb_draw}＋ShellPixel {n_shell_pixel}＋BombErase {n_bomb_erase}＋Shrapnel {n_shrapnel}——与【P285f】／【P286a】／【P286b】同一世界"
+    );
+
+    // —— ② add 全账复测＋seq/dump 校验和（【P286b】②同款）＋本批双 add pin——
+    let hits = &state.watch_hits;
+    let mut bomb_sources: Vec<(u32, u8, &'static str)> = Vec::new();
+    for (i, hit) in hits.iter().enumerate() {
+        if hit.1 != P_BOMB_SHRAPNEL {
+            continue;
+        }
+        let caller_pc = if i == 0 { 0 } else { hits[i - 1].1 };
+        let kind: &'static str = if caller_pc == P_FX_ENTRY {
+            "壳杀"
+        } else if caller_pc == P_DETONATE_KILL {
+            "引爆"
+        } else {
+            "其他"
+        };
+        bomb_sources.push((hit.0, hit.2, kind));
+    }
+    let bomb_other = bomb_sources.iter().filter(|s| s.2 == "其他").count();
+    assert_eq!(
+        bomb_other, 0,
+        "★每笔 $6B2F 都必须有观察集内的 caller（前一停 $6B1D 或 $6A6F）"
+    );
+    assert_eq!(
+        bomb_sources.len(),
+        7,
+        "★炸弹 add 事件应恰 7 笔（壳杀 6＋引爆 1）——【P285e】／【P285f】读数漂了"
+    );
+    let mut alloc_sources: Vec<(u32, String, u8)> = Vec::new();
+    for (i, hit) in hits.iter().enumerate() {
+        if hit.1 != P_SHRAPNEL_ALLOC {
+            continue;
+        }
+        let caller_pc = if i == 0 { 0 } else { hits[i - 1].1 };
+        let name = caller_name(caller_pc);
+        if name == "炸弹" {
+            let kind = bomb_sources
+                .iter()
+                .find(|s| s.0 == hit.0)
+                .map(|s| s.2)
+                .unwrap_or("其他");
+            alloc_sources.push((hit.0, format!("炸弹·{kind}"), hit.2));
+        } else {
+            alloc_sources.push((hit.0, name.to_string(), hit.2));
+        }
+    }
+    let n_alloc = alloc_sources.len();
+    let alloc_other = alloc_sources.iter().filter(|s| s.1 == "其他").count();
+    assert_eq!(
+        alloc_other, 0,
+        "★每笔 $510E 都必须有 ROM 名册内的 caller——「其他」＝名册不完备"
+    );
+    assert_eq!(
+        n_alloc, 330,
+        "★add 全账必须仍是 330 笔（【P285f】）——实际 {n_alloc}"
+    );
+    let mut family_counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for (_, label, _) in &alloc_sources {
+        *family_counts.entry(label.as_str()).or_insert(0) += 1;
+    }
+    let expected_family: BTreeMap<&str, usize> = BTreeMap::from([
+        ("伞兵爆炸", 1),
+        ("伞兵被击", 150),
+        ("枪炸", 1),
+        ("炸弹·壳杀", 6),
+        ("炸弹·引爆", 1),
+        ("破片打伞兵A", 11),
+        ("破片打伞兵B", 9),
+        ("飞行器被击", 151),
+    ]);
+    assert_eq!(
+        family_counts, expected_family,
+        "★家族计数漂了——【P285f】读数失去参照（实际 {family_counts:?}）"
+    );
+    // 本批新钉：引爆恰 1 笔 @ f10,132＋枪炸恰 1 笔 @ f10,132（X=$A8 残值）——同帧双 add 结构。
+    let detonation_frames: Vec<u32> = bomb_sources
+        .iter()
+        .filter(|s| s.2 == "引爆")
+        .map(|s| s.0)
+        .collect();
+    assert_eq!(
+        detonation_frames,
+        vec![DETONATION_FRAME],
+        "★引爆必须恰 1 笔且落在 f{DETONATION_FRAME}——实际 {detonation_frames:?}"
+    );
+    let gun_alloc: Vec<&(u32, String, u8)> =
+        alloc_sources.iter().filter(|s| s.1 == "枪炸").collect();
+    assert_eq!(gun_alloc.len(), 1, "★枪炸必须仍恰 1 笔");
+    assert_eq!(
+        gun_alloc[0].0, DETONATION_FRAME,
+        "★枪炸帧必须＝f{DETONATION_FRAME}（与引爆同帧）——实际 f{}",
+        gun_alloc[0].0
+    );
+    assert_eq!(
+        gun_alloc[0].2, GUN_RESIDUE_X,
+        "★枪炸 X 必须＝$A8=168＝draw_gun_base 循环出口残值——实际 {}",
+        gun_alloc[0].2
+    );
+    // 窗划分＋两枚 FNV 校验和（【P286b】②同口径：笔→最近的前置 add）。
+    let mut per_source: Vec<Vec<u32>> = vec![Vec::new(); n_alloc];
+    let mut orphan_frames: Vec<u32> = Vec::new();
+    for w in &shrap_writes {
+        let mut owner: Option<usize> = None;
+        for (si, src) in alloc_sources.iter().enumerate() {
+            if src.0 <= w.0 {
+                owner = Some(si);
+            } else {
+                break;
+            }
+        }
+        match owner {
+            Some(si) => per_source[si].push(w.0),
+            None => orphan_frames.push(w.0),
+        }
+    }
+    assert_eq!(
+        orphan_frames.len(),
+        0,
+        "★每笔破片墨都必须落在某个 add 事件的窗内——孤笔 {orphan_frames:?}"
+    );
+    let mut seq: Vec<u8> = Vec::new();
+    for ((src_frame, label, _), strokes) in alloc_sources.iter().zip(per_source.iter()) {
+        seq.extend_from_slice(&src_frame.to_le_bytes());
+        seq.extend_from_slice(label.as_bytes());
+        seq.extend_from_slice(&(strokes.len() as u16).to_le_bytes());
+    }
+    let seq_fnv = fnv1a64(&seq);
+    assert_eq!(
+        seq_fnv, P285F_SEQ_FNV,
+        "★add 账校验和与【P285f】原始读数不同（0x{seq_fnv:016x}）——本批不是同一个世界"
+    );
+    let dump: Vec<String> = shrap_writes
+        .iter()
+        .map(|(f, b, a)| format!("f{f}:{b:#04x}->{a:#04x}"))
+        .collect();
+    let dump_fnv = fnv1a64(dump.join(" ").as_bytes());
+    assert_eq!(
+        dump_fnv, P285F_DUMP_FNV,
+        "★84 笔全清单校验和与【P285f】原始读数不同（0x{dump_fnv:016x}）"
+    );
+    println!(
+        "P286c ② 双 add pin：引爆 1 笔 @ f{DETONATION_FRAME}＋枪炸 1 笔 @ f{DETONATION_FRAME}（X={GUN_RESIDUE_X}=$A8 残值）；add 全账 {n_alloc}、家族计数八族同【P285f】；校验和 seq 0x{seq_fnv:016x}／dump 0x{dump_fnv:016x} 与【P285f】逐字同——跨批确定性成立"
+    );
+
+    // —— ③ $42E8 整命轨迹：唯一武装源＋单调 DEC＋窗口闭合——
+    for f in 0..DETONATION_FRAME {
+        assert_eq!(
+            post_ticks[f as usize].counter, 0,
+            "★f{f} $42E8 非零——出现第二个武装源，因果不再唯一"
+        );
+    }
+    for f in DETONATION_FRAME..=death {
+        let want = TIMER_RELOAD - 1 - (f - DETONATION_FRAME) as u8;
+        assert_eq!(
+            post_ticks[f as usize].counter, want,
+            "★f{f} $42E8 末帧值必须＝${want:02X}（f{DETONATION_FRAME} 爆炸边 reload $64＋同帧 DEC→$63，此后单调 DEC 不再武装）——实际 ${:02X}",
+            post_ticks[f as usize].counter
+        );
+    }
+    assert_eq!(
+        post_ticks[death as usize].counter, 0,
+        "★f{death} 末帧 $42E8 必须＝0（DEC→0→warm_init）"
+    );
+    // 管角：爆炸边归零＋旧角锁存（窗口轨迹只读数——gun_turn_step 不受 $42E8 门控）。
+    assert_eq!(
+        post_ticks[DETONATION_FRAME as usize].angle, 0,
+        "★爆炸边必须把管角归零（$6C06 STX $42EA）"
+    );
+    assert_eq!(
+        post_ticks[DETONATION_FRAME as usize].old_angle, 0,
+        "★爆炸边 redraw_gun 必须把旧角锁到零（$6C0B 尾 LDA $42EA; STA $42E9）"
+    );
+    let window_count = (death - DETONATION_FRAME + 1) as usize;
+    let window_angles: Vec<u8> = (DETONATION_FRAME..=death)
+        .map(|f| post_ticks[f as usize].angle)
+        .collect();
+    let angle_min = *window_angles.iter().min().unwrap();
+    let angle_max = *window_angles.iter().max().unwrap();
+    // $6C5B 一次性标志：窗前恒 false→首炸吃标志→窗内恒 true。
+    for f in 0..DETONATION_FRAME {
+        assert!(
+            !post_ticks[f as usize].gun_base_drawn,
+            "★f{f} $6C5B 已为 true——基座 XOR 提前跑过，首炸不再唯一"
+        );
+    }
+    assert!(
+        post_ticks[DETONATION_FRAME as usize].gun_base_drawn,
+        "★f{DETONATION_FRAME} 首炸必须吃 $6C5B 一次性标志（$6C18 store 1）"
+    );
+    for f in DETONATION_FRAME..=death {
+        assert!(
+            post_ticks[f as usize].gun_base_drawn,
+            "★f{f} $6C5B 落回 false——标志被改写，explode_gun 跑了第二次"
+        );
+    }
+    println!(
+        "P286c ③ 轨迹：$42E8 唯一武装源＝f{DETONATION_FRAME}（窗前 {DETONATION_FRAME} 帧恒 0），末帧 $63＝reload $64＋同帧 DEC，此后 99 帧单调 DEC 恰落地 f{death} 的 0；管角爆炸边归零＋旧角锁零（窗内轨迹 [{angle_min},{angle_max}] 只读数——gun_turn_step 不受门控）；$6C5B false×{DETONATION_FRAME}→true×{window_count}"
+    );
+
+    // —— ④ f10,132 个案：炸弹退役普查＋awaits_key 单抬＋high_score promote 复制——
+    let mut retire_census: Vec<(u32, usize, u8)> = Vec::new();
+    for f in 0..=death {
+        for slot in 0..BOMB_SLOTS {
+            let (_, pre_status, _) = pre_ticks[f as usize].bombs[slot];
+            let (_, post_status, post_y) = post_ticks[f as usize].bombs[slot];
+            if pre_status != 0 && post_status == 0 {
+                retire_census.push((f, slot, post_y));
+            }
+        }
+    }
+    let detonation_retires: Vec<&(u32, usize, u8)> = retire_census
+        .iter()
+        .filter(|r| r.0 == DETONATION_FRAME)
+        .collect();
+    assert_eq!(
+        detonation_retires.len(),
+        1,
+        "★f{DETONATION_FRAME} 必须恰退役一枚炸弹——实际 {detonation_retires:?}"
+    );
+    let &(det_frame, det_slot, det_y) = detonation_retires[0];
+    assert!(
+        det_y >= BOMB_CONTACT_FLOOR,
+        "★f{det_frame} 退役炸弹 post.y 必须到达接触地板 $9B——实际 ${det_y:02X}"
+    );
+    let retire_frames: Vec<u32> = retire_census.iter().map(|r| r.0).collect();
+    let mut expected_retire_frames: Vec<u32> = KILL_FRAMES.to_vec();
+    expected_retire_frames.push(DETONATION_FRAME);
+    assert_eq!(
+        retire_frames, expected_retire_frames,
+        "★整命炸弹退役普查必须＝六壳杀帧＋引爆帧——实际 {retire_frames:?}"
+    );
+    // awaits_key 单抬：窗前恒 false（pre/post 双账），仅 f{death} 帧内抬起。
+    for f in 0..death {
+        assert!(
+            !post_ticks[f as usize].awaits_key,
+            "★f{f} awaits_key 已抬——早死路径，因果不再唯一"
+        );
+        assert!(
+            !pre_ticks[f as usize].awaits_key,
+            "★f{f} pre awaits_key 已抬"
+        );
+    }
+    assert!(
+        !pre_ticks[death as usize].awaits_key,
+        "★f{death} pre awaits_key 必须 false（帧内才抬）"
+    );
+    assert!(
+        post_ticks[death as usize].awaits_key,
+        "★f{death} awaits_key 必须抬起（DEC→0→warm_init→KEYLOOP）"
+    );
+    // high_score promote 复制：warm_init 的第一确定性动作（clock.rs Restart 支）。
+    let death_pre = pre_ticks[death as usize];
+    let death_post = post_ticks[death as usize];
+    assert_eq!(
+        death_post.high_score,
+        promote_high_score(death_post.score, death_pre.high_score),
+        "★f{death} high_score 必须＝promote_high_score(score, 旧 high)——warm_init 复制"
+    );
+    let det_path = if det_y >= BOMB_GUN_FLOOR {
+        "枪地板路（y≥$AC）"
+    } else {
+        "接触路（y≥$9B∧$81）"
+    };
+    println!(
+        "P286c ④ 个案：f{det_frame} 退役炸弹一枚（槽 {det_slot}、post.y=${det_y:02X}、{det_path}——读数登记）；整命退役普查 {retire_frames:?}＝六壳杀＋引爆；awaits_key 唯一抬起 @ f{death}；high_score promote 复制成立（score {} → high {}）",
+        death_post.score.value(),
+        death_post.high_score.value()
+    );
+
+    // —— ⑤ 算术闭合＋判定——
+    assert_eq!(
+        death - DETONATION_FRAME,
+        99,
+        "★f{DETONATION_FRAME}→f{death} 间隔必须＝99 帧（＝$63 倒计时长度）"
+    );
+    assert_eq!(TIMER_RELOAD - 1, 99, "★$63 必须＝99");
+    println!(
+        "★P286c 判定：①(c) 因果成立——$42E8 唯一武装源＝f{DETONATION_FRAME} 炸弹引爆尾（$FF），同帧 $41E8 尾读边炸枪（管角 0＋枪炸 add X=168＋$6C5B 标志吃＋reload $64＋DEC→$63=99），99 帧单调 DEC 恰落地 f{death} 的 DEC→0→warm_init/KEYLOOP 死帧；无第二武装源、无再武装、无早死路径——「死前 99 帧」＝$63 倒计时长度，f10,132 双 add 即死亡链的机器侧起点"
     );
 }
 
