@@ -7,6 +7,7 @@
  *   A 声明面：站点是否在翻译器代码区间内（inRange/range）
  *   B 对齐面：能否从基本块起点线性对齐到站点（blocks＋反汇编核，与 p147 alignProof 同尺）
  *   C 动态面：九带总线 census（onEnd ph）与钩位是否出现该站 ⇒ 零命中＝未观测，≠不可能
+ *     （P5b154 勘正：pinfail 属到达通道且结构上接不到别名站，不给 C 链加第二条腿）
  * 索引寄存器射程：Y/X 需恰为 reach 才命中 $04A5；只登记站点前可见的装载行，不裁值域。 */
 const path=require("path"),fs=require("fs"),crypto=require("crypto");
 const W=path.join(__dirname,"..");
@@ -54,20 +55,26 @@ for(const b of BANDS){ const f=EV(`p5b147_run_${b}.jsonl`);
   const tail=lines.find(l=>l.t==="tail");
   dyn[b]={census:(tail&&tail.census||[]).map(c=>({ph:String(c.ph),n:c.n,back:(c.back||[]).map(x=>String(x.c))})),
           hooks:[...new Set(lines.filter(l=>l.t&&l.t.startsWith("w_")).map(l=>String(l.ph)))],
-          pinfailLogs:Object.keys(tail&&tail.pinfail||{}).map(k=>{const e=tail.pinfail[k];return {k,n:e.n,logs:Object.keys(e.bankHist||{})};}),
+          /* P5b154 勘正：pinfail 键＝名册站到达 log（起始 log+3 的 16 位 pc），bankHist 键＝cpu.physOf(pc) 的 24 位物理址。
+             旧字段把它当「站点 PC 未定住的写桶」并按起始 log 比较＝字段与尺度两处都错；见 evidence/p5b154_pinfail_semantics.md */
+          pinfailLogs:Object.keys(tail&&tail.pinfail||{}).map(k=>{const e=tail.pinfail[k];
+            return {k,n:e.n,arrivalLog:parseInt(k.replace("pinfail:",""),16),physKeys:Object.keys(e.bankHist||{})};}),
           w4a5Total:tail?tail.w4a5Total:null};}
 /* 正对照（防死 join）：非空 census 的带里，至少一条 back.c 落在 9 个已知直写站 ⇒ 连接格式有效 */
 const ROSTER=JSON.parse(require("fs").readFileSync(EV("p5b147_w4a5_static.json"))).sites.map(x=>Number(x.ph).toString(16));
 for(const b of BANDS){ if(!dyn[b]||!dyn[b].census.length) continue;
   const hit=dyn[b].census.some(c=>c.back.some(x=>ROSTER.includes(x)));
   if(!hit) throw new Error("dead-join 正对照失败："+b+" 带 census 无一条 back.c 命中已知直写站⇒连接口径失效，先修工具再引用零命中"); }
-const PINFAIL_LOGS=new Set(); for(const b of BANDS) if(dyn[b]) for(const p of dyn[b].pinfailLogs) for(const l of p.logs) PINFAIL_LOGS.add(l);
+const PINFAIL_ARR=new Set(); for(const b of BANDS) if(dyn[b]) for(const p of dyn[b].pinfailLogs) PINFAIL_ARR.add(p.arrivalLog);
 const IDX=/^(ldy|ldx|tay|tax|dey|dex|iny|inx|pla|lsr|asl|ror|rol)\b/;
 const out={schema:"dd2-alias-attr/v1",generatedBy:"tools/p152_alias_attr.js",
   source:{file:"p5b147_w4a5_static.json",sha256:srcSha},
   calibers:{log:"ph&0xffff",bank:"ph>>14",censusPh:"指令执行后 PC（onEnd）",hookPh:"指令起始 ph.toString(16)",
     inRange:"gen/dd2.code.ranges.json 翻译器声明区间",alignProof:"translated/blocks.json 块起点线性对齐（p147 同尺）"},
-  bands:BANDS,rosterPh:ROSTER,pinfailLogsAcrossBands:[...PINFAIL_LOGS].sort()};
+  bands:BANDS,rosterPh:ROSTER,
+  pinfailArrivalLogsAcrossBands:[...PINFAIL_ARR].sort((a,b)=>a-b).map(l=>"$"+l.toString(16)),
+  pinfailCaliberFix:"P5b154：pinfail＝到达通道的假到达计数（键＝名册站到达 log），不是 $04A5 写桶；"
+    +"别名站 onEnd log 与九个名册到达 log 交集＝空⇒钩通道结构上接不到别名写⇒零命中只由 census（bus.write）单通道承重"};
 out.sites=src.aliasCandidates.map(r=>{
   const ph=Number(r.ph); const d=dec(ph); const len=d.len;
   const onEnd=(ph+len).toString(16);
@@ -75,7 +82,7 @@ out.sites=src.aliasCandidates.map(r=>{
   const perBand={};
   for(const b of BANDS){ if(!dyn[b]){perBand[b]=null;continue;}
     perBand[b]={censusHits:dyn[b].census.filter(x=>x.back.includes(ph.toString(16))||x.ph===onEnd).reduce((a,x)=>a+(x.n||0),0),
-                pinfailHit:dyn[b].pinfailLogs.some(x=>x.logs.includes((ph&0xffff).toString(16))),
+                hookFalseArrivalLogHit:dyn[b].pinfailLogs.some(x=>x.arrivalLog===parseInt(onEnd,16)),
                 hookInstalled:dyn[b].hooks.includes(ph.toString(16))};}
   let ctx=disasmTo(ph); let ctxKind=ctx?"blockAligned":"none";
   if(!ctx){ const rows=[]; let cur=ph-0x12;

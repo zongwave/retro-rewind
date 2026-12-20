@@ -35,10 +35,11 @@
   "1f349",
   "1f434"
  ],
- "pinfailLogsAcrossBands": [
-  "8ca6",
-  "91d5"
+ "pinfailArrivalLogsAcrossBands": [
+  "$8ca6",
+  "$91d5"
  ],
+ "pinfailCaliberFix": "P5b154：pinfail＝到达通道的假到达计数（键＝名册站到达 log），不是 $04A5 写桶；别名站 onEnd log 与九个名册到达 log 交集＝空⇒钩通道结构上接不到别名写⇒零命中只由 census（bus.write）单通道承重",
  "sites": [
   {
    "phHex": "ph$0be1e",
@@ -303,47 +304,47 @@
    "perBand": {
     "play1": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "l12": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "advL4": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "boss": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "fuzzL": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "menu": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "pause": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "over": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "script": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     }
    },
@@ -619,47 +620,47 @@
    "perBand": {
     "play1": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "l12": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "advL4": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "boss": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "fuzzL": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "menu": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "pause": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "over": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "script": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     }
    },
@@ -949,47 +950,47 @@
    "perBand": {
     "play1": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "l12": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "advL4": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "boss": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "fuzzL": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "menu": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "pause": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "over": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "script": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     }
    },
@@ -1412,47 +1413,47 @@
    "perBand": {
     "play1": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "l12": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "advL4": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "boss": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "fuzzL": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "menu": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "pause": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "over": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "script": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     }
    },
@@ -1875,47 +1876,47 @@
    "perBand": {
     "play1": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "l12": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "advL4": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "boss": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "fuzzL": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "menu": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "pause": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "over": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "script": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     }
    },
@@ -2053,47 +2054,47 @@
    "perBand": {
     "play1": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "l12": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "advL4": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "boss": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "fuzzL": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "menu": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "pause": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "over": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "script": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     }
    },
@@ -2213,47 +2214,47 @@
    "perBand": {
     "play1": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "l12": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "advL4": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "boss": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "fuzzL": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "menu": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "pause": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "over": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "script": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     }
    },
@@ -2373,47 +2374,47 @@
    "perBand": {
     "play1": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "l12": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "advL4": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "boss": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "fuzzL": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "menu": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "pause": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "over": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     },
     "script": {
      "censusHits": 0,
-     "pinfailHit": false,
+     "hookFalseArrivalLogHit": false,
      "hookInstalled": false
     }
    },

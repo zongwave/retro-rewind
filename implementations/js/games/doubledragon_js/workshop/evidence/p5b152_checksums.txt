@@ -1,3 +1,4 @@
-6aaa22b92d6d5787ee273b4551debd9faab23682bfd96cbaa67c1f13d9400574  tools/p152_alias_attr.js
-39898a74374216f16d0d8d4254017536e50350bf04f2816661a472f9580fe7f3  evidence/p5b152_alias_attr.json
-14796e64de1dbd6c3fac488046e62904361a9e6dcffc32a865c6b0fec796878c  evidence/p5b152_alias_attr.md
+# P5b154 勘正：pinfail 语义/尺度（字段 pinfailHit→hookFalseArrivalLogHit）；修前 sha 留档 tools/p152_alias_attr.js 6aaa22b9… / evidence/p5b152_alias_attr.json 39898a74…
+4e7cb66edb687d62dc7d0f176aebadc14da8b30cedee605ec4d72b6a52fcd5d8  tools/p152_alias_attr.js
+bf8b86b4fea186b2f8d15ef2e3df32c94f7b0732d63c8bba2fb273f484b3c836  evidence/p5b152_alias_attr.json
+9b67401a696b3b0989aeb3b1b9b9f2906d42079a2a9f1fdb1e548602e771d6bd  evidence/p5b152_alias_attr.md

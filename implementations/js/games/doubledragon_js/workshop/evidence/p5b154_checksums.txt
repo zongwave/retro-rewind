@@ -1,0 +1,20 @@
+# p5b154 自对账：sha256（在 workshop 目录 sha256sum -c 本文件）
+# 复算＝node tools/p154_pinfail_survey.js（读九带冻结 run 件＋p5b147_w4a5_static.json sha abd5e711…＋ROM 字节）
+# 探针件重跑＝node tools/p147_w4a5_sites.js --tape tapes/tape_play1.json --frames 4200 --json evidence/p5b154_probe_play1_4200.jsonl（约 33s）
+# 九带金样 run 件与 p5b147_checksums.txt 本批一字未动（p5b147 自对账仍可 sha256sum -c 通过）
+53fcf1932683d252b977b94e1d740942739ed2c6b3ee799866a69280d56886b3  tools/p154_pinfail_survey.js
+d60055eeec50466a1a40185e3aacf14a6036c806c576cccc847097977f55ed3d  evidence/p5b154_pinfail_survey.json
+97612e6a429f44251a56871e6944a891e700d319d08178c20255f1c46100afd9  evidence/p5b154_probe_play1_4200.jsonl
+e8c51fdb4d9c965abf59ccd1d4088a46b14cc27574ca4e0d9a0cd6d0f34cda3f  evidence/p5b154_pinfail_semantics.md
+4e7cb66edb687d62dc7d0f176aebadc14da8b30cedee605ec4d72b6a52fcd5d8  tools/p152_alias_attr.js
+bf8b86b4fea186b2f8d15ef2e3df32c94f7b0732d63c8bba2fb273f484b3c836  evidence/p5b152_alias_attr.json
+9b67401a696b3b0989aeb3b1b9b9f2906d42079a2a9f1fdb1e548602e771d6bd  evidence/p5b152_alias_attr.md
+c193f399c03ba3bbe43121f3a51f6136b1a47c8cd71052e774f6b2479a79f7b9  evidence/p5b152_checksums.txt
+# 本批工具；判据 A1..A9 任一不成立即 throw
+# 普查输出：九带 pinfail 直方／名册站三态／两桶字节身份＋对齐／尺度核对／逐带算术／泄漏行登记
+# p147 现版工具 4200 帧探针（非金样）；证现版工具不再把 pinfail 行写进 census
+# 本批文档
+# P5b154 改名＋换尺度（pinfailHit→hookFalseArrivalLogHit）
+# 重生：只有两处键名/值格式变化，八站归属逐格不变
+# 追加「勘正（P5b154）」一节；原口径行就地标注作废范围
+# 随上三件更新，旧 sha 留档在文件头注释

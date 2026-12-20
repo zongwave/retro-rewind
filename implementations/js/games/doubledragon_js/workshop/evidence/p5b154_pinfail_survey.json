@@ -1,0 +1,756 @@
+{
+ "schema": "dd2-pinfail-survey/v1",
+ "generatedBy": "tools/p154_pinfail_survey.js",
+ "batch": "P5b154",
+ "zeroRule": "不命名 R-MOVE-2/3；Game::tick() 未接；js/** 只读 golden",
+ "caliber": {
+  "log": "ph&0xffff",
+  "bank": "ph>>14（16KB bank；与他家 8K 窗命名不同尺，引用只用 ph）",
+  "pinfailKey": "pinfail:<到达 log>＝名册站起始 log+3（onEnd 的 16 位 pc，非物理址）",
+  "pinfailValue": "bankHist 键＝cpu.physOf(pc) 的 24 位物理址（toString(16) 会丢前导 0⇒打印形和 log 长得一样）",
+  "pinfailSemantics": "名册站到达 log 上「同 log 异 bank」的假到达计数＝到达通道计数，不是 $04A5 写桶",
+  "excluded": "pinfail 不计入 siteArrivals，也不计入 w4a5Total（钩码在计数分支里先 return）",
+  "sideEffect": "假到达分支提前 return⇒LAST4A5/PREV 不在该时刻刷新；w_ 行的 pre/preVia 是「上一次真到达」的快照，$04A5 写全量以 census（bus.write）为准"
+ },
+ "inputs": {
+  "static": {
+   "file": "evidence/p5b147_w4a5_static.json",
+   "sha256": "abd5e7110837db610e597ce7a3025864e922a91a2ecff5b88570da50833b425d"
+  },
+  "bands": [
+   {
+    "band": "play1",
+    "file": "evidence/p5b147_run_play1.jsonl",
+    "present": true,
+    "sha256": "22257f88995046fa1113529eca64779dec71e1b60e5aedff5d198c930c43dc1f"
+   },
+   {
+    "band": "l12",
+    "file": "evidence/p5b147_run_l12.jsonl",
+    "present": true,
+    "sha256": "689cd29293b1b3bb548f14586629c062b5857460664f59a841a36806b0e4cd2f"
+   },
+   {
+    "band": "advL4",
+    "file": "evidence/p5b147_run_advL4.jsonl",
+    "present": true,
+    "sha256": "d79350f17e4105b32d0c2679bff02676e76258602e019afa739508a9b4fa450d"
+   },
+   {
+    "band": "boss",
+    "file": "evidence/p5b147_run_boss.jsonl",
+    "present": true,
+    "sha256": "e23bc146116f8da1ce5ef1a87c5337564e908cc0991a6954564d1cf4902d2ffc"
+   },
+   {
+    "band": "fuzzL",
+    "file": "evidence/p5b147_run_fuzzL.jsonl",
+    "present": true,
+    "sha256": "4f4bd45dbd878fe8f6ec082d61cfe09b5f845e28cc34703fde33cdeb73c036eb"
+   },
+   {
+    "band": "menu",
+    "file": "evidence/p5b147_run_menu.jsonl",
+    "present": true,
+    "sha256": "a6dc3a232be465dfe08d4ba1644c2bb09beb3256816292e514bb151d070bfeb2"
+   },
+   {
+    "band": "pause",
+    "file": "evidence/p5b147_run_pause.jsonl",
+    "present": true,
+    "sha256": "b5f03de63d7e1b7ba0c908a8e511d98e820f2c09273e243f1c10f9280c2a6b81"
+   },
+   {
+    "band": "over",
+    "file": "evidence/p5b147_run_over.jsonl",
+    "present": true,
+    "sha256": "a1303ff229ad331ae211e40ae49de91144c81079902aa299b0b96cc1b74ebf45"
+   },
+   {
+    "band": "script",
+    "file": "evidence/p5b147_run_script.jsonl",
+    "present": true,
+    "sha256": "a2d59183f671a5be76198204b1c557264bfa5210f242a51633dccfc4e2e1bc28"
+   }
+  ],
+  "romBytesMd5": "b83eaf48（经 tools/rom_image.js＋paramlife_static.prg 取 262144B PRG）"
+ },
+ "assertionsPassed": [
+  "A1",
+  "A1b",
+  "A2",
+  "A3",
+  "A4",
+  "A6",
+  "A8",
+  "A5",
+  "A7"
+ ],
+ "rosterSites": [
+  {
+   "phHex": "ph$18ca3",
+   "mn": "STA",
+   "arrivalLog": "$8ca6",
+   "trueArrivalsNineBands": 0,
+   "falseArrivalsNineBands": 6817,
+   "state": "零真到达＋有假到达"
+  },
+  {
+   "phHex": "ph$191be",
+   "mn": "STA",
+   "arrivalLog": "$91c1",
+   "trueArrivalsNineBands": 0,
+   "falseArrivalsNineBands": 0,
+   "state": "零真到达＋零假到达"
+  },
+  {
+   "phHex": "ph$191d2",
+   "mn": "STA",
+   "arrivalLog": "$91d5",
+   "trueArrivalsNineBands": 0,
+   "falseArrivalsNineBands": 30,
+   "state": "零真到达＋有假到达"
+  },
+  {
+   "phHex": "ph$192c2",
+   "mn": "STA",
+   "arrivalLog": "$92c5",
+   "trueArrivalsNineBands": 3,
+   "falseArrivalsNineBands": 0,
+   "state": "有真到达"
+  },
+  {
+   "phHex": "ph$1edef",
+   "mn": "INC",
+   "arrivalLog": "$edf2",
+   "trueArrivalsNineBands": 148036,
+   "falseArrivalsNineBands": 0,
+   "state": "有真到达"
+  },
+  {
+   "phHex": "ph$1f0d7",
+   "mn": "STA",
+   "arrivalLog": "$f0da",
+   "trueArrivalsNineBands": 2,
+   "falseArrivalsNineBands": 0,
+   "state": "有真到达"
+  },
+  {
+   "phHex": "ph$1f0f7",
+   "mn": "DEC",
+   "arrivalLog": "$f0fa",
+   "trueArrivalsNineBands": 192,
+   "falseArrivalsNineBands": 0,
+   "state": "有真到达"
+  },
+  {
+   "phHex": "ph$1f349",
+   "mn": "INC",
+   "arrivalLog": "$f34c",
+   "trueArrivalsNineBands": 0,
+   "falseArrivalsNineBands": 0,
+   "state": "零真到达＋零假到达"
+  },
+  {
+   "phHex": "ph$1f434",
+   "mn": "INC",
+   "arrivalLog": "$f437",
+   "trueArrivalsNineBands": 17635,
+   "falseArrivalsNineBands": 0,
+   "state": "有真到达"
+  }
+ ],
+ "zeroTrueArrivalNote": "零真到达的站共 4 个（ph$18ca3/ph$191be/ph$191d2/ph$1f349），其中只有 2 个在 pinfail 里有读数；其余 log 九带连假到达都没有",
+ "pinfailRows": [
+  {
+   "band": "play1",
+   "key": "pinfail:8ca6",
+   "keyLog": "$8ca6",
+   "ownerSitePh": "ph$18ca3",
+   "ownerSiteLog": "$36003",
+   "ownerMn": "STA",
+   "n": 806,
+   "physHist": [
+    {
+     "physHex": "ph$0x8ca6",
+     "physNum": 36006,
+     "n": 806
+    }
+   ],
+   "firstFrames": [
+    3267,
+    3269,
+    3271,
+    3273,
+    3275
+   ],
+   "firstFramesNote": "工具只留每桶前 5 笔（CAP_FIRST=5）⇒是样本不是全量序列，不能据此算节拍"
+  },
+  {
+   "band": "l12",
+   "key": "pinfail:8ca6",
+   "keyLog": "$8ca6",
+   "ownerSitePh": "ph$18ca3",
+   "ownerSiteLog": "$36003",
+   "ownerMn": "STA",
+   "n": 2834,
+   "physHist": [
+    {
+     "physHex": "ph$0x8ca6",
+     "physNum": 36006,
+     "n": 2834
+    }
+   ],
+   "firstFrames": [
+    2802,
+    2805,
+    2807,
+    2809,
+    2810
+   ],
+   "firstFramesNote": "工具只留每桶前 5 笔（CAP_FIRST=5）⇒是样本不是全量序列，不能据此算节拍"
+  },
+  {
+   "band": "advL4",
+   "key": "pinfail:8ca6",
+   "keyLog": "$8ca6",
+   "ownerSitePh": "ph$18ca3",
+   "ownerSiteLog": "$36003",
+   "ownerMn": "STA",
+   "n": 238,
+   "physHist": [
+    {
+     "physHex": "ph$0x8ca6",
+     "physNum": 36006,
+     "n": 238
+    }
+   ],
+   "firstFrames": [
+    2760,
+    2762,
+    2765,
+    2766,
+    2769
+   ],
+   "firstFramesNote": "工具只留每桶前 5 笔（CAP_FIRST=5）⇒是样本不是全量序列，不能据此算节拍"
+  },
+  {
+   "band": "advL4",
+   "key": "pinfail:91d5",
+   "keyLog": "$91d5",
+   "ownerSitePh": "ph$191d2",
+   "ownerSiteLog": "$37330",
+   "ownerMn": "STA",
+   "n": 30,
+   "physHist": [
+    {
+     "physHex": "ph$0x91d5",
+     "physNum": 37333,
+     "n": 30
+    }
+   ],
+   "firstFrames": [
+    12248,
+    12324,
+    12453,
+    12568,
+    12988
+   ],
+   "firstFramesNote": "工具只留每桶前 5 笔（CAP_FIRST=5）⇒是样本不是全量序列，不能据此算节拍"
+  },
+  {
+   "band": "boss",
+   "key": "pinfail:8ca6",
+   "keyLog": "$8ca6",
+   "ownerSitePh": "ph$18ca3",
+   "ownerSiteLog": "$36003",
+   "ownerMn": "STA",
+   "n": 981,
+   "physHist": [
+    {
+     "physHex": "ph$0x8ca6",
+     "physNum": 36006,
+     "n": 981
+    }
+   ],
+   "firstFrames": [
+    2802,
+    2805,
+    2807,
+    2809,
+    2810
+   ],
+   "firstFramesNote": "工具只留每桶前 5 笔（CAP_FIRST=5）⇒是样本不是全量序列，不能据此算节拍"
+  },
+  {
+   "band": "fuzzL",
+   "key": "pinfail:8ca6",
+   "keyLog": "$8ca6",
+   "ownerSitePh": "ph$18ca3",
+   "ownerSiteLog": "$36003",
+   "ownerMn": "STA",
+   "n": 312,
+   "physHist": [
+    {
+     "physHex": "ph$0x8ca6",
+     "physNum": 36006,
+     "n": 312
+    }
+   ],
+   "firstFrames": [
+    379,
+    381,
+    383,
+    385,
+    388
+   ],
+   "firstFramesNote": "工具只留每桶前 5 笔（CAP_FIRST=5）⇒是样本不是全量序列，不能据此算节拍"
+  },
+  {
+   "band": "menu",
+   "key": "pinfail:8ca6",
+   "keyLog": "$8ca6",
+   "ownerSitePh": "ph$18ca3",
+   "ownerSiteLog": "$36003",
+   "ownerMn": "STA",
+   "n": 294,
+   "physHist": [
+    {
+     "physHex": "ph$0x8ca6",
+     "physNum": 36006,
+     "n": 294
+    }
+   ],
+   "firstFrames": [
+    6926,
+    6928,
+    6930,
+    6932,
+    6934
+   ],
+   "firstFramesNote": "工具只留每桶前 5 笔（CAP_FIRST=5）⇒是样本不是全量序列，不能据此算节拍"
+  },
+  {
+   "band": "pause",
+   "key": "pinfail:8ca6",
+   "keyLog": "$8ca6",
+   "ownerSitePh": "ph$18ca3",
+   "ownerSiteLog": "$36003",
+   "ownerMn": "STA",
+   "n": 69,
+   "physHist": [
+    {
+     "physHex": "ph$0x8ca6",
+     "physNum": 36006,
+     "n": 69
+    }
+   ],
+   "firstFrames": [
+    1409,
+    1412,
+    1413,
+    1416,
+    1417
+   ],
+   "firstFramesNote": "工具只留每桶前 5 笔（CAP_FIRST=5）⇒是样本不是全量序列，不能据此算节拍"
+  },
+  {
+   "band": "over",
+   "key": "pinfail:8ca6",
+   "keyLog": "$8ca6",
+   "ownerSitePh": "ph$18ca3",
+   "ownerSiteLog": "$36003",
+   "ownerMn": "STA",
+   "n": 1283,
+   "physHist": [
+    {
+     "physHex": "ph$0x8ca6",
+     "physNum": 36006,
+     "n": 1283
+    }
+   ],
+   "firstFrames": [
+    3305,
+    3308,
+    3343,
+    3345,
+    3348
+   ],
+   "firstFramesNote": "工具只留每桶前 5 笔（CAP_FIRST=5）⇒是样本不是全量序列，不能据此算节拍"
+  }
+ ],
+ "physIdentities": [
+  {
+   "physHex": "ph$8ca6",
+   "bank": 2,
+   "physLog": "$8ca6",
+   "totalN": 6817,
+   "bands": [
+    "play1",
+    "l12",
+    "advL4",
+    "boss",
+    "fuzzL",
+    "menu",
+    "pause",
+    "over"
+   ],
+   "landingCandidates": [
+    {
+     "startPhHex": "ph$8ca4",
+     "startLog": "$8ca4",
+     "bytes": "f008",
+     "text": "beq ph$8cae",
+     "probeLen": 2
+    }
+   ],
+   "ambiguousLanding": false,
+   "provenStart": "ph$8ca4",
+   "provenStartLog": "$8ca4",
+   "provenBytes": "f008",
+   "provenInsn": "beq ph$8cae",
+   "alignProof": {
+    "seedPh": 35703,
+    "seedPhHex": "ph$8b77",
+    "steps": 151
+   },
+   "translatorBlockStartHere": true,
+   "declaredCodeRange": {
+    "fromHex": "ph$8c86",
+    "toHex": "ph$8cd8"
+   },
+   "note": "退休指令在 2 号 bank（名册站在 bank6）；同 log 不同 bank＝假到达"
+  },
+  {
+   "physHex": "ph$91d5",
+   "bank": 2,
+   "physLog": "$91d5",
+   "totalN": 30,
+   "bands": [
+    "advL4"
+   ],
+   "landingCandidates": [
+    {
+     "startPhHex": "ph$91d3",
+     "startLog": "$91d3",
+     "bytes": "2503",
+     "text": "and $3",
+     "probeLen": 2
+    },
+    {
+     "startPhHex": "ph$91d2",
+     "startLog": "$91d2",
+     "bytes": "9d2503",
+     "text": "sta $0325,X",
+     "probeLen": 3
+    }
+   ],
+   "ambiguousLanding": true,
+   "provenStart": "ph$91d2",
+   "provenStartLog": "$91d2",
+   "provenBytes": "9d2503",
+   "provenInsn": "sta $0325,X",
+   "alignProof": {
+    "seedPh": 37017,
+    "seedPhHex": "ph$9099",
+    "steps": 157
+   },
+   "translatorBlockStartHere": false,
+   "declaredCodeRange": null,
+   "note": "退休指令在 2 号 bank（名册站在 bank6）；同 log 不同 bank＝假到达"
+  }
+ ],
+ "structTable": {
+  "rosterArrivalLogs": [
+   "$8ca6",
+   "$91c1",
+   "$91d5",
+   "$92c5",
+   "$edf2",
+   "$f0da",
+   "$f0fa",
+   "$f34c",
+   "$f437"
+  ],
+  "candidateOnEndLogs": [
+   {
+    "phHex": "ph$0be1e",
+    "insnLen": 3,
+    "onEndLog": "$be21"
+   },
+   {
+    "phHex": "ph$0be21",
+    "insnLen": 3,
+    "onEndLog": "$be24"
+   },
+   {
+    "phHex": "ph$0be26",
+    "insnLen": 3,
+    "onEndLog": "$be29"
+   },
+   {
+    "phHex": "ph$0bea2",
+    "insnLen": 3,
+    "onEndLog": "$bea5"
+   },
+   {
+    "phHex": "ph$0beaf",
+    "insnLen": 3,
+    "onEndLog": "$beb2"
+   },
+   {
+    "phHex": "ph$1c4b0",
+    "insnLen": 3,
+    "onEndLog": "$c4b3"
+   },
+   {
+    "phHex": "ph$2538d",
+    "insnLen": 3,
+    "onEndLog": "$5390"
+   },
+   {
+    "phHex": "ph$3f9dd",
+    "insnLen": 3,
+    "onEndLog": "$f9e0"
+   }
+  ],
+  "candidateSiteLogs": [
+   {
+    "phHex": "ph$0be1e",
+    "siteLog": "$be1e"
+   },
+   {
+    "phHex": "ph$0be21",
+    "siteLog": "$be21"
+   },
+   {
+    "phHex": "ph$0be26",
+    "siteLog": "$be26"
+   },
+   {
+    "phHex": "ph$0bea2",
+    "siteLog": "$bea2"
+   },
+   {
+    "phHex": "ph$0beaf",
+    "siteLog": "$beaf"
+   },
+   {
+    "phHex": "ph$1c4b0",
+    "siteLog": "$c4b0"
+   },
+   {
+    "phHex": "ph$2538d",
+    "siteLog": "$538d"
+   },
+   {
+    "phHex": "ph$3f9dd",
+    "siteLog": "$f9dd"
+   }
+  ],
+  "intersectionWithArrival": [],
+  "scaleCheck": {
+   "oldField": "p152 旧 pinfailHit＝别名站「起始 log」∈ bankHist 键集（键是 24 位物理址）＝字段与尺度两处都错",
+   "oldScaleHits": 0,
+   "newScaleField": "hookFalseArrivalLogHit＝别名站「执行后 log（ph+insnLen）」∈ pinfail 键 log 集",
+   "newScaleHits": 0,
+   "note": "两个计数今天都是零＝P5b152 的零命中结论不受影响；换尺度买到的是「比较落在同一维度上」，不是新读数"
+  }
+ },
+ "arithPerBand": [
+  {
+   "band": "play1",
+   "w4a5Total": 59124,
+   "censusHexSum": 59124,
+   "censusRowCount": 6,
+   "censusHexRowCount": 5,
+   "pinfailSum": 806,
+   "siteArrSum": 29562,
+   "pinfailExcludedFromTotal": true
+  },
+  {
+   "band": "l12",
+   "w4a5Total": 97953,
+   "censusHexSum": 97953,
+   "censusRowCount": 7,
+   "censusHexRowCount": 6,
+   "pinfailSum": 2834,
+   "siteArrSum": 48976,
+   "pinfailExcludedFromTotal": true
+  },
+  {
+   "band": "advL4",
+   "w4a5Total": 55584,
+   "censusHexSum": 55584,
+   "censusRowCount": 6,
+   "censusHexRowCount": 4,
+   "pinfailSum": 268,
+   "siteArrSum": 27792,
+   "pinfailExcludedFromTotal": true
+  },
+  {
+   "band": "boss",
+   "w4a5Total": 55195,
+   "censusHexSum": 55195,
+   "censusRowCount": 5,
+   "censusHexRowCount": 4,
+   "pinfailSum": 981,
+   "siteArrSum": 27597,
+   "pinfailExcludedFromTotal": true
+  },
+  {
+   "band": "fuzzL",
+   "w4a5Total": 19633,
+   "censusHexSum": 19633,
+   "censusRowCount": 4,
+   "censusHexRowCount": 3,
+   "pinfailSum": 312,
+   "siteArrSum": 9816,
+   "pinfailExcludedFromTotal": true
+  },
+  {
+   "band": "menu",
+   "w4a5Total": 17607,
+   "censusHexSum": 17607,
+   "censusRowCount": 4,
+   "censusHexRowCount": 3,
+   "pinfailSum": 294,
+   "siteArrSum": 8803,
+   "pinfailExcludedFromTotal": true
+  },
+  {
+   "band": "pause",
+   "w4a5Total": 2507,
+   "censusHexSum": 2507,
+   "censusRowCount": 4,
+   "censusHexRowCount": 3,
+   "pinfailSum": 69,
+   "siteArrSum": 1253,
+   "pinfailExcludedFromTotal": true
+  },
+  {
+   "band": "over",
+   "w4a5Total": 19807,
+   "censusHexSum": 19807,
+   "censusRowCount": 4,
+   "censusHexRowCount": 3,
+   "pinfailSum": 1283,
+   "siteArrSum": 9903,
+   "pinfailExcludedFromTotal": true
+  },
+  {
+   "band": "script",
+   "w4a5Total": 4333,
+   "censusHexSum": 4333,
+   "censusRowCount": 2,
+   "censusHexRowCount": 2,
+   "pinfailSum": 0,
+   "siteArrSum": 2166,
+   "pinfailExcludedFromTotal": true
+  }
+ ],
+ "totals": {
+  "bandsWithPinfail": 8,
+  "pinfailGrandTotal": 6847
+ },
+ "assertionsNote": "A7 在 physIdentities 循环内逐条 throw；A5 仅在有探针件时生效",
+ "frozenCensusLeak": [
+  {
+   "band": "play1",
+   "ph": "pinfail:8ca6",
+   "n": 806,
+   "bankField": 0,
+   "logField": "0",
+   "hasBackField": false,
+   "sameCounterAsPinfailRow": true
+  },
+  {
+   "band": "l12",
+   "ph": "pinfail:8ca6",
+   "n": 2834,
+   "bankField": 0,
+   "logField": "0",
+   "hasBackField": false,
+   "sameCounterAsPinfailRow": true
+  },
+  {
+   "band": "advL4",
+   "ph": "pinfail:8ca6",
+   "n": 238,
+   "bankField": 0,
+   "logField": "0",
+   "hasBackField": false,
+   "sameCounterAsPinfailRow": true
+  },
+  {
+   "band": "advL4",
+   "ph": "pinfail:91d5",
+   "n": 30,
+   "bankField": 0,
+   "logField": "0",
+   "hasBackField": false,
+   "sameCounterAsPinfailRow": true
+  },
+  {
+   "band": "boss",
+   "ph": "pinfail:8ca6",
+   "n": 981,
+   "bankField": 0,
+   "logField": "0",
+   "hasBackField": false,
+   "sameCounterAsPinfailRow": true
+  },
+  {
+   "band": "fuzzL",
+   "ph": "pinfail:8ca6",
+   "n": 312,
+   "bankField": 0,
+   "logField": "0",
+   "hasBackField": false,
+   "sameCounterAsPinfailRow": true
+  },
+  {
+   "band": "menu",
+   "ph": "pinfail:8ca6",
+   "n": 294,
+   "bankField": 0,
+   "logField": "0",
+   "hasBackField": false,
+   "sameCounterAsPinfailRow": true
+  },
+  {
+   "band": "pause",
+   "ph": "pinfail:8ca6",
+   "n": 69,
+   "bankField": 0,
+   "logField": "0",
+   "hasBackField": false,
+   "sameCounterAsPinfailRow": true
+  },
+  {
+   "band": "over",
+   "ph": "pinfail:8ca6",
+   "n": 1283,
+   "bankField": 0,
+   "logField": "0",
+   "hasBackField": false,
+   "sameCounterAsPinfailRow": true
+  }
+ ],
+ "frozenCensusLeakNote": "金样 run 件的 tail.census 含 ph=\"pinfail:<log>\" 行（bank/log 字段被填成 0/\"0\"）＝旧版工具产物；p147_summarize 的 C0/C5 用 /^[0-9a-f]+$/ 过滤把它挡在判据外，但其成功文案打印的是未过滤的 census.length；金样不重生（P5b153 同规矩），改 summarize 文案会动 p5b147_checksums.txt 钉值＝与他家钉冲突，另批同步",
+ "probe": {
+  "file": "evidence/p154_probe_play1_4200.jsonl",
+  "sha256": "97612e6a429f44251a56871e6944a891e700d319d08178c20255f1c46100afd9",
+  "frames": 4200,
+  "boots": 1,
+  "censusPhs": [
+   "1fd7d",
+   "1f437",
+   "1edf2"
+  ],
+  "illegalCensusRows": 0,
+  "pinfailTotal": 28,
+  "command": "node tools/p147_w4a5_sites.js --tape tapes/tape_play1.json --frames 4200 --json evidence/p154_probe_play1_4200.jsonl",
+  "note": "只证「现版工具不再把 pinfail 行写进 census」；帧数截到 4200，不是九带金样"
+ }
+}

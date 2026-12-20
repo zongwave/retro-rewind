@@ -1,7 +1,7 @@
 # P5b152：窄窗别名 8 站逐站归属登记（零规则批次，不命名 R-MOVE-2/3，`Game::tick()` 未动）
 
 工具 `tools/p152_alias_attr.js` 产出 `evidence/p5b152_alias_attr.json`；输入件 `p5b147_w4a5_static.json`（sha 见 JSON `source.sha256`，现算=abd5e711…＝定稿件）。
-口径：log=ph&0xffff；bank=ph>>14；census `back.c`＝产器解码给的指令起始（其 `guessLen` 自标为解码估计），第二口径 onEnd＝本站 p147 长度表指令长；pinfail＝站点 PC 未定住的写桶，`bankHist` 键＝oph log。
+口径：log=ph&0xffff；bank=ph>>14；census `back.c`＝产器解码给的指令起始（其 `guessLen` 自标为解码估计），第二口径 onEnd＝本站 p147 长度表指令长；pinfail＝站点 PC 未定住的写桶，`bankHist` 键＝oph log。**（本行 pinfail 那句口径错，P5b154 勘正见文末；其余各句仍有效）**
 
 ## 三条独立证据链（各记各的，不互相背书）
 - A 声明面：站点在 `game/gen/dd2.code.ranges.json` 翻译器代码区间内与否。
@@ -30,3 +30,9 @@
 - 不说 Y/X 值域已裁：八站的索引寄存器装载来源只登记了块内可见行。
 - 不说 ph$1c4b0 未执行：无块对齐＝翻译器未发现入口，动态面它只欠逐站钩。
 - census `back.c` 是产器按解码估计长度回填的站点，非总线自带属性；本批用 onEnd 第二口径同判，两口径同零才记零。
+
+## 勘正（P5b154，工具与件同批改名）
+1. **pinfail 不是写桶**：它挂在 `cpu.onEnd` 上，数的是「名册站到达 log 上出现同 log 异 bank 的假到达」＝到达通道计数；键＝到达 log（16 位 pc），`bankHist` 键＝`cpu.physOf(pc)` 的 24 位物理址（`toString(16)` 丢前导零，打印形像 log）。计数分支先 `return`，不进 `siteArrivals`／`w4a5Total`。举证与算术见 `p5b154_pinfail_semantics.md` §1。
+2. **「census 与 pinfail 双通道」作废**：九个名册站到达 log `{8ca6,91c1,91d5,92c5,edf2,f0da,f0fa,f34c,f437}` 与八个别名站 onEnd log `{be21,be24,be29,bea5,beb2,c4b3,5390,f9e0}` 交集＝空 ⇒ 这条钩通道结构上接不到别名写。上表 C 列的零命中只由 census（`bus.write` 全量）单通道承重，结论不变，举证强度按单通道记。
+3. **字段改名并换尺度**：件里 `perBand.*.pinfailHit`（拿别名站起始 log 比 `bankHist` 物理址键）→ `hookFalseArrivalLogHit`（别名站 `ph+指令长` 的 log ∈ pinfail 键 log 集）；`pinfailLogsAcrossBands` → `pinfailArrivalLogsAcrossBands`。两个计数今天都是 0 ⇒ 八站归属表逐格不变，`p5b152_alias_attr.json` 重生后只有这两处键名与值格式变化。
+4. **新增一条间接腿**：log `$8ca6`／`$91d5` 上被观测到的退休全部来自 bank2（`beq`@ph$08ca4 八带 6817 次；`sta $0325,X`@ph$091d2 advL4 30 次），对应名册站 ph$18ca3／ph$191d2 九带真到达为 0 ⇒ bank2 的 `$8000` 窗确在被映射执行，但执行的不是本表五站的候选写指令。
