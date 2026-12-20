@@ -696,15 +696,19 @@ fn sweep_key(frame: u32, p: u32) -> u8 {
     }
 }
 
-/// 【P281a】开火闸闭环一族（行 22..=27）共用的身体：同一目标序（[`sabotage_domain::shoot_bombs_first`]）、
-/// 同一键盘转向、同一「节奏花完坐住角度」的静止支——两个参数是【P279a】排队①「发射计划搜索」加上的
-/// 全部自由度：
+/// 【P281a】开火闸闭环一族（行 22..=28）共用的身体：同一目标序（[`sabotage_domain::shoot_bombs_first`]）、
+/// 同一键盘转向、同一「节奏花完坐住角度」的静止支——三个参数是【P279a】排队①「发射计划搜索」
+/// 与【P284a】发射帧对齐搜索加上的全部自由度：
 ///
 /// * `volley_reset`——扳机打出后重新上弦的冷却。行 22 重上 [`FIRE_COOLDOWN`]；行 23..=25 重上
 ///   `FIRE_COOLDOWN + 1/2/3`，那是【P257a】的节奏族（行 12..=14）第一次与开火闸组合——开火本身烧
 ///   RNG（【P278a】的 [`fire_shell_step`] 三笔 `MuzzleMix`），节奏一动，弹壳日程与它之后的世界一起动。
 /// * `aim_tolerance`——炮口必须坐在 ask 多近（枪角单位）才许扣扳机。行 22 用 [`STEER_KEY_STEP`] / 2；
 ///   行 26 收紧到 1，行 27 放宽到一整把键距。
+/// * `volley_parity`——【P284a】齐射相位闸：`Some(δ)` 时只允许 `frame % FIRE_COOLDOWN == δ` 的帧扣
+///   扳机——冷却与节奏一位不动，发射帧整体平移到另一相位；被挡住的「已坐在 ask 上」帧维持持角
+///   （`None`），下一相位帧再放。行 28 用 `Some(1)`；行 22..=27 用 `None`（原语义，一位不动）。
+///   P257a 的相位族（行 10..=11）只在开环行跑过——带闸律第一次有相位行。
 ///
 /// ★与 [`sweep_key`] 同一条共用纪律：转向逻辑只有一份，搜索行不可能与【P258a】/【P259a】钉住的行 22
 /// 语义漂移——行 22 的参数恰是那些读数当时的参数，而 [`p259a_the_board_holds_for_the_player_that_aims_at_bombs`]
@@ -715,12 +719,13 @@ fn fire_gated_aim_key(
     frame: u32,
     volley_reset: u32,
     aim_tolerance: u8,
+    volley_parity: Option<u32>,
 ) -> Option<u8> {
     let asked = view.sight.aim_with(sabotage_domain::shoot_bombs_first);
     history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
     let ready = history.fire_cooldown == 0;
     let aimed = asked.is_some_and(|angle| angle.abs_diff(view.current_gun_angle) <= aim_tolerance);
-    if ready && aimed {
+    if ready && aimed && volley_parity.is_none_or(|parity| frame % FIRE_COOLDOWN == parity) {
         history.fire_cooldown = volley_reset;
         Some(0x20)
     } else {
@@ -903,22 +908,33 @@ pub(crate) fn variant_key(
                 }
             }
         }
-        22..=27 => {
+        22..=28 => {
             // 【P281a】★发射计划搜索一族（【P279a】排队①「发射帧／瞄准参数化」）：行 22 是基准，
             // 行 23..=25 只动**发射节奏**（【P257a】的节奏族 × 开火闸，此前没组合过），行 26/27 只动
             // **开火闸容差**（半个键距 → 1 ／一整把键距）。每行与邻居只差一个参数——世界钉不住
             // （开火烧 RNG），所以每行都是一条新命，只能骑出来量（候选检测器当 oracle，见
             // `p281a_the_launch_plan_search_over_rates_gates_and_new_words`）。
-            let (volley_reset, aim_tolerance) = match variant {
-                23 => (FIRE_COOLDOWN + 1, STEER_KEY_STEP / 2),
-                24 => (FIRE_COOLDOWN + 2, STEER_KEY_STEP / 2),
-                25 => (FIRE_COOLDOWN + 3, STEER_KEY_STEP / 2),
-                26 => (FIRE_COOLDOWN, 1),
-                27 => (FIRE_COOLDOWN, STEER_KEY_STEP),
+            // 行 28（【P284a】）只动**齐射相位**：行 22 的参数＋`frame % FIRE_COOLDOWN == 1` 闸——
+            // (a''')「发射帧对齐搜索」的第一片（P283e/P283g 的差帧尺：2 帧／8 帧缺口动不动）。
+            let (volley_reset, aim_tolerance, volley_parity) = match variant {
+                23 => (FIRE_COOLDOWN + 1, STEER_KEY_STEP / 2, None),
+                24 => (FIRE_COOLDOWN + 2, STEER_KEY_STEP / 2, None),
+                25 => (FIRE_COOLDOWN + 3, STEER_KEY_STEP / 2, None),
+                26 => (FIRE_COOLDOWN, 1, None),
+                27 => (FIRE_COOLDOWN, STEER_KEY_STEP, None),
+                // 行 28：行 22 的参数＋相位闸 δ=1——节奏不变，发射帧平移到另一相位。
+                28 => (FIRE_COOLDOWN, STEER_KEY_STEP / 2, Some(1)),
                 // 行 22：【P258a】/【P259a】钉住的那组参数，一位不动。
-                _ => (FIRE_COOLDOWN, STEER_KEY_STEP / 2),
+                _ => (FIRE_COOLDOWN, STEER_KEY_STEP / 2, None),
             };
-            fire_gated_aim_key(view, history, frame, volley_reset, aim_tolerance)
+            fire_gated_aim_key(
+                view,
+                history,
+                frame,
+                volley_reset,
+                aim_tolerance,
+                volley_parity,
+            )
         }
         _ => {
             // control: sweep the barrel forever without ever pulling the
@@ -1027,6 +1043,20 @@ pub(crate) fn aim_at_the_lowest_bomb_and_fire_only_when_aimed(
     frame: u32,
 ) -> Option<u8> {
     variant_key(22, view, history, frame, frame)
+}
+
+/// 【P284a】送墨表第 **28** 行：与行 22 同一目标、同一扫瞄回退、同一开火闸与容差，只多一道
+/// **齐射相位闸**——`frame % FIRE_COOLDOWN == 1` 的帧才扣扳机。节奏不变（冷却仍是
+/// [`FIRE_COOLDOWN`]），发射帧整体平移到另一相位；被挡住的「已坐在 ask 上」帧维持持角。
+/// ★这是 (a''')「发射帧对齐搜索」的第一片：P283e/P283g 把破片×合并帧缺口钉成 2／8 帧，
+/// 这一行问缺口动不动。若行 22 的自然齐射相位本来就是奇数，本行整条是行 22 的副本
+/// （P257a 行 15 σ=0 的教训）——探针以测量面逐字节相同来钉这件事。
+pub(crate) fn aim_at_the_lowest_bomb_and_fire_only_when_aimed_odd_parity(
+    view: &BotView,
+    history: &mut BotHistory,
+    frame: u32,
+) -> Option<u8> {
+    variant_key(28, view, history, frame, frame)
 }
 
 pub(crate) fn bot_ride_variant(frames: u32, variant: u8) -> u32 {
