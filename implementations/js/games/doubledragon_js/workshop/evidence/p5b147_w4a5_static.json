@@ -1,0 +1,2303 @@
+{
+ "schema": "dd2-w4a5-static/v1",
+ "target": "$04a5",
+ "note": "log＝ph&0xffff；bank＝ph>>14；三件代码性判据（inRange/block/align）分开给，不并布尔",
+ "censusTotal": 9,
+ "sites": [
+  {
+   "ph": 101539,
+   "phHex": "ph$18ca3",
+   "bank": 6,
+   "log": 36003,
+   "logHex": "$8ca3",
+   "op": "$8d",
+   "mn": "STA",
+   "kind": "abs",
+   "bytes": "8da504",
+   "inRange": true,
+   "range": {
+    "from": 101472,
+    "to": 101604
+   },
+   "block": {
+    "start": 101534,
+    "len": 5,
+    "end": 101539,
+    "inBlock": false
+   },
+   "align": {
+    "seedPh": 101534,
+    "seedLog": "$8c9e",
+    "steps": 2,
+    "pick": "near"
+   },
+   "copies": [
+    {
+     "ph": 3235,
+     "bank": 0,
+     "bytes": "ffffff"
+    },
+    {
+     "ph": 19619,
+     "bank": 1,
+     "bytes": "fe1406"
+    },
+    {
+     "ph": 36003,
+     "bank": 2,
+     "bytes": "02f008"
+    },
+    {
+     "ph": 52387,
+     "bank": 3,
+     "bytes": "3e3f1b"
+    },
+    {
+     "ph": 68771,
+     "bank": 4,
+     "bytes": "030006"
+    },
+    {
+     "ph": 85155,
+     "bank": 5,
+     "bytes": "03c9ae"
+    },
+    {
+     "ph": 101539,
+     "bank": 6,
+     "bytes": "8da504"
+    },
+    {
+     "ph": 117923,
+     "bank": 7,
+     "bytes": "343536"
+    },
+    {
+     "ph": 134307,
+     "bank": 8,
+     "bytes": "0eccfc"
+    },
+    {
+     "ph": 150691,
+     "bank": 9,
+     "bytes": "ff00ff"
+    },
+    {
+     "ph": 167075,
+     "bank": 10,
+     "bytes": "ff00ff"
+    },
+    {
+     "ph": 183459,
+     "bank": 11,
+     "bytes": "7070b0"
+    },
+    {
+     "ph": 199843,
+     "bank": 12,
+     "bytes": "2a3e5e"
+    },
+    {
+     "ph": 216227,
+     "bank": 13,
+     "bytes": "c2df5b"
+    },
+    {
+     "ph": 232611,
+     "bank": 14,
+     "bytes": "000000"
+    },
+    {
+     "ph": 248995,
+     "bank": 15,
+     "bytes": "000000"
+    }
+   ],
+   "staticValue": {
+    "seedPh": 101534,
+    "ok": true,
+    "v": 0,
+    "loader": "ph$18c9e lda #$0",
+    "throughBranch": 0,
+    "risk": [],
+    "gapClean": true,
+    "viaRows": [
+     {
+      "ph": 101534,
+      "log": 35998,
+      "text": "lda #$0",
+      "form": "imm",
+      "imm": 0
+     },
+     {
+      "ph": 101536,
+      "log": 36000,
+      "text": "sta $065f",
+      "form": "abs",
+      "imm": null
+     }
+    ]
+   },
+   "beyondLastBlock": 0,
+   "disasmTail": {
+    "seedPh": 101510,
+    "rows": [
+     {
+      "ph": 101510,
+      "log": 35974,
+      "text": "sty $065f",
+      "form": "abs",
+      "abs": 1631,
+      "imm": null,
+      "bytes": "8c5f06"
+     },
+     {
+      "ph": 101513,
+      "log": 35977,
+      "text": "lda #$40",
+      "form": "imm",
+      "abs": null,
+      "imm": 64,
+      "bytes": "a940"
+     },
+     {
+      "ph": 101515,
+      "log": 35979,
+      "text": "jsr $fc20",
+      "form": "abs",
+      "abs": 64544,
+      "imm": null,
+      "bytes": "2020fc"
+     },
+     {
+      "ph": 101518,
+      "log": 35982,
+      "text": "rts ",
+      "form": "imp",
+      "abs": null,
+      "imm": null,
+      "bytes": "60"
+     },
+     {
+      "ph": 101519,
+      "log": 35983,
+      "text": "bpl $8cac",
+      "form": "rel",
+      "abs": null,
+      "imm": null,
+      "bytes": "101b"
+     },
+     {
+      "ph": 101521,
+      "log": 35985,
+      "text": "lda #$82",
+      "form": "imm",
+      "abs": null,
+      "imm": 130,
+      "bytes": "a982"
+     },
+     {
+      "ph": 101523,
+      "log": 35987,
+      "text": "sta $065f",
+      "form": "abs",
+      "abs": 1631,
+      "imm": null,
+      "bytes": "8d5f06"
+     },
+     {
+      "ph": 101526,
+      "log": 35990,
+      "text": "inc $f5",
+      "form": "zp",
+      "abs": null,
+      "imm": null,
+      "bytes": "e6f5"
+     },
+     {
+      "ph": 101528,
+      "log": 35992,
+      "text": "lda $f5",
+      "form": "zp",
+      "abs": null,
+      "imm": null,
+      "bytes": "a5f5"
+     },
+     {
+      "ph": 101530,
+      "log": 35994,
+      "text": "cmp #$e0",
+      "form": "imm",
+      "abs": null,
+      "imm": 224,
+      "bytes": "c9e0"
+     },
+     {
+      "ph": 101532,
+      "log": 35996,
+      "text": "bcc $8cb9",
+      "form": "rel",
+      "abs": null,
+      "imm": null,
+      "bytes": "901b"
+     },
+     {
+      "ph": 101534,
+      "log": 35998,
+      "text": "lda #$0",
+      "form": "imm",
+      "abs": null,
+      "imm": 0,
+      "bytes": "a900"
+     },
+     {
+      "ph": 101536,
+      "log": 36000,
+      "text": "sta $065f",
+      "form": "abs",
+      "abs": 1631,
+      "imm": null,
+      "bytes": "8d5f06"
+     },
+     {
+      "ph": 101539,
+      "log": 36003,
+      "text": "sta $04a5",
+      "form": "abs",
+      "abs": 1189,
+      "imm": null,
+      "bytes": "8da504"
+     },
+     {
+      "ph": 101539,
+      "log": 36003,
+      "text": "sta $04a5",
+      "form": "abs",
+      "abs": 1189,
+      "imm": null,
+      "bytes": "8da504",
+      "tail": true
+     },
+     {
+      "ph": 101542,
+      "log": 36006,
+      "text": "lda #$fb",
+      "form": "imm",
+      "abs": null,
+      "imm": 251,
+      "bytes": "a9fb",
+      "tail": true
+     }
+    ]
+   },
+   "attrib": [
+    {
+     "entry": "$8ca0",
+     "entryLog": 36000,
+     "callers": [
+      {
+       "kind": "JSR",
+       "ph": 218429,
+       "bank": 13,
+       "log": "$553d",
+       "align": false,
+       "phHex": "ph$3553d"
+      }
+     ],
+     "codeCallers": 0,
+     "allCallers": 1
+    }
+   ]
+  },
+  {
+   "ph": 102846,
+   "phHex": "ph$191be",
+   "bank": 6,
+   "log": 37310,
+   "logHex": "$91be",
+   "op": "$8d",
+   "mn": "STA",
+   "kind": "abs",
+   "bytes": "8da504",
+   "inRange": true,
+   "range": {
+    "from": 102725,
+    "to": 103086
+   },
+   "block": {
+    "start": 102823,
+    "len": 17,
+    "end": 102840,
+    "inBlock": false
+   },
+   "align": {
+    "seedPh": 102823,
+    "seedLog": "$91a7",
+    "steps": 9,
+    "pick": "near"
+   },
+   "copies": [
+    {
+     "ph": 4542,
+     "bank": 0,
+     "bytes": "000000"
+    },
+    {
+     "ph": 20926,
+     "bank": 1,
+     "bytes": "021c0a"
+    },
+    {
+     "ph": 37310,
+     "bank": 2,
+     "bytes": "600110"
+    },
+    {
+     "ph": 53694,
+     "bank": 3,
+     "bytes": "000040"
+    },
+    {
+     "ph": 70078,
+     "bank": 4,
+     "bytes": "6f02d9"
+    },
+    {
+     "ph": 86462,
+     "bank": 5,
+     "bytes": "910641"
+    },
+    {
+     "ph": 102846,
+     "bank": 6,
+     "bytes": "8da504"
+    },
+    {
+     "ph": 119230,
+     "bank": 7,
+     "bytes": "186509"
+    },
+    {
+     "ph": 135614,
+     "bank": 8,
+     "bytes": "0000ff"
+    },
+    {
+     "ph": 151998,
+     "bank": 9,
+     "bytes": "22908f"
+    },
+    {
+     "ph": 168382,
+     "bank": 10,
+     "bytes": "f88734"
+    },
+    {
+     "ph": 184766,
+     "bank": 11,
+     "bytes": "ffffa8"
+    },
+    {
+     "ph": 201150,
+     "bank": 12,
+     "bytes": "320000"
+    },
+    {
+     "ph": 217534,
+     "bank": 13,
+     "bytes": "ec8056"
+    },
+    {
+     "ph": 233918,
+     "bank": 14,
+     "bytes": "c60000"
+    },
+    {
+     "ph": 250302,
+     "bank": 15,
+     "bytes": "43dde2"
+    }
+   ],
+   "staticValue": {
+    "seedPh": 102823,
+    "ok": true,
+    "v": 0,
+    "loader": "ph$191ac lda #$0",
+    "throughBranch": 0,
+    "risk": [],
+    "gapClean": true,
+    "viaRows": [
+     {
+      "ph": 102828,
+      "log": 37292,
+      "text": "lda #$0",
+      "form": "imm",
+      "imm": 0
+     },
+     {
+      "ph": 102830,
+      "log": 37294,
+      "text": "sta $0665",
+      "form": "abs",
+      "imm": null
+     },
+     {
+      "ph": 102833,
+      "log": 37297,
+      "text": "sta $0666",
+      "form": "abs",
+      "imm": null
+     },
+     {
+      "ph": 102836,
+      "log": 37300,
+      "text": "sta $0668",
+      "form": "abs",
+      "imm": null
+     },
+     {
+      "ph": 102839,
+      "log": 37303,
+      "text": "sta $0669",
+      "form": "abs",
+      "imm": null
+     },
+     {
+      "ph": 102842,
+      "log": 37306,
+      "text": "sta $f5",
+      "form": "zp",
+      "imm": null
+     },
+     {
+      "ph": 102844,
+      "log": 37308,
+      "text": "sta $f6",
+      "form": "zp",
+      "imm": null
+     }
+    ]
+   },
+   "beyondLastBlock": 6,
+   "disasmTail": {
+    "seedPh": 102822,
+    "rows": [
+     {
+      "ph": 102822,
+      "log": 37286,
+      "text": "rts ",
+      "form": "imp",
+      "abs": null,
+      "imm": null,
+      "bytes": "60"
+     },
+     {
+      "ph": 102823,
+      "log": 37287,
+      "text": "lda #$1d",
+      "form": "imm",
+      "abs": null,
+      "imm": 29,
+      "bytes": "a91d"
+     },
+     {
+      "ph": 102825,
+      "log": 37289,
+      "text": "sta $0643",
+      "form": "abs",
+      "abs": 1603,
+      "imm": null,
+      "bytes": "8d4306"
+     },
+     {
+      "ph": 102828,
+      "log": 37292,
+      "text": "lda #$0",
+      "form": "imm",
+      "abs": null,
+      "imm": 0,
+      "bytes": "a900"
+     },
+     {
+      "ph": 102830,
+      "log": 37294,
+      "text": "sta $0665",
+      "form": "abs",
+      "abs": 1637,
+      "imm": null,
+      "bytes": "8d6506"
+     },
+     {
+      "ph": 102833,
+      "log": 37297,
+      "text": "sta $0666",
+      "form": "abs",
+      "abs": 1638,
+      "imm": null,
+      "bytes": "8d6606"
+     },
+     {
+      "ph": 102836,
+      "log": 37300,
+      "text": "sta $0668",
+      "form": "abs",
+      "abs": 1640,
+      "imm": null,
+      "bytes": "8d6806"
+     },
+     {
+      "ph": 102839,
+      "log": 37303,
+      "text": "sta $0669",
+      "form": "abs",
+      "abs": 1641,
+      "imm": null,
+      "bytes": "8d6906"
+     },
+     {
+      "ph": 102842,
+      "log": 37306,
+      "text": "sta $f5",
+      "form": "zp",
+      "abs": null,
+      "imm": null,
+      "bytes": "85f5"
+     },
+     {
+      "ph": 102844,
+      "log": 37308,
+      "text": "sta $f6",
+      "form": "zp",
+      "abs": null,
+      "imm": null,
+      "bytes": "85f6"
+     },
+     {
+      "ph": 102846,
+      "log": 37310,
+      "text": "sta $04a5",
+      "form": "abs",
+      "abs": 1189,
+      "imm": null,
+      "bytes": "8da504"
+     },
+     {
+      "ph": 102846,
+      "log": 37310,
+      "text": "sta $04a5",
+      "form": "abs",
+      "abs": 1189,
+      "imm": null,
+      "bytes": "8da504",
+      "tail": true
+     },
+     {
+      "ph": 102849,
+      "log": 37313,
+      "text": "sta $f2",
+      "form": "zp",
+      "abs": null,
+      "imm": null,
+      "bytes": "85f2",
+      "tail": true
+     }
+    ]
+   },
+   "attrib": [
+    {
+     "entry": "$91be",
+     "entryLog": 37310,
+     "callers": [
+      {
+       "kind": "JMP",
+       "ph": 37294,
+       "bank": 2,
+       "log": "$91ae",
+       "align": true,
+       "phHex": "ph$091ae"
+      }
+     ],
+     "codeCallers": 1,
+     "allCallers": 1
+    },
+    {
+     "entry": "$9150",
+     "entryLog": 37200,
+     "callers": [
+      {
+       "kind": "JMP",
+       "ph": 87354,
+       "bank": 5,
+       "log": "$553a",
+       "align": true,
+       "phHex": "ph$1553a"
+      }
+     ],
+     "codeCallers": 1,
+     "allCallers": 1
+    }
+   ]
+  },
+  {
+   "ph": 102866,
+   "phHex": "ph$191d2",
+   "bank": 6,
+   "log": 37330,
+   "logHex": "$91d2",
+   "op": "$8d",
+   "mn": "STA",
+   "kind": "abs",
+   "bytes": "8da504",
+   "inRange": true,
+   "range": {
+    "from": 102725,
+    "to": 103086
+   },
+   "block": {
+    "start": 102864,
+    "len": 6,
+    "end": 102870,
+    "inBlock": true
+   },
+   "align": {
+    "seedPh": 102864,
+    "seedLog": "$91d0",
+    "steps": 1,
+    "pick": "near"
+   },
+   "copies": [
+    {
+     "ph": 4562,
+     "bank": 0,
+     "bytes": "565557"
+    },
+    {
+     "ph": 20946,
+     "bank": 1,
+     "bytes": "f304fb"
+    },
+    {
+     "ph": 37330,
+     "bank": 2,
+     "bytes": "9d2503"
+    },
+    {
+     "ph": 53714,
+     "bank": 3,
+     "bytes": "14fb19"
+    },
+    {
+     "ph": 70098,
+     "bank": 4,
+     "bytes": "ffff20"
+    },
+    {
+     "ph": 86482,
+     "bank": 5,
+     "bytes": "034141"
+    },
+    {
+     "ph": 102866,
+     "bank": 6,
+     "bytes": "8da504"
+    },
+    {
+     "ph": 119250,
+     "bank": 7,
+     "bytes": "ca3003"
+    },
+    {
+     "ph": 135634,
+     "bank": 8,
+     "bytes": "1f1f1f"
+    },
+    {
+     "ph": 152018,
+     "bank": 9,
+     "bytes": "70e306"
+    },
+    {
+     "ph": 168402,
+     "bank": 10,
+     "bytes": "7f7f70"
+    },
+    {
+     "ph": 184786,
+     "bank": 11,
+     "bytes": "fb85c8"
+    },
+    {
+     "ph": 201170,
+     "bank": 12,
+     "bytes": "ff70c6"
+    },
+    {
+     "ph": 217554,
+     "bank": 13,
+     "bytes": "fffffc"
+    },
+    {
+     "ph": 233938,
+     "bank": 14,
+     "bytes": "604000"
+    },
+    {
+     "ph": 250322,
+     "bank": 15,
+     "bytes": "004840"
+    }
+   ],
+   "staticValue": {
+    "seedPh": 102864,
+    "ok": true,
+    "v": 0,
+    "loader": "ph$191d0 lda #$0",
+    "throughBranch": 0,
+    "risk": [],
+    "gapClean": true,
+    "viaRows": [
+     {
+      "ph": 102864,
+      "log": 37328,
+      "text": "lda #$0",
+      "form": "imm",
+      "imm": 0
+     }
+    ]
+   },
+   "beyondLastBlock": 0,
+   "disasmTail": {
+    "seedPh": 102864,
+    "rows": [
+     {
+      "ph": 102864,
+      "log": 37328,
+      "text": "lda #$0",
+      "form": "imm",
+      "abs": null,
+      "imm": 0,
+      "bytes": "a900"
+     },
+     {
+      "ph": 102866,
+      "log": 37330,
+      "text": "sta $04a5",
+      "form": "abs",
+      "abs": 1189,
+      "imm": null,
+      "bytes": "8da504"
+     },
+     {
+      "ph": 102866,
+      "log": 37330,
+      "text": "sta $04a5",
+      "form": "abs",
+      "abs": 1189,
+      "imm": null,
+      "bytes": "8da504",
+      "tail": true
+     },
+     {
+      "ph": 102869,
+      "log": 37333,
+      "text": "lda #$17",
+      "form": "imm",
+      "abs": null,
+      "imm": 23,
+      "bytes": "a917",
+      "tail": true
+     }
+    ]
+   },
+   "attrib": [
+    {
+     "entry": "$91c2",
+     "entryLog": 37314,
+     "callers": [
+      {
+       "kind": "JSR",
+       "ph": 195216,
+       "bank": 11,
+       "log": "$fa90",
+       "align": false,
+       "phHex": "ph$2fa90"
+      }
+     ],
+     "codeCallers": 0,
+     "allCallers": 1
+    },
+    {
+     "entry": "$91be",
+     "entryLog": 37310,
+     "callers": [
+      {
+       "kind": "JMP",
+       "ph": 37294,
+       "bank": 2,
+       "log": "$91ae",
+       "align": true,
+       "phHex": "ph$091ae"
+      }
+     ],
+     "codeCallers": 1,
+     "allCallers": 1
+    }
+   ]
+  },
+  {
+   "ph": 103106,
+   "phHex": "ph$192c2",
+   "bank": 6,
+   "log": 37570,
+   "logHex": "$92c2",
+   "op": "$8d",
+   "mn": "STA",
+   "kind": "abs",
+   "bytes": "8da504",
+   "inRange": false,
+   "range": null,
+   "block": {
+    "start": 103034,
+    "len": 24,
+    "end": 103058,
+    "inBlock": false
+   },
+   "align": {
+    "seedPh": 103034,
+    "seedLog": "$927a",
+    "steps": 34,
+    "pick": "near"
+   },
+   "copies": [
+    {
+     "ph": 4802,
+     "bank": 0,
+     "bytes": "840066"
+    },
+    {
+     "ph": 21186,
+     "bank": 1,
+     "bytes": "240824"
+    },
+    {
+     "ph": 37570,
+     "bank": 2,
+     "bytes": "0000b5"
+    },
+    {
+     "ph": 53954,
+     "bank": 3,
+     "bytes": "020202"
+    },
+    {
+     "ph": 70338,
+     "bank": 4,
+     "bytes": "000400"
+    },
+    {
+     "ph": 86722,
+     "bank": 5,
+     "bytes": "c918c9"
+    },
+    {
+     "ph": 103106,
+     "bank": 6,
+     "bytes": "8da504"
+    },
+    {
+     "ph": 119490,
+     "bank": 7,
+     "bytes": "b12b85"
+    },
+    {
+     "ph": 135874,
+     "bank": 8,
+     "bytes": "2d2d2d"
+    },
+    {
+     "ph": 152258,
+     "bank": 9,
+     "bytes": "b79c81"
+    },
+    {
+     "ph": 168642,
+     "bank": 10,
+     "bytes": "fefe02"
+    },
+    {
+     "ph": 185026,
+     "bank": 11,
+     "bytes": "d9d1b3"
+    },
+    {
+     "ph": 201410,
+     "bank": 12,
+     "bytes": "e4fafa"
+    },
+    {
+     "ph": 217794,
+     "bank": 13,
+     "bytes": "00003c"
+    },
+    {
+     "ph": 234178,
+     "bank": 14,
+     "bytes": "000000"
+    },
+    {
+     "ph": 250562,
+     "bank": 15,
+     "bytes": "dbe5d4"
+    }
+   ],
+   "staticValue": {
+    "v": null,
+    "why": "所有种子均未定值",
+    "attempts": [
+     {
+      "seedPh": 103034,
+      "why": "线性路在此断（rts @ph$192ad）"
+     },
+     {
+      "seedPh": 102999,
+      "why": "线性路在此断（rts @ph$19279）"
+     },
+     {
+      "seedPh": 102996,
+      "why": "线性路在此断（rts @ph$19279）"
+     },
+     {
+      "seedPh": 102995,
+      "why": "线性路在此断（rts @ph$19253）"
+     },
+     {
+      "seedPh": 102988,
+      "why": "线性路在此断（rts @ph$19253）"
+     }
+    ]
+   },
+   "beyondLastBlock": 48,
+   "disasmTail": null,
+   "attrib": [
+    {
+     "entry": "$927a",
+     "entryLog": 37498,
+     "callers": [
+      {
+       "kind": "JSR",
+       "ph": 102996,
+       "bank": 6,
+       "log": "$9254",
+       "align": true,
+       "phHex": "ph$19254"
+      }
+     ],
+     "codeCallers": 1,
+     "allCallers": 1
+    }
+   ]
+  },
+  {
+   "ph": 126447,
+   "phHex": "ph$1edef",
+   "bank": 7,
+   "log": 60911,
+   "logHex": "$edef",
+   "op": "$ee",
+   "mn": "INC",
+   "kind": "abs RMW",
+   "bytes": "eea504",
+   "inRange": true,
+   "range": {
+    "from": 126147,
+    "to": 126728
+   },
+   "block": {
+    "start": 126447,
+    "len": 1,
+    "end": 126448,
+    "inBlock": true
+   },
+   "align": {
+    "seedPh": 126447,
+    "seedLog": "$edef",
+    "steps": 0,
+    "pick": "near"
+   },
+   "copies": [
+    {
+     "ph": 11759,
+     "bank": 0,
+     "bytes": "020302"
+    },
+    {
+     "ph": 28143,
+     "bank": 1,
+     "bytes": "2f2c2d"
+    },
+    {
+     "ph": 44527,
+     "bank": 2,
+     "bytes": "0ea527"
+    },
+    {
+     "ph": 60911,
+     "bank": 3,
+     "bytes": "240224"
+    },
+    {
+     "ph": 77295,
+     "bank": 4,
+     "bytes": "730310"
+    },
+    {
+     "ph": 93679,
+     "bank": 5,
+     "bytes": "605f62"
+    },
+    {
+     "ph": 110063,
+     "bank": 6,
+     "bytes": "c4ae8d"
+    },
+    {
+     "ph": 126447,
+     "bank": 7,
+     "bytes": "eea504"
+    },
+    {
+     "ph": 142831,
+     "bank": 8,
+     "bytes": "78000e"
+    },
+    {
+     "ph": 159215,
+     "bank": 9,
+     "bytes": "78000e"
+    },
+    {
+     "ph": 175599,
+     "bank": 10,
+     "bytes": "78000e"
+    },
+    {
+     "ph": 191983,
+     "bank": 11,
+     "bytes": "7c0000"
+    },
+    {
+     "ph": 208367,
+     "bank": 12,
+     "bytes": "40002c"
+    },
+    {
+     "ph": 224751,
+     "bank": 13,
+     "bytes": "000000"
+    },
+    {
+     "ph": 241135,
+     "bank": 14,
+     "bytes": "e7033f"
+    },
+    {
+     "ph": 257519,
+     "bank": 15,
+     "bytes": "02cf44"
+    }
+   ],
+   "staticValue": null,
+   "beyondLastBlock": 0,
+   "disasmTail": null,
+   "attrib": [
+    {
+     "entry": "$ed88",
+     "entryLog": 60808,
+     "callers": [
+      {
+       "kind": "JMP",
+       "ph": 126468,
+       "bank": 7,
+       "log": "$ee04",
+       "align": true,
+       "phHex": "ph$1ee04"
+      },
+      {
+       "kind": "JMP",
+       "ph": 126478,
+       "bank": 7,
+       "log": "$ee0e",
+       "align": true,
+       "phHex": "ph$1ee0e"
+      }
+     ],
+     "codeCallers": 2,
+     "allCallers": 2
+    },
+    {
+     "entry": "$ed76",
+     "entryLog": 60790,
+     "callers": [
+      {
+       "kind": "JMP",
+       "ph": 126484,
+       "bank": 7,
+       "log": "$ee14",
+       "align": true,
+       "phHex": "ph$1ee14"
+      },
+      {
+       "kind": "JMP",
+       "ph": 126496,
+       "bank": 7,
+       "log": "$ee20",
+       "align": true,
+       "phHex": "ph$1ee20"
+      }
+     ],
+     "codeCallers": 2,
+     "allCallers": 2
+    }
+   ]
+  },
+  {
+   "ph": 127191,
+   "phHex": "ph$1f0d7",
+   "bank": 7,
+   "log": 61655,
+   "logHex": "$f0d7",
+   "op": "$8d",
+   "mn": "STA",
+   "kind": "abs",
+   "bytes": "8da504",
+   "inRange": true,
+   "range": {
+    "from": 127048,
+    "to": 127331
+   },
+   "block": {
+    "start": 127191,
+    "len": 6,
+    "end": 127197,
+    "inBlock": true
+   },
+   "align": {
+    "seedPh": 127191,
+    "seedLog": "$f0d7",
+    "steps": 0,
+    "pick": "near"
+   },
+   "copies": [
+    {
+     "ph": 12503,
+     "bank": 0,
+     "bytes": "0a4b4c"
+    },
+    {
+     "ph": 28887,
+     "bank": 1,
+     "bytes": "0f0c0d"
+    },
+    {
+     "ph": 45271,
+     "bank": 2,
+     "bytes": "00bd80"
+    },
+    {
+     "ph": 61655,
+     "bank": 3,
+     "bytes": "ccaf95"
+    },
+    {
+     "ph": 78039,
+     "bank": 4,
+     "bytes": "19f00b"
+    },
+    {
+     "ph": 94423,
+     "bank": 5,
+     "bytes": "6c6a06"
+    },
+    {
+     "ph": 110807,
+     "bank": 6,
+     "bytes": "dcf6da"
+    },
+    {
+     "ph": 127191,
+     "bank": 7,
+     "bytes": "8da504"
+    },
+    {
+     "ph": 143575,
+     "bank": 8,
+     "bytes": "000000"
+    },
+    {
+     "ph": 159959,
+     "bank": 9,
+     "bytes": "32003f"
+    },
+    {
+     "ph": 176343,
+     "bank": 10,
+     "bytes": "ef18e0"
+    },
+    {
+     "ph": 192727,
+     "bank": 11,
+     "bytes": "92aa00"
+    },
+    {
+     "ph": 209111,
+     "bank": 12,
+     "bytes": "070e07"
+    },
+    {
+     "ph": 225495,
+     "bank": 13,
+     "bytes": "2e0000"
+    },
+    {
+     "ph": 241879,
+     "bank": 14,
+     "bytes": "7fffff"
+    },
+    {
+     "ph": 258263,
+     "bank": 15,
+     "bytes": "043d44"
+    }
+   ],
+   "staticValue": {
+    "seedPh": 127123,
+    "ok": true,
+    "v": 96,
+    "loader": "ph$1f0cf lda #$60",
+    "throughBranch": 1,
+    "risk": [],
+    "gapClean": true,
+    "viaRows": [
+     {
+      "ph": 127183,
+      "log": 61647,
+      "text": "lda #$60",
+      "form": "imm",
+      "imm": 96
+     },
+     {
+      "ph": 127185,
+      "log": 61649,
+      "text": "ldy #$80",
+      "form": "imm",
+      "imm": 128
+     },
+     {
+      "ph": 127187,
+      "log": 61651,
+      "text": "bne $f0d7",
+      "form": "rel",
+      "imm": null
+     }
+    ]
+   },
+   "beyondLastBlock": 0,
+   "disasmTail": {
+    "seedPh": 127191,
+    "rows": [
+     {
+      "ph": 127191,
+      "log": 61655,
+      "text": "sta $04a5",
+      "form": "abs",
+      "abs": 1189,
+      "imm": null,
+      "bytes": "8da504"
+     },
+     {
+      "ph": 127191,
+      "log": 61655,
+      "text": "sta $04a5",
+      "form": "abs",
+      "abs": 1189,
+      "imm": null,
+      "bytes": "8da504",
+      "tail": true
+     },
+     {
+      "ph": 127194,
+      "log": 61658,
+      "text": "lda #$80",
+      "form": "imm",
+      "abs": null,
+      "imm": 128,
+      "bytes": "a980",
+      "tail": true
+     }
+    ]
+   },
+   "attrib": [
+    {
+     "entry": "$f0d0",
+     "entryLog": 61648,
+     "callers": [
+      {
+       "kind": "JMP",
+       "ph": 90122,
+       "bank": 5,
+       "log": "$600a",
+       "align": false,
+       "phHex": "ph$1600a"
+      },
+      {
+       "kind": "JSR",
+       "ph": 209089,
+       "bank": 12,
+       "log": "$30c1",
+       "align": false,
+       "phHex": "ph$330c1"
+      }
+     ],
+     "codeCallers": 0,
+     "allCallers": 2
+    },
+    {
+     "entry": "$f0b0",
+     "entryLog": 61616,
+     "callers": [
+      {
+       "kind": "JSR",
+       "ph": 219466,
+       "bank": 13,
+       "log": "$594a",
+       "align": false,
+       "phHex": "ph$3594a"
+      }
+     ],
+     "codeCallers": 0,
+     "allCallers": 1
+    },
+    {
+     "entry": "$f0a9",
+     "entryLog": 61609,
+     "callers": [
+      {
+       "kind": "JSR",
+       "ph": 128546,
+       "bank": 7,
+       "log": "$f622",
+       "align": false,
+       "phHex": "ph$1f622"
+      }
+     ],
+     "codeCallers": 0,
+     "allCallers": 1
+    },
+    {
+     "entry": "$f0a5",
+     "entryLog": 61605,
+     "callers": [
+      {
+       "kind": "JSR",
+       "ph": 125876,
+       "bank": 7,
+       "log": "$ebb4",
+       "align": false,
+       "phHex": "ph$1ebb4"
+      }
+     ],
+     "codeCallers": 0,
+     "allCallers": 1
+    },
+    {
+     "entry": "$f093",
+     "entryLog": 61587,
+     "callers": [
+      {
+       "kind": "JSR",
+       "ph": 126481,
+       "bank": 7,
+       "log": "$ee11",
+       "align": true,
+       "phHex": "ph$1ee11"
+      }
+     ],
+     "codeCallers": 1,
+     "allCallers": 1
+    }
+   ]
+  },
+  {
+   "ph": 127223,
+   "phHex": "ph$1f0f7",
+   "bank": 7,
+   "log": 61687,
+   "logHex": "$f0f7",
+   "op": "$ce",
+   "mn": "DEC",
+   "kind": "abs RMW",
+   "bytes": "cea504",
+   "inRange": true,
+   "range": {
+    "from": 127048,
+    "to": 127331
+   },
+   "block": {
+    "start": 127205,
+    "len": 1,
+    "end": 127206,
+    "inBlock": false
+   },
+   "align": {
+    "seedPh": 127205,
+    "seedLog": "$f0e5",
+    "steps": 6,
+    "pick": "near"
+   },
+   "copies": [
+    {
+     "ph": 12535,
+     "bank": 0,
+     "bytes": "924b4c"
+    },
+    {
+     "ph": 28919,
+     "bank": 1,
+     "bytes": "3f3c3d"
+    },
+    {
+     "ph": 45303,
+     "bank": 2,
+     "bytes": "299543"
+    },
+    {
+     "ph": 61687,
+     "bank": 3,
+     "bytes": "031cfb"
+    },
+    {
+     "ph": 78071,
+     "bank": 4,
+     "bytes": "3cb260"
+    },
+    {
+     "ph": 94455,
+     "bank": 5,
+     "bytes": "805ea2"
+    },
+    {
+     "ph": 110839,
+     "bank": 6,
+     "bytes": "e3deff"
+    },
+    {
+     "ph": 127223,
+     "bank": 7,
+     "bytes": "cea504"
+    },
+    {
+     "ph": 143607,
+     "bank": 8,
+     "bytes": "ff00ff"
+    },
+    {
+     "ph": 159991,
+     "bank": 9,
+     "bytes": "320001"
+    },
+    {
+     "ph": 176375,
+     "bank": 10,
+     "bytes": "00ffff"
+    },
+    {
+     "ph": 192759,
+     "bank": 11,
+     "bytes": "222d2c"
+    },
+    {
+     "ph": 209143,
+     "bank": 12,
+     "bytes": "7e387c"
+    },
+    {
+     "ph": 225527,
+     "bank": 13,
+     "bytes": "00ff24"
+    },
+    {
+     "ph": 241911,
+     "bank": 14,
+     "bytes": "ffffff"
+    },
+    {
+     "ph": 258295,
+     "bank": 15,
+     "bytes": "6e0800"
+    }
+   ],
+   "staticValue": null,
+   "beyondLastBlock": 17,
+   "disasmTail": null,
+   "attrib": [
+    {
+     "entry": "$f0f0",
+     "entryLog": 61680,
+     "callers": [
+      {
+       "kind": "JSR",
+       "ph": 222696,
+       "bank": 13,
+       "log": "$65e8",
+       "align": false,
+       "phHex": "ph$365e8"
+      },
+      {
+       "kind": "JSR",
+       "ph": 230072,
+       "bank": 14,
+       "log": "$82b8",
+       "align": false,
+       "phHex": "ph$382b8"
+      }
+     ],
+     "codeCallers": 0,
+     "allCallers": 2
+    },
+    {
+     "entry": "$f0e0",
+     "entryLog": 61664,
+     "callers": [
+      {
+       "kind": "JSR",
+       "ph": 200021,
+       "bank": 12,
+       "log": "$0d55",
+       "align": false,
+       "phHex": "ph$30d55"
+      },
+      {
+       "kind": "JSR",
+       "ph": 204333,
+       "bank": 12,
+       "log": "$1e2d",
+       "align": false,
+       "phHex": "ph$31e2d"
+      },
+      {
+       "kind": "JSR",
+       "ph": 234837,
+       "bank": 14,
+       "log": "$9555",
+       "align": false,
+       "phHex": "ph$39555"
+      }
+     ],
+     "codeCallers": 0,
+     "allCallers": 3
+    },
+    {
+     "entry": "$f0d0",
+     "entryLog": 61648,
+     "callers": [
+      {
+       "kind": "JMP",
+       "ph": 90122,
+       "bank": 5,
+       "log": "$600a",
+       "align": false,
+       "phHex": "ph$1600a"
+      },
+      {
+       "kind": "JSR",
+       "ph": 209089,
+       "bank": 12,
+       "log": "$30c1",
+       "align": false,
+       "phHex": "ph$330c1"
+      }
+     ],
+     "codeCallers": 0,
+     "allCallers": 2
+    },
+    {
+     "entry": "$f0b0",
+     "entryLog": 61616,
+     "callers": [
+      {
+       "kind": "JSR",
+       "ph": 219466,
+       "bank": 13,
+       "log": "$594a",
+       "align": false,
+       "phHex": "ph$3594a"
+      }
+     ],
+     "codeCallers": 0,
+     "allCallers": 1
+    },
+    {
+     "entry": "$f0a9",
+     "entryLog": 61609,
+     "callers": [
+      {
+       "kind": "JSR",
+       "ph": 128546,
+       "bank": 7,
+       "log": "$f622",
+       "align": false,
+       "phHex": "ph$1f622"
+      }
+     ],
+     "codeCallers": 0,
+     "allCallers": 1
+    }
+   ]
+  },
+  {
+   "ph": 127817,
+   "phHex": "ph$1f349",
+   "bank": 7,
+   "log": 62281,
+   "logHex": "$f349",
+   "op": "$ee",
+   "mn": "INC",
+   "kind": "abs RMW",
+   "bytes": "eea504",
+   "inRange": true,
+   "range": {
+    "from": 127719,
+    "to": 128126
+   },
+   "block": {
+    "start": 127813,
+    "len": 4,
+    "end": 127817,
+    "inBlock": false
+   },
+   "align": {
+    "seedPh": 127813,
+    "seedLog": "$f345",
+    "steps": 2,
+    "pick": "near"
+   },
+   "copies": [
+    {
+     "ph": 13129,
+     "bank": 0,
+     "bytes": "003d3d"
+    },
+    {
+     "ph": 29513,
+     "bank": 1,
+     "bytes": "0000cc"
+    },
+    {
+     "ph": 45897,
+     "bank": 2,
+     "bytes": "2aa529"
+    },
+    {
+     "ph": 62281,
+     "bank": 3,
+     "bytes": "d5f4d5"
+    },
+    {
+     "ph": 78665,
+     "bank": 4,
+     "bytes": "00a982"
+    },
+    {
+     "ph": 95049,
+     "bank": 5,
+     "bytes": "c47fca"
+    },
+    {
+     "ph": 111433,
+     "bank": 6,
+     "bytes": "456757"
+    },
+    {
+     "ph": 127817,
+     "bank": 7,
+     "bytes": "eea504"
+    },
+    {
+     "ph": 144201,
+     "bank": 8,
+     "bytes": "000000"
+    },
+    {
+     "ph": 160585,
+     "bank": 9,
+     "bytes": "fcf8f0"
+    },
+    {
+     "ph": 176969,
+     "bank": 10,
+     "bytes": "f74ff7"
+    },
+    {
+     "ph": 193353,
+     "bank": 11,
+     "bytes": "4f3f7c"
+    },
+    {
+     "ph": 209737,
+     "bank": 12,
+     "bytes": "804080"
+    },
+    {
+     "ph": 226121,
+     "bank": 13,
+     "bytes": "000000"
+    },
+    {
+     "ph": 242505,
+     "bank": 14,
+     "bytes": "f8f8f8"
+    },
+    {
+     "ph": 258889,
+     "bank": 15,
+     "bytes": "cf4818"
+    }
+   ],
+   "staticValue": null,
+   "beyondLastBlock": 0,
+   "disasmTail": null,
+   "attrib": [
+    {
+     "entry": "$f2f2",
+     "entryLog": 62194,
+     "callers": [
+      {
+       "kind": "JSR",
+       "ph": 139759,
+       "bank": 8,
+       "log": "$21ef",
+       "align": false,
+       "phHex": "ph$221ef"
+      }
+     ],
+     "codeCallers": 0,
+     "allCallers": 1
+    },
+    {
+     "entry": "$f2e9",
+     "entryLog": 62185,
+     "callers": [
+      {
+       "kind": "JSR",
+       "ph": 126326,
+       "bank": 7,
+       "log": "$ed76",
+       "align": true,
+       "phHex": "ph$1ed76"
+      }
+     ],
+     "codeCallers": 1,
+     "allCallers": 1
+    }
+   ]
+  },
+  {
+   "ph": 128052,
+   "phHex": "ph$1f434",
+   "bank": 7,
+   "log": 62516,
+   "logHex": "$f434",
+   "op": "$ee",
+   "mn": "INC",
+   "kind": "abs RMW",
+   "bytes": "eea504",
+   "inRange": true,
+   "range": {
+    "from": 127719,
+    "to": 128126
+   },
+   "block": {
+    "start": 128048,
+    "len": 6,
+    "end": 128054,
+    "inBlock": true
+   },
+   "align": {
+    "seedPh": 128048,
+    "seedLog": "$f430",
+    "steps": 2,
+    "pick": "near"
+   },
+   "copies": [
+    {
+     "ph": 13364,
+     "bank": 0,
+     "bytes": "c1c29e"
+    },
+    {
+     "ph": 29748,
+     "bank": 1,
+     "bytes": "18185c"
+    },
+    {
+     "ph": 46132,
+     "bank": 2,
+     "bytes": "b12bc9"
+    },
+    {
+     "ph": 62516,
+     "bank": 3,
+     "bytes": "b98999"
+    },
+    {
+     "ph": 78900,
+     "bank": 4,
+     "bytes": "04b959"
+    },
+    {
+     "ph": 95284,
+     "bank": 5,
+     "bytes": "c50601"
+    },
+    {
+     "ph": 111668,
+     "bank": 6,
+     "bytes": "bd4906"
+    },
+    {
+     "ph": 128052,
+     "bank": 7,
+     "bytes": "eea504"
+    },
+    {
+     "ph": 144436,
+     "bank": 8,
+     "bytes": "a6002a"
+    },
+    {
+     "ph": 160820,
+     "bank": 9,
+     "bytes": "f8e000"
+    },
+    {
+     "ph": 177204,
+     "bank": 10,
+     "bytes": "fff3f0"
+    },
+    {
+     "ph": 193588,
+     "bank": 11,
+     "bytes": "26e09d"
+    },
+    {
+     "ph": 209972,
+     "bank": 12,
+     "bytes": "7e1dbd"
+    },
+    {
+     "ph": 226356,
+     "bank": 13,
+     "bytes": "020202"
+    },
+    {
+     "ph": 242740,
+     "bank": 14,
+     "bytes": "0183c7"
+    },
+    {
+     "ph": 259124,
+     "bank": 15,
+     "bytes": "42238c"
+    }
+   ],
+   "staticValue": null,
+   "beyondLastBlock": 0,
+   "disasmTail": null,
+   "attrib": [
+    {
+     "entry": "$f3df",
+     "entryLog": 62431,
+     "callers": [
+      {
+       "kind": "JSR",
+       "ph": 126329,
+       "bank": 7,
+       "log": "$ed79",
+       "align": true,
+       "phHex": "ph$1ed79"
+      }
+     ],
+     "codeCallers": 1,
+     "allCallers": 1
+    }
+   ]
+  }
+ ],
+ "aliasCandidates": [
+  {
+   "ph": 43756,
+   "phHex": "ph$0aaec",
+   "bank": 2,
+   "log": 43756,
+   "logHex": "$aaec",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0486",
+   "reach": "1f",
+   "inRange": true,
+   "align": {
+    "seedPh": 43756,
+    "seedLog": "$aaec",
+    "steps": 0,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 43761,
+   "phHex": "ph$0aaf1",
+   "bank": 2,
+   "log": 43761,
+   "logHex": "$aaf1",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0487",
+   "reach": "1e",
+   "inRange": true,
+   "align": {
+    "seedPh": 43761,
+    "seedLog": "$aaf1",
+    "steps": 0,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 43766,
+   "phHex": "ph$0aaf6",
+   "bank": 2,
+   "log": 43766,
+   "logHex": "$aaf6",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0488",
+   "reach": "1d",
+   "inRange": true,
+   "align": {
+    "seedPh": 43766,
+    "seedLog": "$aaf6",
+    "steps": 0,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 44057,
+   "phHex": "ph$0ac19",
+   "bank": 2,
+   "log": 44057,
+   "logHex": "$ac19",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0488",
+   "reach": "1d",
+   "inRange": true,
+   "align": {
+    "seedPh": 44055,
+    "seedLog": "$ac17",
+    "steps": 1,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 44072,
+   "phHex": "ph$0ac28",
+   "bank": 2,
+   "log": 44072,
+   "logHex": "$ac28",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0487",
+   "reach": "1e",
+   "inRange": true,
+   "align": {
+    "seedPh": 44055,
+    "seedLog": "$ac17",
+    "steps": 8,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 44091,
+   "phHex": "ph$0ac3b",
+   "bank": 2,
+   "log": 44091,
+   "logHex": "$ac3b",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0487",
+   "reach": "1e",
+   "inRange": true,
+   "align": {
+    "seedPh": 44055,
+    "seedLog": "$ac17",
+    "steps": 19,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 44106,
+   "phHex": "ph$0ac4a",
+   "bank": 2,
+   "log": 44106,
+   "logHex": "$ac4a",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0486",
+   "reach": "1f",
+   "inRange": true,
+   "align": {
+    "seedPh": 44055,
+    "seedLog": "$ac17",
+    "steps": 26,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 44123,
+   "phHex": "ph$0ac5b",
+   "bank": 2,
+   "log": 44123,
+   "logHex": "$ac5b",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0486",
+   "reach": "1f",
+   "inRange": true,
+   "align": {
+    "seedPh": 44055,
+    "seedLog": "$ac17",
+    "steps": 36,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 48661,
+   "phHex": "ph$0be15",
+   "bank": 2,
+   "log": 48661,
+   "logHex": "$be15",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0488",
+   "reach": "1d",
+   "inRange": true,
+   "align": {
+    "seedPh": 48661,
+    "seedLog": "$be15",
+    "steps": 0,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 48681,
+   "phHex": "ph$0be29",
+   "bank": 2,
+   "log": 48681,
+   "logHex": "$be29",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0488",
+   "reach": "1d",
+   "inRange": true,
+   "align": {
+    "seedPh": 48681,
+    "seedLog": "$be29",
+    "steps": 0,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 48693,
+   "phHex": "ph$0be35",
+   "bank": 2,
+   "log": 48693,
+   "logHex": "$be35",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0487",
+   "reach": "1e",
+   "inRange": true,
+   "align": {
+    "seedPh": 48693,
+    "seedLog": "$be35",
+    "steps": 0,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 48705,
+   "phHex": "ph$0be41",
+   "bank": 2,
+   "log": 48705,
+   "logHex": "$be41",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0486",
+   "reach": "1f",
+   "inRange": true,
+   "align": {
+    "seedPh": 48705,
+    "seedLog": "$be41",
+    "steps": 0,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 48715,
+   "phHex": "ph$0be4b",
+   "bank": 2,
+   "log": 48715,
+   "logHex": "$be4b",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0486",
+   "reach": "1f",
+   "inRange": true,
+   "align": {
+    "seedPh": 48715,
+    "seedLog": "$be4b",
+    "steps": 0,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 48721,
+   "phHex": "ph$0be51",
+   "bank": 2,
+   "log": 48721,
+   "logHex": "$be51",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0487",
+   "reach": "1e",
+   "inRange": true,
+   "align": {
+    "seedPh": 48721,
+    "seedLog": "$be51",
+    "steps": 0,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 48727,
+   "phHex": "ph$0be57",
+   "bank": 2,
+   "log": 48727,
+   "logHex": "$be57",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0488",
+   "reach": "1d",
+   "inRange": true,
+   "align": {
+    "seedPh": 48727,
+    "seedLog": "$be57",
+    "steps": 0,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 48741,
+   "phHex": "ph$0be65",
+   "bank": 2,
+   "log": 48741,
+   "logHex": "$be65",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0486",
+   "reach": "1f",
+   "inRange": true,
+   "align": {
+    "seedPh": 48741,
+    "seedLog": "$be65",
+    "steps": 0,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 48795,
+   "phHex": "ph$0be9b",
+   "bank": 2,
+   "log": 48795,
+   "logHex": "$be9b",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0486",
+   "reach": "1f",
+   "inRange": true,
+   "align": {
+    "seedPh": 48795,
+    "seedLog": "$be9b",
+    "steps": 0,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 48808,
+   "phHex": "ph$0bea8",
+   "bank": 2,
+   "log": 48808,
+   "logHex": "$bea8",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0486",
+   "reach": "1f",
+   "inRange": true,
+   "align": {
+    "seedPh": 48808,
+    "seedLog": "$bea8",
+    "steps": 0,
+    "pick": "near"
+   }
+  },
+  {
+   "ph": 112892,
+   "phHex": "ph$1b8fc",
+   "bank": 6,
+   "log": 47356,
+   "logHex": "$b8fc",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$04a2",
+   "reach": "3",
+   "inRange": true,
+   "align": null
+  },
+  {
+   "ph": 260573,
+   "phHex": "ph$3f9dd",
+   "bank": 15,
+   "log": 63965,
+   "logHex": "$f9dd",
+   "mn": "STX",
+   "form": "abs,Y",
+   "base": "$049f",
+   "reach": "6",
+   "inRange": false,
+   "align": null
+  }
+ ],
+ "knownPositiveControls": [
+  "ph$1edef",
+  "ph$1f434"
+ ],
+ "opcodeSet": [
+  "ASL abs RMW",
+  "DEC abs RMW",
+  "INC abs RMW",
+  "LSR abs RMW",
+  "ROL abs RMW",
+  "ROR abs RMW",
+  "STA abs",
+  "STX abs",
+  "STY abs"
+ ]
+}

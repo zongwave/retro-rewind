@@ -1,0 +1,74 @@
+"use strict";
+/* P5b147 分析器（离线只读）。用法: node tools/p147_summarize.js <jsonl> --expect evidence/p5b147_expect.json --band 名
+ * 判据：
+ *  C0 census writer 归属：每个 writer ph 必落 {站点+3}∪{别名+3}∪{bootfill 观测 ph$1fd7d＝真写 ph$1fd7b sta ($04),Y}；名册外＝FAIL。
+ *  C1 RMW/STA 笔数闭合：INC/DEC 站点 census.ph+3.n＝2×到达 且 delta 直方＝{0:a,1:a}／{0:a,ff:a}；STA＝1×到达。
+ *  C2 正对照：全局两条——Σw_inc@1edef>0 且 Σw_inc@1f434>0（expect 内任一非零即可，本带按钉）。
+ *  C3 站点到达/pinfail 逐带钉（含 0）；STA/DEC/spin 六站在 play1/l12/advL4/boss/fuzz/menu/pause/over 的 0 与非 0 全部由钉锁死。
+ *  C4 样例行语义：INC post＝pre+1；DEC post＝pre−1；STA post∈expect 允许值集（1f0d7＝{60}；192c2＝{40}）。
+ *  C5 带口径：tape/frames/boots 钉＋总量恒等 Σcensus.n＝bootfill＋Σ(mult×到达)。 */
+const fs=require("fs"),path=require("path");
+const W=path.join(__dirname,"..");
+const FILE=process.argv[2];
+const getArg=(n)=>{const i=process.argv.indexOf(n); return i>=0?process.argv[i+1]:null;};
+const EXPF=getArg("--expect"); const BAND=getArg("--band")||"?";
+if(!EXPF) throw new Error("必须 --expect（无钉不跑）");
+const EXP=JSON.parse(fs.readFileSync(EXPF,"utf8"));
+const E=EXP.bands[BAND]; if(!E) throw new Error("expect 无带 "+BAND);
+const STATIC=JSON.parse(fs.readFileSync(path.join(W,"evidence/p5b147_w4a5_static.json"),"utf8"));
+const L=fs.readFileSync(FILE,"utf8").trim().split("\n").map(JSON.parse);
+const tail=L.filter(l=>l.t==="tail").pop();
+const fails=[];const fail=(m)=>{fails.push(m);console.log("FAIL "+m);};
+const ok=(m)=>console.log("PASS "+m);
+const ROSTER=new Map(); for(const s of STATIC.sites) ROSTER.set(((s.ph+3)>>>0).toString(16),s);
+const ALIAS=new Set(STATIC.aliasCandidates.map(a=>(a.ph+3).toString(16)));
+const BOOT=new Set(["1fd7d"]);
+const MULT={INC:2,DEC:2,STA:1};
+/* C0 */
+{ let bad=[];
+  for(const c of tail.census.filter(c=>/^[0-9a-f]+$/.test(c.ph))){ const obs=c.ph;
+    const s=/^[0-9a-f]+$/.test(obs)?ROSTER.get(obs):null;
+    if(!s && !ALIAS.has(obs) && !BOOT.has(obs)) bad.push(`$${obs} n=${c.n} back=${JSON.stringify(c.back)}`); }
+  bad.length?fail(`C0 名册外 writer ${bad.length}：${bad.slice(0,4).join(" | ")}`):ok(`C0 census writer ${tail.census.length} 个全部归属（名册∪别名∪bootfill）`); }
+/* C1＋C3到达＋C5 */
+{ const A=(ph)=>tail.siteArrivals["site:"+ph]||0;
+  const EA=(ph)=>(E.siteArrivals[String(ph)]||0);
+  let sum=0; for(const c of tail.census.filter(c=>/^[0-9a-f]+$/.test(c.ph))) sum+=c.n;
+  if(sum!==tail.w4a5Total) fail(`C5 Σcensus.n=${sum} ≠ w4a5Total=${tail.w4a5Total}`);
+  const boot=(tail.census.find(c=>c.ph==="1fd7d")||{n:0}).n;
+  let acc=boot,errs=0;
+  for(const s of STATIC.sites){ const obs=(s.ph+3).toString(16);
+    const c=tail.census.find(x=>x.ph===obs)||{n:0,deltas:{}};
+    const a=A(s.ph);
+    if(a!==EA(s.ph)){fail(`C3 ${s.phHex} 到达 ${a} ≠钉 ${EA(s.ph)}`);continue;}
+    const want=(MULT[s.mn]||1)*a;
+    if(c.n!==want){errs++;fail(`C1 ${s.phHex}(${s.mn}) census=${c.n} ≠ ${MULT[s.mn]}×到达${a}=${want}`);}
+    if(s.mn==="INC"&&a){const d=c.deltas;if(!((d[0]||0)===a&&(d[1]||0)===a)){errs++;fail(`C1 ${s.phHex} INC delta≠{0:${a},1:${a}} 实=${JSON.stringify(d)}`);}}
+    if(s.mn==="DEC"&&a){const d=c.deltas;if(!((d[0]||0)===a&&(d[255]||0)===a)){errs++;fail(`C1 ${s.phHex} DEC delta≠{0:${a},ff:${a}} 实=${JSON.stringify(d)}`);}}
+    acc+=c.n; }
+  if(acc!==tail.w4a5Total) fail(`C5 恒等式 bootfill+Σ站点=${acc} ≠ total=${tail.w4a5Total}`);
+  if(!errs&&acc===tail.w4a5Total) ok(`C1+C3+C5 RMW 闭合＋到达按钉＋总量恒等（Σ=${tail.w4a5Total}）`); }
+/* C2 */
+{ const A=(ph)=>tail.siteArrivals["site:"+ph]||0;
+  const EA=(ph)=>(E.siteArrivals[String(ph)]||0);
+  const inc1=A(0x1f434),inc2=A(0x1edef);
+  let bad=0;
+  if(inc1!==EA(0x1f434)){bad++;fail(`C2 装载环到达 ${inc1} ≠钉 ${EA(0x1f434)}`);}
+  if(inc2!==EA(0x1edef)){bad++;fail(`C2 tickinc 到达 ${inc2} ≠钉 ${EA(0x1edef)}`);}
+  !bad&&ok(`C2 正对照按钉（1f434=${inc1} 1edef=${inc2}）`); }
+/* C3 pinfail */
+{ const pk=JSON.stringify(tail.pinfail||{}), pe=JSON.stringify(E.pinfail||{});
+  pk===pe?ok("C3 pinfail 直方与钉全等"):fail(`C3 pinfail 不等 ${pk} vs ${pe}`); }
+/* C4 */
+{ let n=0,bad=0;
+  for(const l of L){ if(!l.t||!l.t.startsWith("w_")) continue; n++;
+    const ph=parseInt(l.ph,16); const s=STATIC.sites.find(x=>x.ph===ph); if(!s){bad++;fail("C4 样例行站点不在名册 "+l.ph);continue;}
+    if(s.mn==="INC"&&((l.pre+1)&0xff)!==l.post){bad++;fail(`C4 ${l.ph} INC pre=${l.pre} post=${l.post}`);}
+    if(s.mn==="DEC"&&((l.pre-1)&0xff)!==l.post){bad++;fail(`C4 ${l.ph} DEC pre=${l.pre} post=${l.post}`);}
+    if(s.mn==="STA"){ const allow=(E.staPost&&E.staPost[s.phHex])||[]; if(allow.length&&!allow.includes(l.post)){bad++;fail(`C4 ${l.ph} STA post=$${l.post.toString(16)} ∉钉 $${allow.map(x=>x.toString(16)).join(",")}`);} } }
+  !bad&&ok(`C4 样例行语义全过（${n} 行）`); }
+/* C5 带口径 */
+{ const a=JSON.stringify({t:tail.tape,f:tail.frames,b:tail.boots}),b=JSON.stringify({t:E.tape,f:E.frames,b:E.boots});
+  a===b?ok("C5 带口径与钉全等"):fail(`C5 带口径 ${a} ≠ ${b}`); }
+console.log(fails.length?`结果 FAIL=${fails.length}`:"结果 全绿");
+process.exit(fails.length?1:0);
