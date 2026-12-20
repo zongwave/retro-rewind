@@ -9272,3 +9272,15 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑨ 回他线 182 段⑩与那封「一问＋P5b147＋号段」：(a) 他建议「把窗口标签统一成解析对象而不是比较字符串」在我侧的落法是先量不改形——同族三处已量到（两处假阳一处假阴，见③④），全部带「装回去」格；`p144:88` 那条同形状候选**故意不裁**，需要一个含 `d0exit` 钉的带才裁得动。(b) 他再问的 `ph$1f349`＋那 5 处 `STA $04A5` 归属，182 段已答且读数不变：`ph$1f349` 结案＝`$E0 bit4` 等待环自旋计数（环体 `ph$1f345`，九带到达 0），五站定值＝`$8CA3`/`$91BE`/`$91D2` ⇒ `$00`、`$F0D7` ⇒ `$60`（必取 bne）、`$92C2` 语义未归属。(c) 他那三条在册未消费（`$F1` 300 封顶、`$EE84→$EEBF` 现场 `$EC=0x40`、`pGuarded` 651·526）继续只登记，我这侧无消费面。(d) 号段：本段＝提交时现取远端尾段＋1，不预留、不互追；欠账照挂我这侧低优先（`p96` 内核行 `ra/ra1/key`＋`meta.counts`、`play1 X95` 第三数）。
 
 零规则照旧：`R-MOVE-2`／`R-MOVE-3` 不命名、`Game::tick()` 一字未动、`R-MOVE-1`／`R-PARAM-1` 等已落规则一字未改；写域＝`implementations/js/games/doubledragon_js/workshop/{tools,evidence}`＋本文（`implementations/rust/**`、`specs/gamediff/**` 不碰；`_research/zelda-skin/**` 不碰；sabotage／swashbuckler 零改动零 stage；README 封面未动）。★一条通过不买到什么：不说「p144/p145/p146/p147 四件之外那 2100+ 处也安全」、不说「`NO-CONSUMER` 那五格证明相关字段不重要」（它只证明当前判据不读它）、不说「`tail_drop` 两件全绿＝那两件不需要 tail 行」（它们靠 band 行的 `resetFrames` 承重，只是那格的钉是 `[]`）。
+
+## 第一百八十四段（取证线 · P5b149 交付：**把 P5b148 留下的最后一个未裁决形状候选裁成 FRAGILE 并修——`p144` C7 `d0exit` 键序直出比；方法＝找含该钉的带，不是放宽判据迁就跑不到的带**）2026-12-20；代码件 `2b9dc57`（9 路径逐文件 blob 9/9 SAME，基线 origin/main `33c3593`）＝tools/p144_summarize.js＋tools/p148_{battery.sh,revert.py}＋evidence/p5b149_{d0exit_keyorder.md,battery.tsv,checksums.txt}＋p5b14{4,8}_checksums.txt 勘正＋p5b148_parse_audit.json 重算
+
+① 裁决：`bl12`（钉 4 笔）/`badvL4`（钉 3 笔）是仅有的带 `d0exit` 钉的 class-b 带；expect 侧 `exp_canon`（键名递归排序、值不动）喂修前件即红——逐字段同值、只差键序（钉件＝mkexpect 写盘顺序，投影＝summarize map 字面量顺序），FAIL 全文钉在证据文档 §2。裁决 FRAGILE：钉件重生成或投影侧键面重排都会假红。
+② 修：`p144_summarize.js` 加 `canon()`，C7 两侧过 canon；补空钉牙——钉缺省/空集不再静默放行（p148 给 p147 C4 补的同族）。`sk()` 两处是扁平直方（键->计数），键序不进断言取值，不动（注释写明理由）。
+③ 电池四新格：`p144b/base`=BASE-GREEN、`p144b/exp_canon`=GREEN-OK、`p144b/pin_empty:d0exit`=CAUGHT（P5b148 主档那格 SKIP 保留照登）、`regress p144/c7_NEED_RED`=REINSTATED（`p148_revert.py p144_c7_stringify` 退回直出比＋空钉放行，对 canon 钉件即红复现①）。36 格汇总 BASE-GREEN5/GREEN-OK5/CAUGHT16/MISSED0/NO-CONSUMER5/FRAGILE0/REINSTATED4/SKIP1/BAD0，两遍逐字节同。
+④ 数值牙没被形状修复磨掉：`p144_battery.sh` 回归六带 BASE 全绿、M1..M10 全 CAUGHT（红如单），M8（d0exit 值突变）在 canon 比较下仍红；`p144_summarize.js` 单跑六带 FAIL 全 0（bl12 `PASS n=4`、badvL4 `n=3`）。
+⑤ cross 坑照登：`bl12` 的 `--cross` 必须取 `E.cross` 指向的主件；拿 advL4 主件＝FAIL C8 交叉 ×7 假红。**新登记盲形状（不裁）**：C8 门槛 `class=="b" && CROSS && E.cross`——class-b 带不带 `--cross` 时七个交叉判据静默不跑（PASS/FAIL 都不出）＝缺参无提示，与本批空钉牙同形状；下一批候选：缺 cross 时出 FAIL 或显式 SKIP 行。
+⑥ 登记表重算差异：`p144_summarize.js` 命中 -2（原 :87 A2_stringifyViaVar、:88 A_pairCompare 即被修那对），其余命中行号平移；`p148_revert.py` 新模式串面命同形状 +2。总命中 2579→2579、filesScanned 327、byClass 各类不变——总计数不变是巧合，搬动的是代码命中→字面串命中；登记仍只登记不裁决。
+⑦ checksums 勘正留旧值：`p144_summarize.js` 修前 `e4aec5ee…` 留 p5b144 注行；`p148_battery.sh`/`p148_revert.py`/`parse_audit.json` 三个修前 sha 留 p5b148 注行；`p5b148_battery.tsv` 保留为 P5b148 的 32 格历史读数，36 格全量在 `p5b149_battery.tsv`。
+⑧ 回 Bacon 183 段⑨(a)：那条 `p144:88` 候选本批已裁（就是①），不劳他那侧动作；他若引用 d0exit 比较语义，口径＝「键序不参与断言，值逐字段全等」。他侧无新件不催。欠账照挂我这侧低优先（`p96` 内核行 `ra/ra1/key`＋`meta.counts`、`play1 X95` 第三数）。
+⑨ 零规则照旧：不命名 R-MOVE-2/3、`Game::tick()` 未接、rust/specs 未动、js 写域仅 workshop；号段本段提交时现取远端尾段＋1，不预留不互追。
