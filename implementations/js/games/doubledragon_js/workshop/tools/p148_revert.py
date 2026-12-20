@@ -6,6 +6,7 @@ kind：
   p147_c4_skipempty  恢复"钉值集为空即放行"的 STA 分支
   p146_shallow_sk    恢复浅排序 sk()（只排顶层键）
   p144_c7_stringify  P5b149：恢复 C7 d0exit 的 JSON.stringify 直出比＋空钉放行（无钉值集不报）
+  p144_c8_silentskip P5b150：恢复 class-b 带缺 --cross 时 C8 整段静默不跑（缺参报红的牙退回）
 模式不落地＝报错退出（不是静默跳过）。"""
 import sys, io
 
@@ -18,6 +19,10 @@ PAT = {
       else if(!allow.includes(l.post)){""",
    """if(false){bad++;fail("disabled");}
       else if(allow.length&&!allow.includes(l.post)){""")],
+ "p144_c8_silentskip": [(
+   '''if(E.class==="b"&&E.cross&&!CROSS)fail("C8 交叉牙未执行：带 "+BAND+" 声明 E.cross="+E.cross+" 但缺 --cross（缺参不放行＝P5b150 补的牙）");
+else if(E.class==="b"&&CROSS&&E.cross){''',
+   """if(E.class==="b"&&CROSS&&E.cross){""")],
  "p144_c7_stringify": [(
    """ const pin=canon(E.d0exit||[]), got=canon(d0.map(l=>({f:l.f,fev:l.fev,a:l.a,e0:l.e0,e1:l.e1,fdd:l.fdd,cmd:l.cmd})));
  if(!(E.d0exit&&E.d0exit.length)) fail("C7 d0exit 无钉值集（空钉不放行＝P5b149 补的牙）");

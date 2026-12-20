@@ -1,0 +1,5 @@
+# p5b150 自对账：sha256 证据件（workshop 相对路径）；复算＝sha256sum -c 本文件（在 workshop 目录）
+# 电池复算＝OUT=/tmp/xxx bash tools/p148_battery.sh（本批 2 格并入该电池，38 格）
+# 被改在库件不在本清单：见 p5b144/p5b148 checksums 各自 P5b150 注行
+96084baad843255ffebf5930fbf1cd7aa6e6b0844b55f054f3a89581b1e66e6e  evidence/p5b150_battery.tsv
+9fee75cb8cfe21e66f756b8a37b0b2e6bdbf804c6738b7bc9cf0524d025495a4  evidence/p5b150_nocross_param.md

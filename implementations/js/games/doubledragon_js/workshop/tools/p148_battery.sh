@@ -58,6 +58,11 @@ for k in base upper_hex hex_suffix num_to_str tail_drop; do
 done
 # P5b149：p144 的 d0exit 裁决格（p148 主档带没有这个钉＝那格 SKIP；bl12 钉 4 笔）
 cell p144b f144b "$OUT/run/p144b_bl12.jsonl" base
+# P5b150：缺参格——class-b 带声明了 E.cross 却不传 --cross：必须报红，不许静默放行
+node tools/p144_summarize.js "$OUT/run/p144b_bl12.jsonl" --expect evidence/p5b144_expect.json --band bl12 >"$OUT/exp/p144b.nocross.out" 2>&1; NCR=$?
+if [ "$NCR" != 0 ] && grep -q '^FAIL C8 交叉牙未执行' "$OUT/exp/p144b.nocross.out"; then row p144b nocross CAUGHT "缺 --cross 报红＝静默跳过已修"
+elif [ "$NCR" = 0 ]; then row p144b nocross MISSED "缺 --cross 仍全绿＝C8 静默跳过（P5b150 靶缺陷）"
+else row p144b nocross BAD "红了但不是 nocross 那行"; fi
 
 # ---- expect 侧：把某项钉换成 {}（空钉让 if(pin.length) 型判据整段跳过）----
 ecell(){ local chk="$1" fn="$2" expf="$3" band="$4" pin="$5"
@@ -110,6 +115,7 @@ rcell "p147/base_NEED_RED"      p147_c3_stringify tools/p147_summarize.js "$OUT/
 rcell "p147/pin_empty:staPost"  p147_c4_skipempty tools/p147_summarize.js "$OUT/run/p147_play1.jsonl" --expect "$OUT/exp/p147.staPost.json" --band play1
 rcell "p146/exp_canon_NEED_RED" p146_shallow_sk   tools/p146_summarize.js "$OUT/run/p146_l12.jsonl" --expect "$OUT/exp/p146.canon.json" --band l12 --cross "$OUT/run/p146_advL4.jsonl"
 rcell "p144/c7_NEED_RED"          p144_c7_stringify tools/p144_summarize.js "$OUT/run/p144b_bl12.jsonl" --expect "$OUT/exp/p144b.canon.json" --band bl12 --cross "$OUT/run/p144_l12.jsonl"
+rcell "p144/nocross"              p144_c8_silentskip tools/p144_summarize.js "$OUT/run/p144b_bl12.jsonl" --expect evidence/p5b144_expect.json --band bl12
 
 echo "--- 汇总 ---"
 for s in BASE-GREEN GREEN-OK CAUGHT MISSED NO-CONSUMER FRAGILE REINSTATED SKIP BAD; do echo "$s=$(awk -F'\t' -v s=$s '$3==s' "$RES" | wc -l)"; done

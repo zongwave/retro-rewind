@@ -10645,7 +10645,7 @@
   },
   {
    "file": "p144_summarize.js",
-   "line": 107,
+   "line": 110,
    "cls": "C_lookupDeref",
    "snip": "if(E.class===\"boss\"){const tl=L.find(l=>l.t===\"tail\");"
   },
@@ -11077,13 +11077,13 @@
   },
   {
    "file": "p148_revert.py",
-   "line": 15,
+   "line": 16,
    "cls": "A2_stringifyViaVar",
    "snip": "\"{ const pk=JSON.stringify(tail.pinfail||{}), pe=JSON.stringify(E.pinfail||{});\")],"
   },
   {
    "file": "p148_revert.py",
-   "line": 25,
+   "line": 30,
    "cls": "A2_stringifyViaVar",
    "snip": "\"\"\" const pin=JSON.stringify(E.d0exit), got=JSON.stringify(d0.map(l=>({f:l.f,fev:l.fev,a:l.a,e0:l.e0,e1:l.e1,fdd:l.fdd,c"
   },
@@ -15727,7 +15727,7 @@
   },
   {
    "file": "p148_revert.py",
-   "line": 26,
+   "line": 31,
    "cls": "A_pairCompare",
    "snip": "got===pin?ok(\"C7 d0exit 逐字段全等 n=\"+d0.length):fail(\"C7 d0exit \"+got+\"≠\"+pin);\"\"\")],"
   },

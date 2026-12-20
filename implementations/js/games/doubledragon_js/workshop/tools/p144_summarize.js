@@ -98,7 +98,10 @@ if(E.class==="b"){const land=by.land||[];
  const latch=d0.filter(l=>(l.a&0xd0)!==0&&(((l.e0|l.e1)&0xd0)!==l.a));
  latch.length?fail("C7 闩锁边违例 "+JSON.stringify(latch)):ok("C7 闩锁边判据成立（非闩锁笔数="+(d0.filter(l=>(l.a&0xd0)===0).length)+"）");}
 /* C8 */
-if(E.class==="b"&&CROSS&&E.cross){const M=fs.readFileSync(CROSS,"utf8").trim().split("\n").map(JSON.parse);
+/* P5b150：class b 带声明了 E.cross 却没传 --cross＝七个交叉判据整段不跑且不出一行＝缺参静默跳过；
+   与 C7 空钉牙同族，改为报红。main 带不受影响（E.cross 未声明，不进本支）。 */
+if(E.class==="b"&&E.cross&&!CROSS)fail("C8 交叉牙未执行：带 "+BAND+" 声明 E.cross="+E.cross+" 但缺 --cross（缺参不放行＝P5b150 补的牙）");
+else if(E.class==="b"&&CROSS&&E.cross){const M=fs.readFileSync(CROSS,"utf8").trim().split("\n").map(JSON.parse);
  const mb={};for(const l of M)(mb[l.t]=mb[l.t]||[]).push(l);
  for(const t of ["wait1","hand","d6d0","exit","loop0","ivec","ifrag"]){
   const A=(by[t]||[]).map(l=>l.f).sort((x,y)=>x-y).join(","), B=(mb[t]||[]).map(l=>l.f).sort((x,y)=>x-y).join(",");
