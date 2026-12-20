@@ -1,7 +1,8 @@
 # p5b146 自对账：sha256 工具件＋证据件（workshop 相对路径）；复算＝sha256sum -c 本文件（在 workshop 目录）
 # 带输入：tape_play_l12.json sha256 前缀 691ef77ce56645fe；tape_advL4.json 42c633e4d96260e2（tapes/ 在库，非本批产物）
 6d407d84f9519536401931b6a685a7038c94ca1f04cca877dac45d3288a02f9d  tools/p146_spin_context.js
-ede5f92ba0eb76f66e67f91ab8ecc140b2f64c922e7b077c96cb34c1cae66af6  tools/p146_summarize.js
+7d5016a399424eb4f8b0f81331351fe1671a8f439169ae3027959739d30cccdf  tools/p146_summarize.js
+# P5b148 修改 tools/p146_summarize.js：sk() 浅排序改递归排序（钉件内层键序不再进断言）；旧值 ede5f92ba0eb76f66e67f91ab8ecc140b2f64c922e7b077c96cb34c1cae66af6（expect/run 件未动）
 f48e969ebc84bd3b49e39066fa618852580502ed12d8666cb77a6280124a6214  tools/p146_mkexpect.js
 9543acf42ca433f48b0c9c337939f80845045d72a2d6d80f9d38964436411239  tools/p146_bat_mut.js
 c8a1f807ddef1f4a3e6bf4fe61f7e4ca8e7da48515b4526378d75dbc94dd69ef  tools/p146_battery.sh

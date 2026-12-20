@@ -24,6 +24,11 @@ const ROSTER=new Map(); for(const s of STATIC.sites) ROSTER.set(((s.ph+3)>>>0).t
 const ALIAS=new Set(STATIC.aliasCandidates.map(a=>(a.ph+3).toString(16)));
 const BOOT=new Set(["1fd7d"]);
 const MULT={INC:2,DEC:2,STA:1};
+/* P5b148：递归规范化序列化（对象按键名排序）。给 C3 用——两处对象由不同代码路径产生，
+   键序不是我要断言的东西；用 JSON.stringify 直出比＝把发射顺序也钉进去了。 */
+const canon=(v)=>Array.isArray(v)?("["+v.map(canon).join(",")+"]")
+  :(v&&typeof v==="object")?("{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canon(v[k])).join(",")+"}")
+  :JSON.stringify(v);
 /* C0 */
 { let bad=[];
   for(const c of tail.census.filter(c=>/^[0-9a-f]+$/.test(c.ph))){ const obs=c.ph;
@@ -57,15 +62,17 @@ const MULT={INC:2,DEC:2,STA:1};
   if(inc2!==EA(0x1edef)){bad++;fail(`C2 tickinc 到达 ${inc2} ≠钉 ${EA(0x1edef)}`);}
   !bad&&ok(`C2 正对照按钉（1f434=${inc1} 1edef=${inc2}）`); }
 /* C3 pinfail */
-{ const pk=JSON.stringify(tail.pinfail||{}), pe=JSON.stringify(E.pinfail||{});
-  pk===pe?ok("C3 pinfail 直方与钉全等"):fail(`C3 pinfail 不等 ${pk} vs ${pe}`); }
+{ const pk=canon(tail.pinfail||{}), pe=canon(E.pinfail||{});   // P5b148：递归按键序规范化——原用 JSON.stringify 直出，键插入顺序被算进断言
+  pk===pe?ok("C3 pinfail 直方与钉全等（键序不参与断言）"):fail(`C3 pinfail 不等 ${pk} vs ${pe}`); }
 /* C4 */
 { let n=0,bad=0;
   for(const l of L){ if(!l.t||!l.t.startsWith("w_")) continue; n++;
     const ph=parseInt(l.ph,16); const s=STATIC.sites.find(x=>x.ph===ph); if(!s){bad++;fail("C4 样例行站点不在名册 "+l.ph);continue;}
     if(s.mn==="INC"&&((l.pre+1)&0xff)!==l.post){bad++;fail(`C4 ${l.ph} INC pre=${l.pre} post=${l.post}`);}
     if(s.mn==="DEC"&&((l.pre-1)&0xff)!==l.post){bad++;fail(`C4 ${l.ph} DEC pre=${l.pre} post=${l.post}`);}
-    if(s.mn==="STA"){ const allow=(E.staPost&&E.staPost[s.phHex])||[]; if(allow.length&&!allow.includes(l.post)){bad++;fail(`C4 ${l.ph} STA post=$${l.post.toString(16)} ∉钉 $${allow.map(x=>x.toString(16)).join(",")}`);} } }
+    if(s.mn==="STA"){ const allow=(E.staPost&&E.staPost[s.phHex])||[];
+      if(!allow.length){bad++;fail(`C4 ${l.ph} STA 无钉值集（空钉不放行＝P5b148 补的牙）`);}
+      else if(!allow.includes(l.post)){bad++;fail(`C4 ${l.ph} STA post=$${(l.post||0).toString(16)} ∉钉 $${allow.map(x=>x.toString(16)).join(",")}`);} } }
   !bad&&ok(`C4 样例行语义全过（${n} 行）`); }
 /* C5 带口径 */
 { const a=JSON.stringify({t:tail.tape,f:tail.frames,b:tail.boots}),b=JSON.stringify({t:E.tape,f:E.frames,b:E.boots});

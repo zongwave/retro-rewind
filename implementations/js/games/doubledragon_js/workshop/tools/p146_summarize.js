@@ -34,7 +34,11 @@ const W=(t)=>rows.filter(({l})=>l.t===t).map(({l})=>l);
 const by={};for(const l of L)(by[l.t]=by[l.t]||[]).push(l);
 const fails=[];const fail=(m)=>{fails.push(m);console.log("FAIL "+m);};
 const ok=(m)=>console.log("PASS "+m);
-const sk=(o)=>JSON.stringify(Object.fromEntries(Object.entries(o).sort((a,b)=>a[0]<b[0]?-1:1)));
+/* P5b148：原为浅排序（只排顶层键），钉件里嵌着一行一条记录时，内层键序仍被算进断言——
+   exp_canon 格实测：只把 expect 件按键名重排（语义不变）就令 C4 wCmd 假红。改成递归排序。 */
+const sk=(v)=>Array.isArray(v)?("["+v.map(sk).join(",")+"]")
+  :(v&&typeof v==="object")?("{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+sk(v[k])).join(",")+"}")
+  :JSON.stringify(v);
 const hist=(a)=>a.reduce((m,v)=>(m[v]=(m[v]||0)+1,m),{});
 const SPIN=["s_cd26","s_cdb7","s_e214","s_ed2b","s_ee96","s_ef37","s_ef90","s_f076","s_f0b5",
             "s_f2be","s_f32c","s_f417","s_f48d","s_f5b0","s_f5c5"];
