@@ -33,7 +33,8 @@ zeldawiki 名录为 2026-12-20 经站点 API 抓取（`Category:Enemies_in_The_L
 ## 3. BotW boss 列表（仅命名/层级参考档，zeldawiki 页面 2026-12-20 抓取）
 
 Stone Talus(+Junior/Senior/Luminous/Rare/Igneo/Talus 泰坦/Frost)、Hinox(+Youngest/Middle/Oldest Kin、Blue、Black)、Stalnox、Molduga、Molduking、Windblight/Fireblight/Thunderblight/Waterblight Ganon（四神兽）、Master Kohga、Monk Maz Koshia、Calamity Ganon、Dark Beast Ganon。
-**NES1 没有对应像素**（Talus/Hinox/Molduga/Blight 均为后世作品；Moldorm 是 NES1 的“祖先形态”）。此档只用于给 DD2 关底命名/分层参考，不进映射表的可执行行。
+**NES1 没有对应像素**（Talus/Hinox/Molduga/Blight 均为后世作品；Moldorm 是 NES1 的“祖先形态”）。
+**两栏口径（线主裁决 2026-12-20，见 `README.md` §七）**：① 命名/层级参考＝B 档不变，不进映射表的可执行行；② **可自绘＝L3~L4 原创美术**（BotW 是 3D、无 NES 像素对照物）⇒ 本档恰恰是 boss 档最现实的素材来源，因为 **DD2 侧 boss 图形本身尚未取证**（P5b113：现有带子 boss 从不生成实体）＝唯一"只能自绘"的一档。主角仍建议以 NES1 Zelda 为像素源。
 
 ## 4. 「Characters by Group」页核验〔公开资料〕
 

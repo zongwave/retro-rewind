@@ -40,6 +40,23 @@ DD2 用 MMC3（mapper4）的 CHR 1KB 窗口。运行时实测三帧的 8×1K 槽
 - 槽记录区轮转：`idiom/sprites.js:47` `mirror_sort_oam_y`（`$D0B7`）——活跃槽扫描 `x=0..6`（7 槽，`$3C,x` 负=占用）；OAM 页每 64B=16 枚记录为一槽位带，32 轮×4 对交换把页轮转 2 槽。**⇒ 同一枚角色的 OAM 条目序号/顺序逐帧漂移，任何按 OAM 顺序归属的判据必须改按排序多重集**（本批量具踩坑后已按此修，见 `dump_dd2_sprite.js --anim`）。
 - 帧模式（三帧实测一致）：`spriteSize=8×8`（`$2001` bit5=0）、精灵 pattern 表在 `$1000` 侧（bit3=1）——`boards/dd2/video.js:109 updateCtrl1`。DD2 人物不是用 8×16 硬件对象，而是 8×8 对象堆叠〔实测〕。
 
+### 2.1 装载节拍与帧内时序〔实测 P-Z2，本批新增；直接决定"快照该取在哪"〕
+
+复算：`node billy_attr.js --mode=order --tape=../../workshop/tapes/tape_play1.json --lo=3990 --hi=3999`（日志 `dumps/pipeline_order_play1_3990-3999.txt`）
+
+| 观测 | 读数 | 后果 |
+|---|---|---|
+| 装载节拍 | **每两帧一批＝30Hz**；同批内容被连续两个装载周期各 DMA 一次 | 相位单位＝**装载帧**，PNG 拼版一格＝一个装载帧 |
+| 装载帧帧内次序 | `DMA($FE62 用上一批内容) → hide($D83E 全页 Y←$F0) → stage($EA4D)+delta($EA7B) 写新一批 → 帧末` | **快照必须取帧末**；取 hide 之前＝上一批内容（本批第一版因此 704/704 全错配） |
+| 非装载帧帧内次序 | `DMA → mirror_sort($D0B7 轮转条目号) → 帧末`，无 stage/delta | 条目号在两个装载帧之间还会被轮转 ⇒ 序号更不可信 |
+
+### 2.2 归属口径 C-ATTR〔实测 P-Z2〕：写入现场逐枚盖章
+
+`idiom/entities.js:33 object_delta_from_record`（entryPhys `$EA7B`）是每枚记录必经的视口换算；**其入口处零页 `$1A`＝本枚所属实体槽号**、游标 `$04A7>>2`＝本枚 OAM 条目号 ⇒ **逐枚当场盖章**，与 OAM 顺序无关，因此对 §2 那条 `mirror_sort` 轮转免疫。
+配套自检（`--mode=check`，play1 f3980-4030 与 l4 f7600-8000 均为 0 违例）：入口游标条目==该调用实改条目 704/704、6203/6203；`$1A` 越界 0；同帧同枚多槽冲突 0；帧末可见但未盖章 0。
+**勘正（登记，不改别人文件）**：`idiom/entities.js` 该函数头注写「输入: X=对象槽」**不实**——入口处 `X`＝影子字节游标 `$04A7`，槽号在 `$1A`。
+读数与反证（9 种错归变异＋因果消隐）见 `notes-pZ2.md` §3-§4。
+
 ## 3. 实体槽（工作 RAM 口径）〔入库〕
 
 `workshop/tools/shot_knockdown.js:29-31`（与 bot_play/machine_xcheck 同一套）：占用 `$3C,x` bit7；屏号 `$80,x`；像元 X `$77,x`；Y `$89,x`；**动画路由索引 `$43,x`**；24 位纵深 `$9B:$92:$89`。槽数 7，槽 0＝1P 玩家，1..6 敌人（该文件头注）。
@@ -64,7 +81,7 @@ DD2 用 MMC3（mapper4）的 CHR 1KB 窗口。运行时实测三帧的 8×1K 槽
 
 - 全部图块 `<$80` → **常驻半 R0**（CHR 文件偏移 `0x30010..0x30520`，页 8 前 2K）。
 - 调色板只用 sprite pal0/pal1（`attr&3`），实测 `$3F10-1F=0f 0f 16 36 | 0f 0f 12 22 | 0f 06 16 26 | 0f 0f 1a 37`。
-- 渲染初筛图：`png/l4_f16038_slot0_player_11obj.png`（18×41px@1×，与 `js/hero_atlas.js:3` META `fw≈17 fh≈40` 一致）。
+- 渲染初筛图：`png/l4_f16038_slot0_player_11obj.png`（18×41px@1×，与 `js/hero_atlas.js:4` `HERO_ATLAS_META` `fw≈17 fh≈40` 一致）。
 - **用户要点 5 证实**：部件分行、行内分枚，各枚自带 attr 调色板槽；且存在**同格重叠枚**（0x15 压 0x21 上）→ 超 3 色由叠枚实现，不是单大图。
 
 ### 4.2 敌人（槽 2，被踢腾空相位）
@@ -78,14 +95,15 @@ DD2 用 MMC3（mapper4）的 CHR 1KB 窗口。运行时实测三帧的 8×1K 槽
 
 ### 4.4 双人 `tape_2p` f6000
 36 枚可见、4 个调色板槽全在用；簇内出现 `0xc0-0xd8` 系列（R1 半的另一对象组，未归属——见开放问题）。日志 `dumps/tape_2p_f6000.txt`。
-**P2 是否“同图块集+不同调色板槽”未证**：本批未做 P1/P2 逐枚归属对拍（开放问题 O-4）。
+**P2 与 P1 的图块/调色板关系（O-4）已闭合于 P-Z2**〔实测，`tape_2p` f2000-10900〕：槽 1 的 62 枚 tile **⊆** 槽 0 的 70 枚（同图块集成立）；但**“调色板槽整体移位”被否证**（同帧同 tile 配对 11117 次 Δ 只有 0＝70.5%/3＝29.5%；槽 1 全程只用 pal0）。⇒ 实为"逐 tile 调色板槽表随玩家不同"；槽 0/1＝1P/2P 的身份对应仍未证。详见 `notes-pZ2.md` §7。
 
 ## 5. 动画帧数据〔入库+实测〕
 
-- 玩家动作帧（真机抠图管线，`PIXEL_STATUS.md`「已做的真实工件」）：`js/hero_atlas.js:3` META 12 帧＝idle×4/walk×4/punch×2/kick×2，foot 锚点 56；`js/enemy_atlas.js:3` 敌 8 帧（全标 idle）。
+- 玩家动作帧（真机抠图管线，`PIXEL_STATUS.md`「已做的真实工件」）：`js/hero_atlas.js:4` `HERO_ATLAS_META` 12 帧＝idle×4/walk×4/punch×2/kick×2，foot 锚点 56；`js/enemy_atlas.js` 敌 8 帧（全标 idle）。★级别标注：这是**本仓库复刻线自己的图集切分**〔入库〕，**不是原版 ROM 的帧表实测**；皮肤侧把它当"目标帧集规格"用（`README.md` §七.2）。
+- **逐帧完整重建（P-Z2 已入库）**：三窗（l4 带 f7600-8000／f8500-8700／f15090-15193）逐装载帧的槽 0 枚清单＝`dumps/l4_W*_seq.txt`（tile／attr→pal／翻转／Y,X／CHR 半区／文件偏移），相位分段与预算＝`dumps/l4_phase_slot0.txt`，逐帧初筛图＝`png/l4_W*.png`。
 - walk 相位序列（jsnes 真机 clean-window）：`_research/walk_phase_clean.json`——10 个相位签名、36 帧采样（旧管线口径，槽 33..63）。
 - 本批 anim 通道（`--anim` 排序签名）：剧情带槽 2 在 f5000..7500 观测到 236 次签名变化，pose 切换点如 f5302（10→13 枚）、f5312、f5316（新增 0x05,0x06 行）——说明**同一 `$43` 值下枚组合仍随相位增长**（前倾/出拳逐帧加枚）。日志 `dumps/tape_play1_slot2_anim_5000-7500.txt`。
-- 帧序数据本体（哪枚组合=第几帧、计时器在哪张表）**未定位到表级**：`$43,x→动画资源` 的解码表在 bank2/6 数据区，属取证线在飞域（R-MOVE 参数表 `$030F/$0316` 族是运动参数不是图形帧表，`workshop/tools/animtag0316_static.js:18-20`）。→ 开放问题 O-2。
+- 帧序数据本体（哪枚组合=第几帧、计时器在哪张表）**未定位到表级**；P-Z2 补一条**反向读数**〔实测〕：槽 0 的枚集合**不是 `$43` 的单值函数**——37 个 `$43` 观测值中仅 10 个对应唯一 tile 多重集；`($43,朝向)` 58 组中唯一 18；`($43,$6C)` 109 组中唯一 43；`($43,朝向,bbox)` 142 组中唯一 135（复算 `notes-pZ2.md` §9）：`$43,x→动画资源` 的解码表在 bank2/6 数据区，属取证线在飞域（R-MOVE 参数表 `$030F/$0316` 族是运动参数不是图形帧表，`workshop/tools/animtag0316_static.js:18-20`）。→ 开放问题 O-2。
 
 ## 6. “每一关 boss”档位：当前不可清单化〔入库+实测〕
 
@@ -103,3 +121,5 @@ node dump_dd2_sprite.js --tape=../../workshop/tapes/tape_play_l12.json --bossfin
 node dump_dd2_sprite.js --tape=../../workshop/tapes/tape_play1.json --anim=2 --lo=5000 --hi=7500
 ```
 重放速度 ~115 帧/s（单核）；输出 PNG 为 4× 近邻放大、透明处画 `$0F` 底色，仅作人眼初筛。
+
+**P-Z2 的复算命令**（逐帧重建／自检／反证牙／因果消隐／相位预算／O-4）集中在 **`notes-pZ2.md` §10**，脚本＝`billy_attr.js`（`order/attrtrace/check/ablate/seq/tl/teeth`）、`phase_report.js`、`o4_2p.js`、`probe_oam_writers.js`、`billy_survey.js`。全部只读，零仓库写入。
