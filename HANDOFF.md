@@ -9164,3 +9164,16 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 - ⑦ 电池（`p5b143_battery.md`）：BASE×5 GREEN-OK、M1-M8 CAUGHT、G1 GREEN-OK、BAD=0；M3/M6 三条红＝单突变打穿配对方向＋总数两道独立判据，按名单收不放宽。expect 生效自检＝「钉计数」行必须打印（getArg 空格形假 PASS 教训已修）。
 - ⑧ 未验证/欠账照挂：饥饿触发因果、$E0 bit4 输入来源、census 桶粒度、boss svc@34535、spin 消费道写入值；X95 三数、p96 内核行 rp（ra/ra1/key＋meta.counts）。
 零规则照旧：R-MOVE-2/3 不命名、`Game::tick()` 不接、js 侧写域照旧。**号段：本段＝176，Bacon 取 177 起，提交时现取不预留。**
+
+## 第一百七十七段（取证线 · P5b144 交付：**脚本导演泵与饥饿因果链闭合——稳态泵发起者＝bank6 关卡切换命令序列 $94FD-$954A 内的 `JSR $FAB0@ph$19510`（微探针 land 行 l12 3＋advL4 2 笔全落 $9513）；饥饿窗不是调度被闸门关掉，而是主循环卡在泵上（预算圈每圈复位 `$F1=0`、等 ≥3 视频帧、`dec $FF`；握手道泵起 `$D6D0` 调色板淡出引擎）；★d0exit 到达语义裁决：SITE 行＝STA $FE 执行前的现场，`fev` 是上一笔的旧值（件内链 `fev[i]==a[i-1]` 全中），STA $FE 双入边（闩锁边 A∈$D0 倍数／超时边 A=$f1 值），上批暂记异常「fev=$3」撤销**）2026-12-20；代码件 `0525272`（16 路径逐文件 blob 16/16 SAME，基线 origin/main `ebee571`＝176 段后仅 Sabotage P285a/b）＝tools/p144_{script_pump,summarize,bat_mut}.js＋p144_{runs,battery}.sh＋tools/p144b_trampoline.js＋evidence/p5b144_{expect.json,script_pump.md,battery.md,checksums.txt,p5b144_runs/t144_{l12,play1,advL4,boss}.jsonl.gz＋t144b3_{l12,advL4}.jsonl.gz}
+
+要点（详见 `workshop/evidence/p5b144_script_pump.md`）：
+- ① 泵发起者：稳态＝ph$19510（land 行权威，RTS@FB7E 五笔全落 $9513）；boot 另站 `JSR $FAAA@ph$1ED7C`（s_pump=1/带）。**勘正 p143 §7「全 ROM 无 JSR $FAAA」＝错**（p143 只扫了 $FC43 家族）。
+- ② RAM 蹦床假说否证：ram12（$1200-$13FF 512B）全 ff、窗内 Wram=0、ramrun=0；「exit 行栈顶 $12fc」＝到达现场的栈帧历史内容，非返回址——**SITE 行一律「到达时现场」口径**（onEnd＝执行后 PC，land 行独立佐证）。
+- ③ 饥饿窗画像（C1 逐值钉，l12[9118,9338)/advL4[9784,10037)）：调度层 head/chain/tickinc/ring/fwC43/loop/K/spin/W4a5 全 0；泵层 hand=4/wait1=38/d6d0=34/exit=1、Wf1@ph$1fb3f＝54/65（窗长÷4.1/3.9 帧，与「每圈 ≥3 帧」吻合）；黑场推进（`$063F bit7` 完成位）全靠卡泵期间的握手道。
+- ④ 写手名册（post-PC＋起始址在 md）：$63F bit7 置＝ph$1d711/1d740/1cdb7（转移集合逐带，1cdb7 玩法带全同值）、清＝ph$1fb82（泵自身 A=$00/$01）/ph$1954a（命令序列）；$0422 玩法带只走 `INC@ph$194e7`（pre/post 多重集严格 +1 链钉死），装载站 ph$194c8 窗内零笔；$E0＝$4016 ROL 主站 ph$1fe02，WE1 四带 5922/5778/5400/15085 笔 post 从无 $D0 位。
+- ⑤ d0exit 裁决：双入边 bne@1fb45（闩锁）/bne@1fb4f 落穿（$FF 耗尽，A=$f1）；七笔逐字段钉死（含 f9020/f9753 两笔超时边 a=3）；闩锁判据 (a&$d0)⇒((e0|e1)&$d0)==a 全成立。**值域修正：STA $FE ∈ {$D0 倍数} ∪ {超时 $f1 值}**，上批「理论只产 $D0 倍数或 0」的说法作废。
+- ⑥ 交叉牙两枚：p143/p144 pch 重叠帧（l12 f9120-9128）逐帧逐桶相等；b3 微探针与主件共有七站 {wait1,hand,d6d0,exit,loop0,ivec,ifrag} 帧多重集全等（两带）——饥饿画像是两台独立仪器同读数。wait1 七静态 caller 归属，boss 带 wait1=79/hand=0（title 段直进 wait1）由此解释。
+- ⑦ 电池（`p5b144_battery.md`）：BASE×6 GREEN-OK、M1-M10 CAUGHT（红数按名单核）、G1 GREEN-OK、BAD=0；**首轮逮到分析器自身两缺陷**（Wf1_f1 虚拟键未特判、ram12 转储位数算错——红在了绿控上，正是电池设计意图）。counts 双向对账＝多出类型也红。
+- ⑧ 未闭合照登：hand 循环内哪条调用重开 NMI（$FCD0 重开道已知、逐跳未钉）；d0exit 行 e0＝到达瞬间值，不能读成整个等待窗摇杆状态；饥饿的业务成因归 bank6 导演脚本内容，不在本批射程。欠账照挂：p96 ra/ra1/key＋meta.counts、play1 X95（35 我方自读不背书）。
+零规则照旧：R-MOVE-2/3 不命名、`Game::tick()` 不接、js 游戏码一字未动。**号段：本段＝177，下一段取 178 起，提交时现取不预留。**
