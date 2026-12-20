@@ -2812,6 +2812,502 @@ fn p285e_the_defused_pc_trace_asks_whether_the_merge_frames_are_where_the_kill_c
     );
 }
 
+/// 【P285f】排队①(b)兑现——六枚击杀帧全清单×写流破片 84 笔的破片来源对账：哪次击杀产的哪段破片墨。
+///
+/// 【P285e】给了门槛①实质机器侧 pc 迹（壳段遍退役炸弹、`$6B1D` 落地 6 次、两枚合并帧被下一帧
+/// 击杀继起、击杀帧＝写流 BombErase 帧）。它排队①(b)＝**六枚击杀帧全清单×写流破片 84 笔的
+/// 对应**——本批兑现。
+///
+/// ★ROM 级权威（DISASSEMBLY.md）：`add_shrapnel`（`$510E`，破片分配的唯一入口）在 ROM 里
+/// **恰好 7 个 JSR caller**——`$6B45`（add_bomb_shrapnel 内部；后者自己
+/// 又只有两个 caller：`$6A74` 引爆路、`$6B1D` bomb_shot_fx 入口）＋六个**非炸弹**caller：
+/// `$4D46`（explode_para 伞兵爆炸）、`$553B`/`$5628`（TestShrpHitPara 破片打伞兵链的两遍）、
+/// `$6089`（TestParaShot 伞兵被击）、`$690F`（TestFlierShot 飞行器被击）、`$6C2D`
+/// （ExplodeGun 枪炸）。所以页面上每一笔破片墨都 trace 到一个 add 事件——本批把 `$510E`
+/// 放进停止集（十二 pc：kill 链五枚＋`$510E`＋六 caller），逐笔 add 事件对 caller 归因
+/// （前一停点名：`$6B2F`→炸弹、六 caller 之一→具名非炸弹来源），再把写流 84 笔 Shrapnel
+/// 按 add 事件帧**窗划分**——每一笔归给它之前（含同帧）最近的 add 事件。孤笔（首个 add 事件
+/// 之前的笔）在此仪器下应为 **0**：有笔无 add＝仪器或名册错了，红是发现。
+///
+/// ★仪器演进（照登不遮）：本批首跑用五 pc 观察集（kill 链＋`$6B2F`），窗划分读出 **26 笔孤笔**
+/// ——首个炸弹 add（f4,833）之前 `$3064` 上已有破片墨（f427 起），证明 `$3064` 的破片墨有
+/// 非炸弹来源；ROM 名册随即给出六个非炸弹 caller，本批扩到十二 pc 把每一笔归到具名来源。
+/// 首跑读数是扩集的动机，逐笔归因是终态。
+///
+/// ★口径边界：窗划分是归因口径、不是粒子级证明——来源 k 生的破片可能在来源 k+1 到达时还活着，
+/// 那一段的笔会归给 k+1；长命破片的笔被归到后一个来源是已知读数限制，本批不追粒子寿命。
+/// 骑乘止于死亡帧（f10,231），死亡时还在飞的破片不进账——84 笔 pin 的口径是「到死亡帧为止」。
+///
+/// ★本批读什么：①六枚击杀帧全清单（不只首末——【P285e】只读了首末＋两枚合并继起帧）；
+/// ②炸弹 add 事件（`$6B2F`，壳杀/引爆归因）＋非炸弹 add 事件（`$510E` 前一停≠`$6B2F`，
+/// 六 caller 具名）；③四槽账复 pin（BombDraw 2＋ShellPixel 28＋BombErase 2＋Shrapnel 84＝116，
+/// 四槽必须加满总笔数——第五个写者出现即红）；④窗划分（逐来源笔数＋帧段＋首笔迟滞、
+/// 逐 caller 墨账、炸弹/非炸弹两侧总笔数）；⑤BombErase 帧⊆击杀帧互证。排队①(c)（f10,132
+/// 引爆笔与死亡 f10,231 的因果）本批只作来源登记、不追因果。
+#[test]
+#[ignore = "P285f 探针：破片来源对账（defused 整命骑＋$510E 全名册 watch＋84 笔窗划分，约 67 s）"]
+fn p285f_the_shrapnel_source_reconciliation_asks_which_kill_paid_which_ink_segment() {
+    /// 帧上限——最长寿的对照命 10,231 帧，上限只是防空转。
+    const CAP: u32 = 20_000;
+    /// W2 合并格：【P283f】/【P283g】台账钉住的 `$3064`。
+    const WATCH_W2: u16 = 12_388;
+    /// W2 对照骑的死亡帧（【P283g】原读数，【P284b】/【P285d】/【P285e】复测）。
+    const W2_DEATH: u32 = 10_231;
+    /// W2 三闸同帧全绿那一帧＝第一次合并帧（【P283g】原读数）。
+    const W2_GREEN_FRAME: u32 = 4_964;
+    /// W2 第二次合并帧（【P283g】：f10,022 $00->$C0）。
+    const W2_SECOND_MERGE: u32 = 10_022;
+    /// 写流 BombErase 的两帧＝两枚合并杀帧（【P283g】/【P285e】）。
+    const W2_ERASE_FRAMES: [u32; 2] = [4_965, 10_023];
+    /// W2 对照骑 `$3064` 写流总笔数 pin（【P284b】钉过 116）。
+    const W2_WATCH_TOTAL: usize = 116;
+    /// 四槽账 pin（【P283g】四槽账，【P285d】复测）：`$3064` 上只有这四个写者。
+    const SLOT_BOMB_ERASE: usize = 1;
+    const SLOT_BOMB_DRAW: usize = 2;
+    const SLOT_SHRAPNEL: usize = 3;
+    const SLOT_SHELL_PIXEL: usize = 11;
+    const N_BOMB_DRAW: usize = 2;
+    const N_SHELL_PIXEL: usize = 28;
+    const N_BOMB_ERASE: usize = 2;
+    const N_SHRAPNEL: usize = 84;
+    /// kill 链五枚 pc（指令边界，名目见【P285e】）。
+    const P_SHELL_KILL: u16 = 0x6010;
+    const P_SHELL_FX: u16 = 0x6013;
+    const P_FX_ENTRY: u16 = 0x6B1D;
+    const P_DETONATE_KILL: u16 = 0x6A6F;
+    const P_BOMB_SHRAPNEL: u16 = 0x6B2F;
+    /// `add_shrapnel` 入口与六个非炸弹 caller（ROM 名册全量，见 doc 头）。
+    const P_SHRAPNEL_ALLOC: u16 = 0x510E;
+    const P_CALL_EXPLODE_PARA: u16 = 0x4D46;
+    const P_CALL_SHRP_HIT_PARA_A: u16 = 0x553B;
+    const P_CALL_SHRP_HIT_PARA_B: u16 = 0x5628;
+    const P_CALL_PARA_SHOT: u16 = 0x6089;
+    const P_CALL_FLIER_HIT: u16 = 0x690F;
+    const P_CALL_EXPLODE_GUN: u16 = 0x6C2D;
+    const WATCH_SET: [u16; 12] = [
+        P_SHELL_KILL,
+        P_SHELL_FX,
+        P_FX_ENTRY,
+        P_DETONATE_KILL,
+        P_BOMB_SHRAPNEL,
+        P_SHRAPNEL_ALLOC,
+        P_CALL_EXPLODE_PARA,
+        P_CALL_SHRP_HIT_PARA_A,
+        P_CALL_SHRP_HIT_PARA_B,
+        P_CALL_PARA_SHOT,
+        P_CALL_FLIER_HIT,
+        P_CALL_EXPLODE_GUN,
+    ];
+    /// 【P285e】的首末击杀帧与引爆帧（跨批一致性守卫）。
+    const P285E_FIRST_KILL: u32 = 4_833;
+    const P285E_LAST_KILL: u32 = 10_023;
+    const P285E_DETONATE: u32 = 10_132;
+
+    /// 帧序列（升序）的连续帧切分——「一段破片墨」的形状。
+    fn frame_runs(frames: &[u32]) -> Vec<(u32, u32)> {
+        let mut runs: Vec<(u32, u32)> = Vec::new();
+        for &f in frames {
+            match runs.last_mut() {
+                Some(last) if f == last.1 + 1 => last.1 = f,
+                _ => runs.push((f, f)),
+            }
+        }
+        runs
+    }
+
+    // —— ① 世界锚（融合，复确认）：【P285e】① 同款 pin ——
+    let control = p263_ride_joint(
+        0x0015,
+        aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+        CAP,
+        Some(WATCH_W2),
+    );
+    assert_eq!(
+        control.death, W2_DEATH,
+        "★W2 对照骑的死亡帧必须仍是 {W2_DEATH}——漏斗漂了，本批读数失去参照"
+    );
+    assert_eq!(
+        control.joint.geometry_green,
+        vec![(W2_GREEN_FRAME, WATCH_W2, 0, false)],
+        "★W2 三闸同帧全绿必须仍是 (f{W2_GREEN_FRAME}, $3064, 0, 暗)"
+    );
+    assert_eq!(
+        control.watch_writes.len(),
+        W2_WATCH_TOTAL,
+        "★W2 对照骑 $3064 写流必须仍是 {W2_WATCH_TOTAL} 笔——漏斗漂了"
+    );
+    let control_writes = control.watch_writes.len();
+    println!(
+        "P285f ① 世界锚（融合）：死 {W2_DEATH}／绿帧 f{W2_GREEN_FRAME}／写流 {control_writes} 笔——pin 全复现"
+    );
+
+    // —— ② defused 骑：同种同律，机器 defused，帧体停在十二枚 pc 上 ——
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(0x0015);
+    state.law = Some(aim_at_the_lowest_bomb_and_fire_only_when_aimed);
+    state.watch_pcs = WATCH_SET.to_vec();
+    // ★本批全部意义所在的开关（【P166a】）：defused，被看的 pc 才可能真的被坐上去；
+    // 融合层会把它们吞掉，迹就成了假阴性。
+    m.defuse_routines(true);
+    game.arm_page_change_log();
+    let mut watch_writes: Vec<(u32, u8, u8, usize)> = Vec::new();
+    let mut frame = 0u32;
+    let death = loop {
+        let out = bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+            &mut NoTap,
+        );
+        for change in game.page().page_changes() {
+            if change.addr == WATCH_W2 {
+                watch_writes.push((frame, change.before, change.after, p252_slot(change.writer)));
+            }
+        }
+        match out {
+            Some(pc) => {
+                assert_eq!(
+                    pc, KEYLOOP,
+                    "★defused 骑：f{frame} 离开 MAIN 去了 {pc:#06X}，不是键盘环"
+                );
+                break frame;
+            }
+            None => {
+                frame += 1;
+                assert!(frame < CAP, "★defused 骑：这条命在 {CAP} 帧内没死");
+            }
+        }
+    };
+    // ★融合等价，双测——下面每个读数「说的是台账那个对照世界」的许可证。
+    assert_eq!(
+        death, W2_DEATH,
+        "★defused 骑死在 f{death} 不是 {W2_DEATH}——融合等价在这条命上破了，\
+         下面的读数说的就是另一个世界"
+    );
+    assert_eq!(
+        watch_writes, control.watch_writes,
+        "★defused 骑的 $3064 写流与融合锚不同——两侧不再是同一个世界"
+    );
+    let defused_writes = watch_writes.len();
+    println!(
+        "P285f ② defused 骑：死 {death}／写流 {defused_writes} 笔与融合锚逐字节同——融合等价成立"
+    );
+
+    // —— ③a 六枚击杀全清单（不只首末）——
+    let hits = &state.watch_hits;
+    let kill_list: Vec<(u32, u8)> = hits
+        .iter()
+        .filter(|h| h.1 == P_SHELL_KILL)
+        .map(|h| (h.0, h.2))
+        .collect();
+    let fx_frames: Vec<u32> = hits
+        .iter()
+        .filter(|h| h.1 == P_FX_ENTRY)
+        .map(|h| h.0)
+        .collect();
+    let det_hits: Vec<(u32, u8)> = hits
+        .iter()
+        .filter(|h| h.1 == P_DETONATE_KILL)
+        .map(|h| (h.0, h.2))
+        .collect();
+    assert_eq!(
+        kill_list.len(),
+        6,
+        "★壳段遍退役必须仍是 6 笔——【P285e】6/6 复测量，世界漂了"
+    );
+    let kill_frames: Vec<u32> = kill_list.iter().map(|k| k.0).collect();
+    assert_eq!(
+        kill_list[0].0, P285E_FIRST_KILL,
+        "★首枚击杀帧必须仍是 f{P285E_FIRST_KILL}（【P285e】）"
+    );
+    assert_eq!(
+        kill_list[kill_list.len() - 1].0,
+        P285E_LAST_KILL,
+        "★末枚击杀帧必须仍是 f{P285E_LAST_KILL}（【P285e】）"
+    );
+    assert_eq!(
+        fx_frames, kill_frames,
+        "★每枚击杀必须同帧恰一笔 fx 落地——【P285e】6/6 复测量"
+    );
+    assert_eq!(det_hits.len(), 1, "★引爆笔必须仍是 1 笔（【P285e】）");
+    assert_eq!(
+        det_hits[0],
+        (P285E_DETONATE, 1),
+        "★引爆笔必须仍是 (f{P285E_DETONATE}、槽 1)——【P285e】"
+    );
+    let slot0 = kill_list.iter().filter(|k| k.1 == 0).count();
+    let slot1 = kill_list.iter().filter(|k| k.1 == 1).count();
+    println!(
+        "P285f ③a 六枚击杀全清单：{kill_list:?}——槽 0×{slot0}／1×{slot1}（【P285e】：0×1／1×5）；引爆笔 (f{P285E_DETONATE}、槽 1) 只登记"
+    );
+
+    // —— ③b 炸弹 add 事件（$6B2F）与 caller 归因（壳杀/引爆）——
+    let mut bomb_sources: Vec<(u32, u8, &'static str)> = Vec::new();
+    for (i, hit) in hits.iter().enumerate() {
+        if hit.1 != P_BOMB_SHRAPNEL {
+            continue;
+        }
+        let caller_pc = if i == 0 { 0 } else { hits[i - 1].1 };
+        let kind: &'static str = if caller_pc == P_FX_ENTRY {
+            "壳杀"
+        } else if caller_pc == P_DETONATE_KILL {
+            "引爆"
+        } else {
+            "其他"
+        };
+        bomb_sources.push((hit.0, hit.2, kind));
+    }
+    let n_bomb_sources = bomb_sources.len();
+    let shell_adds = bomb_sources.iter().filter(|s| s.2 == "壳杀").count();
+    let det_adds = bomb_sources.iter().filter(|s| s.2 == "引爆").count();
+    let bomb_other = n_bomb_sources - shell_adds - det_adds;
+    assert_eq!(
+        bomb_other, 0,
+        "★每笔 $6B2F 都必须有观察集内的 caller（前一停 $6B1D 或 $6A6F）——\
+         出现「其他」＝ROM 外来源或归因失败，照实记再判"
+    );
+    assert_eq!(
+        n_bomb_sources, 7,
+        "★炸弹 add 事件应恰 7 笔（【P285e】6 笔 $6B1D＋1 笔 $6A6F、各 JSR $6B2F 恰一次；\
+         ROM 里 add_bomb_shrapnel 只有这两个 caller）——多或少＝ROM 模型或【P285e】读数错了"
+    );
+    assert_eq!(
+        shell_adds, 6,
+        "★壳杀来源必须仍是 6 笔（【P285e】fx 落地 6/6）"
+    );
+    assert_eq!(det_adds, 1, "★引爆来源必须仍是 1 笔（【P285e】）");
+    let bomb_source_frames: Vec<u32> = bomb_sources.iter().map(|s| s.0).collect();
+    let bomb_source_xs: Vec<u8> = bomb_sources.iter().map(|s| s.1).collect();
+    println!(
+        "P285f ③b 炸弹 add 事件（$6B2F）：{n_bomb_sources} 笔——壳杀 {shell_adds}／引爆 {det_adds}／其他 0；帧 {bomb_source_frames:?}（X={bomb_source_xs:?}）"
+    );
+
+    // —— ③b′ 非炸弹 add 事件（$510E 前一停≠$6B2F，六 caller 具名）——
+    /// 前一停点名成来源名（`$6B2F` 之后＝炸弹；六 caller 之一＝具名非炸弹；其余＝其他）。
+    fn caller_name(pc: u16) -> &'static str {
+        match pc {
+            p if p == P_BOMB_SHRAPNEL => "炸弹",
+            p if p == P_CALL_EXPLODE_PARA => "伞兵爆炸",
+            p if p == P_CALL_SHRP_HIT_PARA_A => "破片打伞兵A",
+            p if p == P_CALL_SHRP_HIT_PARA_B => "破片打伞兵B",
+            p if p == P_CALL_PARA_SHOT => "伞兵被击",
+            p if p == P_CALL_FLIER_HIT => "飞行器被击",
+            p if p == P_CALL_EXPLODE_GUN => "枪炸",
+            _ => "其他",
+        }
+    }
+    let mut alloc_sources: Vec<(u32, &'static str)> = Vec::new();
+    for (i, hit) in hits.iter().enumerate() {
+        if hit.1 != P_SHRAPNEL_ALLOC {
+            continue;
+        }
+        let caller_pc = if i == 0 { 0 } else { hits[i - 1].1 };
+        alloc_sources.push((hit.0, caller_name(caller_pc)));
+    }
+    let n_alloc = alloc_sources.len();
+    let bomb_allocs = alloc_sources.iter().filter(|s| s.1 == "炸弹").count();
+    let nonbomb_allocs = n_alloc - bomb_allocs;
+    let alloc_other = alloc_sources.iter().filter(|s| s.1 == "其他").count();
+    assert_eq!(
+        alloc_other, 0,
+        "★每笔 $510E 都必须有 ROM 名册内的 caller（$6B2F 或六 caller 之一）——\
+         出现「其他」＝名册不完备或有未登记的调用路径"
+    );
+    assert_eq!(
+        bomb_allocs, n_bomb_sources,
+        "★炸弹 add 的 $510E 停数必须等于 $6B2F 停数（{n_bomb_sources}）——\
+         add_bomb_shrapnel 每次调用恰经 $510E 分配一次"
+    );
+    println!(
+        "P285f ③b′ 破片分配全账（$510E）：{n_alloc} 笔＝炸弹 {bomb_allocs}＋非炸弹 {nonbomb_allocs}／其他 0"
+    );
+    let caller_census: Vec<(&str, usize, Vec<u32>)> = {
+        let mut names: Vec<&str> = vec![
+            "伞兵爆炸",
+            "破片打伞兵A",
+            "破片打伞兵B",
+            "伞兵被击",
+            "飞行器被击",
+            "枪炸",
+        ];
+        names.sort();
+        names
+            .into_iter()
+            .map(|name| {
+                let frames: Vec<u32> = alloc_sources
+                    .iter()
+                    .filter(|s| s.1 == name)
+                    .map(|s| s.0)
+                    .collect();
+                let n = frames.len();
+                (name, n, frames)
+            })
+            .collect()
+    };
+    for (name, n, frames) in &caller_census {
+        println!("  - {name}：{n} 笔 add，帧 {frames:?}");
+    }
+
+    // —— ③c 四槽账复 pin（【P283g】四槽账）——
+    let bomb_draws: Vec<(u32, u8, u8)> = watch_writes
+        .iter()
+        .filter(|w| w.3 == SLOT_BOMB_DRAW)
+        .map(|w| (w.0, w.1, w.2))
+        .collect();
+    let bomb_draw_frames: Vec<u32> = bomb_draws.iter().map(|w| w.0).collect();
+    let n_bomb_draw = bomb_draw_frames.len();
+    assert_eq!(
+        n_bomb_draw, N_BOMB_DRAW,
+        "★BombDraw 必须仍是 {N_BOMB_DRAW} 笔（【P283g】）"
+    );
+    assert_eq!(
+        bomb_draw_frames,
+        vec![W2_GREEN_FRAME, W2_SECOND_MERGE],
+        "★BombDraw 帧必须仍是 [f{W2_GREEN_FRAME}, f{W2_SECOND_MERGE}]（【P283g】）"
+    );
+    assert_eq!(
+        bomb_draws[0].2, 0xE0,
+        "★第一次合并 after 必须仍是 $E0（【P283g】）"
+    );
+    assert_eq!(
+        bomb_draws[1].2, 0xC0,
+        "★第二次合并 after 必须仍是 $C0（【P283g】）"
+    );
+    let n_shell_pixel = watch_writes
+        .iter()
+        .filter(|w| w.3 == SLOT_SHELL_PIXEL)
+        .count();
+    assert_eq!(
+        n_shell_pixel, N_SHELL_PIXEL,
+        "★ShellPixel 必须仍是 {N_SHELL_PIXEL} 笔（【P283g】/【P285d】）"
+    );
+    let erase_frames: Vec<u32> = watch_writes
+        .iter()
+        .filter(|w| w.3 == SLOT_BOMB_ERASE)
+        .map(|w| w.0)
+        .collect();
+    let n_bomb_erase = erase_frames.len();
+    assert_eq!(
+        n_bomb_erase, N_BOMB_ERASE,
+        "★BombErase 必须仍是 {N_BOMB_ERASE} 笔（【P283g】）"
+    );
+    assert_eq!(
+        erase_frames,
+        W2_ERASE_FRAMES.to_vec(),
+        "★BombErase 帧必须仍是 [f4965, f10023]（【P283g】/【P285e】击杀帧）"
+    );
+    let n_shrapnel = watch_writes.iter().filter(|w| w.3 == SLOT_SHRAPNEL).count();
+    assert_eq!(
+        n_shrapnel, N_SHRAPNEL,
+        "★Shrapnel 必须仍是 {N_SHRAPNEL} 笔（【P283g】/【P285d】）——本批对账对象漂了"
+    );
+    let ledger_sum = n_bomb_draw + n_shell_pixel + n_bomb_erase + n_shrapnel;
+    assert_eq!(
+        ledger_sum,
+        watch_writes.len(),
+        "★四槽账加不满总笔数——$3064 上出现第五个写者是发现（【P283g】：其余写者 0）"
+    );
+    println!(
+        "P285f ③c 四槽账：BombDraw {n_bomb_draw}（帧 {bomb_draw_frames:?}、after $E0/$C0）＋ShellPixel {n_shell_pixel}＋BombErase {n_bomb_erase}（帧 {erase_frames:?}）＋Shrapnel {n_shrapnel}＝{ledger_sum} 笔"
+    );
+
+    // —— ③d ★窗划分：84 笔破片墨各归哪次 add 事件（$510E 全名册）——
+    let shrap_writes: Vec<(u32, u8, u8)> = watch_writes
+        .iter()
+        .filter(|w| w.3 == SLOT_SHRAPNEL)
+        .map(|w| (w.0, w.1, w.2))
+        .collect();
+    let mut per_source: Vec<Vec<u32>> = vec![Vec::new(); n_alloc];
+    let mut orphan_frames: Vec<u32> = Vec::new();
+    for w in &shrap_writes {
+        let mut owner: Option<usize> = None;
+        for (si, src) in alloc_sources.iter().enumerate() {
+            if src.0 <= w.0 {
+                owner = Some(si);
+            } else {
+                break;
+            }
+        }
+        match owner {
+            Some(si) => per_source[si].push(w.0),
+            None => orphan_frames.push(w.0),
+        }
+    }
+    let n_orphans = orphan_frames.len();
+    assert_eq!(
+        n_orphans, 0,
+        "★每笔破片墨都必须落在某个 add_shrapnel 事件的窗内（每枚破片 trace 到一个 add 事件；\
+         有笔无 add＝仪器或 ROM 名册错了）——孤笔 {n_orphans} 笔：{orphan_frames:?}"
+    );
+    let bomb_kind_by_frame: Vec<(u32, &'static str)> =
+        bomb_sources.iter().map(|s| (s.0, s.2)).collect();
+    let bomb_strokes = per_source
+        .iter()
+        .zip(alloc_sources.iter())
+        .filter(|(_, src)| src.1 == "炸弹")
+        .map(|(strokes, _)| strokes.len())
+        .sum::<usize>();
+    let nonbomb_strokes = n_shrapnel - bomb_strokes;
+    let paid_sources = per_source.iter().filter(|v| !v.is_empty()).count();
+    println!(
+        "P285f ③d 窗划分（{n_shrapnel} 笔→各归之前最近的 add 事件）：孤笔 {n_orphans}；炸弹侧 {bomb_strokes} 笔／非炸弹侧 {nonbomb_strokes} 笔；{n_alloc} 个 add 事件中 {paid_sources} 个留过墨"
+    );
+    for (si, (src_frame, name)) in alloc_sources.iter().enumerate() {
+        let strokes = &per_source[si];
+        let n = strokes.len();
+        let label = if *name == "炸弹" {
+            match bomb_kind_by_frame.iter().find(|(f, _)| f == src_frame) {
+                Some((_, kind)) => format!("炸弹·{kind}"),
+                None => "炸弹".to_string(),
+            }
+        } else {
+            (*name).to_string()
+        };
+        if n == 0 {
+            println!("  - add#{si} f{src_frame}（{label}）：0 笔——它的破片这条命没在 $3064 留过墨");
+            continue;
+        }
+        let first = strokes[0];
+        let last = strokes[n - 1];
+        let lag = first - src_frame;
+        let mut uniq = strokes.clone();
+        uniq.dedup();
+        let runs = frame_runs(&uniq);
+        println!(
+            "  - add#{si} f{src_frame}（{label}）：{n} 笔、首 f{first} 末 f{last}、首笔迟滞 {lag} 帧、帧段 {runs:?}"
+        );
+    }
+    let dump: Vec<String> = shrap_writes
+        .iter()
+        .map(|(f, b, a)| format!("f{f}:{b:#04x}->{a:#04x}"))
+        .collect();
+    println!("P285f ③d′ 破片 {n_shrapnel} 笔全清单：{}", dump.join(" "));
+
+    // —— ③e BombErase 帧×击杀帧互证 ——
+    let erase_all_in_kills = erase_frames.iter().all(|f| kill_frames.contains(f));
+    let erase_rel = if erase_all_in_kills { "⊆" } else { "不⊆" };
+    println!(
+        "P285f ③e BombErase 帧×击杀帧：{erase_frames:?} {erase_rel} 击杀帧——只有合并杀在 $3064 留过擦除墨（其余击杀发生在页面别处，擦除墨不落本格）"
+    );
+
+    // —— 判定 ——
+    let closed = bomb_other == 0
+        && alloc_other == 0
+        && bomb_allocs == n_bomb_sources
+        && n_orphans == 0
+        && erase_all_in_kills;
+    let verdict = if closed {
+        "破片来源对账闭合：$510E 全名册下每笔 add 事件可归因（炸弹 7＝壳杀 6＋引爆 1、非炸弹具名）、84 笔破片墨全部落在某个 add 事件的窗内（孤笔 0）、BombErase 帧⊆击杀帧——墨账与击杀账在同一台机器上闭合"
+    } else {
+        "对账不闭——孤笔/其他/停数对不上见上，照实记"
+    };
+    println!(
+        "★P285f 判定：add 全账 {n_alloc}（炸弹 {bomb_allocs}／非炸弹 {nonbomb_allocs}／其他 {alloc_other}）；$3064 墨 炸弹侧 {bomb_strokes} 笔／非炸弹侧 {nonbomb_strokes} 笔；孤笔 {n_orphans}；BombErase⊆击杀 {erase_all_in_kills}——{verdict}"
+    );
+}
+
 /// 【P285a】排队①角度维——持管轨迹普查：49 个枪角里，有没有一条持管轨迹能把合并格放上记录位？
 ///
 /// 【P284b】判了单发平移破坏性（挡一帧即世界混沌分岔），【P283g】判了墨侧三来源都差帧
