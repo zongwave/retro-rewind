@@ -1,0 +1,962 @@
+{
+ "t": "dd2-bank7-static/v1",
+ "note": {
+  "spec": "SPEC 与执行核同表；i=立即、I=(zp,X)（与常见约定互换）",
+  "linear": "四段均为线性反汇编，数据段会产生乱码行；结论须正向核对指令边界（p120b PHANTOM 先例）",
+  "prgSha256": "f329de1e2653499221dc4d14d0e8b1040fee87bda4daccf6098b316a1a024fe2"
+ },
+ "sites": [
+  {
+   "log": "$eb50",
+   "ph": "ph$1eb50",
+   "op": "$48",
+   "tag": "nmiA"
+  },
+  {
+   "log": "$eb6e",
+   "ph": "ph$1eb6e",
+   "op": "$48",
+   "tag": "nmiB"
+  },
+  {
+   "log": "$eb9b",
+   "ph": "ph$1eb9b",
+   "op": "$48",
+   "tag": "nmiC"
+  },
+  {
+   "log": "$eb5e",
+   "ph": "ph$1eb5e",
+   "op": "$e6",
+   "tag": "inc1a"
+  },
+  {
+   "log": "$eb92",
+   "ph": "ph$1eb92",
+   "op": "$e6",
+   "tag": "inc1b"
+  },
+  {
+   "log": "$ebf7",
+   "ph": "ph$1ebf7",
+   "op": "$e6",
+   "tag": "inc1c"
+  },
+  {
+   "log": "$ec14",
+   "ph": "ph$1ec14",
+   "op": "$68",
+   "tag": "noinc"
+  },
+  {
+   "log": "$ed76",
+   "ph": "ph$1ed76",
+   "op": "$20",
+   "tag": "svc"
+  },
+  {
+   "log": "$ed88",
+   "ph": "ph$1ed88",
+   "op": "$a9",
+   "tag": "head"
+  },
+  {
+   "log": "$ed94",
+   "ph": "ph$1ed94",
+   "op": "$30",
+   "tag": "brmid"
+  },
+  {
+   "log": "$ed9c",
+   "ph": "ph$1ed9c",
+   "op": "$20",
+   "tag": "fwC92c"
+  },
+  {
+   "log": "$edbd",
+   "ph": "ph$1edbd",
+   "op": "$20",
+   "tag": "fwC74c"
+  },
+  {
+   "log": "$edc0",
+   "ph": "ph$1edc0",
+   "op": "$20",
+   "tag": "chain"
+  },
+  {
+   "log": "$edd6",
+   "ph": "ph$1edd6",
+   "op": "$20",
+   "tag": "skip"
+  },
+  {
+   "log": "$edd9",
+   "ph": "ph$1edd9",
+   "op": "$a5",
+   "tag": "spin"
+  },
+  {
+   "log": "$ede9",
+   "ph": "ph$1ede9",
+   "op": "$ad",
+   "tag": "tickinc"
+  },
+  {
+   "log": "$edf2",
+   "ph": "ph$1edf2",
+   "op": "$a5",
+   "tag": "modesel"
+  },
+  {
+   "log": "$ee04",
+   "ph": "ph$1ee04",
+   "op": "$4c",
+   "tag": "loop"
+  },
+  {
+   "log": "$ee07",
+   "ph": "ph$1ee07",
+   "op": "$ad",
+   "tag": "br34b1"
+  },
+  {
+   "log": "$ee11",
+   "ph": "ph$1ee11",
+   "op": "$20",
+   "tag": "h093"
+  },
+  {
+   "log": "$ee17",
+   "ph": "ph$1ee17",
+   "op": "$20",
+   "tag": "h1a8"
+  },
+  {
+   "log": "$ee1d",
+   "ph": "ph$1ee1d",
+   "op": "$20",
+   "tag": "h29c"
+  },
+  {
+   "log": "$ef1f",
+   "ph": "ph$1ef1f",
+   "op": "$20",
+   "tag": "tinit"
+  },
+  {
+   "log": "$efc3",
+   "ph": "ph$1efc3",
+   "op": "$20",
+   "tag": "tloop"
+  },
+  {
+   "log": "$efd2",
+   "ph": "ph$1efd2",
+   "op": "$a5",
+   "tag": "tspin"
+  },
+  {
+   "log": "$efde",
+   "ph": "ph$1efde",
+   "op": "$20",
+   "tag": "twait"
+  },
+  {
+   "log": "$fc20",
+   "ph": "ph$1fc20",
+   "op": "$8d",
+   "tag": "fwC20"
+  },
+  {
+   "log": "$fc34",
+   "ph": "ph$1fc34",
+   "op": "$ad",
+   "tag": "fwC34"
+  },
+  {
+   "log": "$fc43",
+   "ph": "ph$1fc43",
+   "op": "$ad",
+   "tag": "fwC43"
+  },
+  {
+   "log": "$fc52",
+   "ph": "ph$1fc52",
+   "op": "$ad",
+   "tag": "fwC52"
+  },
+  {
+   "log": "$fc61",
+   "ph": "ph$1fc61",
+   "op": "$ad",
+   "tag": "fwC61"
+  },
+  {
+   "log": "$fc74",
+   "ph": "ph$1fc74",
+   "op": "$ad",
+   "tag": "fwC74"
+  },
+  {
+   "log": "$fc83",
+   "ph": "ph$1fc83",
+   "op": "$ad",
+   "tag": "fwC83"
+  },
+  {
+   "log": "$fc92",
+   "ph": "ph$1fc92",
+   "op": "$ad",
+   "tag": "fwC92"
+  },
+  {
+   "log": "$fca1",
+   "ph": "ph$1fca1",
+   "op": "$ad",
+   "tag": "fwCA1"
+  },
+  {
+   "log": "$fcb0",
+   "ph": "ph$1fcb0",
+   "op": "$ad",
+   "tag": "fwCB0"
+  }
+ ],
+ "fwEntries": [
+  {
+   "entry": "$fc20",
+   "bankOperand": "#5",
+   "jsrTarget": "$ff2d",
+   "tail": null
+  },
+  {
+   "entry": "$fc34",
+   "bankOperand": "#5",
+   "jsrTarget": "$ff2d",
+   "tail": "jmp $fc2f"
+  },
+  {
+   "entry": "$fc43",
+   "bankOperand": "#2",
+   "jsrTarget": "$ff2d",
+   "tail": "jmp $fc2f"
+  },
+  {
+   "entry": "$fc52",
+   "bankOperand": "#4",
+   "jsrTarget": "$ff2d",
+   "tail": "jmp $fc2f"
+  },
+  {
+   "entry": "$fc61",
+   "bankOperand": "#4",
+   "jsrTarget": "$ff2d",
+   "tail": "jmp $fc2f"
+  },
+  {
+   "entry": "$fc74",
+   "bankOperand": "#2",
+   "jsrTarget": "$ff2d",
+   "tail": "jmp $fc2f"
+  },
+  {
+   "entry": "$fc83",
+   "bankOperand": "#4",
+   "jsrTarget": "$ff2d",
+   "tail": "jmp $fc2f"
+  },
+  {
+   "entry": "$fc92",
+   "bankOperand": "#2",
+   "jsrTarget": "$ff2d",
+   "tail": "jmp $fc2f"
+  },
+  {
+   "entry": "$fca1",
+   "bankOperand": "#2",
+   "jsrTarget": "$ff2d",
+   "tail": "jmp $fc2f"
+  },
+  {
+   "entry": "$fcb0",
+   "bankOperand": "#6",
+   "jsrTarget": "$ff2d",
+   "tail": "jmp $fc2f"
+  }
+ ],
+ "callers": [
+  {
+   "at": "ph$1c006",
+   "log": "$c006",
+   "kind": "jmp",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1c00c",
+   "log": "$c00c",
+   "kind": "jmp",
+   "target": "$fcb0"
+  },
+  {
+   "at": "ph$1eb68",
+   "log": "$eb68",
+   "kind": "jsr",
+   "target": "$fc34"
+  },
+  {
+   "at": "ph$1eb8f",
+   "log": "$eb8f",
+   "kind": "jsr",
+   "target": "$fc34"
+  },
+  {
+   "at": "ph$1ec77",
+   "log": "$ec77",
+   "kind": "jsr",
+   "target": "$fc34"
+  },
+  {
+   "at": "ph$1ecb1",
+   "log": "$ecb1",
+   "kind": "jsr",
+   "target": "$fc34"
+  },
+  {
+   "at": "ph$1ecd7",
+   "log": "$ecd7",
+   "kind": "jsr",
+   "target": "$fc34"
+  },
+  {
+   "at": "ph$1ed6d",
+   "log": "$ed6d",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1ed9c",
+   "log": "$ed9c",
+   "kind": "jsr",
+   "target": "$fc92"
+  },
+  {
+   "at": "ph$1edbd",
+   "log": "$edbd",
+   "kind": "jsr",
+   "target": "$fc74"
+  },
+  {
+   "at": "ph$1edc0",
+   "log": "$edc0",
+   "kind": "jsr",
+   "target": "$fc43"
+  },
+  {
+   "at": "ph$1ee73",
+   "log": "$ee73",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1eec1",
+   "log": "$eec1",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1eefe",
+   "log": "$eefe",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1ef04",
+   "log": "$ef04",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1ef8a",
+   "log": "$ef8a",
+   "kind": "jsr",
+   "target": "$fc43"
+  },
+  {
+   "at": "ph$1efa6",
+   "log": "$efa6",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1efc3",
+   "log": "$efc3",
+   "kind": "jsr",
+   "target": "$fc43"
+  },
+  {
+   "at": "ph$1f01e",
+   "log": "$f01e",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1f05e",
+   "log": "$f05e",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1f09f",
+   "log": "$f09f",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1f1b4",
+   "log": "$f1b4",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1f1c9",
+   "log": "$f1c9",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1f244",
+   "log": "$f244",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1f249",
+   "log": "$f249",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1f265",
+   "log": "$f265",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1f2a8",
+   "log": "$f2a8",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1f300",
+   "log": "$f300",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1f337",
+   "log": "$f337",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1f35a",
+   "log": "$f35a",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1f397",
+   "log": "$f397",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1f3e7",
+   "log": "$f3e7",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1f422",
+   "log": "$f422",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1f470",
+   "log": "$f470",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1f51b",
+   "log": "$f51b",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1fb33",
+   "log": "$fb33",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1fb74",
+   "log": "$fb74",
+   "kind": "jsr",
+   "target": "$fc20"
+  },
+  {
+   "at": "ph$1fc40",
+   "log": "$fc40",
+   "kind": "jmp",
+   "target": "$fc2f"
+  },
+  {
+   "at": "ph$1fc4f",
+   "log": "$fc4f",
+   "kind": "jmp",
+   "target": "$fc2f"
+  },
+  {
+   "at": "ph$1fc5e",
+   "log": "$fc5e",
+   "kind": "jmp",
+   "target": "$fc2f"
+  },
+  {
+   "at": "ph$1fc71",
+   "log": "$fc71",
+   "kind": "jmp",
+   "target": "$fc2f"
+  },
+  {
+   "at": "ph$1fc80",
+   "log": "$fc80",
+   "kind": "jmp",
+   "target": "$fc2f"
+  },
+  {
+   "at": "ph$1fc8f",
+   "log": "$fc8f",
+   "kind": "jmp",
+   "target": "$fc2f"
+  },
+  {
+   "at": "ph$1fc9e",
+   "log": "$fc9e",
+   "kind": "jmp",
+   "target": "$fc2f"
+  },
+  {
+   "at": "ph$1fcad",
+   "log": "$fcad",
+   "kind": "jmp",
+   "target": "$fc2f"
+  },
+  {
+   "at": "ph$1fcbc",
+   "log": "$fcbc",
+   "kind": "jmp",
+   "target": "$fc2f"
+  }
+ ],
+ "disasm": {
+  "nmi_family": [
+   "ph$1eb50 log$eb50: 48 pha",
+   "ph$1eb51 log$eb51: 8a txa",
+   "ph$1eb52 log$eb52: 48 pha",
+   "ph$1eb53 log$eb53: 98 tya",
+   "ph$1eb54 log$eb54: 48 pha",
+   "ph$1eb55 log$eb55: 2062fe jsr $fe62",
+   "ph$1eb58 log$eb58: 2070c6 jsr $c670",
+   "ph$1eb5b log$eb5b: 2038f6 jsr $f638",
+   "ph$1eb5e log$eb5e: e6f1 inc $f1",
+   "ph$1eb60 log$eb60: a5e8 lda $e8",
+   "ph$1eb62 log$eb62: 8d0120 sta $2001",
+   "ph$1eb65 log$eb65: 208bfd jsr $fd8b",
+   "ph$1eb68 log$eb68: 2034fc jsr $fc34",
+   "ph$1eb6b log$eb6b: 4c21ec jmp $ec21",
+   "ph$1eb6e log$eb6e: 48 pha",
+   "ph$1eb6f log$eb6f: 8a txa",
+   "ph$1eb70 log$eb70: 48 pha",
+   "ph$1eb71 log$eb71: 98 tya",
+   "ph$1eb72 log$eb72: 48 pha",
+   "ph$1eb73 log$eb73: a5f0 lda $f0",
+   "ph$1eb75 log$eb75: 3021 bmi $eb98",
+   "ph$1eb77 log$eb77: a5f0 lda $f0",
+   "ph$1eb79 log$eb79: 0980 ora #$80",
+   "ph$1eb7b log$eb7b: 85f0 sta $f0",
+   "ph$1eb7d log$eb7d: 2070c6 jsr $c670",
+   "ph$1eb80 log$eb80: 2067f3 jsr $f367",
+   "ph$1eb83 log$eb83: 209ff4 jsr $f49f",
+   "ph$1eb86 log$eb86: 201ff5 jsr $f51f",
+   "ph$1eb89 log$eb89: 2038f6 jsr $f638",
+   "ph$1eb8c log$eb8c: 208bfd jsr $fd8b",
+   "ph$1eb8f log$eb8f: 2034fc jsr $fc34",
+   "ph$1eb92 log$eb92: e6f1 inc $f1",
+   "ph$1eb94 log$eb94: a900 lda #$00",
+   "ph$1eb96 log$eb96: 85f0 sta $f0",
+   "ph$1eb98 log$eb98: 4c21ec jmp $ec21",
+   "ph$1eb9b log$eb9b: 48 pha",
+   "ph$1eb9c log$eb9c: 8a txa",
+   "ph$1eb9d log$eb9d: 48 pha",
+   "ph$1eb9e log$eb9e: 98 tya",
+   "ph$1eb9f log$eb9f: 48 pha",
+   "ph$1eba0 log$eba0: 2062fe jsr $fe62",
+   "ph$1eba3 log$eba3: a5eb lda $eb",
+   "ph$1eba5 log$eba5: 48 pha",
+   "ph$1eba6 log$eba6: adffbf lda $bfff",
+   "ph$1eba9 log$eba9: 48 pha",
+   "ph$1ebaa log$ebaa: a5e8 lda $e8",
+   "ph$1ebac log$ebac: 8d0120 sta $2001",
+   "ph$1ebaf log$ebaf: ad0220 lda $2002",
+   "ph$1ebb2 log$ebb2: ad0220 lda $2002",
+   "ph$1ebb5 log$ebb5: a5f0 lda $f0",
+   "ph$1ebb7 log$ebb7: 305b bmi $ec14",
+   "ph$1ebb9 log$ebb9: a5f0 lda $f0",
+   "ph$1ebbb log$ebbb: 0980 ora #$80",
+   "ph$1ebbd log$ebbd: 85f0 sta $f0",
+   "ph$1ebbf log$ebbf: 2070c6 jsr $c670",
+   "ph$1ebc2 log$ebc2: a5f3 lda $f3",
+   "ph$1ebc4 log$ebc4: 1008 bpl $ebce",
+   "ph$1ebc6 log$ebc6: 297f and #$7f",
+   "ph$1ebc8 log$ebc8: 85f4 sta $f4",
+   "ph$1ebca log$ebca: a900 lda #$00",
+   "ph$1ebcc log$ebcc: 85f3 sta $f3",
+   "ph$1ebce log$ebce: a5f4 lda $f4",
+   "ph$1ebd0 log$ebd0: f01a beq $ebec",
+   "ph$1ebd2 log$ebd2: a000 ldy #$00",
+   "ph$1ebd4 log$ebd4: 84f2 sty $f2",
+   "ph$1ebd6 log$ebd6: c901 cmp #$01",
+   "ph$1ebd8 log$ebd8: f006 beq $ebe0",
+   "ph$1ebda log$ebda: c903 cmp #$03",
+   "ph$1ebdc log$ebdc: f002 beq $ebe0",
+   "ph$1ebde log$ebde: d006 bne $ebe6",
+   "ph$1ebe0 log$ebe0: 20ddec jsr $ecdd",
+   "ph$1ebe3 log$ebe3: 4cf7eb jmp $ebf7",
+   "ph$1ebe6 log$ebe6: 209bd9 jsr $d99b",
+   "ph$1ebe9 log$ebe9: 4cf7eb jmp $ebf7",
+   "ph$1ebec log$ebec: a900 lda #$00",
+   "ph$1ebee log$ebee: 8d0620 sta $2006",
+   "ph$1ebf1 log$ebf1: 8d0620 sta $2006",
+   "ph$1ebf4 log$ebf4: 206dd9 jsr $d96d",
+   "ph$1ebf7 log$ebf7: e6f1 inc $f1",
+   "ph$1ebf9 log$ebf9: a4f4 ldy $f4",
+   "ph$1ebfb log$ebfb: b928ec lda $ec28,Y",
+   "ph$1ebfe log$ebfe: a280 ldx #$80",
+   "ph$1ec00 log$ec00: d003 bne $ec05",
+   "ph$1ec02 log$ec02: b92eec lda $ec2e,Y",
+   "ph$1ec05 log$ec05: a6ea ldx $ea",
+   "ph$1ec07 log$ec07: 8d00c0 sta $c000",
+   "ph$1ec0a log$ec0a: 8d01c0 sta $c001",
+   "ph$1ec0d log$ec0d: 9d00e0 sta $e000,X",
+   "ph$1ec10 log$ec10: a900 lda #$00",
+   "ph$1ec12 log$ec12: 85f0 sta $f0",
+   "ph$1ec14 log$ec14: 68 pla",
+   "ph$1ec15 log$ec15: 202dff jsr $ff2d",
+   "ph$1ec18 log$ec18: 68 pla",
+   "ph$1ec19 log$ec19: 85eb sta $eb",
+   "ph$1ec1b log$ec1b: 8d0080 sta $8000",
+   "ph$1ec1e log$ec1e: 20a0d0 jsr $d0a0",
+   "ph$1ec21 log$ec21: 68 pla",
+   "ph$1ec22 log$ec22: a8 tay",
+   "ph$1ec23 log$ec23: 68 pla",
+   "ph$1ec24 log$ec24: aa tax",
+   "ph$1ec25 log$ec25: 68 pla",
+   "ph$1ec26 log$ec26: 40 rti"
+  ],
+  "tick_loop": [
+   "ph$1ed70 log$ed70: 201fef jsr $ef1f",
+   "ph$1ed73 log$ed73: 204ef0 jsr $f04e",
+   "ph$1ed76 log$ed76: 20e9f2 jsr $f2e9",
+   "ph$1ed79 log$ed79: 20dff3 jsr $f3df",
+   "ph$1ed7c log$ed7c: 20aafa jsr $faaa",
+   "ph$1ed7f log$ed7f: a535 lda $35",
+   "ph$1ed81 log$ed81: 29fd and #$fd",
+   "ph$1ed83 log$ed83: 8535 sta $35",
+   "ph$1ed85 log$ed85: 2028ee jsr $ee28",
+   "ph$1ed88 log$ed88: a900 lda #$00",
+   "ph$1ed8a log$ed8a: 85f1 sta $f1",
+   "ph$1ed8c log$ed8c: 20a2e7 jsr $e7a2",
+   "ph$1ed8f log$ed8f: 20e4ee jsr $eee4",
+   "ph$1ed92 log$ed92: a535 lda $35",
+   "ph$1ed94 log$ed94: 3040 bmi $edd6",
+   "ph$1ed96 log$ed96: a534 lda $34",
+   "ph$1ed98 log$ed98: 2908 and #$08",
+   "ph$1ed9a log$ed9a: d003 bne $ed9f",
+   "ph$1ed9c log$ed9c: 2092fc jsr $fc92",
+   "ph$1ed9f log$ed9f: 20addf jsr $dfad",
+   "ph$1eda2 log$eda2: 20d0d6 jsr $d6d0",
+   "ph$1eda5 log$eda5: 20f3d9 jsr $d9f3",
+   "ph$1eda8 log$eda8: 20b0b1 jsr $b1b0",
+   "ph$1edab log$edab: 20dade jsr $deda",
+   "ph$1edae log$edae: 2070ba jsr $ba70",
+   "ph$1edb1 log$edb1: 2014bc jsr $bc14",
+   "ph$1edb4 log$edb4: 2041bd jsr $bd41",
+   "ph$1edb7 log$edb7: 2030a5 jsr $a530",
+   "ph$1edba log$edba: 202588 jsr $8825",
+   "ph$1edbd log$edbd: 2074fc jsr $fc74",
+   "ph$1edc0 log$edc0: 2043fc jsr $fc43",
+   "ph$1edc3 log$edc3: 202080 jsr $8020",
+   "ph$1edc6 log$edc6: 2039d0 jsr $d039",
+   "ph$1edc9 log$edc9: a5f1 lda $f1",
+   "ph$1edcb log$edcb: c901 cmp #$01",
+   "ph$1edcd log$edcd: 204ec1 jsr $c14e",
+   "ph$1edd0 log$edd0: 20b9d9 jsr $d9b9",
+   "ph$1edd3 log$edd3: 20fdfe jsr $fefd",
+   "ph$1edd6 log$edd6: 2047e2 jsr $e247",
+   "ph$1edd9 log$edd9: a5f1 lda $f1",
+   "ph$1eddb log$eddb: c902 cmp #$02",
+   "ph$1eddd log$eddd: 90fa bcc $edd9",
+   "ph$1eddf log$eddf: f008 beq $ede9",
+   "ph$1ede1 log$ede1: cd6a06 cmp $066a",
+   "ph$1ede4 log$ede4: 9003 bcc $ede9",
+   "ph$1ede6 log$ede6: 8d6a06 sta $066a",
+   "ph$1ede9 log$ede9: ada504 lda $04a5",
+   "ph$1edec log$edec: 8da604 sta $04a6",
+   "ph$1edef log$edef: eea504 inc $04a5",
+   "ph$1edf2 log$edf2: a534 lda $34",
+   "ph$1edf4 log$edf4: 2902 and #$02",
+   "ph$1edf6 log$edf6: d00f bne $ee07",
+   "ph$1edf8 log$edf8: a535 lda $35",
+   "ph$1edfa log$edfa: 2901 and #$01",
+   "ph$1edfc log$edfc: d019 bne $ee17",
+   "ph$1edfe log$edfe: a535 lda $35",
+   "ph$1ee00 log$ee00: 2904 and #$04",
+   "ph$1ee02 log$ee02: d019 bne $ee1d",
+   "ph$1ee04 log$ee04: 4c88ed jmp $ed88",
+   "ph$1ee07 log$ee07: adfe07 lda $07fe",
+   "ph$1ee0a log$ee0a: 2902 and #$02",
+   "ph$1ee0c log$ee0c: f003 beq $ee11",
+   "ph$1ee0e log$ee0e: 4c88ed jmp $ed88",
+   "ph$1ee11 log$ee11: 2093f0 jsr $f093",
+   "ph$1ee14 log$ee14: 4c76ed jmp $ed76",
+   "ph$1ee17 log$ee17: 20a8f1 jsr $f1a8",
+   "ph$1ee1a log$ee1a: 4c85ff jmp $ff85",
+   "ph$1ee1d log$ee1d: 209cf2 jsr $f29c",
+   "ph$1ee20 log$ee20: 4c76ed jmp $ed76",
+   "ph$1ee23 log$ee23: a5f1 lda $f1"
+  ],
+  "title_loop": [
+   "ph$1ef1f log$ef1f: 2080f6 jsr $f680",
+   "ph$1ef22 log$ef22: a95c lda #$5c",
+   "ph$1ef24 log$ef24: 8d9804 sta $0498",
+   "ph$1ef27 log$ef27: a95e lda #$5e",
+   "ph$1ef29 log$ef29: 8d9904 sta $0499",
+   "ph$1ef2c log$ef2c: 20fdfe jsr $fefd",
+   "ph$1ef2f log$ef2f: 20b8fe jsr $feb8",
+   "ph$1ef32 log$ef32: a90e lda #$0e",
+   "ph$1ef34 log$ef34: 8d9004 sta $0490",
+   "ph$1ef37 log$ef37: 20d0fc jsr $fcd0",
+   "ph$1ef3a log$ef3a: 2075d8 jsr $d875",
+   "ph$1ef3d log$ef3d: 2014e2 jsr $e214",
+   "ph$1ef40 log$ef40: a92b lda #$2b",
+   "ph$1ef42 log$ef42: 2020cd jsr $cd20",
+   "ph$1ef45 log$ef45: 20a9f5 jsr $f5a9",
+   "ph$1ef48 log$ef48: a980 lda #$80",
+   "ph$1ef4a log$ef4a: d00a bne $ef56",
+   "ph$1ef4c log$ef4c: adf6ff lda $fff6",
+   "ph$1ef4f log$ef4f: 1005 bpl $ef56",
+   "ph$1ef51 log$ef51: a90b lda #$0b",
+   "ph$1ef53 log$ef53: 209bf6 jsr $f69b",
+   "ph$1ef56 log$ef56: a900 lda #$00",
+   "ph$1ef58 log$ef58: 8d00a0 sta $a000",
+   "ph$1ef5b log$ef5b: 2062f6 jsr $f662",
+   "ph$1ef5e log$ef5e: a208 ldx #$08",
+   "ph$1ef60 log$ef60: a900 lda #$00",
+   "ph$1ef62 log$ef62: 953c sta $3c,X",
+   "ph$1ef64 log$ef64: ca dex",
+   "ph$1ef65 log$ef65: 10fb bpl $ef62",
+   "ph$1ef67 log$ef67: a980 lda #$80",
+   "ph$1ef69 log$ef69: 853e sta $3e",
+   "ph$1ef6b log$ef6b: a959 lda #$59",
+   "ph$1ef6d log$ef6d: 8545 sta $45",
+   "ph$1ef6f log$ef6f: a900 lda #$00",
+   "ph$1ef71 log$ef71: 85af sta $af",
+   "ph$1ef73 log$ef73: 85b8 sta $b8",
+   "ph$1ef75 log$ef75: 8582 sta $82",
+   "ph$1ef77 log$ef77: 859d sta $9d",
+   "ph$1ef79 log$ef79: a980 lda #$80",
+   "ph$1ef7b log$ef7b: 8579 sta $79",
+   "ph$1ef7d log$ef7d: a066 ldy #$66",
+   "ph$1ef7f log$ef7f: a980 lda #$80",
+   "ph$1ef81 log$ef81: d002 bne $ef85",
+   "ph$1ef83 log$ef83: a07e ldy #$7e",
+   "ph$1ef85 log$ef85: 8494 sty $94",
+   "ph$1ef87 log$ef87: 20e3fc jsr $fce3",
+   "ph$1ef8a log$ef8a: 2043fc jsr $fc43",
+   "ph$1ef8d log$ef8d: 20a2e7 jsr $e7a2",
+   "ph$1ef90 log$ef90: 20d0fc jsr $fcd0",
+   "ph$1ef93 log$ef93: 2062fe jsr $fe62",
+   "ph$1ef96 log$ef96: 20fafc jsr $fcfa",
+   "ph$1ef99 log$ef99: a940 lda #$40",
+   "ph$1ef9b log$ef9b: 85ec sta $ec",
+   "ph$1ef9d log$ef9d: a900 lda #$00",
+   "ph$1ef9f log$ef9f: 85f0 sta $f0",
+   "ph$1efa1 log$efa1: 20acfe jsr $feac",
+   "ph$1efa4 log$efa4: a901 lda #$01",
+   "ph$1efa6 log$efa6: 2020fc jsr $fc20",
+   "ph$1efa9 log$efa9: a980 lda #$80",
+   "ph$1efab log$efab: f016 beq $efc3",
+   "ph$1efad log$efad: d014 bne $efc3",
+   "ph$1efaf log$efaf: 2014e2 jsr $e214",
+   "ph$1efb2 log$efb2: 20edfc jsr $fced",
+   "ph$1efb5 log$efb5: 20bcf5 jsr $f5bc",
+   "ph$1efb8 log$efb8: 20acfe jsr $feac",
+   "ph$1efbb log$efbb: a900 lda #$00",
+   "ph$1efbd log$efbd: 8d2a04 sta $042a",
+   "ph$1efc0 log$efc0: 4cebef jmp $efeb",
+   "ph$1efc3 log$efc3: 2043fc jsr $fc43",
+   "ph$1efc6 log$efc6: 20a2e7 jsr $e7a2",
+   "ph$1efc9 log$efc9: 20d0d6 jsr $d6d0",
+   "ph$1efcc log$efcc: a545 lda $45",
+   "ph$1efce log$efce: c97f cmp #$7f",
+   "ph$1efd0 log$efd0: f00c beq $efde",
+   "ph$1efd2 log$efd2: a5f1 lda $f1",
+   "ph$1efd4 log$efd4: c901 cmp #$01",
+   "ph$1efd6 log$efd6: 90fa bcc $efd2",
+   "ph$1efd8 log$efd8: a900 lda #$00",
+   "ph$1efda log$efda: 85f1 sta $f1",
+   "ph$1efdc log$efdc: f0e5 beq $efc3",
+   "ph$1efde log$efde: 2048f0 jsr $f048",
+   "ph$1efe1 log$efe1: a90a lda #$0a",
+   "ph$1efe3 log$efe3: 8d2a04 sta $042a",
+   "ph$1efe6 log$efe6: a904 lda #$04",
+   "ph$1efe8 log$efe8: 8d2b04 sta $042b",
+   "ph$1efeb log$efeb: 2091fb jsr $fb91",
+   "ph$1efee log$efee: ad2a04 lda $042a",
+   "ph$1eff1 log$eff1: f013 beq $f006",
+   "ph$1eff3 log$eff3: ce2b04 dec $042b",
+   "ph$1eff6 log$eff6: d00e bne $f006",
+   "ph$1eff8 log$eff8: a5e8 lda $e8",
+   "ph$1effa log$effa: 4908 eor #$08",
+   "ph$1effc log$effc: 85e8 sta $e8",
+   "ph$1effe log$effe: ce2a04 dec $042a",
+   "ph$1f001 log$f001: d0e3 bne $efe6",
+   "ph$1f003 log$f003: 2048f0 jsr $f048"
+  ],
+  "far_wrap": [
+   "ph$1fc00 log$fc00: 5051 bvc $fc53",
+   "ph$1fc02 log$fc02: 3146 and ($46),Y",
+   "ph$1fc04 log$fc04: c946 cmp #$46",
+   "ph$1fc06 log$fc06: d011 bne $fc19",
+   "ph$1fc08 log$fc08: a048 ldy #$48",
+   "ph$1fc0a log$fc0a: ad3204 lda $0432",
+   "ph$1fc0d log$fc0d: f009 beq $fc18",
+   "ph$1fc0f log$fc0f: a047 ldy #$47",
+   "ph$1fc11 log$fc11: ad3304 lda $0433",
+   "ph$1fc14 log$fc14: f002 beq $fc18",
+   "ph$1fc16 log$fc16: a046 ldy #$46",
+   "ph$1fc18 log$fc18: 98 tya",
+   "ph$1fc19 log$fc19: 60 rts",
+   "ph$1fc1a log$fc1a: 00 brk",
+   "ph$1fc1b log$fc1b: 00 brk",
+   "ph$1fc1c log$fc1c: 00 brk",
+   "ph$1fc1d log$fc1d: 00 brk",
+   "ph$1fc1e log$fc1e: 00 brk",
+   "ph$1fc1f log$fc1f: 00 brk",
+   "ph$1fc20 log$fc20: 8dff07 sta $07ff",
+   "ph$1fc23 log$fc23: adffbf lda $bfff",
+   "ph$1fc26 log$fc26: 48 pha",
+   "ph$1fc27 log$fc27: a905 lda #$05",
+   "ph$1fc29 log$fc29: 202dff jsr $ff2d",
+   "ph$1fc2c log$fc2c: 200080 jsr $8000",
+   "ph$1fc2f log$fc2f: 68 pla",
+   "ph$1fc30 log$fc30: 202dff jsr $ff2d",
+   "ph$1fc33 log$fc33: 60 rts",
+   "ph$1fc34 log$fc34: adffbf lda $bfff",
+   "ph$1fc37 log$fc37: 48 pha",
+   "ph$1fc38 log$fc38: a905 lda #$05",
+   "ph$1fc3a log$fc3a: 202dff jsr $ff2d",
+   "ph$1fc3d log$fc3d: 200380 jsr $8003",
+   "ph$1fc40 log$fc40: 4c2ffc jmp $fc2f",
+   "ph$1fc43 log$fc43: adffbf lda $bfff",
+   "ph$1fc46 log$fc46: 48 pha",
+   "ph$1fc47 log$fc47: a902 lda #$02",
+   "ph$1fc49 log$fc49: 202dff jsr $ff2d",
+   "ph$1fc4c log$fc4c: 200080 jsr $8000",
+   "ph$1fc4f log$fc4f: 4c2ffc jmp $fc2f",
+   "ph$1fc52 log$fc52: adffbf lda $bfff",
+   "ph$1fc55 log$fc55: 48 pha",
+   "ph$1fc56 log$fc56: a904 lda #$04",
+   "ph$1fc58 log$fc58: 202dff jsr $ff2d",
+   "ph$1fc5b log$fc5b: 200380 jsr $8003",
+   "ph$1fc5e log$fc5e: 4c2ffc jmp $fc2f",
+   "ph$1fc61 log$fc61: adffbf lda $bfff",
+   "ph$1fc64 log$fc64: 48 pha",
+   "ph$1fc65 log$fc65: 8a txa",
+   "ph$1fc66 log$fc66: 48 pha",
+   "ph$1fc67 log$fc67: a904 lda #$04",
+   "ph$1fc69 log$fc69: 202dff jsr $ff2d",
+   "ph$1fc6c log$fc6c: 68 pla",
+   "ph$1fc6d log$fc6d: aa tax",
+   "ph$1fc6e log$fc6e: 200680 jsr $8006",
+   "ph$1fc71 log$fc71: 4c2ffc jmp $fc2f",
+   "ph$1fc74 log$fc74: adffbf lda $bfff",
+   "ph$1fc77 log$fc77: 48 pha",
+   "ph$1fc78 log$fc78: a902 lda #$02",
+   "ph$1fc7a log$fc7a: 202dff jsr $ff2d",
+   "ph$1fc7d log$fc7d: 200380 jsr $8003",
+   "ph$1fc80 log$fc80: 4c2ffc jmp $fc2f",
+   "ph$1fc83 log$fc83: adffbf lda $bfff",
+   "ph$1fc86 log$fc86: 48 pha",
+   "ph$1fc87 log$fc87: a904 lda #$04",
+   "ph$1fc89 log$fc89: 202dff jsr $ff2d",
+   "ph$1fc8c log$fc8c: 200080 jsr $8000",
+   "ph$1fc8f log$fc8f: 4c2ffc jmp $fc2f",
+   "ph$1fc92 log$fc92: adffbf lda $bfff",
+   "ph$1fc95 log$fc95: 48 pha",
+   "ph$1fc96 log$fc96: a902 lda #$02",
+   "ph$1fc98 log$fc98: 202dff jsr $ff2d",
+   "ph$1fc9b log$fc9b: 200680 jsr $8006",
+   "ph$1fc9e log$fc9e: 4c2ffc jmp $fc2f",
+   "ph$1fca1 log$fca1: adffbf lda $bfff",
+   "ph$1fca4 log$fca4: 48 pha",
+   "ph$1fca5 log$fca5: a902 lda #$02",
+   "ph$1fca7 log$fca7: 202dff jsr $ff2d",
+   "ph$1fcaa log$fcaa: 200980 jsr $8009",
+   "ph$1fcad log$fcad: 4c2ffc jmp $fc2f",
+   "ph$1fcb0 log$fcb0: adffbf lda $bfff",
+   "ph$1fcb3 log$fcb3: 48 pha",
+   "ph$1fcb4 log$fcb4: a906 lda #$06",
+   "ph$1fcb6 log$fcb6: 202dff jsr $ff2d",
+   "ph$1fcb9 log$fcb9: 20b0ab jsr $abb0",
+   "ph$1fcbc log$fcbc: 4c2ffc jmp $fc2f",
+   "ph$1fcbf log$fcbf: 00 brk",
+   "ph$1fcc0 log$fcc0: 00 brk",
+   "ph$1fcc1 log$fcc1: 00 brk",
+   "ph$1fcc2 log$fcc2: 00 brk",
+   "ph$1fcc3 log$fcc3: 00 brk",
+   "ph$1fcc4 log$fcc4: 00 brk",
+   "ph$1fcc5 log$fcc5: 00 brk",
+   "ph$1fcc6 log$fcc6: 00 brk",
+   "ph$1fcc7 log$fcc7: 00 brk",
+   "ph$1fcc8 log$fcc8: 00 brk",
+   "ph$1fcc9 log$fcc9: 00 brk",
+   "ph$1fcca log$fcca: 00 brk",
+   "ph$1fccb log$fccb: 00 brk",
+   "ph$1fccc log$fccc: 00 brk",
+   "ph$1fccd log$fccd: 00 brk",
+   "ph$1fcce log$fcce: 00 brk",
+   "ph$1fccf log$fccf: 00 brk",
+   "ph$1fcd0 log$fcd0: 48 pha",
+   "ph$1fcd1 log$fcd1: a5ec lda $ec",
+   "ph$1fcd3 log$fcd3: 48 pha",
+   "ph$1fcd4 log$fcd4: a900 lda #$00",
+   "ph$1fcd6 log$fcd6: 85ec sta $ec",
+   "ph$1fcd8 log$fcd8: a5e9 lda $e9",
+   "ph$1fcda log$fcda: 0980 ora #$80",
+   "ph$1fcdc log$fcdc: 85e9 sta $e9",
+   "ph$1fcde log$fcde: 8d0020 sta $2000",
+   "ph$1fce1 log$fce1: d0fe bne $fce1",
+   "ph$1fce3 log$fce3: a5e8 lda $e8",
+   "ph$1fce5 log$fce5: 29e7 and #$e7",
+   "ph$1fce7 log$fce7: 85e8 sta $e8",
+   "ph$1fce9 log$fce9: 8d0120 sta $2001",
+   "ph$1fcec log$fcec: 60 rts"
+  ]
+ }
+}

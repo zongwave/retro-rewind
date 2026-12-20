@@ -1,0 +1,22 @@
+# p5b143 自对账：sha256 工具件＋证据件（workshop 相对路径）；复算＝sha256sum -c 本文件（在 workshop 目录）
+# 下行起为可校验行；再下方 # 注释行记录未压缩原件 sha（跑件时现算，解包复算方法见每行行尾）
+641758ce73af1cc334369f282e59c93eb9f308d596b47040590d81395e099d7f  tools/p143_tick_upstream.js
+ce4e62d01e0ecfeaa6a90dc1625cbe51bc1b66b0c2e4ef5a27c31f0a030bac57  tools/p143_static_bank7.js
+d283183c00cd56a2e4674ca39c555473541e86e155ff1c79502654a60085e3fc  tools/p143_summarize.js
+943f166bf47a795fd7f6ad82224d700e860ba4be57e5787ebe046dde80f3bf1b  tools/p143_runs.sh
+435ef28b7f0bf25eb6cde6540a5ac165e129f468306ea019faea7052bad49431  tools/p143_battery.sh
+a8791eb82729ef5b8736eca3f43689bbcba57b66e86bd83d85a5d8909134dca8  tools/p143_bat_mut.js
+e6f7e325cd45d13148b195eda160d1244fae5e43b0dcd5b54e49efe77049de0b  evidence/p5b143_bank7_static.json
+82f7ac4501caf725bd44468d39f788ce6d9c8dc0096fe0754864cea6958529c0  evidence/p5b143_expect.json
+548db89b8f68c8a7baf901ee31a1071d8ee0fe5315af75c8e15fbd1a58f7f718  evidence/p5b143_tick_upstream.md
+e9773a19dab1883b73ad427f9fff633b61ebb4c1f6609e68953d24e59606ed47  evidence/p5b143_battery.md
+36f19134e279366b6327bd11674f4c893bd064594a4e230378c6440df371e203  evidence/p5b143_runs/t143_advL4.jsonl.gz
+22f92d6a340fef3efa479d9e2f7fb3a0399d672a3ce22482adcb74c51591eecd  evidence/p5b143_runs/t143_boss.jsonl.gz
+6f6a2d2ab8377c33e25ff79c2b30afe0dae20fd8b79f8b803a59fca062f02627  evidence/p5b143_runs/t143_fuzzL.jsonl.gz
+3db540297bef5af02dec64d470d06d906471b300b079a87745d55cb9e7826043  evidence/p5b143_runs/t143_l12.jsonl.gz
+7a59925cdf601fc57b7d2531ad0806c1665884d9b4537243d9d86976ac3093d1  evidence/p5b143_runs/t143_play1.jsonl.gz
+# raw e2bd59092aa5e729ab9df27ccbcf36c9df9d8b2ce13f417fa13a8f87e7c5c587  t143_l12.jsonl：gunzip -c evidence/p5b143_runs/t143_l12.jsonl.gz | sha256sum 应相等
+# raw d69893b1ae8c82abd545dd6ca7889084a5dda916edfc79990484bfd85ea366be  t143_play1.jsonl：gunzip -c evidence/p5b143_runs/t143_play1.jsonl.gz | sha256sum 应相等
+# raw 413d470756d33f275c30e97df158f3ffb3f887c6417dbde19bbd469275f1b5bb  t143_advL4.jsonl：gunzip -c evidence/p5b143_runs/t143_advL4.jsonl.gz | sha256sum 应相等
+# raw ddb86fd1619830d19fe9c1f5ae8e60225ce92eab27e19644071ae3fac03a7e48  t143_fuzzL.jsonl：gunzip -c evidence/p5b143_runs/t143_fuzzL.jsonl.gz | sha256sum 应相等
+# raw 66175cd3f92a83278ddee497f718852c78decfebb9fd6d025932b6f125f8058e  t143_boss.jsonl：gunzip -c evidence/p5b143_runs/t143_boss.jsonl.gz | sha256sum 应相等

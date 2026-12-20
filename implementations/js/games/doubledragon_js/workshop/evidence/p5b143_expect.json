@@ -1,0 +1,179 @@
+{
+ "doc": "P5b143 五带钉表。counts=事件行数（含窗边界 lap 的行径）；c2_exempt=窗首/尾 lap 的 head↔tickinc 缺/多（方向已由分析器核查）；starve_win=无任何调度族站点行的连帧窗（行数口径，与 p5b142 的 c1==#$11 值窗在边界差 1~9 帧，见 md §5）；fw43_ret=控制流到达 $FC43 的返回址名册（edc3=主循环$EDC0／efc6=title圈$EFC3／ef8d=title init$EF8A）；nmi_reentry=NMI-RTI 重入豁免次数；w4a5_sites/wf1_sites=总线写站 ph 名册（ph 为写指令结束后 PC，指令起始址见 md §7 表）。",
+ "bands": {
+  "l12": {
+   "counts": {
+    "chain": 71,
+    "fwC43": 71,
+    "ring": 71,
+    "K": 166,
+    "head": 70,
+    "tickinc": 70,
+    "W4a5": 140,
+    "frame": 500
+   },
+   "c2_exempt": {
+    "head_only": 1,
+    "tickinc_only": 1
+   },
+   "starve_win": [
+    9118,
+    9338
+   ],
+   "fw43_ret": [
+    "edc3"
+   ],
+   "nmi_reentry": 0,
+   "w4a5_sites": [
+    "ph$1edf2"
+   ],
+   "wf1_sites": [
+    "ph$1eb60",
+    "ph$1ebf9",
+    "ph$1ed8c",
+    "ph$1fb3f",
+    "ph$1fb95",
+    "ph$19539",
+    "ph$194b0",
+    "ph$1eece"
+   ]
+  },
+  "play1": {
+   "counts": {
+    "chain": 300,
+    "fwC43": 300,
+    "ring": 300,
+    "K": 562,
+    "head": 300,
+    "tickinc": 300,
+    "W4a5": 600,
+    "frame": 600
+   },
+   "c2_exempt": {
+    "head_only": 1,
+    "tickinc_only": 1
+   },
+   "fw43_ret": [
+    "edc3"
+   ],
+   "nmi_reentry": 0,
+   "w4a5_sites": [
+    "ph$1edf2"
+   ],
+   "wf1_sites": [
+    "ph$1ebf9",
+    "ph$1ed8c"
+   ]
+  },
+  "advL4": {
+   "counts": {
+    "chain": 30,
+    "fwC43": 30,
+    "ring": 30,
+    "K": 38,
+    "head": 29,
+    "tickinc": 29,
+    "W4a5": 58,
+    "frame": 400
+   },
+   "c2_exempt": {
+    "head_only": 1,
+    "tickinc_only": 1
+   },
+   "starve_win": [
+    9784,
+    10037
+   ],
+   "fw43_ret": [
+    "edc3"
+   ],
+   "nmi_reentry": 0,
+   "w4a5_sites": [
+    "ph$1edf2"
+   ],
+   "wf1_sites": [
+    "ph$1eb60",
+    "ph$1ebf9",
+    "ph$1ed8c",
+    "ph$1fb3f",
+    "ph$1fb95",
+    "ph$19539",
+    "ph$194b0",
+    "ph$1eece"
+   ]
+  },
+  "boss": {
+   "counts": {
+    "chain": 0,
+    "fwC43": 115,
+    "ring": 115,
+    "tloop": 114,
+    "head": 0,
+    "tickinc": 0,
+    "W4a5": 1295,
+    "frame": 986
+   },
+   "c2_exempt": {
+    "head_only": 0,
+    "tickinc_only": 0
+   },
+   "title": true,
+   "fw43_ret": [
+    "efc6",
+    "ef8d"
+   ],
+   "nmi_reentry": 0,
+   "w4a5_sites": [
+    "ph$1f437",
+    "ph$1fd7d"
+   ],
+   "wf1_sites": [
+    "ph$1efdc",
+    "ph$1eb60",
+    "ph$1eb94",
+    "ph$1fb95",
+    "ph$1f434"
+   ]
+  },
+  "fuzzL": {
+   "counts": {
+    "chain": 840,
+    "fwC43": 957,
+    "ring": 955,
+    "K": 874,
+    "head": 1816,
+    "tickinc": 1815,
+    "W4a5": 3633,
+    "tloop": 114,
+    "frame": 4000
+   },
+   "c2_exempt": {
+    "head_only": 1,
+    "tickinc_only": 0
+   },
+   "fw43_ret": [
+    "edc3",
+    "efc6",
+    "ef8d"
+   ],
+   "nmi_reentry": 2,
+   "w4a5_sites": [
+    "ph$1edf2",
+    "ph$1fd7d",
+    "ph$1f437"
+   ],
+   "wf1_sites": [
+    "ph$1ebf9",
+    "ph$1ed8c",
+    "ph$1eb60",
+    "ph$1eb94",
+    "ph$1efdc",
+    "ph$1fb95",
+    "ph$1fb3f",
+    "ph$1f434",
+    "ph$1eece",
+    "ph$1eeb3"
+   ]
+  }
+ }
+}
