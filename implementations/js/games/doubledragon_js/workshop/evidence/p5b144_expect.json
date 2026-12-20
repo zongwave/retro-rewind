@@ -1,0 +1,422 @@
+{
+ "bands": {
+  "l12": {
+   "class": "main",
+   "win": [
+    9000,
+    9500
+   ],
+   "starve_win": [
+    9118,
+    9338
+   ],
+   "counts": {
+    "Wf1": 1045,
+    "WE0": 5922,
+    "WE1": 5922,
+    "fwC34": 406,
+    "frame": 500,
+    "hand": 7,
+    "W063f": 38,
+    "wait1": 65,
+    "d6d0": 58,
+    "exit": 3,
+    "fwC20": 18,
+    "chain": 71,
+    "fwC43": 71,
+    "ring": 71,
+    "K": 166,
+    "spin": 23865,
+    "flood_suppress": 76,
+    "tickinc": 70,
+    "W4a5": 140,
+    "loop": 70,
+    "head": 70,
+    "W0422": 10,
+    "loop0": 3,
+    "ivec": 3,
+    "ifrag": 3,
+    "pch": 12,
+    "band": 1,
+    "tail": 1
+   },
+   "starve": {
+    "silent": [
+     "head",
+     "chain",
+     "tickinc",
+     "ring",
+     "fwC43",
+     "loop",
+     "K",
+     "spin",
+     "pump",
+     "W4a5"
+    ],
+    "alive": {
+     "hand": 4,
+     "wait1": 38,
+     "d6d0": 34,
+     "exit": 1,
+     "loop0": 2,
+     "ivec": 2,
+     "ifrag": 2,
+     "fwC20": 4,
+     "W063f": 11,
+     "W0422": 2,
+     "Wf1_f1": 54
+    },
+    "frames": 220,
+    "f1nz": 127
+   },
+   "w063f_set": [
+    "ph$1d711",
+    "ph$1d740",
+    "ph$1cdb7"
+   ],
+   "w063f_clr": [
+    "ph$1fb82",
+    "ph$1954a"
+   ],
+   "w0422_ph": [
+    "ph$194ea"
+   ],
+   "w0422_pre": {
+    "5": 2,
+    "6": 2,
+    "7": 2,
+    "8": 2,
+    "9": 2
+   },
+   "w0422_post": {
+    "5": 1,
+    "6": 2,
+    "7": 2,
+    "8": 2,
+    "9": 2,
+    "10": 1
+   },
+   "wf1_hist": {
+    "ph$1eb60": 518,
+    "ph$1fb3f": 65,
+    "ph$1fb95": 65,
+    "ph$19539": 6,
+    "ph$1eece": 6,
+    "ph$1ebf9": 310,
+    "ph$1ed8c": 70,
+    "ph$194b0": 5
+   }
+  },
+  "advL4": {
+   "class": "main",
+   "win": [
+    9700,
+    10100
+   ],
+   "starve_win": [
+    9784,
+    10037
+   ],
+   "counts": {
+    "Wf1": 877,
+    "WE0": 5778,
+    "WE1": 5778,
+    "fwC34": 353,
+    "frame": 400,
+    "hand": 5,
+    "W063f": 21,
+    "wait1": 46,
+    "d6d0": 41,
+    "exit": 2,
+    "fwC20": 9,
+    "chain": 30,
+    "fwC43": 30,
+    "ring": 30,
+    "K": 38,
+    "spin": 13598,
+    "flood_suppress": 42,
+    "tickinc": 29,
+    "W4a5": 58,
+    "loop": 29,
+    "head": 29,
+    "W0422": 4,
+    "loop0": 2,
+    "ivec": 2,
+    "ifrag": 2,
+    "pch": 8,
+    "band": 1,
+    "tail": 1
+   },
+   "starve": {
+    "silent": [
+     "head",
+     "chain",
+     "tickinc",
+     "ring",
+     "fwC43",
+     "loop",
+     "K",
+     "spin",
+     "pump",
+     "W4a5"
+    ],
+    "alive": {
+     "hand": 4,
+     "wait1": 38,
+     "d6d0": 34,
+     "exit": 1,
+     "loop0": 2,
+     "ivec": 2,
+     "ifrag": 2,
+     "fwC20": 4,
+     "W063f": 11,
+     "W0422": 2,
+     "Wf1_f1": 65
+    },
+    "frames": 253,
+    "f1nz": 149
+   },
+   "w063f_set": [
+    "ph$1d711",
+    "ph$1d740",
+    "ph$1cdb7"
+   ],
+   "w063f_clr": [
+    "ph$1fb82",
+    "ph$1954a"
+   ],
+   "w0422_ph": [
+    "ph$194ea"
+   ],
+   "w0422_pre": {
+    "6": 2,
+    "7": 2
+   },
+   "w0422_post": {
+    "6": 1,
+    "7": 2,
+    "8": 1
+   },
+   "wf1_hist": {
+    "ph$1eb60": 584,
+    "ph$1fb3f": 82,
+    "ph$1fb95": 46,
+    "ph$19539": 3,
+    "ph$1eece": 3,
+    "ph$1ebf9": 128,
+    "ph$1ed8c": 29,
+    "ph$194b0": 2
+   }
+  },
+  "play1": {
+   "class": "main",
+   "win": [
+    3227,
+    3827
+   ],
+   "counts": {
+    "Wf1": 1500,
+    "spin": 90372,
+    "tickinc": 300,
+    "W4a5": 600,
+    "loop": 300,
+    "head": 300,
+    "WE0": 5400,
+    "WE1": 5400,
+    "chain": 300,
+    "fwC43": 300,
+    "ring": 300,
+    "K": 562,
+    "fwC34": 600,
+    "frame": 600,
+    "flood_suppress": 300,
+    "W063f": 1,
+    "fwC20": 26,
+    "pch": 4,
+    "band": 1,
+    "tail": 1
+   },
+   "w063f_set": [
+    "ph$1d711"
+   ],
+   "w063f_clr": [],
+   "w0422_ph": [
+    "ph$194ea"
+   ],
+   "wf1_hist": {
+    "ph$1ebf9": 1200,
+    "ph$1ed8c": 300
+   }
+  },
+  "boss": {
+   "class": "boss",
+   "win": [
+    34214,
+    35200
+   ],
+   "counts": {
+    "boot": 1,
+    "bootclean": 1,
+    "frame": 986,
+    "WE1": 15085,
+    "WE0": 15085,
+    "W063f": 10,
+    "W4a5": 1295,
+    "W0422": 2,
+    "fwC20": 6,
+    "fwC43": 115,
+    "ring": 115,
+    "tloop": 114,
+    "Wf1": 2513,
+    "fwC34": 837,
+    "wait1": 79,
+    "band": 1,
+    "tail": 1
+   },
+   "boots": 2,
+   "boot_frame": 34214,
+   "w063f_set": [
+    "ph$1cdb7",
+    "ph$1d711",
+    "ph$1d740"
+   ],
+   "w063f_clr": [
+    "ph$1fd7d",
+    "ph$1f011",
+    "ph$1f5c1"
+   ],
+   "w0422_ph": [
+    "ph$1fd7d",
+    "ph$1ed66"
+   ],
+   "wf1_hist": {
+    "ph$1efdc": 113,
+    "ph$1eb60": 382,
+    "ph$1fb95": 79,
+    "ph$1f434": 647,
+    "ph$1eb94": 1292
+   }
+  },
+  "bl12": {
+   "class": "b",
+   "win": [
+    9000,
+    9500
+   ],
+   "counts": {
+    "frame": 500,
+    "budget0": 65,
+    "d0exit": 4,
+    "hand": 7,
+    "wait1": 65,
+    "d6d0": 58,
+    "exit": 3,
+    "exitRts": 3,
+    "land": 3,
+    "ram12": 1,
+    "loop0": 3,
+    "ivec": 3,
+    "ifrag": 3,
+    "band": 1,
+    "tail": 1
+   },
+   "land": 3,
+   "land_all": "9513",
+   "d0exit": [
+    {
+     "f": 9020,
+     "fev": 3,
+     "a": 3,
+     "e0": 1,
+     "e1": 0,
+     "fdd": 1,
+     "cmd": 5
+    },
+    {
+     "f": 9087,
+     "fev": 3,
+     "a": 128,
+     "e0": 128,
+     "e1": 0,
+     "fdd": 1,
+     "cmd": 6
+    },
+    {
+     "f": 9231,
+     "fev": 128,
+     "a": 64,
+     "e0": 65,
+     "e1": 0,
+     "fdd": 2,
+     "cmd": 7
+    },
+    {
+     "f": 9320,
+     "fev": 64,
+     "a": 128,
+     "e0": 128,
+     "e1": 0,
+     "fdd": 1,
+     "cmd": 7
+    }
+   ],
+   "cross": "l12"
+  },
+  "badvL4": {
+   "class": "b",
+   "win": [
+    9700,
+    10100
+   ],
+   "counts": {
+    "frame": 400,
+    "budget0": 82,
+    "d0exit": 3,
+    "hand": 5,
+    "wait1": 46,
+    "d6d0": 41,
+    "exit": 2,
+    "exitRts": 2,
+    "land": 2,
+    "ram12": 1,
+    "loop0": 2,
+    "ivec": 2,
+    "ifrag": 2,
+    "band": 1,
+    "tail": 1
+   },
+   "land": 2,
+   "land_all": "9513",
+   "d0exit": [
+    {
+     "f": 9753,
+     "fev": 128,
+     "a": 3,
+     "e0": 0,
+     "e1": 0,
+     "fdd": 1,
+     "cmd": 6
+    },
+    {
+     "f": 9955,
+     "fev": 3,
+     "a": 64,
+     "e0": 65,
+     "e1": 0,
+     "fdd": 2,
+     "cmd": 7
+    },
+    {
+     "f": 10019,
+     "fev": 64,
+     "a": 128,
+     "e0": 128,
+     "e1": 0,
+     "fdd": 1,
+     "cmd": 7
+    }
+   ],
+   "cross": "advL4"
+  }
+ }
+}
