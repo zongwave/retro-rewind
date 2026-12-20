@@ -1,0 +1,2423 @@
+{
+ "schema": "dd2-alias-attr/v1",
+ "generatedBy": "tools/p152_alias_attr.js",
+ "source": {
+  "file": "p5b147_w4a5_static.json",
+  "sha256": "abd5e7110837db610e597ce7a3025864e922a91a2ecff5b88570da50833b425d"
+ },
+ "calibers": {
+  "log": "ph&0xffff",
+  "bank": "ph>>14",
+  "censusPh": "指令执行后 PC（onEnd）",
+  "hookPh": "指令起始 ph.toString(16)",
+  "inRange": "gen/dd2.code.ranges.json 翻译器声明区间",
+  "alignProof": "translated/blocks.json 块起点线性对齐（p147 同尺）"
+ },
+ "bands": [
+  "play1",
+  "l12",
+  "advL4",
+  "boss",
+  "fuzzL",
+  "menu",
+  "pause",
+  "over",
+  "script"
+ ],
+ "rosterPh": [
+  "18ca3",
+  "191be",
+  "191d2",
+  "192c2",
+  "1edef",
+  "1f0d7",
+  "1f0f7",
+  "1f349",
+  "1f434"
+ ],
+ "pinfailLogsAcrossBands": [
+  "8ca6",
+  "91d5"
+ ],
+ "sites": [
+  {
+   "phHex": "ph$0be1e",
+   "bank": 2,
+   "logHex": "$be1e",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0486",
+   "reachHex": "$1f",
+   "insnLen": 3,
+   "onEndPh": "be21",
+   "inRange": true,
+   "range": {
+    "from": 48632,
+    "to": 48833
+   },
+   "block": {
+    "start": 48666,
+    "len": 1,
+    "end": 48667,
+    "inBlock": false
+   },
+   "alignProof": {
+    "seedPh": 48632,
+    "seedLog": "$bdf8",
+    "steps": 23,
+    "pick": "far"
+   },
+   "callersOfSelf": [],
+   "context": {
+    "seedPh": 48632,
+    "rows": [
+     {
+      "ph": 48632,
+      "log": "$bdf8",
+      "text": "jmp A",
+      "bytes": "4ca8be",
+      "site": false
+     },
+     {
+      "ph": 48635,
+      "log": "$bdfb",
+      "text": "sta $1b",
+      "bytes": "851b",
+      "site": false
+     },
+     {
+      "ph": 48637,
+      "log": "$bdfd",
+      "text": "txa $a5a8",
+      "bytes": "8a",
+      "site": false
+     },
+     {
+      "ph": 48638,
+      "log": "$bdfe",
+      "text": "tay $1ba5",
+      "bytes": "a8",
+      "site": false
+     },
+     {
+      "ph": 48639,
+      "log": "$bdff",
+      "text": "lda $1b",
+      "bytes": "a51b",
+      "site": false
+     },
+     {
+      "ph": 48641,
+      "log": "$be01",
+      "text": "and #$f",
+      "bytes": "290f",
+      "site": false
+     },
+     {
+      "ph": 48643,
+      "log": "$be03",
+      "text": "jsr A",
+      "bytes": "205ebe",
+      "site": false
+     },
+     {
+      "ph": 48646,
+      "log": "$be06",
+      "text": "txa $c8a8",
+      "bytes": "8a",
+      "site": false
+     },
+     {
+      "ph": 48647,
+      "log": "$be07",
+      "text": "tay $a5c8",
+      "bytes": "a8",
+      "site": false
+     },
+     {
+      "ph": 48648,
+      "log": "$be08",
+      "text": "iny $1ba5",
+      "bytes": "c8",
+      "site": false
+     },
+     {
+      "ph": 48649,
+      "log": "$be09",
+      "text": "lda $1b",
+      "bytes": "a51b",
+      "site": false
+     },
+     {
+      "ph": 48651,
+      "log": "$be0b",
+      "text": "lsr #$4a",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48652,
+      "log": "$be0c",
+      "text": "lsr #$4a",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48653,
+      "log": "$be0d",
+      "text": "lsr #$4a",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48654,
+      "log": "$be0e",
+      "text": "lsr #$20",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48655,
+      "log": "$be0f",
+      "text": "jsr A",
+      "bytes": "205ebe",
+      "site": false
+     },
+     {
+      "ph": 48658,
+      "log": "$be12",
+      "text": "txa $a84a",
+      "bytes": "8a",
+      "site": false
+     },
+     {
+      "ph": 48659,
+      "log": "$be13",
+      "text": "lsr #$a8",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48660,
+      "log": "$be14",
+      "text": "tay $88b9",
+      "bytes": "a8",
+      "site": false
+     },
+     {
+      "ph": 48661,
+      "log": "$be15",
+      "text": "lda $0488,Y",
+      "bytes": "b98804",
+      "site": false
+     },
+     {
+      "ph": 48664,
+      "log": "$be18",
+      "text": "and #$f0",
+      "bytes": "29f0",
+      "site": false
+     },
+     {
+      "ph": 48666,
+      "log": "$be1a",
+      "text": "beq ph$be29",
+      "bytes": "f00d",
+      "site": false
+     },
+     {
+      "ph": 48668,
+      "log": "$be1c",
+      "text": "lda #$99",
+      "bytes": "a999",
+      "site": false
+     },
+     {
+      "ph": 48670,
+      "log": "$be1e",
+      "text": "sta $0486,Y",
+      "bytes": "998604",
+      "site": true
+     },
+     {
+      "ph": 48670,
+      "log": "$be1e",
+      "text": "sta $0486,Y",
+      "bytes": "998604",
+      "tail": true
+     },
+     {
+      "ph": 48673,
+      "log": "$be21",
+      "text": "sta $0487,Y",
+      "bytes": "998704",
+      "tail": true
+     },
+     {
+      "ph": 48676,
+      "log": "$be24",
+      "text": "lda #$9",
+      "bytes": "a909",
+      "tail": true
+     },
+     {
+      "ph": 48678,
+      "log": "$be26",
+      "text": "sta $0488,Y",
+      "bytes": "998804",
+      "tail": true
+     }
+    ]
+   },
+   "indexRegLoads": [
+    {
+     "ph": 48653,
+     "log": "$be0d",
+     "text": "lsr #$4a",
+     "bytes": "4a",
+     "site": false
+    },
+    {
+     "ph": 48654,
+     "log": "$be0e",
+     "text": "lsr #$20",
+     "bytes": "4a",
+     "site": false
+    },
+    {
+     "ph": 48659,
+     "log": "$be13",
+     "text": "lsr #$a8",
+     "bytes": "4a",
+     "site": false
+    },
+    {
+     "ph": 48660,
+     "log": "$be14",
+     "text": "tay $88b9",
+     "bytes": "a8",
+     "site": false
+    }
+   ],
+   "contextKind": "blockAligned",
+   "perBand": {
+    "play1": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "l12": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "advL4": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "boss": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "fuzzL": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "menu": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "pause": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "over": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "script": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    }
+   },
+   "classification": "B内：区间内＋块对齐成立（代码块内静态候选）"
+  },
+  {
+   "phHex": "ph$0be21",
+   "bank": 2,
+   "logHex": "$be21",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0487",
+   "reachHex": "$1e",
+   "insnLen": 3,
+   "onEndPh": "be24",
+   "inRange": true,
+   "range": {
+    "from": 48632,
+    "to": 48833
+   },
+   "block": {
+    "start": 48666,
+    "len": 1,
+    "end": 48667,
+    "inBlock": false
+   },
+   "alignProof": {
+    "seedPh": 48632,
+    "seedLog": "$bdf8",
+    "steps": 24,
+    "pick": "far"
+   },
+   "callersOfSelf": [],
+   "context": {
+    "seedPh": 48632,
+    "rows": [
+     {
+      "ph": 48632,
+      "log": "$bdf8",
+      "text": "jmp A",
+      "bytes": "4ca8be",
+      "site": false
+     },
+     {
+      "ph": 48635,
+      "log": "$bdfb",
+      "text": "sta $1b",
+      "bytes": "851b",
+      "site": false
+     },
+     {
+      "ph": 48637,
+      "log": "$bdfd",
+      "text": "txa $a5a8",
+      "bytes": "8a",
+      "site": false
+     },
+     {
+      "ph": 48638,
+      "log": "$bdfe",
+      "text": "tay $1ba5",
+      "bytes": "a8",
+      "site": false
+     },
+     {
+      "ph": 48639,
+      "log": "$bdff",
+      "text": "lda $1b",
+      "bytes": "a51b",
+      "site": false
+     },
+     {
+      "ph": 48641,
+      "log": "$be01",
+      "text": "and #$f",
+      "bytes": "290f",
+      "site": false
+     },
+     {
+      "ph": 48643,
+      "log": "$be03",
+      "text": "jsr A",
+      "bytes": "205ebe",
+      "site": false
+     },
+     {
+      "ph": 48646,
+      "log": "$be06",
+      "text": "txa $c8a8",
+      "bytes": "8a",
+      "site": false
+     },
+     {
+      "ph": 48647,
+      "log": "$be07",
+      "text": "tay $a5c8",
+      "bytes": "a8",
+      "site": false
+     },
+     {
+      "ph": 48648,
+      "log": "$be08",
+      "text": "iny $1ba5",
+      "bytes": "c8",
+      "site": false
+     },
+     {
+      "ph": 48649,
+      "log": "$be09",
+      "text": "lda $1b",
+      "bytes": "a51b",
+      "site": false
+     },
+     {
+      "ph": 48651,
+      "log": "$be0b",
+      "text": "lsr #$4a",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48652,
+      "log": "$be0c",
+      "text": "lsr #$4a",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48653,
+      "log": "$be0d",
+      "text": "lsr #$4a",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48654,
+      "log": "$be0e",
+      "text": "lsr #$20",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48655,
+      "log": "$be0f",
+      "text": "jsr A",
+      "bytes": "205ebe",
+      "site": false
+     },
+     {
+      "ph": 48658,
+      "log": "$be12",
+      "text": "txa $a84a",
+      "bytes": "8a",
+      "site": false
+     },
+     {
+      "ph": 48659,
+      "log": "$be13",
+      "text": "lsr #$a8",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48660,
+      "log": "$be14",
+      "text": "tay $88b9",
+      "bytes": "a8",
+      "site": false
+     },
+     {
+      "ph": 48661,
+      "log": "$be15",
+      "text": "lda $0488,Y",
+      "bytes": "b98804",
+      "site": false
+     },
+     {
+      "ph": 48664,
+      "log": "$be18",
+      "text": "and #$f0",
+      "bytes": "29f0",
+      "site": false
+     },
+     {
+      "ph": 48666,
+      "log": "$be1a",
+      "text": "beq ph$be29",
+      "bytes": "f00d",
+      "site": false
+     },
+     {
+      "ph": 48668,
+      "log": "$be1c",
+      "text": "lda #$99",
+      "bytes": "a999",
+      "site": false
+     },
+     {
+      "ph": 48670,
+      "log": "$be1e",
+      "text": "sta $0486,Y",
+      "bytes": "998604",
+      "site": false
+     },
+     {
+      "ph": 48673,
+      "log": "$be21",
+      "text": "sta $0487,Y",
+      "bytes": "998704",
+      "site": true
+     },
+     {
+      "ph": 48673,
+      "log": "$be21",
+      "text": "sta $0487,Y",
+      "bytes": "998704",
+      "tail": true
+     },
+     {
+      "ph": 48676,
+      "log": "$be24",
+      "text": "lda #$9",
+      "bytes": "a909",
+      "tail": true
+     },
+     {
+      "ph": 48678,
+      "log": "$be26",
+      "text": "sta $0488,Y",
+      "bytes": "998804",
+      "tail": true
+     },
+     {
+      "ph": 48681,
+      "log": "$be29",
+      "text": "lda $0488,Y",
+      "bytes": "b98804",
+      "tail": true
+     }
+    ]
+   },
+   "indexRegLoads": [
+    {
+     "ph": 48653,
+     "log": "$be0d",
+     "text": "lsr #$4a",
+     "bytes": "4a",
+     "site": false
+    },
+    {
+     "ph": 48654,
+     "log": "$be0e",
+     "text": "lsr #$20",
+     "bytes": "4a",
+     "site": false
+    },
+    {
+     "ph": 48659,
+     "log": "$be13",
+     "text": "lsr #$a8",
+     "bytes": "4a",
+     "site": false
+    },
+    {
+     "ph": 48660,
+     "log": "$be14",
+     "text": "tay $88b9",
+     "bytes": "a8",
+     "site": false
+    }
+   ],
+   "contextKind": "blockAligned",
+   "perBand": {
+    "play1": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "l12": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "advL4": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "boss": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "fuzzL": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "menu": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "pause": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "over": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "script": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    }
+   },
+   "classification": "B内：区间内＋块对齐成立（代码块内静态候选）"
+  },
+  {
+   "phHex": "ph$0be26",
+   "bank": 2,
+   "logHex": "$be26",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0488",
+   "reachHex": "$1d",
+   "insnLen": 3,
+   "onEndPh": "be29",
+   "inRange": true,
+   "range": {
+    "from": 48632,
+    "to": 48833
+   },
+   "block": {
+    "start": 48666,
+    "len": 1,
+    "end": 48667,
+    "inBlock": false
+   },
+   "alignProof": {
+    "seedPh": 48632,
+    "seedLog": "$bdf8",
+    "steps": 26,
+    "pick": "far"
+   },
+   "callersOfSelf": [],
+   "context": {
+    "seedPh": 48632,
+    "rows": [
+     {
+      "ph": 48632,
+      "log": "$bdf8",
+      "text": "jmp A",
+      "bytes": "4ca8be",
+      "site": false
+     },
+     {
+      "ph": 48635,
+      "log": "$bdfb",
+      "text": "sta $1b",
+      "bytes": "851b",
+      "site": false
+     },
+     {
+      "ph": 48637,
+      "log": "$bdfd",
+      "text": "txa $a5a8",
+      "bytes": "8a",
+      "site": false
+     },
+     {
+      "ph": 48638,
+      "log": "$bdfe",
+      "text": "tay $1ba5",
+      "bytes": "a8",
+      "site": false
+     },
+     {
+      "ph": 48639,
+      "log": "$bdff",
+      "text": "lda $1b",
+      "bytes": "a51b",
+      "site": false
+     },
+     {
+      "ph": 48641,
+      "log": "$be01",
+      "text": "and #$f",
+      "bytes": "290f",
+      "site": false
+     },
+     {
+      "ph": 48643,
+      "log": "$be03",
+      "text": "jsr A",
+      "bytes": "205ebe",
+      "site": false
+     },
+     {
+      "ph": 48646,
+      "log": "$be06",
+      "text": "txa $c8a8",
+      "bytes": "8a",
+      "site": false
+     },
+     {
+      "ph": 48647,
+      "log": "$be07",
+      "text": "tay $a5c8",
+      "bytes": "a8",
+      "site": false
+     },
+     {
+      "ph": 48648,
+      "log": "$be08",
+      "text": "iny $1ba5",
+      "bytes": "c8",
+      "site": false
+     },
+     {
+      "ph": 48649,
+      "log": "$be09",
+      "text": "lda $1b",
+      "bytes": "a51b",
+      "site": false
+     },
+     {
+      "ph": 48651,
+      "log": "$be0b",
+      "text": "lsr #$4a",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48652,
+      "log": "$be0c",
+      "text": "lsr #$4a",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48653,
+      "log": "$be0d",
+      "text": "lsr #$4a",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48654,
+      "log": "$be0e",
+      "text": "lsr #$20",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48655,
+      "log": "$be0f",
+      "text": "jsr A",
+      "bytes": "205ebe",
+      "site": false
+     },
+     {
+      "ph": 48658,
+      "log": "$be12",
+      "text": "txa $a84a",
+      "bytes": "8a",
+      "site": false
+     },
+     {
+      "ph": 48659,
+      "log": "$be13",
+      "text": "lsr #$a8",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48660,
+      "log": "$be14",
+      "text": "tay $88b9",
+      "bytes": "a8",
+      "site": false
+     },
+     {
+      "ph": 48661,
+      "log": "$be15",
+      "text": "lda $0488,Y",
+      "bytes": "b98804",
+      "site": false
+     },
+     {
+      "ph": 48664,
+      "log": "$be18",
+      "text": "and #$f0",
+      "bytes": "29f0",
+      "site": false
+     },
+     {
+      "ph": 48666,
+      "log": "$be1a",
+      "text": "beq ph$be29",
+      "bytes": "f00d",
+      "site": false
+     },
+     {
+      "ph": 48668,
+      "log": "$be1c",
+      "text": "lda #$99",
+      "bytes": "a999",
+      "site": false
+     },
+     {
+      "ph": 48670,
+      "log": "$be1e",
+      "text": "sta $0486,Y",
+      "bytes": "998604",
+      "site": false
+     },
+     {
+      "ph": 48673,
+      "log": "$be21",
+      "text": "sta $0487,Y",
+      "bytes": "998704",
+      "site": false
+     },
+     {
+      "ph": 48676,
+      "log": "$be24",
+      "text": "lda #$9",
+      "bytes": "a909",
+      "site": false
+     },
+     {
+      "ph": 48678,
+      "log": "$be26",
+      "text": "sta $0488,Y",
+      "bytes": "998804",
+      "site": true
+     },
+     {
+      "ph": 48678,
+      "log": "$be26",
+      "text": "sta $0488,Y",
+      "bytes": "998804",
+      "tail": true
+     },
+     {
+      "ph": 48681,
+      "log": "$be29",
+      "text": "lda $0488,Y",
+      "bytes": "b98804",
+      "tail": true
+     },
+     {
+      "ph": 48684,
+      "log": "$be2c",
+      "text": "cmp A",
+      "bytes": "cd8e04",
+      "tail": true
+     },
+     {
+      "ph": 48687,
+      "log": "$be2f",
+      "text": "bcc ph$be5d",
+      "bytes": "902c",
+      "tail": true
+     }
+    ]
+   },
+   "indexRegLoads": [
+    {
+     "ph": 48653,
+     "log": "$be0d",
+     "text": "lsr #$4a",
+     "bytes": "4a",
+     "site": false
+    },
+    {
+     "ph": 48654,
+     "log": "$be0e",
+     "text": "lsr #$20",
+     "bytes": "4a",
+     "site": false
+    },
+    {
+     "ph": 48659,
+     "log": "$be13",
+     "text": "lsr #$a8",
+     "bytes": "4a",
+     "site": false
+    },
+    {
+     "ph": 48660,
+     "log": "$be14",
+     "text": "tay $88b9",
+     "bytes": "a8",
+     "site": false
+    }
+   ],
+   "contextKind": "blockAligned",
+   "perBand": {
+    "play1": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "l12": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "advL4": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "boss": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "fuzzL": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "menu": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "pause": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "over": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "script": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    }
+   },
+   "classification": "B内：区间内＋块对齐成立（代码块内静态候选）"
+  },
+  {
+   "phHex": "ph$0bea2",
+   "bank": 2,
+   "logHex": "$bea2",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0486",
+   "reachHex": "$1f",
+   "insnLen": 3,
+   "onEndPh": "bea5",
+   "inRange": true,
+   "range": {
+    "from": 48632,
+    "to": 48833
+   },
+   "block": {
+    "start": 48802,
+    "len": 1,
+    "end": 48803,
+    "inBlock": true
+   },
+   "alignProof": {
+    "seedPh": 48708,
+    "seedLog": "$be44",
+    "steps": 45,
+    "pick": "far"
+   },
+   "callersOfSelf": [],
+   "context": {
+    "seedPh": 48708,
+    "rows": [
+     {
+      "ph": 48708,
+      "log": "$be44",
+      "text": "cmp A",
+      "bytes": "cd8c04",
+      "site": false
+     },
+     {
+      "ph": 48711,
+      "log": "$be47",
+      "text": "bcc ph$be5d",
+      "bytes": "9014",
+      "site": false
+     },
+     {
+      "ph": 48713,
+      "log": "$be49",
+      "text": "beq ph$be5d",
+      "bytes": "f012",
+      "site": false
+     },
+     {
+      "ph": 48715,
+      "log": "$be4b",
+      "text": "lda $0486,Y",
+      "bytes": "b98604",
+      "site": false
+     },
+     {
+      "ph": 48718,
+      "log": "$be4e",
+      "text": "sta A",
+      "bytes": "8d8c04",
+      "site": false
+     },
+     {
+      "ph": 48721,
+      "log": "$be51",
+      "text": "lda $0487,Y",
+      "bytes": "b98704",
+      "site": false
+     },
+     {
+      "ph": 48724,
+      "log": "$be54",
+      "text": "sta A",
+      "bytes": "8d8d04",
+      "site": false
+     },
+     {
+      "ph": 48727,
+      "log": "$be57",
+      "text": "lda $0488,Y",
+      "bytes": "b98804",
+      "site": false
+     },
+     {
+      "ph": 48730,
+      "log": "$be5a",
+      "text": "sta A",
+      "bytes": "8d8e04",
+      "site": false
+     },
+     {
+      "ph": 48733,
+      "log": "$be5d",
+      "text": "rts $0485",
+      "bytes": "60",
+      "site": false
+     },
+     {
+      "ph": 48734,
+      "log": "$be5e",
+      "text": "sta $4",
+      "bytes": "8504",
+      "site": false
+     },
+     {
+      "ph": 48736,
+      "log": "$be60",
+      "text": "sty $5",
+      "bytes": "8405",
+      "site": false
+     },
+     {
+      "ph": 48738,
+      "log": "$be62",
+      "text": "tya $a84a",
+      "bytes": "98",
+      "site": false
+     },
+     {
+      "ph": 48739,
+      "log": "$be63",
+      "text": "lsr #$a8",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48740,
+      "log": "$be64",
+      "text": "tay $86b9",
+      "bytes": "a8",
+      "site": false
+     },
+     {
+      "ph": 48741,
+      "log": "$be65",
+      "text": "lda $0486,Y",
+      "bytes": "b98604",
+      "site": false
+     },
+     {
+      "ph": 48744,
+      "log": "$be68",
+      "text": "sta $6",
+      "bytes": "8506",
+      "site": false
+     },
+     {
+      "ph": 48746,
+      "log": "$be6a",
+      "text": "lda $5",
+      "bytes": "a505",
+      "site": false
+     },
+     {
+      "ph": 48748,
+      "log": "$be6c",
+      "text": "and #$1",
+      "bytes": "2901",
+      "site": false
+     },
+     {
+      "ph": 48750,
+      "log": "$be6e",
+      "text": "beq ph$be78",
+      "bytes": "f008",
+      "site": false
+     },
+     {
+      "ph": 48752,
+      "log": "$be70",
+      "text": "lsr $6",
+      "bytes": "4606",
+      "site": false
+     },
+     {
+      "ph": 48754,
+      "log": "$be72",
+      "text": "lsr $6",
+      "bytes": "4606",
+      "site": false
+     },
+     {
+      "ph": 48756,
+      "log": "$be74",
+      "text": "lsr $6",
+      "bytes": "4606",
+      "site": false
+     },
+     {
+      "ph": 48758,
+      "log": "$be76",
+      "text": "lsr $6",
+      "bytes": "4606",
+      "site": false
+     },
+     {
+      "ph": 48760,
+      "log": "$be78",
+      "text": "lda $6",
+      "bytes": "a506",
+      "site": false
+     },
+     {
+      "ph": 48762,
+      "log": "$be7a",
+      "text": "and #$f",
+      "bytes": "290f",
+      "site": false
+     },
+     {
+      "ph": 48764,
+      "log": "$be7c",
+      "text": "sta $6",
+      "bytes": "8506",
+      "site": false
+     },
+     {
+      "ph": 48766,
+      "log": "$be7e",
+      "text": "clc $06a5",
+      "bytes": "18",
+      "site": false
+     },
+     {
+      "ph": 48767,
+      "log": "$be7f",
+      "text": "lda $6",
+      "bytes": "a506",
+      "site": false
+     },
+     {
+      "ph": 48769,
+      "log": "$be81",
+      "text": "adc $4",
+      "bytes": "6504",
+      "site": false
+     },
+     {
+      "ph": 48771,
+      "log": "$be83",
+      "text": "sta $4",
+      "bytes": "8504",
+      "site": false
+     },
+     {
+      "ph": 48773,
+      "log": "$be85",
+      "text": "cmp #$a",
+      "bytes": "c90a",
+      "site": false
+     },
+     {
+      "ph": 48775,
+      "log": "$be87",
+      "text": "bcc ph$be8b",
+      "bytes": "9002",
+      "site": false
+     },
+     {
+      "ph": 48777,
+      "log": "$be89",
+      "text": "sbc #$a",
+      "bytes": "e90a",
+      "site": false
+     },
+     {
+      "ph": 48779,
+      "log": "$be8b",
+      "text": "sta $6",
+      "bytes": "8506",
+      "site": false
+     },
+     {
+      "ph": 48781,
+      "log": "$be8d",
+      "text": "lda $5",
+      "bytes": "a505",
+      "site": false
+     },
+     {
+      "ph": 48783,
+      "log": "$be8f",
+      "text": "and #$1",
+      "bytes": "2901",
+      "site": false
+     },
+     {
+      "ph": 48785,
+      "log": "$be91",
+      "text": "beq ph$bea8",
+      "bytes": "f015",
+      "site": false
+     },
+     {
+      "ph": 48787,
+      "log": "$be93",
+      "text": "asl $6",
+      "bytes": "0606",
+      "site": false
+     },
+     {
+      "ph": 48789,
+      "log": "$be95",
+      "text": "asl $6",
+      "bytes": "0606",
+      "site": false
+     },
+     {
+      "ph": 48791,
+      "log": "$be97",
+      "text": "asl $6",
+      "bytes": "0606",
+      "site": false
+     },
+     {
+      "ph": 48793,
+      "log": "$be99",
+      "text": "asl $6",
+      "bytes": "0606",
+      "site": false
+     },
+     {
+      "ph": 48795,
+      "log": "$be9b",
+      "text": "lda $0486,Y",
+      "bytes": "b98604",
+      "site": false
+     },
+     {
+      "ph": 48798,
+      "log": "$be9e",
+      "text": "and #$f",
+      "bytes": "290f",
+      "site": false
+     },
+     {
+      "ph": 48800,
+      "log": "$bea0",
+      "text": "ora $6",
+      "bytes": "0506",
+      "site": false
+     },
+     {
+      "ph": 48802,
+      "log": "$bea2",
+      "text": "sta $0486,Y",
+      "bytes": "998604",
+      "site": true
+     },
+     {
+      "ph": 48802,
+      "log": "$bea2",
+      "text": "sta $0486,Y",
+      "bytes": "998604",
+      "tail": true
+     },
+     {
+      "ph": 48805,
+      "log": "$bea5",
+      "text": "jmp A",
+      "bytes": "4cb2be",
+      "tail": true
+     },
+     {
+      "ph": 48808,
+      "log": "$bea8",
+      "text": "lda $0486,Y",
+      "bytes": "b98604",
+      "tail": true
+     },
+     {
+      "ph": 48811,
+      "log": "$beab",
+      "text": "and #$f0",
+      "bytes": "29f0",
+      "tail": true
+     }
+    ]
+   },
+   "indexRegLoads": [
+    {
+     "ph": 48787,
+     "log": "$be93",
+     "text": "asl $6",
+     "bytes": "0606",
+     "site": false
+    },
+    {
+     "ph": 48789,
+     "log": "$be95",
+     "text": "asl $6",
+     "bytes": "0606",
+     "site": false
+    },
+    {
+     "ph": 48791,
+     "log": "$be97",
+     "text": "asl $6",
+     "bytes": "0606",
+     "site": false
+    },
+    {
+     "ph": 48793,
+     "log": "$be99",
+     "text": "asl $6",
+     "bytes": "0606",
+     "site": false
+    }
+   ],
+   "contextKind": "blockAligned",
+   "perBand": {
+    "play1": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "l12": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "advL4": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "boss": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "fuzzL": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "menu": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "pause": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "over": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "script": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    }
+   },
+   "classification": "B内：区间内＋块对齐成立（代码块内静态候选）"
+  },
+  {
+   "phHex": "ph$0beaf",
+   "bank": 2,
+   "logHex": "$beaf",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$0486",
+   "reachHex": "$1f",
+   "insnLen": 3,
+   "onEndPh": "beb2",
+   "inRange": true,
+   "range": {
+    "from": 48632,
+    "to": 48833
+   },
+   "block": {
+    "start": 48815,
+    "len": 1,
+    "end": 48816,
+    "inBlock": true
+   },
+   "alignProof": {
+    "seedPh": 48721,
+    "seedLog": "$be51",
+    "steps": 45,
+    "pick": "far"
+   },
+   "callersOfSelf": [],
+   "context": {
+    "seedPh": 48721,
+    "rows": [
+     {
+      "ph": 48721,
+      "log": "$be51",
+      "text": "lda $0487,Y",
+      "bytes": "b98704",
+      "site": false
+     },
+     {
+      "ph": 48724,
+      "log": "$be54",
+      "text": "sta A",
+      "bytes": "8d8d04",
+      "site": false
+     },
+     {
+      "ph": 48727,
+      "log": "$be57",
+      "text": "lda $0488,Y",
+      "bytes": "b98804",
+      "site": false
+     },
+     {
+      "ph": 48730,
+      "log": "$be5a",
+      "text": "sta A",
+      "bytes": "8d8e04",
+      "site": false
+     },
+     {
+      "ph": 48733,
+      "log": "$be5d",
+      "text": "rts $0485",
+      "bytes": "60",
+      "site": false
+     },
+     {
+      "ph": 48734,
+      "log": "$be5e",
+      "text": "sta $4",
+      "bytes": "8504",
+      "site": false
+     },
+     {
+      "ph": 48736,
+      "log": "$be60",
+      "text": "sty $5",
+      "bytes": "8405",
+      "site": false
+     },
+     {
+      "ph": 48738,
+      "log": "$be62",
+      "text": "tya $a84a",
+      "bytes": "98",
+      "site": false
+     },
+     {
+      "ph": 48739,
+      "log": "$be63",
+      "text": "lsr #$a8",
+      "bytes": "4a",
+      "site": false
+     },
+     {
+      "ph": 48740,
+      "log": "$be64",
+      "text": "tay $86b9",
+      "bytes": "a8",
+      "site": false
+     },
+     {
+      "ph": 48741,
+      "log": "$be65",
+      "text": "lda $0486,Y",
+      "bytes": "b98604",
+      "site": false
+     },
+     {
+      "ph": 48744,
+      "log": "$be68",
+      "text": "sta $6",
+      "bytes": "8506",
+      "site": false
+     },
+     {
+      "ph": 48746,
+      "log": "$be6a",
+      "text": "lda $5",
+      "bytes": "a505",
+      "site": false
+     },
+     {
+      "ph": 48748,
+      "log": "$be6c",
+      "text": "and #$1",
+      "bytes": "2901",
+      "site": false
+     },
+     {
+      "ph": 48750,
+      "log": "$be6e",
+      "text": "beq ph$be78",
+      "bytes": "f008",
+      "site": false
+     },
+     {
+      "ph": 48752,
+      "log": "$be70",
+      "text": "lsr $6",
+      "bytes": "4606",
+      "site": false
+     },
+     {
+      "ph": 48754,
+      "log": "$be72",
+      "text": "lsr $6",
+      "bytes": "4606",
+      "site": false
+     },
+     {
+      "ph": 48756,
+      "log": "$be74",
+      "text": "lsr $6",
+      "bytes": "4606",
+      "site": false
+     },
+     {
+      "ph": 48758,
+      "log": "$be76",
+      "text": "lsr $6",
+      "bytes": "4606",
+      "site": false
+     },
+     {
+      "ph": 48760,
+      "log": "$be78",
+      "text": "lda $6",
+      "bytes": "a506",
+      "site": false
+     },
+     {
+      "ph": 48762,
+      "log": "$be7a",
+      "text": "and #$f",
+      "bytes": "290f",
+      "site": false
+     },
+     {
+      "ph": 48764,
+      "log": "$be7c",
+      "text": "sta $6",
+      "bytes": "8506",
+      "site": false
+     },
+     {
+      "ph": 48766,
+      "log": "$be7e",
+      "text": "clc $06a5",
+      "bytes": "18",
+      "site": false
+     },
+     {
+      "ph": 48767,
+      "log": "$be7f",
+      "text": "lda $6",
+      "bytes": "a506",
+      "site": false
+     },
+     {
+      "ph": 48769,
+      "log": "$be81",
+      "text": "adc $4",
+      "bytes": "6504",
+      "site": false
+     },
+     {
+      "ph": 48771,
+      "log": "$be83",
+      "text": "sta $4",
+      "bytes": "8504",
+      "site": false
+     },
+     {
+      "ph": 48773,
+      "log": "$be85",
+      "text": "cmp #$a",
+      "bytes": "c90a",
+      "site": false
+     },
+     {
+      "ph": 48775,
+      "log": "$be87",
+      "text": "bcc ph$be8b",
+      "bytes": "9002",
+      "site": false
+     },
+     {
+      "ph": 48777,
+      "log": "$be89",
+      "text": "sbc #$a",
+      "bytes": "e90a",
+      "site": false
+     },
+     {
+      "ph": 48779,
+      "log": "$be8b",
+      "text": "sta $6",
+      "bytes": "8506",
+      "site": false
+     },
+     {
+      "ph": 48781,
+      "log": "$be8d",
+      "text": "lda $5",
+      "bytes": "a505",
+      "site": false
+     },
+     {
+      "ph": 48783,
+      "log": "$be8f",
+      "text": "and #$1",
+      "bytes": "2901",
+      "site": false
+     },
+     {
+      "ph": 48785,
+      "log": "$be91",
+      "text": "beq ph$bea8",
+      "bytes": "f015",
+      "site": false
+     },
+     {
+      "ph": 48787,
+      "log": "$be93",
+      "text": "asl $6",
+      "bytes": "0606",
+      "site": false
+     },
+     {
+      "ph": 48789,
+      "log": "$be95",
+      "text": "asl $6",
+      "bytes": "0606",
+      "site": false
+     },
+     {
+      "ph": 48791,
+      "log": "$be97",
+      "text": "asl $6",
+      "bytes": "0606",
+      "site": false
+     },
+     {
+      "ph": 48793,
+      "log": "$be99",
+      "text": "asl $6",
+      "bytes": "0606",
+      "site": false
+     },
+     {
+      "ph": 48795,
+      "log": "$be9b",
+      "text": "lda $0486,Y",
+      "bytes": "b98604",
+      "site": false
+     },
+     {
+      "ph": 48798,
+      "log": "$be9e",
+      "text": "and #$f",
+      "bytes": "290f",
+      "site": false
+     },
+     {
+      "ph": 48800,
+      "log": "$bea0",
+      "text": "ora $6",
+      "bytes": "0506",
+      "site": false
+     },
+     {
+      "ph": 48802,
+      "log": "$bea2",
+      "text": "sta $0486,Y",
+      "bytes": "998604",
+      "site": false
+     },
+     {
+      "ph": 48805,
+      "log": "$bea5",
+      "text": "jmp A",
+      "bytes": "4cb2be",
+      "site": false
+     },
+     {
+      "ph": 48808,
+      "log": "$bea8",
+      "text": "lda $0486,Y",
+      "bytes": "b98604",
+      "site": false
+     },
+     {
+      "ph": 48811,
+      "log": "$beab",
+      "text": "and #$f0",
+      "bytes": "29f0",
+      "site": false
+     },
+     {
+      "ph": 48813,
+      "log": "$bead",
+      "text": "ora $6",
+      "bytes": "0506",
+      "site": false
+     },
+     {
+      "ph": 48815,
+      "log": "$beaf",
+      "text": "sta $0486,Y",
+      "bytes": "998604",
+      "site": true
+     },
+     {
+      "ph": 48815,
+      "log": "$beaf",
+      "text": "sta $0486,Y",
+      "bytes": "998604",
+      "tail": true
+     },
+     {
+      "ph": 48818,
+      "log": "$beb2",
+      "text": "lda $4",
+      "bytes": "a504",
+      "tail": true
+     },
+     {
+      "ph": 48820,
+      "log": "$beb4",
+      "text": "cmp #$a",
+      "bytes": "c90a",
+      "tail": true
+     },
+     {
+      "ph": 48822,
+      "log": "$beb6",
+      "text": "bcc ph$bec0",
+      "bytes": "9008",
+      "tail": true
+     }
+    ]
+   },
+   "indexRegLoads": [
+    {
+     "ph": 48787,
+     "log": "$be93",
+     "text": "asl $6",
+     "bytes": "0606",
+     "site": false
+    },
+    {
+     "ph": 48789,
+     "log": "$be95",
+     "text": "asl $6",
+     "bytes": "0606",
+     "site": false
+    },
+    {
+     "ph": 48791,
+     "log": "$be97",
+     "text": "asl $6",
+     "bytes": "0606",
+     "site": false
+    },
+    {
+     "ph": 48793,
+     "log": "$be99",
+     "text": "asl $6",
+     "bytes": "0606",
+     "site": false
+    }
+   ],
+   "contextKind": "blockAligned",
+   "perBand": {
+    "play1": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "l12": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "advL4": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "boss": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "fuzzL": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "menu": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "pause": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "over": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "script": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    }
+   },
+   "classification": "B内：区间内＋块对齐成立（代码块内静态候选）"
+  },
+  {
+   "phHex": "ph$1c4b0",
+   "bank": 7,
+   "logHex": "$c4b0",
+   "mn": "ASL",
+   "form": "abs,X RMW",
+   "base": "$0485",
+   "reachHex": "$20",
+   "insnLen": 3,
+   "onEndPh": "1c4b3",
+   "inRange": true,
+   "range": {
+    "from": 115604,
+    "to": 116216
+   },
+   "block": {
+    "start": 115838,
+    "len": 16,
+    "end": 115854,
+    "inBlock": false
+   },
+   "alignProof": null,
+   "callersOfSelf": [],
+   "context": {
+    "seedPh": 115870,
+    "rows": [
+     {
+      "ph": 115870,
+      "log": "$c49e",
+      "text": "lsr $4",
+      "bytes": "4604",
+      "site": false
+     },
+     {
+      "ph": 115872,
+      "log": "$c4a0",
+      "text": "lsr $4",
+      "bytes": "4604",
+      "site": false
+     },
+     {
+      "ph": 115874,
+      "log": "$c4a2",
+      "text": "lda $4",
+      "bytes": "a504",
+      "site": false
+     },
+     {
+      "ph": 115876,
+      "log": "$c4a4",
+      "text": "sta $24",
+      "bytes": "8524",
+      "site": false
+     },
+     {
+      "ph": 115878,
+      "log": "$c4a6",
+      "text": "lda $5",
+      "bytes": "a505",
+      "site": false
+     },
+     {
+      "ph": 115880,
+      "log": "$c4a8",
+      "text": "and #$1",
+      "bytes": "2901",
+      "site": false
+     },
+     {
+      "ph": 115882,
+      "log": "$c4aa",
+      "text": "beq ph$1c4b3",
+      "bytes": "f007",
+      "site": false
+     },
+     {
+      "ph": 115884,
+      "log": "$c4ac",
+      "text": "lda $4",
+      "bytes": "a504",
+      "site": false
+     },
+     {
+      "ph": 115886,
+      "log": "$c4ae",
+      "text": "clc $1e69",
+      "bytes": "18",
+      "site": false
+     },
+     {
+      "ph": 115887,
+      "log": "$c4af",
+      "text": "adc #$1e",
+      "bytes": "691e",
+      "site": false
+     },
+     {
+      "ph": 115889,
+      "log": "$c4b1",
+      "text": "sta $4",
+      "bytes": "8504",
+      "site": false
+     },
+     {
+      "ph": 115891,
+      "log": "$c4b3",
+      "text": "lda $4",
+      "bytes": "a504",
+      "site": false
+     }
+    ]
+   },
+   "indexRegLoads": [
+    {
+     "ph": 115870,
+     "log": "$c49e",
+     "text": "lsr $4",
+     "bytes": "4604",
+     "site": false
+    },
+    {
+     "ph": 115872,
+     "log": "$c4a0",
+     "text": "lsr $4",
+     "bytes": "4604",
+     "site": false
+    }
+   ],
+   "contextKind": "freeLinear（对齐未证，仅形状参考）",
+   "perBand": {
+    "play1": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "l12": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "advL4": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "boss": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "fuzzL": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "menu": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "pause": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "over": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "script": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    }
+   },
+   "classification": "B半：区间内但无块对齐证明（翻译器未见此边界）"
+  },
+  {
+   "phHex": "ph$2538d",
+   "bank": 9,
+   "logHex": "$538d",
+   "mn": "STA",
+   "form": "abs,Y",
+   "base": "$04a5",
+   "reachHex": "$0",
+   "insnLen": 3,
+   "onEndPh": "25390",
+   "inRange": false,
+   "range": null,
+   "block": {
+    "start": 131062,
+    "len": 1,
+    "end": 131063,
+    "inBlock": false
+   },
+   "alignProof": null,
+   "callersOfSelf": [],
+   "context": {
+    "seedPh": 152443,
+    "rows": [
+     {
+      "ph": 152443,
+      "log": "$537b",
+      "text": "brk $0000",
+      "bytes": "00",
+      "site": false
+     },
+     {
+      "ph": 152444,
+      "log": "$537c",
+      "text": "brk $0000",
+      "bytes": "00",
+      "site": false
+     },
+     {
+      "ph": 152445,
+      "log": "$537d",
+      "text": "brk $0000",
+      "bytes": "00",
+      "site": false
+     },
+     {
+      "ph": 152446,
+      "log": "$537e",
+      "text": "brk $9d00",
+      "bytes": "00",
+      "site": false
+     },
+     {
+      "ph": 152447,
+      "log": "$537f",
+      "text": "brk $009d",
+      "bytes": "00",
+      "site": false
+     },
+     {
+      "ph": 152448,
+      "log": "$5380",
+      "text": "sta $0000,X",
+      "bytes": "9d0000",
+      "site": false
+     },
+     {
+      "ph": 152451,
+      "log": "$5383",
+      "text": "nop A",
+      "bytes": "0c0219",
+      "site": false
+     },
+     {
+      "ph": 152454,
+      "log": "$5386",
+      "text": "nop $0588,X",
+      "bytes": "1c8805",
+      "site": false
+     },
+     {
+      "ph": 152457,
+      "log": "$5389",
+      "text": "ora #$0",
+      "bytes": "0900",
+      "site": false
+     },
+     {
+      "ph": 152459,
+      "log": "$538b",
+      "text": "nop $9942,X",
+      "bytes": "3c4299",
+      "site": false
+     },
+     {
+      "ph": 152462,
+      "log": "$538e",
+      "text": "lda $4",
+      "bytes": "a504",
+      "site": false
+     },
+     {
+      "ph": 152464,
+      "log": "$5390",
+      "text": "anc #$2a",
+      "bytes": "2b2a",
+      "site": false
+     }
+    ]
+   },
+   "indexRegLoads": [],
+   "contextKind": "freeLinear（对齐未证，仅形状参考）",
+   "perBand": {
+    "play1": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "l12": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "advL4": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "boss": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "fuzzL": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "menu": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "pause": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "over": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "script": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    }
+   },
+   "classification": "A外：翻译器声明区间外（数据性字节巧合候选）"
+  },
+  {
+   "phHex": "ph$3f9dd",
+   "bank": 15,
+   "logHex": "$f9dd",
+   "mn": "STX",
+   "form": "abs,Y",
+   "base": "$049f",
+   "reachHex": "$6",
+   "insnLen": 3,
+   "onEndPh": "3f9e0",
+   "inRange": false,
+   "range": null,
+   "block": {
+    "start": 131062,
+    "len": 1,
+    "end": 131063,
+    "inBlock": false
+   },
+   "alignProof": null,
+   "callersOfSelf": [],
+   "context": {
+    "seedPh": 260555,
+    "rows": [
+     {
+      "ph": 260555,
+      "log": "$f9cb",
+      "text": "eor #$59",
+      "bytes": "4959",
+      "site": false
+     },
+     {
+      "ph": 260557,
+      "log": "$f9cd",
+      "text": "sax $1110,Y",
+      "bytes": "9f1011",
+      "site": false
+     },
+     {
+      "ph": 260560,
+      "log": "$f9d0",
+      "text": "kil $9e13",
+      "bytes": "12",
+      "site": false
+     },
+     {
+      "ph": 260561,
+      "log": "$f9d1",
+      "text": "slo ($9e),Y",
+      "bytes": "139e",
+      "site": false
+     },
+     {
+      "ph": 260563,
+      "log": "$f9d3",
+      "text": "lda $26,X",
+      "bytes": "b526",
+      "site": false
+     },
+     {
+      "ph": 260565,
+      "log": "$f9d5",
+      "text": "ora $b6",
+      "bytes": "05b6",
+      "site": false
+     },
+     {
+      "ph": 260567,
+      "log": "$f9d7",
+      "text": "ora ($b7,X)",
+      "bytes": "01b7",
+      "site": false
+     },
+     {
+      "ph": 260569,
+      "log": "$f9d9",
+      "text": "kil $43a7",
+      "bytes": "02",
+      "site": false
+     },
+     {
+      "ph": 260570,
+      "log": "$f9da",
+      "text": "lax $43",
+      "bytes": "a743",
+      "site": false
+     },
+     {
+      "ph": 260572,
+      "log": "$f9dc",
+      "text": "sax $9f9e,Y",
+      "bytes": "9f9e9f",
+      "site": false
+     },
+     {
+      "ph": 260575,
+      "log": "$f9df",
+      "text": "nop $0",
+      "bytes": "0400",
+      "site": false
+     },
+     {
+      "ph": 260577,
+      "log": "$f9e1",
+      "text": "nop $9e",
+      "bytes": "449e",
+      "site": false
+     }
+    ]
+   },
+   "indexRegLoads": [],
+   "contextKind": "freeLinear（对齐未证，仅形状参考）",
+   "perBand": {
+    "play1": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "l12": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "advL4": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "boss": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "fuzzL": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "menu": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "pause": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "over": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    },
+    "script": {
+     "censusHits": 0,
+     "pinfailHit": false,
+     "hookInstalled": false
+    }
+   },
+   "classification": "A外：翻译器声明区间外（数据性字节巧合候选）"
+  }
+ ]
+}
