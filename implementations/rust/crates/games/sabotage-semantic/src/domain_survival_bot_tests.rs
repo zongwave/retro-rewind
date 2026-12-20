@@ -717,9 +717,9 @@ pub(crate) fn set_hold_gun_angle(angle: u8) {
     HOLD_GUN_ANGLE.with(|cell| cell.set(angle));
 }
 
-/// 【P281a】开火闸闭环一族（行 22..=30）共用的身体：同一目标序（[`sabotage_domain::shoot_bombs_first`]）、
-/// 同一键盘转向、同一「节奏花完坐住角度」的静止支——五个参数是【P279a】排队①「发射计划搜索」、
-/// 【P284a】／【P284b】发射帧对齐搜索、【P285b】持角律加上的全部自由度：
+/// 【P281a】开火闸闭环一族（行 22..=31）共用的身体：同一目标序（[`sabotage_domain::shoot_bombs_first`]）、
+/// 同一键盘转向、同一「节奏花完坐住角度」的静止支——六个参数是【P279a】排队①「发射计划搜索」、
+/// 【P284a】／【P284b】发射帧对齐搜索、【P285b】持角律、【P285c】paddle 持角律加上的全部自由度：
 ///
 /// * `volley_reset`——扳机打出后重新上弦的冷却。行 22 重上 [`FIRE_COOLDOWN`]；行 23..=25 重上
 ///   `FIRE_COOLDOWN + 1/2/3`，那是【P257a】的节奏族（行 12..=14）第一次与开火闸组合——开火本身烧
@@ -742,6 +742,10 @@ pub(crate) fn set_hold_gun_angle(angle: u8) {
 ///   【P285a】普查的座角 24/25/26 都不在格点上；半键距容差 3 下 ask 24 settled 到 22、
 ///   ask 25/26 settled 到 28——键驱动持角律被键距挡在座角之外。行 22..=29 用 `None`
 ///   （原语义，一位不动）。
+/// * `steer`——【P285c】paddle 持角开关：行 22..=30 用 `true`（键转向一位不动）；行 31 用
+///   `false`——律只开火不转向，键 0xC4/0xC6 的 ±6 格点永不踩 desired；持角由 paddle 模拟通道
+///   直驱（[`sabotage_domain::machine_shape::turret_input_step`] paddle 段：固定 port 的 reading
+///   就是座角，首帧 real move 绝对写入 desired、之后 diff=0 静默持住）——键格约束的解。
 ///
 /// ★与 [`sweep_key`] 同一条共用纪律：转向逻辑只有一份，搜索行不可能与【P258a】/【P259a】钉住的行 22
 /// 语义漂移——行 22 的参数恰是那些读数当时的参数，而 [`p259a_the_board_holds_for_the_player_that_aims_at_bombs`]
@@ -756,6 +760,7 @@ fn fire_gated_aim_key(
     volley_parity: Option<u32>,
     block_frame: Option<u32>,
     fixed_ask: Option<u8>,
+    steer: bool,
 ) -> Option<u8> {
     let asked = fixed_ask.or_else(|| view.sight.aim_with(sabotage_domain::shoot_bombs_first));
     history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
@@ -771,7 +776,7 @@ fn fire_gated_aim_key(
         Some(0x20)
     } else {
         match asked {
-            Some(angle) if !aimed => Some(if angle > view.current_gun_angle {
+            Some(angle) if !aimed && steer => Some(if angle > view.current_gun_angle {
                 KEY_RAISE
             } else {
                 KEY_LOWER
@@ -949,7 +954,7 @@ pub(crate) fn variant_key(
                 }
             }
         }
-        22..=30 => {
+        22..=31 => {
             // 【P281a】★发射计划搜索一族（【P279a】排队①「发射帧／瞄准参数化」）：行 22 是基准，
             // 行 23..=25 只动**发射节奏**（【P257a】的节奏族 × 开火闸，此前没组合过），行 26/27 只动
             // **开火闸容差**（半个键距 → 1 ／一整把键距）。每行与邻居只差一个参数——世界钉不住
@@ -963,37 +968,74 @@ pub(crate) fn variant_key(
             // 枪管不再追炸弹。★键格约束（【P285b】实测）：键只走 ±6 格点（锚在起始角 4），
             // 座角 24/25/26 都不在格点上——ask 24 settled 到 22、ask 25/26 settled 到 28；
             // 这条命问：settled 在格点上的枪管放出的壳，会不会在合并帧坐到合并格上。
-            let (volley_reset, aim_tolerance, volley_parity, block_frame, fixed_ask) = match variant
-            {
-                23 => (FIRE_COOLDOWN + 1, STEER_KEY_STEP / 2, None, None, None),
-                24 => (FIRE_COOLDOWN + 2, STEER_KEY_STEP / 2, None, None, None),
-                25 => (FIRE_COOLDOWN + 3, STEER_KEY_STEP / 2, None, None, None),
-                26 => (FIRE_COOLDOWN, 1, None, None, None),
-                27 => (FIRE_COOLDOWN, STEER_KEY_STEP, None, None, None),
-                // 行 28：行 22 的参数＋相位闸 δ=1——节奏不变，发射帧平移到另一相位。
-                28 => (FIRE_COOLDOWN, STEER_KEY_STEP / 2, Some(1), None, None),
-                // 行 29：行 22 的参数＋单发挡轮——f0 由探针给出（u32::MAX = 不挡）。
-                29 => (
-                    FIRE_COOLDOWN,
-                    STEER_KEY_STEP / 2,
-                    None,
-                    Some(SURGICAL_BLOCK_FRAME.with(|cell| cell.get())),
-                    None,
-                ),
-                // 行 30：行 22 的参数＋持角——ask 钉死在 HOLD_GUN_ANGLE（u8::MAX = 不持，退化行 22）。
-                30 => {
-                    let hold = HOLD_GUN_ANGLE.with(|cell| cell.get());
-                    (
-                        FIRE_COOLDOWN,
+            let (volley_reset, aim_tolerance, volley_parity, block_frame, fixed_ask, steer) =
+                match variant {
+                    23 => (
+                        FIRE_COOLDOWN + 1,
                         STEER_KEY_STEP / 2,
                         None,
                         None,
-                        if hold == u8::MAX { None } else { Some(hold) },
-                    )
-                }
-                // 行 22：【P258a】/【P259a】钉住的那组参数，一位不动。
-                _ => (FIRE_COOLDOWN, STEER_KEY_STEP / 2, None, None, None),
-            };
+                        None,
+                        true,
+                    ),
+                    24 => (
+                        FIRE_COOLDOWN + 2,
+                        STEER_KEY_STEP / 2,
+                        None,
+                        None,
+                        None,
+                        true,
+                    ),
+                    25 => (
+                        FIRE_COOLDOWN + 3,
+                        STEER_KEY_STEP / 2,
+                        None,
+                        None,
+                        None,
+                        true,
+                    ),
+                    26 => (FIRE_COOLDOWN, 1, None, None, None, true),
+                    27 => (FIRE_COOLDOWN, STEER_KEY_STEP, None, None, None, true),
+                    // 行 28：行 22 的参数＋相位闸 δ=1——节奏不变，发射帧平移到另一相位。
+                    28 => (FIRE_COOLDOWN, STEER_KEY_STEP / 2, Some(1), None, None, true),
+                    // 行 29：行 22 的参数＋单发挡轮——f0 由探针给出（u32::MAX = 不挡）。
+                    29 => (
+                        FIRE_COOLDOWN,
+                        STEER_KEY_STEP / 2,
+                        None,
+                        Some(SURGICAL_BLOCK_FRAME.with(|cell| cell.get())),
+                        None,
+                        true,
+                    ),
+                    // 行 30：行 22 的参数＋持角——ask 钉死在 HOLD_GUN_ANGLE（u8::MAX = 不持，退化行 22）。
+                    30 => {
+                        let hold = HOLD_GUN_ANGLE.with(|cell| cell.get());
+                        (
+                            FIRE_COOLDOWN,
+                            STEER_KEY_STEP / 2,
+                            None,
+                            None,
+                            if hold == u8::MAX { None } else { Some(hold) },
+                            true,
+                        )
+                    }
+                    // 行 31：行 30 的持角＋**paddle 直驱转向**——ask 同样钉在 HOLD_GUN_ANGLE，但
+                    // steer=false：键 0xC4/0xC6 永不踩 desired，持角由 paddle 模拟通道绝对写入
+                    // （【P285c】键格约束的解）。u8::MAX = 不持，退化为行 22（只开火不转向）。
+                    31 => {
+                        let hold = HOLD_GUN_ANGLE.with(|cell| cell.get());
+                        (
+                            FIRE_COOLDOWN,
+                            STEER_KEY_STEP / 2,
+                            None,
+                            None,
+                            if hold == u8::MAX { None } else { Some(hold) },
+                            false,
+                        )
+                    }
+                    // 行 22：【P258a】/【P259a】钉住的那组参数，一位不动。
+                    _ => (FIRE_COOLDOWN, STEER_KEY_STEP / 2, None, None, None, true),
+                };
             fire_gated_aim_key(
                 view,
                 history,
@@ -1003,6 +1045,7 @@ pub(crate) fn variant_key(
                 volley_parity,
                 block_frame,
                 fixed_ask,
+                steer,
             )
         }
         _ => {
@@ -1156,6 +1199,21 @@ pub(crate) fn hold_gun_angle_and_fire(
     frame: u32,
 ) -> Option<u8> {
     variant_key(30, view, history, frame, frame)
+}
+
+/// 【P285c】送墨表第 **31** 行：与行 30 同一持角 ask（[`HOLD_GUN_ANGLE`]），但**转向不走键**——
+/// `steer=false`：律只开火不转向，键 0xC4/0xC6 的 ±6 格点永不踩 desired（否则持角会被键踩回
+/// 格点、退回【P285b】的键格约束）。持角由 paddle 模拟通道直驱：探针把两个 port 都挂在
+/// `port_for_angle(hold)`（【P162b】同款反推链）、[`Knobs::Parked`] 同挂——
+/// [`sabotage_domain::machine_shape::turret_input_step`] 的 paddle 段把固定 port 的 reading（座角）
+/// 绝对写入 desired：首帧 real move、之后 diff=0 静默持住。★这是【P285b】键格约束的解：
+/// paddle 是模拟通道，desired 直接就是座角 24/25/26。
+pub(crate) fn hold_gun_angle_and_fire_via_paddle(
+    view: &BotView,
+    history: &mut BotHistory,
+    frame: u32,
+) -> Option<u8> {
+    variant_key(31, view, history, frame, frame)
 }
 
 pub(crate) fn bot_ride_variant(frames: u32, variant: u8) -> u32 {
