@@ -116,7 +116,11 @@ for(let f=0;f<N;f++){ frame=f;
 const cenOut=[];
 for(const [k,e] of CEN){ if(typeof k==="string") continue;
   cenOut.push({ph:k.toString(16),bank:k>>14,log:(k&0xffff).toString(16),n:e.n,deltas:e.deltas,first:e.first,lastF:e.lastF,
-    inRoster:SITE_PH.has(k),inAlias:ALIAS_PH.has(k),back:e.back}); }
+    /* P5b153 勘正：census 键 k＝onEnd PC，而 SITE_PH/ALIAS_PH 键＝指令起始 ph ⇒ 旧式对 3 字节写手恒 false
+       （金样 run 件里的 inRoster/inAlias 全部保持冻结旧值，不重生；承重腿是 p147_summarize C0 的自带 +3 集合，
+       旗标从来不在任何闭合判据里）。改由 back.c（真写指令起始）推导＝与指令长度无关。 */
+    inRoster:!!(e.back&&e.back.some(b=>SITE_PH.has(parseInt(b.c,16)))),
+    inAlias:!!(e.back&&e.back.some(b=>ALIAS_PH.has(parseInt(b.c,16)))),back:e.back}); }
 logs.push({t:"tail",tape:TAPE,frames:N,boots,pokesMark:POKES_OK&&[...pokes.keys()].length>0,
   w4a5Total:[...CEN.keys()].filter(k=>typeof k==="number").reduce((s,k)=>s+CEN.get(k).n,0),
   census:cenOut,siteArrivals:Object.fromEntries([...CEN].filter(([k])=>typeof k==="string"&&!k.startsWith("pinfail:")).map(([k,e])=>[k,e.n])),

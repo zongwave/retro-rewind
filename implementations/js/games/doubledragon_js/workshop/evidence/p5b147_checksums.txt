@@ -1,7 +1,7 @@
 # p5b147 自对账：sha256 工具件＋证据件（workshop 相对路径）；复算＝sha256sum -c 本文件（在 workshop 目录）
 # 带输入：tapes/tape_play1.json 等在库件，非本批产物；boss 带＝evidence/p5b113_tape_bossinj_s3.json
 91162e75d6af737b9aa5d212545e579dd9377118db4813ad9ab1ec8d40adfe2e  tools/p147_w4a5_static.js
-c77e4339668e85b2f9314f7e2a80a9f141baced05eaab9133cf2abbbc45a7673  tools/p147_w4a5_sites.js
+afc9fdf2bd0b4af146958e252974222176c8dcdfcc6458a5740fb97b2a7bf62a  tools/p147_w4a5_sites.js
 3d01b9ff35bb744543f1064535325a4d4d73e82c540bc16c94055553eebdc2c5  tools/p147_runs.sh
 8d955eb2d2f592a63028c74029377b968b623c1f2c9291c043fa495168fc8df9  tools/p147_mkexpect.js
 6309d71ab644109ba22d842720044e6d9c616db28dc27f4e13da36ba785f39f2  tools/p147_summarize.js
@@ -28,3 +28,5 @@ a2d59183f671a5be76198204b1c557264bfa5210f242a51633dccfc4e2e1bc28  evidence/p5b14
 94c50b01cd9a37e72dfe4882d678c3de018450eb6b3893d0c0c267d818bddb2c  evidence/p5b151_alias_opcode.md
 # expect 复算＝node tools/p147_mkexpect.js（读九带 run 件现算，勿手改）；对照＝node tools/p147_summarize.js evidence/p5b147_run_<band>.jsonl --expect evidence/p5b147_expect.json --band <band>
 # 参考＝evidence/p5b145_nmi_chain.md 63a7e24d…（本批一字未改，其 §65「sta $ec 7 站」计数笔误的勘正在本批 p5b147_w4a5_writers.md §6）
+# P5b153 勘正 sites 旗标（census onEnd 键 vs 名册起始键⇒3字节写手恒 false；承重 C0 不读旗标）；修前 sha 留档：c77e4339668e85b2f9314f7e2a80a9f141baced05eaab9133cf2abbbc45a7673
+dab4d22b498da95073bc47e5d7e8319234ab7a4bc07c59e3d620acf000206c5d  evidence/p5b153_census_flag.md
