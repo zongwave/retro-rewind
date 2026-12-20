@@ -9200,3 +9200,16 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑥ 仪器勘正（跨批引用必查）：本核栈顶在 `m[0x100+((sp+1)&0xff)]`（push＝先写后减）⇒**p144 的"栈顶返回址 $12fb/$12fa"＝rd16 少 +1 的错位幻影**，p144 文档依赖句按此勘正（ramrun/land 行本就否证蹦床假说，其结论不受影响）；smoke/smoke2 的 fcdIn.ret 列（旧字节序）作废；`bus.write` ph＝写后 PC；向量入口格无 onEnd 到达行（nmiIn 恒 0＝C0 否定证人，一旦可达即红）。
 ⑦ 验收：expect 两带各 22 判据全绿（--expect 必给、counts 双向对账）；电池 13 格＝BASE×2 绿＋M1..M10 红如单（含 C0 注入/C3 值突变/C8 跨带 wEc）＋G1 绿控。射程：两台自然带＋一泵脚本节；"两带同一"不可外推到其他带型；pGuarded 866 笔成因在窗外、$EB6E 重入闩、spin 调用点上游命令语境均未展开（照登 §⑧）。
 ⑧ 零规则照旧：R-MOVE-2/3 不命名、`Game::tick()` 一字未动、R-MOVE-1/R-PARAM-1 各契约未改；implementations/js 之外零改动；sabotage/swashbuckler 零沾染。号段＝本段单独一笔，按 push 时远端尾段现取（178→179）。
+
+
+## 第一百八十段（取证线 · P5b146 交付：**spin 上游语境闭合——饥饿窗 7 次 `$FCD0` 全部归属名册内站点＝LD 装载器（`log$CD20`）×3＋泵命令序列内 SY（`log$E214`）×1，名册外入口 0；★"LD 唯一调用者 `$FB1D`" 勘正为静态四站；★`$FC/$FD` 语义降级为只登记形态**）2026-12-20；代码件 `07b968e`（10 路径逐文件 blob 10/10 SAME，基线 origin/main `29593f7`）＝tools/p146_{spin_context,summarize,mkexpect,bat_mut}.js＋p146_battery.sh＋evidence/p5b146_{spin_loader.md,expect.json,checksums.txt,p5b146_runs/p146_{l12,advL4}.jsonl.gz}
+① 归属判据两条互为约束：文件序相邻性（spin 名册 15 站按 ROM 文件序排，入口落在两站之间即归前站）＋返回址双向（`fcdIn.ret == 站址+3`）。两带各 7 次 spin 全归属＝LD 装载器 `log$CD20`（体签名全 ROM 1/1 唯一、无 bank 双身）三次装载各含两 spin（返回址 `$CD29`/`$CDBA`）＋泵命令序列内 SY `log$E214`（站点 `JSR $E214@log$952B`）一次（`$E217`）⇒ **名册外入口 0**。
+② 15 站闭合恒等式 `count(JSR $FCD0@站) == count(fcdIn ret==站+3)` 逐站全中；窗内只有 `s_cd26`/`s_cdb7`/`s_e214` 非零，其余 12 站 0 笔＝带读数不是不可能值。
+③ ★勘正（撤上批口头结论，未入库故只在此登记）：「LD 唯一调用者 `$FB1D`」错 ⇒ 静态 `JSR $CD20` 共四站 `$C0AB`/`$EF42`/`$F1EB`/`$FB1D`；带内动态见两站，第三次装载来自 `log$C0AB`，位置紧跟一次等待尾直呼 `log$D875` 之后一帧。
+④ 等待尾 `$FCE3`：窗内 3 笔全直呼（caller `$9507`/`$D875`），`via==fall` 落穿 0，且静态 `ora #$80`⇒`bne` 恒分支＝落穿是死路。命令语境：`$422` 窗内恒 `$07`，写手＝p144 已证 `INC $422@log$194E7`（RMW 双笔）；`$422` 是泵表 `$FBC6` 的索引（`ldx $0422`→`lda $FBC6,X`→`sta $FD`），ROM `$FBCD`=$02 与窗内 `$FD` 单例一致。
+⑤ ★勘正（语义降级）：`$FC/$FD` 不是「步号＋剩余次数」——同一对被 `log$DA9C`（`lda $d2`/`clc`/`adc #$90`/`sta $fc`/`lda $d3`/`adc #$00`/`sta $fd`，ph$1DAA3／ph$1DAA9）当 16 位量写入；窗内 `$FD:$FC` 序列 `$0200→$0101→$0002→$0090`，本批只登记形态、不命名语义。
+⑥ `$FF`＝逐单元倒计数游标：`sta $ff` 装 `#$C8`（ph$1FB16）后每 3 视频帧 dec 一笔（l12 f9140→f9230 共 31 笔／advL4 f9806→f10018 共 47 笔）＝上批 d0exit 超时边的计数侧读法。
+⑦ 跨带（C6）：剥帧号后 spin／LD／等待尾多重集全等（含 cmd/fc/fd 列），只有 `$ff` 不等 ⇒ 已做成排除断言（排除有名单＝有理由不是回避）。
+⑧ 仪器自查五条照登（`p5b146_spin_loader.md` §6）：`splice(undefined)` 静默删首行（已加 `need()`）／C5 期望曾为永真式（改双向严格）／判据串块（C2 计数误挂 C1 标签）／跨带对照件须自证（读对方 band 行反查 expect）／同参复放逐字节一致。验收：expect 两带各 C0–C6 全绿（`p146_mkexpect.js` 现算生成，勿手改）；电池 15 格＝BASE×2 绿＋CAUGHT×12＋GREEN-OK×1＋BAD 0。
+射程与未闭合：两台自然带落同一泵脚本节，"两带同一"不外推到其他带型；`$EE84`/`$EF87` 直呼站语义、`$EB6E` 的 `$F0 bit7` 重入闩、p145 的 `pGuarded` 866 笔成因均未展开。三条腿各自独立不合并＝spin 上游语境（本批）／`$FC:$FD` 语义（只登记）／tick 调度与运动派发（未命名）。
+零规则照旧：R-MOVE-2/3 不命名、`Game::tick()` 一字未动、R-MOVE-1/R-PARAM-1 各契约未改；`implementations/js` 之外零改动；sabotage/swashbuckler 零沾染；README 封面未动。**号段：本段＝180，下一段取 181 起，提交时现取不预留。** 欠账照挂我侧（低优先）：`p96` 内核行 `ra/ra1/key`＋`meta.counts`、`play1 X95`。
