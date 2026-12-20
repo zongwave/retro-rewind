@@ -19,6 +19,15 @@
 //! 1.023 MHz). We accumulate wall-clock cycles and run whole game-loop
 //! iterations whenever the core has fallen behind, exactly like the web
 //! front end. Rendering still happens at the window's 60 Hz refresh.
+//!
+//! ★【P287a】Windowed runs can also **hear** the machine: `--audio` opens the
+//! default output device and pumps the cycle-stamped `$C030` stream through
+//! [`apple2_native::live`] into it — the same `synthesize` the offline `--wav`
+//! uses, chunked by window instead of by whole run. The device half lives
+//! behind the crate's `audio` feature (cpal is an optional dependency); a
+//! build without the feature, or a machine without a device, warns once and
+//! keeps playing silently. Headless runs record sound offline (`--wav`);
+//! `--audio` there is a note, not an error.
 
 use std::env;
 use std::fs;
@@ -26,6 +35,7 @@ use std::io;
 use std::path::PathBuf;
 use std::time::Instant;
 
+use apple2_native::live::{shared_ring, LiveSound, DEFAULT_RING_SAMPLES};
 use apple2_native::{Display, WindowKey as Key};
 use sabotage::{Sabotage, KEYLOOP};
 use sabotage_domain::front_end::{Boundary, Session, RAM_IMAGE_SIZE};
@@ -46,11 +56,96 @@ const PADDLE_STEP: f64 = 0.02;
 const PADDLE_MIN: f64 = 0.2;
 const PADDLE_MAX: f64 = 0.9;
 
+/// ★【P287a】The device half of live audio: cpal behind the `audio` feature.
+/// The ring is the only seam — the callback copies out of it and holds
+/// nothing else, so the frame loop never waits on the device.
+#[cfg(feature = "audio")]
+mod live_audio {
+    use apple2_native::live::{LiveSound, SharedRing};
+    use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+    use std::sync::Arc;
+
+    /// A playing output stream. Kept alive by its owner: dropping the stream
+    /// stops the sound. Never read — the stream plays itself once `play`
+    /// returns.
+    pub struct LiveOutput {
+        #[allow(dead_code)]
+        stream: cpal::Stream,
+    }
+
+    /// Open the default output device, start pulling from `ring`, and hand
+    /// back the pipeline anchored at the **device's own** sample rate — the
+    /// cut follows the hardware, not an assumed 48 kHz. F32 only: the ring is
+    /// f32 mono and a format shim is another batch's work, not this one's.
+    pub fn try_open(ring: &SharedRing, cpu_hz: f64) -> Result<(LiveSound, LiveOutput), String> {
+        let host = cpal::default_host();
+        let device = host
+            .default_output_device()
+            .ok_or_else(|| "no default output device".to_string())?;
+        let current = device
+            .default_output_config()
+            .map_err(|e| format!("default output config: {e}"))?;
+        if current.sample_format() != cpal::SampleFormat::F32 {
+            return Err(format!(
+                "device default sample format is {:?}; the live path needs F32",
+                current.sample_format()
+            ));
+        }
+        let config = current.config();
+        let channels = usize::from(config.channels);
+        // Two shares of the one ring: the callback's and the pipeline's. The
+        // closure moves, so both clones happen before it.
+        let callback_ring = Arc::clone(ring);
+        let pipeline_ring = Arc::clone(ring);
+        let stream = device
+            .build_output_stream(
+                &config,
+                move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
+                    let mut guard = callback_ring
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    guard.pull_frames(data, channels);
+                },
+                |err| eprintln!("sabotage live audio: {err}"),
+                None,
+            )
+            .map_err(|e| format!("build output stream: {e}"))?;
+        stream
+            .play()
+            .map_err(|e| format!("play output stream: {e}"))?;
+        Ok((
+            LiveSound::new(pipeline_ring, cpu_hz, config.sample_rate.0),
+            LiveOutput { stream },
+        ))
+    }
+}
+
+/// The same door, closed: every caller sees the `Err` and the run continues.
+#[cfg(not(feature = "audio"))]
+mod live_audio {
+    use apple2_native::live::{LiveSound, SharedRing};
+
+    /// Never constructed in this build: the only door returns `Err`.
+    #[allow(dead_code)]
+    pub struct LiveOutput;
+
+    pub fn try_open(_ring: &SharedRing, _cpu_hz: f64) -> Result<(LiveSound, LiveOutput), String> {
+        Err(
+            "this build has no live audio — rebuild with `--features audio` on a machine with an audio device"
+                .to_string(),
+        )
+    }
+}
+
 fn usage() -> &'static str {
     "usage: sabotage-native [--rom <Sabotage ROM>] [--scale N]\n\
      \n\
      Headless capture:\n\
        --headless --frames N [--wav out.wav]\n\
+     \n\
+     Live audio (windowed runs):\n\
+       --audio                       play the speaker live (build with --features audio;\n\
+                                     a device must exist; warns and stays silent otherwise)\n\
      \n\
      The default core is the domain engine: sabotage_domain alone plays the game,\n\
      with no 6502, bus, or cycle count at runtime, and no ROM file needed.\n\
@@ -353,6 +448,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut headless = false;
     let mut frames = 600u64;
     let mut wav_path: Option<String> = None;
+    let mut audio_requested = false;
     let mut args = env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -365,6 +461,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "--headless" => headless = true,
             "--rom" => rom_path = args.next(),
             "--wav" => wav_path = args.next(),
+            "--audio" => audio_requested = true,
             "--frames" => {
                 frames = args
                     .next()
@@ -393,6 +490,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // ★【P275a】The default flipped: no flag means the domain core. A machine rides
     // only when the user names one — `--machine`/`--semantic`, or a ROM path.
     let machine = machine_witness || rom_path.is_some();
+    if audio_requested && headless {
+        eprintln!(
+            "note: --audio is the live window path; a headless run records sound offline — use --wav instead"
+        );
+    }
     if !machine && wav_path.is_some() {
         eprintln!(
             "warning: --wav on the domain core places every strobe of a frame at that frame's nominal boundary ({} cycles): the count is the session's reading, the timing is not the board's",
@@ -474,6 +576,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut display = Display::new("Sabotage (Apple II, 1981)", scale)?;
 
     game.boot_to_title(load_high_score(&high_path));
+
+    // ★【P287a】Live audio: open the device, arm capture, and anchor the
+    // pipeline at the post-boot cycle — the title screen's own sound stays
+    // offline (--wav owns the whole-run record). A failure here is a warning,
+    // not a dead game: the run continues silently.
+    let ring = shared_ring(DEFAULT_RING_SAMPLES);
+    let mut live: Option<LiveSound> = None;
+    // The stream's owner, kept for the whole loop: dropping the cpal stream
+    // stops the sound. The `_` name says "intentionally unread" to the lints
+    // while the binding itself lives to scope end — unlike a bare `_`, which
+    // would drop the stream the moment it was assigned.
+    let mut _live_output: Option<live_audio::LiveOutput> = None;
+    if audio_requested {
+        match live_audio::try_open(&ring, CPU_HZ) {
+            Ok((sound, output)) => {
+                game.set_capture_spkr(true);
+                if !machine {
+                    eprintln!(
+                        "warning: --audio on the domain core places every strobe of a frame at that frame's nominal boundary ({} cycles): the rhythm is the session's reading, the timing is not the board's",
+                        DOMAIN_FRAME_CYCLES
+                    );
+                }
+                live = Some(sound);
+                _live_output = Some(output);
+            }
+            Err(e) => eprintln!("warning: live audio unavailable: {e} — continuing silently"),
+        }
+    }
+
     let mut waiting = game.pc() == KEYLOOP;
     let mut paddle = 0.5f64;
     let mut fire;
@@ -494,6 +625,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             fire = false;
             clock_cycles = game.accesses();
             last = Instant::now();
+            // ★【P287a】A fresh Game carries a fresh bus with capture off —
+            // re-arm it, and re-anchor the pipeline at the new life's cycle
+            // (its title sound stays offline, exactly like the first start).
+            if wav_path.is_some() || live.is_some() {
+                game.set_capture_spkr(true);
+            }
+            if let Some(live) = live.as_mut() {
+                live.reset(game.accesses());
+            }
         }
 
         if waiting {
@@ -530,6 +670,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     break;
                 }
             }
+        }
+
+        // ★【P287a】One pump per window iteration: the bus stream's new
+        // toggles become PCM chunks on the ring the callback drains.
+        if let Some(live) = live.as_mut() {
+            live.pump(game.spkr_toggles(), game.accesses());
         }
 
         let fb = game.render();

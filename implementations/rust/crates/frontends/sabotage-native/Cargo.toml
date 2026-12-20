@@ -6,9 +6,16 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# ★【P287a】Live audio: cpal is an *optional* dependency so the default build
+# (CI, headless runs, machines without an audio stack) never sees it. Build
+# with `--features audio` on a machine with a device to hear the game.
+audio = ["dep:cpal"]
+
 [dependencies]
 apple2-machine = { path = "../../machine/apple2-machine" }
 apple2-native = { path = "../../frontends/apple2-native" }
+cpal = { version = "0.15", optional = true }
 sabotage = { path = "../../games/sabotage" }
 sabotage-semantic = { path = "../../games/sabotage-semantic" }
 sabotage-domain = { path = "../../games/sabotage-domain" }

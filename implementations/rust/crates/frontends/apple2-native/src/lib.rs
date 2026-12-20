@@ -3,6 +3,13 @@
 //! Keeps windowing, scaling and keyboard mapping out of the emulator core so
 //! the same core can also be compiled to WASM. Game binaries provide a small
 //! adapter (see `sabotage-native`).
+//!
+//! ★【P287a】The crate also carries the **live speaker pipeline**
+//! ([`live`]): cycle-stamped `$C030` toggles in, PCM chunks out, on a ring
+//! the audio callback drains. It is windowing-free and device-free — the
+//! device half lives in the game binary, behind its `audio` feature.
+
+pub mod live;
 
 use apple2_machine::video::{H, W};
 use minifb::{Key, KeyRepeat, Window, WindowOptions};

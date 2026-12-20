@@ -248,3 +248,34 @@ fn headless_domain_wav_is_not_silent() {
     let _ = fs::remove_file(&wav);
     let _ = fs::remove_file(&high);
 }
+
+/// ★【P287a】`--audio` is the window path's live flag; a headless run records
+/// sound offline. The flag must explain itself on stderr and the run must not
+/// die — sound is never a crash reason, on any build, with or without the
+/// `audio` feature.
+/// Tooth: drop the note (or make `--audio` fatal) and this goes red.
+#[test]
+fn headless_audio_flag_is_noted_and_not_fatal() {
+    let exe = env!("CARGO_BIN_EXE_sabotage-native");
+    let dir = std::env::temp_dir();
+    let pid = std::process::id();
+    let high = dir.join(format!("sabotage-audio-{pid}.high"));
+
+    let out = Command::new(exe)
+        .args(["--machine", "--headless", "--frames", "5", "--audio"])
+        .env("SABOTAGE_HIGH_SCORE", &high)
+        .output()
+        .expect("run sabotage-native --audio");
+    assert!(
+        out.status.success(),
+        "--audio headless run failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("--audio"),
+        "the run must explain what --audio does headless: {stderr}"
+    );
+
+    let _ = fs::remove_file(&high);
+}
