@@ -3114,6 +3114,20 @@ pub(crate) struct RideState {
     /// contract; every existing ride leaves it on [`Knobs::AtRest`], which is why all pinned
     /// shapes reproduce byte for byte.
     pub(crate) knobs: Knobs,
+    /// ★【P285e】The pcs this ride's frame stepper also stops on inside the frame body, on top
+    /// of the frame heads ([`MAIN`]/[`KEYLOOP`]). Empty — every ride written before this batch —
+    /// leaves [`bot_ride_frame`] stepping exactly as before; non-empty, the same instructions run
+    /// in the same order, but the machine additionally stops on every watched pc and each stop is
+    /// recorded in [`Self::watch_hits`] with the X register at the stop. ★The door only pays off
+    /// on a **defused** machine (【P166a】: a pc-watch on a fused ride is not a witness — the
+    /// fused layer never lets the machine's pc sit on the pcs inside the routines it replaces);
+    /// the per-frame contract below keeps running on every frame of such a ride, so a defused
+    /// pc-trace ride is held to the same world pins as every fused ride.
+    pub(crate) watch_pcs: Vec<u16>,
+    /// 【P285e】Census of the in-frame stops made by [`Self::watch_pcs`]:
+    /// `(frame, pc, X at the stop)`, in execution order. A census, not a witness — the frames it
+    /// names are read against the ledger's own nominated frames.
+    pub(crate) watch_hits: Vec<(u32, u16, u8)>,
 }
 
 impl RideState {
@@ -3133,7 +3147,50 @@ impl RideState {
             net_changed_bytes: 0,
             net_marked_bytes: 0,
             knobs: Knobs::default(),
+            watch_pcs: Vec::new(),
+            watch_hits: Vec::new(),
         }
+    }
+}
+
+/// 【P285e】Frame-body stepper for rides that carry a watched-pc set. The same instructions run,
+/// in the same order, as [`SemanticMachine::run_frame`], and the frame body ends at the same
+/// boundary pc — except that the machine additionally stops on every `pc` in `watch` inside the
+/// frame body. Each stop is recorded (`frame`, `pc`, X at the stop) and followed by exactly one
+/// instruction, so the same pc cannot stop the ride twice in a row. `run_frame`'s "at least one
+/// instruction" contract is honoured by stepping once before the first stop check.
+fn ride_frame_body_watched(
+    m: &mut SemanticMachine,
+    watch: &[u16],
+    hits: &mut Vec<(u32, u16, u8)>,
+    frame: u32,
+) -> u16 {
+    m.step();
+    let mut stops = 0u64;
+    loop {
+        let stopped = m.cpu.pc;
+        if stopped == MAIN || stopped == KEYLOOP {
+            return stopped;
+        }
+        if watch.contains(&stopped) {
+            hits.push((frame, stopped, m.cpu.x));
+            stops += 1;
+            assert!(
+                stops < 100_000,
+                "frame {frame}: the frame body stopped on a watched pc {stops} times — a frame \
+                 body is an order of magnitude shorter than this cap"
+            );
+            m.step();
+            continue;
+        }
+        assert!(
+            m.run_until(
+                |pc| pc == MAIN || pc == KEYLOOP || watch.contains(&pc),
+                400_000
+            )
+            .is_ok(),
+            "frame {frame}: the watched frame body outlived its step budget"
+        );
     }
 }
 
@@ -3252,7 +3309,11 @@ pub(crate) fn bot_ride_frame(
     );
     latch.advance();
     let spkr_before = m.bus.spkr;
-    let pc = m.run_frame(400_000);
+    let pc = if state.watch_pcs.is_empty() {
+        m.run_frame(400_000)
+    } else {
+        ride_frame_body_watched(m, &state.watch_pcs, &mut state.watch_hits, frame)
+    };
     m.key_up();
     if pc != MAIN {
         // A frame that leaves `MAIN` answers to no frame-body claim — the speaker axis

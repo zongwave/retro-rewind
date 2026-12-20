@@ -2535,6 +2535,283 @@ fn p285d_the_scan_family_timetable_asks_where_the_living_world_record_really_sit
     );
 }
 
+/// ★【P285d】排队①(a) 兑现——合并帧的机器侧 pc 迹：kill 链到底在不在那里执行？
+///
+/// 【P285d】留下的开口：f4,964 记录恰坐绿几何 (133×20，三把尺 (1,0,0,0))——【P262a】
+/// 三闸同帧全绿第一真实候选的记录位直证，但「记录位坐闸认的行」只是击杀的必要条件：
+/// kill 链执不执行（记录会不会被扫描读到、炸弹 status 会不会退役、`bomb_shot_fx` 的
+/// JSR 会不会落地）要 pc 迹回答。而【P166a】钉死了仪器纪律：融合骑行上的 pc-watch 不是
+/// 证人——融合层把整段 ROM 例程换成手写等价物，例程内的 pc 永远不会成为机器的 pc
+/// （P283e 口径融合层 pc-watch 是假阴性）；迹必须跑在 defused 机器上
+/// （`defuse_routines(true)`，【P167a】同款仪器）。
+///
+/// 本批把仪器钉到 W2 对照世界（种子 `$0015`、行 22 律）：同种同律同逐帧契约（【P285d】①
+/// 锚同款 pin），只是机器 defused、帧体步进额外停在八枚 kill 链 pc 上（【P285e】新的
+/// `watch_pcs` 门——[`crate::domain_survival_bot_tests`] 的骑乘契约一字未改，只是多了一扇
+/// 观察窗）。融合等价不假设、双测：defused 骑必须死在同一帧（10,231），且 `$3064` 写流
+/// 必须与融合锚 116 笔逐字节相同。
+///
+/// 看哪八枚（反汇编名，`docs/DISASSEMBLY.md`）：
+///
+/// * `$6ADA` `STA $81`——`DrawBomb_CheckComm` 头、接触闩：绘制遍在自己画的精灵下摸到
+///   页面墨（【P159a】/【P160a】的「扫描跑了」信号）；
+/// * `$6B01` `STA $431D,X`——绘制遍碰撞支把扫到的壳槽归零（孪生字节）；
+/// * `$6B06` `STA $6B51,X`——绘制遍退役炸弹（门槛①点名的那枚 store）；
+/// * `$6B09` `JSR $6B1D`——绘制遍 call `bomb_shot_fx`；
+/// * `$6010` `STA $6B51,X`——壳段遍（`test_bomb_shot` 的 Clash 尾）退役炸弹；
+/// * `$6013` `JSR $6B1D`——壳段遍 call `bomb_shot_fx`；
+/// * `$6A6F` `STA $6B51,X`——引爆路退役炸弹（【P159a】名册的不付分死法：直接 call
+///   `add_bomb_shrapnel`，不走 `bomb_shot_fx`）；
+/// * `$6B1D`——`bomb_shot_fx` 入口：两个 JSR caller 共用的落地处。
+///
+/// 读数回答三问：① 这个世界 kill 链的 pc 到底跑不跑、跑在哪几帧；② 两枚合并帧
+/// （f4,964／f10,022）及其邻域里有没有任何一枚落地；③ 这个世界的击杀归哪条退役路
+/// （壳段遍／绘制遍／引爆路）。★仪器证人不是击杀证人：本批先交读数，判定进台账。
+#[test]
+#[ignore = "P285e 探针：defused 整命 pc 迹（八枚 kill 链 pc×10,231 帧），分钟级"]
+fn p285e_the_defused_pc_trace_asks_whether_the_merge_frames_are_where_the_kill_chain_executes() {
+    /// 帧上限——最长寿的对照命 10,231 帧，上限只是防空转。
+    const CAP: u32 = 20_000;
+    /// W2 合并格：【P283f】/【P283g】台账钉住的 `$3064`。
+    const WATCH_W2: u16 = 12_388;
+    /// W2 对照骑的死亡帧（【P283g】原读数，【P284b】/【P285d】复测）。
+    const W2_DEATH: u32 = 10_231;
+    /// W2 三闸同帧全绿那一帧＝第一次合并帧（【P283g】原读数）。
+    const W2_GREEN_FRAME: u32 = 4_964;
+    /// W2 第二次合并帧（【P283g】：f10,022 $00->$C0）。
+    const W2_SECOND_MERGE: u32 = 10_022;
+    /// W2 对照骑 `$3064` 写流总笔数 pin（【P284b】钉过 116）。
+    const W2_WATCH_TOTAL: usize = 116;
+    /// `PageWriter` 槽号（【P252a】口径）。
+    const SLOT_BOMB_DRAW: usize = 2;
+    /// 合并帧邻域窗（±帧）——kill 链落地落进窗口才算「在合并帧上」；窗宽是读数口径
+    /// 不是几何声称。
+    const MERGE_WINDOW: u32 = 8;
+
+    // —— 八枚 kill 链 pc（全是指令边界，名目见 doc 头）——
+    const P_SCAN_LATCH: u16 = 0x6ADA;
+    const P_DRAW_TWIN: u16 = 0x6B01;
+    const P_DRAW_KILL: u16 = 0x6B06;
+    const P_DRAW_FX: u16 = 0x6B09;
+    const P_SHELL_KILL: u16 = 0x6010;
+    const P_SHELL_FX: u16 = 0x6013;
+    const P_DETONATE_KILL: u16 = 0x6A6F;
+    const P_FX_ENTRY: u16 = 0x6B1D;
+    const WATCH_SET: [u16; 8] = [
+        P_SCAN_LATCH,
+        P_DRAW_TWIN,
+        P_DRAW_KILL,
+        P_DRAW_FX,
+        P_SHELL_KILL,
+        P_SHELL_FX,
+        P_DETONATE_KILL,
+        P_FX_ENTRY,
+    ];
+
+    /// 退役 store 的 X＝炸弹槽号（`STA $6B51,X`）；壳归零的 X＝壳槽号。
+    fn slots_of(hits: &[(u32, u16, u8)], pc: u16) -> Vec<u8> {
+        hits.iter().filter(|h| h.1 == pc).map(|h| h.2).collect()
+    }
+
+    /// 一窗落点的逐笔 dump（帧号×pc×X）。
+    fn dump_window(center: u32, whits: &[(u32, u16, u8)]) {
+        let body = if whits.is_empty() {
+            "（空）".to_string()
+        } else {
+            whits
+                .iter()
+                .map(|(f, pc, x)| format!("f{f} {pc:#06X} X={x}"))
+                .collect::<Vec<_>>()
+                .join(" / ")
+        };
+        let n = whits.len();
+        println!("  - f{center}±{MERGE_WINDOW} 邻域 {n} 笔：{body}");
+    }
+
+    // —— ① 世界锚（融合，复确认）：【P285d】① 同款 pin ——
+    let control = p263_ride_joint(
+        0x0015,
+        aim_at_the_lowest_bomb_and_fire_only_when_aimed,
+        CAP,
+        Some(WATCH_W2),
+    );
+    assert_eq!(
+        control.death, W2_DEATH,
+        "★W2 对照骑的死亡帧必须仍是 {W2_DEATH}——漏斗漂了，本批读数失去参照"
+    );
+    assert_eq!(
+        control.joint.geometry_green,
+        vec![(W2_GREEN_FRAME, WATCH_W2, 0, false)],
+        "★W2 三闸同帧全绿必须仍是 (f{W2_GREEN_FRAME}, $3064, 0, 暗)"
+    );
+    assert_eq!(
+        control.watch_writes.len(),
+        W2_WATCH_TOTAL,
+        "★W2 对照骑 $3064 写流必须仍是 {W2_WATCH_TOTAL} 笔——漏斗漂了"
+    );
+    let control_writes = control.watch_writes.len();
+    println!(
+        "P285e ① 世界锚（融合）：死 {W2_DEATH}／绿帧 f{W2_GREEN_FRAME}／写流 {control_writes} 笔——pin 全复现"
+    );
+
+    // —— ② defused pc-watch 骑：同种同律，机器 defused，帧体停在八枚 pc 上 ——
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(0x0015);
+    state.law = Some(aim_at_the_lowest_bomb_and_fire_only_when_aimed);
+    state.watch_pcs = WATCH_SET.to_vec();
+    // ★本批全部意义所在的开关（【P166a】）：defused，被看的 pc 才可能真的被坐上去；
+    // 融合层会把它们吞掉，迹就成了假阴性。
+    m.defuse_routines(true);
+    game.arm_page_change_log();
+    let mut watch_writes: Vec<(u32, u8, u8, usize)> = Vec::new();
+    let mut frame = 0u32;
+    let death = loop {
+        let out = bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+            &mut NoTap,
+        );
+        for change in game.page().page_changes() {
+            if change.addr == WATCH_W2 {
+                watch_writes.push((frame, change.before, change.after, p252_slot(change.writer)));
+            }
+        }
+        match out {
+            Some(pc) => {
+                assert_eq!(
+                    pc, KEYLOOP,
+                    "★defused 骑：f{frame} 离开 MAIN 去了 {pc:#06X}，不是键盘环"
+                );
+                break frame;
+            }
+            None => {
+                frame += 1;
+                assert!(frame < CAP, "★defused 骑：这条命在 {CAP} 帧内没死");
+            }
+        }
+    };
+    // ★融合等价，双测——下面每一个 pc 迹读数「说的是台账那个对照世界」的许可证。
+    assert_eq!(
+        death, W2_DEATH,
+        "★defused 骑死在 f{death} 不是 {W2_DEATH}——融合等价在这条命上破了，\
+         下面的 pc 迹读数说的就是另一个世界"
+    );
+    assert_eq!(
+        watch_writes, control.watch_writes,
+        "★defused 骑的 $3064 写流与融合锚不同——两侧不再是同一个世界"
+    );
+    let defused_writes = watch_writes.len();
+    println!(
+        "P285e ② defused 骑：死 {death}／写流 {defused_writes} 笔与融合锚逐字节同——融合等价成立"
+    );
+
+    // —— ③ kill 链 pc 迹读数 ——
+    let hits = &state.watch_hits;
+    let total_stops = hits.len();
+    println!("P285e ③ kill 链 pc 迹（整命 {death} 帧，共 {total_stops} 停）：");
+    let roster: [(u16, &str); 8] = [
+        (P_SCAN_LATCH, "$6ADA 扫描闩（绘制遍摸墨）"),
+        (P_DRAW_TWIN, "$6B01 绘制遍壳归零"),
+        (P_DRAW_KILL, "$6B06 绘制遍退役"),
+        (P_DRAW_FX, "$6B09 绘制遍 JSR $6B1D"),
+        (P_SHELL_KILL, "$6010 壳段遍退役"),
+        (P_SHELL_FX, "$6013 壳段遍 JSR $6B1D"),
+        (P_DETONATE_KILL, "$6A6F 引爆退役"),
+        (P_FX_ENTRY, "$6B1D fx 落地"),
+    ];
+    for (pc, name) in roster {
+        let pc_hits: Vec<(u32, u8)> = hits
+            .iter()
+            .filter(|h| h.1 == pc)
+            .map(|h| (h.0, h.2))
+            .collect();
+        let runs = pc_hits.len();
+        let mut frames: Vec<u32> = pc_hits.iter().map(|h| h.0).collect();
+        frames.dedup();
+        let n_frames = frames.len();
+        let tail = if frames.is_empty() {
+            String::new()
+        } else {
+            let first = frames[0];
+            let last = frames[frames.len() - 1];
+            format!("首 f{first} 末 f{last}")
+        };
+        println!("  - {name}：{runs} 笔／{n_frames} 帧 {tail}");
+    }
+    for (pc, name) in [
+        (P_SHELL_KILL, "$6010 壳段遍"),
+        (P_DRAW_KILL, "$6B06 绘制遍"),
+        (P_DETONATE_KILL, "$6A6F 引爆路"),
+    ] {
+        let slots = slots_of(hits, pc);
+        let total = slots.len();
+        let n0 = slots.iter().filter(|s| **s == 0).count();
+        let n1 = slots.iter().filter(|s| **s == 1).count();
+        println!("  - {name} 退役的炸弹槽（X）：0×{n0}、1×{n1}（共 {total} 笔）");
+    }
+    // fx 落地归因：$6B1D 每一停的前一停点名 caller（JSR 落地无中间指令，两停相邻）。
+    let mut shell_landings = 0usize;
+    let mut draw_landings = 0usize;
+    let mut other_landings: Vec<(u32, u16)> = Vec::new();
+    for (i, hit) in hits.iter().enumerate() {
+        if hit.1 != P_FX_ENTRY {
+            continue;
+        }
+        let caller = if i == 0 { None } else { Some(hits[i - 1].1) };
+        match caller {
+            Some(P_SHELL_FX) => shell_landings += 1,
+            Some(P_DRAW_FX) => draw_landings += 1,
+            _ => other_landings.push((hit.0, caller.unwrap_or(0))),
+        }
+    }
+    let other_n = other_landings.len();
+    let detail = if other_landings.is_empty() {
+        String::new()
+    } else {
+        format!("（{other_landings:?}）")
+    };
+    println!(
+        "  - fx 落地归因：壳段遍 {shell_landings} 笔、绘制遍 {draw_landings} 笔、其他 {other_n} 笔{detail}"
+    );
+    let w1: Vec<(u32, u16, u8)> = hits
+        .iter()
+        .copied()
+        .filter(|h| h.0.abs_diff(W2_GREEN_FRAME) <= MERGE_WINDOW)
+        .collect();
+    let w2: Vec<(u32, u16, u8)> = hits
+        .iter()
+        .copied()
+        .filter(|h| h.0.abs_diff(W2_SECOND_MERGE) <= MERGE_WINDOW)
+        .collect();
+    dump_window(W2_GREEN_FRAME, &w1);
+    dump_window(W2_SECOND_MERGE, &w2);
+    let bomb_draw_frames: Vec<u32> = watch_writes
+        .iter()
+        .filter(|w| w.3 == SLOT_BOMB_DRAW)
+        .map(|w| w.0)
+        .collect();
+    println!("  - 写流 BombDraw 帧：{bomb_draw_frames:?}（应＝合并帧对）");
+    let is_kill_pc = |pc: u16| {
+        pc == P_FX_ENTRY || pc == P_SHELL_KILL || pc == P_DRAW_KILL || pc == P_DETONATE_KILL
+    };
+    let merge1_kill = w1.iter().any(|h| is_kill_pc(h.1));
+    let merge2_kill = w2.iter().any(|h| is_kill_pc(h.1));
+    let fx_total = shell_landings + draw_landings + other_n;
+    let verdict = if fx_total == 0 {
+        "整命零 fx 落地——bomb_shot_fx 在这条命从未执行，破片墨若在场必来自引爆路（读 $6A6F 账）"
+    } else if merge1_kill || merge2_kill {
+        "合并帧邻域有 kill 链落地——绿几何共位帧与击杀同帧（或邻域），记录位直证升级为机器侧事实"
+    } else {
+        "kill 链跑了但不在合并帧邻域——合并帧不是击杀帧，归属另判"
+    };
+    println!(
+        "★P285e 判定：fx 落地共 {fx_total} 笔（壳段 {shell_landings}／绘制 {draw_landings}／其他 {other_n}）；f{W2_GREEN_FRAME} 邻域 kill {merge1_kill}、f{W2_SECOND_MERGE} 邻域 kill {merge2_kill}——{verdict}"
+    );
+}
+
 /// 【P285a】排队①角度维——持管轨迹普查：49 个枪角里，有没有一条持管轨迹能把合并格放上记录位？
 ///
 /// 【P284b】判了单发平移破坏性（挡一帧即世界混沌分岔），【P283g】判了墨侧三来源都差帧
