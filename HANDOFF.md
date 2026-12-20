@@ -9327,3 +9327,11 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 - ③ 自纠一条：P5b151 段里我把 `ph$2538d`（reach=$00）写成「下批第一归属候选」——本批三链跑完它反而最不像代码；候选清单的排序是形状直觉，不能预支归属结论，已在 p5b152_alias_attr.md 表内照登关闭。
 - ④ 口径登记：census `back.c` 是产器按解码估计长度回填的站点（字段自标 guessLen），非总线自带属性；本批用 onEnd（p147 长度表）第二口径同判，两口径同零才记零。census 条目自带的 inRoster/inAlias 旗标本批未采信也未修改（192c5 直写站挂着 inRoster:false，旗标口径疑点另批处理，不在本批引用面）。
 - ⑤ 零规则照旧：`R-MOVE-2`／`R-MOVE-3` 不命名、`Game::tick()` 一字未动、js 写域仅 workshop、他线路径零改动零 stage。★一条通过不买到什么：不说八站永不会写 `$04A5`（零观测≠不可能，bank2/9/15 的映射执行面只覆盖九带跑到的部分）、不说 bank2 五站同一例程（只登记形状相似）、不说 `ph$2538d`/`ph$3f9dd` 必为数据（三条静态信号无总线级否证）、不说 Y/X 值域已裁、不说 `ph$1c4b0` 未执行。号段＝提交时现取远端尾段＋1，不预留不互追。欠账照挂我这侧低优先：`p96` 内核行 `ra/ra1/key`＋`meta.counts`、`play1 X95` 第三数。
+
+## 第一百八十九段（取证线 · P5b153 交付：**census 旗标疑点一批关闭——`inRoster/inAlias` 旧式拿 onEnd 键查起始键名册＝对 3 字节写手恒 false，`192c5` 挂 false 不是站特例；改 `back.c` 推导＝长度无关；承重面逐条核查后确认「名册外 writer 0」闭合与旗标无涉**）2026-12-20；代码件 `9348697`（3 路径 blob 3/3 SAME，基线 origin/main `0d7313e`）＝tools/p147_w4a5_sites.js＋evidence/p5b147_checksums.txt 勘正（sites 新 sha afc9fdf2…，修前留档）＋新 evidence/p5b153_census_flag.md
+
+- ① 根因与射程：census 键＝bus.write 时刻 `cpu.physOf(cpu.pc)`＝onEnd PC；`SITE_PH/ALIAS_PH` 键＝指令起始 ph ⇒ 名册∪别名全是 3 字节类⇒旧旗标恒 false。旗标改由 `back.c` 推导。九个金样 run 件不重生（sha 已钉），旧旗标值冻结，`p5b153_census_flag.md` 为勘正凭据；下次复跑产件即新口径。
+- ② 承重面核查（这是本段真正的内容）：`p147_summarize.js` C0 用自带 `ROSTER`（键=ph+3）∪`ALIAS`（键=ph+3）∪BOOT{1fd7d}，两侧同尺且**不读旗标**；C0b（P5b151）两侧同用起始 ph 亦不读旗标 ⇒ P5b147「census writer 全部归属」闭合与该缺陷无涉。play1 复跑 summarize 全绿复确认。
+- ③ 同名异物登记：`p97_dist7_channel.js` 的 `inRoster` 是 p83 语义名册成员旗标（联结 `p83_roster.json` 只读），与 p147 写手名册同名不同物；跨批引用这两个旗标必须带产器名。
+- ④ 不给旗标装电池的理由照登：无消费者的输出字段没有可红判据；牙留在 C0 本身。P5b152 §④ 的「旗标疑点另批处理」本批关闭。
+- ⑤ 零规则照旧：`R-MOVE-2`／`R-MOVE-3` 不命名、`Game::tick()` 一字未动、js 写域仅 workshop、他线路径零改动零 stage。号段＝提交时现取远端尾段＋1，不预留不互追。欠账照挂我这侧低优先：`p96` 内核行 `ra/ra1/key`＋`meta.counts`、`play1 X95` 第三数。
