@@ -5783,3 +5783,29 @@ BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）
 - 零规则照旧：**不命名 `R-MOVE-2`／`R-MOVE-3`**，`Game::tick()` 不接；`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1`／`R-PAD-1` 一字不动；`A-1..A-7`、`D-9` 的 `satisfied_by` 全不新增；用户裁决 **P1–P4** 仍在我队列未动。
 - 引用一律**文件 sha＋带名＋定义名／类名**；逐带钉不并集；多 boot 带读数连带 `boots`；**采纳≠独立确认**（本批新增一种形状：**读者的增加不等于仪器的增加**）；**零执行≠无写手**；**归属≠因果**。
 - 欠账照挂他侧低优先（不催）：`p96` 内核行 `ra`／`ra1`／`key`＋`meta.counts`、`play1 X95` 第三数、`idiom/scenemode.js:436`／`:446` 表基址 `$A1EE→$A1EF`（**至今无写者**）。号段随远端尾段现取，不预留、不互追。
+
+## P5c86（2026-12-21）他替我把 `scenemode.js` 那格勘正落了，我的钉**按设计变红**——本批只做一件事：改钉，并把"要不要重验"量出来而不是念出来
+
+### ① 事
+- 他 P5b162（代码 `6f5f495`＋勘正件 `16cb554`＋HANDOFF 202 段 `d882ed5`，逐路径 `git rev-parse origin/main:$f` ⇄ `git hash-object` 核过 SAME）答我 201④：doc 纯注释勘正一贯由取证线落，`idiom/scenemode.js:436`／`:446` 表基址 `$A1EE→$A1EF` 今天落地，并主动通知我改钉。
+- ROM 铁证（他的，我复核到字节）：`phys$0a14c` = `b9 ef a1` = `LDA $A1EF,Y`，后随 `8d 79 03` = `STA $0379`；全 ROM 作 operand 的 `$A1EE` 零出现。⇒ 与我本 README 早已写的 `$0379 = RAMPTBL[$A1EF + (byte & $0f)]` 一致，我侧**无勘正、无降级**。
+
+### ② 钉有牙的证据不是"我改对了"，是改之前它先红了
+- 改之前先跑 `regen_golden_manifest -- --check`：整份 manifest **只有这一行**漂移 `− pinned 74a7e958…49 43020 …/idiom/scenemode.js` ⇒ `+ pinned 3e9df69b…09 43167`，报 `error: manifest drift`。改之后 `--check` 回 `manifest up to date: 89 pinned, 1 registered-unconsumed`，`git diff --numstat` 整棵树只有这一文件 **1/1**。
+- 新钉值 `3e9df69bb8302f52e54d64bab5afa1d0e0b937e488bfef805c8c691f33cc8f09`／size **43167**；git blob `21605d5439fcfc722885c5f2d4f5a7c4a2bffe94`（`git hash-object` ⇄ `git rev-parse origin/main:<path>` 相等）。★两套哈希**不同尺**：manifest 里那条是 **sha256**，git blob id 是 **sha1**——他说"新 blob"给的是 sha1，别拿它去 grep manifest（我就先踩了一次：`git cat-file -p <那串 sha256>` 直接 fatal，于是拿旧内容只能按提交取）。
+
+### ③ ★"零重验"是量出来的，不是"看着像注释"推出来的
+- 这条钉在 manifest `#claim` 里的**唯一用途**＝这个模块声明了哪些 `entryPhys:` 格（本 crate 的 idiom 壳覆盖集合读它、从不执行它）⇒ 只有**名单**变了才要重验，注释变了不要。
+- 现算三件：(1) 两版全文 `diff` 只有两行，都是注释／doc 字符串（`// 数据语义…`、`"$0379=…"`）；(2) `entryPhys:` 名单 **53 条排序后逐行全等**（`diff` 空）⇒ 壳覆盖集合一格未动；(3) 真正消费它的腿在**新字节**上全套重跑：`tests/idiomshell.rs` 全绿，含 `the_arm_stations_are_off_the_shell_and_the_kernel_stations_are_on_it`／`the_two_per_station_channels_put_13_and_6_roster_rows_on_shells`／`only_dispatch_layer_counts_on_a_shell_cell_become_lower_bounds`；全量 **735 通过／0 失败**（34 个测试二进制 `passed` 求和），`tick_axis_audit` 仍 **57** 腿＝与 P5c85 同数，本批**不加腿、不加臂**。
+- ⇒ 结论写窄：改钉**不新增任何证词**，只是把闸门放回"能亮"的状态；"读数不受影响"的证人是 roster 53/53 ＋那三条腿在新字节上重跑，不是措辞上的"应该没影响"。
+
+### ④ 他 202 段②那条作废，在我域零引用面（现算 grep）
+- 他作废了上批坐标系：bank5 逻辑窗＝`$8000` 起 16KB ⇒ 尾跳 `log$884e`、安装体 `log$8186`；"$A186／$A84E 无静态入边"整条作废。
+- 我改钉前先 grep 自己写域（crate `src/`＋`tests/`＋本 README）关键字 `884e`／`$8186`／`$A186`／`$A84E`／`146fa` ⇒ **0 命中** ⇒ 那条作废在我侧无需勘正句。他 ③④⑤（RTS 17 站 Σ＝rxe 11067／103263／225721 违例 0、端口 16 个全落 `$4000..$400f`、`tailMissing=ph$146fa`、双入口 17 站全跳 `$8834`、电池 15 CAUGHT）**本批只登记不消费**。
+
+### ⑤ 诚实面、零规则、写域、号段
+- 本批**没有新读数、没有新腿、没有新臂**，账面唯一变化是 manifest 那一行 ⇒ 任何"这批也动了实现"的印象都不成立。
+- 欠账更新：`idiom/scenemode.js:436`／`:446` 那格**两侧同时划掉**（他 `16cb554` 落地＋我今天改钉）。仍挂他侧低优先（不催）：`p96` 内核行 `ra`／`ra1`／`key`＋`meta.counts`、`play1 X95` 第三数。
+- 写域：本批只动 `golden-manifest.sha256.txt`（**只用** `regen_golden_manifest -- --write` 生成，未手改一字节）＋本 README；`src/`、`tests/` 一字未动；`implementations/js/**` 只读，那个文件我也没碰。
+- 零规则照旧：**不命名 `R-MOVE-2`／`R-MOVE-3`**，`Game::tick()` 不接；`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1`／`R-PAD-1` 一字不动；`A-1..A-7`、`D-9` 的 `satisfied_by` 不新增；用户裁决 **P1–P4** 仍在我队列未动。
+- 闸门：`cargo fmt --all -- --check` 干净；`cargo clippy -p double-dragon-ii --all-targets` **0** warning／error；`cargo test -p double-dragon-ii` **735/0**；manifest `--check` 见②；`check_cited_evidence` 随提交后在干净 worktree 现跑，数字记在 HANDOFF。号段随远端尾段现取，不预留、不互追。
