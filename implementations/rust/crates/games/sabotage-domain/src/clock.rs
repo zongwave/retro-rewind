@@ -114,8 +114,8 @@ use crate::updates::{
     update_paras_with_page, update_shells, update_shells_with_page_and_tails, update_shrapnel,
     update_shrapnel_with_page_and_tails, zero_shell_twin, BombDetonationWorld, BombFrameWorld,
     BombScanWindow, BombScreenFrame, FireWorld, FrameHeadWorld, GunTimerOutcome, GunTimerWorld,
-    ParaDropWorld, ParaWorld, ReseatReport, ShellCollisionWorld, ShellTailReport, ShellTails,
-    ShrapnelPageWorld, ShrapnelTailReport, ShrapnelTails,
+    ParaDropWorld, ParaLandingDebt, ParaWorld, ReseatReport, ShellCollisionWorld, ShellTailReport,
+    ShellTails, ShrapnelPageWorld, ShrapnelTailReport, ShrapnelTails,
 };
 
 /// Advance the domain model by one fixed-step frame.
@@ -396,14 +396,17 @@ impl FrameSound {
 }
 
 /// What one frame body hands its caller: the speaker axis, plus the reseat
-/// cycle's decline report of 【P227b】/【P289a】.
+/// cycle's decline report of 【P227b】/【P289a】 and the para pass's decline
+/// report of 【P289b】.
 ///
-/// Both halves **report** the frame and carry none of it, which is why either can
-/// sit on a `Game` without moving a state fold — see `FrameSound`'s own note.
-/// `reseat` is `None` for every frame whose `$5981`/`$599F` scan found its
-/// column inside the 40-column board and whose dug height stayed inside the
-/// 16-entry stop-row table, which is every frame of every corpus this
-/// workspace has measured.
+/// Every part **reports** the frame and carries none of it, which is why any of
+/// them can sit on a `Game` without moving a state fold — see `FrameSound`'s
+/// own note. `reseat` is `None` for every frame whose `$5981`/`$599F` scan
+/// found its column inside the 40-column board and whose dug height stayed
+/// inside the 16-entry stop-row table, and `para_landing_debt` is `None` for
+/// every frame whose eight `$4B04` landing reads stayed inside the ground and
+/// stop-row tables — each is every frame of every corpus this workspace has
+/// measured.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameReport {
     /// The frame's `$C030` budget.
@@ -412,6 +415,10 @@ pub struct FrameReport {
     /// (【P227b】) or the dug height left the stop-row table (【P289a】);
     /// see [`ReseatReport`].
     pub reseat: Option<ReseatReport>,
+    /// 【P289b】The `$4ABE` para pass declined the frame — a `$4B04` landing
+    /// read ran off the 40-column ground table or the 16-entry stop-row table;
+    /// see [`ParaLandingDebt`].
+    pub para_landing_debt: Option<ParaLandingDebt>,
 }
 
 pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) -> FrameReport {
@@ -620,7 +627,7 @@ fn frame_body(
     // landing legs write straight into it at the machine's moment — `$4B50`/
     // `$4B57` (`7/0` free fall) or `$4B6D`/`$4B70` (`0/0` safe landing), both
     // ahead of call A below.
-    match page_frame.as_mut() {
+    let para_landing_debt = match page_frame.as_mut() {
         Some(pf) => update_paras_with_page(
             &mut snapshot.paras,
             &mut ParaWorld {
@@ -644,7 +651,7 @@ fn frame_body(
                 sound: &mut snapshot.sound_pair,
             },
         ),
-    }
+    };
     // `$4135`: check_button #1 — the `$4263` group's call, right after
     // `update_paras` (the machine's `make_sounds`/`update_shells` follow;
     // make_sounds touches no modelled byte). A fire request runs the
@@ -1052,6 +1059,7 @@ fn frame_body(
             rotor_strobes: rotor,
         },
         reseat,
+        para_landing_debt,
     }
 }
 

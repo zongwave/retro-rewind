@@ -46,7 +46,7 @@ use crate::score::Bcd16;
 use crate::screen::{BombDrawLog, RngArrivals, ScoreArrivals, Screen};
 use crate::state::{DomainSnapshot, Printout};
 use crate::text::TextPage;
-use crate::updates::ReseatReport;
+use crate::updates::{ParaLandingDebt, ReseatReport};
 
 /// One game session: the world a frame acts on, **owned**.
 ///
@@ -94,6 +94,12 @@ pub struct Game {
     /// move a state fold — and, unlike the panics they replace, they cannot end
     /// a ride whose board simply ran past the end of a table the domain owns.
     last_reseat: Option<ReseatReport>,
+    /// 【P289b】The `$4ABE` para pass's decline report for the last frame body
+    /// this session ran (a `$4B04` landing read that ran off the ground or
+    /// stop-row tables). Read it with [`Game::para_landing_debt`]. The same
+    /// reason as `last_reseat`: it reports the frame rather than carrying any
+    /// of it, so it cannot move a state fold.
+    last_para_landing_debt: Option<ParaLandingDebt>,
     /// The `$C000` **key latch** — the board's, not the program's — now owned by
     /// the session. 【P175a】
     ///
@@ -161,6 +167,7 @@ impl Game {
             text,
             last_sound: None,
             last_reseat: None,
+            last_para_landing_debt: None,
             keyboard: KeyLatch::at_rest(),
         }
     }
@@ -211,6 +218,7 @@ impl Game {
             text: Some(text),
             last_sound: None,
             last_reseat: None,
+            last_para_landing_debt: None,
             keyboard: KeyLatch::at_rest(),
         }
     }
@@ -358,6 +366,7 @@ impl Game {
         let report = tick_with_screen(&mut self.snapshot, &mut frame, input);
         self.last_sound = Some(report.sound);
         self.last_reseat = report.reseat;
+        self.last_para_landing_debt = report.para_landing_debt;
         // `$4173`: the frame body clears the key strobe it just read, and warm
         // init's own `STX $C010` at `$4041` clears it again on a frame that dies —
         // idempotent, so one call covers both. A session driven from the board
@@ -496,6 +505,7 @@ impl Game {
         let report = update_game_with_screen(&mut self.snapshot, &mut frame, input);
         self.last_sound = Some(report.sound);
         self.last_reseat = report.reseat;
+        self.last_para_landing_debt = report.para_landing_debt;
         RestartOutcome::Restarted
     }
 
@@ -603,6 +613,15 @@ impl Game {
     #[must_use]
     pub const fn reseat_report(&self) -> Option<ReseatReport> {
         self.last_reseat
+    }
+
+    /// 【P289b】The `$4ABE` para pass's decline report for the last frame body
+    /// this session ran — `None` while the session has not run one, and `None`
+    /// for every frame whose eight `$4B04` landing reads stayed inside the
+    /// ground and stop-row tables. See [`ParaLandingDebt`].
+    #[must_use]
+    pub const fn para_landing_debt(&self) -> Option<ParaLandingDebt> {
+        self.last_para_landing_debt
     }
 
     /// Park the sound latch `$6CD5:$6CD6` to a pair the forensics band also parked

@@ -3310,6 +3310,12 @@ pub(crate) fn bot_ride_frame(
          or the dug height left the stop-row table; from here the page this diff \
          compares is not a page the model is painting"
     );
+    assert_eq!(
+        game.para_landing_debt(),
+        None,
+        "frame {frame}: the para pass declined the frame — a $4B04 landing read left the ground or the stop-row tables; \
+         from here the para records are not records the model resolved"
+    );
     latch.advance();
     let spkr_before = m.bus.spkr;
     let pc = if state.watch_pcs.is_empty() {

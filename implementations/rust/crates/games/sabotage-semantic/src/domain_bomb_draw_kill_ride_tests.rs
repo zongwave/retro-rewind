@@ -16087,6 +16087,11 @@ fn p287e_the_per_store_log_on_the_first_world_names_every_stroke_of_the_thirteen
             None,
             "frame {frame}: the reseat cycle declined the frame (city edge or stop-row debt)"
         );
+        assert_eq!(
+            game.para_landing_debt(),
+            None,
+            "frame {frame}: the para pass declined the frame — a $4B04 landing read left the ground or the stop-row tables"
+        );
         latch.advance();
         let spkr_before = m.bus.spkr;
         // —— 帧体步进：与 ride_frame_body_watched 同一指令序列、同边界；
@@ -16806,6 +16811,11 @@ fn p287g_the_previous_writer_closure_of_the_thirteen_chains_and_the_intra_add_re
             game.reseat_report(),
             None,
             "frame {frame}: the reseat cycle declined the frame (city edge or stop-row debt)"
+        );
+        assert_eq!(
+            game.para_landing_debt(),
+            None,
+            "frame {frame}: the para pass declined the frame — a $4B04 landing read left the ground or the stop-row tables"
         );
         latch.advance();
         let spkr_before = m.bus.spkr;
@@ -17720,6 +17730,11 @@ fn p288a_the_mask_aware_w_closure_of_the_thirteen_chains_and_the_spray_frag_cens
             game.reseat_report(),
             None,
             "frame {frame}: the reseat cycle declined the frame (city edge or stop-row debt)"
+        );
+        assert_eq!(
+            game.para_landing_debt(),
+            None,
+            "frame {frame}: the para pass declined the frame — a $4B04 landing read left the ground or the stop-row tables"
         );
         latch.advance();
         let spkr_before = m.bus.spkr;
@@ -19006,6 +19021,11 @@ fn p288b_the_flier_x_vel_value_range_closure_spawn_sites_and_the_full_life_hit_c
             game.reseat_report(),
             None,
             "frame {frame}: the reseat cycle declined the frame (city edge or stop-row debt)"
+        );
+        assert_eq!(
+            game.para_landing_debt(),
+            None,
+            "frame {frame}: the para pass declined the frame — a $4B04 landing read left the ground or the stop-row tables"
         );
         latch.advance();
         let spkr_before = m.bus.spkr;
@@ -20403,6 +20423,11 @@ fn p288c_the_add_slot_allocation_mechanism_closure_three_way_write_path_census_a
             game.reseat_report(),
             None,
             "frame {frame}: the reseat cycle declined the frame (city edge or stop-row debt)"
+        );
+        assert_eq!(
+            game.para_landing_debt(),
+            None,
+            "frame {frame}: the para pass declined the frame — a $4B04 landing read left the ground or the stop-row tables"
         );
         latch.advance();
         let spkr_before = m.bus.spkr;

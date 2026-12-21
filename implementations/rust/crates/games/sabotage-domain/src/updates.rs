@@ -1177,14 +1177,55 @@ pub const PARA_STOP_ROW: [u8; 16] = [
 /// `domain_para_landing_tests.rs`) pins the reading on the machine.
 ///
 /// The index cannot run off the table: `$4B25` turns a zero-height column away
-/// before the dig, and heights at or past the 16 entries are outside the
-/// `ParaWorld` contract (the same bound [`update_paras`] asserts for the landing
-/// check itself), so `height - 1` is always `0..=14`.
+/// before the dig, and the `$4B04` landing check declines heights at or past
+/// the 16 entries before this branch can run (【P289b】turned the bound it used
+/// to assert into a named decline), so `height - 1` is always `0..=14`. The
+/// panic below is now a contract guard the landing decline enforces upstream,
+/// not a reachable exit.
 fn para_collateral_spray_row(height_found: u8) -> u8 {
     let index = usize::from(height_found.wrapping_sub(1));
     PARA_STOP_ROW.get(index).copied().unwrap_or_else(|| {
         panic!("ground height {height_found} indexes $4D4A+{index} past the table")
     })
+}
+
+/// 【P289b】A para record whose `$4B04` landing read ran off the tables the
+/// domain owns, and the pass it belongs to declined to resolve.
+///
+/// The machine answers an out-of-table read with whatever bytes follow the
+/// table — it never stops — but those bytes are not state the domain owns, so
+/// the frame is **reported, never carried** (the P227b rule): the record keeps
+/// the mirror and the motion the machine ran **before** its out-of-table read,
+/// the landing resolution and the sprite legs are refused, and every later
+/// slot freezes at the state the frame found it in. A pre-scan cannot decide
+/// this in advance: the landing reads happen mid-pass and the raises and digs
+/// of the slots before the debt change what a later slot's read sees.
+///
+/// `Game` keeps the last one for the frame (`Game::para_landing_debt`, the
+/// same shape as `Game::reseat_report`) and `sabotage-semantic`'s rides assert
+/// every frame keeps seeing `None`, so a decline cannot slip into a long-run
+/// diff unannounced.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ParaLandingDebt {
+    /// The slot the pass stopped on, in the eight-record table.
+    pub slot: u8,
+    /// Which of the landing check's two reads ran off its table, and the
+    /// column/height the machine's read would have used.
+    pub kind: ParaLandingDebtKind,
+}
+
+/// The two reads the `$4B04` landing check makes, and where each runs off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ParaLandingDebtKind {
+    /// `$43E5,X` with `X` at or past column 40: the machine reads the bytes
+    /// that follow the ground table — `$440D` is the difficulty ramp the
+    /// reseat scan's right half digs (P227b measured), and past it the
+    /// program's own code (`$44E4`/`$44E5`). None of it is ground.
+    ColumnOutsideTable { column: u8 },
+    /// `LDX $4D4A,Y` with `Y = height` at or past the 16 entries: the machine
+    /// reads `$4D5A`'s `$10/$20/$40/$80` and then the hires line-address table
+    /// (P230a measured). The domain owns none of those bytes.
+    HeightOutsideTable { column: u8, height: u8 },
 }
 
 /// The state the `$4ABE` landing branch touches beyond the para records.
@@ -1331,8 +1372,20 @@ pub struct ParaWorld<'a> {
 ///
 /// Note: the JS idiom comment "five para records" is stale — the loop bound
 /// `$28` with stride 5 walks eight records, matching `PARA_SLOTS`.
-pub fn update_paras(paras: &mut [Para; PARA_SLOTS], world: &mut ParaWorld) {
-    update_paras_inner(paras, world, None);
+///
+/// # Panics
+///
+/// The `$4B04` landing check itself no longer panics: 【P289b】turned both of
+/// its out-of-table reads into the named decline the return value carries
+/// ([`ParaLandingDebt`]). The remaining panic surface is the sub-routine
+/// contract guards — [`para_collateral_spray_row`]'s table read, whose
+/// precondition (height `1..=15`) the landing decline now enforces upstream —
+/// and the score and shrapnel routines' own bounds.
+pub fn update_paras(
+    paras: &mut [Para; PARA_SLOTS],
+    world: &mut ParaWorld,
+) -> Option<ParaLandingDebt> {
+    update_paras_inner(paras, world, None)
 }
 
 /// `$4ABE` with the **page in hand**, so the two sprite legs run at the
@@ -1355,15 +1408,15 @@ pub fn update_paras_with_page(
     paras: &mut [Para; PARA_SLOTS],
     world: &mut ParaWorld,
     page: &mut Screen,
-) {
-    update_paras_inner(paras, world, Some(page));
+) -> Option<ParaLandingDebt> {
+    update_paras_inner(paras, world, Some(page))
 }
 
 fn update_paras_inner(
     paras: &mut [Para; PARA_SLOTS],
     world: &mut ParaWorld,
     mut page: Option<&mut Screen>,
-) {
+) -> Option<ParaLandingDebt> {
     for index in 0..PARA_SLOTS {
         // $4AC2-$4BC2: mirror the record, advance it one frame and resolve
         // a landing. The block yields what the two sprite legs consume:
@@ -1413,15 +1466,38 @@ fn update_paras_inner(
 
             // $4B04: landing check against the ground column's stop row.
             let column = para.x as usize;
-            assert!(
-                column < GROUND_COLUMNS,
-                "para column {column} out of the ground table"
-            );
+            // 【P289b】Both reads the machine makes here can run off tables the
+            // domain owns, and the machine answers with whatever bytes follow
+            // them: `$43E5,X` past column 39 reads the difficulty ramp and the
+            // program's own code (P227b measured `$440D`/`$44E4`/`$44E5`), and
+            // `LDX $4D4A,Y` at a height of 16 or more reads `$4D5A`'s
+            // `$10/$20/$40/$80` and the hires line-address table (P230a
+            // measured). A record whose read leaves either table is declined,
+            // not panicked: the mirror and the motion above ran before the read
+            // and stay (the P227b rule — the report keeps the writes it can
+            // own), the landing resolution and the sprite legs below are
+            // refused, and every later slot freezes at the state the frame
+            // found it in, because from the machine's out-of-table read onward
+            // the machine's world is bytes the domain does not own. A pre-scan
+            // cannot decide this in advance: the landing reads happen mid-pass
+            // and the raises and digs of the slots before the debt change what
+            // a later slot's read sees.
+            if column >= GROUND_COLUMNS {
+                return Some(ParaLandingDebt {
+                    slot: index as u8,
+                    kind: ParaLandingDebtKind::ColumnOutsideTable { column: para.x },
+                });
+            }
             let ground_height = world.ground[column];
-            assert!(
-                ground_height < PARA_STOP_ROW.len() as u8,
-                "ground height {ground_height} exceeds the stop-row table"
-            );
+            if ground_height >= PARA_STOP_ROW.len() as u8 {
+                return Some(ParaLandingDebt {
+                    slot: index as u8,
+                    kind: ParaLandingDebtKind::HeightOutsideTable {
+                        column: para.x,
+                        height: ground_height,
+                    },
+                });
+            }
             let stop_row = PARA_STOP_ROW[ground_height as usize];
             if stop_row >= para.y {
                 // $4B0D: the record keeps flying; $79/$7D keep the pre-motion
@@ -1547,6 +1623,7 @@ fn update_paras_inner(
             spawn_para_shrapnel(&mut page, world, cand, 1);
         }
     }
+    None
 }
 
 /// `$5BB8`: `IncreaseScore` — XOR the delta's low byte into the RNG low
@@ -6336,6 +6413,149 @@ mod tests {
         assert_eq!(paras[0].y, 180);
         assert_eq!(paras[0].status, 3);
         assert_eq!(world.ground[5], 0);
+    }
+
+    #[test]
+    fn a_height_debt_freezes_the_pass_after_the_debt_slots_motion() {
+        // 【P289b】The machine's `$4B04` reads ground[9] = 17 and answers with
+        // the bytes after `$4D4A` (P230a measured `$4D5A`'s `$10/$20/$40/$80`,
+        // then the hires line-address table). The domain declines: slot 0's
+        // honest SafeLanding keeps every write it made, slot 4 keeps the mirror
+        // and the motion the machine ran before its out-of-table read, and the
+        // slots after it freeze at the state the frame found them in — from the
+        // machine's garbage read onward the machine's world is bytes the domain
+        // does not own.
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(3, 5, 180); // chute over column 5 (ground 0): lands.
+        paras[4] = para(3, 9, 5); // chute over column 9 (ground 17): debt.
+        paras[5] = para(2, 12, 100); // active when the pass freezes.
+        let frozen_fifth = paras[5];
+        let mut world = ParaLandingWorld::new();
+        world.ground[9] = 17;
+        let debt = update_paras(&mut paras, &mut world.para_world());
+        assert_eq!(
+            debt,
+            Some(ParaLandingDebt {
+                slot: 4,
+                kind: ParaLandingDebtKind::HeightOutsideTable {
+                    column: 9,
+                    height: 17
+                }
+            })
+        );
+        // Slot 0: the honest SafeLanding keeps everything the machine wrote.
+        assert_eq!(
+            paras[0],
+            Para {
+                status: 0,
+                old_status: 0,
+                x: 5,
+                y: 181,
+                old_y: 180
+            }
+        );
+        assert_eq!(world.ground[5], 1);
+        assert_eq!(world.sound, [0, 0]);
+        // Slot 4: the mirror and the motion ran before the read and stay; the
+        // resolution and the legs are refused.
+        assert_eq!(
+            paras[4],
+            Para {
+                status: 3,
+                old_status: 3,
+                x: 9,
+                y: 6,
+                old_y: 5
+            }
+        );
+        assert_eq!(world.ground[9], 17, "the declined read raises nothing");
+        // The slots after the debt: frozen at the frame head.
+        assert_eq!(paras[5], frozen_fifth);
+        // A SafeLanding pays no score and spawns no shrapnel, so the decline
+        // leaves both exactly as the frame found them.
+        assert_eq!(world.score, Bcd16::new(0x34, 0x12));
+        assert!(world.shrapnel.iter().all(|s| s.status == 0));
+    }
+
+    #[test]
+    fn a_height_fifteen_lands_and_the_next_read_of_sixteen_declines() {
+        // The bound is 16, on both sides: a column at height 15 still answers
+        // (the read is in-table; the SafeLanding raise to 16 is a write, not a
+        // read), and the next frame's read of 16 is the first declined one.
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(3, 5, 180);
+        let mut world = ParaLandingWorld::new();
+        world.ground[5] = 15;
+        let debt = update_paras(&mut paras, &mut world.para_world());
+        assert_eq!(debt, None, "height 15 is the last in-table read");
+        assert_eq!(
+            world.ground[5], 16,
+            "the SafeLanding raise is a write, not a read"
+        );
+        assert_eq!(paras[0].status, 0);
+        // Frame two: a chute over the column the last SafeLanding raised.
+        paras[1] = para(3, 5, 20);
+        let debt = update_paras(&mut paras, &mut world.para_world());
+        assert_eq!(
+            debt,
+            Some(ParaLandingDebt {
+                slot: 1,
+                kind: ParaLandingDebtKind::HeightOutsideTable {
+                    column: 5,
+                    height: 16
+                }
+            })
+        );
+        assert_eq!(
+            paras[1],
+            Para {
+                status: 3,
+                old_status: 3,
+                x: 5,
+                y: 21,
+                old_y: 20
+            }
+        );
+        assert_eq!(world.ground[5], 16, "the declined frame raises nothing");
+    }
+
+    #[test]
+    fn a_column_debt_hands_the_page_to_no_one() {
+        // `$43E5,X` with X = 47 reads the bytes after the ground table —
+        // `$440D` is the difficulty ramp the reseat scan's right half digs
+        // (P227b measured), and past it the program's own code (`$44E4`/
+        // `$44E5`). The domain declines: the record keeps the mirror and the
+        // motion the machine ran before the read, and the page stays byte for
+        // byte what it arrived as — the decline draws nothing, and no later
+        // slot's legs run either.
+        let mut page = Screen::new();
+        let before = *page.page();
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(3, 47, 100); // chute past the 40-column board.
+        paras[1] = para(2, 12, 100); // active when the pass freezes.
+        let frozen_second = paras[1];
+        let mut world = ParaLandingWorld::new();
+        let debt = update_paras_with_page(&mut paras, &mut world.para_world(), &mut page);
+        assert_eq!(
+            debt,
+            Some(ParaLandingDebt {
+                slot: 0,
+                kind: ParaLandingDebtKind::ColumnOutsideTable { column: 47 }
+            })
+        );
+        assert_eq!(
+            paras[0],
+            Para {
+                status: 3,
+                old_status: 3,
+                x: 47,
+                y: 101,
+                old_y: 100
+            }
+        );
+        assert_eq!(*page.page(), before, "the decline drew nothing");
+        assert_eq!(paras[1], frozen_second, "and no later slot's legs ran");
+        assert_eq!(world.ground, [0; GROUND_COLUMNS], "the read raised nothing");
     }
 
     #[test]
