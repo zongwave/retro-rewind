@@ -1952,12 +1952,19 @@ pub const AUDITOR_MODULE: &str = "golden_audit";
 /// or read a published table back. It is not an input to any differential. If an evidence
 /// file ever became a differential input, the place that gets registered is `CHANNELS` and
 /// the golden manifest — not this list.
+///
+/// `workshop_dir` was added here in P5c84 for the same reason and with the same limit: it exists
+/// only so [`w4a5_dispatch_provenance_findings`] can resolve the identities a published file
+/// claims for itself (the generator it names, the summarizer, the tape it replayed) and hash
+/// them. Nothing in a differential reads through it, and the files it resolves are deliberately
+/// **not** pinned — their tools and tapes are theirs to regenerate.
 pub const AUDITOR_PATH_HELPERS: &[&str] = &[
     "crate_dir",
     "default_manifest_path",
     "evidence_dir",
     "repo_root",
     "tapes_dir",
+    "workshop_dir",
 ];
 
 /// One `(module, source text)` pair of the compile-time snapshot the test crate
@@ -4264,6 +4271,177 @@ pub enum TickUpstreamFinding {
         gate_channel: usize,
         arrival_channel: usize,
     },
+    /// Their dispatcher file (`dd2-dispatcher/v1`) stopped being the schema this crate read, so
+    /// the columns below were copied out of something else.
+    DispatcherSchemaDiffers { found: String },
+    /// Their landing file (`dd2-dispatch-targets/v1`) stopped being the schema this crate read.
+    LandingSchemaDiffers { found: String },
+    /// A band this crate's dispatch register is copied from is gone from either file, so those
+    /// rows are nobody's reading any more.
+    DispatchBandMissing { band: &'static str },
+    /// A count this crate transcribed from their two files moved.
+    DispatchCountDiffers {
+        band: &'static str,
+        key: &'static str,
+        published: usize,
+        registered: usize,
+    },
+    /// The PRG window signature at dispatch time moved, which is the condition the counts were
+    /// taken under rather than one of the counts.
+    DispatchSignatureDiffers {
+        band: &'static str,
+        published: String,
+        registered: String,
+    },
+    /// The set of table indices this band ever dispatched with is no longer the roster this crate
+    /// copied — the reading that `pause` never selected two of the twelve.
+    DispatchIndexRosterDiffers {
+        band: &'static str,
+        published: Vec<String>,
+        registered: Vec<String>,
+    },
+    /// The dispatcher stopped balancing: the three successor columns no longer cover the
+    /// dispatches, or one of its two histograms no longer counts them.
+    DispatchLedgerDiffers {
+        band: &'static str,
+        dispatches: usize,
+        landed_ok: usize,
+        nmi: usize,
+        other: usize,
+        index_histogram: usize,
+        landing_histogram: usize,
+    },
+    /// The interval ledger stopped closing: intervals do not equal the landed dispatches, closes
+    /// do not equal opens, an interval is still open at the end, or more intervals were cut by a
+    /// reset than that band's boots can account for.
+    DispatchIntervalLedgerDiffers {
+        band: &'static str,
+        opened: usize,
+        closed: usize,
+        opened_total: usize,
+        landed_ok: usize,
+        closed_at_boot: usize,
+        boots: usize,
+        unbalanced: usize,
+    },
+    /// A landing's closure reasons no longer partition its intervals, so the split this crate
+    /// aggregates would be a sample of the buckets rather than the whole.
+    DispatchReasonSplitDiffers {
+        band: &'static str,
+        target: String,
+        reason_total: usize,
+        events: usize,
+    },
+    /// Their depth model gave up for a reason this crate has never registered, so the aggregate
+    /// below silently stops being the whole story.
+    DispatchReasonBucketUnregistered {
+        band: &'static str,
+        target: String,
+        bucket: String,
+    },
+    /// A landing other than the no-op one handed control back, which is the day "of the twelve
+    /// landings, one returns and eleven do not" stops being the reading.
+    DispatchReturnOutsideNoopTarget {
+        band: &'static str,
+        target: String,
+        rts: usize,
+    },
+    /// The no-op landing is no longer one instruction, one cell, and a one-cell set, so the single
+    /// landing whose shape could be read as ownership is no longer that shape.
+    DispatchNoopTargetNotNoop {
+        band: &'static str,
+        target: String,
+        events: usize,
+        single_instruction: usize,
+        max_ins: usize,
+        set_size: usize,
+    },
+    /// The `cap` bucket disagrees with the 400-instruction ceiling this crate registers, so the
+    /// bucket would count intervals their model never ran out of patience on.
+    DispatchCapCeilingMoved {
+        band: &'static str,
+        target: String,
+        max_ins: usize,
+        cap_bucket: usize,
+    },
+    /// The cell that every non-noop landing's execution set bottoms at moved, so the shape that
+    /// *forbids* reading `setSize` as ownership would be a different shape.
+    DispatchSetFloorMoved {
+        band: &'static str,
+        target: String,
+        set_min: String,
+    },
+    /// A landing's interval count exceeded the dispatcher's count for the same target, which is
+    /// the impossible direction: every intervalled dispatch is also a counted arrival.
+    DispatchLandingCellInverted {
+        band: &'static str,
+        target: String,
+        dispatched: usize,
+        events: usize,
+    },
+    /// The per-cell deltas between the two files no longer add up to the band's preemption count,
+    /// so the difference between the two counts is no longer fully explained by the NMIs.
+    DispatchNmiLandingTotalDiffers {
+        band: &'static str,
+        delta_total: usize,
+        nmi: usize,
+    },
+    /// The cells the deltas sit at are not the cells this crate registered, which is the same
+    /// total arrived at by a different story.
+    DispatchNmiLandingCellsDiffer {
+        band: &'static str,
+        published: Vec<String>,
+        registered: Vec<String>,
+    },
+    /// The `Y → target` table the dispatcher publishes is no longer the map this crate copied, so
+    /// the per-band joins above matched on a different map than the file reads.
+    DispatchIndexMapDiffers {
+        index: &'static str,
+        published: String,
+        registered: String,
+    },
+    /// An index was dispatched with but its landing opened no intervals, which leaves the two
+    /// files disagreeing about that index with no preemption to account for it.
+    DispatchIndexLandingMissing {
+        band: &'static str,
+        index: &'static str,
+        target: String,
+    },
+    /// The selector `$00` no longer lands on the no-op target's count in both channels, so the one
+    /// landing this crate can point at by selector is no longer that one.
+    DispatchSelectorZeroDiffers {
+        band: &'static str,
+        selector_zero: usize,
+        dispatched: usize,
+        events: usize,
+    },
+    /// The closure split derived from their landing file is no longer the split this crate
+    /// registers. This is the arm that catches a silently re-introduced transcription typo.
+    DispatchAggregateSplitDiffers {
+        derived: W4A5DispatchAggregate,
+        registered: W4A5DispatchAggregate,
+    },
+    /// No landing carried a closure reason at all, so the aggregate above was derived from an
+    /// empty sample and proves nothing about the split.
+    DispatchAggregateSplitUnwitnessed { bands: usize },
+    /// The landing file names a producer, summarizer, dispatcher file, or tape whose identity it
+    /// states in a form this crate cannot check (empty, non-hex, or a length that is not a full
+    /// sha where a full sha is what the field claims to be).
+    DispatchProvenanceUnclaimable { which: String, claimed: String },
+    /// The bytes the landing file says produced it are not those bytes any more.
+    DispatchProvenanceMoved {
+        which: String,
+        claimed: String,
+        actual: String,
+        path: String,
+    },
+    /// The thing the landing file names as its producer is not on this disk, so its claim is
+    /// unverifiable here rather than false.
+    DispatchProvenanceUnreadable {
+        which: String,
+        path: String,
+        error: String,
+    },
 }
 
 /// Which leg of `tests/tick_axis_audit.rs` answers for an arm of [`TickUpstreamFinding`].
@@ -4343,7 +4521,32 @@ impl TickUpstreamFinding {
             | TickUpstreamFinding::Gate12ComparedCellUnnamed { .. }
             | TickUpstreamFinding::Gate12OutcomeValueOutside { .. }
             | TickUpstreamFinding::Gate12WriterDomainAtGate { .. }
-            | TickUpstreamFinding::Gate12CrossChannelDiffers { .. } => {
+            | TickUpstreamFinding::Gate12CrossChannelDiffers { .. }
+            | TickUpstreamFinding::DispatcherSchemaDiffers { .. }
+            | TickUpstreamFinding::LandingSchemaDiffers { .. }
+            | TickUpstreamFinding::DispatchBandMissing { .. }
+            | TickUpstreamFinding::DispatchCountDiffers { .. }
+            | TickUpstreamFinding::DispatchSignatureDiffers { .. }
+            | TickUpstreamFinding::DispatchIndexRosterDiffers { .. }
+            | TickUpstreamFinding::DispatchLedgerDiffers { .. }
+            | TickUpstreamFinding::DispatchIntervalLedgerDiffers { .. }
+            | TickUpstreamFinding::DispatchReasonSplitDiffers { .. }
+            | TickUpstreamFinding::DispatchReasonBucketUnregistered { .. }
+            | TickUpstreamFinding::DispatchReturnOutsideNoopTarget { .. }
+            | TickUpstreamFinding::DispatchNoopTargetNotNoop { .. }
+            | TickUpstreamFinding::DispatchCapCeilingMoved { .. }
+            | TickUpstreamFinding::DispatchSetFloorMoved { .. }
+            | TickUpstreamFinding::DispatchLandingCellInverted { .. }
+            | TickUpstreamFinding::DispatchNmiLandingTotalDiffers { .. }
+            | TickUpstreamFinding::DispatchNmiLandingCellsDiffer { .. }
+            | TickUpstreamFinding::DispatchIndexMapDiffers { .. }
+            | TickUpstreamFinding::DispatchIndexLandingMissing { .. }
+            | TickUpstreamFinding::DispatchSelectorZeroDiffers { .. }
+            | TickUpstreamFinding::DispatchAggregateSplitDiffers { .. }
+            | TickUpstreamFinding::DispatchAggregateSplitUnwitnessed { .. }
+            | TickUpstreamFinding::DispatchProvenanceUnclaimable { .. }
+            | TickUpstreamFinding::DispatchProvenanceMoved { .. }
+            | TickUpstreamFinding::DispatchProvenanceUnreadable { .. } => {
                 TickUpstreamArm::Transcription
             }
             TickUpstreamFinding::SiteCoordinate { .. }
@@ -15969,6 +16172,13 @@ pub fn evidence_dir() -> PathBuf {
     repo_root().join("implementations/js/games/doubledragon_js/workshop/evidence")
 }
 
+/// Their workshop root, the parent of [`evidence_dir`]: where their generator tools and their
+/// tapes live. Read by this crate only to resolve a provenance claim a file makes about itself.
+#[must_use]
+pub fn workshop_dir() -> PathBuf {
+    repo_root().join("implementations/js/games/doubledragon_js/workshop")
+}
+
 /// This crate's own sources: the two directories whose text carries citations.
 #[must_use]
 pub fn cited_evidence_source_roots() -> Vec<PathBuf> {
@@ -17615,6 +17825,1062 @@ pub fn w4a5_gate12_findings(
                 gate_channel: band.not_taken,
                 arrival_channel: site,
             });
+        }
+    }
+    findings
+}
+// ─────────────────────────────────────────────────────────────────────────────────
+// P5c84: their P5b158 dispatcher file and their P5b159 landing file. P5b158 counted every
+// dispatch through `$AE79`'s jump table — an arrival at `ph$0ae76`, the target read out of
+// `$2B/$2C`, and the arrival that followed it. P5b159 took the same landings and opened an
+// interval per landing, closing it with a JSR/RTS depth model (`JSR` +1, `RTS` −1, the `RTS`
+// that returns depth to zero ends the interval; re-reaching the dispatcher closes it as
+// `dispatch-inside`; 400 instructions closes it as `cap`).
+//
+// Two files, one instrument, and **one difference between them that is not a mistake**: their
+// P5b159 `claims.L1` says the per-landing counts are "逐格相等" with their P5b158 dispatcher
+// column. They are not, on `boss`, in two cells — and the two cells are exactly where that band's
+// two NMI preemptions sit. The dispatcher counts an arrival at the *target* even when an NMI
+// vector got there first (their `pendTgt` is deliberately left pending), while P5b159 opens its
+// interval only on the `ok` side. So:
+//
+// ```text
+// dispatcherHist[target] == intervalEvents[target] + nmiLandedAt[target]
+// Σ_target nmiLandedAt[target] == the band's nmi count
+// ```
+//
+// That is the form this crate pins. It is worth pinning because it is the general shape of the
+// mistake: **two counts of "the same" event that differ by exactly the preemptions**, where the
+// preemption count is published somewhere else in the same file. A leg that only compared totals
+// would pass on both files and still be wrong per cell.
+//
+// What this crate does **not** read from their landing file: `setSize`, `setMin`, `setMax`,
+// `writeTotal`, `writes`, `cells`, `sigTop`, `ramTop`. Their letter ④ withdraws the ownership
+// reading of those columns — an interval crosses a landing's static start by falling through, so
+// the execution set is not "the cells this routine wrote". This crate reads them for two
+// *shape* facts only (the no-op landing's set is one cell; the non-noop sets all bottom at the
+// same cell), and quotes none of their totals.
+// ─────────────────────────────────────────────────────────────────────────────────
+
+/// Their dispatcher file: one row per dispatch through the `$AE79` jump table.
+pub const W4A5_DISPATCHER_FILE: &str = "evidence/p5b158_dispatcher.json";
+
+/// The dispatcher schema this crate read.
+pub const W4A5_DISPATCHER_SCHEMA: &str = "dd2-dispatcher/v1";
+
+/// Their landing file: one interval per landing, closed by the depth model.
+pub const W4A5_DISPATCH_TARGETS_FILE: &str = "evidence/p5b159_targets.json";
+
+/// The landing schema this crate read.
+pub const W4A5_DISPATCH_TARGETS_SCHEMA: &str = "dd2-dispatch-targets/v1";
+
+/// The table index that lands on the only target that ever hands control back.
+pub const W4A5_DISPATCH_NOOP_INDEX: &str = "00";
+
+/// Target `$ae9d`: the table's `A = 0` entry, whose first ROM byte is `RTS`.
+pub const W4A5_DISPATCH_NOOP_TARGET: &str = "$ae9d";
+
+/// The one cell in the no-op landing's execution set on all three bands. Registered as a
+/// **shape** reading: a one-instruction interval whose set is one cell is the only landing whose
+/// set could be read as its own code, which is exactly why the other eleven must not be.
+pub const W4A5_DISPATCH_NOOP_SET_CELL: &str = "$44701";
+
+/// The cell every non-noop landing's execution set bottoms at, on all three bands. Registered as
+/// the shape that *forbids* the ownership reading: the floor is shared across eleven different
+/// landings and three bands, so it belongs to the machine's path, not to a routine.
+pub const W4A5_DISPATCH_SET_FLOOR: &str = "$44646";
+
+/// Their depth model's instruction ceiling, `CAP`. Registered because two of their readings are
+/// stated against it: no interval is measured past it, and the `cap` bucket is non-empty for a
+/// landing exactly when that landing's longest interval reached it.
+pub const W4A5_DISPATCH_DEPTH_CAP: usize = 400;
+
+/// The `Y → target` map their dispatcher publishes for the twelve indices it observed, in `Y`
+/// order. Identical on all three bands, and identical to the table bytes the ROM image holds —
+/// which is what makes it a map rather than twelve coincidences.
+pub const W4A5_DISPATCH_INDEX_TARGET_MAP: [(&str, &str); 12] = [
+    ("00", "$ae9d"),
+    ("04", "$aec0"),
+    ("06", "$aeda"),
+    ("08", "$af2b"),
+    ("0a", "$af97"),
+    ("0c", "$afb5"),
+    ("0e", "$afc2"),
+    ("12", "$b072"),
+    ("14", "$b08a"),
+    ("18", "$b0ab"),
+    ("1a", "$b0be"),
+    ("22", "$b10f"),
+];
+
+/// The dispatch **host** — the fragment that reads a table item into `$2B/$2C` and jumps through
+/// it — pinned as bytes at a physical PRG offset. These are not copied from their file: their
+/// `table.host` column carries the same thirteen bytes, and this crate's copy was read off the
+/// image, which is what makes the pair two readers rather than one. The image's own index is a
+/// physical offset, so `$AE66`/`$AE6C`/`$AE79` appear here as `0x0_ae66`/`0x0_ae6c`/`0x0_ae79`.
+pub const W4A5_DISPATCH_HOST_PHYS: u32 = 0x0_ae6c;
+
+/// `LDA $AE79,Y / STA $2B / LDA $AE7A,Y / STA $2C / JMP ($2B)`.
+pub const W4A5_DISPATCH_HOST_BYTES: [u8; 13] = [
+    0xB9, 0x79, 0xAE, 0x85, 0x2B, 0xB9, 0x7A, 0xAE, 0x85, 0x2C, 0x6C, 0x2B, 0x00,
+];
+
+/// The selector that feeds the host: `LDY #$00 / LDA ($29),Y / ASL A / TAY`. Pinned because their
+/// dispatcher's `Y` histogram is only interpretable against it — `Y` is even on every dispatch,
+/// and the image shows why, without waiting for anyone to say what the record byte means.
+pub const W4A5_DISPATCH_SELECTOR_PHYS: u32 = 0x0_ae66;
+
+/// `LDY #$00 / LDA ($29),Y / ASL A / TAY`.
+pub const W4A5_DISPATCH_SELECTOR_BYTES: [u8; 6] = [0xA0, 0x00, 0xB1, 0x29, 0x0A, 0xA8];
+
+/// The table's first item byte. Their file states the geometry (`base $AE79`, stride 2, little
+/// endian) and this crate reads the bytes.
+pub const W4A5_DISPATCH_TABLE_BASE_PHYS: u32 = 0x0_ae79;
+
+/// The number of items their dispatcher declares reading (`$A = 0..19`, `Y = A << 1`), which is
+/// two more than the twelve it ever observed.
+pub const W4A5_DISPATCH_TABLE_ENTRIES: usize = 20;
+
+/// The byte immediately **before** the table: the high operand byte of the host's closing
+/// `JMP ($002B)`, not an item. Their own one-byte self-correction, and the reason a reader
+/// indexing `base + Y - 1` would still return plausible addresses for every entry while telling a
+/// false story about where the table starts.
+pub const W4A5_DISPATCH_TABLE_PRECEDING_BYTE: u8 = 0x00;
+
+/// The cells where their two files disagree per cell, by exactly one dispatch each. Every one of
+/// them is an NMI preempting between the dispatch and the landing: the dispatcher counts the
+/// landing, the interval ledger does not open. Their P5b159 `L1` sentence ("逐落点笔数与 p158
+/// 派发器逐格相等") is the claim these cells are the exception to, so they are registered rather
+/// than smoothed over.
+pub const W4A5_DISPATCH_NMI_LANDED_CELLS: [(&str, &str); 2] =
+    [("boss", "$b08a"), ("boss", "$b0ab")];
+
+/// The closure split across the three bands, **derived** from their landing file by
+/// [`w4a5_dispatch_aggregate`] rather than typed in, and registered here as the reading a leg
+/// compares against. `sample` is the sum of `ok`, not of `dispN`: the preemptions open nothing.
+///
+/// Their code commit message for `e2db087` said `dispatch-inside(2808)`; their own HANDOFF 197 ⑩
+/// corrects it to **2807**, which is what the file's cells add up to. The corrected figure is the
+/// one registered, and the arithmetic (`2807 + 116 = 2923`, `2923 + 1065 = 3988`) is checked in
+/// the leg, so a future transcription cannot quietly carry the typo back in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct W4A5DispatchAggregate {
+    /// Intervals opened: the sum of the bands' `ok`, so **not** the dispatch count.
+    pub sample: usize,
+    /// Intervals closed by a depth-zero `RTS`.
+    pub rts: usize,
+    /// Intervals closed by reaching the dispatcher again inside the interval.
+    pub dispatch_inside: usize,
+    /// Intervals closed by the 400-instruction ceiling.
+    pub cap: usize,
+}
+
+/// The registered split. See [`W4A5DispatchAggregate`] for what each bucket is, and for the
+/// withdrawn 2808.
+pub const W4A5_DISPATCH_AGGREGATE: W4A5DispatchAggregate = W4A5DispatchAggregate {
+    sample: 3988,
+    rts: 1065,
+    dispatch_inside: 2807,
+    cap: 116,
+};
+
+/// One band of the two files, as this crate registers them together.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W4A5DispatchRow {
+    pub band_key: &'static str,
+    /// Their `frames` — the window every count below covers.
+    pub frames: usize,
+    /// Their `boots`; `boss` is 2, so a citation of that row owes the number.
+    pub boots: usize,
+    /// Dispatches through the table (their `dispN`).
+    pub dispatches: usize,
+    /// Dispatches whose next arrival was the table's target.
+    pub landed_ok: usize,
+    /// Dispatches with an NMI arrival in between. Counted, never intervalled.
+    pub nmi_preempted: usize,
+    /// Dispatches whose next arrival was neither. Zero on all three bands, which is what makes
+    /// the three columns cover the dispatches.
+    pub other_landed: usize,
+    /// Intervals opened in their landing file.
+    pub opened: usize,
+    /// Intervals closed in their landing file.
+    pub closed: usize,
+    /// Intervals closed by a reset. `≤ boots − 1`: only a reset after the first can cut one.
+    pub closed_at_boot: usize,
+    /// Distinct targets this band landed on.
+    pub landings: usize,
+    /// Their `p157entryN` — dispatches aimed at `$b072`, the gate fragment's only in-edge.
+    pub dispatch_b072: usize,
+    /// The PRG window signature at dispatch time, published as one string.
+    pub prg_signature: &'static str,
+    /// The `Y` values this band dispatched with. `pause` never dispatched with `0a`/`0c`, which
+    /// is a band reading, not a difference in the table.
+    pub observed_indices: &'static [&'static str],
+    pub cites: &'static str,
+}
+
+/// The three bands. `pause` is the smallest and the only one missing two indices, which makes it
+/// the band where "the map is one map" has to be re-argued rather than copied.
+pub const W4A5_DISPATCH_ROWS: [W4A5DispatchRow; 3] = [
+    W4A5DispatchRow {
+        band_key: "boss",
+        frames: 60000,
+        boots: 2,
+        dispatches: 2262,
+        landed_ok: 2260,
+        nmi_preempted: 2,
+        other_landed: 0,
+        opened: 2260,
+        closed: 2260,
+        closed_at_boot: 0,
+        landings: 12,
+        dispatch_b072: 94,
+        prg_signature: "4,5,14,15",
+        observed_indices: &[
+            "00", "04", "06", "08", "0a", "0c", "0e", "12", "14", "18", "1a", "22",
+        ],
+        cites: DISPATCH_CITES,
+    },
+    W4A5DispatchRow {
+        band_key: "over",
+        frames: 20300,
+        boots: 1,
+        dispatches: 1640,
+        landed_ok: 1640,
+        nmi_preempted: 0,
+        other_landed: 0,
+        opened: 1640,
+        closed: 1640,
+        closed_at_boot: 0,
+        landings: 12,
+        dispatch_b072: 42,
+        prg_signature: "4,5,14,15",
+        observed_indices: &[
+            "00", "04", "06", "08", "0a", "0c", "0e", "12", "14", "18", "1a", "22",
+        ],
+        cites: DISPATCH_CITES,
+    },
+    W4A5DispatchRow {
+        band_key: "pause",
+        frames: 3600,
+        boots: 1,
+        dispatches: 88,
+        landed_ok: 88,
+        nmi_preempted: 0,
+        other_landed: 0,
+        opened: 88,
+        closed: 88,
+        closed_at_boot: 0,
+        landings: 10,
+        dispatch_b072: 3,
+        prg_signature: "4,5,14,15",
+        observed_indices: &["00", "04", "06", "08", "0e", "12", "14", "18", "1a", "22"],
+        cites: DISPATCH_CITES,
+    },
+];
+
+/// Where both files came from — one line each, because the citation scanner reads a pin out of
+/// adjacent tokens and a wrapped path silently stops being a pin.
+// `evidence/p5b158_dispatcher.json sha256 9f99c16364833442da7c47e33e7dd8a641ee7b4874c28453fc58be77c31915c1`
+// `evidence/p5b159_targets.json sha256 3838a25a4d649460b56e795548af4b016526df7cf2e9437084d1de6da8ecb0f4`
+const DISPATCH_CITES: &str = "P5b158 perBand + P5b159 perBand (boss/over/pause, each over its whole recorded tape; boss carries boots 2), evidence/p5b158_dispatcher.json sha256 9f99c16364833442da7c47e33e7dd8a641ee7b4874c28453fc58be77c31915c1 and evidence/p5b159_targets.json sha256 3838a25a4d649460b56e795548af4b016526df7cf2e9437084d1de6da8ecb0f4";
+
+/// One landing of one band, read from their landing file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W4A5LandingCell {
+    /// Their label, `$xxxx`.
+    pub target: String,
+    /// Intervals opened on this landing.
+    pub events: usize,
+    /// Closure reasons, `name -> n`. The names are theirs.
+    pub reason: BTreeMap<String, usize>,
+    /// Their `unbalanced`: intervals still open at the end of the run.
+    pub unbalanced: usize,
+    /// Longest interval on this landing, in instructions.
+    pub max_ins: usize,
+    /// Intervals of exactly one instruction.
+    pub single_instruction: usize,
+    /// Their `setSize`, read only for the two shape facts in this module's header.
+    pub set_size: usize,
+    /// Their `setMin`, same.
+    pub set_min: String,
+    /// Their `static.firstByte`, the ROM byte their scanner read at the landing.
+    pub first_byte: String,
+}
+
+/// One band, both files.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W4A5DispatchBand {
+    pub band: String,
+    pub frames: usize,
+    pub boots: usize,
+    /// Their `dispN` from the dispatcher file.
+    pub dispatches: usize,
+    /// Their `after.ok`.
+    pub landed_ok: usize,
+    /// Their `after.nmi`.
+    pub nmi_preempted: usize,
+    /// Their `after.other`, summed over whatever successors it names.
+    pub other_landed: usize,
+    /// `yHist`: dispatch counts by table index.
+    pub y_hist: BTreeMap<String, usize>,
+    /// `tgtHist`: landing counts by target — the dispatcher's own count of arrivals.
+    pub landing_hist: BTreeMap<String, usize>,
+    /// `p157entryN`.
+    pub dispatch_b072: usize,
+    /// The PRG window signature string.
+    pub prg_signature: String,
+    /// The landing file's interval ledger.
+    pub opened: usize,
+    pub closed: usize,
+    pub closed_at_boot: usize,
+    /// Landings, keyed by target.
+    pub cells: Vec<W4A5LandingCell>,
+}
+
+/// Their two files, read together: the schema names, the jump table they publish, the provenance
+/// the landing file carries, and the three bands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W4A5DispatchFiles {
+    pub dispatcher_schema: String,
+    pub targets_schema: String,
+    /// The table they publish: `(Y, target)` per **declared** entry, in table order. Twenty
+    /// entries; twelve are ever observed.
+    pub table: Vec<(String, String)>,
+    /// `provenance`: the tool, summarizer, dispatcher-file and tape identities the landing file
+    /// claims for itself.
+    pub provenance: BTreeMap<String, String>,
+    /// `provenance.bands`: `"<band>.tape"` and `"<band>.tapeSha"` per band.
+    pub tape_claims: BTreeMap<String, String>,
+    pub bands: Vec<W4A5DispatchBand>,
+}
+
+impl W4A5DispatchFiles {
+    /// Read both files. Every field a leg touches is required.
+    ///
+    /// The two files are read as **one** value on purpose: the whole point of this module is a
+    /// per-cell relation between them, and a reader that returned them separately would let a
+    /// caller compare two band sets that never came from the same pair of files.
+    pub fn read(dispatcher: &Path, targets: &Path) -> Result<Self, String> {
+        let dispatcher_value: serde_json::Value = {
+            let text = std::fs::read_to_string(dispatcher)
+                .map_err(|e| format!("{}: {e}", dispatcher.display()))?;
+            serde_json::from_str(&text)
+                .map_err(|e| format!("{}: not JSON: {e}", dispatcher.display()))?
+        };
+        let targets_value: serde_json::Value = {
+            let text = std::fs::read_to_string(targets)
+                .map_err(|e| format!("{}: {e}", targets.display()))?;
+            serde_json::from_str(&text)
+                .map_err(|e| format!("{}: not JSON: {e}", targets.display()))?
+        };
+        let read_schema = |value: &serde_json::Value, which: &str| -> Result<String, String> {
+            value
+                .get("schema")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| format!("{which}: no schema string"))
+                .map(str::to_owned)
+        };
+        let dispatcher_schema = read_schema(&dispatcher_value, "dispatcher")?;
+        let targets_schema = read_schema(&targets_value, "targets")?;
+        let entries = dispatcher_value
+            .get("table")
+            .and_then(|table| table.get("readEntries"))
+            .and_then(serde_json::Value::as_array)
+            .ok_or_else(|| "dispatcher: table.readEntries is not an array".to_string())?;
+        let mut table = Vec::with_capacity(entries.len());
+        for entry in entries {
+            let y = entry
+                .get("Y")
+                .and_then(serde_json::Value::as_str)
+                .and_then(|y| y.strip_prefix('$'))
+                .ok_or_else(|| "dispatcher: a table entry has no `$`-prefixed Y".to_string())?
+                .to_ascii_lowercase();
+            let target = entry
+                .get("target")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| "dispatcher: a table entry has no target".to_string())?
+                .to_ascii_lowercase();
+            if y.len() != 2 || !y.chars().all(|c| c.is_ascii_hexdigit()) {
+                return Err(format!("dispatcher: table Y {y} is not two hex digits"));
+            }
+            table.push((y, target));
+        }
+        let provenance = &targets_value["provenance"];
+        let mut claimed = BTreeMap::new();
+        for key in ["producer", "producerSha", "summarizerSha", "p158FileSha"] {
+            let value = provenance
+                .get(key)
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| format!("targets: provenance.{key} is not a string"))?;
+            claimed.insert(key.to_owned(), value.to_owned());
+        }
+        let mut tape_claims = BTreeMap::new();
+        let bands_claim = provenance
+            .get("bands")
+            .and_then(serde_json::Value::as_object)
+            .ok_or_else(|| "targets: provenance.bands is not an object".to_string())?;
+        for (band, claim) in bands_claim {
+            for key in ["tape", "tapeSha"] {
+                let value = claim
+                    .get(key)
+                    .and_then(serde_json::Value::as_str)
+                    .ok_or_else(|| format!("targets: provenance.bands.{band}.{key} missing"))?;
+                tape_claims.insert(format!("{band}.{key}"), value.to_owned());
+            }
+        }
+        let dispatcher_bands = dispatcher_value
+            .get("perBand")
+            .and_then(serde_json::Value::as_object)
+            .ok_or_else(|| "dispatcher: no perBand object".to_string())?;
+        let targets_bands = targets_value
+            .get("perBand")
+            .and_then(serde_json::Value::as_object)
+            .ok_or_else(|| "targets: no perBand object".to_string())?;
+        let mut bands = Vec::with_capacity(dispatcher_bands.len());
+        for (band, row) in dispatcher_bands {
+            let count = |key: &str| -> Result<usize, String> {
+                row.get(key)
+                    .and_then(serde_json::Value::as_u64)
+                    .and_then(|v| usize::try_from(v).ok())
+                    .ok_or_else(|| format!("dispatcher {band}: {key} is not a count"))
+            };
+            let after = row
+                .get("after")
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| format!("dispatcher {band}: after is not an object"))?;
+            let after_count = |key: &str| -> Result<usize, String> {
+                after
+                    .get(key)
+                    .and_then(serde_json::Value::as_u64)
+                    .and_then(|v| usize::try_from(v).ok())
+                    .ok_or_else(|| format!("dispatcher {band}: after.{key} is not a count"))
+            };
+            let mut other_landed = 0;
+            for (successor, n) in after
+                .get("other")
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| format!("dispatcher {band}: after.other is not an object"))?
+            {
+                other_landed += n
+                    .as_u64()
+                    .and_then(|v| usize::try_from(v).ok())
+                    .ok_or_else(|| {
+                        format!("dispatcher {band}: after.other.{successor} is not a count")
+                    })?;
+            }
+            let text = |key: &str| -> Result<String, String> {
+                row.get(key)
+                    .and_then(serde_json::Value::as_str)
+                    .ok_or_else(|| format!("dispatcher {band}: {key} is not a string"))
+                    .map(str::to_owned)
+            };
+            let mut cells = Vec::new();
+            let targets_row = targets_bands
+                .get(band)
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| format!("targets: band {band} is missing"))?;
+            let interval_count = |row: &serde_json::Map<String, serde_json::Value>,
+                                  key: &str|
+             -> Result<usize, String> {
+                row.get(key)
+                    .and_then(serde_json::Value::as_u64)
+                    .and_then(|v| usize::try_from(v).ok())
+                    .ok_or_else(|| format!("targets {band}: {key} is not a count"))
+            };
+            let opened = interval_count(targets_row, "opened")?;
+            let closed = interval_count(targets_row, "closed")?;
+            let closed_at_boot = interval_count(targets_row, "closedAtBoot")?;
+            let interval_ok = interval_count(targets_row, "ok")?;
+            let interval_nmi = interval_count(targets_row, "nmi")?;
+            let per_target = targets_row
+                .get("perTarget")
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| format!("targets {band}: perTarget is not an object"))?;
+            for (target, cell) in per_target {
+                let target = target.to_ascii_lowercase();
+                if !target.starts_with('$')
+                    || target[1..].len() != 4
+                    || !target[1..].chars().all(|c| c.is_ascii_hexdigit())
+                {
+                    return Err(format!(
+                        "targets {band}: landing {target} is not a $xxxx target label"
+                    ));
+                }
+                let cell_count = |key: &str| -> Result<usize, String> {
+                    cell.get(key)
+                        .and_then(serde_json::Value::as_u64)
+                        .and_then(|v| usize::try_from(v).ok())
+                        .ok_or_else(|| format!("targets {band}: {target}.{key} is not a count"))
+                };
+                let cell_text = |key: &str| -> Result<String, String> {
+                    cell.get(key)
+                        .and_then(serde_json::Value::as_str)
+                        .ok_or_else(|| format!("targets {band}: {target}.{key} is not a string"))
+                        .map(str::to_owned)
+                };
+                let mut reason = BTreeMap::new();
+                for (name, n) in cell
+                    .get("reason")
+                    .and_then(serde_json::Value::as_object)
+                    .ok_or_else(|| format!("targets {band}: {target}.reason is not an object"))?
+                {
+                    reason.insert(
+                        name.clone(),
+                        n.as_u64()
+                            .and_then(|v| usize::try_from(v).ok())
+                            .ok_or_else(|| {
+                                format!("targets {band}: {target}.reason.{name} is not a count")
+                            })?,
+                    );
+                }
+                let first_byte = cell
+                    .get("static")
+                    .and_then(|st| st.get("firstByte"))
+                    .and_then(serde_json::Value::as_str)
+                    .ok_or_else(|| {
+                        format!("targets {band}: {target}.static.firstByte is not a string")
+                    })?
+                    .to_ascii_lowercase();
+                cells.push(W4A5LandingCell {
+                    target: target.clone(),
+                    events: cell_count("events")?,
+                    reason,
+                    unbalanced: cell_count("unbalanced")?,
+                    max_ins: cell_count("maxIns")?,
+                    single_instruction: cell_count("n1")?,
+                    set_size: cell_count("setSize")?,
+                    set_min: cell_text("setMin")?,
+                    first_byte,
+                });
+            }
+            cells.sort_by(|a, b| a.target.cmp(&b.target));
+            // The two files must be describing the same band. If their `ok`/`nmi` ever split, the
+            // per-cell relation below would be comparing a dispatcher count against an interval
+            // ledger of a different run, so the reader refuses rather than passing it through.
+            if interval_ok != after_count("ok")? || interval_nmi != after_count("nmi")? {
+                return Err(format!(
+                    "band {band}: the dispatcher says ok {}/nmi {} and the landing file says \
+                     ok {}/nmi {} — these are not the same run",
+                    after_count("ok")?,
+                    after_count("nmi")?,
+                    interval_ok,
+                    interval_nmi,
+                ));
+            }
+            bands.push(W4A5DispatchBand {
+                band: band.clone(),
+                frames: count("frames")?,
+                boots: count("boots")?,
+                dispatches: count("dispN")?,
+                landed_ok: after_count("ok")?,
+                nmi_preempted: after_count("nmi")?,
+                other_landed,
+                y_hist: hex_count_hist(
+                    row.get("yHist").and_then(serde_json::Value::as_object),
+                    band,
+                    "yHist",
+                )?,
+                landing_hist: {
+                    let object = row
+                        .get("tgtHist")
+                        .and_then(serde_json::Value::as_object)
+                        .ok_or_else(|| format!("dispatcher {band}: tgtHist is not an object"))?;
+                    let mut out = BTreeMap::new();
+                    for (target, n) in object {
+                        let target = target.to_ascii_lowercase();
+                        if !target.starts_with('$')
+                            || target[1..].len() != 4
+                            || !target[1..].chars().all(|c| c.is_ascii_hexdigit())
+                        {
+                            return Err(format!(
+                                "dispatcher {band}: tgtHist key {target} is not a $xxxx target"
+                            ));
+                        }
+                        let landed = n
+                            .as_u64()
+                            .and_then(|v| usize::try_from(v).ok())
+                            .ok_or_else(|| {
+                                format!("dispatcher {band}: tgtHist.{target} is not a count")
+                            })?;
+                        out.insert(target, landed);
+                    }
+                    out
+                },
+                dispatch_b072: count("p157entryN")?,
+                prg_signature: text("sig")?,
+                opened,
+                closed,
+                closed_at_boot,
+                cells,
+            });
+        }
+        bands.sort_by(|a, b| a.band.cmp(&b.band));
+        Ok(Self {
+            dispatcher_schema,
+            targets_schema,
+            table,
+            provenance: claimed,
+            tape_claims,
+            bands,
+        })
+    }
+
+    /// Their row for one band key.
+    #[must_use]
+    pub fn band(&self, key: &str) -> Option<&W4A5DispatchBand> {
+        self.bands.iter().find(|band| band.band == key)
+    }
+}
+
+/// The closure split derived from a read pair, band by band and in total.
+#[must_use]
+pub fn w4a5_dispatch_aggregate(files: &W4A5DispatchFiles) -> (W4A5DispatchAggregate, usize) {
+    let mut split = W4A5DispatchAggregate {
+        sample: 0,
+        rts: 0,
+        dispatch_inside: 0,
+        cap: 0,
+    };
+    let mut reasons = 0;
+    for band in &files.bands {
+        split.sample += band.landed_ok;
+        for cell in &band.cells {
+            for (name, n) in &cell.reason {
+                reasons += 1;
+                match name.as_str() {
+                    "rts" => split.rts += n,
+                    "dispatch-inside" => split.dispatch_inside += n,
+                    "cap" => split.cap += n,
+                    _ => {}
+                }
+            }
+        }
+    }
+    (split, reasons)
+}
+
+/// Their two files against this crate's register, and against each other.
+///
+/// Nine complaints, cheapest first:
+///
+/// * a schema name this crate did not read;
+/// * a band gone, or a transcribed count, roster, or landing set moved;
+/// * the dispatcher stopped balancing — `landed_ok + nmi + other` no longer covering the
+///   dispatches, or a histogram not adding up to them;
+/// * the interval ledger stopped closing (`opened != closed`, an interval left `unbalanced`, or a
+///   reset-cut count above `boots − 1`);
+/// * the closure reasons no longer partitioning an interval, or the three registered buckets not
+///   covering them;
+/// * a `rts` closure anywhere but the no-op landing, which is the reading "nothing else hands
+///   control back" — and its negative space, the `cap` bucket moving without a 400-instruction
+///   interval to justify it;
+/// * the selector `$00` no longer landing on the no-op target's count, or the published `Y → target`
+///   map no longer being the table it claims;
+/// * **the per-cell NMI relation**: a cell whose dispatcher count is below its interval count
+///   (impossible: every intervalled dispatch is also counted), or a total delta that is not the
+///   band's preemption count, or a delta appearing at a cell this crate has not registered;
+/// * the provenance the landing file claims for itself no longer being the bytes on disk.
+///
+/// What green does **not** buy: any of the closure reasons' *meaning*. `dispatch-inside` and
+/// `cap` are reasons their depth model gives up, nothing more — their own scope note says the
+/// pair "只说明收口理由，不说明该例程有无返回语义", and 116 intervals hitting a 400-instruction
+/// ceiling is a statement about the instrument's patience. Nor does it buy a name for a landing,
+/// for the selector byte, or for the host fragment; nor `setSize` / `writeTotal` as "what this
+/// routine wrote" (their ④, withdrawn). The no-op landing's one-cell set is registered as a
+/// **shape**, and it is the only landing whose shape could even be misread that way.
+#[must_use]
+pub fn w4a5_dispatch_findings(files: &W4A5DispatchFiles) -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    if files.dispatcher_schema != W4A5_DISPATCHER_SCHEMA {
+        findings.push(TickUpstreamFinding::DispatcherSchemaDiffers {
+            found: files.dispatcher_schema.clone(),
+        });
+    }
+    if files.targets_schema != W4A5_DISPATCH_TARGETS_SCHEMA {
+        findings.push(TickUpstreamFinding::LandingSchemaDiffers {
+            found: files.targets_schema.clone(),
+        });
+    }
+    let table: BTreeMap<&str, &str> = files
+        .table
+        .iter()
+        .map(|(y, target)| (y.as_str(), target.as_str()))
+        .collect();
+    for row in W4A5_DISPATCH_ROWS {
+        let Some(band) = files.band(row.band_key) else {
+            findings.push(TickUpstreamFinding::DispatchBandMissing { band: row.band_key });
+            continue;
+        };
+        for (key, published, registered) in [
+            ("frames", band.frames, row.frames),
+            ("boots", band.boots, row.boots),
+            ("dispN", band.dispatches, row.dispatches),
+            ("after.ok", band.landed_ok, row.landed_ok),
+            ("after.nmi", band.nmi_preempted, row.nmi_preempted),
+            ("after.other", band.other_landed, row.other_landed),
+            ("opened", band.opened, row.opened),
+            ("closed", band.closed, row.closed),
+            ("closedAtBoot", band.closed_at_boot, row.closed_at_boot),
+            ("landings", band.cells.len(), row.landings),
+            ("p157entryN", band.dispatch_b072, row.dispatch_b072),
+        ] {
+            if published != registered {
+                findings.push(TickUpstreamFinding::DispatchCountDiffers {
+                    band: row.band_key,
+                    key,
+                    published,
+                    registered,
+                });
+            }
+        }
+        if band.prg_signature != row.prg_signature {
+            findings.push(TickUpstreamFinding::DispatchSignatureDiffers {
+                band: row.band_key,
+                published: band.prg_signature.clone(),
+                registered: row.prg_signature.to_owned(),
+            });
+        }
+        let indices: Vec<String> = band.y_hist.keys().cloned().collect();
+        let registered_indices: Vec<String> = row
+            .observed_indices
+            .iter()
+            .map(|index| (*index).to_owned())
+            .collect();
+        if indices != registered_indices {
+            findings.push(TickUpstreamFinding::DispatchIndexRosterDiffers {
+                band: row.band_key,
+                published: indices,
+                registered: registered_indices,
+            });
+        }
+        if band.landed_ok + band.nmi_preempted + band.other_landed != band.dispatches
+            || band.y_hist.values().sum::<usize>() != band.dispatches
+            || band.landing_hist.values().sum::<usize>() != band.dispatches
+        {
+            findings.push(TickUpstreamFinding::DispatchLedgerDiffers {
+                band: row.band_key,
+                dispatches: band.dispatches,
+                landed_ok: band.landed_ok,
+                nmi: band.nmi_preempted,
+                other: band.other_landed,
+                index_histogram: band.y_hist.values().sum(),
+                landing_histogram: band.landing_hist.values().sum(),
+            });
+        }
+        let opened_total: usize = band.cells.iter().map(|cell| cell.events).sum();
+        if band.opened != band.landed_ok
+            || band.closed != band.opened
+            || band.closed_at_boot > band.boots.saturating_sub(1)
+            || opened_total != band.opened
+            || band.cells.iter().any(|cell| cell.unbalanced != 0)
+        {
+            findings.push(TickUpstreamFinding::DispatchIntervalLedgerDiffers {
+                band: row.band_key,
+                opened: band.opened,
+                closed: band.closed,
+                opened_total,
+                landed_ok: band.landed_ok,
+                closed_at_boot: band.closed_at_boot,
+                boots: band.boots,
+                unbalanced: band.cells.iter().map(|cell| cell.unbalanced).sum(),
+            });
+        }
+        for cell in &band.cells {
+            let reason_total: usize = cell.reason.values().sum();
+            if reason_total != cell.events {
+                findings.push(TickUpstreamFinding::DispatchReasonSplitDiffers {
+                    band: row.band_key,
+                    target: cell.target.clone(),
+                    reason_total,
+                    events: cell.events,
+                });
+            }
+            for name in cell.reason.keys() {
+                if !["rts", "dispatch-inside", "cap"].contains(&name.as_str()) {
+                    findings.push(TickUpstreamFinding::DispatchReasonBucketUnregistered {
+                        band: row.band_key,
+                        target: cell.target.clone(),
+                        bucket: name.clone(),
+                    });
+                }
+            }
+            let rts = cell.reason.get("rts").copied().unwrap_or_default();
+            if cell.target != W4A5_DISPATCH_NOOP_TARGET && rts != 0 {
+                findings.push(TickUpstreamFinding::DispatchReturnOutsideNoopTarget {
+                    band: row.band_key,
+                    target: cell.target.clone(),
+                    rts,
+                });
+            }
+            if cell.target == W4A5_DISPATCH_NOOP_TARGET
+                && (cell.single_instruction != cell.events
+                    || cell.max_ins != 1
+                    || cell.set_size != 1
+                    || cell.set_min != W4A5_DISPATCH_NOOP_SET_CELL)
+            {
+                findings.push(TickUpstreamFinding::DispatchNoopTargetNotNoop {
+                    band: row.band_key,
+                    target: cell.target.clone(),
+                    events: cell.events,
+                    single_instruction: cell.single_instruction,
+                    max_ins: cell.max_ins,
+                    set_size: cell.set_size,
+                });
+            }
+            let cap_bucket = cell.reason.get("cap").copied().unwrap_or_default();
+            if cell.max_ins > W4A5_DISPATCH_DEPTH_CAP
+                || (cap_bucket == 0) != (cell.max_ins < W4A5_DISPATCH_DEPTH_CAP)
+            {
+                findings.push(TickUpstreamFinding::DispatchCapCeilingMoved {
+                    band: row.band_key,
+                    target: cell.target.clone(),
+                    max_ins: cell.max_ins,
+                    cap_bucket,
+                });
+            }
+            if cell.target != W4A5_DISPATCH_NOOP_TARGET && cell.set_min != W4A5_DISPATCH_SET_FLOOR {
+                findings.push(TickUpstreamFinding::DispatchSetFloorMoved {
+                    band: row.band_key,
+                    target: cell.target.clone(),
+                    set_min: cell.set_min.clone(),
+                });
+            }
+            if let Some(dispatched) = band.landing_hist.get(&cell.target) {
+                if dispatched < &cell.events {
+                    findings.push(TickUpstreamFinding::DispatchLandingCellInverted {
+                        band: row.band_key,
+                        target: cell.target.clone(),
+                        dispatched: *dispatched,
+                        events: cell.events,
+                    });
+                }
+            } else {
+                findings.push(TickUpstreamFinding::DispatchLandingCellInverted {
+                    band: row.band_key,
+                    target: cell.target.clone(),
+                    dispatched: 0,
+                    events: cell.events,
+                });
+            }
+        }
+        // The per-cell NMI relation, and its two failure directions.
+        let mut delta_total = 0;
+        let mut delta_cells: Vec<String> = Vec::new();
+        for (target, dispatched) in &band.landing_hist {
+            let events = band
+                .cells
+                .iter()
+                .find(|cell| cell.target == *target)
+                .map_or(0, |cell| cell.events);
+            let delta = dispatched.saturating_sub(events);
+            delta_total += delta;
+            if delta > 0 {
+                delta_cells.push(target.clone());
+            }
+        }
+        if delta_total != band.nmi_preempted {
+            findings.push(TickUpstreamFinding::DispatchNmiLandingTotalDiffers {
+                band: row.band_key,
+                delta_total,
+                nmi: band.nmi_preempted,
+            });
+        }
+        let registered: Vec<String> = W4A5_DISPATCH_NMI_LANDED_CELLS
+            .iter()
+            .filter(|(band_key, _)| *band_key == row.band_key)
+            .map(|(_, target)| (*target).to_owned())
+            .collect();
+        if delta_cells != registered {
+            findings.push(TickUpstreamFinding::DispatchNmiLandingCellsDiffer {
+                band: row.band_key,
+                published: delta_cells.clone(),
+                registered: registered.clone(),
+            });
+        }
+        // An index this band dispatched with must have opened intervals at its target: the
+        // dispatch histogram says the index fired, so the interval ledger has to open something
+        // for the landing it maps to. The map itself is compared once per file below, not per
+        // band, because a table edit is not a band reading.
+        for (index, target) in W4A5_DISPATCH_INDEX_TARGET_MAP {
+            if band.y_hist.contains_key(index)
+                && !band.cells.iter().any(|cell| cell.target == target)
+            {
+                findings.push(TickUpstreamFinding::DispatchIndexLandingMissing {
+                    band: row.band_key,
+                    index,
+                    target: (*target).to_owned(),
+                });
+            }
+        }
+        let selector_zero = band
+            .y_hist
+            .get(W4A5_DISPATCH_NOOP_INDEX)
+            .copied()
+            .unwrap_or_default();
+        let noop_events = band
+            .cells
+            .iter()
+            .find(|cell| cell.target == W4A5_DISPATCH_NOOP_TARGET)
+            .map_or(0, |cell| cell.events);
+        let noop_dispatched = band
+            .landing_hist
+            .get(W4A5_DISPATCH_NOOP_TARGET)
+            .copied()
+            .unwrap_or_default();
+        if selector_zero != noop_dispatched || noop_dispatched != noop_events {
+            findings.push(TickUpstreamFinding::DispatchSelectorZeroDiffers {
+                band: row.band_key,
+                selector_zero,
+                dispatched: noop_dispatched,
+                events: noop_events,
+            });
+        }
+    }
+    // The table, once per file: the twelve entries this crate registers have to be the twelve
+    // entries the dispatcher publishes, or every band loop above joined on a map that is not the
+    // one the file reads.
+    for (index, target) in W4A5_DISPATCH_INDEX_TARGET_MAP {
+        match table.get(index) {
+            None => {
+                findings.push(TickUpstreamFinding::DispatchIndexMapDiffers {
+                    index,
+                    published: "absent".to_owned(),
+                    registered: (*target).to_owned(),
+                });
+            }
+            Some(published) => {
+                if *published != target {
+                    findings.push(TickUpstreamFinding::DispatchIndexMapDiffers {
+                        index,
+                        published: (*published).to_owned(),
+                        registered: (*target).to_owned(),
+                    });
+                }
+            }
+        }
+    }
+    let (derived, reason_columns) = w4a5_dispatch_aggregate(files);
+    if derived != W4A5_DISPATCH_AGGREGATE {
+        findings.push(TickUpstreamFinding::DispatchAggregateSplitDiffers {
+            derived,
+            registered: W4A5_DISPATCH_AGGREGATE,
+        });
+    }
+    if reason_columns == 0 {
+        findings.push(TickUpstreamFinding::DispatchAggregateSplitUnwitnessed {
+            bands: files.bands.len(),
+        });
+    }
+    findings
+}
+
+/// The provenance the landing file claims for itself, checked against the bytes on disk.
+///
+/// This is deliberately **not** a pin list. Their tools and tapes are theirs to regenerate, and
+/// pinning them would hang this crate's legs on their editor — the same rule this crate applies to
+/// their checksum booklets. What is checked instead is that the file's own claims still resolve:
+/// the generator it names, the summarizer that published it, the dispatcher file it says it is
+/// pinned to, and the three tapes it says it replayed. `tapeSha` is a **16-hex prefix** in their
+/// file, so it is compared as a prefix and stays a reading; a full sha in this crate's own source
+/// stays the only thing that counts as a pin.
+#[must_use]
+pub fn w4a5_dispatch_provenance_findings(files: &W4A5DispatchFiles) -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    if files.targets_schema != W4A5_DISPATCH_TARGETS_SCHEMA {
+        // A schema this crate did not read has no provenance contract to keep.
+        findings.push(TickUpstreamFinding::LandingSchemaDiffers {
+            found: files.targets_schema.clone(),
+        });
+        return findings;
+    }
+    let workshop = workshop_dir();
+    let evidence = evidence_dir();
+    let mut checks: Vec<(&str, PathBuf, String, bool)> = Vec::new();
+    if let Some(producer) = files.provenance.get("producer") {
+        let claimed = files
+            .provenance
+            .get("producerSha")
+            .cloned()
+            .unwrap_or_default();
+        checks.push(("generator", workshop.join(producer), claimed, false));
+    }
+    checks.push((
+        "summarizer",
+        workshop.join("tools/p159_summarize.js"),
+        files
+            .provenance
+            .get("summarizerSha")
+            .cloned()
+            .unwrap_or_default(),
+        false,
+    ));
+    checks.push((
+        "dispatcher file it pins itself to",
+        evidence.join("p5b158_dispatcher.json"),
+        files
+            .provenance
+            .get("p158FileSha")
+            .cloned()
+            .unwrap_or_default(),
+        false,
+    ));
+    let bands: BTreeSet<&str> = files
+        .tape_claims
+        .keys()
+        .filter_map(|key| key.split('.').next())
+        .collect();
+    for band in bands {
+        let Some(tape) = files.tape_claims.get(&format!("{band}.tape")) else {
+            continue;
+        };
+        let claimed = files
+            .tape_claims
+            .get(&format!("{band}.tapeSha"))
+            .cloned()
+            .unwrap_or_default();
+        checks.push((
+            "tape",
+            if tape.starts_with("tapes/") {
+                workshop.join(tape)
+            } else {
+                evidence.join(tape.rsplit('/').next().unwrap_or(tape))
+            },
+            claimed,
+            true,
+        ));
+    }
+    for (which, path, claimed, allow_prefix) in checks {
+        if claimed.is_empty() || !claimed.chars().all(|c| c.is_ascii_hexdigit()) {
+            findings.push(TickUpstreamFinding::DispatchProvenanceUnclaimable {
+                which: which.to_owned(),
+                claimed,
+            });
+            continue;
+        }
+        if !allow_prefix && claimed.len() != 64 {
+            findings.push(TickUpstreamFinding::DispatchProvenanceUnclaimable {
+                which: which.to_owned(),
+                claimed,
+            });
+            continue;
+        }
+        match hash_file(&path) {
+            Ok((actual, _)) => {
+                if !actual.starts_with(&claimed) {
+                    findings.push(TickUpstreamFinding::DispatchProvenanceMoved {
+                        which: which.to_owned(),
+                        claimed,
+                        actual,
+                        path: path.to_string_lossy().into_owned(),
+                    });
+                }
+            }
+            Err(e) => findings.push(TickUpstreamFinding::DispatchProvenanceUnreadable {
+                which: which.to_owned(),
+                path: path.to_string_lossy().into_owned(),
+                error: e.to_string(),
+            }),
         }
     }
     findings

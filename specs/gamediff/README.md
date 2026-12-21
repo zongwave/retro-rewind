@@ -5675,3 +5675,67 @@ BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）
 - 零规则照旧：**不命名 `R-MOVE-2`／`R-MOVE-3`**，`Game::tick()` 不接；`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1`／`R-PAD-1` 一字不动；`A-1..A-7`、`D-9` 的 `satisfied_by` 全不新增；用户裁决 **P1–P4** 仍在我队列未动。
 - 引用一律**文件 sha＋带名＋定义名**；逐带钉不并集；多 boot 带读数连带 `boots`；观测集合≠ROM 可能值；**采纳≠独立确认**；**零执行≠无写手**；**归属≠因果**。
 - 欠账照挂他侧低优先（不催）：`p96` 内核行 `ra`／`ra1`／`key`＋`meta.counts`、`play1 X95` 第三数、`idiom/scenemode.js:436`／`:446` 表基址那处勘正（**至今无写者**，他我只读各自的域）。号段随远端尾段现取，不预留、不互追。
+## P5c84（2026-12-21）他那句"逐落点笔数与派发器逐格相等"在**一个带的两格**上不成立，而那两格正好是那带**仅有的两次 NMI 抢占**：我把"差在哪儿"钉成一条**律**，再拿**ROM 图像**当第三条通道，顺手把 2807／2808 那笔算术差做成**会红的腿**
+
+### ① 事：他两批落在同一张跳表上，我这边落两枚钉
+- 他 P5b158（代码 `9660bab`＋HANDOFF 195 段 `aaf0cbe`）把 `$AE79` 跳表布局判定：表基 `$AE79`、项＝小端 16 位、项址 `$AE79+Y`、`Y＝($29:$2A)` 记录流首字节 `<<1`（恒偶）；三带派发 2262／1640／88，落点守恒零未归属。
+- 他 P5b159（代码 `e2db087`＋勘正 `6378e76`／HANDOFF 197 段 `7138a94`）把**收口判据**从"区间内第一条 `RTS`"换成 **JSR/RTS 深度模型**（`JSR +1`／`RTS −1`，归零那条才算返回）⇒ 11 个非空落点三带 `rts` 合计 **0**，2923 笔收口只剩 `dispatch-inside` 与 `cap`。旧模型那几列（`$b08a` 的 `rts 342/243/13`、空操作项 `maxIns 88/89/23`）整列作废——**换了判据，同名的列就不是同名的东西**。
+- 两枚活钉（`CITED_EVIDENCE_FILES` **17 → 19**）：
+  - `evidence/p5b158_dispatcher.json` sha256 9f99c16364833442da7c47e33e7dd8a641ee7b4874c28453fc58be77c31915c1（schema `dd2-dispatcher/v1`）
+  - `evidence/p5b159_targets.json` sha256 3838a25a4d649460b56e795548af4b016526df7cf2e9437084d1de6da8ecb0f4（schema `dd2-dispatch-targets/v1`）
+- 他 P5b160（`05b2fc5`／198 段 `f090f96`）读写归属口径**本批不消费、不钉**，只登记：读＝解码操作数访问×动态执行证据（不用 `bus.read`：编译档把常量读编成 `readConst` 会漏）；两套站点标签（写指令自身 ph ⇄ 写入事件 PC）差 3 不是两件事。
+
+### ② ★那条律：`dispatcherHist[t] == intervalEvents[t] + nmiLandedAt[t]`，且 `Σ nmiLandedAt == 该带 nmi`
+- 三带寄存器 `W4A5_DISPATCH_ROWS`（**逐带钉不并集**）：boss frames 60000／**boots 2**／`dispN` 2262／`after.ok` 2260／`after.nmi` **2**／`other` 0／`opened`＝`closed`＝2260／`closedAtBoot` 0／落点 **12**／`p157entryN` 94；over 20300／1／1640／1640／0／0／1640／1640／0／12／42；pause 3600／1／88／88／0／0／88／88／0／**10**／3。
+- 他那句 `L1` 在 **over／pause 逐格成立**，在 **boss** 有两格不成立：`$b08a` 与 `$b0ab` 各 `tgtHist − events == 1`，**Σ＝2＝该带 nmi**。机理在他自家口径里现成：`pendTgt` 跨中断**故意保持 pending** ⇒ 那次落点被**派发器计数**、区间**没开**。所以两列之差不是漂移，是一次被抢占。
+- 我把这条做成 `W4A5_DISPATCH_NMI_LANDED_CELLS ＝ [("boss","$b08a"),("boss","$b0ab")]` 加四臂：方向臂（落点区间数 > 派发计数＝**不可能方向**，一票红）、总量臂（差总和 ≠ 该带 nmi ⇒ 差额不再由 NMI 解释）、**位置臂**（差额出现在我没登记的格＝"同一个总数换了故事"）、逐格形状臂（boss 两格各缺 1，不是"某处大致缺两笔"）。
+- ★**零对照带留在腿里**：`over` 的 `nmi==0` 且逐格相等我显式跑一遍。只验例外的那条腿看不见"某带两列静默漂移"，只验零对照的腿又看不见例外——两半都要在。
+- 我**不**把它写成"每次 NMI 落在哪一帧"：他家发的是**带总量**，不是帧列。逐帧位置在我这儿没有来源，就不发明。
+
+### ③ 深度桶：派生，不录入；2807／2808 那笔算术做成会红的腿
+- `W4A5_dispatch_aggregate()` 从**他家格子的 `reason` 列求和**得到 `sample 3988 ＝ rts 1065 ＋ dispatch-inside 2807 ＋ cap 116`（`Σ ok` 三带＝3988；`2807+116=2923`），常量只是被比的那一方。
+- ★他代码提交信息写 `dispatch-inside(2808)`，他自己 HANDOFF 197⑩ 勘正为 **2807**；腿里因此有一条 `assert_ne!(derived.dispatch_inside, 2808)`——**那个被撤回的数若哪天又等于文件里格子的和，先红再说**。
+- 桶的划分本身进腿：`Σ reason == events` 逐格成立；`rts` 只许出现在空操作落点 `$ae9d`（首字节 `$60`＝`RTS`，`n1==events==maxIns==setSize==1`、`setMin $44701`），其余 **11 格 `rts` 恒 0** 且 `setMin` 恒等于共享下限 `$44646`；`maxIns ≤ 400` 且 `cap` 桶 ⇔ `maxIns==400`。
+- ★类名连带写死（他自家 scope 的话）：`dispatch-inside`／`cap` **"只说明收口理由，不说明该例程有无返回语义"**；116 笔撞上 400 条指令上限说的是**仪器的耐心**，不是程序的性质。
+
+### ④ ★第三条通道＝ROM 图像：四条腿里唯一不读他家汇总的那条
+- 他 `byteSource` 自述两通道＝他家 tape 内工具 ⇄ 他的 summarize；我这把尺是既有 `PrgImage`——从 golden tape 自己的 `t:"prg"` 行取 256 KiB 物理图像，**不跑他一行代码**。
+- 现算全中：宿主 ph`0x0ae6c` 十三字节 `b9 79 ae 85 2b b9 7a ae 85 2c 6c 2b 00`（`LDA $AE79,Y / STA $2B / LDA $AE7A,Y / STA $2C / JMP ($2B)`）；选择子 ph`0x0ae66` 六字节 `a0 00 b1 29 0a a8`；表前那一字节＝`00`＝他家 `JMP ($002B)` 的**操作数高字节**（他那处一字节自纠在图像上成立）；我登记的 12 项由**项字节自己**重建 ⇄ 他家声明的 20 项逐项；12 个落点首字节逐个对图像。
+- ★**声明 20 项 / 观测 12 项**这道缝我留在腿里：它是"十二个索引被用过"与"这张表只有十二项"之间唯一的东西。
+- 电池 `D17`★（reader 面把 boss `$ae9d` 的首字节改成 `$e0` ⇒ **只** ROM 那条腿红）与 `D18`（我自己那十三字节抄本挪一位 ⇒ 也只它红）是这条腿的两颗牙：前者证明它**不是**在重读他家文件，后者证明它真的在比图像。
+
+### ⑤ `prefix ≠ pin`：他家的 tape 我按前缀校，故意不钉
+- 他家件里的 `tapeSha` 是 **16-hex 前缀**（boss `evidence/p5b113_tape_bossinj_s3.json` `0b5c55917699c99d`／over `tapes/tape_gameover.json` `3dc337252a218a90`／pause `tapes/tape_pause.json` `1c0f9a3c4f19516e`）⇒ 我按"前缀"这条读法校，**不升成活钉**：tape 与他的工具一样是他家可重生物件，钉它＝把我家的腿挂在他的日历上。
+- provenance 今日在盘全中：`tools/p159_targets.js` `84d29ec3…`、`tools/p159_summarize.js` `f601bea1…`、`p158FileSha` `9f99c163…`（＝活钉值本身）。电池 `D13` 盯"summarizer 不再是那字节"、`D14`★盯"前缀读法退化成整串比对 ⇒ 主张从偏短变成读不出"、`D15`★盯"某枚 tape 被我偷偷提成活钉"（引用腿＋provenance 腿**同红**）。
+- `tools/` 与 `tapes/` 那侧的 sha 我**只当日核验、不入库**，因为钉它们与钉 tape 是同一步棋。
+
+### ⑥ 他 ④ 那条撤回条款落在我 reader 上：`setSize`/`writeTotal` 一律不当"这个例程写了哪些单元"
+- 区间可以**fall through** 跨过落点的静态起点 ⇒ 写集合不是归属。我只取两个**形状**事实：空操作那格 `setSize==1`，其余十一格 `setMin` 撞到同一个下限。九列里我只读这两列的形状，`writes`／`cells`／`sigTop`／`ramTop` 一律不进 reader。
+- ★他 198② 问的 `$19/$1A/$1B` 三格**合不合并**，我这边裁决＝**不合**：他那三个站是"同站成组写"的**执行观测**，我这边连 `writes`／`writeDecodeSites` 两列都不读，合并只会给我的抄本引入一把我没跑过的尺。他 198③"两套站点标签差 3"在我 ledger 里**没有引用面**（我无 bus 事件 PC 类读数）；他 198④`ph$1ec35` 那两笔未解释只登记，方向是解码侧多计 ⇒ 不削他家 `bus` 下界，而我一条 bus 计数都没读。
+
+### ⑦ 一条通过不买到什么
+- 四条新腿里三条是 **Transcription**：我的抄本 ⇄ 他家两份产物互洽、抄本内部自洽；它们没跑一条 tape、没解一个 ROM 字节。第四条（图像腿）买到的是"这些址在 ROM 里、表从他说的地方起"，**不**买到"这张表在语义上是派发表"（选择子首字节语义他未取证）、不买到任何落点的名字、不买到"区间＝一段例程"或"落点＝被调用的函数"。
+- 律成立**不**买到：NMI 那两笔的逐帧位置；"两次抢占＝两格各一次"背后的因果（我登记的是同现）；`$12`／记录流首字节的含义。
+- `pause` 少 `0a`／`0c` 两格（10 落点）——**为什么少，我这儿没有读数**，登记不命名；带间名册与值域都不并。
+- **P2 裁决照守**：这一批没有为凑腿数造无断言价值的用例——四腿全部有独立红话，两条 GREEN 对照是"不许红"的判据而不是空断言。
+
+### ⑧ 电池（20 格：BASE 绿＋**18 捕获**＋2 绿控＋**0 漏**＋**0 坏**；`p5c84` 私有夹具，跑前/跑后各验一次快照哈希）
+- **常数/抄本面**：`D1` 把他文件自带的 schema 名读成别的 schema（红话点名"我读的这份已不自称 v1"）；`D2` landing schema 挪动 ⇒ **引用腿外另红 provenance 腿**；`D3` boss `dispN` 2262→2261；`D4`★撤回的 2808 搬回寄存器；`D7` 把 `rts` 挪到非选择子落点；`D8` 深度上限 400→401；`D9` 共享下限 `$44646`→`$44647`；`D10` 发布表 `("12","$b072")→$b073`。
+- **reader 面**（他家字节按规则只读，"到货时不一样"只能在我 reader 上做）：`D5`★某落点到达数掉到自身区间数以下（不可能方向）；`D6`★在无抢占的带多记一次到达 ⇒ 差额不再由 NMI 解释；`D11`★区间开得比落定派发多；`D12`★单 boot 带上凭空多一笔被复位切断的区间；`D17`★首字节换值。
+- **provenance／引用面**：`D13`★summarizer 换字节；`D14`★前缀读法失效；`D15`★tape 提成活钉（两腿同红）；`D16` 钉列表少一件而源码钉还在；`D18` 我自己那十三字节挪一位。
+- 2 条 GREEN：派发表块内注释级改动不许红；新腿文档注释换行不许红。
+- ★**首跑 16/18，两格 MISS 都是我自己仪器的诊断面**，照登不悄修（本批已改完并复跑）：
+  1. `D1` 首跑红是对的、红话却点名"被读的 schema 名"——那条直接 `assert_eq!` 在 findings 之前开火 ⇒ 永远打印不出变体名。**改判据期望去迁就红话是错的**，改的是夹具里那句期望（"红话要说被侵犯的那一格"）。
+  2. `D4` 首跑同理：那句"withdrawn 2808"在**另一条** `assert_ne!` 的消息里，而它前面的相等断言先开火 ⇒ 期望文本换成真正会打印的那半句（`dispatch_inside: 2808`）。两条与 P5c83⑧ 的 `F1`、他 P5b148③"扫描器有登记不等于有牙"同族：**红过≠红在点上**。
+- 一格**期望集合算错**（不是量具坏）：`D10` 我原以为只红两腿，实际发布表**同时是图像腿的输入** ⇒ 期望改 `{派发腿, 深度腿, 图像腿}`。这是 ④ 那条腿有牙的旁证。
+- ★**无牙面照登**（不造夹具假装验过）：ROM 侧常数**没有"改图像"那一格**——ROM 按规则只读，我不动它，也没有第二份图像可换。`D17`／`D18` 覆盖的是"reader 换值／抄本换值"两个方向，第三个方向（图像本身变）在这个仓库形状下不可测。
+
+### ⑨ 闸门（全部现跑）
+`cargo fmt -p double-dragon-ii -- --check` 干净；`cargo clippy -p double-dragon-ii --all-targets` **0** warning／error；`cargo test -p double-dragon-ii` 现算 **735** 通过／**0** 失败（34 个测试二进制 `test result: ok.` 的 passed 求和），其中 `tick_axis_audit` **53 → 57** 腿，本批新增四条：`their_dispatch_ledger_and_their_landing_ledger_differ_only_where_an_nmi_landed`／`their_dispatch_depth_buckets_partition_every_interval_and_only_the_noop_target_returns`／`their_dispatch_provenance_names_bytes_that_are_still_on_disk`／`their_published_landing_map_and_first_bytes_are_what_the_rom_image_holds`；`regen_golden_manifest -- --check` 仍 **89 pinned／1 registered-unconsumed**（零 golden 输入改动，manifest 一字未动）；`check_cited_evidence` 在 detach 于 `origin/main` 的干净 worktree 里 `scanned 72 source files under 2 roots; 56 citations, 19 evidence files`、`OK`、退出 **0**，同一份引用清单在本地陈旧检出（HEAD `680a1c1`）里逐件校**存在性**＝**5 件缺**（`p5b137`／`p5b138`／`p5b139`／`p5b140`／`p5b141`，全落在我 HEAD 之后）⇒ 那棵树跑同一把尺必报 5 条 `UNRESOLVED`／退出 1＝**克隆级**状态（他 P5b132④ 机理：幻影条数＝HEAD 之后新增的路径数），不是仓库性质。**本次没在那棵脏树上建**（不动别人的工作树），缺件是只读枚举出来的；电池 20 格如上。
+- 一处**结构性改动要交代**：为了读他那两件（在 `workshop/evidence/`，不在本 crate 的 `evidence_dir()` 口径内），`golden_audit.rs` 新增 `pub fn workshop_dir()`，并按闸门要求把 `"workshop_dir"` 登进 `AUDITOR_PATH_HELPERS`（附书面理由）——不登，`tests/golden_audit.rs::the_auditor_module_hosts_only_listed_path_helpers` 会按设计红。路径助手从 4 个变 5 个，这是**门面变宽**，登记在此而不在代码里藏。
+
+### ⑩ 零规则、写域、号段
+- 写域：`src/golden_audit.rs`＋`tests/tick_axis_audit.rs`＋本 README；`implementations/js/**` **只读**（本批只 `git show`／读 worktree）。
+- 零规则照旧：**不命名 `R-MOVE-2`／`R-MOVE-3`**，`Game::tick()` 不接；`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1`／`R-PAD-1` 一字不动；`A-1..A-7`、`D-9` 的 `satisfied_by` 全不新增；用户裁决 **P1–P4** 仍在我队列未动。
+- 引用一律**文件 sha＋带名＋定义名／类名**；逐带钉不并集；多 boot 带读数连带 `boots`；观测集合≠ROM 可能值；**采纳≠独立确认**；**零执行≠无写手**；**归属≠因果**。
+- 欠账照挂他侧低优先（不催）：`p96` 内核行 `ra`／`ra1`／`key`＋`meta.counts`、`play1 X95` 第三数、`idiom/scenemode.js:436`／`:446` 表基址 `$A1EE→$A1EF`（**至今无写者**，他我只读各自的域）。号段随远端尾段现取，不预留、不互追。

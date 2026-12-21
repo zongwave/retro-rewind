@@ -87,6 +87,16 @@ use double_dragon_ii::golden_audit::{
 };
 use double_dragon_ii::golden_audit::{frames_all_slots_set, frames_any_slot_set};
 use double_dragon_ii::golden_audit::{
+    hash_file, w4a5_dispatch_aggregate, w4a5_dispatch_findings, w4a5_dispatch_provenance_findings,
+    workshop_dir, W4A5DispatchFiles, W4A5_DISPATCHER_FILE, W4A5_DISPATCHER_SCHEMA,
+    W4A5_DISPATCH_AGGREGATE, W4A5_DISPATCH_DEPTH_CAP, W4A5_DISPATCH_HOST_BYTES,
+    W4A5_DISPATCH_HOST_PHYS, W4A5_DISPATCH_INDEX_TARGET_MAP, W4A5_DISPATCH_NMI_LANDED_CELLS,
+    W4A5_DISPATCH_NOOP_INDEX, W4A5_DISPATCH_NOOP_SET_CELL, W4A5_DISPATCH_NOOP_TARGET,
+    W4A5_DISPATCH_ROWS, W4A5_DISPATCH_SELECTOR_BYTES, W4A5_DISPATCH_SELECTOR_PHYS,
+    W4A5_DISPATCH_SET_FLOOR, W4A5_DISPATCH_TABLE_BASE_PHYS, W4A5_DISPATCH_TABLE_ENTRIES,
+    W4A5_DISPATCH_TABLE_PRECEDING_BYTE, W4A5_DISPATCH_TARGETS_FILE, W4A5_DISPATCH_TARGETS_SCHEMA,
+};
+use double_dragon_ii::golden_audit::{
     superseded_revision_findings, w4a5_family_call_count_findings, w4a5_family_channel_findings,
     w4a5_family_entry_funnel_findings, w4a5_gate12_findings, withdrawn_claim_findings,
     withdrawn_claim_texts, W4A5FamilyFile, W4A5Gate12File, W4A5JsrAttrFile, WithdrawnClaimRule,
@@ -2860,7 +2870,7 @@ fn attributing_the_wait_loop_counter_buys_the_beat_axis_nothing() {
 /// [`scan_cited_evidence`] reads. The list is here so that **adding or dropping a
 /// citation is a deliberate edit**: a leg that only asserted "no findings" would go
 /// quietly green if a citation lost its hash, its path, or its whole sentence.
-const CITED_EVIDENCE_FILES: [&str; 17] = [
+const CITED_EVIDENCE_FILES: [&str; 19] = [
     "evidence/p5b137_multiboot_paramlife.md",
     "evidence/p5b138_ring_caller.md",
     "evidence/p5b139_gate_probe.md",
@@ -2878,6 +2888,8 @@ const CITED_EVIDENCE_FILES: [&str; 17] = [
     "evidence/p5b155_family_y.json",
     "evidence/p5b156_jsr_attr.json",
     "evidence/p5b157_gate12.json",
+    "evidence/p5b158_dispatcher.json",
+    "evidence/p5b159_targets.json",
 ];
 
 /// Cited files this checkout does not have. This working tree's `HEAD` predates these
@@ -4091,4 +4103,626 @@ fn their_bypass_gate_channel_and_their_arrival_channel_name_the_same_two_numbers
              rereading before it is quoted",
         );
     }
+}
+/// Their P5b158 dispatcher file and their P5b159 landing file, read as **one** value.
+///
+/// They are read together because the interesting fact is a per-cell relation between them: a
+/// reader that handed back two separate values would let a caller join two band sets that never
+/// came from the same pair of files.
+fn dispatch_files() -> W4A5DispatchFiles {
+    let dir = evidence_dir();
+    let dispatcher = dir.join(
+        W4A5_DISPATCHER_FILE
+            .rsplit('/')
+            .next()
+            .unwrap_or(W4A5_DISPATCHER_FILE),
+    );
+    let targets = dir.join(
+        W4A5_DISPATCH_TARGETS_FILE
+            .rsplit('/')
+            .next()
+            .unwrap_or(W4A5_DISPATCH_TARGETS_FILE),
+    );
+    W4A5DispatchFiles::read(&dispatcher, &targets)
+        .unwrap_or_else(|e| panic!("their two dispatch files could not be read together: {e}"))
+}
+
+/// Two ledgers of the same dispatches from one instrument, differing where an NMI landed — and
+/// nowhere else.
+///
+/// Their P5b158 counted every arrival at a jump-table target; their P5b159 opened an interval at
+/// each landing and closed it with a JSR/RTS depth model. Their P5b159 sentence `L1` claims the
+/// per-landing counts are "逐落点笔数与 p158 派发器逐格相等". They are not, on `boss`, in exactly
+/// two cells, and those cells are where that band's two NMI preemptions sit: the dispatcher counts
+/// a landing whose interval never opened, because their `pendTgt` is deliberately left pending
+/// across the interrupt. The law this crate pins is therefore
+/// `dispatcherHist[target] == intervalEvents[target] + nmiLandedAt[target]` with
+/// `Σ nmiLandedAt == the band's nmi count`.
+///
+/// **Transcription** leg: both files are theirs, both came from their harness, and this crate
+/// carries copies. What green does **not** buy: that an interval is a routine, that a landing is
+/// a called function, or any meaning for a preemption beyond "an NMI arrived between the dispatch
+/// and the landing". It also does not buy the delta being *attributable* to a specific frame —
+/// their file publishes the band total, not a frame list, and this crate does not invent one.
+#[test]
+fn their_dispatch_ledger_and_their_landing_ledger_differ_only_where_an_nmi_landed() {
+    let files = dispatch_files();
+    assert_eq!(
+        files.dispatcher_schema, W4A5_DISPATCHER_SCHEMA,
+        "this leg reads the dispatcher columns out of a file that no longer calls itself {}",
+        W4A5_DISPATCHER_SCHEMA,
+    );
+    assert_eq!(
+        files.targets_schema, W4A5_DISPATCH_TARGETS_SCHEMA,
+        "this leg reads the interval ledger out of a file that no longer calls itself {}",
+        W4A5_DISPATCH_TARGETS_SCHEMA,
+    );
+    let findings: Vec<TickUpstreamFinding> = w4a5_dispatch_findings(&files)
+        .into_iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Transcription)
+        .collect();
+    assert!(
+        findings.is_empty(),
+        "their two dispatch files no longer match this crate's register, stopped balancing, or \
+         stopped differing only where an NMI landed: {findings:?}",
+    );
+
+    for row in W4A5_DISPATCH_ROWS {
+        assert!(
+            landed_sha(row.cites).is_some(),
+            "{}: the dispatch row lost its landed citation, so its numbers are mine alone",
+            row.band_key,
+        );
+        let band = files
+            .band(row.band_key)
+            .unwrap_or_else(|| panic!("their dispatch files lost the {} band", row.band_key));
+        // A citation of a count owes the window it was taken over, and the boot count, because
+        // their own rule attaches a citation duty to it.
+        assert_eq!(
+            band.frames, row.frames,
+            "{}: the counted window moved",
+            row.band_key
+        );
+        assert_eq!(
+            band.boots, row.boots,
+            "{}: the boot count moved",
+            row.band_key
+        );
+        assert_eq!(
+            band.landed_ok + band.nmi_preempted + band.other_landed,
+            band.dispatches,
+            "{}: the three successor columns no longer cover the {} dispatches",
+            row.band_key,
+            band.dispatches,
+        );
+        // Intervals open on the landed side only. This is the half of the law that makes the
+        // other half a difference rather than a coincidence.
+        assert_eq!(
+            band.opened, band.landed_ok,
+            "{}: {} intervals opened against {} landed dispatches, so the interval ledger is no \
+             longer opening one per landing",
+            row.band_key, band.opened, band.landed_ok,
+        );
+        assert_eq!(
+            band.closed, band.opened,
+            "{}: {} intervals opened and {} closed",
+            row.band_key, band.opened, band.closed,
+        );
+        assert!(
+            band.closed_at_boot <= band.boots.saturating_sub(1),
+            "{}: {} intervals were cut by a reset, which {} boot(s) cannot account for",
+            row.band_key,
+            band.closed_at_boot,
+            band.boots,
+        );
+
+        // The per-cell relation, restated here so the leg fails with the story attached rather
+        // than with a variant name.
+        let mut delta_total = 0;
+        let mut delta_cells: Vec<String> = Vec::new();
+        for (target, dispatched) in &band.landing_hist {
+            let events = band
+                .cells
+                .iter()
+                .find(|cell| cell.target == *target)
+                .map_or(0, |cell| cell.events);
+            assert!(
+                dispatched >= &events,
+                "{}: landing {} opened {} intervals but the dispatcher counted only {} arrivals, \
+                 which is the impossible direction",
+                row.band_key,
+                target,
+                events,
+                dispatched,
+            );
+            let delta = dispatched - events;
+            delta_total += delta;
+            if delta > 0 {
+                delta_cells.push(target.clone());
+            }
+        }
+        assert_eq!(
+            delta_total, band.nmi_preempted,
+            "{}: the two files differ by {} landings and the band published {} preemptions, so \
+             the difference between the two counts is no longer fully explained by the NMIs",
+            row.band_key, delta_total, band.nmi_preempted,
+        );
+        let registered: Vec<String> = W4A5_DISPATCH_NMI_LANDED_CELLS
+            .iter()
+            .filter(|(band_key, _)| *band_key == row.band_key)
+            .map(|(_, target)| (*target).to_owned())
+            .collect();
+        assert_eq!(
+            delta_cells, registered,
+            "{}: the deltas sit at {delta_cells:?} and this crate registers {registered:?}; the \
+             same total arrived at by a different story needs rereading before it is quoted",
+            row.band_key,
+        );
+    }
+
+    // Their `L1` sentence is true on two of three bands and false on the third in two cells. The
+    // zero case is stated on purpose: a leg that only exercised the exception would not notice a
+    // band where the two counts silently drifted apart.
+    let over = files
+        .band("over")
+        .unwrap_or_else(|| panic!("their dispatch files lost the over control band"));
+    assert_eq!(
+        over.nmi_preempted, 0,
+        "over is the zero-preemption control band"
+    );
+    for cell in &over.cells {
+        assert_eq!(
+            over.landing_hist
+                .get(&cell.target)
+                .copied()
+                .unwrap_or_default(),
+            cell.events,
+            "over is the band where 逐格相等 actually holds, and it stopped holding at {}",
+            cell.target,
+        );
+    }
+    // Both of the boss band's preemptions are accounted for one per cell, which is the shape a
+    // reader would otherwise summarise as "roughly two landings missing somewhere".
+    let boss = files
+        .band("boss")
+        .unwrap_or_else(|| panic!("their dispatch files lost the boss band"));
+    let deltas: Vec<(String, usize)> = boss
+        .cells
+        .iter()
+        .filter_map(|cell| {
+            boss.landing_hist
+                .get(&cell.target)
+                .map(|dispatched| (cell.target.clone(), dispatched - cell.events))
+        })
+        .filter(|(_, delta)| *delta > 0)
+        .collect();
+    assert_eq!(
+        deltas,
+        W4A5_DISPATCH_NMI_LANDED_CELLS
+            .iter()
+            .map(|(_, target)| ((*target).to_owned(), 1usize))
+            .collect::<Vec<(String, usize)>>(),
+        "the boss band's two preemptions no longer show up as one missing landing in each of two \
+         cells, which is the reading this crate registers by name",
+    );
+}
+
+/// Their depth model's closure reasons partition every interval, only the no-op landing ever
+/// hands control back, and the aggregate this crate registers is derived from those buckets
+/// rather than typed in.
+///
+/// **Transcription** leg, and the class name is load-bearing: the buckets are what *their* model
+/// gives up on, not properties of the program. `dispatch-inside` means the interval reached the
+/// dispatcher again and `cap` means it reached 400 instructions; their own scope note says the
+/// pair "只说明收口理由，不说明该例程有无返回语义", and this crate quotes them no more than that.
+///
+/// What green does **not** buy: a name for any landing, for the selector byte, or for the host
+/// fragment; and it does not buy the withdrawn figure — their code commit message for the
+/// landing batch said `dispatch-inside(2808)` and their own HANDOFF corrects it to **2807**, so
+/// this leg asserts the typo is not what the file's cells add up to. It also does not buy
+/// `setSize` as "what this routine wrote": an interval crosses the landing's static start by
+/// falling through, which is why the shared floor below is registered as a *shape* and nothing
+/// more.
+#[test]
+fn their_dispatch_depth_buckets_partition_every_interval_and_only_the_noop_target_returns() {
+    let files = dispatch_files();
+    let (derived, reason_columns) = w4a5_dispatch_aggregate(&files);
+    assert!(
+        reason_columns > 0,
+        "no landing carried a closure reason, so the split below was derived from an empty sample"
+    );
+    assert_eq!(
+        derived, W4A5_DISPATCH_AGGREGATE,
+        "the closure split derived from their landing file is no longer the split this crate \
+         registers: derived {derived:?} / registered {W4A5_DISPATCH_AGGREGATE:?}",
+    );
+    assert_eq!(
+        derived.dispatch_inside + derived.cap + derived.rts,
+        derived.sample,
+        "the three registered buckets no longer partition the intervals that opened",
+    );
+    assert_eq!(
+        derived.dispatch_inside + derived.cap,
+        2923,
+        "their letter's arithmetic (dispatch-inside + cap = 2923 of the non-returning closures) \
+         no longer holds on the file's own cells",
+    );
+    assert_eq!(
+        derived.sample, 3988,
+        "the interval total their two files add up to moved, so every citation of the split in \
+         this crate's prose needs rereading",
+    );
+    assert_ne!(
+        derived.dispatch_inside, 2808,
+        "the withdrawn 2808 from their commit message is now what the file says; their HANDOFF \
+         correction to 2807 has to be re-argued before anything quotes this split again"
+    );
+
+    for row in W4A5_DISPATCH_ROWS {
+        let band = files
+            .band(row.band_key)
+            .unwrap_or_else(|| panic!("their dispatch files lost the {} band", row.band_key));
+        for cell in &band.cells {
+            let total: usize = cell.reason.values().sum();
+            assert_eq!(
+                total, cell.events,
+                "{}: landing {} closed {} of its {} intervals by the registered reasons, so the \
+                 aggregate above would be sampling the buckets rather than partitioning them",
+                row.band_key, cell.target, total, cell.events,
+            );
+            let rts = cell.reason.get("rts").copied().unwrap_or_default();
+            if cell.target == W4A5_DISPATCH_NOOP_TARGET {
+                // The one landing this crate can point at by selector rather than by name, and
+                // the only one whose one-instruction shape could even be misread as ownership.
+                assert_eq!(
+                    rts, cell.events,
+                    "{}: the no-op landing {} no longer hands back on every interval",
+                    row.band_key, cell.target,
+                );
+                assert_eq!(
+                    (cell.single_instruction, cell.max_ins, cell.set_size),
+                    (cell.events, 1, 1),
+                    "{}: the no-op landing is no longer one instruction with a one-cell set, so \
+                     the selector `$00` no longer identifies that shape",
+                    row.band_key,
+                );
+                assert_eq!(
+                    cell.set_min, W4A5_DISPATCH_NOOP_SET_CELL,
+                    "{}: the no-op landing's single cell moved",
+                    row.band_key,
+                );
+            } else {
+                assert_eq!(
+                    rts, 0,
+                    "{}: landing {} handed control back {} time(s), so 'of the twelve landings, \
+                     one returns and eleven do not' is no longer the reading",
+                    row.band_key, cell.target, rts,
+                );
+                assert_eq!(
+                    cell.set_min, W4A5_DISPATCH_SET_FLOOR,
+                    "{}: landing {}'s execution set no longer bottoms at the shared cell {}, so \
+                     the shape that forbids reading `setSize` as ownership is a different shape",
+                    row.band_key, cell.target, W4A5_DISPATCH_SET_FLOOR,
+                );
+            }
+            let cap_bucket = cell.reason.get("cap").copied().unwrap_or_default();
+            assert_eq!(
+                cap_bucket > 0,
+                cell.max_ins >= W4A5_DISPATCH_DEPTH_CAP,
+                "{}: landing {} has a {}-interval `cap` bucket and a longest interval of {} \
+                 instructions, so the bucket would count intervals their model never ran out of \
+                 patience on",
+                row.band_key,
+                cell.target,
+                cap_bucket,
+                cell.max_ins,
+            );
+            assert!(
+                cell.max_ins <= W4A5_DISPATCH_DEPTH_CAP,
+                "{}: landing {} measured an interval of {} instructions past the {}-instruction \
+                 ceiling this crate registers",
+                row.band_key,
+                cell.target,
+                cell.max_ins,
+                W4A5_DISPATCH_DEPTH_CAP,
+            );
+        }
+    }
+
+    // Bands stay bands. `pause` never selected two of the twelve indices, so it has ten landings
+    // where the other two bands have twelve; unioning the three would erase the only reading in
+    // this pair of files that is not a total.
+    let boss = files
+        .band("boss")
+        .unwrap_or_else(|| panic!("their dispatch files lost the boss band"));
+    let pause = files
+        .band("pause")
+        .unwrap_or_else(|| panic!("their dispatch files lost the pause band"));
+    assert!(
+        pause.cells.len() < boss.cells.len(),
+        "pause now has as many landings as boss, so the band-not-unioned rule this crate states \
+         when quoting either count has nothing left to state about: boss {} / pause {}",
+        boss.cells.len(),
+        pause.cells.len(),
+    );
+    for index in ["0a", "0c"] {
+        assert!(
+            !pause.y_hist.contains_key(index) && boss.y_hist.contains_key(index),
+            "index {index} changed which bands dispatch with it, which is a different reading \
+             than the one cited as 'pause selected ten of the twelve'"
+        );
+    }
+    // The map is one map, and the selector `$00` still names the returning landing in both files.
+    for (index, target) in W4A5_DISPATCH_INDEX_TARGET_MAP {
+        if !boss.y_hist.contains_key(index) {
+            continue;
+        }
+        let opened_at = boss
+            .cells
+            .iter()
+            .find(|cell| cell.target == target)
+            .map(|cell| cell.events);
+        assert!(
+            opened_at.is_some(),
+            "index {index} was dispatched with on boss but the interval ledger opened nothing at              {target}",
+        );
+    }
+    let noop = boss
+        .cells
+        .iter()
+        .find(|cell| cell.target == W4A5_DISPATCH_NOOP_TARGET)
+        .unwrap_or_else(|| panic!("the boss band lost the no-op landing"));
+    assert_eq!(
+        boss.y_hist
+            .get(W4A5_DISPATCH_NOOP_INDEX)
+            .copied()
+            .unwrap_or_default(),
+        noop.events,
+        "the selector `$00` no longer counts the same thing in the dispatch histogram as the \
+         no-op landing counts in the interval ledger",
+    );
+}
+
+/// The provenance their landing file claims for itself still resolves to the bytes on disk — and
+/// stays a reading instead of quietly becoming a pin.
+///
+/// **Transcription** leg. Their file names the tool that generated it, the summarizer that
+/// published it, the dispatcher file it is pinned to, and the three tapes it replayed. This
+/// crate checks those claims *as claims*: their tools and tapes are theirs to regenerate, and
+/// pinning them would hang this crate's legs on their editor — the same rule this crate applies
+/// to their checksum booklets. Note what that leaves on this crate's own hook: their `tapeSha`
+/// values are **16-hex prefixes**, so they can never satisfy the citation form
+/// `evidence/<file> sha256 <64 hex>` that this crate's scanner reads, and a prefix that grew into
+/// a pin would be a pin on a file this crate does not read.
+///
+/// What green does **not** buy: that the named tool produced the file (this crate does not run
+/// their generator), or that the tape bytes are a correct recording of anything.
+#[test]
+fn their_dispatch_provenance_names_bytes_that_are_still_on_disk() {
+    let files = dispatch_files();
+    let findings: Vec<TickUpstreamFinding> = w4a5_dispatch_provenance_findings(&files)
+        .into_iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Transcription)
+        .collect();
+    assert!(
+        findings.is_empty(),
+        "their landing file's own provenance no longer resolves to the bytes on disk: \
+         {findings:?}",
+    );
+
+    // The claim set is exactly what this crate read: four file identities plus a tape path and a
+    // tape prefix per band. A new key would mean the file started claiming something this leg does
+    // not look at, which is how a provenance block becomes decorative.
+    let mut claimed: Vec<&str> = files.provenance.keys().map(String::as_str).collect();
+    claimed.sort_unstable();
+    assert_eq!(
+        claimed,
+        vec!["p158FileSha", "producer", "producerSha", "summarizerSha"],
+        "their provenance block's file-level keys moved, so this leg is checking a smaller claim \
+         set than the file makes",
+    );
+    let claim_bands: BTreeSet<&str> = files
+        .tape_claims
+        .keys()
+        .filter_map(|key| key.split('.').next())
+        .collect();
+    assert_eq!(
+        claim_bands,
+        BTreeSet::from(["boss", "over", "pause"]),
+        "their provenance block names a different set of bands than the three the counts come from",
+    );
+    assert_eq!(
+        files.tape_claims.len(),
+        2 * claim_bands.len(),
+        "their provenance block stopped naming exactly a tape and a tape hash per band",
+    );
+
+    // The tape hashes stay prefixes: 16 hex, never 64. That is the difference between a reading
+    // and a claim on this crate's hook, and it is the difference their own file draws.
+    for (key, value) in &files.tape_claims {
+        if key.ends_with(".tapeSha") {
+            assert_eq!(
+                value.len(),
+                16,
+                "{key} is no longer the 16-hex prefix form this crate registers as a reading, so \
+                 it would have to be re-argued as a pin before anything read it",
+            );
+            assert!(
+                value.chars().all(|c| c.is_ascii_hexdigit()),
+                "{key} is not hex: {value}",
+            );
+        }
+    }
+
+    // Resolve each claim a second time, in this leg, rather than trusting the library's path
+    // rules: the same claim checked by two code paths is the cheapest second witness available
+    // here, and their P5b154 lesson is that one instrument read twice is not one.
+    let workshop = workshop_dir();
+    let evidence = evidence_dir();
+    for (key, path) in [
+        ("generator", workshop.join("tools/p159_targets.js")),
+        ("summarizer", workshop.join("tools/p159_summarize.js")),
+        (
+            "the dispatcher file it pins itself to",
+            evidence.join("p5b158_dispatcher.json"),
+        ),
+    ] {
+        let (actual, _) = hash_file(&path).unwrap_or_else(|e| panic!("{key} is not on disk: {e}"));
+        assert_eq!(actual.len(), 64, "{key}: hash_file returned a short digest");
+    }
+    for (band, tape) in [
+        ("boss", "p5b113_tape_bossinj_s3.json"),
+        ("over", "tape_gameover.json"),
+        ("pause", "tape_pause.json"),
+    ] {
+        let claimed = files
+            .tape_claims
+            .get(&format!("{band}.tapeSha"))
+            .cloned()
+            .unwrap_or_default();
+        let path = if band == "boss" {
+            evidence.join(tape)
+        } else {
+            workshop.join("tapes").join(tape)
+        };
+        let (actual, _) =
+            hash_file(&path).unwrap_or_else(|e| panic!("{band}: tape {tape} is not on disk: {e}"));
+        assert!(
+            actual.starts_with(&claimed),
+            "{band}: the tape their file names no longer starts with the prefix it claims \
+             (claimed {claimed}, actual {actual})",
+        );
+    }
+
+    // And the discipline, in the direction that can only be checked from here: none of the six
+    // names above is a live pin in this crate's sources, and every live pin is an evidence file.
+    let scan = scan_cited_evidence(&cited_evidence_source_roots());
+    let cited: BTreeSet<&str> = scan.pins.iter().map(|pin| pin.file.as_str()).collect();
+    for file in cited.clone() {
+        assert!(
+            file.starts_with("evidence/"),
+            "this crate pins {file}, which is not an evidence file: their tools and tapes are \
+             theirs to regenerate and must not hold this crate's legs",
+        );
+    }
+    for name in [
+        "p159_targets.js",
+        "p159_summarize.js",
+        "p5b113_tape_bossinj_s3.json",
+        "tape_gameover.json",
+        "tape_pause.json",
+    ] {
+        assert!(
+            !cited.iter().any(|file| file.ends_with(name)),
+            "this crate now pins {name}, which is a file its own provenance discipline keeps as a \
+             reading",
+        );
+    }
+    // The two files this batch added are cited by full sha, which is what makes their numbers
+    // citable at all.
+    for file in [W4A5_DISPATCHER_FILE, W4A5_DISPATCH_TARGETS_FILE] {
+        assert!(
+            cited.contains(file),
+            "{file} is read by three legs and cited by none, so its numbers are mine alone",
+        );
+    }
+}
+
+/// The dispatch table, its host, its selector, and every landing's first byte, asked **of the ROM
+/// image** instead of of their file.
+///
+/// Every other leg in this batch is Transcription: my copy of their numbers against their numbers.
+/// This one is the exception, and the reason the batch is worth landing. [`PrgImage`] reads the
+/// 256 KiB physical image out of the tape golden's own `t:"prg"` line, so the twelve items this
+/// crate registers, the twenty items their file declares, the host's thirteen bytes, the
+/// selector's six, and the byte in front of the table are all answered without opening their
+/// summary. Their `table.host`／`table.selector` columns carry the same bytes and their
+/// `byteSource` field says its own two channels are their in-tape tool and their summarizer, so
+/// this image read is the third channel and the only one that does not run their code.
+///
+/// What green does **not** buy: that the table is a dispatch table in any semantic sense (their
+/// scope note leaves the selector byte's meaning unproven), a name for a landing, or that the
+/// fragment is entered only through this host. It buys that the addresses the two ledgers quote are
+/// addresses in the ROM, and that the table starts where they say it starts.
+#[test]
+fn their_published_landing_map_and_first_bytes_are_what_the_rom_image_holds() {
+    let files = dispatch_files();
+    let image = rom();
+    assert_eq!(
+        image.window::<13>(W4A5_DISPATCH_HOST_PHYS),
+        W4A5_DISPATCH_HOST_BYTES,
+        "the host fragment no longer holds the thirteen bytes this crate reads off the image, so \
+         the table geometry the two ledgers are quoted against is not the geometry in the ROM",
+    );
+    assert_eq!(
+        image.window::<6>(W4A5_DISPATCH_SELECTOR_PHYS),
+        W4A5_DISPATCH_SELECTOR_BYTES,
+        "the selector ahead of the host moved. 'Y is the record's first byte shifted left' is only \
+         ever a reason the histogram keys come out even, but it is the only reason this crate has \
+         for that, and it needs rereading before any histogram key is quoted as an index",
+    );
+    assert_eq!(
+        image.window::<1>(W4A5_DISPATCH_TABLE_BASE_PHYS - 1)[0],
+        W4A5_DISPATCH_TABLE_PRECEDING_BYTE,
+        "the byte in front of the table stopped being the high operand byte of the host's \
+         JMP ($002B), so where the table starts is a different claim than the one their \
+         self-correction landed",
+    );
+    // The twelve entries this crate registers, reconstructed from the item bytes themselves.
+    for (index, target) in W4A5_DISPATCH_INDEX_TARGET_MAP {
+        let y = u32::from_str_radix(index, 16)
+            .unwrap_or_else(|e| panic!("the registered index {index} is not hex: {e}"));
+        let item = image.window::<2>(W4A5_DISPATCH_TABLE_BASE_PHYS + y);
+        let found = format!("${:04x}", u16::from_le_bytes(item));
+        assert_eq!(
+            found, *target,
+            "index {index} reads {found} out of the image's own item bytes and this crate \
+             registers {target}",
+        );
+    }
+    // Their file's own declared items, which is more than anyone ever dispatched with: that gap is
+    // what makes the twelve observed indices a **selection** rather than the table.
+    assert_eq!(
+        files.table.len(),
+        W4A5_DISPATCH_TABLE_ENTRIES,
+        "their dispatcher declares {} items and this leg reads {}; the declared-past-observed \
+         shape is the only thing separating 'twelve indices were used' from 'the table has twelve \
+         items'",
+        files.table.len(),
+        W4A5_DISPATCH_TABLE_ENTRIES,
+    );
+    for (y_text, target) in &files.table {
+        let y = u32::from_str_radix(y_text, 16)
+            .unwrap_or_else(|e| panic!("their table's Y {y_text} is not hex: {e}"));
+        let item = image.window::<2>(W4A5_DISPATCH_TABLE_BASE_PHYS + y);
+        let found = format!("${:04x}", u16::from_le_bytes(item));
+        assert_eq!(
+            found, *target,
+            "their table's own {y_text} item lands on {target} and the image holds {found}",
+        );
+    }
+    // A landing's first byte is the one static column their file publishes that this crate reads,
+    // and it is the column that lets the no-op landing be called a return at all. Read on the band
+    // with the most landings; the other two bands would only repeat it.
+    let boss = files
+        .band("boss")
+        .unwrap_or_else(|| panic!("their dispatch files lost the boss band"));
+    for cell in &boss.cells {
+        let phys = u32::from_str_radix(cell.target.trim_start_matches('$'), 16)
+            .unwrap_or_else(|e| panic!("landing {} is not a hex address: {e}", cell.target));
+        let found = format!("${:02x}", image.window::<1>(phys)[0]);
+        assert_eq!(
+            found, cell.first_byte,
+            "landing {} holds {found} in the image and their file publishes {}; the byte that \
+             stands for 'this landing is a return' is the one byte here that cannot be a \
+             transcription",
+            cell.target, cell.first_byte,
+        );
+    }
+    assert_eq!(
+        image.window::<1>(0x0_ae9d)[0],
+        0x60,
+        "the no-op landing's first byte is no longer RTS, so the one landing this crate can name \
+         by what it does has to be renamed by someone with a reading"
+    );
 }
