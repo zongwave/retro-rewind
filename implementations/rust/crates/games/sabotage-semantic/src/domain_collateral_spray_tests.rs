@@ -1312,3 +1312,179 @@ fn a_sweeping_gun_reaches_the_free_fall_rung_but_still_not_the_spray() {
     );
     assert_eq!(all.collateral, 0, "the spray leg ran");
 }
+
+/// The tape corpus for the P294 ceiling census: `(name, tape, frames, ridden
+/// frames, left detection-sum max, right detection-sum max, armed walk frames)`
+/// — every number measured on the machine (probe run, 56 rides), the quiet
+/// row cross-pinning [`QUIET_DEEP`]'s frame total.
+const TAPE_CEILINGS: [(&str, Tape, u32, u32, u32, u32, u32); 7] = [
+    ("quiet", Tape::Quiet, DEEP_FRAMES, 6226, 5, 5, 796),
+    (
+        "fire_a75",
+        Tape::Fire {
+            aim: 0.5,
+            on: 3,
+            period: 4,
+        },
+        FIRE_FRAMES,
+        5928,
+        4,
+        5,
+        617,
+    ),
+    (
+        "fire_a50",
+        Tape::Fire {
+            aim: 0.5,
+            on: 1,
+            period: 8,
+        },
+        FIRE_FRAMES,
+        5519,
+        4,
+        4,
+        826,
+    ),
+    (
+        "fire_a10",
+        Tape::Fire {
+            aim: 0.1,
+            on: 6,
+            period: 6,
+        },
+        FIRE_FRAMES,
+        6226,
+        5,
+        5,
+        796,
+    ),
+    (
+        "fire_a90",
+        Tape::Fire {
+            aim: 0.9,
+            on: 6,
+            period: 6,
+        },
+        FIRE_FRAMES,
+        6012,
+        4,
+        0,
+        950,
+    ),
+    (
+        "sweep48",
+        Tape::Sweep {
+            on: 3,
+            period: 4,
+            sweep: 48.0,
+        },
+        FIRE_FRAMES,
+        6951,
+        2,
+        1,
+        100,
+    ),
+    (
+        "sweep96",
+        Tape::Sweep {
+            on: 3,
+            period: 4,
+            sweep: 96.0,
+        },
+        FIRE_FRAMES,
+        7200,
+        2,
+        4,
+        0,
+    ),
+];
+
+/// Measured (P294): the natural ground ceiling across the whole tape corpus.
+///
+/// 56 rides — seven tapes (quiet, four fixed-aim fire tapes, two sweep tapes)
+/// times the eight seeds, ~45k frame boundaries — never let a ground column
+/// pass **4**: the drop guard's own threshold (`ground + lane_counts >= 4`
+/// refuses the column in `drop_para`), which keeps the natural lift chain
+/// (`$4B73` SafeLanding +1; the value itself is pinned by P95b's landing
+/// witness and P292's deep-half lockstep) twelve rows below the height debt
+/// 16. P289b's `HeightOutsideTable` decline is therefore corpus-unreachable,
+/// and its six per-frame refusal asserts already prove no corpus frame ever
+/// read a debt. The per-ride running maximum is 4 from frame zero — the
+/// fortress columns 17..20 are born at 4 ([`the_tables_that_gate_the_spray_read_as_listed`])
+/// — so the substantive fact is the ceiling, never the equality.
+///
+/// The detection sums (`sabo_detect`'s 1..=15 / 22..=36, threshold 4) reach
+/// **5** on both sides of the corpus, and walks arm on 30 of the 56 rides
+/// (4085 armed frames) — natural play does stimulate the walker, yet the
+/// ceiling holds: no lift ever found a column at 4 (measured consequence;
+/// the busy-scan deferral reading is P292's law, and its sharpest instance is
+/// `sweep96`, whose right sum reaches 4 while the tape arms zero walks).
+/// `fire_a10` rides frame-identical ground trajectories to `quiet` (aim 0.1
+/// never lands a kill that matters): the tape consistency shows up as
+/// identical numbers, not as a claim.
+///
+/// What this does **not** prove: the ceiling is a corpus measurement, not a
+/// law proof (a straggler landing on a column that reached 4 is
+/// contract-reachable — P289b's reachability note); `walk_frames` counts
+/// armed frames, not completed reseats; the busy-scan attribution stays a
+/// reading, not a measurement of this batch.
+#[test]
+fn the_natural_ground_ceiling_holds_at_four_across_the_tape_corpus() {
+    for (name, tape, frames, want_ridden, want_left, want_right, want_walk) in TAPE_CEILINGS {
+        let mut ridden_total = 0u32;
+        let mut tape_left = 0u32;
+        let mut tape_right = 0u32;
+        let mut tape_walk = 0u32;
+        for seed in SEEDS {
+            let mut m = boot_quiet_game(seed);
+            seed_rng(&mut m, seed);
+            let mut ridden = 0u32;
+            for frame in 0..frames {
+                match tape {
+                    Tape::Quiet => {}
+                    Tape::Fire { aim, on, period } => {
+                        m.set_paddle(0, aim);
+                        m.button_down(0, frame % period < on);
+                    }
+                    Tape::Sweep { on, period, sweep } => {
+                        let phase = std::f64::consts::TAU * f64::from(frame) / sweep;
+                        m.set_paddle(0, 0.5 + 0.45 * phase.sin());
+                        m.button_down(0, frame % period < on);
+                    }
+                }
+                let mut steps = 0u64;
+                loop {
+                    m.step();
+                    steps += 1;
+                    if m.cpu.pc == MAIN || m.cpu.pc == KEYLOOP || steps >= 400_000 {
+                        break;
+                    }
+                }
+                ridden += 1;
+                let edge = read_edge(&m);
+                let frame_max = edge.ground.iter().copied().max().unwrap_or(0);
+                assert!(
+                    frame_max <= 4,
+                    "{name} seed {seed} frame {frame}: ground column {frame_max} passed the ceiling"
+                );
+                let left: u32 = edge.ground[1..=15].iter().map(|h| u32::from(*h)).sum();
+                let right: u32 = edge.ground[22..=36].iter().map(|h| u32::from(*h)).sum();
+                tape_left = tape_left.max(left);
+                tape_right = tape_right.max(right);
+                let snap = m.domain_snapshot();
+                tape_walk += u32::from(snap.saboteur.walk_in_progress != 0);
+                if m.cpu.pc != MAIN {
+                    break;
+                }
+            }
+            ridden_total += ridden;
+        }
+        assert_eq!(ridden_total, want_ridden, "{name}: the ridden frames moved");
+        assert_eq!(tape_left, want_left, "{name}: the left detection sum moved");
+        assert_eq!(
+            tape_right, want_right,
+            "{name}: the right detection sum moved"
+        );
+        assert_eq!(tape_walk, want_walk, "{name}: the armed walk frames moved");
+    }
+}
