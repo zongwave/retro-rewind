@@ -5038,6 +5038,12 @@ pub fn update_para_drop(
     for para in world.paras.iter() {
         if para.status | para.old_status != 0 {
             let column = para.x as usize;
+            // 【P289c】Contract guard — unreachable from machine-shaped states.
+            // `para.x` has a single writer, `drop_para` (`para.x = col;`), and the
+            // selection window caps that column at `LANE_WINDOW_HI`'s largest entry
+            // (`$22` = 34, under 40); the fall never rewrites `x`. So every live
+            // para's column is already inside the ground table — by induction from
+            // the window cap, the census cannot read past the 40 columns.
             assert!(
                 column < GROUND_COLUMNS,
                 "para x outside the 40-column contract"
@@ -5046,6 +5052,12 @@ pub fn update_para_drop(
         }
     }
 
+    // 【P289c】Contract guard — unreachable from machine-shaped states. The wave
+    // counter's lifecycle (the `$40FF` group) increments once per third frame and
+    // flips 6 to 1 at `$4111`/`$4113`; its only other stores are the init/bomber
+    // reset (to 0) and the flip target (to 1). The frame head therefore always
+    // leaves it in `0..=5` and never observes 6 — `FLIER_ROWS`'s live window is
+    // exactly those six entries.
     assert!(
         world.wave_counter <= 5,
         "wave counter outside the 0..=5 contract"
@@ -5074,6 +5086,15 @@ pub fn update_para_drop(
         let span_right = span_left.wrapping_add(5).min(0x27);
 
         let difference = row_base.wrapping_sub(flier.old_y);
+        // 【P289c】Contract guard — unreachable from machine-shaped states. A
+        // flier's `y` is seeded from `FLIER_ROWS[lane]` (`$6223`, every entry
+        // even) and its `y_velocity` is zeroed at the same spawn (the only
+        // write), so the per-frame `y += y_velocity` keeps `y` on the even grid
+        // and the `old_y` mirror copies that even `y`. `row_base` is
+        // `FLIER_ROWS[wave]`, also even, so this difference is even and the
+        // `$4491` loop — which subtracts `0x0E` (even) per round — terminates.
+        // An odd difference would spin the machine's loop forever; the domain
+        // refuses to imitate that.
         assert!(
             difference % 2 == 0,
             "flier y off the 14-pixel row grid — the `$4491` loop would spin"
@@ -5242,6 +5263,13 @@ fn drop_para(
         return;
     };
     let column = col as usize;
+    // 【P289c】Contract guard — unreachable from machine-shaped states. The only
+    // caller is the selection loop's `$453C` tail, reached solely after the
+    // window test `col >= LANE_WINDOW_LO[row] and col <= LANE_WINDOW_HI[row]`
+    // (`$4614`/`$461C`); `LANE_WINDOW_HI`'s largest entry is `$22` = 34, so the
+    // column is already inside the 40-column ground by the time the allocation
+    // tail runs. (This cap is also what makes the lane census's guard
+    // unreachable.)
     assert!(
         column < GROUND_COLUMNS,
         "drop column outside the 40-column contract"
@@ -5453,6 +5481,11 @@ pub fn update_flier_create(
     // and greedily subtracting its bits from the RNG high byte. The chain
     // enters with carry clear (the `CMP $42EE` fall-through) and each
     // round's no-borrow carry feeds the next rotate.
+    // 【P289c】Contract guard — unreachable from machine-shaped states. Same wave
+    // lifecycle as the drop gate's census: the frame head increments once per
+    // third frame and flips 6 to 1 (`$4111`/`$4113`), with only the init/bomber
+    // reset (to 0) and the flip target (to 1) as other stores, so the counter is
+    // always in `0..=5` here. Both the rotator and the retry budget read it.
     assert!(wave_counter <= 5, "wave counter outside the 0..=5 contract");
     let mut rotated_wave = wave_counter.wrapping_add(1);
     let mut rotated_zero = 0u8;
@@ -5827,6 +5860,27 @@ mod frame_head_tests {
         assert_eq!(state.bomber_mode, 0x64);
         assert_eq!(state.bomb_drop_counter, 16);
         assert_eq!(state.difficulty, 3);
+    }
+
+    /// 【P289c】The wave lifecycle the drop gate's `0..=5` guard relies on: the
+    /// counter increments on every third frame, but the frame head flips 6 to 1
+    /// in the same step, so no caller ever observes 6. Below the flip the counter
+    /// just climbs.
+    #[test]
+    fn the_wave_counter_flips_at_six_and_never_observes_it() {
+        // Wave 5 into the third-frame wrap: the flip fires, wave goes to 1 (never 6).
+        let mut state = State::new();
+        state.heli_mode_counter = 0x02ff;
+        state.wave_counter = 5;
+        state.step();
+        assert_eq!(state.wave_counter, 1);
+
+        // Wave 4 into the same wrap: room is left, so the counter just advances.
+        let mut state = State::new();
+        state.heli_mode_counter = 0x02ff;
+        state.wave_counter = 4;
+        state.step();
+        assert_eq!(state.wave_counter, 5);
     }
 
     #[test]
@@ -10453,6 +10507,100 @@ mod para_drop_tests {
             [Para::default(); PARA_SLOTS],
             "a threshold of zero drops nothing"
         );
+    }
+
+    /// 【P289c】The window cap is what keeps the allocation tail's column guard
+    /// unreachable: a rightward flier at column 39 projects a drop column of 40,
+    /// one past row 0's `$22` window edge. The selection loop still spends its
+    /// four rotation stores, but `drop_para` never runs - so no `ParaDropGate`
+    /// store is logged and no para appears.
+    #[test]
+    fn a_column_past_the_window_never_reaches_the_allocation_tail() {
+        let fliers = [
+            drop_flier(2, FLIER_ROWS[0], 39),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let mut paras = [Para::default(); PARA_SLOTS];
+        let mut rng = 0x1234u16;
+        let ground = [0u8; GROUND_COLUMNS];
+        let log = update_para_drop(
+            &fliers,
+            0,
+            0,
+            0,
+            &mut ParaDropWorld {
+                paras: &mut paras,
+                rng: &mut rng,
+                ground: &ground,
+                wave_counter: 0,
+                para_drop_threshold: 0xFF,
+            },
+        );
+        assert_eq!(log.overflow(), 0);
+        let steps = log.steps();
+        assert_eq!(
+            steps.len(),
+            4,
+            "the selection should still spend its four rotations"
+        );
+        assert!(
+            steps
+                .iter()
+                .all(|step| step.writer == RngWriter::FlierDropRotate),
+            "a column past the window should log rotations only, never an allocation gate"
+        );
+        assert_eq!(paras, [Para::default(); PARA_SLOTS]);
+    }
+
+    /// 【P289c】The parity law's positive edge: a two-row-even difference (28 =
+    /// two `$0E`) walks the `$4491` loop to zero and lands a para two rows below
+    /// its flier. The flier's `old_y` is hand-set off the spawn table, but the
+    /// difference is even - the property the guard actually checks.
+    #[test]
+    fn an_even_row_difference_terminates_the_loop_and_spawns_inside_the_board() {
+        // Leftward flier (old_status 4): drop column = 20 + 2 = 22. old_y `$E8`
+        // against row base `$04` (wave 0) gives a difference of `$1C` = 28, row 2.
+        let fliers = [
+            drop_flier(4, 0xE8, 20),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (paras, _) = run_drop(&fliers, 0x1234, 0xff, 0);
+        assert_eq!(
+            paras[0],
+            Para {
+                status: PARA_FALL_DIST[2],
+                old_status: 0,
+                x: 22,
+                y: 0xF2,
+                old_y: 0,
+            },
+            "a two-row-even difference should spawn a para two rows below its flier"
+        );
+        assert!(
+            paras[1..].iter().all(|para| *para == Para::default()),
+            "only the first para slot should be occupied"
+        );
+    }
+
+    /// 【P289c】The parity law's negative edge, as a named witness for the guard:
+    /// a hand-crafted odd difference (row base `$04` minus `old_y` `$03`) is
+    /// refused before the `$4491` loop can spin. WARNING: never run this under a
+    /// parity-inverting fang - the inverted guard would let the odd difference
+    /// through and the loop would spin forever.
+    #[test]
+    #[should_panic(expected = "flier y off the 14-pixel row grid")]
+    fn the_parity_guard_names_the_row_grid_instead_of_spinning() {
+        let fliers = [
+            drop_flier(2, 0x03, 10),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let _ = run_drop(&fliers, 0x0000, 0xff, 0);
     }
 }
 
