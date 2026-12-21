@@ -1,0 +1,170 @@
+{
+ "schema": "dd2-p5b165-battery/v1",
+ "src": "p165_pause.jsonl",
+ "band": "pause",
+ "tally": {
+  "BASE": 1,
+  "CAUGHT": 15,
+  "GREEN": 4
+ },
+ "cells": [
+  {
+   "cell": "BASE",
+   "expect": "GREEN",
+   "verdict": "GREEN",
+   "note": "GATES pause: 事件 74 键 / 386 笔  U3 386==p164  U4 静态入边 6 | WROTE /tmp/tmprct3ri75/tmpt82e4jnw/sum.json / .md"
+  },
+  {
+   "cell": "R1",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "meta.tapeSha 换假 sha"
+  },
+  {
+   "cell": "R2",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "meta.producerSha 换假 sha（仪器换件即红）"
+  },
+  {
+   "cell": "R3",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "tail.frames +1（⇄meta.frames 失配）"
+  },
+  {
+   "cell": "R4",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "tail.boots +1（≠resets+1）"
+  },
+  {
+   "cell": "R5",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "tail.band 改名（≠meta.band）"
+  },
+  {
+   "cell": "R6",
+   "expect": "RED",
+   "want": "U1",
+   "verdict": "CAUGHT",
+   "gate": "U1",
+   "note": "set 站无 jsr 帧事件谎称 d=1（f1 复算不落块内）"
+  },
+  {
+   "cell": "R7",
+   "expect": "RED",
+   "want": "U1",
+   "verdict": "CAUGHT",
+   "gate": "U1",
+   "note": "lower 站块内 jsr 谎称 d=-（f1 复算明明落块内）"
+  },
+  {
+   "cell": "R8",
+   "expect": "RED",
+   "want": "U1",
+   "verdict": "CAUGHT",
+   "gate": "U1",
+   "note": "f1 字节 20 d0 86→20 d0 87（≠ROM 图像）"
+  },
+  {
+   "cell": "R9",
+   "expect": "RED",
+   "want": "U1",
+   "verdict": "CAUGHT",
+   "gate": "U1",
+   "note": "f1 目标 86d0→86df（landing 复算出块）"
+  },
+  {
+   "cell": "R10",
+   "expect": "RED",
+   "want": "U2",
+   "verdict": "CAUGHT",
+   "gate": "U2",
+   "note": "raise 站 prev 改成与 val 同值（位升律违例）"
+  },
+  {
+   "cell": "R11",
+   "expect": "RED",
+   "want": "U2",
+   "verdict": "CAUGHT",
+   "gate": "U2",
+   "note": "lawBadN=1"
+  },
+  {
+   "cell": "R12",
+   "expect": "RED",
+   "want": "U2",
+   "verdict": "CAUGHT",
+   "gate": "U2",
+   "note": "lawBad 添一条（非空即红）"
+  },
+  {
+   "cell": "R13",
+   "expect": "RED",
+   "want": "U3",
+   "verdict": "CAUGHT",
+   "gate": "U3",
+   "note": "lower 站某事件 n−1（站和⇄p164 nMain 破）"
+  },
+  {
+   "cell": "R14",
+   "expect": "RED",
+   "want": "U3",
+   "verdict": "CAUGHT",
+   "gate": "U3",
+   "note": "initfill X=15 挪成 16（X 直方⇄p164 破）"
+  },
+  {
+   "cell": "R15",
+   "expect": "RED",
+   "want": "U3",
+   "verdict": "CAUGHT",
+   "gate": "U3",
+   "note": "bootfill X=fa 挪成 fb（X 直方缺格）"
+  },
+  {
+   "cell": "G1",
+   "expect": "GREEN",
+   "want": "",
+   "verdict": "GREEN",
+   "gate": "U3",
+   "note": "正对照：只改 ctx 帧号（不承重）"
+  },
+  {
+   "cell": "G2",
+   "expect": "GREEN",
+   "want": "",
+   "verdict": "GREEN",
+   "gate": "U3",
+   "note": "正对照：meta+tail 带标签一起改名（一致性判据不误伤）"
+  },
+  {
+   "cell": "B1",
+   "expect": "GREEN",
+   "want": "",
+   "verdict": "GREEN",
+   "gate": "U3",
+   "note": "已声明盲区：追加行不该被判据逮住"
+  },
+  {
+   "cell": "B2",
+   "expect": "GREEN",
+   "want": "",
+   "verdict": "GREEN",
+   "gate": "U3",
+   "note": "已声明盲区：tail.evs 是仪器自报计数，summarize 不核 Σn==evs"
+  }
+ ]
+}
