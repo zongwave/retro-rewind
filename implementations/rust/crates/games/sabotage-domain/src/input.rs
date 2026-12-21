@@ -102,7 +102,7 @@ pub const PADDLE_COUNT_BAND_MID: u16 = 2;
 ///
 /// `None` above [`PADDLE_READING_TOP`]: no count can answer an angle past the top of the fan.
 /// An ask **below** the floor is answered rather than refused, because that ask is real —
-/// `explode_gun` parks the destroyed gun at `0` for its 99-frame countdown — and the clamp at
+/// `explode_gun` parks the destroyed gun at `0` for the frozen first frame of its countdown (【P291】the gate-free tracking step lifts it back on the next frame) — and the clamp at
 /// [`PADDLE_NORMALIZE_CEILING`] means the honest answer is the floor's own count: the reading
 /// is `$04` whichever count of the folded band the hand holds.
 pub fn paddle_count_for_angle(angle: u8) -> Option<u8> {

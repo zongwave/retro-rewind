@@ -1461,6 +1461,36 @@ mod tests {
         assert_eq!(snapshot.high_score, Bcd16::ZERO);
     }
 
+    /// 【P291】The post-explode zero window is a single frame: the `$FF` edge
+    /// zeroes the angle and reloads the timer together, and the gate-free
+    /// tracking step (`$41CA`) lifts the zero back to 4 — `gun_turn_step(0,
+    /// desired)` clamps the delta to +4 — on the very next frame. The P53
+    /// seed sweep is what pins this against the real ROM (every countdown
+    /// frame diffs `current_gun_angle`); this witness pins the domain's half.
+    #[test]
+    fn the_zero_window_after_an_explosion_is_a_single_frame() {
+        let mut snapshot = DomainSnapshot {
+            current_gun_angle: 0x20,
+            desired_gun_angle: 0x20,
+            exploding_gun_counter: 0xff,
+            paddle_prev: [0x34, 0x34],
+            ..DomainSnapshot::default()
+        };
+        tick(&mut snapshot, GunInput::default());
+        assert_eq!(snapshot.current_gun_angle, 0, "the edge zeroes the angle");
+        assert_eq!(snapshot.exploding_gun_counter, 0x63);
+        tick(&mut snapshot, GunInput::default());
+        assert_eq!(
+            snapshot.current_gun_angle, 4,
+            "the gate-free tracking step lifted the zero back — the window closed"
+        );
+        assert_eq!(snapshot.exploding_gun_counter, 0x62);
+        assert_eq!(
+            snapshot.old_gun_angle, 0,
+            "the skipped redraw leaves the latch on the explode edge's zero"
+        );
+    }
+
     #[test]
     fn a_bomb_reaching_the_gun_floor_detonates_and_arms_the_gun_timer() {
         let mut snapshot = DomainSnapshot {

@@ -1958,14 +1958,22 @@ fn shell_motion_latch(shell: &Shell, steerable: u8, gun_angle: u8) -> (Fixed8x8,
 /// every writer clamps into `4..=52` — init_game stores 52 (`$5D4C`), warm
 /// init stores 4 (`$4077`), the keyboard nudges clamp (`$417D`/`$418E`),
 /// `read_paddle` normalizes into the range (`$4237-$423C`), and the tracking
-/// step clamps without overshoot (`$41CA-$41E5`) — with one window the
-/// tracking writers do not own: `explode_gun` stores zero (`$6C06-$6C08`),
-/// and the angle stays zero while the gun-destroy timer counts down until
-/// warm init rewrites it. The machine reads [`SHELL_DELTA_TABLE`] at index
-/// zero in that window — the entry is all zeros, so a steered shell simply
-/// freezes mid-flight — and the contract here is `0..=52` for the same
-/// reason. Out-of-contract inputs panic rather than silently diverge from
-/// the machine.
+/// step clamps without overshoot (`$41CA-$41E5`) — with one exception the
+/// tracking writers do not own: `explode_gun` stores zero (`$6C06-$6C08`) on
+/// the `$FF` edge. 【P291】The zero lives exactly one frame, not the whole
+/// countdown: the edge reloads the timer in the same stroke (`$41F7-$41F9`,
+/// `$64` then DEC lands on `$63`), and the tracking step runs every frame,
+/// gate-free (`$41CA`, after `do_updates`), so `gun_turn_step` lifts the
+/// angle back to 4 on the next frame — `gun_turn_step(0, desired)` for any
+/// desired in 4..=52 clamps the delta to +4. The frozen index-zero read of
+/// [`SHELL_DELTA_TABLE`] therefore happens exactly once — the first window
+/// frame's `do_updates`, before the tracking step — the entry is all zeros,
+/// so a steered shell freezes for that one frame — and the contract here is
+/// `0..=52` because zero is legitimately reachable for exactly that frame.
+/// The P53 seed sweep diffs `current_gun_angle` against the real ROM on every
+/// frame of the post-explode countdown (`domain_tick_frame_tests`), which is
+/// what pins the bounce. Out-of-contract inputs panic rather than silently
+/// diverge from the machine.
 pub fn update_shells(shells: &mut [Shell; SHELL_SLOTS], steerable: u8, gun_angle: u8) {
     assert!(
         steerable <= 1,
@@ -2593,6 +2601,15 @@ fn shell_frame(
     mut tails: Option<&mut ShellTails<'_>>,
     mut feed: FrameFeed<'_>,
 ) {
+    // 【P291】Contract guard — unreachable from machine-shaped states: these
+    // two asserts are the effective guards of the four public `_with_*`
+    // entries (the pageless [`update_shells`] repeats them at its own head),
+    // and the induction there applies unchanged — `gun_angle` is the
+    // snapshot's `$42EA`, which write-site induction keeps within 0..=52
+    // (zero being reachable only as the single frozen frame documented at
+    // [`update_shells`]), and `steerable` is `$60AD`, written only to 0 or 1
+    // by the restart keys (`$404E`/`$4059`). Only a hand-crafted state can
+    // present anything else.
     assert!(
         steerable <= 1,
         "is_steerable flag {steerable} outside the 0..=1 contract"
@@ -2925,6 +2942,18 @@ pub fn fire_shell_step(world: &mut FireWorld<'_>) -> bool {
     };
     // `$5E0D-$5E12`: the velocity index — the current gun angle doubled
     // twice (×4).
+    // 【P291】Contract guard — unreachable from machine-shaped states: the
+    // gate above admits the routine only while `$42E8` is zero, and `$42EA`
+    // is zero only at the `$FF` explode edge and the window frame that
+    // follows it, where the timer stands at `$63` — the gate returns long
+    // before the index. `explode_gun` is the sole writer of zero
+    // (`$6C06-$6C08`), reloading the timer in the same stroke
+    // (`$41F7-$41F9`); the gate-free tracking step (`$41CA`, every frame,
+    // after `do_updates`) lifts the zero back to 4 on the next frame, so
+    // every frame that reaches this assert carries a `$42EA` in 4..=52. The
+    // P53 seed sweep diffs the angle against the real ROM on every countdown
+    // frame (`domain_tick_frame_tests`), which pins the bounce. Only a
+    // hand-crafted state reaches the panic below.
     assert!(
         (4..=52).contains(&world.gun_angle),
         "gun angle {} outside the 4..=52 contract",
@@ -7181,6 +7210,22 @@ mod fire_shell_tests {
         assert_eq!(score, Bcd16::new(0x34, 0x12));
     }
 
+    /// 【P291】The exact machine-shaped zero-window state — the timer standing
+    /// at the reload's post-DEC value `$63` while the gun angle sits at the
+    /// explode edge's zero — never reaches the velocity index: the gate
+    /// returns first, so the `4..=52` assert below it cannot fire. Remove or
+    /// invert the gate and this panics instead of returning false.
+    #[test]
+    fn the_zero_window_state_never_reaches_the_velocity_index() {
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        let mut rng = 0xabcd;
+        let mut score = Bcd16::new(0x34, 0x12);
+        assert!(!fire(&mut shells, 0x00, 0x63, &mut rng, &mut score));
+        assert_eq!(shells, [Shell::default(); SHELL_SLOTS]);
+        assert_eq!(rng, 0xabcd);
+        assert_eq!(score, Bcd16::new(0x34, 0x12));
+    }
+
     #[test]
     fn a_full_board_returns_without_writing() {
         // `$5DEF-$5DFD`: no free record — the routine returns without the
@@ -7958,10 +8003,13 @@ mod shell_tests {
 
     #[test]
     fn a_zero_angle_freezes_a_steerable_shell() {
-        // The post-explode window: explode_gun zeroes the angle while the
-        // gun-destroy timer counts down, and the machine reads the all-zero
-        // table entry 0 — the steered shell keeps its position without
-        // moving and stays active until the restart.
+        // 【P291】The first post-explode frame: explode_gun zeroed the angle
+        // on the previous frame's `$FF` edge, and this frame's `do_updates`
+        // reads the all-zero table entry 0 before the gate-free tracking step
+        // lifts the angle back — the steered shell keeps its position for
+        // that one frame without moving, and stays active. The angle is zero
+        // for exactly this frame, not the whole countdown
+        // (`the_zero_window_after_an_explosion_is_a_single_frame` pins it).
         let mut shells = [Shell::default(); SHELL_SLOTS];
         shells[0] = shell(1, (0x10, 0x00), (0x30, 0x00), (0x00, 0x02), (0x00, 0x01));
         update_shells(&mut shells, 1, 0);
@@ -8090,6 +8138,35 @@ mod shell_collision_tests {
 
     fn dark_bitmaps() -> [[u8; FLIER_SUB_IMAGE]; FLIER_SLOTS] {
         [[0u8; FLIER_SUB_IMAGE]; FLIER_SLOTS]
+    }
+
+    /// 【P291】`shell_frame` carries the contract guards of the four public
+    /// `_with_*` entries — the pageless [`update_shells`] repeats them at its
+    /// own head. A hand-crafted angle above the table panics here even though
+    /// the machine-shaped state space cannot present one (the write-site
+    /// induction lives at the assert); the witness pins the entry's guard.
+    #[test]
+    #[should_panic(expected = "outside the 0..=52 contract")]
+    fn the_collision_entry_refuses_an_out_of_contract_gun_angle() {
+        let mut shells = slot0(Shell {
+            active: 1,
+            ..Shell::default()
+        });
+        let mut paras = [Para::default(); PARA_SLOTS];
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        update_shells_with_collisions(
+            &mut shells,
+            1,
+            53,
+            &mut ShellCollisionWorld {
+                paras: &mut paras,
+                bombs: &mut bombs,
+                fliers: &mut fliers,
+                flier_bitmaps: &dark_bitmaps(),
+            },
+            |_x, _y| false,
+        );
     }
 
     #[test]
