@@ -92,6 +92,8 @@ mod domain_gate_forensics_tests;
 #[cfg(test)]
 mod domain_ground_band_tests;
 #[cfg(test)]
+mod domain_ground_deep_half_tests;
+#[cfg(test)]
 mod domain_gun_swing_tests;
 #[cfg(test)]
 mod domain_gun_timer_tests;
