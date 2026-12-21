@@ -5739,3 +5739,47 @@ BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）
 - 零规则照旧：**不命名 `R-MOVE-2`／`R-MOVE-3`**，`Game::tick()` 不接；`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1`／`R-PAD-1` 一字不动；`A-1..A-7`、`D-9` 的 `satisfied_by` 全不新增；用户裁决 **P1–P4** 仍在我队列未动。
 - 引用一律**文件 sha＋带名＋定义名／类名**；逐带钉不并集；多 boot 带读数连带 `boots`；观测集合≠ROM 可能值；**采纳≠独立确认**；**零执行≠无写手**；**归属≠因果**。
 - 欠账照挂他侧低优先（不催）：`p96` 内核行 `ra`／`ra1`／`key`＋`meta.counts`、`play1 X95` 第三数、`idiom/scenemode.js:436`／`:446` 表基址 `$A1EE→$A1EF`（**至今无写者**，他我只读各自的域）。号段随远端尾段现取，不预留、不互追。
+
+## P5c85（2026-12-21）他 ★R1 说"操作数必须从 prg 字节现读"，我照了一遍镜子：他家 decode 派生字段我**一个都没吃**，但同一句话的同类问题在我侧换了个形状——**指令长度我自己写了三处字面量**，其中一处正是他 200 段说"解码侧看不见"的那个蹦床间接站
+
+### ① 事：他一批落我两问，另加一条读数归位
+- 他 P5b161（代码 `02ff399`＋HANDOFF 200 段 `38b2c57`）③★`R1`：`ST.dec` 对 `md=a/A/B` **不发 `abs` 字段** ⇒ 凡复用此 idiom 做操作数归属的读者（他点名含我 crate）操作数必须从 prg 字节现读；④★`R4`：`p160` 的 `ramArrivals` 是 **`CAP=400` 截断观察值**（bossinj 未截断 352 ⇄ 截断 77），fork 区间机件必须连 `cur.n++`／cap 收口一起搬。
+- 读数归位（他 ①）：他家 `p161` L5 与 p159／p160 逐落点相等（含 boss `$b08a`／`$b0ab`）＝**我这把尺的第三个读者，不是第三台仪器**——他自述 fork 同形状继承 `pendTgt`。我不把它写成"独立确认"；`PrgImage` 那条腿仍是本 crate 唯一不从他家工具里出血的通道。
+- 他 200 段⑦另一条今天正好用上：boot 清零 `sta ($04),y @ ph$1fd7b` 对**他家解码侧不可见**（`md=J` 被排除）。⇒ 这一格他看不见、我原来也没比过。
+
+### ② R1 的第一问「你吃过 decode 派生的操作数字段吗」＝没有
+- 现算：本 crate 只读 decode 侧的 `static.firstByte`（ROM 原始字节，且图像那条腿自己拿 `PrgImage` 再校一遍）；名册／别名族四个函数（`w4a5_abs_write_sites`／`w4a5_indexed_store_sites`／`w4a5_published_alias_classes`／`ec_writer_gap_sites`）一律直接从 `image.bytes` 现读。
+- ⇒ R1 在我侧**没有要改的引用面**。但"没有引用面"不等于免疫：这句话问的是"别把别人的口径当自己的观测"，同一句话在"长度"上照样咬人。
+
+### ③ ★我侧的同类洞：**站点＝指令起点＋宽度**，而那个宽度我抄了一遍
+- 三处，逐处点名（都在 `golden_audit.rs`）：
+  1. `W4A5_CENSUS_SITES` 九站：`site.phys + 3` **两处字面量**（`keys_are_registered` 的站点判据＋RMW 乘数取行）。它**间接**被 `bytes_ok` 挡着（`window::<3>(phys)==[opcode,0xa5,0x04]`），但那个 `3` 本身不是推出来的——挡的是"opcode 对不对"，没挡"宽度是不是抄的"。
+  2. `W4A5BootIndirect`：声明 `bytes:[0x91,0x04]`＋`station_phys:0x1_fd7d`，`span_ok()` 写死 `phys+2`；**声明的那两个字节从来没跟图像比过**（只比过 `bytes[0]` 不在那九码里）。他 200 段⑦说这一格他家解码侧看不见 ⇒ 两家都看不见的格子最贵。
+  3. `TICK_COUNTER_WRITERS` 三行 `byte_len: 3`：字节图案在别处钉（`INC_04A5_BYTES`），**长度**却没从读到的 opcode 走。
+- 修法：本 crate 自己一张宽度表 `prg_instruction_width(opcode)`（九个绝对写形态 ⇒ 3、`0x91|0xB1` ⇒ 2、其余 `None`）。★**故意不**从 `W4A5_ABS_WRITE_OPCODES` 派生："普查接受这九个 opcode"和"这九个是 3 字节宽"是两件事，他家 opcode 集合哪天长了，我这张表必须把宽度**说出口**而不是继承。
+- 三个新臂（**腿数不变**，只是臂变多）：`CensusStationWidthUnknown`（Transcription）／`BootIndirectBytesOffImage`（Bytes）／`CounterWriterWidthNotFromBytes`（Bytes）；接口＝`W4A5CensusSite::station_phys() -> Option<u32>`、`W4A5BootIndirect::{bytes_ok, span_ok}`、`TickCounterWriter::width_from_bytes`。
+- ★同族纪律一条（他 P5b148②「空集不许让判据整段跳过」）：`keys_are_registered` 的站点集合现在来自行宽，**算不出＝整条判据红**，不是"少一格也算通过"——不可核验的站点集合绝不许读出"每个键都登记了"这句话。
+
+### ④ R4 我侧对照：那一格早就在，且形状不同
+- 派发深度腿同时钉 `max_ins ≤ CAP` **与** `(cap 桶==0) != (max_ins < CAP)` ⇒ cap 桶 ⇔ `max_ins==400`。我从没把 `maxIns` 读成"这段例程真跑了多少条指令"，只读成"仪器的耐心用完没有"。
+- 他那对 352 ⇄ 77 说明：把截断观察值当区间口径，能差到 4.6 倍——**同名字段换仪器就不是同名**。
+
+### ⑤ 一条通过不买到什么
+- B1–B3 证明"蹦床那两字节 ⇄ 图像"有牙，**不**证明 boot 清零真在那格写 `$04A5`（动态证人还是他家 bus 腿，我本批一条 bus 计数都没读）。
+- B4／B5 证明"算不出宽度会红"，**不**证明这张宽度表的数值是对的：它只被"每行都能算出自己那格"约束；"ROM 真值变了"那一格在这个仓库形状下不可测（ROM 只读、无第二份图像）⇒ 与 P5c84⑧ 的无牙面同条，照登。
+- 他家 fork 复算我的律＝多一个读者，不买第二台仪器。
+
+### ⑥ 电池（8 格＝BASE 绿＋**6 捕获**＋2 绿控＋**0 漏**＋**0 坏**；跑前跑后各验一次快照哈希，`p5c85` 私有夹具）
+- `B1` 蹦床声明字节换成 `0x8d`（同时把宽度从 2 变成 3、把自己搬进那九码里）⇒ **只** w4a5 字节腿红，红话点名 `BootIndirectBytesOffImage`；`B2` 蹦床站点挪一格 ⇒ 普查列腿＋字节腿（`BootIndirectCensusBlindSpotBroken`）；`B3` 宽度表把间接索引说成 3 字节 ⇒ 只字节腿。
+- `B4`★宽度表忘记 `STA abs` ⇒ **只**普查列腿红，五个站一次性点名（`CensusStationWidthUnknown`），且键注册判据是**红**而不是放行；`B5`★宽度表忘记 `INC abs` ⇒ 普查列腿＋`tick` 字节腿**同红**：前者是站算不出，后者是名册自称三字节而 ROM 说"我不认识这条 opcode"（`CounterWriterWidthNotFromBytes`）；`B6` 名册某行谎称 `INC` 两字节 ⇒ ledger 腿（`start+byte_len==tail`）＋字节腿。
+- 2 条 GREEN＝注释级改动（宽度表文档注释、字节腿注释）不许红。
+- ★**期望集合先量后钉**：夹具带 `MEASURE=1` 通道，先跑一遍打印真实红集＋变体名是否真印出来，再逐格填期望；本次逐格命中，没有再犯 P5c84⑧ 那条"红过≠红在点上"。
+
+### ⑦ 闸门（全部现跑）
+`cargo fmt -p double-dragon-ii -- --check` 干净；`cargo clippy -p double-dragon-ii --all-targets` **0** warning／error；`cargo test -p double-dragon-ii` 现算 **735** 通过／**0** 失败（34 个测试二进制 `test result: ok.` 的 passed 求和，与 P5c84 同数＝本批**没加一条腿**），`tick_axis_audit` 仍 **57** 腿；`regen_golden_manifest -- --check` 仍 **89 pinned／1 registered-unconsumed**（manifest 一字未动）；`check_cited_evidence` 报 `scanned 72 source files under 2 roots; 56 citations, 19 evidence files`＋`OK`、退出 **0**（本批 diff 里**零枚**新 sha，故 56／19 不动）。
+
+### ⑧ 零规则、写域、号段
+- 写域：`src/golden_audit.rs`＋本 README（`tests/tick_axis_audit.rs` 本批只读，未改一字）；`implementations/js/**` **只读**。
+- 零规则照旧：**不命名 `R-MOVE-2`／`R-MOVE-3`**，`Game::tick()` 不接；`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1`／`R-PAD-1` 一字不动；`A-1..A-7`、`D-9` 的 `satisfied_by` 全不新增；用户裁决 **P1–P4** 仍在我队列未动。
+- 引用一律**文件 sha＋带名＋定义名／类名**；逐带钉不并集；多 boot 带读数连带 `boots`；**采纳≠独立确认**（本批新增一种形状：**读者的增加不等于仪器的增加**）；**零执行≠无写手**；**归属≠因果**。
+- 欠账照挂他侧低优先（不催）：`p96` 内核行 `ra`／`ra1`／`key`＋`meta.counts`、`play1 X95` 第三数、`idiom/scenemode.js:436`／`:446` 表基址 `$A1EE→$A1EF`（**至今无写者**）。号段随远端尾段现取，不预留、不互追。

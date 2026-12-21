@@ -3471,6 +3471,17 @@ impl TickCounterWriter {
         }
     }
 
+    /// The width the **image's own opcode byte** gives at this row's start, or `None` when the
+    /// row publishes no start (the boot memset row carries no instruction, and its bytes are
+    /// pinned through [`W4A5_BOOT_INDIRECT`] instead) or when the opcode is not in
+    /// [`prg_instruction_width`].
+    #[must_use]
+    pub fn width_from_bytes(&self, image: &crate::prgimage::PrgImage) -> Option<u32> {
+        let start = log_label(self.start_log?)?;
+        let opcode = image.window::<1>(u32::from(start) + 0x1_0000)[0];
+        prg_instruction_width(opcode)
+    }
+
     /// The same bridge as [`FarWrapCallSite::coordinate_ok`]: every station here sits in
     /// the `$C000..$FFFF` half of 16 KiB block 7, so `tail_phys - tail_log == $10000`.
     #[must_use]
@@ -3850,6 +3861,14 @@ pub enum TickUpstreamFinding {
         tail_log: &'static str,
         expected_phys: u32,
     },
+    /// A roster writer's declared instruction length is not the width its own opcode byte has
+    /// in the image, i.e. `start + byte_len == tail` was being checked with a length nobody read
+    /// off the ROM.
+    CounterWriterWidthNotFromBytes {
+        tail_log: &'static str,
+        byte_len: usize,
+        from_bytes: Option<u32>,
+    },
     /// A published starvation window's run crossed a reset, so its columns are not
     /// single-boot and the cross-band identity between the two rows stops being a
     /// same-machine statement (their `resetFrames` is empty on both bands today).
@@ -4003,6 +4022,15 @@ pub enum TickUpstreamFinding {
     /// The boot clear became visible to a direct-opcode census, or its span stopped adding up:
     /// in both cases the "the census has a blind spot, and this is it" wording is now false.
     BootIndirectCensusBlindSpotBroken { phys: u32 },
+    /// A census row's opcode is not in [`prg_instruction_width`], so its station cannot be
+    /// computed from bytes: the row is dropped from the station arithmetic and named here
+    /// instead of being keyed at an assumed width.
+    CensusStationWidthUnknown { ph_label: &'static str, opcode: u8 },
+    /// The image no longer holds the two bytes this register declares for the boot clear.
+    /// Until P5c85 the `bytes` field was compared only against a leg's own literal, never
+    /// against the ROM from inside the finding set — and this is the one writer their decode
+    /// channel cannot enumerate (indirect store), so it had no byte arm anywhere.
+    BootIndirectBytesOffImage { phys: u32, found: [u8; 2] },
     /// A pinned byte run moved, disappeared, or gained a second occurrence, so the mechanism it
     /// was pinned for is no longer the one in the image.
     CensusByteRunMoved {
@@ -4477,6 +4505,7 @@ impl TickUpstreamFinding {
             | TickUpstreamFinding::CrossBandColumnDiffers { .. }
             | TickUpstreamFinding::CrossBandExpectedDifferenceMerged { .. }
             | TickUpstreamFinding::CensusKeysUnregistered { .. }
+            | TickUpstreamFinding::CensusStationWidthUnknown { .. }
             | TickUpstreamFinding::CensusSumDiffersFromTotal { .. }
             | TickUpstreamFinding::CensusClosureResidue { .. }
             | TickUpstreamFinding::BootRowDisagreesWithBoots { .. }
@@ -4553,6 +4582,7 @@ impl TickUpstreamFinding {
             | TickUpstreamFinding::SiteBytesDiffer { .. }
             | TickUpstreamFinding::FarWrapPatternRosterDiffers { .. }
             | TickUpstreamFinding::ObservedWriterOutsideBytePatterns { .. }
+            | TickUpstreamFinding::CounterWriterWidthNotFromBytes { .. }
             | TickUpstreamFinding::NmiVectorTargetDiffers { .. }
             | TickUpstreamFinding::NmiChainRunMoved { .. }
             | TickUpstreamFinding::NmiRosterByteCountDiffers { .. }
@@ -4561,6 +4591,7 @@ impl TickUpstreamFinding {
             | TickUpstreamFinding::CensusRosterDiffersFromByteCensus { .. }
             | TickUpstreamFinding::CensusSiteOffOpcodeBytes { .. }
             | TickUpstreamFinding::BootIndirectCensusBlindSpotBroken { .. }
+            | TickUpstreamFinding::BootIndirectBytesOffImage { .. }
             | TickUpstreamFinding::CensusByteRunMoved { .. }
             | TickUpstreamFinding::SharedPreambleSitesDiffer { .. }
             | TickUpstreamFinding::AliasPublishedClassDiffers { .. }
@@ -4743,6 +4774,14 @@ pub fn tick_upstream_rom_findings(image: &crate::prgimage::PrgImage) -> Vec<Tick
             findings.push(TickUpstreamFinding::ObservedWriterOutsideBytePatterns {
                 tail_log: writer.tail_log,
                 expected_phys,
+            });
+        }
+        let from_bytes = writer.width_from_bytes(image);
+        if from_bytes != Some(writer.byte_len as u32) {
+            findings.push(TickUpstreamFinding::CounterWriterWidthNotFromBytes {
+                tail_log: writer.tail_log,
+                byte_len: writer.byte_len,
+                from_bytes,
             });
         }
     }
@@ -5140,6 +5179,29 @@ pub fn ec_writer_gap_sites(image: &crate::prgimage::PrgImage) -> Vec<u32> {
 /// writers" are therefore two claims, and the gap between them has an address.
 pub const W4A5_ABS_WRITE_OPCODES: [u8; 9] = [0x8D, 0x8C, 0x8E, 0xEE, 0xCE, 0x0E, 0x2E, 0x4E, 0x6E];
 
+/// Instruction width **read off the opcode byte** instead of being written as a literal.
+///
+/// Their P5b161 ③ told every reader that reuses their decode idiom to take operands from the
+/// PRG bytes, because `ST.dec` publishes no operand field for `md=a/A/B`. The same argument
+/// applies one step further here: a station is "instruction start + instruction width", and a
+/// width written as `+ 3` is a second copy of an answer the opcode already gives.
+///
+/// Deliberately **not** derived from [`W4A5_ABS_WRITE_OPCODES`]: "the census accepts these nine
+/// opcodes" and "these nine opcodes are three bytes wide" are two claims, and if their set ever
+/// grows the width table has to state a width out loud rather than inherit one. Anything
+/// unlisted answers `None`, which reddens a leg instead of guessing — this is not a 6502
+/// decoder, it is the width table for the station keys this crate actually computes.
+#[must_use]
+pub const fn prg_instruction_width(opcode: u8) -> Option<u32> {
+    match opcode {
+        // Absolute forms: opcode plus a little-endian 16-bit operand.
+        0x8D | 0x8C | 0x8E | 0xEE | 0xCE | 0x0E | 0x2E | 0x4E | 0x6E => Some(3),
+        // Indirect-indexed forms, the boot clear's class (`sta ($04),Y` = `91 04`).
+        0x91 | 0xB1 => Some(2),
+        _ => None,
+    }
+}
+
 /// Indexed store/RMW forms whose operand plus `X` or `Y` could reach `$04A5`. This is the
 /// class an absolute-address census skips **by construction**, which is why the alias question
 /// is asked separately here ([`W4A5_ALIAS_STORE_SITES`]).
@@ -5217,6 +5279,19 @@ impl W4A5CensusSite {
     #[must_use]
     pub fn coordinate_ok(&self) -> bool {
         log_label(self.log_label).is_some_and(|log| u32::from(log) == self.phys & 0xffff)
+    }
+
+    /// The station this row's writes are keyed by: the address **after** the instruction, which
+    /// is their P5b3 convention and the key of [`W4A5BandCensus::census_at`]. The width comes
+    /// from the row's own opcode via [`prg_instruction_width`], never from a literal, so a row
+    /// this crate cannot size is an abstention a leg has to report rather than a station
+    /// guessed at.
+    #[must_use]
+    pub const fn station_phys(&self) -> Option<u32> {
+        match prg_instruction_width(self.opcode) {
+            Some(width) => Some(self.phys + width),
+            None => None,
+        }
     }
 
     /// The image holds this site's own opcode in front of the `$04A5` operand, and that opcode
@@ -5388,10 +5463,24 @@ impl W4A5BootIndirect {
         !contains_u8(&W4A5_ABS_WRITE_OPCODES, self.bytes[0])
     }
 
-    /// `ph + len == station`, the same P5b3 convention as [`TickCounterWriter::span_ok`].
+    /// The image itself holds the two bytes this register declares. This is a finding and not
+    /// only a leg's assertion because the row is the one their decode side cannot see at all
+    /// (indirect store, `md=J` excluded): no channel of theirs witnesses these bytes.
+    #[must_use]
+    pub fn bytes_ok(&self, image: &crate::prgimage::PrgImage) -> bool {
+        image.window::<2>(self.phys) == self.bytes
+    }
+
+    /// `ph + len == station`, the same P5b3 convention as [`TickCounterWriter::span_ok`], with
+    /// `len` read off the declared opcode through [`prg_instruction_width`] rather than written
+    /// as a literal `2`: if this row's opcode became something this crate cannot size, the span
+    /// check fails instead of quietly keeping the old station.
     #[must_use]
     pub const fn span_ok(&self) -> bool {
-        self.phys + 2 == self.station_phys
+        match prg_instruction_width(self.bytes[0]) {
+            Some(width) => self.phys + width == self.station_phys,
+            None => false,
+        }
     }
 }
 
@@ -5756,13 +5845,19 @@ impl W4A5BandCensus {
     #[must_use]
     pub fn keys_are_registered(&self) -> bool {
         let boot = W4A5_BOOT_INDIRECT.station_phys;
-        let stations_ok = self
-            .census
+        // Stations are the rows' own widths applied to their own addresses. A row this crate
+        // cannot size makes the whole check fail rather than vacuous: "every key is registered"
+        // must not be reachable through a station set that was never computed.
+        let stations: Vec<u32> = W4A5_CENSUS_SITES
             .iter()
-            .filter(|(phys, _)| *phys != u32::MAX)
-            .all(|(phys, _)| {
-                *phys == boot || W4A5_CENSUS_SITES.iter().any(|site| site.phys + 3 == *phys)
-            });
+            .filter_map(W4A5CensusSite::station_phys)
+            .collect();
+        let stations_ok = stations.len() == W4A5_CENSUS_SITES.len()
+            && self
+                .census
+                .iter()
+                .filter(|(phys, _)| *phys != u32::MAX)
+                .all(|(phys, _)| *phys == boot || stations.contains(phys));
         let arrivals_ok = self
             .arrivals
             .iter()
@@ -6050,7 +6145,14 @@ pub fn w4a5_census_findings() -> Vec<TickUpstreamFinding> {
             // The RMW multiplicand, row by row: an INC/DEC station is twice its arrivals, a
             // plain store once. A multiplicand that stopped holding reddens one band, not a
             // model.
-            let published = band.census_at(site.phys + 3);
+            let Some(station) = site.station_phys() else {
+                findings.push(TickUpstreamFinding::CensusStationWidthUnknown {
+                    ph_label: site.ph_label,
+                    opcode: site.opcode,
+                });
+                continue;
+            };
+            let published = band.census_at(station);
             let expected = site.multiplicand() * band.arrival_at(site.phys);
             if published != expected {
                 findings.push(TickUpstreamFinding::CensusMultiplicandDiffers {
@@ -6196,6 +6298,12 @@ pub fn w4a5_census_rom_findings(image: &crate::prgimage::PrgImage) -> Vec<TickUp
                 found: image.window::<3>(site.phys),
             });
         }
+    }
+    if !W4A5_BOOT_INDIRECT.bytes_ok(image) {
+        findings.push(TickUpstreamFinding::BootIndirectBytesOffImage {
+            phys: W4A5_BOOT_INDIRECT.phys,
+            found: image.window::<2>(W4A5_BOOT_INDIRECT.phys),
+        });
     }
     if !W4A5_BOOT_INDIRECT.outside_direct_census()
         || census.contains(&W4A5_BOOT_INDIRECT.phys)
