@@ -770,8 +770,8 @@ fn force_one_pass(m: &mut SemanticMachine, column: u8, height: u8, status: u8) -
     m.poke(GROUND_BASE + u16::from(column), height);
     m.poke(PARA_BASE + F_STATUS as u16, status);
     m.poke(PARA_BASE + F_X as u16, column);
-    m.poke(PARA_BASE + F_Y as u16, stop_row - 2);
-    m.poke(PARA_BASE + F_OLD_Y as u16, stop_row - 2);
+    m.poke(PARA_BASE + F_Y as u16, stop_row.saturating_sub(2));
+    m.poke(PARA_BASE + F_OLD_Y as u16, stop_row.saturating_sub(2));
     let pre = read_edge(m);
     let before = page_of(m);
     run_the_pass(m);
@@ -1066,9 +1066,18 @@ fn the_tables_that_gate_the_spray_read_as_listed() {
 /// (`DE E5 43`), so `A` still holds what `$4B22` loaded when `$4B32 TAY` runs:
 /// the table index is the **pre-decrement** height minus one, which is the height
 /// the column was dug down to.
+///
+/// P293 swept every height `1..=16` — the twelve landing rows plus the four
+/// bit-mask bytes at `$4D56`, which the landing check reads mechanically. At the
+/// deep heights the record's stop row is `$01/$02/$04/$08`, so `force_one_pass`
+/// seeds `y` with `saturating_sub(2)`: at height 12 a plain `stop_row - 2`
+/// would wrap to 255 in `u8`. The ink window is the **whole column**: a
+/// measured probe found the spray body is the only paint any of the sixteen
+/// passes leaves in column 5 anywhere in rows 0..=191 — the score digits and
+/// the shrapnel bursts write no paint into the column at this step boundary.
 #[test]
 fn a_forced_spray_is_witnessed_three_ways() {
-    for height in 1u8..4 {
+    for height in 1u8..=16 {
         let mut m = empty_board_frame(0, 400);
         let column = 5;
         let score_before = m.current_score();
@@ -1093,16 +1102,17 @@ fn a_forced_spray_is_witnessed_three_ways() {
         );
 
         let tables = read_tables(&m);
-        // Measured: the spray body is the only ink this step boundary leaves in
-        // the column. The falling record paints its own body from its row latch
-        // in the draw pass, so the pass that retires it paints nothing of its own.
+        // Measured (P293 probe, all sixteen heights, whole column): the spray
+        // body is the only ink this step boundary leaves in the column. The
+        // falling record paints its own body from its row latch in the draw
+        // pass, so the pass that retires it paints nothing of its own.
         let spray = spray_rows(&tables, height).expect("a landing height");
         let mut want = [0u8; 192];
         for (row, byte) in (spray.0..).zip(&BODY_MASK) {
             want[usize::from(row)] ^= *byte;
         }
-        let got = column_mask(&m, &before, 152, 191, column);
-        let expected: Vec<(u8, u8)> = (152u8..192)
+        let got = column_mask(&m, &before, 0, 191, column);
+        let expected: Vec<(u8, u8)> = (0u8..192)
             .map(|row| (row, want[usize::from(row)]))
             .collect();
         assert_eq!(got, expected, "height {height}: the column's paint");
@@ -1143,11 +1153,12 @@ fn a_forced_flat_column_refuses_the_spray() {
         "one burst should add two"
     );
     assert_eq!(read_edge(&m).sound, [7, 0]);
-    // Measured: a refusal leaves the column of the page exactly as it was, which
-    // makes the ink in the control above a discriminator - one body for a spray,
-    // none for a refusal, at the same winding.
-    let got = column_mask(&m, &before, 152, 191, column);
-    let expected: Vec<(u8, u8)> = (152u8..192).map(|row| (row, 0u8)).collect();
+    // Measured (window widened to the whole column in P293, matching the
+    // witness): a refusal leaves the column of the page exactly as it was,
+    // which makes the ink in the control above a discriminator - one body for
+    // a spray, none for a refusal, at the same winding.
+    let got = column_mask(&m, &before, 0, 191, column);
+    let expected: Vec<(u8, u8)> = (0u8..192).map(|row| (row, 0u8)).collect();
     assert_eq!(got, expected, "a refused spray still left ink");
 }
 
