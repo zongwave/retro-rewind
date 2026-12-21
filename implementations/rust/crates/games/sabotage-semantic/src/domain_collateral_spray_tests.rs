@@ -127,6 +127,13 @@ const SCORE_UNITS_COLUMN: u8 = SCORE_FIRST_COLUMN + 3;
 /// rows, then a pad byte that is code.
 const SCORE_GLYPH_STRIDE: usize = 8;
 
+/// `$42EB`/`$42EC`: the current score, packed BCD (lo = units/tens,
+/// hi = hundreds/thousands). P298 pokes controlled states before a forced pass
+/// — the same instrument move `force_one_pass` makes on the para records, and
+/// the seed the para-gate tests already use.
+const CUR_SCORE_LO: u16 = 0x42eb;
+const CUR_SCORE_HI: u16 = 0x42ec;
+
 /// `$4D4A para_stop_row`: 12 landing rows (`$B4..$7D`, five rows per height
 /// unit), then `$4D56` holds an unrelated bit-mask table.
 const STOP_ROW_TABLE: u16 = 0x4d4a;
@@ -1268,6 +1275,40 @@ fn score_units_ink(score_before: u32, score_after: u32) -> [u8; SCORE_GLYPH_ROWS
     ink
 }
 
+/// The scoreboard's net page XOR across a score change, per digit column
+/// (P298): `$5C12` draws four BCD digits at columns [`SCORE_FIRST_COLUMN`]
+/// (thousands) ..=its third neighbour (units), rows 180..=186, and every add
+/// erases the old digit and draws the new one — so a chain's middle passes
+/// cancel column-for-column (draw and erase of the same value XOR to nothing)
+/// and only the two endpoints remain. A digit is drawn when it is nonzero, once
+/// a more significant digit was nonzero (`$5BE2`'s `significant` flag), or when
+/// it is the units column (the `$5C47`-`$5C4D` rule the units never spares); a
+/// suppressed digit XORs nothing. Returns four columns (thousands first), seven
+/// rows each — the whole scoreboard law in one table.
+fn scoreboard_ink(old: u32, new: u32) -> [[u8; SCORE_GLYPH_ROWS]; 4] {
+    let places = [1000u32, 100, 10, 1];
+    let mut ink = [[0u8; SCORE_GLYPH_ROWS]; 4];
+    for (index, &place) in places.iter().enumerate() {
+        let mut net = [0u8; SCORE_GLYPH_ROWS];
+        for score in [old, new] {
+            let digit = score / place % 10;
+            let significant = places[..index].iter().any(|&p| score / p % 10 != 0);
+            if digit == 0 && !significant && place != 1 {
+                continue;
+            }
+            let base = usize::try_from(digit).expect("a decimal digit") * SCORE_GLYPH_STRIDE;
+            for (row, &byte) in SCORE_GLYPHS[base..base + SCORE_GLYPH_ROWS]
+                .iter()
+                .enumerate()
+            {
+                net[row] ^= byte;
+            }
+        }
+        ink[index] = net;
+    }
+    ink
+}
+
 /// The full-sweep leg and ink law (P297): the two six-row ink laws measured at
 /// column 5 — the spray body (P293) and the no-chute body (P295) — re-measured
 /// at **every** column 0..=39, at all 16 heights, under both forced statuses:
@@ -1426,6 +1467,70 @@ fn the_two_ink_laws_hold_at_every_scanned_column() {
                 .map(|row| (row, want[usize::from(row)]))
                 .collect();
             assert_eq!(got, expected, "c{column} h{height}: $7F column ink");
+        }
+    }
+}
+
+/// The scoreboard's full ink law (P298): the score-draw pass's net page XOR is
+/// the suppression-aware endpoint glyph formula at all four digit columns, for
+/// any score transition — measured on poked score states, at a non-score record
+/// column so the spray body never touches the scoreboard band. This closes the
+/// score half of P293's queue (2) "score/shrapnel draw-pass ink attribution":
+/// P297 measured the units column's no-carry shape (0→4); this witness widens
+/// to carry (9→13), multi-digit carry (99→103), and an unchanged nonzero digit
+/// (40→44), and pins the four-column extent (columns 16/21 stay dark). A
+/// single-add leg (NoCollateral, +2) reduces to the same endpoint formula with
+/// no middle to cancel, so the two-add chains measured here carry it whole.
+#[test]
+fn the_scoreboard_ink_law_holds_across_score_transitions() {
+    // (score, shape) — poked before the pass; the $85 Collateral leg adds 4.
+    let cases: [(u32, &str); 4] = [
+        (0, "no carry, leading zeros suppressed"),
+        (9, "carry at the first add"),
+        (99, "multi-digit carry"),
+        (40, "unchanged nonzero digit"),
+    ];
+    for (score, shape) in cases {
+        let mut m = empty_board_frame(0, 400);
+        let lo = (((score % 100) / 10) << 4) | ((score % 100) % 10);
+        let hi = (((score / 100) / 10) << 4) | ((score / 100) % 10);
+        m.poke(CUR_SCORE_LO, lo as u8);
+        m.poke(CUR_SCORE_HI, hi as u8);
+        let score_before = m.current_score();
+        assert_eq!(score_before, score, "score {score}: the poke did not take");
+        // A non-score column at a height whose spray rows (12..=17) stay far
+        // from the scoreboard band (180..=186): the only ink in the band is the
+        // scoreboard's.
+        let column = 5;
+        let height = 16;
+        let (before, pass) = force_one_pass(&mut m, column, height, 0x85);
+        let score_after = m.current_score();
+        let only = pass.landings.first().expect("one landing");
+        assert_eq!(pass.landings.len(), 1, "score {score}: extra landing");
+        assert_eq!(only.leg, Leg::Collateral, "score {score}: wrong leg");
+        assert_eq!(
+            score_after - score_before,
+            Leg::Collateral.score(),
+            "score {score}: the spray did not score four"
+        );
+        let want = scoreboard_ink(score_before, score_after);
+        let after = page_of(&m);
+        for row in SCORE_FIRST_ROW..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8 {
+            let line_addr = usize::from(line(&m, row));
+            for offset in 0u8..6 {
+                let col = SCORE_FIRST_COLUMN - 1 + offset;
+                let addr = line_addr + usize::from(col);
+                let got = before[addr - PAGE] ^ after[addr - PAGE];
+                let expected = if !(SCORE_FIRST_COLUMN..=SCORE_FIRST_COLUMN + 3).contains(&col) {
+                    0
+                } else {
+                    want[usize::from(col - SCORE_FIRST_COLUMN)][usize::from(row - SCORE_FIRST_ROW)]
+                };
+                assert_eq!(
+                    got, expected,
+                    "score {score} ({shape}), row {row} col {col}: the scoreboard ink"
+                );
+            }
         }
     }
 }
