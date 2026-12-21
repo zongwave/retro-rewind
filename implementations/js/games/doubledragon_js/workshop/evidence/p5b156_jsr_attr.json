@@ -1,0 +1,354 @@
+{
+ "schema": "dd2-jsr-attr/v1",
+ "generatedBy": "tools/p156_summarize.js",
+ "bands": [
+  "boss",
+  "over",
+  "pause",
+  "play1"
+ ],
+ "perBand": {
+  "boss": {
+   "bypassBCS": 19,
+   "frames": 60000,
+   "boots": 2,
+   "famhead": {
+    "n": 110,
+    "winHist": {
+     "1": 110
+    },
+    "sigHist": {
+     "4,5,14,15": 110
+    },
+    "prevHist": {
+     "ph$b082": 75,
+     "ph$a341": 34,
+     "ph$1ec26": 1
+    }
+   },
+   "famAdj": {
+    "match": 109,
+    "other": {
+     "ph$1ec26": 1
+    }
+   },
+   "posts": {
+    "jsr_bdfb_post_ph$b085": {
+     "n": 94,
+     "winHist": {
+      "1": 94
+     },
+     "sigHist": {
+      "4,5,14,15": 94
+     },
+     "prevHist": {
+      "ph$be5d": 75,
+      "ph$b076": 19
+     },
+     "aliasW2": []
+    },
+    "jsr_bdfb_post_ph$a344": {
+     "n": 34,
+     "winHist": {
+      "1": 34
+     },
+     "sigHist": {
+      "4,5,14,15": 34
+     },
+     "prevHist": {
+      "ph$be5d": 34
+     },
+     "aliasW2": []
+    }
+   },
+   "jsrSites": {
+    "jsrsite_ph$b082": {
+     "n": 75,
+     "winHist": {
+      "1": 75
+     },
+     "sigHist": {
+      "4,5,14,15": 75
+     },
+     "prevHist": {
+      "ph$b080": 75
+     }
+    },
+    "jsrsite_ph$a341": {
+     "n": 34,
+     "winHist": {
+      "1": 34
+     },
+     "sigHist": {
+      "4,5,14,15": 34
+     },
+     "prevHist": {
+      "ph$a33f": 34
+     }
+    }
+   },
+   "famMidSigs": {
+    "12,5,14,15": 59242,
+    "10,5,14,15": 9011
+   },
+   "jsrRosterLog": [
+    "$a343",
+    "$b084",
+    "$be05",
+    "$be11",
+    "$bebf"
+   ]
+  },
+  "over": {
+   "bypassBCS": 4,
+   "frames": 20300,
+   "boots": 1,
+   "famhead": {
+    "n": 43,
+    "winHist": {
+     "1": 43
+    },
+    "sigHist": {
+     "4,5,14,15": 43
+    },
+    "prevHist": {
+     "ph$b082": 38,
+     "ph$a341": 5
+    }
+   },
+   "famAdj": {
+    "match": 43,
+    "other": {}
+   },
+   "posts": {
+    "jsr_bdfb_post_ph$b085": {
+     "n": 42,
+     "winHist": {
+      "1": 42
+     },
+     "sigHist": {
+      "4,5,14,15": 42
+     },
+     "prevHist": {
+      "ph$be5d": 38,
+      "ph$b076": 4
+     },
+     "aliasW2": []
+    },
+    "jsr_bdfb_post_ph$a344": {
+     "n": 5,
+     "winHist": {
+      "1": 5
+     },
+     "sigHist": {
+      "4,5,14,15": 5
+     },
+     "prevHist": {
+      "ph$be5d": 5
+     },
+     "aliasW2": []
+    }
+   },
+   "jsrSites": {
+    "jsrsite_ph$b082": {
+     "n": 38,
+     "winHist": {
+      "1": 38
+     },
+     "sigHist": {
+      "4,5,14,15": 38
+     },
+     "prevHist": {
+      "ph$b080": 38
+     }
+    },
+    "jsrsite_ph$a341": {
+     "n": 5,
+     "winHist": {
+      "1": 5
+     },
+     "sigHist": {
+      "4,5,14,15": 5
+     },
+     "prevHist": {
+      "ph$a33f": 5
+     }
+    }
+   },
+   "famMidSigs": {
+    "12,5,14,15": 26029,
+    "10,5,14,15": 3934
+   },
+   "jsrRosterLog": [
+    "$a343",
+    "$b084",
+    "$be05",
+    "$be11",
+    "$bebf"
+   ]
+  },
+  "pause": {
+   "bypassBCS": 0,
+   "frames": 3600,
+   "boots": 1,
+   "famhead": {
+    "n": 5,
+    "winHist": {
+     "1": 5
+    },
+    "sigHist": {
+     "4,5,14,15": 5
+    },
+    "prevHist": {
+     "ph$b082": 3,
+     "ph$a341": 2
+    }
+   },
+   "famAdj": {
+    "match": 5,
+    "other": {}
+   },
+   "posts": {
+    "jsr_bdfb_post_ph$b085": {
+     "n": 3,
+     "winHist": {
+      "1": 3
+     },
+     "sigHist": {
+      "4,5,14,15": 3
+     },
+     "prevHist": {
+      "ph$be5d": 3
+     },
+     "aliasW2": []
+    },
+    "jsr_bdfb_post_ph$a344": {
+     "n": 2,
+     "winHist": {
+      "1": 2
+     },
+     "sigHist": {
+      "4,5,14,15": 2
+     },
+     "prevHist": {
+      "ph$be5d": 2
+     },
+     "aliasW2": []
+    }
+   },
+   "jsrSites": {
+    "jsrsite_ph$b082": {
+     "n": 3,
+     "winHist": {
+      "1": 3
+     },
+     "sigHist": {
+      "4,5,14,15": 3
+     },
+     "prevHist": {
+      "ph$b080": 3
+     }
+    },
+    "jsrsite_ph$a341": {
+     "n": 2,
+     "winHist": {
+      "1": 2
+     },
+     "sigHist": {
+      "4,5,14,15": 2
+     },
+     "prevHist": {
+      "ph$a33f": 2
+     }
+    }
+   },
+   "famMidSigs": {
+    "12,5,14,15": 1651,
+    "10,5,14,15": 415
+   },
+   "jsrRosterLog": [
+    "$a343",
+    "$b084",
+    "$be05",
+    "$be11",
+    "$bebf"
+   ]
+  },
+  "play1": {
+   "bypassBCS": 0,
+   "frames": 60000,
+   "boots": 1,
+   "famhead": {
+    "n": 5,
+    "winHist": {
+     "1": 5
+    },
+    "sigHist": {
+     "4,5,14,15": 5
+    },
+    "prevHist": {
+     "ph$b082": 5
+    }
+   },
+   "famAdj": {
+    "match": 5,
+    "other": {}
+   },
+   "posts": {
+    "jsr_bdfb_post_ph$b085": {
+     "n": 5,
+     "winHist": {
+      "1": 5
+     },
+     "sigHist": {
+      "4,5,14,15": 5
+     },
+     "prevHist": {
+      "ph$be5d": 5
+     },
+     "aliasW2": []
+    },
+    "jsr_bdfb_post_ph$a344": {
+     "n": 0,
+     "winHist": {},
+     "sigHist": {},
+     "prevHist": {},
+     "aliasW2": []
+    }
+   },
+   "jsrSites": {
+    "jsrsite_ph$b082": {
+     "n": 5,
+     "winHist": {
+      "1": 5
+     },
+     "sigHist": {
+      "4,5,14,15": 5
+     },
+     "prevHist": {
+      "ph$b080": 5
+     }
+    }
+   },
+   "famMidSigs": {
+    "12,5,14,15": 43723,
+    "10,5,14,15": 11465
+   },
+   "jsrRosterLog": [
+    "$a343",
+    "$b084",
+    "$be05",
+    "$be11",
+    "$bebf"
+   ]
+  }
+ },
+ "claims": {
+  "K1": "famhead 到达＝相邻跳落(match，上一条到达＝JSR 站)+非相邻(other) 之和：逐带工具内 throw＋本件复算",
+  "K2": "JSR 站到达＝onEnd pc∈{ph$a341,ph$b082}（该到达＝JSR 指令即将执行的前一条结束）；winHist 记逻辑窗，sig 记当刻 mmc3.prg",
+  "K3": "jsr-post 到达＝physOf(pc)∈{ph$a344,ph$b085}（v2 标签勘正：原件把 post $a344 误标 $a341＝JSR 站本身，地址一直监控的是 $a344）；winHist/sigHist/prevHist 三口径；sigHist 断言 prg[1]===5 ⇒ 到达字节＝bank5 字节，别名排除到内容级",
+  "K4": "差值归因（本批主发现）：ph$b085 有两条静态入边——族尾 RTS@ph$be5d 的 JSR 返回（prev ph$be5d）与 bank5 $b076: B0 0D＝BCS $b085 的旁路直达（prev ph$b076；静态读法＝LDA $12;CMP #$02;BCS 在 A≥2 时跳过 JSR $BDFB）；恒等 post$b085.n＝jsrSite$b082.n＋旁路笔数、post$a344.n＝jsrSite$a341.n 逐带 throw。⇒ p155 jsr-post 和（boss 128／over 47）含旁路笔，不是族调用数；族调用数＝ΣjsrSite＝match",
+  "K4scope": "BCS 旁路＝静态解码＋prev 邻接＋计数恒等合证；A≥2 的语义（$12 比较含义）是静态读法，本批不测 $12 的动态语义",
+  "scope": "match 是相邻性判据（两条相邻 onEnd 到达），不是中断不可入的证明：NMI 若插在 JSR 站与族头之间会落进 other；本件只把差值归到具名类别，不改 p155 的观测数"
+ }
+}

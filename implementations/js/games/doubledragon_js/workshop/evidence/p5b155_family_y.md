@@ -114,3 +114,6 @@ v1→v2＝勘正一（bank 坐标、pre/post 键）；v2→v3＝勘正二（助�
 - 静态：`node tools/p155_family_y.js`（无参＝S1–S6 断言）。
 - 单带：`node tools/p155_family_y.js --tape <t> --band <b> --frames N --json <out>`。
 - 汇总（J0–J5 任一违例 throw）：`node tools/p155_summarize.js <dir9> evidence/p5b155_family_y.json`。
+
+## 【P5b156 追加指针】两处未解读差值已归因
+boss famhead 110 < jsr-post 和 128、over 43 < 47 的归因见 `p5b156_jsr_attr.md`：差值＝`ph$0b076 BCS $b085` 旁路直达返回址（19/4 笔）＋boss 的 1 笔 NMI RTI 族头重入；族调用数＝ΣjsrSite＝match（109/43）。本文件观测数不改，引用请连带口径。
