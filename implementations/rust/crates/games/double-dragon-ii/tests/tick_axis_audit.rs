@@ -72,21 +72,32 @@ use double_dragon_ii::golden_audit::{
 };
 use double_dragon_ii::golden_audit::{
     cited_evidence_findings, cited_evidence_source_roots, evidence_dir, landed_sha,
-    pinfail_arrival_channel_findings, scan_cited_evidence, superseded_revision_findings,
-    w4a5_abs_write_sites, w4a5_alias_attribution_findings, w4a5_attribution_findings,
-    w4a5_census_findings, w4a5_census_rom_findings, w4a5_indexed_store_sites,
-    w4a5_published_alias_classes, w4a5_published_alias_findings, W4A5BandCensus,
-    W4A5PublishedAliasFile, W4A5PublishedAliasRow, EC_GAP_CLASSIFICATIONS,
-    W4A5_ALIAS_ATTRIBUTION_ROWS, W4A5_ALIAS_PUBLISHED_AS_LOAD, W4A5_ALIAS_PUBLISHED_AS_STORE,
-    W4A5_ALIAS_PUBLISHED_ROWS, W4A5_ALIAS_PUBLISHED_WIDE_COUNT, W4A5_ALIAS_STORE_MIN_BASE,
-    W4A5_ALIAS_STORE_SITES, W4A5_ALIAS_SUPERSEDED_SHA_ATTR_MD,
-    W4A5_ALIAS_SUPERSEDED_SHA_STATIC_JSON, W4A5_ALIAS_SUPERSEDED_SITES,
-    W4A5_ALIAS_UNBOUNDED_CANDIDATES, W4A5_BAND_CENSUS, W4A5_BOOT_INDIRECT, W4A5_BYTE_RUNS,
-    W4A5_CELL, W4A5_CENSUS_SITES, W4A5_CHECKSUMS_ARTIFACT, W4A5_PINFAIL_ARRIVAL_TOTALS,
-    W4A5_PINFAIL_SURVEY_CITES, W4A5_PUBLISHED_BANK_SHIFT, W4A5_SHARED_PREAMBLE_BYTES,
-    W4A5_SHARED_PREAMBLE_SITES,
+    pinfail_arrival_channel_findings, scan_cited_evidence, w4a5_abs_write_sites,
+    w4a5_alias_attribution_findings, w4a5_attribution_findings, w4a5_census_findings,
+    w4a5_census_rom_findings, w4a5_indexed_store_sites, w4a5_published_alias_classes,
+    w4a5_published_alias_findings, W4A5BandCensus, W4A5PublishedAliasFile, W4A5PublishedAliasRow,
+    EC_GAP_CLASSIFICATIONS, W4A5_ALIAS_ATTRIBUTION_ROWS, W4A5_ALIAS_PUBLISHED_AS_LOAD,
+    W4A5_ALIAS_PUBLISHED_AS_STORE, W4A5_ALIAS_PUBLISHED_ROWS, W4A5_ALIAS_PUBLISHED_WIDE_COUNT,
+    W4A5_ALIAS_STORE_MIN_BASE, W4A5_ALIAS_STORE_SITES, W4A5_ALIAS_SUPERSEDED_SHA_ATTR_MD,
+    W4A5_ALIAS_SUPERSEDED_SHA_STATIC_JSON, W4A5_ALIAS_SUPERSEDED_SHA_WRITERS_MD,
+    W4A5_ALIAS_SUPERSEDED_SITES, W4A5_ALIAS_UNBOUNDED_CANDIDATES, W4A5_BAND_CENSUS,
+    W4A5_BOOT_INDIRECT, W4A5_BYTE_RUNS, W4A5_CELL, W4A5_CENSUS_SITES, W4A5_CHECKSUMS_ARTIFACT,
+    W4A5_PINFAIL_ARRIVAL_TOTALS, W4A5_PINFAIL_SURVEY_CITES, W4A5_PUBLISHED_BANK_SHIFT,
+    W4A5_SHARED_PREAMBLE_BYTES, W4A5_SHARED_PREAMBLE_SITES,
 };
 use double_dragon_ii::golden_audit::{frames_all_slots_set, frames_any_slot_set};
+use double_dragon_ii::golden_audit::{
+    superseded_revision_findings, w4a5_family_call_count_findings, w4a5_family_channel_findings,
+    w4a5_family_entry_funnel_findings, w4a5_gate12_findings, withdrawn_claim_findings,
+    withdrawn_claim_texts, W4A5FamilyFile, W4A5Gate12File, W4A5JsrAttrFile, WithdrawnClaimRule,
+    W4A5_ATTR_ARCHIVE_ARTIFACT, W4A5_FAMILY_ALIAS_SITES, W4A5_FAMILY_CALL_ROWS,
+    W4A5_FAMILY_ENTRY_FUNNEL, W4A5_FAMILY_ENTRY_KEYS, W4A5_FAMILY_FILE, W4A5_FAMILY_FUNNEL_EQUAL,
+    W4A5_FAMILY_FUNNEL_STRICT, W4A5_FAMILY_FUNNEL_ZERO, W4A5_FAMILY_HEAD_NOT_CALLS,
+    W4A5_FAMILY_POST_LABEL_TRAP, W4A5_FAMILY_POST_SUM_INFLATED, W4A5_FAMILY_SCHEMA,
+    W4A5_FAMILY_SPAN, W4A5_GATE12_ENTRY_PREV, W4A5_GATE12_FILE, W4A5_GATE12_NOT_TAKEN_A_VALUES,
+    W4A5_GATE12_ROWS, W4A5_GATE12_TAKEN_A_VALUES, W4A5_GATE12_WRITER_ONLY_VALUES,
+    W4A5_JSR_ATTR_FILE, W4A5_JSR_POST_KEYS, W4A5_JSR_SITE_KEYS, WITHDRAWN_CLAIM_RULES,
+};
 use double_dragon_ii::prgimage::{default_prg_image_path, read_prg_image, PrgImage};
 use double_dragon_ii::trace::{default_trace_path, default_trace_v2_path, default_trace_v3_path};
 use std::collections::{BTreeMap, BTreeSet};
@@ -2849,7 +2860,7 @@ fn attributing_the_wait_loop_counter_buys_the_beat_axis_nothing() {
 /// [`scan_cited_evidence`] reads. The list is here so that **adding or dropping a
 /// citation is a deliberate edit**: a leg that only asserted "no findings" would go
 /// quietly green if a citation lost its hash, its path, or its whole sentence.
-const CITED_EVIDENCE_FILES: [&str; 14] = [
+const CITED_EVIDENCE_FILES: [&str; 17] = [
     "evidence/p5b137_multiboot_paramlife.md",
     "evidence/p5b138_ring_caller.md",
     "evidence/p5b139_gate_probe.md",
@@ -2864,6 +2875,9 @@ const CITED_EVIDENCE_FILES: [&str; 14] = [
     "evidence/p5b147_w4a5_writers.md",
     "evidence/p5b152_alias_attr.md",
     "evidence/p5b154_pinfail_survey.json",
+    "evidence/p5b155_family_y.json",
+    "evidence/p5b156_jsr_attr.json",
+    "evidence/p5b157_gate12.json",
 ];
 
 /// Cited files this checkout does not have. This working tree's `HEAD` predates these
@@ -3062,28 +3076,10 @@ fn the_evidence_citations_in_this_crate_point_at_the_bytes_on_disk() {
         scan.truncated
     );
 
-    // The superseded twenty-row reading is anchored: their checksums file still archives
-    // both hashes of the revision this crate read, which is the only thing left proving the
-    // offsets came from their file rather than from this crate.
-    let checksums_path = evidence_dir().join(
-        W4A5_CHECKSUMS_ARTIFACT
-            .rsplit('/')
-            .next()
-            .unwrap_or_default(),
-    );
-    let checksums = std::fs::read_to_string(&checksums_path)
-        .unwrap_or_else(|e| panic!("{}: unreadable: {e}", checksums_path.display()));
-    assert!(
-        superseded_revision_findings(&checksums).is_empty(),
-        "the superseded revisions of the alias artefacts are no longer archived in {}, so \
-         the history in W4A5_ALIAS_PUBLISHED_AS_LOAD has lost its external witness",
-        W4A5_CHECKSUMS_ARTIFACT
-    );
-    assert!(
-        !checksums.contains(W4A5_ALIAS_SUPERSEDED_SHA_STATIC_JSON)
-            || checksums.contains("p5b147_w4a5_static.json"),
-        "an archived superseded hash is present without naming the file it belongs to"
-    );
+    // The superseded revisions' archive lines are **not** asserted here. P5c83 moved them to
+    // `the_superseded_alias_revisions_are_still_archived_by_name_and_never_pinned_live`, which
+    // owns the three archived hashes together with the rule that a historical value never
+    // becomes a live pin — one file, one owner leg.
 
     // Their attribution register: rows this crate carries, each with a landed citation.
     let attribution = w4a5_alias_attribution_findings();
@@ -3204,5 +3200,895 @@ fn the_arrival_channel_column_adds_up_to_their_pinfail_survey() {
                 band.band_key,
             );
         }
+    }
+}
+
+/// One of their artefacts read as text, by repository-relative evidence path.
+fn evidence_text(repo_relative: &str) -> String {
+    let path = evidence_dir().join(repo_relative.rsplit('/').next().unwrap_or(repo_relative));
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: unreadable: {e}", path.display()))
+}
+
+fn family_file() -> W4A5FamilyFile {
+    let path = evidence_dir().join(
+        W4A5_FAMILY_FILE
+            .rsplit('/')
+            .next()
+            .unwrap_or(W4A5_FAMILY_FILE),
+    );
+    W4A5FamilyFile::read(&path).unwrap_or_else(|e| {
+        panic!(
+            "{}: their family file could not be read: {e}",
+            path.display()
+        )
+    })
+}
+
+fn jsr_attr_file() -> W4A5JsrAttrFile {
+    let path = evidence_dir().join(
+        W4A5_JSR_ATTR_FILE
+            .rsplit('/')
+            .next()
+            .unwrap_or(W4A5_JSR_ATTR_FILE),
+    );
+    W4A5JsrAttrFile::read(&path).unwrap_or_else(|e| {
+        panic!(
+            "{}: their attribution file could not be read: {e}",
+            path.display()
+        )
+    })
+}
+
+fn gate12_file() -> W4A5Gate12File {
+    let path = evidence_dir().join(
+        W4A5_GATE12_FILE
+            .rsplit('/')
+            .next()
+            .unwrap_or(W4A5_GATE12_FILE),
+    );
+    W4A5Gate12File::read(&path).unwrap_or_else(|e| {
+        panic!(
+            "{}: their bypass-gate file could not be read: {e}",
+            path.display()
+        )
+    })
+}
+
+fn station_of(label: &str) -> Option<u32> {
+    u32::from_str_radix(label.trim_start_matches("ph$"), 16).ok()
+}
+
+/// Their P5b155 `$04A5` channel against this crate's nine census rows, band by band.
+///
+/// **Transcription** leg, and the class name is the whole point of the leg: the numbers on
+/// both sides are theirs. `W4A5_BAND_CENSUS` is my copy of the `bus.write` census they
+/// published in P5b147; `a45` is the same bus-write channel re-summarised in P5b155 with the
+/// family overlay applied. Their own `J1` says the two name the same six writers, and says in
+/// as many words that this is **one instrument read twice**, not a second instrument. So green
+/// here means "my copy still matches their newer column", which is worth having — it is the
+/// check that would have caught a dropped band or a re-scaled column — and it means nothing
+/// about whether the writers are right.
+///
+/// What green does **not** buy, and the sentence this leg is most likely to be misquoted for:
+/// that the five bank-2 alias candidates cannot write `$04A5`. They were never *observed*
+/// writing it, which is a statement about nine recorded tapes. Their `scope` note keeps the
+/// `$BE12` direct-call path's `Y` statically unbounded, so the candidates' eligibility is a
+/// static possibility that the channel measures zero of — and unobserved is not impossible.
+#[test]
+fn their_family_channel_and_my_census_rows_name_the_same_writers_band_by_band() {
+    let file = family_file();
+    assert_eq!(
+        file.schema, W4A5_FAMILY_SCHEMA,
+        "their family file is no longer the schema this crate read, so every field name the \
+         reader uses is about something else",
+    );
+    let findings: Vec<TickUpstreamFinding> = w4a5_family_channel_findings(&file)
+        .into_iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Transcription)
+        .collect();
+    assert!(
+        findings.is_empty(),
+        "their family channel no longer matches this crate's census rows: {findings:?}",
+    );
+
+    // Both directions: a band they dropped is covered by an arm, a band they added would
+    // otherwise be measured by nobody.
+    let theirs: BTreeSet<&str> = file.bands.iter().map(|band| band.band.as_str()).collect();
+    let mine: BTreeSet<&str> = W4A5_BAND_CENSUS.iter().map(|band| band.band_key).collect();
+    assert_eq!(
+        theirs, mine,
+        "the band set their family file covers is no longer the band set this crate carries \
+         census rows for",
+    );
+
+    // The alias claim, stated positively rather than as an absence of findings: no station in
+    // their measured span wrote the cell in any band, and the five candidates do not appear
+    // under either of their two spellings (instruction start, and the post-execution PC that
+    // is the actual census key).
+    let mut span_writers: Vec<(&str, String)> = Vec::new();
+    for band in &file.bands {
+        for label in band.a45_stations.keys() {
+            if let Some(station) = station_of(label) {
+                if W4A5_FAMILY_SPAN.0 <= station && station <= W4A5_FAMILY_SPAN.1 {
+                    span_writers.push((band.band.as_str(), label.clone()));
+                }
+            }
+        }
+    }
+    assert!(
+        span_writers.is_empty(),
+        "a station inside the family span {} wrote $04A5, so the sentence this crate carries \
+         about the five bank-2 alias candidates has to be re-derived: {span_writers:?}",
+        format_args!(
+            "ph${:05x}..ph${:05x}",
+            W4A5_FAMILY_SPAN.0, W4A5_FAMILY_SPAN.1
+        ),
+    );
+    for band in &file.bands {
+        for site in W4A5_FAMILY_ALIAS_SITES {
+            for probe in [site, site + 3] {
+                let label = format!("ph${probe:05x}");
+                assert!(
+                    !band.a45_stations.contains_key(&label),
+                    "{}: {label} — one of the five family alias sites, or its post-execution \
+                     key — now appears as a $04A5 writer",
+                    band.band,
+                );
+            }
+        }
+    }
+
+    // Register self-consistency: the five sites the span leg names are the five bank-2 rows of
+    // the published alias table, and they are inside the span the file claims.
+    for site in W4A5_FAMILY_ALIAS_SITES {
+        assert!(
+            W4A5_FAMILY_SPAN.0 <= site && site <= W4A5_FAMILY_SPAN.1,
+            "ph${site:05x} is registered as a family alias site but sits outside the measured \
+             span, so the span test above would not have looked at it",
+        );
+        assert!(
+            W4A5_ALIAS_PUBLISHED_ROWS.iter().any(|row| row.phys == site),
+            "ph${site:05x} is registered as a family alias site but is not one of the alias \
+             rows this crate publishes",
+        );
+    }
+    assert_eq!(
+        W4A5_ALIAS_PUBLISHED_ROWS
+            .iter()
+            .filter(|row| W4A5_FAMILY_SPAN.0 <= row.phys && row.phys <= W4A5_FAMILY_SPAN.1)
+            .count(),
+        W4A5_FAMILY_ALIAS_SITES.len(),
+        "the alias table's in-span rows and the registered family alias sites are no longer the \
+         same count, so 'the family owns the five candidates' needs rewording",
+    );
+
+    // The pooled key set — the one place a union is legitimate, because it is a set of station
+    // names and not a sum of counts. Their `J1` publishes it as this crate's six-site roster.
+    let published_union: BTreeSet<&str> = file
+        .bands
+        .iter()
+        .flat_map(|band| band.a45_stations.keys())
+        .map(String::as_str)
+        .collect();
+    let registered_union: BTreeSet<String> = W4A5_BAND_CENSUS
+        .iter()
+        .flat_map(|band| band.census.iter())
+        .filter(|(phys, _)| *phys != u32::MAX)
+        .map(|(phys, _)| format!("ph${phys:05x}"))
+        .collect();
+    let registered_union: BTreeSet<&str> = registered_union.iter().map(String::as_str).collect();
+    assert_eq!(
+        published_union, registered_union,
+        "the writers their family channel names across nine bands are no longer the six this \
+         crate's census names, which is the pooled statement their J1 makes",
+    );
+
+    // Their boots column, and the boot-clear station that is supposed to track it. The
+    // multi-boot bands are the ones their P5b140 warning attaches a citation requirement to,
+    // so the number has to be readable rather than remembered.
+    for band in &file.bands {
+        let registered = W4A5_BAND_CENSUS
+            .iter()
+            .find(|row| row.band_key == band.band)
+            .unwrap_or_else(|| panic!("{}: no census row", band.band));
+        assert_eq!(
+            band.boots, registered.boots,
+            "{}: their family file says {} boot(s), this crate's census row says {}, so the \
+             boot row and the multi-boot citation rule are reading different tapes",
+            band.band, band.boots, registered.boots,
+        );
+        assert_eq!(
+            band.a45_stations.get("ph$1fd7d").copied().unwrap_or(0),
+            band.boots,
+            "{}: the boot-clear station's count on their channel is no longer one per boot",
+            band.band,
+        );
+    }
+}
+
+/// Their entry-side funnel: how the family got entered, per band, and what they could name a
+/// return for.
+///
+/// **Transcription** leg again, with one extra discipline that is mine rather than theirs: the
+/// head-entry count is *not* a dispatch count, and the `jsr-post` counts are not two
+/// measurements of the head. They are taken one instruction past a caller's `JSR $BDFB`, which
+/// is a place a program can arrive at without the family ever being entered — which is exactly
+/// why two bands publish a sum larger than the head count. This crate registers the shape band
+/// by band so that nobody reads `famhead = 110` on the boss tape as "110 attributed calls into
+/// the family" or as anything at all about dispatch.
+///
+/// Their `scope` note is quoted rather than improved on: the entry roster covers the four
+/// sites they hooked, and an unhooked indirect entry would not be missing *from this leg* — it
+/// would be missing from the file, and the leg would stay green. That is the leg's ceiling,
+/// written where it can be read.
+#[test]
+fn their_family_entry_funnel_never_reports_entries_it_cannot_name_a_return_for() {
+    let file = family_file();
+    let findings: Vec<TickUpstreamFinding> = w4a5_family_entry_funnel_findings(&file)
+        .into_iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Transcription)
+        .collect();
+    assert!(
+        findings.is_empty(),
+        "their family entry funnel no longer matches this crate's register, or its published \
+         shape moved: {findings:?}",
+    );
+
+    // Every row has to be quotable, which for this crate means it carries a landed sha.
+    for row in W4A5_FAMILY_ENTRY_FUNNEL {
+        assert!(
+            landed_sha(row.cites).is_some(),
+            "{}: the funnel row lost its landed citation, so its numbers are mine alone",
+            row.band_key,
+        );
+    }
+
+    // The shape, band by band, in the direction that costs something and the direction that
+    // does not. Both are asserted explicitly so a flip names the band rather than a residue.
+    let mut equal: Vec<&str> = Vec::new();
+    let mut strict: Vec<&str> = Vec::new();
+    let mut zero: Vec<&str> = Vec::new();
+    for row in W4A5_FAMILY_ENTRY_FUNNEL {
+        let named = row.jsr_post_b085 + row.jsr_post_a341;
+        if row.famhead == 0 && named == 0 {
+            zero.push(row.band_key);
+            continue;
+        }
+        assert!(
+            row.famhead <= named,
+            "{}: {} head entries against {} named JSR returns — an unnamed way into the family, \
+             which their four-site roster does not cover",
+            row.band_key,
+            row.famhead,
+            named,
+        );
+        match row.famhead.cmp(&named) {
+            std::cmp::Ordering::Equal => equal.push(row.band_key),
+            std::cmp::Ordering::Less => strict.push(row.band_key),
+            std::cmp::Ordering::Greater => {}
+        }
+    }
+    // Deliberate order: the zero bucket is checked first, because a band filed there is the
+    // case where the equality carries no evidence at all, and the message that names the cause
+    // is the zero one — checking `equal` first would report the invaded bucket instead.
+    assert_eq!(
+        zero,
+        W4A5_FAMILY_FUNNEL_ZERO.to_vec(),
+        "the band where neither the head nor a named return moved is no longer the published \
+         one; `0 == 0` belongs in its own bucket, because filing it with the equal bands would \
+         let \"the two columns count the same thing\" borrow its evidence from a band where \
+         nothing was counted",
+    );
+    assert_eq!(
+        equal,
+        W4A5_FAMILY_FUNNEL_EQUAL.to_vec(),
+        "the bands whose head count equals their named-return sum are no longer the published \
+         six, so 'jsr-post counts the head arrival' would start to look like an identity",
+    );
+    assert_eq!(
+        strict,
+        W4A5_FAMILY_FUNNEL_STRICT.to_vec(),
+        "the bands where the return sum exceeds the head count are no longer the published two, \
+         which is the reading that keeps the two columns from being called the same count",
+    );
+    let mut accounted: Vec<&str> = equal.clone();
+    accounted.extend(strict.iter().copied());
+    accounted.extend(zero.iter().copied());
+    assert_eq!(
+        accounted.len(),
+        W4A5_FAMILY_ENTRY_FUNNEL.len(),
+        "equal, strict and zero no longer partition the funnel rows, so a band dropped out of \
+         the shape check",
+    );
+    for band in W4A5_BAND_CENSUS.iter().map(|row| row.band_key) {
+        assert!(
+            accounted.contains(&band),
+            "{band}: neither an equal band, a strict band, nor the zero band, so the shape \
+             above stopped covering every row",
+        );
+    }
+
+    // The zero band, and why it is a band reading rather than a statement about the family:
+    // their J2 keeps the script tape's `famWriteN` at zero while its load ring still moves, so
+    // the family was mapped and never entered there.
+    let script = file
+        .band("script")
+        .unwrap_or_else(|| panic!("their file lost the script band"));
+    assert!(
+        script.fam_entry.is_empty() && script.a45_stations.values().sum::<usize>() > 0,
+        "the script band is the row where the family is never entered while the cell is still \
+         written; if that stops being true, 'mapped and never entered' is no longer the reading \
+         this crate can use as a decoupling example: {:?}",
+        script.fam_entry,
+    );
+
+    // The subroutine column is registered for copy-checking and for nothing else, so the
+    // nothing-else half has to be visible: no identity above touches it.
+    let registered_sub: usize = W4A5_FAMILY_ENTRY_FUNNEL
+        .iter()
+        .map(|row| row.sub_entry)
+        .sum();
+    assert!(registered_sub > 0, "the subroutine column was emptied");
+    for row in W4A5_FAMILY_ENTRY_FUNNEL {
+        let published = file
+            .band(row.band_key)
+            .and_then(|band| band.fam_entry.get(W4A5_FAMILY_ENTRY_KEYS[1]))
+            .copied()
+            .unwrap_or(0);
+        assert_eq!(
+            published, row.sub_entry,
+            "{}: the subroutine-entry column moved, which is a reason to reread the row, not a \
+             reason to reinterpret the head count",
+            row.band_key,
+        );
+    }
+}
+
+/// The three superseded revisions this crate quotes from still have archive lines that name
+/// them, and no historical hash has quietly become a live pin.
+///
+/// P5c82 registered two archived hashes and one gap: the attribution table's prior revision
+/// was rewritten without a line naming its old hash anywhere in their tree, and this crate
+/// said so in its own prose instead of pretending the check existed. Their P5b155 ⑤ added the
+/// line. This leg closes the gap on their half and keeps the honest limit on mine:
+///
+/// * **theirs, checked** — the archive line exists, carries the hash, names the file the hash
+///   belongs to, and names the commit whose bytes it is;
+/// * **mine, documented and not executed** — `git show 1332108:` of that path reproduces the
+///   hash on this machine. No test runs git, because a test that shells out measures a
+///   checkout's history rather than the repository's content, and shallow clones are exactly
+///   where the two differ.
+///
+/// A historical hash must never turn into a live pin. That is a real failure mode, not a
+/// hypothetical: the whole reason these three values exist is that a citation to a superseded
+/// revision looks valid and points at bytes nobody can fetch.
+#[test]
+fn the_superseded_alias_revisions_are_still_archived_by_name_and_never_pinned_live() {
+    let checksums = evidence_text(W4A5_CHECKSUMS_ARTIFACT);
+    let attr_archive = evidence_text(W4A5_ATTR_ARCHIVE_ARTIFACT);
+    let findings = superseded_revision_findings(&checksums, &attr_archive);
+    assert!(
+        findings.is_empty(),
+        "a superseded revision this crate quotes from is no longer archived by a line that \
+         names both its hash and its file: {findings:?}",
+    );
+
+    let archive_line = attr_archive
+        .lines()
+        .find(|line| line.contains(W4A5_ALIAS_SUPERSEDED_SHA_ATTR_MD))
+        .unwrap_or_else(|| {
+            panic!(
+                "{} lost the line carrying {}",
+                W4A5_ATTR_ARCHIVE_ARTIFACT, W4A5_ALIAS_SUPERSEDED_SHA_ATTR_MD
+            )
+        });
+    assert!(
+        archive_line.contains("1332108"),
+        "the archive line names the hash but not the commit whose bytes it is, so the line \
+         records a value rather than a revision: {archive_line}",
+    );
+
+    // No live citation in this crate may name a historical value.
+    let scan = scan_cited_evidence(&cited_evidence_source_roots());
+    for historical in [
+        W4A5_ALIAS_SUPERSEDED_SHA_STATIC_JSON,
+        W4A5_ALIAS_SUPERSEDED_SHA_WRITERS_MD,
+        W4A5_ALIAS_SUPERSEDED_SHA_ATTR_MD,
+    ] {
+        for pin in &scan.pins {
+            assert_ne!(
+                pin.sha256, historical,
+                "{} cites evidence under the historical value {historical}, which turns a \
+                 superseded revision into a live pin",
+                pin.found_in,
+            );
+        }
+    }
+
+    // And the archive file that grows every batch they ship stays unpinned, so this leg cannot
+    // start depending on a commit that has not happened yet.
+    assert!(
+        !scan
+            .pins
+            .iter()
+            .any(|pin| pin.file.ends_with("p5b155_checksums.txt")),
+        "the attribution archive file got a live sha citation: pinning a file their next batch \
+         appends to makes this crate's leg depend on their calendar",
+    );
+    assert!(
+        !checksums.contains(W4A5_ALIAS_SUPERSEDED_SHA_ATTR_MD)
+            || checksums.contains("p5b152_alias_attr.md"),
+        "an archived superseded hash is present without naming the file it belongs to",
+    );
+}
+
+/// The four claims somebody withdrew stay out of the text this crate owns.
+///
+/// The mechanism this leg replaces is memory. A withdrawal that lives in a reply message and a
+/// README sentence gets paraphrased back into existence a few batches later, and the paraphrase
+/// always reads better than the original because nobody copies the caveat across. Their P5b148
+/// lesson applies to claims as much as to registers: **a check that cannot go red is a
+/// comment**, so the leg carries a positive control per rule.
+///
+/// Two honest limits, both of which are why the scope is this crate's own text:
+///
+/// * the rules see lines, not intent, so they cannot tell an assertion from a negation of that
+///   assertion. Their own honest record of one withdrawal — 「本批不主张…」 — would trip the
+///   rule that polices it. This crate's discipline is to name a withdrawn claim by its
+///   definition name instead of restating it, and that discipline is what is being enforced;
+/// * the rules are token-based, because `98`, `a8`, and `7f` occur inside every second sha256.
+///   A rule that fired on sha substrings would be switched off inside a batch.
+#[test]
+fn withdrawn_claims_stay_out_of_the_text_this_crate_owns() {
+    let texts = withdrawn_claim_texts();
+    let names: Vec<&str> = texts.iter().map(|(name, _)| name.as_str()).collect();
+    for expected in [
+        "golden_audit.rs",
+        "tick_axis_audit.rs",
+        "check_cited_evidence.rs",
+        "specs/gamediff/README.md",
+    ] {
+        assert!(
+            names.iter().any(|name| name.ends_with(expected)),
+            "the withdrawn-claim scan read none of {expected} out of {names:?}, so the leg is \
+             checking less text than it claims — a scan with nothing to read passes for free",
+        );
+    }
+    let findings = withdrawn_claim_findings(&texts);
+    assert!(
+        findings.is_empty(),
+        "a withdrawn claim is back in the text this crate owns: {findings:?}",
+    );
+
+    // Positive controls. Each fixture is assembled at runtime rather than written as a literal,
+    // because the file holding the control is itself scanned: a literal fixture would make the
+    // leg red for the wrong reason, and the wrong fix for that is relaxing the rule.
+    let bound_value = format!("{}{}", "$7", "f");
+    let alias_bound_line = format!("Y = X >> 1 so X's 上界 is {bound_value}");
+    assert!(
+        WithdrawnClaimRule::AliasXBound.fires(&alias_bound_line),
+        "the alias X-bound rule no longer fires on its own fixture, so the leg above is green \
+         because the rule is broken, not because the claim is gone",
+    );
+    let opcode_pair = format!("{}{}", "9", "8");
+    let opcode_line = format!("{opcode_pair} = TAY");
+    assert!(
+        WithdrawnClaimRule::OpcodeMnemonicReversal.fires(&opcode_line),
+        "the opcode/mnemonic rule no longer fires on its fixture",
+    );
+    let channel_name = format!("fam{}", "vis");
+    assert!(
+        WithdrawnClaimRule::VoidedVisibilityChannel
+            .fires(&format!("the v3 {channel_name} channel's nine-band zero")),
+        "the voided-channel rule no longer fires on its fixture",
+    );
+    let caveat = format!("{} external witness", "no");
+    let unwitnessed_line = format!("the {} revision has {caveat}", "attr");
+    assert!(
+        WithdrawnClaimRule::AttrRevisionUnwitnessed.fires(&unwitnessed_line),
+        "the archive-caveat rule no longer fires on its fixture",
+    );
+
+    // Negative controls, which are what keeps the rules usable: a sha that happens to contain
+    // the hex digits, and a rule name that is not a claim.
+    let sha_line = format!(
+        "evidence/p5b147_w4a5_writers.md sha256 {}{}",
+        "3e20274b2effe08d1a477f4adfd1dbbaa99ea294b1c4ee1baae1f2a8ef83c38e", " (archived)"
+    );
+    for rule in WITHDRAWN_CLAIM_RULES {
+        assert!(
+            !rule.fires(&sha_line),
+            "the {rule:?} rule fires inside a sha256, which is how a rule gets deleted",
+        );
+    }
+
+    // Every rule has an owner arm: the reason they exist at all.
+    for rule in WITHDRAWN_CLAIM_RULES {
+        assert!(
+            !rule.reason().is_empty(),
+            "a withdrawn-claim rule lost its reason, so a failure would name the rule and not \
+             the withdrawal",
+        );
+    }
+}
+/// Their P5b156 call count is `Σ jsrSites`, which their file also shows equals
+/// `famAdj.match` — **not** the sum of the two return-site columns, and **not** the head count.
+///
+/// **Transcription** leg: every number is their column copied into
+/// [`W4A5_FAMILY_CALL_ROWS`] and read back against their file. No tape ran here and no ROM byte
+/// was decoded, so green means "this crate's copy still says what their artefact says, and the
+/// copy is internally coherent". It is one instrument; the gate leg
+/// `their_bypass_gate_channel_and_their_arrival_channel_name_the_same_two_numbers` is a second
+/// *channel* of that same instrument, not a second instrument either.
+///
+/// What green does **not** buy: that any of these numbers is a dispatch count. Their `K4scope`
+/// keeps the branch reading short of a meaning for the compared byte, and the `other_entries`
+/// row on `boss` — a head arrival whose previous arrival was the NMI handler's `RTI` — is the
+/// case where "arrival at the head" and "a call was made" already part company.
+#[test]
+fn their_family_call_count_is_the_sum_of_named_jsr_sites_not_of_return_sites() {
+    let file = jsr_attr_file();
+    let findings: Vec<TickUpstreamFinding> = w4a5_family_call_count_findings(&file)
+        .into_iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Transcription)
+        .collect();
+    assert!(
+        findings.is_empty(),
+        "their attribution file no longer matches this crate's call-count register, or one of \
+         its identities stopped holding: {findings:?}",
+    );
+
+    // Register self-consistency, so a citation of one column cannot quietly become a citation
+    // of another. These are the three identities the batch exists to keep apart.
+    for row in W4A5_FAMILY_CALL_ROWS {
+        assert!(
+            landed_sha(row.cites).is_some(),
+            "{}: the call-count row lost its landed citation, so its numbers are mine alone",
+            row.band_key,
+        );
+        assert_eq!(
+            row.calls,
+            row.jsr_site_b082 + row.jsr_site_a341,
+            "{}: the call count is no longer the sum of the two named JSR stations, which is \
+             the only thing that makes 'calls into the family' quotable",
+            row.band_key,
+        );
+        assert_eq!(
+            row.famhead,
+            row.calls + row.other_entries,
+            "{}: the head count is no longer calls plus unattributed arrivals, so quoting it \
+             as calls would be off by exactly the column this assert names",
+            row.band_key,
+        );
+        assert_eq!(
+            row.post_b085,
+            row.jsr_site_b082 + row.bypass_bcs,
+            "{}: the return-site column is no longer JSR returns plus the bypass — the identity \
+             that keeps {} return arrivals from being read as {} calls",
+            row.band_key,
+            row.post_b085,
+            row.jsr_site_b082,
+        );
+        assert_eq!(
+            row.post_a344, row.jsr_site_a341,
+            "{}: the second return site moved relative to its own JSR station, which is the \
+             same column split seen from the other side",
+            row.band_key,
+        );
+    }
+
+    // The two derived lists are derived, not remembered: recompute the shape from the register
+    // and demand the published names.
+    let head_not_calls: Vec<&'static str> = W4A5_FAMILY_CALL_ROWS
+        .iter()
+        .filter(|row| row.famhead != row.calls)
+        .map(|row| row.band_key)
+        .collect();
+    assert_eq!(
+        head_not_calls,
+        W4A5_FAMILY_HEAD_NOT_CALLS.to_vec(),
+        "the bands whose head count is not their call count are no longer the published one, so \
+         the exception this crate warns about has moved",
+    );
+    let mut inflated: Vec<(&'static str, usize, usize)> = W4A5_FAMILY_CALL_ROWS
+        .iter()
+        .map(|row| (row.band_key, row.post_b085 + row.post_a344, row.calls))
+        .filter(|(_, sum, calls)| sum > calls)
+        .collect();
+    let mut published_inflated = W4A5_FAMILY_POST_SUM_INFLATED.to_vec();
+    // Order of the pairs says nothing here, so the comparison is order-free; the **members** and
+    // both numbers in each pair are what is being checked.
+    inflated.sort();
+    published_inflated.sort();
+    assert_eq!(
+        inflated, published_inflated,
+        "the bands where the return-site **sum** exceeds the call count are no longer the \
+         published two — these are the pairs (128 vs 109, 47 vs 43) that must be quoted together",
+    );
+
+    // The absence convention, pinned to the band that proves it: their generator drops a
+    // `jsrSites` row rather than publish zero, and `play1` is the band where that happens while
+    // the registered value is 0. Any other band losing a row trips the count arms above.
+    let play1 = file
+        .band("play1")
+        .unwrap_or_else(|| panic!("their file lost the play1 band"));
+    assert!(
+        !play1
+            .jsr_site_keys_published
+            .contains(&W4A5_JSR_SITE_KEYS[1].to_string()),
+        "their play1 row now carries a `jsrsite_ph$a341` entry, so this crate's \
+         'absence means zero' convention is no longer the reason that column reads 0 here and \
+         needs rereading: {:?}",
+        play1.jsr_site_keys_published,
+    );
+    for row in W4A5_FAMILY_CALL_ROWS {
+        let Some(band) = file.band(row.band_key) else {
+            continue;
+        };
+        for (index, registered) in [(0, row.jsr_site_b082), (1, row.jsr_site_a341)] {
+            if !band
+                .jsr_site_keys_published
+                .contains(&W4A5_JSR_SITE_KEYS[index].to_string())
+            {
+                assert_eq!(
+                    registered, 0,
+                    "{}: their file omits {} but this crate registers {registered} for it, so a \
+                     dropped row is now being read as a call that never happened",
+                    row.band_key, W4A5_JSR_SITE_KEYS[index],
+                );
+            }
+        }
+    }
+
+    // The label trap, joined by name rather than by hope: the second return site is spelled
+    // after the **station** in their P5b155 file and after the **return address** in P5b156.
+    let family = family_file();
+    for row in W4A5_FAMILY_CALL_ROWS {
+        let Some(calls) = file.band(row.band_key) else {
+            continue;
+        };
+        let Some(fam) = family.band(row.band_key) else {
+            continue;
+        };
+        for (key_155, key_156) in W4A5_FAMILY_POST_LABEL_TRAP {
+            let published_155 = fam.fam_entry.get(key_155).copied().unwrap_or_default();
+            let published_156 = calls.posts.get(key_156).copied().unwrap_or_default();
+            assert_eq!(
+                published_155, published_156,
+                "{}: the same return-site column read under its two spellings no longer agrees \
+                 ({} = {published_155} in P5b155, {} = {published_156} in P5b156), so the \
+                 cross-file join this crate performs is joining different columns",
+                row.band_key, key_155, key_156,
+            );
+        }
+    }
+    // And the trap is still a trap, checked in their bytes rather than in my reader's whitelist:
+    // the same column is spelled after the **station** in one file and after the **return
+    // address** in the other, so a join on identical key names would have looked for a name their
+    // newer file does not use at all.
+    let text_156 = evidence_text(W4A5_JSR_ATTR_FILE);
+    let text_155 = evidence_text(W4A5_FAMILY_FILE);
+    assert!(
+        !text_156.contains(W4A5_FAMILY_ENTRY_KEYS[3]),
+        "their P5b156 file now carries the {} spelling too, so the two files no longer disagree \
+         about the name and [`W4A5_FAMILY_POST_LABEL_TRAP`] needs rereading",
+        W4A5_FAMILY_ENTRY_KEYS[3],
+    );
+    assert!(
+        text_156.contains(W4A5_JSR_POST_KEYS[1]) && text_155.contains(W4A5_FAMILY_ENTRY_KEYS[3]),
+        "the two spellings this crate maps between are no longer each present in the file they \
+         came from ({} missing from P5b156, or {} missing from P5b155), so the join this leg \
+         performs is no longer the join their artefacts ask for",
+        W4A5_JSR_POST_KEYS[1],
+        W4A5_FAMILY_ENTRY_KEYS[3],
+    );
+    // The map itself has to keep the two spellings apart; collapsing the pair to a name-equality
+    // join is the mistake, so the pair being distinct is the thing that goes red.
+    let (spelled_155, spelled_156) = W4A5_FAMILY_POST_LABEL_TRAP[1];
+    assert_ne!(
+        spelled_155, spelled_156,
+        "the second return site is mapped name-to-name, which is exactly the join that reads \
+         boss's 34 as absent: {spelled_155} / {spelled_156}",
+    );
+    let boss = file
+        .band("boss")
+        .unwrap_or_else(|| panic!("their file lost the boss band"));
+    assert_eq!(
+        boss.posts
+            .get(W4A5_JSR_POST_KEYS[1])
+            .copied()
+            .unwrap_or_default(),
+        34,
+        "the boss band's second return site is the number this leg uses to show what a \
+         name-equality join would have thrown away; it moved",
+    );
+}
+
+/// Two channels of their instrument, read as two channels: the bypass gate (P5b157, sampling
+/// the accumulator at the comparison and classifying the branch outcome) and the arrival
+/// adjacency (P5b156, classifying what preceded an arrival at the return site) name **the same
+/// two numbers** — `taken` = `bypassBCS`, `notTaken` = the `ph$b082` JSR station.
+///
+/// **Transcription** leg. Read the class name before quoting the agreement: two channels of one
+/// instrument agreeing retires an arithmetic slip, not a measurement. Both files are theirs,
+/// both were produced by their harness, and this crate only carries copies.
+///
+/// What green does **not** buy: a meaning for the compared byte. The register keeps the gate's
+/// value domain and the writers' value domain in **two columns** on purpose
+/// ([`W4A5_GATE12_WRITER_ONLY_VALUES`]); merging them is how a fragment reading turns into a
+/// statement about the game's state. Their letter leaves the byte's domain outside this fragment
+/// unjudged, and this leg keeps it unjudged.
+#[test]
+fn their_bypass_gate_channel_and_their_arrival_channel_name_the_same_two_numbers() {
+    let gate = gate12_file();
+    let calls = jsr_attr_file();
+    let findings: Vec<TickUpstreamFinding> = w4a5_gate12_findings(&gate, &calls)
+        .into_iter()
+        .filter(|f| f.arm() == TickUpstreamArm::Transcription)
+        .collect();
+    assert!(
+        findings.is_empty(),
+        "their bypass-gate file no longer matches this crate's register, stopped balancing, or \
+         stopped agreeing with the arrival channel: {findings:?}",
+    );
+
+    for row in W4A5_GATE12_ROWS {
+        assert!(
+            landed_sha(row.cites).is_some(),
+            "{}: the gate row lost its landed citation, so its numbers are mine alone",
+            row.band_key,
+        );
+        let band = gate
+            .band(row.band_key)
+            .unwrap_or_else(|| panic!("their gate file lost the {} band", row.band_key));
+        // The window, because a citation of a count owes the window it was taken over, and the
+        // boot count, because their P5b140 rule attaches a citation duty to it.
+        assert_eq!(
+            band.frames, row.frames,
+            "{}: the counted window moved",
+            row.band_key
+        );
+        assert_eq!(
+            band.boots, row.boots,
+            "{}: the boot count moved",
+            row.band_key
+        );
+        // The gate balances on its own, so `taken + notTaken` is a partition of the samples and
+        // not a pair of independently drifting columns.
+        assert_eq!(
+            band.entry, band.gate,
+            "{}: {} fragment entries against {} samples at the comparison — an entry that is \
+             not a sample, which is the shape that turns 'the gate never disagreed' into a \
+             statement about a different population",
+            row.band_key, band.entry, band.gate,
+        );
+        assert_eq!(
+            band.gate,
+            band.taken + band.not_taken + band.other_outcome,
+            "{}: the two outcome columns no longer partition the samples",
+            row.band_key,
+        );
+        assert_eq!(
+            band.gate_a_hist.values().sum::<usize>(),
+            band.gate,
+            "{}: the accumulator histogram no longer counts the same samples as the gate",
+            row.band_key,
+        );
+        // The one reading that lets the compared operand be **named** at all, and only inside
+        // this window.
+        assert_eq!(
+            band.accumulator_mismatch, 0,
+            "{}: the accumulator disagreed with the zero-page byte at {} of {} samples, so \
+             inside this window that cell can no longer be named as the operand",
+            row.band_key, band.accumulator_mismatch, band.gate,
+        );
+        assert_eq!(
+            band.entry_prev,
+            vec![W4A5_GATE12_ENTRY_PREV.to_string()],
+            "{}: the fragment gained or lost an in-edge, so 'the single jump-table entry' is no \
+             longer the shape their file publishes",
+            row.band_key,
+        );
+        // Two columns stay two columns.
+        for value in band
+            .gate_a_hist
+            .keys()
+            .chain(band.taken_a_hist.keys())
+            .chain(band.not_taken_a_hist.keys())
+        {
+            assert!(
+                !W4A5_GATE12_WRITER_ONLY_VALUES.contains(&value.as_str()),
+                "{}: a shape this crate keeps in the writer-only column ({}) appeared at the \
+                 gate, which merges the byte's domain with the fragment's",
+                row.band_key,
+                value,
+            );
+        }
+        for value in band.taken_a_hist.keys() {
+            assert!(
+                W4A5_GATE12_TAKEN_A_VALUES.contains(&value.as_str()),
+                "{}: the taken side showed accumulator value {} , which this crate has never \
+                 registered as a reading from that side",
+                row.band_key,
+                value,
+            );
+        }
+        for value in band.not_taken_a_hist.keys() {
+            assert!(
+                W4A5_GATE12_NOT_TAKEN_A_VALUES.contains(&value.as_str()),
+                "{}: the not-taken side showed accumulator value {} , which this crate has never \
+                 registered as a reading from that side",
+                row.band_key,
+                value,
+            );
+        }
+    }
+
+    // The cross-channel pin, stated in the leg as well as in the arms, because this is the one
+    // thing their letter offers this crate and the one thing easiest to over-read.
+    for row in W4A5_GATE12_ROWS {
+        let band = gate
+            .band(row.band_key)
+            .unwrap_or_else(|| panic!("their gate file lost the {} band", row.band_key));
+        let calls = calls
+            .band(row.band_key)
+            .unwrap_or_else(|| panic!("their attribution file lost the {} band", row.band_key));
+        let site = calls
+            .jsr_sites
+            .get(W4A5_JSR_SITE_KEYS[0])
+            .copied()
+            .unwrap_or_default();
+        assert_eq!(
+            band.taken, calls.bypass_bcs,
+            "{}: the gate counted {} bypass outcomes and the arrival channel counted {} — the \
+             two channels of one instrument now name different numbers",
+            row.band_key, band.taken, calls.bypass_bcs,
+        );
+        assert_eq!(
+            band.not_taken, site,
+            "{}: the gate counted {} fall-throughs and the arrival channel counted {} arrivals \
+             at the JSR station",
+            row.band_key, band.not_taken, site,
+        );
+    }
+
+    // `pause` is their zero-bypass control, and the reason this leg keeps a band where the
+    // interesting number is zero: an agreement that only shows up where counts are large has
+    // not been tested.
+    let pause = gate
+        .band("pause")
+        .unwrap_or_else(|| panic!("their gate file lost the pause control band"));
+    assert_eq!(pause.taken, 0, "pause is the zero-bypass control");
+    assert_eq!(
+        pause.not_taken, pause.gate,
+        "pause is the band where every sample fell through, so its agreement is the degenerate \
+         kind and has to be labelled as such when quoted"
+    );
+
+    // The writer rosters are **not** the same across bands, and the difference is registered as
+    // a band reading with no explanation attached: the two bank-7 stations appear on `boss` and
+    // `over` and not on `pause`. Why is outside this leg.
+    let roster = |band: &str| -> Vec<String> {
+        gate.band(band)
+            .map(|b| b.writers.clone())
+            .unwrap_or_default()
+    };
+    let boss_roster = roster("boss");
+    let pause_roster = roster("pause");
+    assert!(
+        boss_roster.len() > pause_roster.len()
+            && pause_roster
+                .iter()
+                .all(|station| boss_roster.contains(station)),
+        "the writer roster shape across bands changed, so the subset relation this crate \
+         registers by name is no longer the reading: boss {boss_roster:?} / pause {pause_roster:?}",
+    );
+    for station in ["ph$1d205", "ph$1d21f"] {
+        assert!(
+            boss_roster.contains(&station.to_string())
+                && !pause_roster.contains(&station.to_string()),
+            "{station} changed which bands publish it, which is a different reading and needs \
+             rereading before it is quoted",
+        );
     }
 }

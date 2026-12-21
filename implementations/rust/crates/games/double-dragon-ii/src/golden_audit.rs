@@ -4095,6 +4095,175 @@ pub enum TickUpstreamFinding {
     },
     /// A cited file cannot be read at all, so its citation cannot be checked from here.
     CitedEvidenceUnresolvable { file: String },
+    /// Their family file carries a schema name this crate did not read. Every field the
+    /// reader wants is keyed off that name, so a v3 that renames its columns would otherwise
+    /// be read as a file full of zeros — the optimistic direction of failure.
+    FamilySchemaDiffers { found: String },
+    /// A band this crate carries a census row for is gone from their family file, so the
+    /// channel cross-check silently stopped covering that band.
+    FamilyBandMissing { band: &'static str },
+    /// The set of `$04A5` writer stations their family channel publishes for a band is no
+    /// longer the set this crate's census row carries. Two channels of one instrument naming
+    /// different writers is not a new measurement; it is one of them having moved.
+    FamilyA45SiteSetDiffers {
+        band: &'static str,
+        published: Vec<String>,
+        registered: Vec<String>,
+    },
+    /// A station both channels report disagrees about how many writes it made.
+    FamilyA45CountDiffers {
+        band: &'static str,
+        ph_label: String,
+        published: usize,
+        registered: usize,
+    },
+    /// A band's `$04A5` total moved between the two channels.
+    FamilyA45BandTotalDiffers {
+        band: &'static str,
+        published: usize,
+        registered: usize,
+    },
+    /// A station inside their measured family span showed up as a `$04A5` writer. This is the
+    /// one family arm that is a fact about the machine rather than about a file: it retires
+    /// this crate's sentence that the five alias candidates were never observed writing the
+    /// cell, and the alias rows' abstentions would have to be re-derived with it.
+    FamilyAliasWriterObserved {
+        band: &'static str,
+        ph_label: String,
+    },
+    /// An entry-side count this crate transcribed is no longer what their file publishes.
+    FamilyEntryCountDiffers {
+        band: &'static str,
+        key: String,
+        published: usize,
+        registered: usize,
+    },
+    /// Their per-band `famEntry` column and their own `unions.famEntry` table disagree about
+    /// the same count: a band was dropped from one of the two, or one column was re-scaled
+    /// and the other was not.
+    FamilyEntryColumnDiffers {
+        band: &'static str,
+        key: String,
+        published: usize,
+        union: usize,
+    },
+    /// A band reported **more** family-head entries than it can name `JSR $BDFB` returns for,
+    /// which is the direction their funnel never showed and the direction that would mean an
+    /// unnamed way into the family.
+    FamilyEntryFunnelResidue {
+        band: &'static str,
+        entry: usize,
+        jsr_named: usize,
+    },
+    /// A band moved between "head count equals the named-return sum" and "the sum is larger".
+    /// The shape is a band reading registered band by band, so a flip is a new reading rather
+    /// than the same reading copied better.
+    FamilyEntryEqualityPatternDiffers {
+        band: &'static str,
+        entry: usize,
+        jsr_named: usize,
+    },
+    /// An archive line carries one of the superseded hashes but no longer names the file it
+    /// belongs to, so the hash survives and its referent does not.
+    SupersededRevisionLineUnnamed { which: &'static str, sha: String },
+    /// A claim somebody withdrew has come back into the text this crate owns, usually as a
+    /// paraphrase that no longer says it was ever withdrawn.
+    WithdrawnClaimPresent {
+        claim: &'static str,
+        found_in: String,
+        line: usize,
+    },
+    /// Their JSR-attribution file carries a schema this crate did not read, so every field name
+    /// the reader uses is about something else.
+    JsrAttrSchemaDiffers { found: String },
+    /// One of the bands this crate's call-count register is copied from is gone from their
+    /// attribution file, so those rows are no longer anyone's reading.
+    JsrAttrBandMissing { band: &'static str },
+    /// A count this crate transcribed from their attribution file moved.
+    JsrAttrCountDiffers {
+        band: &'static str,
+        key: &'static str,
+        published: usize,
+        registered: usize,
+    },
+    /// Their own identity for the call count — the named `JSR $BDFB` stations sum to the
+    /// adjacent-arrival count — no longer holds, so the column this crate calls "family calls"
+    /// would be counting something its roster does not name.
+    JsrCallCountIdentityDiffers {
+        band: &'static str,
+        sum_jsr_sites: usize,
+        adjacent: usize,
+    },
+    /// Head arrivals no longer split into named-station calls plus the entries their file puts
+    /// in `other`, so the head count stopped being "calls plus re-entry" and started being an
+    /// unexplained total.
+    JsrHeadSplitDiffers {
+        band: &'static str,
+        famhead: usize,
+        calls: usize,
+        other: usize,
+    },
+    /// A return-site column no longer equals its own JSR station plus the bypass column — the one
+    /// identity that keeps a return-site sum from being read as a call count.
+    JsrPostColumnSplitDiffers {
+        band: &'static str,
+        column: &'static str,
+        post: usize,
+        jsr_site: usize,
+        bypass: usize,
+    },
+    /// Their bypass-gate file carries a schema this crate did not read, so the field names its
+    /// reader uses are about something else.
+    Gate12SchemaDiffers { found: String },
+    /// A band this crate's gate rows are copied from is gone from their gate file.
+    Gate12BandMissing { band: &'static str },
+    /// A count this crate transcribed from their gate file moved.
+    Gate12CountDiffers {
+        band: &'static str,
+        key: &'static str,
+        published: usize,
+        registered: usize,
+    },
+    /// A roster or value domain — who enters the fragment, which stations write the compared
+    /// byte, which values that byte is seen holding — is no longer the one this crate copied.
+    Gate12RosterDiffers {
+        band: &'static str,
+        column: &'static str,
+        published: Vec<String>,
+        registered: Vec<String>,
+    },
+    /// The gate stopped balancing: an entry that is not a sample, a sample that is neither
+    /// outcome, or a histogram that does not add up to the sample count.
+    Gate12OutcomeBalanceDiffers {
+        band: &'static str,
+        entry: usize,
+        gate: usize,
+        taken: usize,
+        not_taken: usize,
+        other: usize,
+        gate_histogram: usize,
+    },
+    /// The accumulator disagreed with the compared cell at some sample, so inside the measured
+    /// window that cell can no longer be named as the operand.
+    Gate12ComparedCellUnnamed { band: &'static str, mismatch: usize },
+    /// An outcome side showed a value this crate does not carry for it, which is the day the
+    /// registered reading of the comparison stops being the whole story.
+    Gate12OutcomeValueOutside {
+        band: &'static str,
+        column: &'static str,
+        value: String,
+    },
+    /// A shape this crate keeps in the **writer-only** column appeared at the gate, merging the
+    /// two domains the register exists to keep apart.
+    Gate12WriterDomainAtGate { band: &'static str, value: String },
+    /// The gate's outcome count and the arrival channel's count for the same quantity disagree,
+    /// which leaves each column named by one channel instead of two.
+    Gate12CrossChannelDiffers {
+        band: &'static str,
+        column: &'static str,
+        gate_channel: usize,
+        arrival_channel: usize,
+    },
 }
 
 /// Which leg of `tests/tick_axis_audit.rs` answers for an arm of [`TickUpstreamFinding`].
@@ -4147,7 +4316,34 @@ impl TickUpstreamFinding {
             | TickUpstreamFinding::CitedEvidenceCitationTruncated { .. }
             | TickUpstreamFinding::CitedEvidenceDoublePinned { .. }
             | TickUpstreamFinding::CitedEvidenceMoved { .. }
-            | TickUpstreamFinding::CitedEvidenceUnresolvable { .. } => {
+            | TickUpstreamFinding::CitedEvidenceUnresolvable { .. }
+            | TickUpstreamFinding::FamilySchemaDiffers { .. }
+            | TickUpstreamFinding::FamilyBandMissing { .. }
+            | TickUpstreamFinding::FamilyA45SiteSetDiffers { .. }
+            | TickUpstreamFinding::FamilyA45CountDiffers { .. }
+            | TickUpstreamFinding::FamilyA45BandTotalDiffers { .. }
+            | TickUpstreamFinding::FamilyAliasWriterObserved { .. }
+            | TickUpstreamFinding::FamilyEntryCountDiffers { .. }
+            | TickUpstreamFinding::FamilyEntryColumnDiffers { .. }
+            | TickUpstreamFinding::FamilyEntryFunnelResidue { .. }
+            | TickUpstreamFinding::FamilyEntryEqualityPatternDiffers { .. }
+            | TickUpstreamFinding::SupersededRevisionLineUnnamed { .. }
+            | TickUpstreamFinding::WithdrawnClaimPresent { .. }
+            | TickUpstreamFinding::JsrAttrSchemaDiffers { .. }
+            | TickUpstreamFinding::JsrAttrBandMissing { .. }
+            | TickUpstreamFinding::JsrAttrCountDiffers { .. }
+            | TickUpstreamFinding::JsrCallCountIdentityDiffers { .. }
+            | TickUpstreamFinding::JsrHeadSplitDiffers { .. }
+            | TickUpstreamFinding::JsrPostColumnSplitDiffers { .. }
+            | TickUpstreamFinding::Gate12SchemaDiffers { .. }
+            | TickUpstreamFinding::Gate12BandMissing { .. }
+            | TickUpstreamFinding::Gate12CountDiffers { .. }
+            | TickUpstreamFinding::Gate12RosterDiffers { .. }
+            | TickUpstreamFinding::Gate12OutcomeBalanceDiffers { .. }
+            | TickUpstreamFinding::Gate12ComparedCellUnnamed { .. }
+            | TickUpstreamFinding::Gate12OutcomeValueOutside { .. }
+            | TickUpstreamFinding::Gate12WriterDomainAtGate { .. }
+            | TickUpstreamFinding::Gate12CrossChannelDiffers { .. } => {
                 TickUpstreamArm::Transcription
             }
             TickUpstreamFinding::SiteCoordinate { .. }
@@ -5154,7 +5350,9 @@ pub const W4A5_ALIAS_STORE_SITES: [W4A5AliasStoreSite; 8] = [
 /// gone is the file those offsets came from, so this constant is **history** — anchored to bytes
 /// by the pair [`W4A5_ALIAS_SUPERSEDED_SHA_STATIC_JSON`] /
 /// [`W4A5_ALIAS_SUPERSEDED_SHA_WRITERS_MD`], which their current checksums file still archives
-/// line for line, and which [`superseded_revision_findings`] keeps checking for.
+/// line for line, and which [`superseded_revision_findings`] keeps checking for. Their P5b155
+/// added a third archive line for a third superseded revision — see
+/// [`W4A5_ALIAS_SUPERSEDED_SHA_ATTR_MD`] — which is the gap this crate asked them to close.
 pub const W4A5_ALIAS_PUBLISHED_AS_LOAD: usize = 19;
 
 /// ...and the one row of that superseded revision whose mnemonic did match its opcode.
@@ -15213,7 +15411,8 @@ pub const E0_WRITE_FORM_ROWS: &[E0WriteFormRow] = &[
 /// as a live pin, and a historical value must not become one. The pair below is the
 /// proof that the reading in [`W4A5_ALIAS_PUBLISHED_AS_LOAD`] was taken from bytes
 /// somebody else had, and [`superseded_revision_findings`] keeps checking that their
-/// checksums file still archives both.
+/// checksums file still archives both. The third value in that function's list,
+/// [`W4A5_ALIAS_SUPERSEDED_SHA_ATTR_MD`], is archived in a different file — see its doc.
 pub const W4A5_ALIAS_SUPERSEDED_SHA_STATIC_JSON: &str =
     "772a34512228a96064e12529cf3e9654fcb361828ad1db96fc8753f770e7be28";
 
@@ -15224,20 +15423,26 @@ pub const W4A5_ALIAS_SUPERSEDED_SHA_WRITERS_MD: &str =
 /// Their attribution register's own superseded revision, kept for the same reason as the two
 /// above and written the same way — bare, so it never becomes a live pin.
 ///
-/// Unlike the two above, this one has **no external witness**: their P5b154 rewrote
-/// `p5b152_alias_attr.md` and archived only the *tool* and the *json* pre-fix hashes
-/// (`p5b152_checksums.txt` line 1), while `grep` over their whole `evidence/` tree finds the
-/// md's prior hash nowhere. So the sentence "this crate read that table before it was
-/// re-scaled, and the offsets came from their file" rests on this crate's own prose and commit
-/// message alone. [`superseded_revision_findings`] deliberately does **not** claim to check it:
-/// a check with nothing to read is a comment, not a tooth. The gap is registered in
-/// `specs/gamediff/README.md` (P5c82) and asked of them as an archive line, not papered over.
+/// P5c82 registered this one as the gap of the three: their P5b154 rewrote
+/// `p5b152_alias_attr.md` and archived only the *tool* and the *json* pre-fix hashes, so
+/// nothing on disk named this value. Their P5b155 ⑤ closed the gap on their side by adding an
+/// archive line to [`W4A5_ATTR_ARCHIVE_ARTIFACT`] that names this hash and the commit whose
+/// bytes it is, and [`superseded_revision_findings`] now checks that line the same way it
+/// checks the other two.
+///
+/// The other half of the witness is mine and is **not** in any test: at the time of writing,
+/// `git show 1332108:implementations/js/games/doubledragon_js/workshop/evidence/`
+/// `p5b152_alias_attr.md | sha256sum` reproduces this value on this machine, which is the
+/// measurement that turns "the archive line names a hash" into "the archive line names the
+/// bytes this crate read". It is written down rather than executed because a test that shells
+/// out to git measures the checkout's history, not the repository's content, and the two
+/// differ in exactly the shallow-clone case CI uses.
 pub const W4A5_ALIAS_SUPERSEDED_SHA_ATTR_MD: &str =
     "14796e64de1dbd6c3fac488046e62904361a9e6dcffc32a865c6b0fec796878c";
 
-/// The file that archives those two values. Read as text by
+/// The file that archives the first two of those values. Read as text by
 /// [`superseded_revision_findings`]; not itself pinned, because this crate consumes no
-/// number from it beyond the two historical hashes.
+/// number from it beyond the historical hashes.
 pub const W4A5_CHECKSUMS_ARTIFACT: &str = "evidence/p5b147_checksums.txt";
 
 /// One row of their **current** published alias table, transcribed. This is their file,
@@ -15597,26 +15802,53 @@ pub fn w4a5_alias_attribution_findings() -> Vec<TickUpstreamFinding> {
     findings
 }
 
-/// Does their checksums file still archive the two superseded shas? That file is the only
+/// Do their two archive files still name the three superseded shas? That pair is the only
 /// thing tying [`W4A5_ALIAS_PUBLISHED_AS_LOAD`] to bytes anybody can still fetch — the
 /// twenty-row table itself is gone from the tree. Losing the archive does not invalidate
 /// the reading (the offsets are still nineteen loads plus one store in the ROM); it
 /// removes the evidence that the offsets came from **their** file rather than from here.
 #[must_use]
-pub fn superseded_revision_findings(checksums_text: &str) -> Vec<TickUpstreamFinding> {
+pub fn superseded_revision_findings(
+    checksums_text: &str,
+    attr_archive_text: &str,
+) -> Vec<TickUpstreamFinding> {
     let mut findings = Vec::new();
-    for (which, sha) in [
+    // The fourth field is the token that has to sit on the **same line** as the hash. Two of
+    // the three archive lines spell their file in short form (`static.json`, `writers.md`),
+    // which is their house style in that comment block, so demanding the full repo-relative
+    // name there would be a leg about their punctuation.
+    for (which, sha, text, name_token) in [
         (
             "p5b147_w4a5_static.json",
             W4A5_ALIAS_SUPERSEDED_SHA_STATIC_JSON,
+            checksums_text,
+            "static.json",
         ),
         (
             "p5b147_w4a5_writers.md",
             W4A5_ALIAS_SUPERSEDED_SHA_WRITERS_MD,
+            checksums_text,
+            "writers.md",
+        ),
+        (
+            "p5b152_alias_attr.md",
+            W4A5_ALIAS_SUPERSEDED_SHA_ATTR_MD,
+            attr_archive_text,
+            "p5b152_alias_attr.md",
         ),
     ] {
-        if !checksums_text.contains(sha) {
+        if !text.contains(sha) {
             findings.push(TickUpstreamFinding::SupersededRevisionUnarchived {
+                which,
+                sha: sha.to_string(),
+            });
+            continue;
+        }
+        if !text
+            .lines()
+            .any(|line| line.contains(sha) && line.contains(name_token))
+        {
+            findings.push(TickUpstreamFinding::SupersededRevisionLineUnnamed {
                 which,
                 sha: sha.to_string(),
             });
@@ -15813,6 +16045,1576 @@ pub fn cited_evidence_findings(
             Err(_) => findings.push(TickUpstreamFinding::CitedEvidenceUnresolvable {
                 file: file.to_string(),
             }),
+        }
+    }
+    findings
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────
+// P5c83: their P5b155 family register. The five bank-2 rows of the alias table are not
+// loose bytes in the middle of nowhere — they sit inside one host routine their batch
+// measured as a unit (`ph$BDF8..$BEC1`), and that batch published a **second channel**
+// over the same cell this crate's census reads. Everything below consumes that file as a
+// transcription and keeps two sentences apart: "their two channels name the same six
+// writers" is a coherence check inside one instrument, and "the alias sites never wrote
+// the cell" stays a band reading, never a ROM fact.
+// ─────────────────────────────────────────────────────────────────────────────────
+
+/// The span their family register measures, inclusive at both ends (`static.famLo` /
+/// `static.famHi`). Their `subLo` (`ph$be5e`) is a subroutine entry inside it.
+pub const W4A5_FAMILY_SPAN: (u32, u32) = (0x0_bdf8, 0x0_bec1);
+
+/// The five bank-2 rows of [`W4A5_ALIAS_PUBLISHED_ROWS`] that sit inside
+/// [`W4A5_FAMILY_SPAN`] — `be1e`/`be21`/`be26`/`bea2`/`beaf` in their `famStaSites`.
+/// Listed here only to name them; the leg below tests the span, which is wider and also
+/// covers the two sites (`be24`/`be29`) that are post-execution keys without being
+/// candidates in this crate's register.
+pub const W4A5_FAMILY_ALIAS_SITES: [u32; 5] = [0x0_be1e, 0x0_be21, 0x0_be26, 0x0_bea2, 0x0_beaf];
+
+/// The schema name the file has to carry. Required verbatim by [`W4A5FamilyFile::read`]:
+/// a v3 that renames its columns would otherwise be read as a file full of zeros.
+pub const W4A5_FAMILY_SCHEMA: &str = "dd2-family-y/v2";
+
+/// The one file the family legs read, and the archive line for the superseded attribution
+/// table. Neither is pinned by this crate: the first is pinned once below, the second is a
+/// file that grows a line every batch they ship.
+pub const W4A5_FAMILY_FILE: &str = "evidence/p5b155_family_y.json";
+
+/// Their P5b155 checksums file. Read as text by [`superseded_revision_findings`] for the
+/// attribution-table archive line; deliberately **not** cited with a hash, because their
+/// next batch appends to it and my leg would then depend on a commit that has not happened.
+pub const W4A5_ATTR_ARCHIVE_ARTIFACT: &str = "evidence/p5b155_checksums.txt";
+
+/// One band of their family file, as far as this crate reads it: the `$04A5` write census
+/// (`a45`) and the entry-side arrival counts (`famEntry.perPh`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W4A5FamilyBand {
+    /// Their band key, verbatim.
+    pub band: String,
+    /// `a45.n`: the band's total `$04A5` writes on their bus-write channel.
+    pub a45_total: usize,
+    /// `a45.perPh` as `(station, n)`. The key convention is theirs and matches
+    /// [`W4A5BandCensus::census`]: the writing PC, i.e. instruction start + length.
+    pub a45_stations: BTreeMap<String, usize>,
+    /// `famEntry.perPh` as `(key, n)`. A key their file omits for a band means zero there —
+    /// they drop empty rows rather than publish `0`.
+    pub fam_entry: BTreeMap<String, usize>,
+    /// `boots`: how many times their recording of that band reset. Read because their own
+    /// P5b140 rule attaches a citation requirement to exactly this number, and because the
+    /// boot-clear station's count is supposed to track it.
+    pub boots: usize,
+}
+
+/// Their family file, read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W4A5FamilyFile {
+    pub schema: String,
+    pub bands: Vec<W4A5FamilyBand>,
+    /// `unions.famEntry`: `key -> band -> n`, kept so the leg can compare their per-band
+    /// column with their own union table. Two columns of one file agreeing is not a witness;
+    /// it is a copy check, and it is the copy check that catches a dropped band.
+    pub fam_entry_unions: BTreeMap<String, BTreeMap<String, usize>>,
+}
+
+/// The four `famEntry` keys this crate reads. Required in `unions.famEntry`, so a rename is
+/// an error out of the reader rather than a row of zeros.
+pub const W4A5_FAMILY_ENTRY_KEYS: [&str; 4] = [
+    "famhead_entry_ph$bdfb",
+    "sub_entry_ph$be5e",
+    "jsr_bdfb_post_ph$b085",
+    "jsr_bdfb_post_ph$a341",
+];
+
+impl W4A5FamilyFile {
+    /// Read one file. Every field the legs need is required: a missing `a45`, a non-numeric
+    /// `n`, or a station key that is not `ph$xxxxx` is an error, not a zero. That is the same
+    /// discipline as [`W4A5PublishedAliasFile::read`] and for the same reason — only "the
+    /// reading changed" is allowed to look like a leg finding.
+    pub fn read(path: &Path) -> Result<Self, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let value: serde_json::Value = serde_json::from_str(&text)
+            .map_err(|e| format!("{}: not JSON: {e}", path.display()))?;
+        let schema = value
+            .get("schema")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| "no schema string".to_string())?
+            .to_owned();
+        let per_band = value
+            .get("perBand")
+            .and_then(serde_json::Value::as_object)
+            .ok_or_else(|| "no perBand object".to_string())?;
+        let mut bands = Vec::with_capacity(per_band.len());
+        for (band, row) in per_band {
+            let a45 = row
+                .get("a45")
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| format!("{band}: no a45 object"))?;
+            let count_of = |object: &serde_json::Map<String, serde_json::Value>,
+                            key: &str|
+             -> Result<usize, String> {
+                object
+                    .get(key)
+                    .and_then(serde_json::Value::as_u64)
+                    .and_then(|v| usize::try_from(v).ok())
+                    .ok_or_else(|| format!("{band}: a45.{key} is not a non-negative integer"))
+            };
+            let mut a45_stations = BTreeMap::new();
+            let per_ph = a45
+                .get("perPh")
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| format!("{band}: no a45.perPh object"))?;
+            for (label, entry) in per_ph {
+                if !label.starts_with("ph$") || !label[3..].chars().all(|c| c.is_ascii_hexdigit()) {
+                    return Err(format!("{band}: a45.perPh key {label} is not ph$xxxxx"));
+                }
+                let n = entry
+                    .get("n")
+                    .and_then(serde_json::Value::as_u64)
+                    .and_then(|v| usize::try_from(v).ok())
+                    .ok_or_else(|| format!("{band}: {label} has no numeric n"))?;
+                a45_stations.insert(label.clone(), n);
+            }
+            let mut fam_entry = BTreeMap::new();
+            if let Some(entries) = row
+                .get("famEntry")
+                .and_then(serde_json::Value::as_object)
+                .and_then(|f| f.get("perPh"))
+                .and_then(serde_json::Value::as_object)
+            {
+                for key in W4A5_FAMILY_ENTRY_KEYS {
+                    if let Some(entry) = entries.get(key) {
+                        fam_entry.insert(
+                            key.to_owned(),
+                            entry
+                                .get("n")
+                                .and_then(serde_json::Value::as_u64)
+                                .and_then(|v| usize::try_from(v).ok())
+                                .ok_or_else(|| {
+                                    format!("{band}: famEntry.{key} has no numeric n")
+                                })?,
+                        );
+                    }
+                }
+            }
+            let boots = row
+                .get("boots")
+                .and_then(serde_json::Value::as_u64)
+                .and_then(|v| usize::try_from(v).ok())
+                .ok_or_else(|| format!("{band}: no numeric boots column"))?;
+            bands.push(W4A5FamilyBand {
+                band: band.clone(),
+                a45_total: count_of(a45, "n")?,
+                a45_stations,
+                fam_entry,
+                boots,
+            });
+        }
+        bands.sort_by(|a, b| a.band.cmp(&b.band));
+        let unions = value
+            .get("unions")
+            .and_then(serde_json::Value::as_object)
+            .and_then(|u| u.get("famEntry"))
+            .and_then(serde_json::Value::as_object)
+            .ok_or_else(|| "no unions.famEntry object".to_string())?;
+        let mut fam_entry_unions = BTreeMap::new();
+        for key in W4A5_FAMILY_ENTRY_KEYS {
+            let per_band_union = unions
+                .get(key)
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| format!("unions.famEntry lost key {key}"))?;
+            let mut by_band = BTreeMap::new();
+            for (band, n) in per_band_union {
+                by_band.insert(
+                    band.clone(),
+                    n.as_u64()
+                        .and_then(|v| usize::try_from(v).ok())
+                        .ok_or_else(|| format!("unions.famEntry.{key}.{band} is not a count"))?,
+                );
+            }
+            fam_entry_unions.insert(key.to_owned(), by_band);
+        }
+        Ok(Self {
+            schema,
+            bands,
+            fam_entry_unions,
+        })
+    }
+
+    /// Their row for one of this crate's band keys.
+    #[must_use]
+    pub fn band(&self, key: &str) -> Option<&W4A5FamilyBand> {
+        self.bands.iter().find(|band| band.band == key)
+    }
+}
+
+/// One band of their entry-side funnel, transcribed: how many times their hooks saw the
+/// family head entered, and how many times they saw a `JSR $BDFB` **return** land.
+///
+/// The two columns are not two counts of one thing. The head-entry count is taken at the
+/// family's own first instruction; the `jsr-post` counts are taken at the instruction after
+/// a caller's `JSR $BDFB`, so they can also be reached without entering the family at all
+/// (a caller that falls through, a target that moved). Their file publishes the sum as
+/// **larger** than the head count in two bands, and equal in six. This crate registers the
+/// shape band by band precisely so that "the head was entered N times" is never read as
+/// "N dispatches were attributed": `entry <= jsr-named` is a *reading*, and the direction
+/// that would matter — jsr-named counts arriving with no family entry — is what the
+/// strict-sum bands show. Their own `scope` note keeps the entry roster to the four sites
+/// they hooked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct W4A5FamilyEntryRow {
+    pub band_key: &'static str,
+    /// `famhead_entry_ph$bdfb`.
+    pub famhead: usize,
+    /// `jsr_bdfb_post_ph$b085`.
+    pub jsr_post_b085: usize,
+    /// `jsr_bdfb_post_ph$a341`. Their `unions` table omits the bands where this is zero.
+    pub jsr_post_a341: usize,
+    /// `sub_entry_ph$be5e`: the subroutine entry inside the family, counted separately.
+    /// Registered for copy-checking only; no identity below uses it.
+    pub sub_entry: usize,
+    pub cites: &'static str,
+}
+
+/// The funnel as their P5b155 publishes it, per band over each band's whole recorded tape.
+/// `boss` is the P5b113 probe tape and carries `boots: 2`, so a citation from this row owes
+/// its boot count (their P5b140 rule, which this crate adopted in P5c80).
+pub const W4A5_FAMILY_ENTRY_FUNNEL: [W4A5FamilyEntryRow; 9] = [
+    W4A5FamilyEntryRow {
+        band_key: "play1",
+        famhead: 5,
+        jsr_post_b085: 5,
+        jsr_post_a341: 0,
+        sub_entry: 10,
+        cites: FAMILY_ENTRY_CITES,
+    },
+    W4A5FamilyEntryRow {
+        band_key: "l12",
+        famhead: 181,
+        jsr_post_b085: 132,
+        jsr_post_a341: 49,
+        sub_entry: 384,
+        cites: FAMILY_ENTRY_CITES,
+    },
+    W4A5FamilyEntryRow {
+        band_key: "advL4",
+        famhead: 28,
+        jsr_post_b085: 20,
+        jsr_post_a341: 8,
+        sub_entry: 59,
+        cites: FAMILY_ENTRY_CITES,
+    },
+    W4A5FamilyEntryRow {
+        band_key: "boss",
+        famhead: 110,
+        jsr_post_b085: 94,
+        jsr_post_a341: 34,
+        sub_entry: 234,
+        cites: FAMILY_ENTRY_CITES,
+    },
+    W4A5FamilyEntryRow {
+        band_key: "fuzzL",
+        famhead: 19,
+        jsr_post_b085: 17,
+        jsr_post_a341: 2,
+        sub_entry: 41,
+        cites: FAMILY_ENTRY_CITES,
+    },
+    W4A5FamilyEntryRow {
+        band_key: "menu",
+        famhead: 15,
+        jsr_post_b085: 15,
+        jsr_post_a341: 0,
+        sub_entry: 31,
+        cites: FAMILY_ENTRY_CITES,
+    },
+    W4A5FamilyEntryRow {
+        band_key: "pause",
+        famhead: 5,
+        jsr_post_b085: 3,
+        jsr_post_a341: 2,
+        sub_entry: 11,
+        cites: FAMILY_ENTRY_CITES,
+    },
+    W4A5FamilyEntryRow {
+        band_key: "over",
+        famhead: 43,
+        jsr_post_b085: 42,
+        jsr_post_a341: 5,
+        sub_entry: 93,
+        cites: FAMILY_ENTRY_CITES,
+    },
+    W4A5FamilyEntryRow {
+        band_key: "script",
+        famhead: 0,
+        jsr_post_b085: 0,
+        jsr_post_a341: 0,
+        sub_entry: 0,
+        cites: FAMILY_ENTRY_CITES,
+    },
+];
+
+/// Where the funnel rows came from — one line, because the citation scanner reads a pin out
+/// of adjacent tokens and a wrapped path silently stops being a pin.
+// `evidence/p5b155_family_y.json sha256 55615af0d64540bd5a654f29268c0e06a2d3e6f713664c18b09489e28dfd1962`
+const FAMILY_ENTRY_CITES: &str = "P5b155 perBand.famEntry + unions.famEntry (nine bands, each over its whole recorded tape; boss carries boots 2), evidence/p5b155_family_y.json sha256 55615af0d64540bd5a654f29268c0e06a2d3e6f713664c18b09489e28dfd1962";
+
+/// The six bands where their head-entry count equals the sum of the two `jsr-post` counts.
+pub const W4A5_FAMILY_FUNNEL_EQUAL: [&str; 6] = ["play1", "l12", "advL4", "fuzzL", "menu", "pause"];
+
+/// The two bands where the `jsr-post` sum is **larger** than the head count.
+pub const W4A5_FAMILY_FUNNEL_STRICT: [&str; 2] = ["boss", "over"];
+
+/// The zero band: neither the head nor a named return moved anywhere on it. It is named because
+/// it is **not** one of the equal bands — `0 == 0` is arithmetically true and evidentially empty,
+/// and a leg that filed it with the equal bands would let "the two columns count the same thing"
+/// be supported by a band where neither column counted anything at all.
+pub const W4A5_FAMILY_FUNNEL_ZERO: [&str; 1] = ["script"];
+
+/// Does their family file's `$04A5` channel still say what this crate's census rows say, and
+/// does the alias channel still stay empty? (Their entry-side funnel has its own function,
+/// [`w4a5_family_entry_funnel_findings`], with its own arms.)
+///
+/// Four separate complaints:
+///
+/// * the file is no longer the schema this crate read, so the reader's field names are about
+///   something else;
+/// * a band this crate carries is gone from their file;
+/// * the per-band writer **key set**, a per-band **count**, or a per-band **total** moved
+///   against this crate's census row — the census and the `a45` channel are two channels of
+///   **one** instrument, so this is their own coherence re-checked through my copy, not a
+///   second measurement (their `J1` says so in as many words);
+/// * a station inside [`W4A5_FAMILY_SPAN`] appeared as a `$04A5` writer, which is the reading
+///   that would retire this crate's "the five candidates were never observed writing the
+///   cell" sentence — and, unlike the above, that one *is* a fact about the machine.
+///
+/// The dropped-band arm is listed with these because it is the failure that makes the others
+/// quietly stop applying: a band missing from their file has no key set, no count, and no
+/// total left to disagree about.
+///
+/// What green does **not** buy: that the alias sites cannot write `$04A5`. Their `scope`
+/// note is explicit that the `$BE12` direct-call path leaves `Y` statically unbounded, so the
+/// five sites' eligibility is a static *possibility* the channel measures zero of, and
+/// unobserved is not impossible.
+#[must_use]
+pub fn w4a5_family_channel_findings(file: &W4A5FamilyFile) -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    if file.schema != W4A5_FAMILY_SCHEMA {
+        findings.push(TickUpstreamFinding::FamilySchemaDiffers {
+            found: file.schema.clone(),
+        });
+    }
+    for registered in W4A5_BAND_CENSUS {
+        let Some(band) = file.band(registered.band_key) else {
+            findings.push(TickUpstreamFinding::FamilyBandMissing {
+                band: registered.band_key,
+            });
+            continue;
+        };
+        let published_labels: Vec<String> = band.a45_stations.keys().cloned().collect();
+        let registered_labels: Vec<String> = registered
+            .census
+            .iter()
+            .filter(|(phys, _)| *phys != u32::MAX)
+            .map(|(phys, _)| format!("ph${phys:05x}"))
+            .collect();
+        if published_labels != registered_labels {
+            findings.push(TickUpstreamFinding::FamilyA45SiteSetDiffers {
+                band: registered.band_key,
+                published: published_labels.clone(),
+                registered: registered_labels,
+            });
+        }
+        for (phys, published) in &band.a45_stations {
+            let station =
+                u32::from_str_radix(phys.trim_start_matches("ph$"), 16).unwrap_or(u32::MAX);
+            if let Some((_, mine)) = registered
+                .census
+                .iter()
+                .find(|(registered_phys, _)| *registered_phys == station)
+            {
+                if published != mine {
+                    findings.push(TickUpstreamFinding::FamilyA45CountDiffers {
+                        band: registered.band_key,
+                        ph_label: phys.clone(),
+                        published: *published,
+                        registered: *mine,
+                    });
+                }
+            }
+            if W4A5_FAMILY_SPAN.0 <= station && station <= W4A5_FAMILY_SPAN.1 {
+                findings.push(TickUpstreamFinding::FamilyAliasWriterObserved {
+                    band: registered.band_key,
+                    ph_label: phys.clone(),
+                });
+            }
+        }
+        if band.a45_total != registered.w4a5_total {
+            findings.push(TickUpstreamFinding::FamilyA45BandTotalDiffers {
+                band: registered.band_key,
+                published: band.a45_total,
+                registered: registered.w4a5_total,
+            });
+        }
+    }
+    findings
+}
+
+/// Does their entry-side funnel still say what this crate registered, and is its shape still
+/// the shape they published?
+///
+/// Three complaints, in order of what they cost: a **transcribed count** moved (`entry`),
+/// their two published columns disagree with each other (`column`), or the **shape** of the
+/// band moved — either a head count with no return to account for it (`residue`), or a band
+/// that flipped between "the head count equals the named-return sum" and "the sum is larger"
+/// (`pattern`).
+///
+/// The shape matters more than the numbers. Their `jsr-post` counts are taken one instruction
+/// past a caller's `JSR $BDFB`, a place a program can reach without the family ever being
+/// entered, which is why two bands publish a sum *larger* than the head count. The direction
+/// that would cost this crate something is the other one: entries with no named return would
+/// mean a way into the family their four-site roster does not cover, and their `scope` note
+/// already concedes that unhooked indirect entries would simply be missing from the file.
+#[must_use]
+pub fn w4a5_family_entry_funnel_findings(file: &W4A5FamilyFile) -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    for row in W4A5_FAMILY_ENTRY_FUNNEL {
+        let Some(band) = file.band(row.band_key) else {
+            findings.push(TickUpstreamFinding::FamilyBandMissing { band: row.band_key });
+            continue;
+        };
+        let published_of = |key: &str| -> usize { band.fam_entry.get(key).copied().unwrap_or(0) };
+        for (key, registered) in [
+            (W4A5_FAMILY_ENTRY_KEYS[0], row.famhead),
+            (W4A5_FAMILY_ENTRY_KEYS[1], row.sub_entry),
+            (W4A5_FAMILY_ENTRY_KEYS[2], row.jsr_post_b085),
+            (W4A5_FAMILY_ENTRY_KEYS[3], row.jsr_post_a341),
+        ] {
+            let published = published_of(key);
+            if published != registered {
+                findings.push(TickUpstreamFinding::FamilyEntryCountDiffers {
+                    band: row.band_key,
+                    key: key.to_owned(),
+                    published,
+                    registered,
+                });
+            }
+            let union = file
+                .fam_entry_unions
+                .get(key)
+                .and_then(|by_band| by_band.get(row.band_key))
+                .copied()
+                .unwrap_or(0);
+            if union != published {
+                findings.push(TickUpstreamFinding::FamilyEntryColumnDiffers {
+                    band: row.band_key,
+                    key: key.to_owned(),
+                    published,
+                    union,
+                });
+            }
+        }
+        let named = row.jsr_post_b085 + row.jsr_post_a341;
+        if row.famhead > named {
+            findings.push(TickUpstreamFinding::FamilyEntryFunnelResidue {
+                band: row.band_key,
+                entry: row.famhead,
+                jsr_named: named,
+            });
+        }
+        let strict = W4A5_FAMILY_FUNNEL_STRICT.contains(&row.band_key);
+        if (named > row.famhead) != strict {
+            findings.push(TickUpstreamFinding::FamilyEntryEqualityPatternDiffers {
+                band: row.band_key,
+                entry: row.famhead,
+                jsr_named: named,
+            });
+        }
+    }
+    findings
+}
+
+/// The four claims this crate refuses to write again, each one withdrawn in a batch that
+/// said so out loud. A withdrawal that lives only in a reply message decays: the sentence
+/// that was withdrawn tends to come back through a paraphrase three batches later, and it
+/// comes back looking newer than it is.
+///
+/// **This crate's own text is the only face these rules read.** They are not a check on
+/// theirs — a rule that fired on their own withdrawal notices, which are honest records that a
+/// claim *was* withdrawn, would be a rule about negation, and these rules cannot see negation.
+/// So the discipline this puts on me is real: this crate names a withdrawn claim by its
+/// definition name (`xBoundNote`, the voided window-visibility channel) rather than restating
+/// its words inside its own source. That includes the rules below, whose trigger literals are
+/// assembled from fragments — a scanner carrying its own tripwire as a readable literal is red
+/// the day it is written, and the tempting fix for that red is to widen the rule's scope.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WithdrawnClaimRule {
+    /// The `X`-bound behind `Y = X >> 1` that their P5b155 ② withdrew: no bound was obtained
+    /// inside the family, so the only surviving statement is the eligibility equivalence
+    /// "`$04A5` eligibility is `Y = $1F`", and this crate names it by its definition name
+    /// (`xBoundNote`) rather than by the withdrawn value.
+    AliasXBound,
+    /// An opcode/mnemonic pair written the wrong way round. Their P5b155 ③ measured the image:
+    /// `98` is `TYA` and `a8` is `TAY`; the reverse gloss is the one that silently swaps two
+    /// different register transfers in anything built from prose.
+    OpcodeMnemonicReversal,
+    /// The v3 family-visibility channel, whose nine-band zeros their P5b155 ④ voided as an
+    /// instrument artifact (a `mmc` field name that does not exist on the real mapper). Any
+    /// appearance of the channel name, in any tense, is the sentence "that zero is load-bearing"
+    /// on its way back in.
+    VoidedVisibilityChannel,
+    /// The attribution-table revision described as unwitnessed. Their P5b155 ⑤ added the
+    /// archive line this crate asked for, so the old caveat is now the false sentence.
+    AttrRevisionUnwitnessed,
+}
+
+/// All four, in the order the withdrawal notices arrived.
+pub const WITHDRAWN_CLAIM_RULES: [WithdrawnClaimRule; 4] = [
+    WithdrawnClaimRule::AliasXBound,
+    WithdrawnClaimRule::OpcodeMnemonicReversal,
+    WithdrawnClaimRule::VoidedVisibilityChannel,
+    WithdrawnClaimRule::AttrRevisionUnwitnessed,
+];
+
+impl WithdrawnClaimRule {
+    /// Why the claim is withdrawn, for the failure message.
+    #[must_use]
+    pub fn reason(self) -> &'static str {
+        match self {
+            Self::AliasXBound => {
+                "P5b155 ② withdrew the X bound behind Y = X >> 1; only the eligibility \
+                 equivalence Y = $1F survives, and it is named by their xBoundNote"
+            }
+            Self::OpcodeMnemonicReversal => {
+                "P5b155 ③: the image says 98 = TYA and a8 = TAY; the reverse gloss was withdrawn"
+            }
+            Self::VoidedVisibilityChannel => {
+                "P5b155 ④ voided the v3 visibility channel's nine-band zeros as an instrument \
+                 artifact (mmc field name absent from the real mapper)"
+            }
+            Self::AttrRevisionUnwitnessed => {
+                "their P5b155 archive line names the superseded attribution hash, so the old \
+                 caveat about it is now the false sentence"
+            }
+        }
+    }
+
+    /// Does one line of text restate the claim? Operates on a line, because that is the
+    /// smallest unit a paraphrase stays recognisable in, and on **tokens** rather than
+    /// substrings for the hex values: a 64-character sha contains `98`, `a8`, and `7f` as
+    /// easily as it contains anything else, and a rule that fired inside shas would be
+    /// turned off within a batch of false alarms.
+    #[must_use]
+    pub fn fires(self, line: &str) -> bool {
+        let lower = line.to_ascii_lowercase();
+        let flat: String = lower.chars().filter(|c| !c.is_whitespace()).collect();
+        let tokens = claim_tokens(line);
+        let has_token = |values: &[&str]| -> bool {
+            values.iter().any(|value| tokens.iter().any(|t| t == value))
+        };
+        match self {
+            Self::AliasXBound => {
+                has_token(&["7f", "0x7f", "$7f"])
+                    && (flat.contains("x<=")
+                        || flat.contains("x≤")
+                        || line.contains("上界")
+                        || line.contains("上限")
+                        || line.contains("不超过"))
+            }
+            Self::OpcodeMnemonicReversal => {
+                let words = claim_words(line);
+                gloss_of(&words, "98", concat!("t", "ay"))
+                    || gloss_of(&words, "a8", concat!("t", "ya"))
+            }
+            Self::VoidedVisibilityChannel => lower.contains(concat!("fam", "vis")),
+            Self::AttrRevisionUnwitnessed => {
+                lower.contains(concat!("no external ", "witness")) && lower.contains("attr")
+            }
+        }
+    }
+}
+
+/// Is `value` glossed as `mnemonic` in the compact `value = MNEMONIC` form? Adjacency is the
+/// unit here, because the correct gloss written out longhand (`98` is `TYA`, `a8` is `TAY`) has
+/// to stay readable in this crate's text: the rule catches the swapped **pair**, not the words.
+fn gloss_of(words: &[String], value: &str, mnemonic: &str) -> bool {
+    words
+        .windows(2)
+        .any(|pair| pair[0] == value && pair[1] == mnemonic)
+}
+
+/// Alphabetic-or-numeric words, lowercased. `claim_tokens` cannot carry a mnemonic: it splits
+/// on anything that is not a hex digit, so `TAY` would never survive as a token and the
+/// mnemonic rule would be a leg that cannot go red.
+fn claim_words(line: &str) -> Vec<String> {
+    line.to_ascii_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Split on everything that is not a hex digit, the `x` of an `x` register note, or a `$`.
+fn claim_tokens(line: &str) -> Vec<String> {
+    line.to_ascii_lowercase()
+        .split(|c: char| !(c.is_ascii_hexdigit() || c == 'x' || c == '$'))
+        .filter(|token| !token.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Scan texts this crate owns for withdrawn claims. Each entry is `(name, text)`, so a
+/// caller decides what is in scope; the leg in `tests/tick_axis_audit.rs` uses
+/// [`withdrawn_claim_texts`].
+#[must_use]
+pub fn withdrawn_claim_findings(sources: &[(String, String)]) -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    for (found_in, text) in sources {
+        for (index, line) in text.lines().enumerate() {
+            for rule in WITHDRAWN_CLAIM_RULES {
+                if rule.fires(line) {
+                    findings.push(TickUpstreamFinding::WithdrawnClaimPresent {
+                        claim: match rule {
+                            WithdrawnClaimRule::AliasXBound => "alias-x-bound-7f",
+                            WithdrawnClaimRule::OpcodeMnemonicReversal => "opcode-tay-tya-swap",
+                            WithdrawnClaimRule::VoidedVisibilityChannel => "v3-visibility-channel",
+                            WithdrawnClaimRule::AttrRevisionUnwitnessed => {
+                                "attr-revision-unwitnessed"
+                            }
+                        },
+                        found_in: found_in.clone(),
+                        line: index + 1,
+                    });
+                }
+            }
+        }
+    }
+    findings
+}
+
+/// The texts this crate owns: its sources, its examples, and the two documents it writes. Read from disk at test time, so the leg reads what is actually committed rather
+/// than a list of files somebody maintained alongside.
+#[must_use]
+pub fn withdrawn_claim_texts() -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut paths: Vec<PathBuf> = Vec::new();
+    for root in cited_evidence_source_roots() {
+        paths.extend(rust_sources_in(&root));
+    }
+    paths.extend(rust_sources_in(&crate_dir().join("examples")));
+    paths.push(repo_root().join("specs/gamediff/README.md"));
+    paths.push(crate_dir().join("README.md"));
+    paths.sort();
+    for path in paths {
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        // The full path, not the file name: the crate README and the contract document are
+        // both `README.md`, and a finding that says only "README.md:2344" is a finding nobody
+        // can go and look at.
+        out.push((path.to_string_lossy().into_owned(), text));
+    }
+    out
+}
+
+/// `*.rs` directly inside one directory, skipping it silently when the directory is absent.
+fn rust_sources_in(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().and_then(|e| e.to_str()) == Some("rs"))
+        .collect()
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────
+// P5c83 (second half): their P5b156 attribution file. P5b155 published two counts that
+// differ on two bands — the family head's arrivals, and the sum of the two `JSR $BDFB`
+// **return-site** arrivals — and left the difference unexplained. P5b156 explained it: one
+// return site, `ph$b085`, has a second static in-edge (`$b076: B0 0D` = `BCS $b085`) that
+// reaches the return address without the family ever being entered. So the return-site sum is
+// **not** a call count, and the call count is the sum of the named JSR stations. This crate
+// registers both columns and the identities between them, because that misreading is the one
+// thing this part of the register exists to make impossible: "N arrivals at the head" is not
+// "N calls", and "N arrivals at a return site" is not either.
+// ─────────────────────────────────────────────────────────────────────────────────
+
+/// The file their P5b156 published, and the schema name it carries. Required verbatim by
+/// [`W4A5JsrAttrFile::read`], for the usual reason: a renamed column would otherwise be read
+/// as a zero rather than as an error.
+pub const W4A5_JSR_ATTR_FILE: &str = "evidence/p5b156_jsr_attr.json";
+
+/// The schema this crate read.
+pub const W4A5_JSR_ATTR_SCHEMA: &str = "dd2-jsr-attr/v1";
+
+/// The `jsrSites` keys, in the order the rows below name them. `jsrsite_ph$a341` is
+/// legitimately **absent** on `play1` (their generator drops rows that are zero there), which
+/// is the one place this reader accepts absence as zero — and the leg pins the band that proves
+/// that convention, so a generator that started dropping *non-zero* rows would trip the
+/// identity arms instead of reading as a call that never happened.
+pub const W4A5_JSR_SITE_KEYS: [&str; 2] = ["jsrsite_ph$b082", "jsrsite_ph$a341"];
+
+/// The `posts` keys, both required on every band: these are the two return addresses of
+/// `JSR $BDFB`, and losing one is losing the column the whole batch is about.
+///
+/// ★ Note the spelling — `ph$a344` is the **return address**, `ph$a341` is the `JSR` station
+/// itself. Their P5b155 file published this column under the station's name
+/// ([`W4A5_FAMILY_POST_LABEL_TRAP`]), and their P5b156 says the label was wrong while the
+/// monitored address was always `ph$a344`. Two files, one column, two spellings: a join on key
+/// names across them silently produces zeros.
+pub const W4A5_JSR_POST_KEYS: [&str; 2] = ["jsr_bdfb_post_ph$b085", "jsr_bdfb_post_ph$a344"];
+
+/// The same column spelled in both files, as an explicit map: `(their P5b155 key, their P5b156
+/// key)`. Written out so the cross-file join below cannot be a hopeful string equality.
+pub const W4A5_FAMILY_POST_LABEL_TRAP: [(&str, &str); 2] = [
+    ("jsr_bdfb_post_ph$b085", "jsr_bdfb_post_ph$b085"),
+    ("jsr_bdfb_post_ph$a341", "jsr_bdfb_post_ph$a344"),
+];
+
+/// One band of the call-count register, as this crate publishes it. Quoting any number from
+/// this table has to say which column it came from: the columns differ by the bypass count, and
+/// on `boss` the head count differs from the call count by one re-entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct W4A5FamilyCallRow {
+    pub band_key: &'static str,
+    /// Their `boots`. `boss` is 2, so a citation of that row owes the number (their P5b140
+    /// rule, which this crate adopted in P5c80).
+    pub boots: usize,
+    /// `famhead.n` — arrivals at the family head, **including** re-entries. An upper bound on
+    /// entries, not a count of calls.
+    pub famhead: usize,
+    /// The call count: `Σ jsrSites`, which their file also shows equals `famAdj.match`.
+    pub calls: usize,
+    /// `famAdj.other` total — head arrivals whose previous arrival was not a JSR station. In
+    /// these four bands that is one entry (`boss`), whose previous arrival was `ph$1ec26` = the
+    /// NMI handler's `RTI`.
+    pub other_entries: usize,
+    /// `bypassBCS` — arrivals at `ph$b085` whose previous arrival was `ph$b076`, i.e. the
+    /// branch that skips the call and lands on the return address.
+    pub bypass_bcs: usize,
+    /// `jsrSites.jsrsite_ph$b082`.
+    pub jsr_site_b082: usize,
+    /// `jsrSites.jsrsite_ph$a341`; zero where their file omits the row.
+    pub jsr_site_a341: usize,
+    /// `posts.jsr_bdfb_post_ph$b085` — return-site arrivals: JSR returns **plus** the bypass.
+    pub post_b085: usize,
+    /// `posts.jsr_bdfb_post_ph$a344` — the other return site, no bypass observed.
+    pub post_a344: usize,
+    pub cites: &'static str,
+}
+
+/// Their four bands, as published.
+pub const W4A5_FAMILY_CALL_ROWS: [W4A5FamilyCallRow; 4] = [
+    W4A5FamilyCallRow {
+        band_key: "play1",
+        boots: 1,
+        famhead: 5,
+        calls: 5,
+        other_entries: 0,
+        bypass_bcs: 0,
+        jsr_site_b082: 5,
+        jsr_site_a341: 0,
+        post_b085: 5,
+        post_a344: 0,
+        cites: JSR_ATTR_CITES,
+    },
+    W4A5FamilyCallRow {
+        band_key: "pause",
+        boots: 1,
+        famhead: 5,
+        calls: 5,
+        other_entries: 0,
+        bypass_bcs: 0,
+        jsr_site_b082: 3,
+        jsr_site_a341: 2,
+        post_b085: 3,
+        post_a344: 2,
+        cites: JSR_ATTR_CITES,
+    },
+    W4A5FamilyCallRow {
+        band_key: "over",
+        boots: 1,
+        famhead: 43,
+        calls: 43,
+        other_entries: 0,
+        bypass_bcs: 4,
+        jsr_site_b082: 38,
+        jsr_site_a341: 5,
+        post_b085: 42,
+        post_a344: 5,
+        cites: JSR_ATTR_CITES,
+    },
+    W4A5FamilyCallRow {
+        band_key: "boss",
+        boots: 2,
+        famhead: 110,
+        calls: 109,
+        other_entries: 1,
+        bypass_bcs: 19,
+        jsr_site_b082: 75,
+        jsr_site_a341: 34,
+        post_b085: 94,
+        post_a344: 34,
+        cites: JSR_ATTR_CITES,
+    },
+];
+
+/// The rows whose head count is **not** their call count. Being in this list means quoting the
+/// head count as "calls into the family" is wrong by the `other_entries` column, so the list is
+/// checked against the register instead of remembered.
+pub const W4A5_FAMILY_HEAD_NOT_CALLS: [&str; 1] = ["boss"];
+
+/// The `(band, return-site sum, call count)` pairs where the sum is the larger number — the two
+/// figures their letter says to quote together. `128`/`47` are return-site **sums**; `109`/`43`
+/// are call counts.
+pub const W4A5_FAMILY_POST_SUM_INFLATED: [(&str, usize, usize); 2] =
+    [("boss", 128, 109), ("over", 47, 43)];
+
+/// Where the rows came from — one line, because the citation scanner reads a pin out of adjacent
+/// tokens and a wrapped path silently stops being a pin.
+// `evidence/p5b156_jsr_attr.json sha256 a4c3cb077abc1e866b792fa1b1b70759fdb08cfb30d782cd51fc92a74452d4ec`
+const JSR_ATTR_CITES: &str = "P5b156 perBand (play1/pause/over/boss, each over its whole recorded tape; boss carries boots 2), evidence/p5b156_jsr_attr.json sha256 a4c3cb077abc1e866b792fa1b1b70759fdb08cfb30d782cd51fc92a74452d4ec";
+
+/// One band of their attribution file, as far as this crate reads it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W4A5JsrAttrBand {
+    /// Their band key, verbatim.
+    pub band: String,
+    /// Their `boots` column.
+    pub boots: usize,
+    /// Their `frames` column — the recorded length the counts cover. Read because a citation of
+    /// a count owes the window it was taken over.
+    pub frames: usize,
+    /// `famhead.n`.
+    pub famhead: usize,
+    /// `famAdj.match`.
+    pub adjacent: usize,
+    /// `famAdj.other` as `previous arrival -> n`.
+    pub other: BTreeMap<String, usize>,
+    /// `bypassBCS`.
+    pub bypass_bcs: usize,
+    /// `jsrSites` as `key -> n`. A station their file omits is carried as `0` — that is the
+    /// convention the register relies on, so which keys were **physically present** is kept
+    /// separately in [`W4A5JsrAttrBand::jsr_site_keys_published`] rather than left to be inferred
+    /// from this map.
+    pub jsr_sites: BTreeMap<String, usize>,
+    /// The `jsrSites` keys their file actually carried for this band, sorted. Absence from this
+    /// list is the only way a leg can tell "their generator dropped a zero row" apart from "the
+    /// row is there and says 0"; without it, my own normalization would be the witness.
+    pub jsr_site_keys_published: Vec<String>,
+    /// `posts` as `key -> n`.
+    pub posts: BTreeMap<String, usize>,
+}
+
+/// Their attribution file, read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W4A5JsrAttrFile {
+    pub schema: String,
+    pub bands: Vec<W4A5JsrAttrBand>,
+}
+
+impl W4A5JsrAttrFile {
+    /// Read one file. Required fields are required; the only absence read as zero is a
+    /// `jsrSites` row their generator drops when it is zero ([`W4A5_JSR_SITE_KEYS`]), and both
+    /// `posts` keys are demanded.
+    pub fn read(path: &Path) -> Result<Self, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let value: serde_json::Value = serde_json::from_str(&text)
+            .map_err(|e| format!("{}: not JSON: {e}", path.display()))?;
+        let schema = value
+            .get("schema")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| "no schema string".to_string())?
+            .to_owned();
+        let per_band = value
+            .get("perBand")
+            .and_then(serde_json::Value::as_object)
+            .ok_or_else(|| "no perBand object".to_string())?;
+        let mut bands = Vec::with_capacity(per_band.len());
+        for (band, row) in per_band {
+            let field = |key: &str| -> Result<usize, String> {
+                row.get(key)
+                    .and_then(serde_json::Value::as_u64)
+                    .and_then(|v| usize::try_from(v).ok())
+                    .ok_or_else(|| format!("{band}: {key} is not a non-negative integer"))
+            };
+            let n_of = |object_key: &str| -> Result<usize, String> {
+                row.get(object_key)
+                    .and_then(serde_json::Value::as_object)
+                    .and_then(|o| o.get("n"))
+                    .and_then(serde_json::Value::as_u64)
+                    .and_then(|v| usize::try_from(v).ok())
+                    .ok_or_else(|| format!("{band}: {object_key}.n is missing or is not a count"))
+            };
+            let adjacency = row
+                .get("famAdj")
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| format!("{band}: famAdj is not an object"))?;
+            let adjacent = adjacency
+                .get("match")
+                .and_then(serde_json::Value::as_u64)
+                .and_then(|v| usize::try_from(v).ok())
+                .ok_or_else(|| format!("{band}: famAdj.match is missing or is not a count"))?;
+            let mut other = BTreeMap::new();
+            let others = adjacency
+                .get("other")
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| format!("{band}: famAdj.other is not an object"))?;
+            for (label, n) in others {
+                other.insert(
+                    label.clone(),
+                    n.as_u64()
+                        .and_then(|v| usize::try_from(v).ok())
+                        .ok_or_else(|| format!("{band}: famAdj.other.{label} is not a count"))?,
+                );
+            }
+            let mut jsr_sites = BTreeMap::new();
+            let sites = row
+                .get("jsrSites")
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| format!("{band}: no jsrSites object"))?;
+            for key in sites.keys() {
+                if !W4A5_JSR_SITE_KEYS.contains(&key.as_str()) {
+                    return Err(format!(
+                        "{band}: jsrSites carries station key {key}, which this crate has not \
+                         registered; treating it as absent would undercount the call sum"
+                    ));
+                }
+            }
+            let mut jsr_site_keys_published: Vec<String> = sites.keys().cloned().collect();
+            jsr_site_keys_published.sort();
+            for key in W4A5_JSR_SITE_KEYS {
+                let found = sites
+                    .get(key)
+                    .map(|entry| {
+                        entry
+                            .get("n")
+                            .and_then(serde_json::Value::as_u64)
+                            .and_then(|v| usize::try_from(v).ok())
+                            .ok_or_else(|| format!("{band}: {key} has no numeric n"))
+                    })
+                    .transpose()?;
+                jsr_sites.insert(key.to_owned(), found.unwrap_or(0));
+            }
+            let mut posts = BTreeMap::new();
+            let post_rows = row
+                .get("posts")
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| format!("{band}: no posts object"))?;
+            for key in post_rows.keys() {
+                if !W4A5_JSR_POST_KEYS.contains(&key.as_str()) {
+                    return Err(format!(
+                        "{band}: posts carries return-site key {key}, which this crate has not \
+                         registered; a third return site would change what the post columns sum"
+                    ));
+                }
+            }
+            for key in W4A5_JSR_POST_KEYS {
+                let entry = post_rows
+                    .get(key)
+                    .and_then(serde_json::Value::as_object)
+                    .ok_or_else(|| format!("{band}: posts lost {key}"))?;
+                posts.insert(
+                    key.to_owned(),
+                    entry
+                        .get("n")
+                        .and_then(serde_json::Value::as_u64)
+                        .and_then(|v| usize::try_from(v).ok())
+                        .ok_or_else(|| format!("{band}: {key} has no numeric n"))?,
+                );
+            }
+            bands.push(W4A5JsrAttrBand {
+                band: band.clone(),
+                boots: field("boots")?,
+                frames: field("frames")?,
+                famhead: n_of("famhead")?,
+                adjacent,
+                other,
+                bypass_bcs: field("bypassBCS")?,
+                jsr_sites,
+                jsr_site_keys_published,
+                posts,
+            });
+        }
+        bands.sort_by(|a, b| a.band.cmp(&b.band));
+        Ok(Self { schema, bands })
+    }
+
+    /// Their row for one band key.
+    #[must_use]
+    pub fn band(&self, key: &str) -> Option<&W4A5JsrAttrBand> {
+        self.bands.iter().find(|band| band.band == key)
+    }
+}
+
+/// Do their call counts still add up the way their own file says they do, and does this crate's
+/// register still copy them?
+///
+/// Three identities, all of them theirs rather than mine, each failing in a different way:
+///
+/// * `Σ jsrSites == famAdj.match` — the call count is the sum of the **named** JSR stations. If
+///   this stops holding, "calls into the family" no longer counts named stations, and the
+///   column this crate copies would be counting something unnamed.
+/// * `famhead == Σ jsrSites + |other|` — head arrivals split into calls plus the entries their
+///   own file can only name by their previous arrival (here: the NMI `RTI`). If this stops
+///   holding, the head count has arrivals nobody accounts for, which is the direction that
+///   costs this crate something: a way in that their roster does not cover.
+/// * `post_b085 == jsrSite_b082 + bypassBCS` and `post_a344 == jsrSite_a341` — a return-site
+///   arrival is a return **or** the branch that skipped the call. This is the identity that
+///   keeps `128`/`47` from being quoted as call counts again.
+///
+/// What green does **not** buy: that the bypass means anything about the game. Their `K4scope`
+/// keeps the branch reading as a static decode plus adjacency plus a count identity and does not
+/// measure what the compared byte means, and their `scope` keeps adjacency short of "interrupts
+/// cannot intervene" — the single `RTI` row is precisely the case adjacency could not name a
+/// call for.
+#[must_use]
+pub fn w4a5_family_call_count_findings(file: &W4A5JsrAttrFile) -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    if file.schema != W4A5_JSR_ATTR_SCHEMA {
+        findings.push(TickUpstreamFinding::JsrAttrSchemaDiffers {
+            found: file.schema.clone(),
+        });
+    }
+    for row in W4A5_FAMILY_CALL_ROWS {
+        let Some(band) = file.band(row.band_key) else {
+            findings.push(TickUpstreamFinding::JsrAttrBandMissing { band: row.band_key });
+            continue;
+        };
+        let site = |index: usize| -> usize {
+            band.jsr_sites
+                .get(W4A5_JSR_SITE_KEYS[index])
+                .copied()
+                .unwrap_or_default()
+        };
+        let post = |index: usize| -> usize {
+            band.posts
+                .get(W4A5_JSR_POST_KEYS[index])
+                .copied()
+                .unwrap_or_default()
+        };
+        let other_total: usize = band.other.values().sum();
+        for (key, published, registered) in [
+            ("boots", band.boots, row.boots),
+            ("famhead", band.famhead, row.famhead),
+            ("famAdj.match", band.adjacent, row.calls),
+            ("famAdj.other", other_total, row.other_entries),
+            ("bypassBCS", band.bypass_bcs, row.bypass_bcs),
+            (W4A5_JSR_SITE_KEYS[0], site(0), row.jsr_site_b082),
+            (W4A5_JSR_SITE_KEYS[1], site(1), row.jsr_site_a341),
+            (W4A5_JSR_POST_KEYS[0], post(0), row.post_b085),
+            (W4A5_JSR_POST_KEYS[1], post(1), row.post_a344),
+        ] {
+            if published != registered {
+                findings.push(TickUpstreamFinding::JsrAttrCountDiffers {
+                    band: row.band_key,
+                    key,
+                    published,
+                    registered,
+                });
+            }
+        }
+        let sum_sites = site(0) + site(1);
+        if sum_sites != band.adjacent {
+            findings.push(TickUpstreamFinding::JsrCallCountIdentityDiffers {
+                band: row.band_key,
+                sum_jsr_sites: sum_sites,
+                adjacent: band.adjacent,
+            });
+        }
+        if band.famhead != band.adjacent + other_total {
+            findings.push(TickUpstreamFinding::JsrHeadSplitDiffers {
+                band: row.band_key,
+                famhead: band.famhead,
+                calls: band.adjacent,
+                other: other_total,
+            });
+        }
+        for (index, bypass) in [(0, band.bypass_bcs), (1, 0)] {
+            if post(index) != site(index) + bypass {
+                findings.push(TickUpstreamFinding::JsrPostColumnSplitDiffers {
+                    band: row.band_key,
+                    column: W4A5_JSR_POST_KEYS[index],
+                    post: post(index),
+                    jsr_site: site(index),
+                    bypass,
+                });
+            }
+        }
+    }
+    findings
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────
+// P5c83 (third half): their P5b157 bypass gate. P5b156 named the second in-edge of a return
+// site as a branch and counted how often it was taken; P5b157 went to the branch itself,
+// sampled the accumulator and the zero-page byte it compares against at the comparison's end,
+// and classified the outcome. That is a **second channel** over two numbers this crate's
+// call-count register copies — one counted from arrival adjacency, one from the gate's own
+// outcome — and it is exactly the pair to pin, described as what it is: two channels of one
+// instrument agreeing. It is not a second instrument, and neither channel says what the compared
+// byte means in the game; their letter keeps that open on purpose.
+// ─────────────────────────────────────────────────────────────────────────────────
+
+/// Their gate file and the schema name it carries.
+pub const W4A5_GATE12_FILE: &str = "evidence/p5b157_gate12.json";
+
+/// The schema this crate read.
+pub const W4A5_GATE12_SCHEMA: &str = "dd2-gate12/v1";
+
+/// Accumulator values observed on the taken side, as the **union over the three bands'** taken
+/// histograms (`boss` shows `03` alone, `over` shows `02` and `03`, `pause` has no taken samples
+/// at all — the per-band split lives in their file). A set of **readings**, not a condition: the
+/// static reading of the comparison is "take the branch when A ≥ 2", and their sampling found
+/// only these values on that side. Their scope note leaves the byte's meaning unjudged, so
+/// nothing here may be quoted as "the game writes 2 or 3 to mean X".
+pub const W4A5_GATE12_TAKEN_A_VALUES: [&str; 2] = ["02", "03"];
+
+/// Accumulator values observed on the not-taken side.
+pub const W4A5_GATE12_NOT_TAKEN_A_VALUES: [&str; 1] = ["00"];
+
+/// Values the **writer** census sees for the compared byte that the gate never sampled. Named for
+/// the gap rather than the values: the byte moves through these shapes outside the measured
+/// fragment or between two passes of the gate, so "domain at the gate" and "domain of the byte"
+/// are two columns, and only the second is wider. Merging them is how a gate reading turns into a
+/// statement about the game's state.
+pub const W4A5_GATE12_WRITER_ONLY_VALUES: [&str; 2] = ["01", "ff"];
+
+/// The one station every band enters the fragment from — a jump-table store, in their reading.
+pub const W4A5_GATE12_ENTRY_PREV: &str = "ph$ae76";
+
+/// One band of their gate channel, as this crate registers it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W4A5Gate12Row {
+    pub band_key: &'static str,
+    /// Their `frames` — the window the counts cover.
+    pub frames: usize,
+    /// Their `boots`; `boss` is 2, so a citation of that row owes the number.
+    pub boots: usize,
+    /// `entry.n` — arrivals at the fragment's first instruction.
+    pub entry: usize,
+    /// `gate.n` — arrivals at the comparison.
+    pub gate: usize,
+    /// `taken.n` — the branch skipped the call.
+    pub taken: usize,
+    /// `not_taken.n` — the branch fell through into the call.
+    pub not_taken: usize,
+    /// `otherOutcome` total — an arrival whose successor was neither branch target. Zero on all
+    /// three bands, which is what makes `taken + not_taken` cover the gate.
+    pub other_outcome: usize,
+    /// `gate.mismatch` — samples where the accumulator disagreed with the zero-page byte at the
+    /// comparison. Zero is the reading that lets the compared operand be **named** as that cell
+    /// inside the measured window; it says nothing about the byte outside it.
+    pub accumulator_mismatch: usize,
+    /// `entry.prevHist` keys — who enters the fragment. Pinned as a set, so a second in-edge is a
+    /// red leg instead of a footnote.
+    pub entry_prev: &'static [&'static str],
+    /// `w12.perPh` keys — the writer roster for the compared byte on this band.
+    pub writers: &'static [&'static str],
+    /// Union of `w12.perPh[*].vals` keys: the byte's domain as the **writer** census sees it,
+    /// band by band.
+    pub writer_values: &'static [&'static str],
+    pub cites: &'static str,
+}
+
+/// Their three bands. `pause` is their zero-bypass control and is kept in the table for that
+/// reason: a channel that only ever agrees where the number is large is not agreed with.
+pub const W4A5_GATE12_ROWS: [W4A5Gate12Row; 3] = [
+    W4A5Gate12Row {
+        band_key: "boss",
+        frames: 60000,
+        boots: 2,
+        entry: 94,
+        gate: 94,
+        taken: 19,
+        not_taken: 75,
+        other_outcome: 0,
+        accumulator_mismatch: 0,
+        entry_prev: &[W4A5_GATE12_ENTRY_PREV],
+        writers: &["ph$1d205", "ph$1d21f", "ph$ae00", "ph$ae1d", "ph$b485"],
+        writer_values: &["00", "01", "02", "03", "64", "ff"],
+        cites: GATE12_CITES,
+    },
+    W4A5Gate12Row {
+        band_key: "over",
+        frames: 20300,
+        boots: 1,
+        entry: 42,
+        gate: 42,
+        taken: 4,
+        not_taken: 38,
+        other_outcome: 0,
+        accumulator_mismatch: 0,
+        entry_prev: &[W4A5_GATE12_ENTRY_PREV],
+        writers: &["ph$1d205", "ph$1d21f", "ph$ae00", "ph$ae1d", "ph$b485"],
+        writer_values: &["00", "02", "03", "74", "ff"],
+        cites: GATE12_CITES,
+    },
+    W4A5Gate12Row {
+        band_key: "pause",
+        frames: 3600,
+        boots: 1,
+        entry: 3,
+        gate: 3,
+        taken: 0,
+        not_taken: 3,
+        other_outcome: 0,
+        accumulator_mismatch: 0,
+        entry_prev: &[W4A5_GATE12_ENTRY_PREV],
+        writers: &["ph$ae00", "ph$ae1d", "ph$b485"],
+        writer_values: &["00", "02", "03", "ff"],
+        cites: GATE12_CITES,
+    },
+];
+
+/// Where the rows came from — one line, because the citation scanner reads a pin out of adjacent
+/// tokens and a wrapped path silently stops being a pin.
+// `evidence/p5b157_gate12.json sha256 6c995d99e9372105a209c689c2540bcd26049af9d14e919d52112d79a77d53c1`
+const GATE12_CITES: &str = "P5b157 perBand (boss/over/pause, each over its whole recorded tape; boss carries boots 2), evidence/p5b157_gate12.json sha256 6c995d99e9372105a209c689c2540bcd26049af9d14e919d52112d79a77d53c1";
+
+/// One band of the gate file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W4A5Gate12Band {
+    pub band: String,
+    pub frames: usize,
+    pub boots: usize,
+    pub entry: usize,
+    pub gate: usize,
+    pub taken: usize,
+    pub not_taken: usize,
+    pub other_outcome: usize,
+    pub accumulator_mismatch: usize,
+    /// `gate.aHist`: the accumulator over the gate samples, `value -> n`.
+    pub gate_a_hist: BTreeMap<String, usize>,
+    /// `taken.aHist`.
+    pub taken_a_hist: BTreeMap<String, usize>,
+    /// `notTaken.aHist`.
+    pub not_taken_a_hist: BTreeMap<String, usize>,
+    /// `entry.prevHist` keys, sorted.
+    pub entry_prev: Vec<String>,
+    /// `w12.perPh` keys, sorted.
+    pub writers: Vec<String>,
+    /// Union of the per-station value histogram keys, sorted.
+    pub writer_values: Vec<String>,
+}
+
+/// Their gate file, read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W4A5Gate12File {
+    pub schema: String,
+    pub bands: Vec<W4A5Gate12Band>,
+}
+
+/// A histogram of two-hex-digit keys to counts, which is what every histogram in this file is.
+/// The key format is checked because **the keys are the reading**: a histogram that silently
+/// starts carrying something else would be copied as if it still meant accumulator values.
+fn hex_count_hist(
+    object: Option<&serde_json::Map<String, serde_json::Value>>,
+    band: &str,
+    where_: &str,
+) -> Result<BTreeMap<String, usize>, String> {
+    let object = object.ok_or_else(|| format!("{band}: {where_} is not an object"))?;
+    let mut out = BTreeMap::new();
+    for (key, n) in object {
+        if key.len() != 2 || !key.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err(format!(
+                "{band}: {where_} histogram key {key} is not two hex digits"
+            ));
+        }
+        out.insert(
+            key.clone(),
+            n.as_u64()
+                .and_then(|v| usize::try_from(v).ok())
+                .ok_or_else(|| format!("{band}: {where_}.{key} is not a count"))?,
+        );
+    }
+    Ok(out)
+}
+
+impl W4A5Gate12File {
+    /// Read one file. Every field a leg touches is required.
+    pub fn read(path: &Path) -> Result<Self, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let value: serde_json::Value = serde_json::from_str(&text)
+            .map_err(|e| format!("{}: not JSON: {e}", path.display()))?;
+        let schema = value
+            .get("schema")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| "no schema string".to_string())?
+            .to_owned();
+        let per_band = value
+            .get("perBand")
+            .and_then(serde_json::Value::as_object)
+            .ok_or_else(|| "no perBand object".to_string())?;
+        let mut bands = Vec::with_capacity(per_band.len());
+        for (band, row) in per_band {
+            let field = |key: &str| -> Result<usize, String> {
+                row.get(key)
+                    .and_then(serde_json::Value::as_u64)
+                    .and_then(|v| usize::try_from(v).ok())
+                    .ok_or_else(|| format!("{band}: {key} is not a non-negative integer"))
+            };
+            let object_of =
+                |key: &str| -> Result<&serde_json::Map<String, serde_json::Value>, String> {
+                    row.get(key)
+                        .and_then(serde_json::Value::as_object)
+                        .ok_or_else(|| format!("{band}: {key} is not an object"))
+                };
+            let inner = |object: &serde_json::Map<String, serde_json::Value>,
+                         key: &str,
+                         where_: &str|
+             -> Result<usize, String> {
+                object
+                    .get(key)
+                    .and_then(serde_json::Value::as_u64)
+                    .and_then(|v| usize::try_from(v).ok())
+                    .ok_or_else(|| format!("{band}: {where_} is not a count"))
+            };
+            let gate = object_of("gate")?;
+            let gate_a_hist = hex_count_hist(
+                gate.get("aHist").and_then(serde_json::Value::as_object),
+                band,
+                "gate.aHist",
+            )?;
+            let accumulator_mismatch = gate
+                .get("mismatch")
+                .and_then(serde_json::Value::as_u64)
+                .and_then(|v| usize::try_from(v).ok())
+                .ok_or_else(|| format!("{band}: gate.mismatch is not a count"))?;
+            let mut other_outcome = 0;
+            for (_named_successor, n) in object_of("otherOutcome")? {
+                other_outcome += n
+                    .as_u64()
+                    .and_then(|v| usize::try_from(v).ok())
+                    .ok_or_else(|| format!("{band}: otherOutcome value is not a count"))?;
+            }
+            let taken = object_of("taken")?;
+            let not_taken = object_of("notTaken")?;
+            let entry = object_of("entry")?;
+            let entry_prev: Vec<String> = entry
+                .get("prevHist")
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| format!("{band}: entry.prevHist is not an object"))?
+                .keys()
+                .cloned()
+                .collect();
+            let w12 = object_of("w12")?;
+            let stations = w12
+                .get("perPh")
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| format!("{band}: w12.perPh is not an object"))?;
+            let mut writer_values: Vec<String> = Vec::new();
+            for (station, station_row) in stations {
+                let vals = station_row
+                    .get("vals")
+                    .and_then(serde_json::Value::as_object)
+                    .ok_or_else(|| format!("{band}: w12.perPh.{station}.vals is not an object"))?;
+                writer_values.extend(
+                    hex_count_hist(Some(vals), band, &format!("w12.perPh.{station}.vals"))?
+                        .into_keys(),
+                );
+            }
+            writer_values.sort();
+            writer_values.dedup();
+            bands.push(W4A5Gate12Band {
+                band: band.clone(),
+                frames: field("frames")?,
+                boots: field("boots")?,
+                entry: inner(entry, "n", "entry.n")?,
+                gate: inner(gate, "n", "gate.n")?,
+                taken: inner(taken, "n", "taken.n")?,
+                not_taken: inner(not_taken, "n", "notTaken.n")?,
+                other_outcome,
+                accumulator_mismatch,
+                gate_a_hist,
+                taken_a_hist: hex_count_hist(
+                    taken.get("aHist").and_then(serde_json::Value::as_object),
+                    band,
+                    "taken.aHist",
+                )?,
+                not_taken_a_hist: hex_count_hist(
+                    not_taken
+                        .get("aHist")
+                        .and_then(serde_json::Value::as_object),
+                    band,
+                    "notTaken.aHist",
+                )?,
+                entry_prev,
+                writers: stations.keys().cloned().collect(),
+                writer_values,
+            });
+        }
+        bands.sort_by(|a, b| a.band.cmp(&b.band));
+        Ok(Self { schema, bands })
+    }
+
+    /// Their row for one band key.
+    #[must_use]
+    pub fn band(&self, key: &str) -> Option<&W4A5Gate12Band> {
+        self.bands.iter().find(|band| band.band == key)
+    }
+}
+
+/// Their gate channel against this crate's register, and against the arrival channel those
+/// numbers came from.
+///
+/// Five complaints, cheapest first:
+///
+/// * a transcribed count, roster, or value domain moved;
+/// * the gate stopped balancing — an entry that is not a gate sample, or a gate sample that is
+///   neither outcome. Zero `otherOutcome` is what lets the two outcomes cover the gate, so the
+///   day it is non-zero the sum stops being an identity;
+/// * the accumulator disagreed with the compared cell, which is the reading that lets that cell
+///   be **named** inside the measured window;
+/// * a value appeared at the gate that this crate keeps in the writer-only column, which would
+///   merge the two domains;
+/// * `taken`/`notTaken` no longer equal the bypass and JSR-station counts the call-count register
+///   carries — the cross-channel pin their letter offers, whose loss would leave those two
+///   columns named by a single channel again.
+///
+/// What green does **not** buy: what the compared byte means. Their scope note leaves the byte's
+/// domain outside this fragment, the jump table's other targets, and the host fragment's name all
+/// unjudged. And the cross-channel agreement is **one instrument read through two channels**: it
+/// retires an arithmetic slip, not a measurement.
+#[must_use]
+pub fn w4a5_gate12_findings(
+    gate: &W4A5Gate12File,
+    calls: &W4A5JsrAttrFile,
+) -> Vec<TickUpstreamFinding> {
+    let mut findings = Vec::new();
+    if gate.schema != W4A5_GATE12_SCHEMA {
+        findings.push(TickUpstreamFinding::Gate12SchemaDiffers {
+            found: gate.schema.clone(),
+        });
+    }
+    for row in W4A5_GATE12_ROWS {
+        let Some(band) = gate.band(row.band_key) else {
+            findings.push(TickUpstreamFinding::Gate12BandMissing { band: row.band_key });
+            continue;
+        };
+        for (key, published, registered) in [
+            ("frames", band.frames, row.frames),
+            ("boots", band.boots, row.boots),
+            ("entry.n", band.entry, row.entry),
+            ("gate.n", band.gate, row.gate),
+            ("taken.n", band.taken, row.taken),
+            ("notTaken.n", band.not_taken, row.not_taken),
+            ("otherOutcome", band.other_outcome, row.other_outcome),
+            (
+                "gate.mismatch",
+                band.accumulator_mismatch,
+                row.accumulator_mismatch,
+            ),
+        ] {
+            if published != registered {
+                findings.push(TickUpstreamFinding::Gate12CountDiffers {
+                    band: row.band_key,
+                    key,
+                    published,
+                    registered,
+                });
+            }
+        }
+        let published_rosters: [(&str, Vec<String>, Vec<String>); 3] = [
+            (
+                "entry.prevHist",
+                band.entry_prev.clone(),
+                row.entry_prev.iter().map(|v| (*v).to_owned()).collect(),
+            ),
+            (
+                "w12.perPh",
+                band.writers.clone(),
+                row.writers.iter().map(|v| (*v).to_owned()).collect(),
+            ),
+            (
+                "w12 values",
+                band.writer_values.clone(),
+                row.writer_values.iter().map(|v| (*v).to_owned()).collect(),
+            ),
+        ];
+        for (column, published, registered) in published_rosters {
+            if published != registered {
+                findings.push(TickUpstreamFinding::Gate12RosterDiffers {
+                    band: row.band_key,
+                    column,
+                    published,
+                    registered,
+                });
+            }
+        }
+        if band.entry != band.gate
+            || band.gate != band.taken + band.not_taken + band.other_outcome
+            || band.gate_a_hist.values().sum::<usize>() != band.gate
+        {
+            findings.push(TickUpstreamFinding::Gate12OutcomeBalanceDiffers {
+                band: row.band_key,
+                entry: band.entry,
+                gate: band.gate,
+                taken: band.taken,
+                not_taken: band.not_taken,
+                other: band.other_outcome,
+                gate_histogram: band.gate_a_hist.values().sum(),
+            });
+        }
+        if band.accumulator_mismatch != 0 {
+            findings.push(TickUpstreamFinding::Gate12ComparedCellUnnamed {
+                band: row.band_key,
+                mismatch: band.accumulator_mismatch,
+            });
+        }
+        for (column, hist, allowed) in [
+            ("taken", &band.taken_a_hist, &W4A5_GATE12_TAKEN_A_VALUES[..]),
+            (
+                "notTaken",
+                &band.not_taken_a_hist,
+                &W4A5_GATE12_NOT_TAKEN_A_VALUES[..],
+            ),
+        ] {
+            for value in hist.keys() {
+                if !allowed.contains(&value.as_str()) {
+                    findings.push(TickUpstreamFinding::Gate12OutcomeValueOutside {
+                        band: row.band_key,
+                        column,
+                        value: value.clone(),
+                    });
+                }
+            }
+        }
+        // The two columns stay two columns: whatever the writers see, the gate must not have
+        // sampled the shapes this crate keeps in the writer-only list.
+        for value in band.gate_a_hist.keys() {
+            if W4A5_GATE12_WRITER_ONLY_VALUES.contains(&value.as_str()) {
+                findings.push(TickUpstreamFinding::Gate12WriterDomainAtGate {
+                    band: row.band_key,
+                    value: value.clone(),
+                });
+            }
+        }
+        let Some(calls) = calls.band(row.band_key) else {
+            findings.push(TickUpstreamFinding::JsrAttrBandMissing { band: row.band_key });
+            continue;
+        };
+        if band.taken != calls.bypass_bcs {
+            findings.push(TickUpstreamFinding::Gate12CrossChannelDiffers {
+                band: row.band_key,
+                column: "taken vs p156 bypassBCS",
+                gate_channel: band.taken,
+                arrival_channel: calls.bypass_bcs,
+            });
+        }
+        let site = calls
+            .jsr_sites
+            .get(W4A5_JSR_SITE_KEYS[0])
+            .copied()
+            .unwrap_or_default();
+        if band.not_taken != site {
+            findings.push(TickUpstreamFinding::Gate12CrossChannelDiffers {
+                band: row.band_key,
+                column: "notTaken vs p156 jsrSite ph$b082",
+                gate_channel: band.not_taken,
+                arrival_channel: site,
+            });
         }
     }
     findings

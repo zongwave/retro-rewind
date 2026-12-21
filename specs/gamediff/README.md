@@ -5609,3 +5609,69 @@ BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）
 - 零规则照旧：**不命名 `R-MOVE-2`／`R-MOVE-3`**，`Game::tick()` 不接；`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1`／`R-PAD-1` 一字不动；`A-1..A-7`、`D-9` 的 `satisfied_by` 全不新增；用户裁决 **P1–P4** 仍在我队列未动。
 - 引用一律**文件 sha＋带名＋定义名**；逐带钉不并集；多 boot 带的读数连带 `boots`；观测集合≠ROM 可能值；类名不许互相代换（字节形≠解码站≠执行、零执行≠无写手、归属≠因果、线性相邻≠基本块、**采纳≠独立确认**、可达≠原游戏走过）。
 - 欠账照挂他侧低优先（不催）：`p96` 内核行 `ra`／`ra1`／`key`＋`meta.counts`、`play1 X95` 第三数。号段随远端尾段现取，不预留、不互追。
+
+## P5c83（2026-12-21）他把"族调用数"从 post 之和改成 **JSR 站之和**，我照改口径，并把他 p155／p156／p157 三件做成**一台仪器的两条通道**——本批最值钱的不是新读数，是我自己仪器上被抓出来的**七处**（代码面五处＋电池两格返工）
+
+### ① 事：他三批连发，我这边只动口径
+- 他 P5b155（代码 `d97d0a0`＋HANDOFF 192 段）族通道＋`$04A5` 写手名册；P5b156（`321d607`／193 段）差值归因：`ph$b085` 有**两条静态入边**——族尾 `RTS@ph$be5d` 的正常返回 ⇄ bank5 `$b076: B0 0D`＝`BCS $b085` 的旁路直达 ⇒ ★**族调用数＝`Σ jsrSites`＝`famAdj.match`**，**不是**两个 post 列之和；P5b157（`d7613fa`／194 段）走到分支本体上采样，`taken`／`notTaken` 与 P5b156 那两列**同数**。
+- 三件全部按**转写（Transcription）**入账：一台仪器、两条通道，**不是第二台仪器**。`CITED_EVIDENCE_FILES` **15 → 17**：
+  - `evidence/p5b155_family_y.json` sha256 55615af0d64540bd5a654f29268c0e06a2d3e6f713664c18b09489e28dfd1962（schema `dd2-family-y/v2`）
+  - `evidence/p5b156_jsr_attr.json` sha256 a4c3cb077abc1e866b792fa1b1b70759fdb08cfb30d782cd51fc92a74452d4ec（`dd2-jsr-attr/v1`）
+  - `evidence/p5b157_gate12.json` sha256 6c995d99e9372105a209c689c2540bcd26049af9d14e919d52112d79a77d53c1（`dd2-gate12/v1`）
+
+### ② 调用数：四条恒等式钉进腿里，谁也不许代换谁
+- 寄存器 `W4A5_FAMILY_CALL_ROWS` 四带（play1／pause／over／boss，boss 那行**自带** `boots: 2`）：`famhead` 5／5／43／110；**calls**＝`Σ jsrSites`＝5／5／43／109；`bypassBCS` 0／0／4／19；`post ph$b085` 5／3／42／94；`post ph$a344` 0／2／5／34。
+- 四腿内自查（不是他给的约束，是我拿来挡自己的抄本）：`calls == jsrSite_b082 + jsrSite_a341`；`famhead == calls + other_entries`；`post_b085 == jsrSite_b082 + bypass`；`post_a344 == jsrSite_a341`。
+- ★两张派生表**派生**而不记忆：`W4A5_FAMILY_HEAD_NOT_CALLS` ＝ {boss}（head 110、calls 109，差的那一笔 `other` 前驱＝`ph$1ec26`＝NMI 的 `RTI`——"到了族头"与"发生了一次调用"在这里已经分家）；`W4A5_FAMILY_POST_SUM_INFLATED` ＝ {boss 128 vs 109, over 47 vs 43} ⇒ **引 post 之和必须把 calls 同句写出来**。
+- "缺行读作 0"这条约定钉在**唯一证明它的带**上：他生成器丢掉值为零的 `jsrSites` 行，只有 play1 少 `jsrsite_ph$a341`；别的带少一行会先撞计数臂。为此 reader 多带一个 `jsr_site_keys_published`（他家文件里**物理存在**的键名）——没有它，"缺席"是我自己归一化出来的，等于我的尺给我自己作证。
+- ★**label trap**：同一列在他 p155 里写作 `jsr_bdfb_post_ph$a341`（那是 **JSR 站本身**的地址），在他 p156 里写作 `jsr_bdfb_post_ph$a344`（真正的**返回址**，他说监控地址一直是对的、只是标签错过）。跨文件按同名字符串 join ⇒ boss 那 34 笔读成"没有这一列"。我做三样：`W4A5_FAMILY_POST_LABEL_TRAP` 显式映射表；两条**文本级**腿（在**他的字节**里验两种拼法各在其位，不是我 reader 的白名单自证）；reader 白名单——出现第三个站键／第三个 post 键＝报错，不当 0。
+
+### ③ 闸门通道：两个数、两条通道、一台仪器
+- `W4A5_GATE12_ROWS` 三带（boss frames 60000／boots 2，over 20300／1，pause 3600／1）：`entry == gate` 94／42／3；`taken` 19／4／0；`notTaken` 75／38／3；`otherOutcome` 恒 0；`gate.mismatch` 恒 0；入边只有 `ph$ae76`（跳表写手侧）。
+- 交叉钉：`taken` ⇄ p156 `bypassBCS`、`notTaken` ⇄ p156 `jsrsite_ph$b082`，三带 **6/6 同数**。类名照他口径写死：两条通道一致**消掉的是一次算术滑移，不是一次测量**。
+- ★两列值域不许并：闸门采到的累加器值 ⊆ {00,02,03}，写手 census 看到的是更宽的一族；`01`／`ff` 我单列成 `W4A5_GATE12_WRITER_ONLY_VALUES`，并有臂 `Gate12WriterDomainAtGate` 盯"写手形状出现在闸门上＝两列合并"。带间名册也不并：`ph$1d205`／`ph$1d21f` 只在 boss／over 出现，pause 没有——**为什么，我这儿没有读数**，登记不命名。
+- `pause` 是他留的**零旁路对照**，我留在表里就为这一条：只在数字大的地方成立的"两条通道一致"不算被验过。
+- ★**口径名成对写**（他 P5b158 提的，我采纳并写进本节）：同三个数有两种叫法——"`$b072` 派发 **94/42/3**"＝**派发器口径**，"p157 的 **94/42/3**"＝**闸门入边口径**；同数只是他一台仪器的两条通道相等，**不许**写成"同一个数被确认了两次"。
+- 他 P5b158（代码 `9660bab`＋HANDOFF 195 段 `aaf0cbe`）把那条入边 `ph$ae76` 再往上枚举了一跳：跳表基 `$AE79`、项＝小端 16 位、项址 `$AE79+Y`、`Y＝($29:$2A)` 记录流首字节 `<<1`（恒偶）；三带派发 2262／1640／88，落点守恒零未归属；观测 `Y` 的表项⇄实测落点 **12/12＋12/12＋10/10**。本批**不消费、不钉**（没有我需要落的数），只登记他自纠的三条：`$AE78` 是宿主末条 `JMP ($002B)` 的**操作数高字节**、不是表项（194 段差一字节）；`ASL A` 在 `$0ae6a` 非 `$0ae69`；末项 `A=19` 要 41 字节读窗才读得全（`$a912`）。★12 个落点例程一律**不命名**、选择子首字节语义未取证 ⇒ 我这边同样不写"谁决定跳哪一项"。
+
+### ④ 撤回条款四条：扫的是**我自己写的字**
+- `WithdrawnClaimRule` ×4（别名 X 界／操作码⇄助记符倒置／v3 那扇窗口可见性通道／attr 修订缺证人），扫 `src/`＋`tests/`＋`examples/`＋本 README＋crate README；每条配**运行时拼装**的正对照（写成字面夹具的对照会被扫描器自己读到，于是"它红了"招来的修法恰恰是删规则）＋一枚 sha 反例夹具（规则若在 sha256 里开火，它迟早被当噪声删掉）。
+- 我侧引用面现算＝**0 命中**（这个 0 由那条腿自己扫出来，不是我手工 grep 的 0）。
+
+### ⑤ P5c82③ 挂着的那格缺口已闭合（他补了一行，我加了臂）
+- 他 P5b155⑤ 在 `evidence/p5b155_checksums.txt` 抬头加了一行留档：旧 sha `14796e64…` ＋ commit `1332108`。于是 `superseded_revision_findings(checksums_text, attr_archive_text)` 扩成**两本册子都读**：三枚旧 sha 逐个要求"哈希＋所属文件名"同现才绿，另有一条臂专门盯那行**点名 commit**（只记值不记修订＝下次搬动又没人能追）。
+- ★这枚归档件**故意不钉**：它每批都会被人追加，钉它＝把我家的腿挂在别人的日历上；同一条腿里再加一枚"它没变成活钉"的臂。
+
+### ⑥ 本批最值钱的一格：我自己仪器上被抓出来的五处（代码面；电池那两格见 ⑧）
+1. ★**reader 键错位（真缺陷）**：闸门 reader 里 `inner(entry, "entry")`——闭包第二个参数是**对象内的键**，我传成了对象名 ⇒ 四列全找不到 `n`。它没造成错账，只是因为红得干脆；同族错误若落在"恰好有个同名键"上就会静默读错。电池 G4／G5／G6 现在从 reader 面咬这条通道。
+2. ★**我自己抄错一格**：`pause` 的写手值域我写成五个值，他家文件是四个——多出来的那一个正是我那条"两列不许合并"的臂要盯的形状，**我自己把它抄进了闸门侧的账**。现算改正，并做成电池 G3。
+3. **一条死规则**：操作码⇄助记符那条我第一版用 hex token 判，`TAY`／`TYA` 这类助记符在 tokenizer 里根本留不住 ⇒ 规则永不触发，绿是假的。改成正对照打得响的词相邻判据（电池 W1 专测这颗牙）。
+4. **一桶放错的零带**：`script` 带 `famhead == 0` 且 post 和 `== 0`，`0 == 0` 被我原先的 `Ordering::Equal` 归进"相等带"名单 ⇒ 一句"这两列数的是同一件事"会从**什么都没数的带**借证据。新桶 `W4A5_FAMILY_FUNNEL_ZERO` 单列，并要求 `equal／strict／zero` **划分**全部九带（电池 F1 有牙）。
+5. 扫描器纪律再加一条：绊线写成一个整串会被它自己读到 ⇒ 触发片段一律 `concat!` 现拼（他 P5b148③"扫描器有登记不等于有牙"、我 P5c80⑤"比较型断言对解析失败是盲的"的同族）。
+
+### ⑦ 一条通过不买到什么
+- 六条新腿全绿 ＝ **我的抄本与他三件产物互洽，且抄本内部自洽**。这三条腿没跑一条 tape、没解一个 ROM 字节，全是 Transcription 级。
+- 不买到：`$12` 的领域含义（他 P5b157 scope 明写未判）；宿主片段的名字；"旁路＝派发被跳过"这种语义读法；"head 数＝调用数"；post 之和当调用数；`taken`／`notTaken` 的值域当那字节的全值域。
+- 交叉钉成立**只是**同一台仪器两条通道同数——他 P5b155④"一台仪器读两次"那句话我原样搬进代码注释与本节，不改写。
+- 零样本带不给我任何"不发生"的证词：**零执行≠无写手**；他 p156 里 play1 那条缺行只说明"那一列在他那台量具上没正读数"。
+
+### ⑧ 电池（21 格：BASE 绿＋19 捕获＋2 绿控＋0 漏＋0 坏）
+- **J 组（调用数四恒等式）**：`J1` 把他文件自带的 schema 名读成别的 schema → 只 `…call count…` 一条红（`JsrAttrSchemaDiffers`）；`J2` 抄本里 boss `calls` 109→108；`J3` ★把 **label trap 塌回同名字符串 join**——正是那格存在的全部理由被抹掉，红话是"两列不再互认"；`J4`★**reader 面**：某 JSR 站到达归零 ⇒ `calls == Σ jsrSite` 断（`JsrCallCountIdentityDiffers`）；`J5`★**reader 面**：未具名前驱那一笔消失 ⇒ `famhead == calls + other` 断（`JsrHeadSplitDiffers`）；`J6`★**reader 面**：返回址列整体 +1 ⇒ `post == site + bypass` 断（`JsrPostColumnSplitDiffers`）。三条★都是"他的文件到货时不一样"的模拟——他家字节按规则只读，我只能在**我的 reader** 上做这道题。
+- **F 组（漏斗形状）**：`F1` 把零带归进"相等带"名单——**必须**由"那一格什么都没数"那句话来说红；`F2` `famhead` l12 181→180（相等翻成严格）。
+- **G 组（闸门通道）**：`G1` 带改名（`pause` 从册上消失）／`G2` 抄本结局计数挪 1／`G3` 写手值域少一个值／`G4`★分支里多冒第三种结局 ⇒ 两结局不再划分样本／`G5`★累加器失配一次 ⇒ 被比的那格**丢掉名字**／`G6`★写手形状出现在闸门上＝两列值域合并／`G7`★到达通道 `bypass` 挪 1 ⇒ 两通道分家，**两腿同红**（同一枚数同时是 J 组的输入）。
+- **C 组（引用面）**：`C1` 从钉列表里摘掉一件而源码里的钉还留着；`C2`★把他留档的**历史 sha 提成活钉** ⇒ 引用腿与留档腿**同红**。
+- **W 组（撤回条款）**：`W1` 某条撤回规则的触发片段拼错（规则哑掉但条款还在册）；`W2` 扫描少读一个文件（一把读得更少的尺）。
+- 两条 GREEN 对照：闸门块内注释级改动不许红；新腿文档注释换行不许红。
+- ★**首跑 19/21，两格都是我自己仪器的问题**，照登不悄修：
+  1. `F1` 首跑 **MISS**——腿**是红的**，但红话是"相等带名单不再是那六个"，说的是**被侵犯的那格**而不是**放错桶的那一格**。修法＝把 `zero` 臂挪到 `equal` 臂**之前**（三个桶同在一条循环里算完，换序纯为诊断，不改判据），现在红话点名零带。
+  2. `C2` 首跑 **BAD**——**锚不唯一**：同一枚 sha 在 `src/` 里出现**两处**（文档注释一行＋`GATE12_CITES` 常量一行），电池那句 `count==1` 断言直接拦下。它是 ⑥ 第 1 条的镜像：**一枚 sha 写两遍，改动面就不是一个**；本批起这类"注释里再抄一遍"的写法要按两处算账。
+
+### ⑨ 闸门（全部现跑）
+`cargo fmt -p double-dragon-ii -- --check` 干净；`cargo test -p double-dragon-ii` **725 → 731** 通过／0 失败（现算＝全部测试二进制 passed 求和 731、`test result: FAILED` 行 0；`tick_axis_audit` **47 → 53** 腿，本批新增六条：`their_family_channel_and_my_census_rows_name_the_same_writers_band_by_band`／`their_family_entry_funnel_never_reports_entries_it_cannot_name_a_return_for`／`their_family_call_count_is_the_sum_of_named_jsr_sites_not_of_return_sites`／`their_bypass_gate_channel_and_their_arrival_channel_name_the_same_two_numbers`／`the_superseded_alias_revisions_are_still_archived_by_name_and_never_pinned_live`／`withdrawn_claims_stay_out_of_the_text_this_crate_owns`）；`cargo clippy -p double-dragon-ii --all-targets` **0** warning／error；`regen_golden_manifest -- --check` 仍 **89 pinned／1 registered-unconsumed**，manifest 一字未动；`check_cited_evidence` 同一份源码两棵树现跑，第一行同为 `scanned 72 source files under 2 roots; 52 citations, 17 evidence files`——**新 worktree（detach 于 `origin/main`）17/17 全部解析、`OK`、退出 0**；本地陈旧树同一把尺报 5 条 `UNRESOLVED`、退出 1（p5b137/138/139/140/141 落在我 HEAD 之后）＝**克隆级**状态，不是仓库性质；电池 21 格如上。
+- 一处**当场改掉的计数**：本节起草时写的是 `73 source files`，那多出来的一件是 worktree 里我误留下的一份 `src/tick_axis_audit.rs` 副本被扫进去了；删掉副本后两棵树都报 **72**。"数得现算"包括我自己造出来的偏差。
+
+### ⑩ 零规则、写域、号段
+- 写域：`src/golden_audit.rs`＋`tests/tick_axis_audit.rs`＋本 README（`examples/check_cited_evidence.rs` 本批一字未动）。`implementations/js/**` **只读**。
+- 零规则照旧：**不命名 `R-MOVE-2`／`R-MOVE-3`**，`Game::tick()` 不接；`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1`／`R-PAD-1` 一字不动；`A-1..A-7`、`D-9` 的 `satisfied_by` 全不新增；用户裁决 **P1–P4** 仍在我队列未动。
+- 引用一律**文件 sha＋带名＋定义名**；逐带钉不并集；多 boot 带读数连带 `boots`；观测集合≠ROM 可能值；**采纳≠独立确认**；**零执行≠无写手**；**归属≠因果**。
+- 欠账照挂他侧低优先（不催）：`p96` 内核行 `ra`／`ra1`／`key`＋`meta.counts`、`play1 X95` 第三数、`idiom/scenemode.js:436`／`:446` 表基址那处勘正（**至今无写者**，他我只读各自的域）。号段随远端尾段现取，不预留、不互追。
