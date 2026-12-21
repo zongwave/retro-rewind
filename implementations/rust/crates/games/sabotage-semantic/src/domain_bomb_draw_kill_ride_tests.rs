@@ -15924,3 +15924,725 @@ fn p287d_the_slot_level_write_log_names_the_thirteen_strokes_and_the_double_add(
         shared.len()
     );
 }
+
+/// 【P287d】排队①线新兑现（逐笔 before/after——13 条同速重写的每一笔＋f10,132 spray 画像）——
+/// 【P287d】把 13 条仅事件写到槽级具名单笔 add（caller 全飞行器被击、帧级歧义 0 例外），
+/// 并把 f10,132 双 add 钉到 pc 级（炸弹·引爆 X=1＋枪炸 X=168 残值互证、两 spray 各 206 笔
+/// 同落 11 槽）。两处都停在「每一笔 store 写了什么值」：【P287d】⑤ 的 xvel 多笔（2–7 笔）
+/// 只证「单笔 add 多笔存储且帧界净变零」，逐笔同值（before==after）要逐笔仪器。本批把
+/// 【P287c】的逐写日志仪器（26 枚具名记录 store、逐笔 before/after）搬上 ① 世界的骑乘：
+/// 帧循环**镜像 [`bot_ride_frame`] 的驱动契约**（同律同键门、同 `game.tick`、同帧体步进
+/// 契约——同一指令序列、同边界），世界同一性由【P285f】/【P286b】/【P287d】的 pin 逐字
+/// 复验（死 10,231、写流 116 四槽账、add 330＋八家族＋seq/dump 双 FNV、ev/fp 交叉五数、
+/// 仅事件 13 条）——任何一钉漂了，逐笔读数失去参照，测试当场红。
+///
+/// 三件事升级成**逐笔见证**：
+/// ① 13 条的每笔 xvel store 的 before/after：同值重写（before==after）还是改动（!=）——
+///    「同速重写」从帧端点推断升级成逐笔机械见证；
+/// ② 跨仪器一致性：13 条的 add 侧笔数（11/12/12/34/…）与【P287d】⑤ 逐条对拍——
+///    停点仪器与逐笔仪器在同一世界上必须数出同一批 store；
+/// ③ f10,132 两 spray 的逐笔画像：各 206 笔的同值/改动构成、pc 直方图、跳过槽
+///    {3,5,11} 的 pre 状态——spray 机理的观察材料（不当强断言）。
+#[test]
+#[ignore = "P287e 探针：① 世界逐笔日志（defused 整命骑＋逐指令步进，约 3~10 min）"]
+fn p287e_the_per_store_log_on_the_first_world_names_every_stroke_of_the_thirteen_and_the_spray() {
+    use crate::domain_shrapnel_write_log_tests::{site_table, ShrapnelWrite, SITES};
+
+    const CAP: u32 = 20_000;
+    const WATCH_W2: u16 = 12_388;
+    const W2_DEATH: u32 = 10_231;
+    const W2_WATCH_TOTAL: usize = 116;
+    const SLOT_BOMB_ERASE: usize = 1;
+    const SLOT_BOMB_DRAW: usize = 2;
+    const SLOT_SHRAPNEL: usize = 3;
+    const SLOT_SHELL_PIXEL: usize = 11;
+    const N_BOMB_DRAW: usize = 2;
+    const N_SHELL_PIXEL: usize = 28;
+    const N_BOMB_ERASE: usize = 2;
+    const N_SHRAPNEL: usize = 84;
+    const P_SHELL_KILL: u16 = 0x6010;
+    const P_SHELL_FX: u16 = 0x6013;
+    const P_FX_ENTRY: u16 = 0x6B1D;
+    const P_DETONATE_KILL: u16 = 0x6A6F;
+    const P_BOMB_SHRAPNEL: u16 = 0x6B2F;
+    const P_SHRAPNEL_ALLOC: u16 = 0x510E;
+    const P_CALL_EXPLODE_PARA: u16 = 0x4D46;
+    const P_CALL_SHRP_HIT_PARA_A: u16 = 0x553B;
+    const P_CALL_SHRP_HIT_PARA_B: u16 = 0x5628;
+    const P_CALL_PARA_SHOT: u16 = 0x6089;
+    const P_CALL_FLIER_HIT: u16 = 0x690F;
+    const P_CALL_EXPLODE_GUN: u16 = 0x6C2D;
+    const P285F_SEQ_FNV: u64 = 0xa268c41a855406aa;
+    const P285F_DUMP_FNV: u64 = 0x41bfd8e768021ea4;
+    const P286A_EVENT_TOTAL: usize = 1_214;
+    const P286A_ACTIVATE: usize = 1_149;
+    const P286A_PASS_AFTER: usize = 0;
+    const P286A_PASS_BEFORE: usize = 65;
+    const P286A_FP_TOTAL: usize = 2_874;
+    const P286A_BOTH: usize = 1_201;
+    const P286A_EV_ONLY: usize = 13;
+    const P286A_FP_ONLY: usize = 1_673;
+    const F_DOUBLE_ADD: u32 = 10_132;
+    const GUN_RESIDUE_X: u8 = 168;
+    const XVEL_PCS: [u16; 4] = [0x51AA, 0x51C8, 0x51EB, 0x5230];
+    const STATUS_PC: u16 = 0x51A0;
+    /// 【P287d】⑤ 13 条的 add 侧停点笔数（跨仪器一致性 pin：停点仪器＝逐笔仪器）。
+    const P287D_TOUCHES: [usize; 13] = [11, 12, 12, 34, 11, 11, 11, 11, 12, 10, 12, 12, 12];
+    /// 【P287d】⑤ 13 条的 xvel 停点笔数。
+    const P287D_XVEL_COUNTS: [usize; 13] = [2, 2, 3, 7, 2, 3, 3, 2, 3, 3, 2, 2, 2];
+    /// 【P287d】⑥ f10,132 两 spray：各 206 笔、共槽 11。
+    const P287D_SPRAY_TOUCHES: usize = 206;
+    const P287D_SPRAY_SLOTS: usize = 11;
+
+    /// FNV-1a 64——跨批校验和的尺（与算【P285f】原始读数的那把同尺）。
+    fn fnv1a64(bytes: &[u8]) -> u64 {
+        let mut h: u64 = 0xcbf29ce484222325;
+        for b in bytes {
+            h ^= u64::from(*b);
+            h = h.wrapping_mul(0x100000001b3);
+        }
+        h
+    }
+
+    /// 前一停点名成来源名（【P285f】／【P286b】／【P287d】同映射，历史名照登）。
+    fn caller_name(pc: u16) -> &'static str {
+        match pc {
+            p if p == P_BOMB_SHRAPNEL => "炸弹",
+            p if p == P_CALL_EXPLODE_PARA => "伞兵爆炸",
+            p if p == P_CALL_SHRP_HIT_PARA_A => "破片打伞兵A",
+            p if p == P_CALL_SHRP_HIT_PARA_B => "破片打伞兵B",
+            p if p == P_CALL_PARA_SHOT => "伞兵被击",
+            p if p == P_CALL_FLIER_HIT => "飞行器被击",
+            p if p == P_CALL_EXPLODE_GUN => "枪炸",
+            _ => "其他",
+        }
+    }
+
+    // —— 骑乘：seed 0x0015、同律、defused；帧循环镜像 bot_ride_frame 的驱动契约 ——
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(0x0015);
+    state.law = Some(aim_at_the_lowest_bomb_and_fire_only_when_aimed);
+    let boundary_pcs: [u16; 12] = [
+        P_SHELL_KILL,
+        P_SHELL_FX,
+        P_FX_ENTRY,
+        P_DETONATE_KILL,
+        P_BOMB_SHRAPNEL,
+        P_SHRAPNEL_ALLOC,
+        P_CALL_EXPLODE_PARA,
+        P_CALL_SHRP_HIT_PARA_A,
+        P_CALL_SHRP_HIT_PARA_B,
+        P_CALL_PARA_SHOT,
+        P_CALL_FLIER_HIT,
+        P_CALL_EXPLODE_GUN,
+    ];
+    let table = site_table();
+    m.defuse_routines(true);
+    game.arm_page_change_log();
+    let mut writes: Vec<ShrapnelWrite> = Vec::new();
+    let mut hits: Vec<(u32, u16, u8, u64)> = Vec::new();
+    let mut watch_writes: Vec<(u32, u8, u8, usize)> = Vec::new();
+    let mut frames: Vec<([Shrapnel; SHRAPNEL_SLOTS], [Shrapnel; SHRAPNEL_SLOTS])> = Vec::new();
+    let mut frame = 0u32;
+    let death = loop {
+        let pre_shrapnel = game.snapshot().shrapnel;
+        // —— bot_ride_frame 契约（AtRest、律驱动）：两个读者在策略动手前 ——
+        let domain_view = BotView::from_snapshot(game.snapshot());
+        let machine_view = BotView::from_snapshot(&m.domain_snapshot());
+        assert_eq!(
+            domain_view, machine_view,
+            "frame {frame}: the two readers disagree about what the policy is allowed to see"
+        );
+        let key = match state.law {
+            Some(law) => law(&domain_view, &mut history, latch.frame),
+            None => unreachable!("P287e 骑乘是律驱动的"),
+        };
+        if let Some(key) = key {
+            m.key_down(key);
+            latch.issue(key);
+            game.press_key(key);
+        }
+        let reading = m.device_readings();
+        assert_eq!(
+            reading,
+            latch.input(),
+            "frame {frame}: the device ports did not hand over the byte the latch predicts"
+        );
+        let board_num = m.domain_snapshot().paddle_num;
+        let session_num = game.snapshot().paddle_num;
+        assert_eq!(
+            session_num, board_num,
+            "frame {frame}: the session is about to read port {session_num} while the board's `$42DE` names port {board_num}"
+        );
+        let ran = game.tick(reading.paddle_count, reading.paddle_buttons);
+        assert_eq!(
+            ran.paddle_count, reading.paddle_count,
+            "frame {frame}: the session derived a different count for its own port"
+        );
+        assert_eq!(
+            ran.keyboard, reading.keyboard,
+            "frame {frame}: the session's own latch answered a different keyboard byte"
+        );
+        assert_eq!(
+            game.city_edge_escape(),
+            None,
+            "frame {frame}: the reseat scan left the city and the domain declined the frame"
+        );
+        latch.advance();
+        let spkr_before = m.bus.spkr;
+        // —— 帧体步进：与 ride_frame_body_watched 同一指令序列、同边界；
+        //    另记 26 枚具名 store 的逐笔 before/after 与 12 枚边界停点（含步号）——
+        //    与【P287c】step_logged 同款结构（stop 条件 steps>0 ∧ 边界）。——
+        let mut steps = 0u64;
+        let pc = loop {
+            let pc = m.cpu.pc;
+            if steps > 0 && (pc == MAIN || pc == KEYLOOP) {
+                break pc;
+            }
+            if boundary_pcs.contains(&pc) {
+                hits.push((frame, pc, m.cpu.x, steps));
+            }
+            let idx = table[pc as usize];
+            if idx >= 0 {
+                let s = &SITES[idx as usize];
+                let slot = m.cpu.x as usize;
+                let target = s.abs.wrapping_add(m.cpu.x as u16);
+                let before = m.ram()[target as usize];
+                m.step();
+                let after = m.ram()[target as usize];
+                writes.push(ShrapnelWrite {
+                    frame,
+                    step: steps,
+                    pc,
+                    field: s.field,
+                    routine: s.routine,
+                    slot,
+                    target,
+                    before,
+                    after,
+                });
+            } else {
+                m.step();
+            }
+            steps += 1;
+            assert!(
+                steps < 4_000_000,
+                "frame {frame}: no frame boundary in 4M steps"
+            );
+        };
+        m.key_up();
+        let spkr_delta = m.bus.spkr - spkr_before;
+        let predicted = game
+            .frame_sound()
+            .expect("Game::tick ran a frame body, so the frame has a speaker axis")
+            .spkr_reads();
+        assert_eq!(
+            spkr_delta, predicted,
+            "frame {frame}: the board strobed the speaker {spkr_delta} times inside `MAIN` while the frame body predicted {predicted}"
+        );
+        for change in game.page().page_changes() {
+            if change.addr == WATCH_W2 {
+                watch_writes.push((frame, change.before, change.after, p252_slot(change.writer)));
+            }
+        }
+        let post_shrapnel = game.snapshot().shrapnel;
+        frames.push((pre_shrapnel, post_shrapnel));
+        if pc != MAIN {
+            assert_eq!(
+                pc, KEYLOOP,
+                "★defused 骑：f{frame} 离开 MAIN 去了 {pc:#06X}，不是键盘环"
+            );
+            break frame;
+        }
+        frame += 1;
+        assert!(frame < CAP, "★defused 骑：这条命在 {CAP} 帧内没死");
+    };
+
+    // —— ① 世界 pin（【P287d】① 逐字同款）——
+    assert_eq!(
+        death, W2_DEATH,
+        "★defused 骑死在 f{death} 不是 {W2_DEATH}——漏斗漂了，本批逐笔读数失去参照"
+    );
+    assert_eq!(
+        frames.len(),
+        (death + 1) as usize,
+        "★帧账必须是 death+1（0..={death} 帧）——实际 {}",
+        frames.len()
+    );
+    assert_eq!(
+        watch_writes.len(),
+        W2_WATCH_TOTAL,
+        "★W2 对照骑 $3064 写流必须仍是 {W2_WATCH_TOTAL} 笔——漏斗漂了"
+    );
+    let n_bomb_draw = watch_writes
+        .iter()
+        .filter(|w| w.3 == SLOT_BOMB_DRAW)
+        .count();
+    let n_shell_pixel = watch_writes
+        .iter()
+        .filter(|w| w.3 == SLOT_SHELL_PIXEL)
+        .count();
+    let n_bomb_erase = watch_writes
+        .iter()
+        .filter(|w| w.3 == SLOT_BOMB_ERASE)
+        .count();
+    let shrap_writes: Vec<(u32, u8, u8)> = watch_writes
+        .iter()
+        .filter(|w| w.3 == SLOT_SHRAPNEL)
+        .map(|w| (w.0, w.1, w.2))
+        .collect();
+    let n_shrapnel = shrap_writes.len();
+    assert_eq!(
+        n_bomb_draw, N_BOMB_DRAW,
+        "★BombDraw 必须仍是 {N_BOMB_DRAW} 笔"
+    );
+    assert_eq!(
+        n_shell_pixel, N_SHELL_PIXEL,
+        "★ShellPixel 必须仍是 {N_SHELL_PIXEL} 笔"
+    );
+    assert_eq!(
+        n_bomb_erase, N_BOMB_ERASE,
+        "★BombErase 必须仍是 {N_BOMB_ERASE} 笔"
+    );
+    assert_eq!(n_shrapnel, N_SHRAPNEL, "★Shrapnel 必须仍是 {N_SHRAPNEL} 笔");
+    println!(
+        "P287e ① 世界 pin：死 {death}／帧 {}／写流 {W2_WATCH_TOTAL} 笔＝BombDraw {n_bomb_draw}＋ShellPixel {n_shell_pixel}＋BombErase {n_bomb_erase}＋Shrapnel {n_shrapnel}；逐笔日志 {} 笔 store（26 枚具名点）",
+        frames.len(),
+        writes.len()
+    );
+
+    // —— ② add 全账＋八家族计数＋窗划分双 FNV（【P287d】② 逐字同款；hits 换成本批边界停点流）——
+    let mut bomb_sources: Vec<(u32, u8, &'static str)> = Vec::new();
+    for (i, hit) in hits.iter().enumerate() {
+        if hit.1 != P_BOMB_SHRAPNEL {
+            continue;
+        }
+        let caller_pc = if i == 0 { 0 } else { hits[i - 1].1 };
+        let kind: &'static str = if caller_pc == P_FX_ENTRY {
+            "壳杀"
+        } else if caller_pc == P_DETONATE_KILL {
+            "引爆"
+        } else {
+            "其他"
+        };
+        bomb_sources.push((hit.0, hit.2, kind));
+    }
+    assert_eq!(
+        bomb_sources.iter().filter(|s| s.2 == "其他").count(),
+        0,
+        "★每笔 $6B2F 都必须有观察集内的 caller（前一停 $6B1D 或 $6A6F）"
+    );
+    assert_eq!(
+        bomb_sources.len(),
+        7,
+        "★炸弹 add 事件应恰 7 笔（壳杀 6＋引爆 1）"
+    );
+    let mut alloc_sources: Vec<(u32, String, u8)> = Vec::new();
+    for (i, hit) in hits.iter().enumerate() {
+        if hit.1 != P_SHRAPNEL_ALLOC {
+            continue;
+        }
+        let caller_pc = if i == 0 { 0 } else { hits[i - 1].1 };
+        let name = caller_name(caller_pc);
+        if name == "炸弹" {
+            let kind = bomb_sources
+                .iter()
+                .find(|s| s.0 == hit.0)
+                .map(|s| s.2)
+                .unwrap_or("其他");
+            alloc_sources.push((hit.0, format!("炸弹·{kind}"), hit.2));
+        } else {
+            alloc_sources.push((hit.0, name.to_string(), hit.2));
+        }
+    }
+    let n_alloc = alloc_sources.len();
+    assert_eq!(
+        alloc_sources.iter().filter(|s| s.1 == "其他").count(),
+        0,
+        "★每笔 $510E 都必须有 ROM 名册内的 caller"
+    );
+    assert_eq!(
+        n_alloc, 330,
+        "★add 全账必须仍是 330 笔（【P285f】）——实际 {n_alloc}"
+    );
+    let mut family_counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for (_, label, _) in &alloc_sources {
+        *family_counts.entry(label.as_str()).or_insert(0) += 1;
+    }
+    let expected_family: BTreeMap<&str, usize> = BTreeMap::from([
+        ("伞兵爆炸", 1),
+        ("伞兵被击", 150),
+        ("枪炸", 1),
+        ("炸弹·壳杀", 6),
+        ("炸弹·引爆", 1),
+        ("破片打伞兵A", 11),
+        ("破片打伞兵B", 9),
+        ("飞行器被击", 151),
+    ]);
+    assert_eq!(
+        family_counts, expected_family,
+        "★家族计数漂了（实际 {family_counts:?}）"
+    );
+    let mut per_source: Vec<Vec<u32>> = vec![Vec::new(); n_alloc];
+    let mut orphan_frames: Vec<u32> = Vec::new();
+    for w in &shrap_writes {
+        let mut owner: Option<usize> = None;
+        for (si, src) in alloc_sources.iter().enumerate() {
+            if src.0 <= w.0 {
+                owner = Some(si);
+            } else {
+                break;
+            }
+        }
+        match owner {
+            Some(si) => per_source[si].push(w.0),
+            None => orphan_frames.push(w.0),
+        }
+    }
+    assert_eq!(
+        orphan_frames.len(),
+        0,
+        "★每笔破片墨都必须落在某个 add 事件的窗内——孤笔 {orphan_frames:?}"
+    );
+    let mut seq: Vec<u8> = Vec::new();
+    for ((src_frame, label, _), strokes) in alloc_sources.iter().zip(per_source.iter()) {
+        seq.extend_from_slice(&src_frame.to_le_bytes());
+        seq.extend_from_slice(label.as_bytes());
+        seq.extend_from_slice(&(strokes.len() as u16).to_le_bytes());
+    }
+    let seq_fnv = fnv1a64(&seq);
+    assert_eq!(
+        seq_fnv, P285F_SEQ_FNV,
+        "★add 账校验和与【P285f】原始读数不同（0x{seq_fnv:016x}）——本批不是同一个世界"
+    );
+    let dump: Vec<String> = shrap_writes
+        .iter()
+        .map(|(f, b, a)| format!("f{f}:{b:#04x}->{a:#04x}"))
+        .collect();
+    let dump_fnv = fnv1a64(dump.join(" ").as_bytes());
+    assert_eq!(
+        dump_fnv, P285F_DUMP_FNV,
+        "★84 笔全清单校验和与【P285f】原始读数不同（0x{dump_fnv:016x}）"
+    );
+    println!(
+        "P287e ② add 全账：{n_alloc} 笔＝炸弹 7（壳杀 6＋引爆 1）＋非炸弹 323；八家族逐数同；校验和 seq 0x{seq_fnv:016x}／dump 0x{dump_fnv:016x} 与【P285f】逐字同"
+    );
+
+    // —— ③ 写事件×写足迹复算（【P287d】③ 逐字同款）＋仅事件 13 条 ——
+    let mut write_events: Vec<(u32, usize, u8)> = Vec::new();
+    for (f, (pre_shrapnel, post_shrapnel)) in frames.iter().enumerate() {
+        for i in 0..SHRAPNEL_SLOTS {
+            let pre = &pre_shrapnel[i];
+            let post = &post_shrapnel[i];
+            if pre.status < 3 && post.status >= 3 {
+                write_events.push((f as u32, i, b'a'));
+            } else if pre.status >= 3 && post.status >= 3 {
+                let mirror_synced = (post.old_x_column, post.old_y) == (pre.x_column, pre.y);
+                let mirror_frozen =
+                    (post.old_x_column, post.old_y) == (pre.old_x_column, pre.old_y);
+                let new_moved = (post.x_column, post.y) != (pre.x_column, pre.y);
+                if !mirror_synced && mirror_frozen && new_moved {
+                    write_events.push((f as u32, i, b'b'));
+                } else if !mirror_synced && !mirror_frozen && new_moved {
+                    write_events.push((f as u32, i, b'c'));
+                }
+            }
+        }
+    }
+    let n_activate = write_events.iter().filter(|e| e.2 == b'a').count();
+    let n_pass_after = write_events.iter().filter(|e| e.2 == b'b').count();
+    let n_pass_before = write_events.iter().filter(|e| e.2 == b'c').count();
+    let mut fp: Vec<Vec<usize>> = vec![Vec::new(); frames.len()];
+    for (f, (pre_shrapnel, post_shrapnel)) in frames.iter().enumerate() {
+        for (i, (pre, post)) in pre_shrapnel.iter().zip(post_shrapnel.iter()).enumerate() {
+            if pre.x_velocity != post.x_velocity {
+                fp[f].push(i);
+            }
+        }
+    }
+    let n_fp: usize = fp.iter().map(|row| row.len()).sum();
+    let ev_set: BTreeSet<(u32, usize)> = write_events.iter().map(|&(f, s, _)| (f, s)).collect();
+    let fp_set: BTreeSet<(u32, usize)> = fp
+        .iter()
+        .enumerate()
+        .flat_map(|(f, row)| row.iter().map(move |&slot| (f as u32, slot)))
+        .collect();
+    let ev_with_fp = ev_set.iter().filter(|k| fp_set.contains(k)).count();
+    let ev_without_fp = ev_set.len() - ev_with_fp;
+    let fp_without_ev = fp_set.len() - ev_with_fp;
+    assert_eq!(
+        write_events.len(),
+        P286A_EVENT_TOTAL,
+        "★⑦ 事件总数必须复现 {P286A_EVENT_TOTAL}——实际 {}",
+        write_events.len()
+    );
+    assert_eq!(
+        (n_activate, n_pass_after, n_pass_before),
+        (P286A_ACTIVATE, P286A_PASS_AFTER, P286A_PASS_BEFORE),
+        "★a/b/c 构成必须复现——实际 {n_activate}/{n_pass_after}/{n_pass_before}"
+    );
+    assert_eq!(
+        n_fp, P286A_FP_TOTAL,
+        "★写足迹必须复现 {P286A_FP_TOTAL}——实际 {n_fp}"
+    );
+    assert_eq!(ev_with_fp, P286A_BOTH, "★「两者」必须复现 {P286A_BOTH}");
+    assert_eq!(
+        ev_without_fp, P286A_EV_ONLY,
+        "★「仅事件」必须复现 {P286A_EV_ONLY}——实际 {ev_without_fp}"
+    );
+    assert_eq!(
+        fp_without_ev, P286A_FP_ONLY,
+        "★「仅足迹」必须复现 {P286A_FP_ONLY}——实际 {fp_without_ev}"
+    );
+    let ev_only: Vec<(u32, usize)> = ev_set
+        .iter()
+        .filter(|k| !fp_set.contains(k))
+        .copied()
+        .collect();
+    assert_eq!(
+        ev_only.len(),
+        P286A_EV_ONLY,
+        "★仅事件样本必须 {P286A_EV_ONLY} 条——实际 {}",
+        ev_only.len()
+    );
+    println!(
+        "P287e ③ 交叉复算：事件 {}（a {n_activate}／b {n_pass_after}／c {n_pass_before}）× 足迹 {n_fp}；两者 {ev_with_fp}、仅事件 {ev_without_fp}、仅足迹 {fp_without_ev}——逐数同",
+        write_events.len(),
+    );
+
+    // —— ④ 13 条逐笔：每笔 add 侧 store 的 before/after（跨仪器 pin＝【P287d】⑤ 笔数）——
+    // $510E 入口按帧分组（步号升序）；一笔 add 侧 store 的 owner＝同帧内步号 ≤ 它的
+    // 最大入口（add 只能经 $510E 进入，同帧两入口之间无嵌套）。
+    let mut entries_by_frame: BTreeMap<u32, Vec<(u64, u8)>> = BTreeMap::new();
+    for &(f, pc, x, step) in &hits {
+        if pc == P_SHRAPNEL_ALLOC {
+            entries_by_frame.entry(f).or_default().push((step, x));
+        }
+    }
+    let mut total_xvel = 0usize;
+    let mut total_xvel_same = 0usize;
+    let mut all_same_cases = 0usize;
+    for (case_no, &(f, slot)) in ev_only.iter().enumerate() {
+        let case_writes: Vec<&ShrapnelWrite> = writes
+            .iter()
+            .filter(|w| w.frame == f && w.slot == slot && w.routine == "add")
+            .collect();
+        assert_eq!(
+            case_writes.len(),
+            P287D_TOUCHES[case_no],
+            "★第 {} 条 f{f} 槽 {slot}：逐笔仪器数出 {} 笔 add 侧 store，【P287d】⑤ 停点仪器是 {} 笔——两仪器在同一世界上不一致，这是发现",
+            case_no + 1,
+            case_writes.len(),
+            P287D_TOUCHES[case_no]
+        );
+        let entries = entries_by_frame
+            .get(&f)
+            .unwrap_or_else(|| panic!("★第 {} 条 f{f}：帧内没有 $510E 入口——归因塌", case_no + 1));
+        let owners: BTreeSet<usize> = case_writes
+            .iter()
+            .map(|w| {
+                let mut owner = None;
+                for (i, &(s0, _)) in entries.iter().enumerate() {
+                    if s0 <= w.step {
+                        owner = Some(i);
+                    } else {
+                        break;
+                    }
+                }
+                owner.unwrap_or_else(|| {
+                    panic!(
+                        "★第 {} 条 f{f} 槽 {slot} step {}：没有任何 $510E 入口在它之前——归因塌",
+                        case_no + 1,
+                        w.step
+                    )
+                })
+            })
+            .collect();
+        assert_eq!(
+            owners.len(),
+            1,
+            "★第 {} 条 f{f} 槽 {slot}：add 侧 store 跨 {} 个 $510E 入口 {owners:?}——【P287d】「单笔 add」在逐笔仪器下塌了，这是发现",
+            case_no + 1,
+            owners.len()
+        );
+        let owner = *owners.iter().next().unwrap();
+        let (entry_step, entry_x) = entries[owner];
+        let xvel_ws: Vec<&&ShrapnelWrite> = case_writes
+            .iter()
+            .filter(|w| XVEL_PCS.contains(&w.pc))
+            .collect();
+        assert_eq!(
+            xvel_ws.len(),
+            P287D_XVEL_COUNTS[case_no],
+            "★第 {} 条 f{f} 槽 {slot}：xvel 笔数 {}≠【P287d】⑤ 的 {}——仪器不一致",
+            case_no + 1,
+            xvel_ws.len(),
+            P287D_XVEL_COUNTS[case_no]
+        );
+        let n_same = xvel_ws.iter().filter(|w| w.before == w.after).count();
+        let n_status = case_writes.iter().filter(|w| w.pc == STATUS_PC).count();
+        let kinds: Vec<u8> = write_events
+            .iter()
+            .filter(|e| e.0 == f && e.1 == slot)
+            .map(|e| e.2)
+            .collect();
+        if kinds.contains(&b'a') {
+            assert!(
+                n_status >= 1,
+                "★第 {} 条 f{f} 槽 {slot}：kind 'a' 没有具名的 {STATUS_PC:#06X} status store——机械前提塌",
+                case_no + 1
+            );
+        }
+        total_xvel += xvel_ws.len();
+        total_xvel_same += n_same;
+        if n_same == xvel_ws.len() {
+            all_same_cases += 1;
+        }
+        println!(
+            "  - 第 {} 条 f{f} 槽 {slot} kind {}：add#{owner}（$510E 入口 step {entry_step}、入口 X={entry_x}）add 侧 {} 笔＝xvel {}（同值 {n_same}／改动 {}）＋status {n_status}——{}",
+            case_no + 1,
+            String::from_utf8(kinds).unwrap_or_else(|_| "?".to_string()),
+            case_writes.len(),
+            xvel_ws.len(),
+            xvel_ws.len() - n_same,
+            if n_same == xvel_ws.len() {
+                "逐笔全同值——「同速重写」逐笔成立"
+            } else {
+                "有改动笔——逐笔画像见下"
+            },
+        );
+        for w in xvel_ws {
+            println!(
+                "      xvel @{:#06X} step {}：{:#04x} -> {:#04x}（{}）",
+                w.pc,
+                w.step,
+                w.before,
+                w.after,
+                if w.before == w.after {
+                    "同值"
+                } else {
+                    "改动"
+                }
+            );
+        }
+    }
+    println!(
+        "P287e ④ 13 条逐笔完成：xvel 共 {total_xvel} 笔＝同值 {total_xvel_same}／改动 {}；逐笔全同值 {} 条；add 侧笔数与【P287d】⑤ 逐条一致（跨仪器一致）",
+        total_xvel - total_xvel_same,
+        all_same_cases
+    );
+
+    // —— ⑤ f10,132 双 add：两 spray 的逐笔画像（跨仪器 pin＝【P287d】⑥ 的 206 笔／11 槽）——
+    let double_entries = entries_by_frame
+        .get(&F_DOUBLE_ADD)
+        .unwrap_or_else(|| panic!("★f{F_DOUBLE_ADD} 帧内没有 $510E 入口"));
+    assert_eq!(
+        double_entries.len(),
+        2,
+        "★f{F_DOUBLE_ADD} 必须恰两停 $510E（【P285f】同帧双 add）——实际 {}",
+        double_entries.len()
+    );
+    let mut spray_slots: Vec<BTreeSet<usize>> = Vec::new();
+    let mut spray_same: Vec<usize> = Vec::new();
+    let mut spray_total: Vec<usize> = Vec::new();
+    for (k, &(s0, _)) in double_entries.iter().enumerate() {
+        let s1 = if k + 1 < double_entries.len() {
+            double_entries[k + 1].0
+        } else {
+            u64::MAX
+        };
+        let call_writes: Vec<&ShrapnelWrite> = writes
+            .iter()
+            .filter(|w| {
+                w.frame == F_DOUBLE_ADD && w.routine == "add" && w.step >= s0 && w.step < s1
+            })
+            .collect();
+        let slots: BTreeSet<usize> = call_writes.iter().map(|w| w.slot).collect();
+        let n_same = call_writes.iter().filter(|w| w.before == w.after).count();
+        let mut pc_hist: BTreeMap<u16, usize> = BTreeMap::new();
+        for w in &call_writes {
+            *pc_hist.entry(w.pc).or_insert(0) += 1;
+        }
+        let mut field_hist: BTreeMap<(&'static str, bool), usize> = BTreeMap::new();
+        for w in &call_writes {
+            *field_hist
+                .entry((w.field, w.before == w.after))
+                .or_insert(0) += 1;
+        }
+        let family = alloc_sources
+            .iter()
+            .filter(|(af, _, _)| *af == F_DOUBLE_ADD)
+            .nth(k)
+            .map(|(_, label, _)| label.as_str())
+            .unwrap_or("未知");
+        spray_slots.push(slots.clone());
+        spray_same.push(n_same);
+        spray_total.push(call_writes.len());
+        println!(
+            "  - spray #{}（{family}、$510E 入口 step {s0}）：add 侧 {} 笔＝同值 {n_same}／改动 {}；落 {} 槽 {slots:?}；pc 直方图 {:?}",
+            k + 1,
+            call_writes.len(),
+            call_writes.len() - n_same,
+            slots.len(),
+            pc_hist
+        );
+        println!("      字段×同值构成：{field_hist:?}");
+        assert_eq!(
+            call_writes.len(),
+            P287D_SPRAY_TOUCHES,
+            "★spray #{} 笔数 {}≠【P287d】⑥ 的 {}——仪器不一致，这是发现",
+            k + 1,
+            call_writes.len(),
+            P287D_SPRAY_TOUCHES
+        );
+        assert_eq!(
+            slots.len(),
+            P287D_SPRAY_SLOTS,
+            "★spray #{} 槽数 {}≠【P287d】⑥ 的 {}——仪器不一致",
+            k + 1,
+            slots.len(),
+            P287D_SPRAY_SLOTS
+        );
+    }
+    assert_eq!(
+        spray_slots[0], spray_slots[1],
+        "★两 spray 的槽集必须相同（【P287d】⑥ 共槽 11）"
+    );
+    let shared: Vec<usize> = spray_slots[0].iter().copied().collect();
+    let skipped: Vec<usize> = (0..SHRAPNEL_SLOTS)
+        .filter(|s| !shared.contains(s))
+        .collect();
+    let pre = &frames[F_DOUBLE_ADD as usize].0;
+    for &s in &skipped {
+        let p = &pre[s];
+        println!(
+            "  - 跳过槽 {s}：pre status={} xvel={} yvel={} x={} y={} old_status={}",
+            p.status, p.x_velocity, p.y_velocity, p.x_column, p.y, p.old_status
+        );
+    }
+    let gun_entry_x = {
+        let gun_hit = hits
+            .iter()
+            .find(|h| h.0 == F_DOUBLE_ADD && h.1 == P_SHRAPNEL_ALLOC && h.2 == GUN_RESIDUE_X)
+            .expect("★枪炸 add 的 $510E 停 X 必须是残值 168（【P286b】互证）");
+        gun_hit.2
+    };
+    println!(
+        "P287e ⑤ f{F_DOUBLE_ADD} 双 spray：各 {} 笔（同值 {}／{}）同落 {} 槽 {shared:?}；跳过槽 {skipped:?}；枪炸入口 X={gun_entry_x} 残值互证",
+        spray_total[0],
+        spray_same[0],
+        spray_total[0] - spray_same[0],
+        shared.len()
+    );
+
+    // —— ⑥ 判定 ——
+    println!(
+        "★P287e 判定：13 条仅事件的 xvel 逐笔见证完成——xvel 共 {total_xvel} 笔＝同值 {total_xvel_same}／改动 {}，逐笔全同值 {all_same_cases}/13 条；\
+         跨仪器一致（add 侧笔数与【P287d】⑤ 逐条同）；f{F_DOUBLE_ADD} 两 spray 各 {} 笔（同值 {}／{}）同落 {} 槽、跳过槽 {skipped:?}——\
+         【P287c】逐写仪器在 ① 世界成立，世界 pin（死帧／写流／add 账／双 FNV／ev-fp 交叉）逐字复验",
+        total_xvel - total_xvel_same,
+        spray_total[0],
+        spray_same[0],
+        spray_total[0] - spray_same[0],
+        shared.len()
+    );
+}

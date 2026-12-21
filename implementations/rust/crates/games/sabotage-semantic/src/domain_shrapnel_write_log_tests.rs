@@ -41,11 +41,11 @@ use std::collections::HashSet;
 /// One watched record store: the `STA $58xx,X` site, its field base, and the
 /// routine that owns it. `abs,X` with X = the fragment slot, so the target is
 /// `abs + X` — structure-of-arrays, each field a fourteen-byte run.
-struct ShrapnelSite {
-    pc: u16,
-    abs: u16,
-    field: &'static str,
-    routine: &'static str,
+pub(crate) struct ShrapnelSite {
+    pub(crate) pc: u16,
+    pub(crate) abs: u16,
+    pub(crate) field: &'static str,
+    pub(crate) routine: &'static str,
 }
 
 const fn site(pc: u16, abs: u16, field: &'static str, routine: &'static str) -> ShrapnelSite {
@@ -61,7 +61,7 @@ const fn site(pc: u16, abs: u16, field: &'static str, routine: &'static str) -> 
 /// `STA $58xx,X` record store either routine runs, in address order. `init_game`'s
 /// boot-time clear ($5D21+) is deliberately absent — the blind spots are runtime
 /// strokes, and a cold clear is measured by the census's init sites, not here.
-const SITES: &[ShrapnelSite] = &[
+pub(crate) const SITES: &[ShrapnelSite] = &[
     // add_shrapnel ($510E-$526B): every record store, STA and RMW alike.
     site(0x51A0, 0x5896, "status", "add"),
     site(0x51AA, 0x586C, "xvel", "add"),
@@ -114,7 +114,7 @@ const SHR_LO: u16 = 0x5850;
 const SHR_HI: u16 = 0x58F8;
 
 /// `pc -> site index`, one array read per instruction (the census's shape).
-fn site_table() -> Vec<i16> {
+pub(crate) fn site_table() -> Vec<i16> {
     let mut table = vec![-1i16; 0x10000];
     for (i, s) in SITES.iter().enumerate() {
         table[s.pc as usize] = i as i16;
@@ -126,16 +126,16 @@ fn site_table() -> Vec<i16> {
 /// cannot see; `pc` is the instruction that ran the store, so two adds in one
 /// frame stay two entries with two pcs.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct ShrapnelWrite {
-    frame: u32,
-    step: u64,
-    pc: u16,
-    field: &'static str,
-    routine: &'static str,
-    slot: usize,
-    target: u16,
-    before: u8,
-    after: u8,
+pub(crate) struct ShrapnelWrite {
+    pub(crate) frame: u32,
+    pub(crate) step: u64,
+    pub(crate) pc: u16,
+    pub(crate) field: &'static str,
+    pub(crate) routine: &'static str,
+    pub(crate) slot: usize,
+    pub(crate) target: u16,
+    pub(crate) before: u8,
+    pub(crate) after: u8,
 }
 
 /// The record block as it stands, for the frame-boundary diff.
