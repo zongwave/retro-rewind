@@ -67,6 +67,7 @@
 use crate::domain_ground_band_tests::{page_of, ride};
 use crate::domain_tick_frame_tests::boot_quiet_game;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::{SCORE_FIRST_COLUMN, SCORE_FIRST_ROW, SCORE_GLYPHS, SCORE_GLYPH_ROWS};
 use std::collections::BTreeSet;
 
 /// `$4ABE update_paras`: one pass (遍) over the eight para slots, and the only
@@ -113,6 +114,18 @@ const FORTRESS_FIRST: usize = 16;
 const FORTRESS_LAST: usize = 21;
 const EXEMPT_LEFT: u8 = 0x10;
 const EXEMPT_RIGHT: u8 = 0x15;
+
+/// `$5C12` draws the scoreboard's four BCD digits at columns
+/// [`SCORE_FIRST_COLUMN`]..=its third neighbour, rows 180..=186
+/// ([`SCORE_FIRST_ROW`]); the rightmost is the units — the column the
+/// `$5C47`-`$5C4D` leading-zero suppression never spares. P297: the forced
+/// board scores 0, so the $85 leg's score adds leave `glyph(0) ^ glyph(4)`
+/// in those rows at column 20 — see the sweep witness.
+const SCORE_UNITS_COLUMN: u8 = SCORE_FIRST_COLUMN + 3;
+
+/// `$5C9D + digit * 8`: the machine's digit-glyph table stride — seven glyph
+/// rows, then a pad byte that is code.
+const SCORE_GLYPH_STRIDE: usize = 8;
 
 /// `$4D4A para_stop_row`: 12 landing rows (`$B4..$7D`, five rows per height
 /// unit), then `$4D56` holds an unrelated bit-mask table.
@@ -1232,39 +1245,126 @@ fn a_forced_safe_landing_paints_the_no_chute_body_at_the_stop_row() {
     }
 }
 
-/// The column-independence scan (P296): the two six-row ink laws measured at
+/// The net page XOR the scoreboard leaves in its units column over one pass's
+/// score adds (P297): every add erases the old digit and draws the new one
+/// (`$5BB8` calls `$5C12` twice per change), so a chain's middle passes cancel
+/// and only the two endpoints remain. The units column is drawn whatever it
+/// holds — the `$5C47`-`$5C4D` leading-zero suppression spares only the other
+/// three — so no suppression edge arises at this column. The forced board
+/// scores 0, which makes the $85 leg's chain glyph(0) ^ glyph(4): derived
+/// from [`SCORE_GLYPHS`], the machine's own `$5C9D` table, and measured
+/// byte-for-byte at column 20, rows 180..=186, under every height.
+fn score_units_ink(score_before: u32, score_after: u32) -> [u8; SCORE_GLYPH_ROWS] {
+    let mut ink = [0u8; SCORE_GLYPH_ROWS];
+    for units in [score_before % 10, score_after % 10] {
+        let base = usize::try_from(units).expect("a decimal digit") * SCORE_GLYPH_STRIDE;
+        for (row, &byte) in SCORE_GLYPHS[base..base + SCORE_GLYPH_ROWS]
+            .iter()
+            .enumerate()
+        {
+            ink[row] ^= byte;
+        }
+    }
+    ink
+}
+
+/// The full-sweep leg and ink law (P297): the two six-row ink laws measured at
 /// column 5 — the spray body (P293) and the no-chute body (P295) — re-measured
-/// at the row edges and a fortress-band column. Nothing in the landing
-/// arithmetic names a column: the stop-row table is read by height
-/// (`LDX $4D4A,Y`), the ground write lands at the record's own x (`$43E5,X`),
-/// and the body paint follows the record's x. Column 0 and 39 are the row
-/// edges of the 40-byte screen row (a hidden row-end wrap would show up
-/// there); 19 sits in the fortress band 16..=21 (born `[3,4,4,4,4,3]`,
-/// overwritten here like any column); 5 is the P293/P295 reference column.
+/// at **every** column 0..=39, at all 16 heights, under both forced statuses:
+/// 40 × 16 × 2 = 1280 forced passes. Nothing in the landing arithmetic names
+/// a column: the stop-row table is read by height (`LDX $4D4A,Y`), the ground
+/// write lands at the record's own x (`$43E5,X`), and the body paint follows
+/// the record's x.
 ///
-/// Same winding as the two single-column witnesses — one fresh empty board per
+/// P296's four columns {0, 5, 19, 39} happened to miss the two places where
+/// the full sweep found more than "body only" — a discovery, never a weakening
+/// (the P295 PIVOT shape):
+///
+/// 1. **The two fortress columns do not dig.** The $85 leg is not `Collateral`
+///    at every column: columns 16 and 21 refuse the dig at
+///    `$4B27 CPX #$10` / `$4B2B CPX #$15` — the ledger's「列 16 与列 21 不许挖」
+///    precedent — and fall through to NoCollateral: ground unchanged, +2,
+///    [7,0], zero ink in the column itself. The domain has always modeled the
+///    exemption (`para.x != 16 && para.x != 21`); this sweep is the machine-
+///    side closure. The other 38 columns: dug one, +4, [7,0], spray body.
+///
+/// 2. **Column 20 is the scoreboard's units column.** `$5C12` draws four BCD
+///    digits at columns `$11..=$14`, rows 180..=186 ([`SCORE_FIRST_COLUMN`]
+///    and its three neighbours), and the $85 branch's score adds erase the old
+///    digit and draw the new one — the chain's middle cancels, so the units
+///    column carries glyph(old) ^ glyph(new). The forced board scores 0, so
+///    the 0→4 chain leaves glyph(0) ^ glyph(4) = `[0c,3a,36,30,1c,32,0c]` in
+///    rows 180..=186 — measured byte-for-byte at every height (h=1/2 overlap
+///    the spray body, which XORs; h≥3 disjoint, 13 ink rows). The pre-pass
+///    board holds `0x7f ^ glyph(0)` there (score 0, drawn once at init) and
+///    the post-pass `0x7f ^ glyph(4)`; columns 17..=19 never move (no carry),
+///    and SafeLanding — which scores nothing — leaves rows 180..=186
+///    untouched. This is not the walker's art: the probe's `walk_x_hi = 0` had
+///    already excluded the saboteur standing at column 20.
+///
+/// The $7F leg is SafeLanding at every column — lift +1, score +0, [0,0], the
+/// no-chute body at the stop row, no scoreboard ink (no add, no pass). Same
+/// winding as the two single-column witnesses — one fresh empty board per
 /// pass, heights `1..=16`, statuses `$85`/`$7F` — so a red names the exact
-/// column/height combination. The full 40-column sweep is queued, not claimed.
+/// column/height combination. Statuses beyond `$85`/`$7F` and non-empty
+/// boards remain queued (P292's walker law owns that world).
+
 #[test]
 fn the_two_ink_laws_hold_at_every_scanned_column() {
-    for column in [0u8, 5, 19, 39] {
+    for column in 0u8..=39 {
         for height in 1u8..=16 {
-            // The spray leg ($85): dug one, +4, [7,0], six rows one step lower.
+            // The free-fall leg ($85): the two fortress columns refuse the dig
+            // (NoCollateral, +2, zero column ink); the other 38 dig one and
+            // take the spray body — plus, at the units column, the scoreboard's
+            // net digit XOR.
             let mut m = empty_board_frame(0, 400);
             let score_before = m.current_score();
             let (before, pass) = force_one_pass(&mut m, column, height, 0x85);
+            let score_after = m.current_score();
             let only = pass.landings.first().expect("one landing");
             assert_eq!(pass.landings.len(), 1, "c{column} h{height}: extra landing");
-            assert_eq!(only.leg, Leg::Collateral, "c{column} h{height}: wrong leg");
+            let exempt = column == EXEMPT_LEFT || column == EXEMPT_RIGHT;
+            if exempt {
+                let guard = if column == EXEMPT_LEFT {
+                    GUARD_EDGE_LEFT
+                } else {
+                    GUARD_EDGE_RIGHT
+                };
+                assert_eq!(
+                    only.leg,
+                    Leg::NoCollateral,
+                    "c{column} h{height}: wrong leg"
+                );
+                assert_eq!(
+                    only.refused_at,
+                    Some(guard),
+                    "c{column} h{height}: refused at"
+                );
+                assert_eq!(
+                    m.peek(GROUND_BASE + u16::from(column)),
+                    height,
+                    "c{column} h{height}: the refused column was dug"
+                );
+            } else {
+                assert_eq!(only.leg, Leg::Collateral, "c{column} h{height}: wrong leg");
+                assert_eq!(
+                    only.refused_at, None,
+                    "c{column} h{height}: refused without cause"
+                );
+                assert_eq!(
+                    m.peek(GROUND_BASE + u16::from(column)),
+                    height - 1,
+                    "c{column} h{height}: the column was not dug"
+                );
+            }
             assert_eq!(
-                m.peek(GROUND_BASE + u16::from(column)),
-                height - 1,
-                "c{column} h{height}: the column was not dug"
-            );
-            assert_eq!(
-                m.current_score() - score_before,
-                Leg::Collateral.score(),
-                "c{column} h{height}: the spray did not score four"
+                score_after - score_before,
+                if exempt {
+                    Leg::NoCollateral.score()
+                } else {
+                    Leg::Collateral.score()
+                },
+                "c{column} h{height}: the free-fall score"
             );
             assert_eq!(
                 read_edge(&m).sound,
@@ -1272,19 +1372,28 @@ fn the_two_ink_laws_hold_at_every_scanned_column() {
                 "c{column} h{height}: fall sound"
             );
             let tables = read_tables(&m);
-            let spray = spray_rows(&tables, height).expect("a landing height");
             let mut want = [0u8; 192];
-            for (row, byte) in (spray.0..).zip(&BODY_MASK) {
-                want[usize::from(row)] ^= *byte;
+            if !exempt {
+                let spray = spray_rows(&tables, height).expect("a landing height");
+                for (row, byte) in (spray.0..).zip(&BODY_MASK) {
+                    want[usize::from(row)] ^= *byte;
+                }
+            }
+            if column == SCORE_UNITS_COLUMN {
+                let ink = score_units_ink(score_before, score_after);
+                for (row, byte) in (SCORE_FIRST_ROW..).zip(&ink) {
+                    want[usize::from(row)] ^= byte;
+                }
             }
             let got = column_mask(&m, &before, 0, 191, column);
             let expected: Vec<(u8, u8)> = (0u8..192)
                 .map(|row| (row, want[usize::from(row)]))
                 .collect();
-            assert_eq!(got, expected, "c{column} h{height}: spray ink");
+            assert_eq!(got, expected, "c{column} h{height}: $85 column ink");
 
-            // The safe-landing leg ($7F): lifted one, +0, [0,0], six rows at
-            // the stop row the record fell to.
+            // The chute leg ($7F): SafeLanding at every column — lift one,
+            // score nothing, the no-chute body at the stop row, and no
+            // scoreboard ink (a landing that scores nothing runs no pass).
             let mut m = empty_board_frame(0, 400);
             let score_before = m.current_score();
             let (before, pass) = force_one_pass(&mut m, column, height, 0x7F);
@@ -1316,7 +1425,7 @@ fn the_two_ink_laws_hold_at_every_scanned_column() {
             let expected: Vec<(u8, u8)> = (0u8..192)
                 .map(|row| (row, want[usize::from(row)]))
                 .collect();
-            assert_eq!(got, expected, "c{column} h{height}: no-chute ink");
+            assert_eq!(got, expected, "c{column} h{height}: $7F column ink");
         }
     }
 }
