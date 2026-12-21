@@ -1,0 +1,8 @@
+# p5b155 自对账：sha256（在 workshop 目录 sha256sum -c 本文件）
+# 复算＝node tools/p155_summarize.js <九带目录> <out.json>（九带 run 件＝交付工具字节 v5 重跑，非入库件；静态断言＝node tools/p155_family_y.js 无参）
+# 最终字节门：tail.static.decoderTextQuirk 缺席/五别名站字节表错位/len4 出现 ⇒ summarize J4 throw（v4 旧字节产物实测被拦）
+# 领域线留档：p5b152_alias_attr.md 改名前旧 sha256 14796e64de1dbd6c3fac488046e62904361a9e6dcffc32a865c6b0fec796878c（commit 1332108 版全文；现版＝下行 9b67401a…）——旧全文在领域线册内，本树只留此行
+d6e31bc592a80fa9eb401568db1ef5c935eb58c4bc125f2d31dab441d5bcac39  tools/p155_family_y.js
+2dffc124f394952ec5078af383b8c4b84db5f4ef26afb205e5c238da3b7db62f  tools/p155_summarize.js
+55615af0d64540bd5a654f29268c0e06a2d3e6f713664c18b09489e28dfd1962  evidence/p5b155_family_y.json
+f34e144efe0da6a7e9cac3abf28ef0b13467c27ca11abd4d7903ac82a544bd0a  evidence/p5b155_family_y.md
