@@ -3753,6 +3753,14 @@ fn walker_draw_pass(page: &mut Option<&mut Screen>, walk: &SaboteurWalk) {
     let Some(screen) = page.as_deref_mut() else {
         return;
     };
+    // 【P290】Contract guard — unreachable from machine-shaped states. `walk_x_lo`
+    // has exactly three production writers: the re-seed (`= 0`, PrepAnim), the
+    // right step (`wrapping_add(1)` whose carry re-zeros it at 7), and the left
+    // step (`wrapping_sub(1)` whose borrow re-seeds it at 6); `SaboteurWalk`
+    // derives `Default`, so the byte starts at 0. Every machine-shaped state
+    // therefore carries 0..=6 into this pass — the seven-frame law the two
+    // full-column witnesses pin — and only a hand-crafted state reaches the
+    // panic below.
     let art = crate::screen::walk_art(walk.walk_x_lo).unwrap_or_else(|| {
         panic!(
             "walk animation index {:02X} left the seven-frame table",
@@ -4094,6 +4102,13 @@ fn saboteur_update_anim(side: u8, walk: &mut SaboteurWalk) {
     // (Y = old countdown, tables read from base-minus-one). An out-of-range
     // countdown would index past the seven-byte tables — the machine would
     // read the neighbouring table; the domain panics instead.
+    // 【P290】Contract guard — unreachable from machine-shaped states. The
+    // countdown is `horizontal_mvmt`, and its production writers are exactly
+    // three: 0 (the detector arm), 7 (the re-seed), and the decrement one line
+    // above. The `countdown == 0` arm returns before this point, so the index
+    // is only ever built from countdowns 1..=7 — 0..=6, inside all four tables.
+    // The bounds-checked index below therefore refuses only a hand-crafted
+    // countdown, never a state a machine-shaped frame can arrive in.
     let index = (countdown - 1) as usize;
     let delta = match walk.anim_mode {
         0 => PARA_YMOVE_0[index],
@@ -9461,6 +9476,109 @@ mod saboteur_tests {
         );
         assert_eq!((walk.walk_x_hi, walk.walk_x_lo), (9, 6));
         assert_eq!(walk.walk_y, 0x42);
+    }
+
+    #[test]
+    fn the_right_column_cycle_keeps_every_art_index_inside_the_table() {
+        // 【P290】Full-column witness for the art-table law: from x_lo 0 with
+        // the countdown seeded at 7, the right side takes steps 1..6 and the
+        // seventh carries — x_hi advances once, x_lo re-zeros, and the column
+        // ends spent. Every art index a draw pass would read on the way is
+        // 0..=6 (that induction is what the seven-frame guard stands on), and
+        // the y trail pins the countdown spending table indices 6..0 in order.
+        let mut walk = armed();
+        walk.horizontal_mvmt = 7;
+        walk.walk_x_hi = 10;
+        walk.walk_x_lo = 0;
+        walk.walk_y = 0x40;
+        walk.anim_mode = 0;
+        for step in 1..=7u8 {
+            let (side, walked, _, _) = sabo_once(
+                1,
+                &walk,
+                &[0u8; GROUND_COLUMNS],
+                &[Para::default(); PARA_SLOTS],
+                0,
+                0,
+                0,
+            );
+            assert_eq!(side, 1);
+            assert!(
+                walked.walk_x_lo <= 6,
+                "step {step} put the art index at {}",
+                walked.walk_x_lo
+            );
+            walk = walked;
+        }
+        assert_eq!((walk.walk_x_hi, walk.walk_x_lo), (11, 0));
+        assert_eq!(walk.horizontal_mvmt, 0, "the column ends spent");
+        // 0x40 -2 -2 -2 -1 +0 +1 +1: YMOVE_0 read at indices 6..0.
+        assert_eq!(walk.walk_y, 0x3b);
+    }
+
+    #[test]
+    fn the_left_column_cycle_keeps_every_art_index_inside_the_table() {
+        // The mirror law: the left side borrows at 0 — the first step runs
+        // x_lo through $FF, takes x_hi's borrow, and re-seeds x_lo at 6; the
+        // column then counts down 5..0. Same induction as the right side:
+        // every art index a full column reads is inside 0..=6.
+        let mut walk = armed();
+        walk.horizontal_mvmt = 7;
+        walk.walk_x_hi = 10;
+        walk.walk_x_lo = 0;
+        walk.walk_y = 0x40;
+        walk.anim_mode = 3;
+        for step in 1..=7u8 {
+            let (side, walked, _, _) = sabo_once(
+                2,
+                &walk,
+                &[0u8; GROUND_COLUMNS],
+                &[Para::default(); PARA_SLOTS],
+                0,
+                0,
+                0,
+            );
+            assert_eq!(side, 2);
+            assert!(
+                walked.walk_x_lo <= 6,
+                "step {step} put the art index at {}",
+                walked.walk_x_lo
+            );
+            walk = walked;
+        }
+        assert_eq!((walk.walk_x_hi, walk.walk_x_lo), (9, 0));
+        assert_eq!(walk.horizontal_mvmt, 0, "the column ends spent");
+        // YMOVE_3 sums to zero: the trail ends where it started.
+        assert_eq!(walk.walk_y, 0x40);
+    }
+
+    #[test]
+    #[should_panic(expected = "left the seven-frame table")]
+    fn an_art_index_past_the_seventh_frame_is_refused_rather_than_silently_drawn() {
+        // 【P290】Boundary witness for the same guard: only a hand-crafted state
+        // carries x_lo = 7 into a draw pass — the write-site induction rules
+        // that out for machine-shaped states — and the domain refuses rather
+        // than merging the machine's own answer (the scratch copy at `$5B58`,
+        // the frame drawn last time) as if it were one of the seven frames.
+        let mut side = 1u8;
+        let mut walk = armed();
+        walk.walk_x_lo = 7;
+        walk.horizontal_mvmt = 1;
+        walk.anim_mode = 0;
+        let mut ground = [0u8; GROUND_COLUMNS];
+        let mut gun = 0u8;
+        let paras = [Para::default(); PARA_SLOTS];
+        let mut page = Screen::new();
+        let _ = check_sabotage_with_screen(
+            &mut side,
+            &mut walk,
+            &mut ground,
+            &paras,
+            0,
+            0,
+            &mut gun,
+            &mut page,
+        );
     }
 
     /// Runs `check_sabotage` once and keeps the 【P227b】 edge report as a fifth
