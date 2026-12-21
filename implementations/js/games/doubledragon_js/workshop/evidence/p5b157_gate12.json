@@ -1,0 +1,243 @@
+{
+ "schema": "dd2-gate12/v1",
+ "generatedBy": "tools/p157_summarize.js",
+ "bands": [
+  "boss",
+  "over",
+  "pause"
+ ],
+ "perBand": {
+  "boss": {
+   "frames": 60000,
+   "boots": 2,
+   "gate": {
+    "n": 94,
+    "aHist": {
+     "00": 75,
+     "03": 19
+    },
+    "r12Hist": {
+     "00": 75,
+     "03": 19
+    },
+    "mismatch": 0,
+    "mismatchFirst": []
+   },
+   "taken": {
+    "n": 19,
+    "aHist": {
+     "03": 19
+    }
+   },
+   "notTaken": {
+    "n": 75,
+    "aHist": {
+     "00": 75
+    }
+   },
+   "otherOutcome": {},
+   "entry": {
+    "n": 94,
+    "prevHist": {
+     "ph$ae76": 94
+    }
+   },
+   "entryMinusGate": 0,
+   "w12": {
+    "n": 9284,
+    "pokeHits": 0,
+    "perPh": {
+     "ph$b485": {
+      "n": 8984,
+      "vals": {
+       "ff": 425,
+       "00": 7500,
+       "01": 1059
+      }
+     },
+     "ph$ae00": {
+      "n": 219,
+      "vals": {
+       "02": 82,
+       "03": 137
+      }
+     },
+     "ph$ae1d": {
+      "n": 75,
+      "vals": {
+       "00": 75
+      }
+     },
+     "ph$1d205": {
+      "n": 3,
+      "vals": {
+       "ff": 3
+      }
+     },
+     "ph$1d21f": {
+      "n": 3,
+      "vals": {
+       "64": 3
+      }
+     }
+    }
+   },
+   "p156": {
+    "bypassBCS": 19,
+    "jsrSiteB082": 75
+   }
+  },
+  "over": {
+   "frames": 20300,
+   "boots": 1,
+   "gate": {
+    "n": 42,
+    "aHist": {
+     "00": 38,
+     "03": 3,
+     "02": 1
+    },
+    "r12Hist": {
+     "00": 38,
+     "03": 3,
+     "02": 1
+    },
+    "mismatch": 0,
+    "mismatchFirst": []
+   },
+   "taken": {
+    "n": 4,
+    "aHist": {
+     "03": 3,
+     "02": 1
+    }
+   },
+   "notTaken": {
+    "n": 38,
+    "aHist": {
+     "00": 38
+    }
+   },
+   "otherOutcome": {},
+   "entry": {
+    "n": 42,
+    "prevHist": {
+     "ph$ae76": 42
+    }
+   },
+   "entryMinusGate": 0,
+   "w12": {
+    "n": 4584,
+    "pokeHits": 0,
+    "perPh": {
+     "ph$b485": {
+      "n": 4362,
+      "vals": {
+       "ff": 153,
+       "00": 4209
+      }
+     },
+     "ph$ae00": {
+      "n": 180,
+      "vals": {
+       "02": 131,
+       "03": 49
+      }
+     },
+     "ph$ae1d": {
+      "n": 38,
+      "vals": {
+       "00": 38
+      }
+     },
+     "ph$1d205": {
+      "n": 2,
+      "vals": {
+       "ff": 2
+      }
+     },
+     "ph$1d21f": {
+      "n": 2,
+      "vals": {
+       "74": 2
+      }
+     }
+    }
+   },
+   "p156": {
+    "bypassBCS": 4,
+    "jsrSiteB082": 38
+   }
+  },
+  "pause": {
+   "frames": 3600,
+   "boots": 1,
+   "gate": {
+    "n": 3,
+    "aHist": {
+     "00": 3
+    },
+    "r12Hist": {
+     "00": 3
+    },
+    "mismatch": 0,
+    "mismatchFirst": []
+   },
+   "taken": {
+    "n": 0,
+    "aHist": {}
+   },
+   "notTaken": {
+    "n": 3,
+    "aHist": {
+     "00": 3
+    }
+   },
+   "otherOutcome": {},
+   "entry": {
+    "n": 3,
+    "prevHist": {
+     "ph$ae76": 3
+    }
+   },
+   "entryMinusGate": 0,
+   "w12": {
+    "n": 282,
+    "pokeHits": 0,
+    "perPh": {
+     "ph$b485": {
+      "n": 271,
+      "vals": {
+       "ff": 57,
+       "00": 214
+      }
+     },
+     "ph$ae00": {
+      "n": 8,
+      "vals": {
+       "02": 6,
+       "03": 2
+      }
+     },
+     "ph$ae1d": {
+      "n": 3,
+      "vals": {
+       "00": 3
+      }
+     }
+    }
+   },
+   "p156": {
+    "bypassBCS": 0,
+    "jsrSiteB082": 3
+   }
+  }
+ },
+ "claims": {
+  "L1": "闸门守恒：到达 ph$0b076（CMP 末）后恰一条到达以其为 prev＝taken($b085)/notTaken($b078)/其它具名（NMI 插入落 other）",
+  "L2": "跨批互钉：taken＝p156 旁路笔（prev ph$b076）、notTaken＝p156 jsrSite$b082 到达——两条独立通道同数（p156 的 famAdj/post 口径 vs 本批闸门结果口径）",
+  "L3": "A 值域＝CMP/BCS 机器语义的动态复核：taken 全 A≥2、notTaken 全 A<2（A 于闸门时刻采样）",
+  "L4": "入边枚举：进入 $b072 的 prev 边具名；entry.n−gate.n 单列＝其它入边候选（不解释）",
+  "scope": "A≠ram[$12] 单列=mismatch（NMI 在 LDA $12 与采样之间改写可致合法不等，不构成异常证明）；$12 的领域语义本批不判；W12 不含 pokes 直写（pokeHits 单列）；RMW 同值两笔口径＝bus.write 笔数"
+ }
+}
