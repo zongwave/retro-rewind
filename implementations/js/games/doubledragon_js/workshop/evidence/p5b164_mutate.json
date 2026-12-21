@@ -1,0 +1,198 @@
+{
+ "schema": "dd2-p5b164-battery/v1",
+ "band": "pause",
+ "source": "p164_pause.jsonl",
+ "cells": [
+  {
+   "cell": "BASE",
+   "expect": "GREEN",
+   "verdict": "GREEN",
+   "gate": "W1",
+   "note": "不突变：全绿才继续"
+  },
+  {
+   "cell": "R1",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "meta.tapeSha 换假 sha",
+   "msg": null
+  },
+  {
+   "cell": "R2",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "meta.producerSha 换假 sha（仪器换件即红）",
+   "msg": null
+  },
+  {
+   "cell": "R3",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "tail.frames +1（⇄meta.frames 失配）",
+   "msg": null
+  },
+  {
+   "cell": "R4",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "tail.boots +1（≠resets+1）",
+   "msg": null
+  },
+  {
+   "cell": "R5",
+   "expect": "RED",
+   "want": "W1",
+   "verdict": "CAUGHT",
+   "gate": "W1",
+   "note": "站点换名 ram$07e0（解析不出 ph）",
+   "msg": null
+  },
+  {
+   "cell": "R6",
+   "expect": "RED",
+   "want": "W1",
+   "verdict": "CAUGHT",
+   "gate": "W1",
+   "note": "boot 站点挪到 ph$1483e（前 6 字节无存储类指令）",
+   "msg": null
+  },
+  {
+   "cell": "R7",
+   "expect": "RED",
+   "want": "W1",
+   "verdict": "CAUGHT",
+   "gate": "W1",
+   "note": "sta $0730,x 的 cell 挪到 $0930（base+$FF 窗外）",
+   "msg": null
+  },
+  {
+   "cell": "R8",
+   "expect": "RED",
+   "want": "W2",
+   "verdict": "CAUGHT",
+   "gate": "W2",
+   "note": "mirrorBad=1（读到的≠最后写入）",
+   "msg": null
+  },
+  {
+   "cell": "R9",
+   "expect": "RED",
+   "want": "W2",
+   "verdict": "CAUGHT",
+   "gate": "W2",
+   "note": "mirrorOk −1（镜像和⇄gateReads 破）",
+   "msg": null
+  },
+  {
+   "cell": "R10",
+   "expect": "RED",
+   "want": "W3",
+   "verdict": "CAUGHT",
+   "gate": "W3",
+   "note": "站点 n −1（Σn⇄writesMain+nb 破）",
+   "msg": null
+  },
+  {
+   "cell": "R11",
+   "expect": "RED",
+   "want": "W3",
+   "verdict": "CAUGHT",
+   "gate": "W3",
+   "note": "writesMain −1（⇄ΣnMain 破）",
+   "msg": null
+  },
+  {
+   "cell": "R12",
+   "expect": "RED",
+   "want": "W3",
+   "verdict": "CAUGHT",
+   "gate": "W3",
+   "note": "站点 nMain −1（⇄该站主窗 cells 和破）",
+   "msg": null
+  },
+  {
+   "cell": "R13",
+   "expect": "RED",
+   "want": "W4",
+   "verdict": "CAUGHT",
+   "gate": "W4",
+   "note": "主窗 0734 添写入值 $ff（值域 {00,01,81} 破）",
+   "msg": null
+  },
+  {
+   "cell": "R14",
+   "expect": "RED",
+   "want": "W5",
+   "verdict": "CAUGHT",
+   "gate": "W5",
+   "note": "非零读数挪成零（⇄p163 early 破，总数不动）",
+   "msg": null
+  },
+  {
+   "cell": "R15",
+   "expect": "RED",
+   "want": "W5",
+   "verdict": "CAUGHT",
+   "gate": "W5",
+   "note": "零读数在 x 间挪格（Σ与非零都不动，逐格分布⇄p163 破）",
+   "msg": null
+  },
+  {
+   "cell": "R16",
+   "expect": "RED",
+   "want": "W5",
+   "verdict": "CAUGHT",
+   "gate": "W5",
+   "note": "readv 删一条（Σreadv⇄p163 x<4 入口破）",
+   "msg": null
+  },
+  {
+   "cell": "G1",
+   "expect": "GREEN",
+   "want": null,
+   "verdict": "GREEN",
+   "gate": "W1",
+   "note": "正对照：只改 ctx 帧号（只登记）",
+   "msg": null
+  },
+  {
+   "cell": "G2",
+   "expect": "GREEN",
+   "want": null,
+   "verdict": "GREEN",
+   "gate": "W1",
+   "note": "正对照：只改 xs 直方（只登记）",
+   "msg": null
+  },
+  {
+   "cell": "G3",
+   "expect": "GREEN",
+   "want": null,
+   "verdict": "GREEN",
+   "gate": "W1",
+   "note": "正对照：只改 producer.vals（只登记）",
+   "msg": null
+  },
+  {
+   "cell": "B1",
+   "expect": "GREEN",
+   "want": null,
+   "verdict": "GREEN",
+   "gate": "W1",
+   "note": "已声明盲区：追加行不该被判据逮住",
+   "msg": null
+  }
+ ],
+ "tally": {
+  "GREEN": 5,
+  "CAUGHT": 16
+ }
+}
