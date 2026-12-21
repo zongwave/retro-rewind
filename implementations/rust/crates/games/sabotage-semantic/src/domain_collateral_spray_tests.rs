@@ -24,11 +24,19 @@
 //!
 //! # The three legs and what each leaves at the boundary
 //!
-//! | leg | ground column | `$6CD5/$6CD6` | score | bursts |
-//! |-----|---------------|----------------|-------|--------|
-//! | `$4B6B` SafeLanding | `+1` (`$4B73`) | `0/0` (`$4B6D`,`$4B70`) | `+0` | none |
-//! | `$4B4E` NoCollateral | unchanged | `7/0` (`$4B50`,`$4B57`) | `+2` | one |
-//! | `$4B2F` Collateral | `-1` (`$4B2F`) | `7/0` (falls through) | `+4` | two |
+//! | leg | ground column | `$6CD5/$6CD6` | score | bursts | page ink at the boundary |
+//! |-----|---------------|----------------|-------|--------|--------------------------|
+//! | `$4B6B` SafeLanding | `+1` (`$4B73`) | `0/0` (`$4B6D`,`$4B70`) | `+0` | none | six-row no-chute body at the stop row (P295) |
+//! | `$4B4E` NoCollateral | unchanged | `7/0` (`$4B50`,`$4B57`) | `+2` | one | none (P293) |
+//! | `$4B2F` Collateral | `-1` (`$4B2F`) | `7/0` (falls through) | `+4` | two | six-row spray body one step lower (P293) |
+//!
+//! The boundary-ink column is measured, not read off the listing. Two of the
+//! three legs leave six rows of `$4BCB` art in the landing column within one
+//! `step()` at `$4ABE`: the SafeLanding leg's `$4B76` store sets the draw latch
+//! to `$FF` (bit 7 set), so its sprite merge picks the no-chute body over the
+//! ten-row chute and lays it at the stop row the record fell to; the Collateral
+//! leg's `$4B3D` merge paints the spray body one table step lower. Only the
+//! NoCollateral refusal leaves the column alone.
 //!
 //! The spray leg runs `JSR $5BB8` twice (`$4B44`, `$4B61`) and `JSR $4D36` twice
 //! (`$4B4B`, `$4B5A`) because `$4B47` falls through into `$4B4E`: a spray is
@@ -760,7 +768,11 @@ fn empty_board_frame(seed: u32, limit: u32) -> SemanticMachine {
 
 /// Wind the board up so one pass must take the leg a record at `column`/`height`
 /// takes with `status`, then run exactly that pass. Returns the page as it was on
-/// entry and the pass report.
+/// entry and the pass report. The seed puts the record one row past its stop row
+/// after the first motion: a countdown (`$85` style) falls three rows, so it
+/// seeds `stop_row - 2` (saturating — P293: height 12's `$01` stop row wrapped
+/// to 255 in `u8`); a chute falls one row, so it seeds `stop_row` itself and
+/// lands within the same pass (P295).
 fn force_one_pass(m: &mut SemanticMachine, column: u8, height: u8, status: u8) -> (Vec<u8>, Pass) {
     let tables = read_tables(m);
     for index in 0..PARA_BYTES as u16 {
@@ -770,8 +782,13 @@ fn force_one_pass(m: &mut SemanticMachine, column: u8, height: u8, status: u8) -
     m.poke(GROUND_BASE + u16::from(column), height);
     m.poke(PARA_BASE + F_STATUS as u16, status);
     m.poke(PARA_BASE + F_X as u16, column);
-    m.poke(PARA_BASE + F_Y as u16, stop_row.saturating_sub(2));
-    m.poke(PARA_BASE + F_OLD_Y as u16, stop_row.saturating_sub(2));
+    let seed_y = if (status as i8) > 0 {
+        stop_row
+    } else {
+        stop_row.saturating_sub(2)
+    };
+    m.poke(PARA_BASE + F_Y as u16, seed_y);
+    m.poke(PARA_BASE + F_OLD_Y as u16, seed_y);
     let pre = read_edge(m);
     let before = page_of(m);
     run_the_pass(m);
@@ -1160,6 +1177,59 @@ fn a_forced_flat_column_refuses_the_spray() {
     let got = column_mask(&m, &before, 0, 191, column);
     let expected: Vec<(u8, u8)> = (0u8..192).map(|row| (row, 0u8)).collect();
     assert_eq!(got, expected, "a refused spray still left ink");
+}
+
+/// The third leg's boundary ink, measured (P295): a chute record's SafeLanding
+/// lifts the column (`$4B73`, `+1` — at height 16 the lift writes 17, past the
+/// debt threshold: the lift is a write, not a read, P289b's W2 law), arms the
+/// sound `0/0`, scores nothing — and paints the **landed soldier** into the
+/// column at the step boundary. The `$4B76` store sets the draw latch to `$FF`
+/// (bit 7 set), so the sprite merge picks the six-row no-chute body (`$4BCB`)
+/// over the ten-row chute and lays it at the stop row the record fell to — rows
+/// `stop_row+4..=stop_row+9`, and nothing else in the column. With P293's
+/// collateral spray body and the flat refusal's zero, all three legs now have
+/// their boundary ink attributed.
+#[test]
+fn a_forced_safe_landing_paints_the_no_chute_body_at_the_stop_row() {
+    for height in 1u8..=16 {
+        let mut m = empty_board_frame(0, 400);
+        let column = 5;
+        let score_before = m.current_score();
+        let (before, pass) = force_one_pass(&mut m, column, height, 0x7F);
+        let only = pass.landings.first().expect("one landing");
+        assert_eq!(pass.landings.len(), 1, "height {height}: extra landing");
+        assert_eq!(only.leg, Leg::SafeLanding, "height {height}: wrong leg");
+        assert_eq!(
+            m.peek(GROUND_BASE + u16::from(column)),
+            height + 1,
+            "height {height}: the column was not lifted"
+        );
+        assert_eq!(
+            m.current_score() - score_before,
+            Leg::SafeLanding.score(),
+            "height {height}: a safe landing scored"
+        );
+        assert_eq!(
+            read_edge(&m).sound,
+            [0, 0],
+            "height {height}: the safe sound pair was not armed"
+        );
+        // The `$4B76` store ($FF) makes the sprite merge paint the no-chute body
+        // at the stop row the record fell to: rows stop_row+4..=stop_row+9. The
+        // erase leg is inert (the forced record's old_status is 0), so this body
+        // is the whole-column ink — measured the same way as the spray witness.
+        let tables = read_tables(&m);
+        let body = body_rows(tables.stop_row[usize::from(height)]);
+        let mut want = [0u8; 192];
+        for (row, byte) in (body.0..).zip(&BODY_MASK) {
+            want[usize::from(row)] ^= *byte;
+        }
+        let got = column_mask(&m, &before, 0, 191, column);
+        let expected: Vec<(u8, u8)> = (0u8..192)
+            .map(|row| (row, want[usize::from(row)]))
+            .collect();
+        assert_eq!(got, expected, "height {height}: the column's paint");
+    }
 }
 
 /// Print probe: the whole ladder, seed by seed, plus every free-fall landing the
