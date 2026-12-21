@@ -31,6 +31,8 @@ mod domain_game_over_tests;
 #[cfg(test)]
 mod domain_shrapnel_gate_freshness_tests;
 #[cfg(test)]
+mod domain_shrapnel_write_log_tests;
+#[cfg(test)]
 mod domain_text_author_tests;
 #[cfg(test)]
 mod domain_text_page_tests;
