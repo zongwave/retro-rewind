@@ -1232,6 +1232,95 @@ fn a_forced_safe_landing_paints_the_no_chute_body_at_the_stop_row() {
     }
 }
 
+/// The column-independence scan (P296): the two six-row ink laws measured at
+/// column 5 — the spray body (P293) and the no-chute body (P295) — re-measured
+/// at the row edges and a fortress-band column. Nothing in the landing
+/// arithmetic names a column: the stop-row table is read by height
+/// (`LDX $4D4A,Y`), the ground write lands at the record's own x (`$43E5,X`),
+/// and the body paint follows the record's x. Column 0 and 39 are the row
+/// edges of the 40-byte screen row (a hidden row-end wrap would show up
+/// there); 19 sits in the fortress band 16..=21 (born `[3,4,4,4,4,3]`,
+/// overwritten here like any column); 5 is the P293/P295 reference column.
+///
+/// Same winding as the two single-column witnesses — one fresh empty board per
+/// pass, heights `1..=16`, statuses `$85`/`$7F` — so a red names the exact
+/// column/height combination. The full 40-column sweep is queued, not claimed.
+#[test]
+fn the_two_ink_laws_hold_at_every_scanned_column() {
+    for column in [0u8, 5, 19, 39] {
+        for height in 1u8..=16 {
+            // The spray leg ($85): dug one, +4, [7,0], six rows one step lower.
+            let mut m = empty_board_frame(0, 400);
+            let score_before = m.current_score();
+            let (before, pass) = force_one_pass(&mut m, column, height, 0x85);
+            let only = pass.landings.first().expect("one landing");
+            assert_eq!(pass.landings.len(), 1, "c{column} h{height}: extra landing");
+            assert_eq!(only.leg, Leg::Collateral, "c{column} h{height}: wrong leg");
+            assert_eq!(
+                m.peek(GROUND_BASE + u16::from(column)),
+                height - 1,
+                "c{column} h{height}: the column was not dug"
+            );
+            assert_eq!(
+                m.current_score() - score_before,
+                Leg::Collateral.score(),
+                "c{column} h{height}: the spray did not score four"
+            );
+            assert_eq!(
+                read_edge(&m).sound,
+                [7, 0],
+                "c{column} h{height}: fall sound"
+            );
+            let tables = read_tables(&m);
+            let spray = spray_rows(&tables, height).expect("a landing height");
+            let mut want = [0u8; 192];
+            for (row, byte) in (spray.0..).zip(&BODY_MASK) {
+                want[usize::from(row)] ^= *byte;
+            }
+            let got = column_mask(&m, &before, 0, 191, column);
+            let expected: Vec<(u8, u8)> = (0u8..192)
+                .map(|row| (row, want[usize::from(row)]))
+                .collect();
+            assert_eq!(got, expected, "c{column} h{height}: spray ink");
+
+            // The safe-landing leg ($7F): lifted one, +0, [0,0], six rows at
+            // the stop row the record fell to.
+            let mut m = empty_board_frame(0, 400);
+            let score_before = m.current_score();
+            let (before, pass) = force_one_pass(&mut m, column, height, 0x7F);
+            let only = pass.landings.first().expect("one landing");
+            assert_eq!(pass.landings.len(), 1, "c{column} h{height}: extra landing");
+            assert_eq!(only.leg, Leg::SafeLanding, "c{column} h{height}: wrong leg");
+            assert_eq!(
+                m.peek(GROUND_BASE + u16::from(column)),
+                height + 1,
+                "c{column} h{height}: the column was not lifted"
+            );
+            assert_eq!(
+                m.current_score() - score_before,
+                Leg::SafeLanding.score(),
+                "c{column} h{height}: a safe landing scored"
+            );
+            assert_eq!(
+                read_edge(&m).sound,
+                [0, 0],
+                "c{column} h{height}: safe sound pair"
+            );
+            let tables = read_tables(&m);
+            let body = body_rows(tables.stop_row[usize::from(height)]);
+            let mut want = [0u8; 192];
+            for (row, byte) in (body.0..).zip(&BODY_MASK) {
+                want[usize::from(row)] ^= *byte;
+            }
+            let got = column_mask(&m, &before, 0, 191, column);
+            let expected: Vec<(u8, u8)> = (0u8..192)
+                .map(|row| (row, want[usize::from(row)]))
+                .collect();
+            assert_eq!(got, expected, "c{column} h{height}: no-chute ink");
+        }
+    }
+}
+
 /// Print probe: the whole ladder, seed by seed, plus every free-fall landing the
 /// census saw (normally none).
 #[test]
