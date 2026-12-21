@@ -52,7 +52,7 @@ v1 收口于区间内第一条 RTS，把子程序返回当成本例程返回；�
 | `$af97` | $a0 | `ldy` | 216 | 216 | 8 | 42/12/0 | 0 | 53 | 1 | 1 | 241 | 162 | 0 |
 
 - **非空落点三带 `rts` 合计 0**：11 个落点共 2923 笔区间收口，理由只有 `dispatch-inside`(2807) 与 `cap`(116)。在观测带内，`$AE79` 表除 A=0 外没有任何一项以深度归零的 RTS 交回外层。
-- 静态对照（不跟随分支）在 `$aec0`、`$af2b`、`$aeda` 上扫满 256 条仍不见 RTS 且含 24 条分支 ⇒ 它只能证“起始段不以 RTS 收尾”，不能证可达集；“其中分支”就是这条对照的弱点标注。
+- 静态对照（不跟随分支）在 `$aec0`、`$af2b`、`$aeda` 上扫满 256 条仍不见 RTS、分支分别 24/17/24 条 ⇒ 它只能证“起始段不以 RTS 收尾”，不能证可达集；“其中分支”就是这条对照的弱点标注。
 - 最大深度 9（`$b072`）＝区间内最深嵌到第 9 层子程序；`cap` 区间（三带 116 笔）说明至少跑满 400 条指令仍未返回。
 - 零页常驻代码 `$07f0`/`$07f3` 落在区间内的笔数见末列（pause 全 0，boss/over 有）⇒ 那圈代码大多跑在派发区间之外；只发布笔数与地址，不判它是谁装的。
 
@@ -95,8 +95,8 @@ v1 收口于区间内第一条 RTS，把子程序返回当成本例程返回；�
 | `T11_unb` | $b08a 有一条 RTS 时深度未归零 | CAUGHT | Error: L2 深度未归零就收口 boss $b08a 1 |
 | `T12_reason` | $b08a 的一条 dispatch-inside 被记成未登记理由 mystery | CAUGHT | Error: L5 未登记的收口理由 boss $b08a mystery |
 | `T13_newtgt` | 冒出一个 p158 没有的落点＋从 $b08a 借 3 笔（Σ 守恒 ⇒ 必撞逐格对账；不借则撞 Σ 与 p158 总数：两扇门都堵） | CAUGHT | Error: L1 落点笔数≠p158 boss $b08a 340 vs 343 |
-| `X1_nongrip` | 在册无牙面：改发布的签名直方 sigTop（不参与判据） | REGISTERED-NONGRIP（无牙面） | SUMMARIZE PASS -> /tmp/p159mut_X1_nongrip/o.json |
-| `X2_nongrip` | 在册无牙面：改零页常驻代码的发布列 ramTop/ramArrivals（不参与判据） | REGISTERED-NONGRIP（无牙面） | SUMMARIZE PASS -> /tmp/p159mut_X2_nongrip/o.json |
+| `X1_nongrip` | 在册无牙面：改发布的签名直方 sigTop（不参与判据） | REGISTERED-NONGRIP（无牙面） | summarize 仍 PASS |
+| `X2_nongrip` | 在册无牙面：改零页常驻代码的发布列 ramTop/ramArrivals（不参与判据） | REGISTERED-NONGRIP（无牙面） | summarize 仍 PASS |
 | `G1_green` | 绿控：不改字节应 PASS | GREEN-OK（绿控） | SUMMARIZE PASS -> /tmp/p159mut_G1_green/o.json |
 
 除绿控外无 MISS、无 BAD：每条判据都被一次突变跑红过，两处发布列被证明无牙。
