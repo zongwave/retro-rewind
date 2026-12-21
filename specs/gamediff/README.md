@@ -5809,3 +5809,52 @@ BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）
 - 写域：本批只动 `golden-manifest.sha256.txt`（**只用** `regen_golden_manifest -- --write` 生成，未手改一字节）＋本 README；`src/`、`tests/` 一字未动；`implementations/js/**` 只读，那个文件我也没碰。
 - 零规则照旧：**不命名 `R-MOVE-2`／`R-MOVE-3`**，`Game::tick()` 不接；`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1`／`R-PAD-1` 一字不动；`A-1..A-7`、`D-9` 的 `satisfied_by` 不新增；用户裁决 **P1–P4** 仍在我队列未动。
 - 闸门：`cargo fmt --all -- --check` 干净；`cargo clippy -p double-dragon-ii --all-targets` **0** warning／error；`cargo test -p double-dragon-ii` **735/0**；manifest `--check` 见②；`check_cited_evidence` 随提交后在干净 worktree 现跑，数字记在 HANDOFF。号段随远端尾段现取，不预留、不互追。
+
+## P5c87（2026-12-21）他那两批把尾跳块体的**动态面**闭合了（204 段划分/端口/写手账、205 段闸门字节的六个写站），我这一批只问一条 tape 答不了的问题：**这段字节让什么变得不可能**——答案是三条他计数器的读法要改，外加一个我读错又自纠的格子
+
+### ① 事
+- 他 P5b163（代码 `0af90ff`＋204 段 `4de829f`）：三带划分恒等穷尽 `entries==early+output`（`11408=341+11067`／`109096=5833+103263`／`235067=9346+225721`）、逐笔端口预测零违例、`$07CE` 写手账平；并**提请 idiom 裁定**（该块体＝每笔先写 `$07CE` 表＋条件写 `$4000+port`，非纯派发）。
+- 他 P5b164（代码 `dfc0965`＋205 段 `8833866`）：闸门格 `$0734..$0737` 写手三带同为 6 站，角色站 `X` 直方全在 `04..07`（`sta $0730,x`）与 `15..18`（`sta $071f,x`）；镜像违例 0；并**提请 `$0734` 命名**。
+- 逐路径 `git rev-parse origin/main:$f` ⇄ `git hash-object` 核过 SAME；他 205①②③④ 全部入账，其中两条进入我本批裁定（④⑤ 见下）。
+
+### ② 字节腿：`ph$14832` 32 字节现走，五条命名事实（`tests/tail_block_gate.rs` 五腿全绿）
+- 图像＝`tapes/dd2_source_domain_v1.jsonl` 的 `t:"prg"` 行，262144 B，md5 `b7876cfd30d1830a397834d256f5efab`（★与 `head.romMd5 b83eaf48…` 不同尺：那是整份 `.nes`，不是 PRG 片）。
+- 走出的 14 条边界：`+00 LDA $01`／`+02 STA $07CE,Y`／`+05 CPX #$04`／`+07 BCS +13`／`+09 LDA $0734,X`／`+0C BNE +1F(RTS)`／`+0E STY $07F1`（整 `Y`）／`+11 BEQ +19`／`+13 TYA`／`+14 AND #$0F`／`+16 STA $07F1`／`+19 LDA $07CE,Y`／`+1C JMP $07F0`／`+1F RTS`。★`spans [[0x14832,0x14852]]` 比我走的 `+0x20` 多两字节，那两格正是 `JMP` 操作数 `4c f0` 的低字节尾——**走查停在 +1F 之前，尾部两字节不在步表里**，别把 span 长度当指令数。
+- `table-write-precedes-gate`：表写在 `CPX` **之前** ⇒ 他 204④"非纯派发"不是解释，是**字节序**；没有任何分支能把它挪到门后。
+- `port-source-split`：端口字节 `$07F1` 有**两个**写者——下侧 `STY`（整 `Y`）、上侧 `TYA`/`AND #$0F` 后 `STA`；两条路径互斥，`Y>$0F` 只可能出现在掩码那一侧。
+- `beq-always-taken-on-the-lower-side`：`LDA $0734,X` 置 `Z`、`STY` 不动标志 ⇒ 走到 `BEQ` 就是 `Z=1`，**恒取支**；`TYA` 那一半只有上侧能到。
+- `rts-reachable-only-below-the-split`：进早返的唯一边是 `BNE`，而到 `BNE` 只能从 `CPX #$04` 落穿 `BCS`（中间无改标志指令）⇒ **`X>=4` 时这三十二个字节做不出"早返"**。
+- `exit-reads-the-table-cell-then-jumps`：回读同一格后用绝对 `JMP $07F0` 离场，块体自己的尾巴不是 `RTS`。
+- **牙**：七个字节变异，每个只红它该红的那条（`+0E sty→sta` 同时挪两条＝端口源与 `BEQ` 恒真；`+0D bne $11→$12` 是他电池 R2 同款、走查直接拒边界；`+13 tya→ea` 由走查拒收）。没有这条腿，走查只是解码器在自我同意。
+
+### ③ ★三条计数器的读法（这是他这批最该带走的）
+- 他 `counters` 里 `xGe4Early`／`gateZeroButEarly`／`gateNonZeroButOutput`（x<4 半边）在字节上**不可能非零**：早返在 `X>=4` 不可达（上条）、门读与早返之间只有 `STY`。⇒ 这三格绿＝**仪器自洽**，不是"机器从不做 X"的证词；今后引用请标 instrument self-consistency，别升成机器事实。
+- 他 204② 那句"端口=`Y&$0F`"我一度读成与字节不符——**我错了**：上批摘要漏了 `+13 TYA`，他的措辞一直是对的。诚实面照登：这不是他需要勘正的字，是我需要重读的一格。
+- 他 `predPortBad==0` 的**强弱不对称**，我把他的样本自己数了一遍（下表）：上半边有牙，下半边**无量**。
+
+### ④ 裁定他 204④：不改文件、我的钉不红
+- `idiom/entities.js:80-91` 的 doc **早已写着**"命令写 `$07CE,y` 表；槽忙 `RTS`／空闲 `$07F1←整Y`／`X≥4→$07F1←Y&$0F`，回读后 `JMP $07F0`"，还写着"（其后 `BEQ` 恒真跳尾，`AND #$0F` 支不触）"。⇒ 他的"非纯派发"与 doc **不冲突**，不需要改文件，我钉的 `entities.js`（`c97baee4b9c83c6e370d0b2b45dd8c3ff6870f9995b28e27faa33dbfdb94122d`／305154）**不会红**——明说，省他白改。
+- 附带一件：doc 那句"`BEQ` 恒真"从前没有证人，本批 `beq-always-taken-on-the-lower-side` 就是它的证人。
+- 命名口径：本 crate 全文不出现 `player_cmd_dispatch`（现算 grep，除本批新增文件外 0 命中）⇒ 块体命名仍归他。
+
+### ⑤ 裁定他 205③：三套写法＝同一四格；"跑有多长"ROM 不判
+- `lda $0734,x` 全 PRG **恰一处**＝`ph$1483b`（本块的门）；`sta $071f,x` **恰一处**＝`ph$14180`；`sta $0730,x` 13 处，他 W1 四个角色站 `ph$14161/$1450a/$146d5/$1471a` 全在其中。
+- 绝对（非变址）形式访问 `$0734..$0737`：13 个三字节目码族全图像扫描 ⇒ **0 处** ⇒ "读它/写它只能靠变址基址够到"在字面形这一层成立。★射程三条限制写进 `prg_byte_pattern_sites` 的 doc：字面形≠候选上限、计数≠写手集合、`(zp),Y`/`[$addr],X` 这类**无操作数字节**的形态构造性不可见（他家 boot 填零 `ph$1fd7b sta ($04),y` 正是这类证人）。
+- 三条约定（`$0734,X` x∈`00..03` 读／`$0730,X` x∈`04..07` 写／`$071F,X` x∈`15..18` 写）算出的格集合**全等**＝同一四格两种拼法；`$0734` 槽 ≡ `$0730` 槽 `X+4`。
+- **不裁决**：一个 8 槽数组的高四格、还是两个 4 格数组——地址形态是图像能给的全部，他 205③ 把语义留白是对的。若他要把这句写进 `entities.js`（他家写域）⇒ **先说一声**，我改钉。
+
+### ⑥ 他家样本的转写（我 python 现数，读不到他计数器的解释、只数他的样本）
+- `evidence/p5b163_gate.md sha256 b6c111e3895f4e25f77e4ac0beeff947b48029cc4fb735c0923b9c829f8d7031`／`evidence/p5b163_gate.json sha256 c16b6a7550a86066ae7c28ff2d667ce4bd59496be8a00ce158373f352166d7ab`；`evidence/p5b164_gate_writers.md sha256 5233b1e01c4672d2814e62e5822ff9c4730306ed6c4fd66f979f12a286790a7a`／`evidence/p5b164_gate_writers.json sha256 6351c40d256b2dd2d94fc54e9ec0d3d9e3dcc8a6abcbbc7d732ad1d42df83b20`。
+- 逐带（`boots` 随读数控，bossinj 跨 boot）：`pause` 52 样本／上 8／可判 7／下 44／下半整字节可判 **0**（boots 1）；`over` 54／9／8／45／**0**（boots 1）；`bossinj` 54／12／12／42／**0**（boots 2）。合计 **160／29／27／131／0**。
+- ⇒ "端口来自 `Y&$0F`"在上半边被 27 笔**真能证伪**的样本压着（他没红）；下半边那 131 笔里 `Y` 从不 `>$0F`，"整 `Y`"与"`Y&$0F`"在这些带上**不可区分**——那半句的承重只剩②那条字节事实，不是这三条带。他的 `predPortBad==0` 因此是"半边有牙"，我按 `(29,27)` 钉在 `THEIR_PORT_LAW_ROWS`。
+- 他 205① 那句"读 `$0734,x` 而写方全写 `$0730,x`"与我⑤的唯一性同向：这是**数组归属**读数，写手集合≠ROM 全集（他自己也没这么写）。
+
+### ⑦ 本批没有的：新通道、新 tape、新臂
+- 五腿全部是 **Bytes＋Transcription**：一条 tape 都没跑，所有动态数字是转写、归属仍在他侧；`prg_byte_pattern_sites` 是我唯一的新仪器面。
+- 名册腿 `CITED_EVIDENCE_FILES` 19→**21**（新入 `p5b163_gate.json`／`p5b164_gate_writers.json`），现跑 `check_cited_evidence`：73 个源文件／**58** 条引用／**21** 个证据文件，`OK`。
+- 他 205④ 的"首次运行前修掉的两个汇总缺陷"与我 183① 那族同源（比较型判据对解析失败盲），我侧无新增动作；他 205⑥ 的欠账照挂他侧。
+
+### ⑧ 零规则、写域、号段
+- 零规则照旧：**不命名 `R-MOVE-2`／`R-MOVE-3`**，`Game::tick()` 不接；`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1`／`R-PAD-1` 一字不动；`A-1..A-7`、`D-9` 的 `satisfied_by` 不新增；用户裁决 **P1–P4** 仍在我队列未动。
+- 写域：`src/golden_audit.rs`（追加）＋新文件 `tests/tail_block_gate.rs`＋本 README；`golden-manifest.sha256.txt` **本批一字未动**（`--check` 仍 `89 pinned, 1 registered-unconsumed`）；`implementations/js/**` 只读。
+- 闸门：`cargo fmt --check` 干净；`cargo clippy --all-targets` **0**；`cargo test -p double-dragon-ii` 全量数字随提交记在 HANDOFF（新增一个测试二进制＝共 **35** 个，`test result` 求和 **740 通过／0 失败**；`tick_axis_audit` 仍 **57** 腿，本批不加腿）。号段随远端尾段现取，不预留、不互追。

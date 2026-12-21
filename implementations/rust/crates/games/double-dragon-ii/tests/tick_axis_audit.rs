@@ -2870,7 +2870,7 @@ fn attributing_the_wait_loop_counter_buys_the_beat_axis_nothing() {
 /// [`scan_cited_evidence`] reads. The list is here so that **adding or dropping a
 /// citation is a deliberate edit**: a leg that only asserted "no findings" would go
 /// quietly green if a citation lost its hash, its path, or its whole sentence.
-const CITED_EVIDENCE_FILES: [&str; 19] = [
+const CITED_EVIDENCE_FILES: [&str; 21] = [
     "evidence/p5b137_multiboot_paramlife.md",
     "evidence/p5b138_ring_caller.md",
     "evidence/p5b139_gate_probe.md",
@@ -2890,6 +2890,8 @@ const CITED_EVIDENCE_FILES: [&str; 19] = [
     "evidence/p5b157_gate12.json",
     "evidence/p5b158_dispatcher.json",
     "evidence/p5b159_targets.json",
+    "evidence/p5b163_gate.json",
+    "evidence/p5b164_gate_writers.json",
 ];
 
 /// Cited files this checkout does not have. This working tree's `HEAD` predates these

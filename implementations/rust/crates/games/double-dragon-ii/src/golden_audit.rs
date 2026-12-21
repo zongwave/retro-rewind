@@ -18993,3 +18993,803 @@ pub fn w4a5_dispatch_provenance_findings(files: &W4A5DispatchFiles) -> Vec<TickU
     }
     findings
 }
+// ---------------------------------------------------------------------------------------
+// The tail-jump block body: a byte walk rather than a transcription
+// ---------------------------------------------------------------------------------------
+
+/// Physical offset of the 32-byte block body the forensic line closed in its P5b163.
+///
+/// Their file labels it `entities.js player_cmd_dispatch entryPhys 0x14832`. This crate reads it
+/// because the two claims it wants to repeat are **byte-order** claims — a table write that
+/// happens before a gate is read, and a port byte whose source differs on the two sides of a
+/// compare — and both are answers the bytes give without any tape at all.
+pub const TAIL_BLOCK_PHYS: u32 = 0x14_832;
+
+/// Length of the walked span, `TAIL_BLOCK_PHYS .. +0x20`. The walk has to end exactly here: a
+/// width table one byte out lands somewhere else and reddens.
+pub const TAIL_BLOCK_LEN: usize = 0x20;
+
+/// The RAM cell the block's last instruction jumps through (`JMP $07F0`).
+pub const TAIL_BLOCK_TRAMPOLINE: u16 = 0x07_F0;
+
+/// The zero-page cell the block writes on every entry (`STA $07CE,Y`) and reads back before it
+/// jumps out: one cell, one index register on both ends.
+pub const TAIL_BLOCK_TABLE_CELL: u16 = 0x07_CE;
+
+/// Base of the gate the lower side of the split reads (`LDA $0734,X`).
+pub const TAIL_BLOCK_GATE_BASE: u16 = 0x07_34;
+
+/// The cell the port value is written into on both sides. **Only** a byte of an operand: the
+/// trampoline instruction it belongs to is installed elsewhere and its other bytes are outside
+/// this span, so nothing here says which address the machine finally wrote.
+pub const TAIL_BLOCK_PORT_BYTE: u16 = 0x07_F1;
+
+/// The slot count the split compares against (`CPX #$04`).
+pub const TAIL_BLOCK_SLOT_COUNT: u8 = 0x04;
+
+/// How an opcode in this span carries its operand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TailBlockOperandKind {
+    /// Accumulator or implied: no operand byte.
+    None,
+    Immediate,
+    ZeroPage,
+    Absolute,
+    AbsoluteX,
+    AbsoluteY,
+    /// Branch: signed displacement from the byte after the instruction.
+    Relative,
+}
+
+/// One row of the walk's opcode table: width, operand shape, and which flags the instruction is
+/// allowed to change.
+///
+/// One table, three answers, on purpose. Width, operand shape and flag effects are stated in the
+/// same row because the checks below depend on them agreeing: a leg that "knows" `STY` leaves
+/// the flags alone while a second table says otherwise is two claims pretending to be one.
+/// Anything unlisted answers `None` and reddens — this is not a 6502 decoder, it is the table
+/// for the fourteen opcodes this 32-byte span really holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TailBlockOpcode {
+    pub width: u32,
+    pub kind: TailBlockOperandKind,
+    /// Does the instruction write the carry flag? The domination argument for the `BCS` split is
+    /// only as good as this column.
+    pub writes_c: bool,
+    /// Does the instruction write the zero flag? The same, for the `BNE`/`BEQ` pair.
+    pub writes_z: bool,
+    pub mnemonic: &'static str,
+}
+
+macro_rules! tail_block_row {
+    ($width:expr, $kind:expr, $writes_c:expr, $writes_z:expr, $mnemonic:literal) => {
+        Some(TailBlockOpcode {
+            width: $width,
+            kind: $kind,
+            writes_c: $writes_c,
+            writes_z: $writes_z,
+            mnemonic: $mnemonic,
+        })
+    };
+}
+
+const fn tail_block_opcode(opcode: u8) -> Option<TailBlockOpcode> {
+    use TailBlockOperandKind as K;
+    match opcode {
+        0xA5 => tail_block_row!(2, K::ZeroPage, false, true, "lda"),
+        0x99 => tail_block_row!(3, K::AbsoluteY, false, false, "sta-abs-y"),
+        0xE0 => tail_block_row!(2, K::Immediate, true, true, "cpx"),
+        0xB0 => tail_block_row!(2, K::Relative, false, false, "bcs"),
+        0xBD => tail_block_row!(3, K::AbsoluteX, false, true, "lda-abs-x"),
+        0xD0 => tail_block_row!(2, K::Relative, false, false, "bne"),
+        0x8C => tail_block_row!(3, K::Absolute, false, false, "sty"),
+        0xF0 => tail_block_row!(2, K::Relative, false, false, "beq"),
+        0x98 => tail_block_row!(1, K::None, false, true, "tya"),
+        0x29 => tail_block_row!(2, K::Immediate, false, true, "and"),
+        0x8D => tail_block_row!(3, K::Absolute, false, false, "sta"),
+        0xB9 => tail_block_row!(3, K::AbsoluteY, false, true, "lda-abs-y"),
+        0x4C => tail_block_row!(3, K::Absolute, false, false, "jmp"),
+        0x60 => tail_block_row!(1, K::None, false, false, "rts"),
+        _ => None,
+    }
+}
+
+/// One walked instruction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TailBlockStep {
+    /// Offset from [`TAIL_BLOCK_PHYS`].
+    pub offset: usize,
+    pub opcode: u8,
+    pub op: TailBlockOpcode,
+    /// Address for the absolute and indexed forms, byte value for an immediate, signed
+    /// displacement for a branch, `None` where there is no operand.
+    pub operand: Option<i32>,
+}
+
+impl TailBlockStep {
+    /// Offset of the byte after this instruction.
+    #[must_use]
+    pub const fn next(&self) -> usize {
+        self.offset + self.op.width as usize
+    }
+
+    /// For a branch, the offset it lands on; `None` for anything else.
+    #[must_use]
+    pub fn target(&self) -> Option<usize> {
+        if self.op.kind != TailBlockOperandKind::Relative {
+            return None;
+        }
+        Some((self.next() as i32 + self.operand?) as usize)
+    }
+}
+
+/// Something wrong with the walk, or with a named fact this leg pins about it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TailBlockFinding {
+    /// An opcode outside the table: the span is not the one walked here.
+    UnknownOpcode { offset: usize, opcode: u8 },
+    /// An instruction whose bytes run past the span, so the walk cannot stay inside.
+    InstructionRunsPastBlock { offset: usize, width: u32 },
+    /// Widths summed to something other than the span length.
+    WalkEndsInsideBlock { ended_at: usize },
+    /// A branch aimed into the middle of an instruction: the walk's boundaries and the block's
+    /// disagree.
+    BranchTargetNotABoundary { offset: usize, target: usize },
+    /// A named fact did not hold. `what` names the fact, so a red says which one moved.
+    FactHoldsDifferently {
+        what: &'static str,
+        expected: String,
+        found: String,
+    },
+}
+
+/// Walk the span using [`tail_block_opcode`]'s widths, reporting every finding instead of
+/// stopping at the first.
+#[must_use]
+pub fn tail_block_walk(bytes: &[u8]) -> (Vec<TailBlockStep>, Vec<TailBlockFinding>) {
+    let mut steps = Vec::new();
+    let mut findings = Vec::new();
+    let mut offset = 0usize;
+    while offset < TAIL_BLOCK_LEN {
+        let Some(opcode) = bytes.get(offset).copied() else {
+            break;
+        };
+        let Some(op) = tail_block_opcode(opcode) else {
+            findings.push(TailBlockFinding::UnknownOpcode { offset, opcode });
+            break;
+        };
+        let width = op.width as usize;
+        if offset + width > TAIL_BLOCK_LEN {
+            findings.push(TailBlockFinding::InstructionRunsPastBlock {
+                offset,
+                width: op.width,
+            });
+            break;
+        }
+        let operand = match op.kind {
+            TailBlockOperandKind::None => None,
+            TailBlockOperandKind::Immediate | TailBlockOperandKind::ZeroPage => {
+                Some(i32::from(bytes[offset + 1]))
+            }
+            TailBlockOperandKind::Absolute
+            | TailBlockOperandKind::AbsoluteX
+            | TailBlockOperandKind::AbsoluteY => Some(i32::from(u16::from_le_bytes([
+                bytes[offset + 1],
+                bytes[offset + 2],
+            ]))),
+            TailBlockOperandKind::Relative => Some(i32::from(bytes[offset + 1] as i8)),
+        };
+        steps.push(TailBlockStep {
+            offset,
+            opcode,
+            op,
+            operand,
+        });
+        offset += width;
+    }
+    if offset != TAIL_BLOCK_LEN {
+        findings.push(TailBlockFinding::WalkEndsInsideBlock { ended_at: offset });
+    }
+    let boundaries: Vec<usize> = steps.iter().map(|s| s.offset).collect();
+    for step in &steps {
+        if let Some(target) = step.target() {
+            if target >= TAIL_BLOCK_LEN || !boundaries.contains(&target) {
+                findings.push(TailBlockFinding::BranchTargetNotABoundary {
+                    offset: step.offset,
+                    target,
+                });
+            }
+        }
+    }
+    (steps, findings)
+}
+
+/// Look up a walked step by offset.
+#[must_use]
+pub fn tail_block_step_at(steps: &[TailBlockStep], offset: usize) -> Option<&TailBlockStep> {
+    steps.iter().find(|s| s.offset == offset)
+}
+
+/// The walk's expected shape, pinned: the offset of every instruction in the span. Recomputed
+/// from the image and compared, never read back out of this table.
+pub const TAIL_BLOCK_STEP_OFFSETS: [usize; 14] = [
+    0x00, 0x02, 0x05, 0x07, 0x09, 0x0C, 0x0E, 0x11, 0x13, 0x14, 0x16, 0x19, 0x1C, 0x1F,
+];
+
+/// The facts this leg claims the bytes give, each checked without leaning on the walk's success.
+///
+/// Four separate claims, found one at a time, each one the reason a number on their side means
+/// what it says:
+///
+///   * `table-write-precedes-gate` — the `STA $07CE,Y` sits before `CPX #$04`, so no branch can
+///     put it behind the gate. Their §4's "not a pure dispatch" is a byte order, not an
+///     interpretation.
+///   * `port-source-split` — the lower side writes the port byte with `STY` (whole `Y`); the
+///     upper side reaches it through `TYA`/`AND #$0F`. Their §2 wording is right, and the masked
+///     half is the only half where `Y > $0F` can happen at all.
+///   * `beq-always-taken-on-the-lower-side` — `LDA $0734,X` sets `Z`, `STY` is flag-neutral, so
+///     arriving at the `BEQ` means `Z` is still set and the branch is taken. The `TYA` half is
+///     reachable from the upper side only, which is what stops an instrument attributing an
+///     `X < 4` sample to it.
+///   * `rts-reachable-only-below-the-split` — the only edge into the early return is the `BNE`,
+///     and the only way to the `BNE` is falling through a `BCS` whose carry came from `CPX #$04`
+///     with nothing in between. "Returned early with `X >= 4`" is therefore not something these
+///     bytes can do: a counter for it is an instrument self-check, never a reading about the
+///     game.
+///
+/// Plus the exit shape, `exit-reads-the-table-cell-then-jumps`: the byte it wrote is read back
+/// with the same index register, then an absolute `JMP $07F0` leaves — the block's own tail is
+/// not an `RTS`.
+#[must_use]
+pub fn tail_block_facts(steps: &[TailBlockStep]) -> Vec<TailBlockFinding> {
+    let mut findings = Vec::new();
+    let mut differ = |what: &'static str, expected: String, found: String| {
+        findings.push(TailBlockFinding::FactHoldsDifferently {
+            what,
+            expected,
+            found,
+        });
+    };
+    let label = |step: Option<&TailBlockStep>| match step {
+        Some(s) => match s.operand {
+            Some(value) => format!("+{:04x} {} {:04X}", s.offset, s.op.mnemonic, value),
+            None => format!("+{:04x} {}", s.offset, s.op.mnemonic),
+        },
+        None => "absent".to_owned(),
+    };
+    let find = |mnemonic: &str, operand: Option<i32>| {
+        steps
+            .iter()
+            .find(|s| s.op.mnemonic == mnemonic && s.operand == operand)
+    };
+    let find_op = |mnemonic: &str| steps.iter().find(|s| s.op.mnemonic == mnemonic);
+
+    // 1. The table write is not behind the gate.
+    let store = find("sta-abs-y", Some(i32::from(TAIL_BLOCK_TABLE_CELL)));
+    let compare = find_op("cpx");
+    match (store, compare) {
+        (Some(store), Some(compare)) => {
+            if store.offset >= compare.offset {
+                differ(
+                    "table-write-precedes-gate",
+                    format!("sta ${TAIL_BLOCK_TABLE_CELL:04X},y before the cpx"),
+                    format!("{} then {}", label(Some(store)), label(Some(compare))),
+                );
+            }
+            let accesses: Vec<usize> = steps
+                .iter()
+                .filter(|s| s.operand == Some(i32::from(TAIL_BLOCK_TABLE_CELL)))
+                .map(|s| s.offset)
+                .collect();
+            if accesses.len() != 2 || accesses.first() != Some(&store.offset) {
+                differ(
+                    "table-write-precedes-gate",
+                    "the table cell is touched exactly twice, first by this write".to_owned(),
+                    format!("at {accesses:?}"),
+                );
+            }
+            if tail_block_step_at(steps, compare.next()).is_none_or(|step| step.opcode != 0xB0) {
+                differ(
+                    "table-write-precedes-gate",
+                    "the instruction after the cpx is the bcs split".to_owned(),
+                    label(tail_block_step_at(steps, compare.next())),
+                );
+            }
+        }
+        (store, compare) => differ(
+            "table-write-precedes-gate",
+            format!(
+                "a sta ${TAIL_BLOCK_TABLE_CELL:04X},y and a cpx #${TAIL_BLOCK_SLOT_COUNT:02X}, both present"
+            ),
+            format!("{} / {}", label(store), label(compare)),
+        ),
+    }
+
+    // 2. Two port sources, split by one compare.
+    let split = find_op("bcs");
+    let sty = find("sty", Some(i32::from(TAIL_BLOCK_PORT_BYTE)));
+    let sta = find("sta", Some(i32::from(TAIL_BLOCK_PORT_BYTE)));
+    let upper = split
+        .and_then(|s| s.target())
+        .and_then(|t| tail_block_step_at(steps, t));
+    match (split, sty, sta, upper) {
+        (Some(split), Some(sty), Some(sta), Some(upper)) => {
+            if upper.opcode != 0x98 {
+                differ(
+                    "port-source-split",
+                    "the upper side starts with tya".to_owned(),
+                    label(Some(upper)),
+                );
+            }
+            let masked = tail_block_step_at(steps, upper.next());
+            if !(masked.is_some_and(|m| m.opcode == 0x29 && m.operand == Some(0x0F)))
+                || masked.is_none_or(|m| m.next() != sta.offset)
+            {
+                differ(
+                    "port-source-split",
+                    format!("tya / and #$0F / sta ${TAIL_BLOCK_PORT_BYTE:04X}, in that order"),
+                    format!(
+                        "{} then {}",
+                        label(Some(upper)),
+                        label(masked.or(Some(sta)))
+                    ),
+                );
+            }
+            let on_the_way_through = split
+                .target()
+                .is_some_and(|t| sty.offset > split.offset && sty.offset < t);
+            let past_the_branch = split.target().is_some_and(|t| sta.offset >= t);
+            if !on_the_way_through || !past_the_branch {
+                differ(
+                    "port-source-split",
+                    "the sty on the fall-through side, the sta on the taken side".to_owned(),
+                    format!(
+                        "{} ... {} ... {}",
+                        label(Some(sty)),
+                        label(Some(split)),
+                        label(Some(sta))
+                    ),
+                );
+            }
+        }
+        (split, sty, sta, _) => differ(
+            "port-source-split",
+            format!(
+                "a bcs, a sty ${TAIL_BLOCK_PORT_BYTE:04X} and a sta ${TAIL_BLOCK_PORT_BYTE:04X}"
+            ),
+            format!("{} / {} / {}", label(split), label(sty), label(sta)),
+        ),
+    }
+
+    // 3. The lower side's BEQ cannot fall through.
+    let gate = find("lda-abs-x", Some(i32::from(TAIL_BLOCK_GATE_BASE)));
+    let branch_out = gate.and_then(|g| tail_block_step_at(steps, g.next()));
+    let always = sty.and_then(|s| tail_block_step_at(steps, s.next()));
+    match (branch_out, always, sty) {
+        (Some(branch_out), Some(always), Some(sty)) if branch_out.opcode == 0xD0 => {
+            if always.opcode != 0xF0 {
+                differ(
+                    "beq-always-taken-on-the-lower-side",
+                    "a beq directly after the branch out".to_owned(),
+                    label(Some(always)),
+                );
+            }
+            let between: Vec<usize> = steps
+                .iter()
+                .filter(|s| s.offset > branch_out.offset && s.offset < always.offset)
+                .map(|s| s.offset)
+                .collect();
+            if between != [sty.offset] {
+                differ(
+                    "beq-always-taken-on-the-lower-side",
+                    format!(
+                        "the port store at +{:04x} is the only step between them",
+                        sty.offset
+                    ),
+                    format!("steps at {between:?}"),
+                );
+            }
+            if sty.op.writes_z {
+                differ(
+                    "beq-always-taken-on-the-lower-side",
+                    "the port store has to leave the flags alone".to_owned(),
+                    sty.op.mnemonic.to_owned(),
+                );
+            }
+            if always.target() != find_op("lda-abs-y").map(|s| s.offset) {
+                differ(
+                    "beq-always-taken-on-the-lower-side",
+                    "the beq lands on the read-back of the table cell".to_owned(),
+                    format!(
+                        "{} -> {}",
+                        label(Some(always)),
+                        label(always.target().and_then(|t| tail_block_step_at(steps, t)))
+                    ),
+                );
+            }
+        }
+        (branch_out, always, sty) => differ(
+            "beq-always-taken-on-the-lower-side",
+            "a bne, the port store, then a beq on the lower side".to_owned(),
+            format!("{} / {} / {}", label(branch_out), label(sty), label(always)),
+        ),
+    }
+
+    // 4. The early return sits below the split, by construction.
+    let rts = find_op("rts");
+    match (branch_out, rts, split, compare, gate) {
+        (Some(branch_out), Some(rts), Some(split), Some(compare), Some(gate)) => {
+            if branch_out.target() != Some(rts.offset) {
+                differ(
+                    "rts-reachable-only-below-the-split",
+                    "the bne is the only edge into the rts".to_owned(),
+                    format!(
+                        "{} -> {}",
+                        label(Some(branch_out)),
+                        label(
+                            branch_out
+                                .target()
+                                .and_then(|t| tail_block_step_at(steps, t))
+                        )
+                    ),
+                );
+            }
+            if rts.offset != TAIL_BLOCK_LEN - 1 {
+                differ(
+                    "rts-reachable-only-below-the-split",
+                    "the rts is the last byte of the span".to_owned(),
+                    label(Some(rts)),
+                );
+            }
+            let carried: Vec<&str> = steps
+                .iter()
+                .filter(|s| s.offset > compare.offset && s.offset < split.offset)
+                .filter(|s| s.op.writes_c)
+                .map(|s| s.op.mnemonic)
+                .collect();
+            if !carried.is_empty() {
+                differ(
+                    "rts-reachable-only-below-the-split",
+                    "nothing between the cpx and the bcs touches carry".to_owned(),
+                    carried.join(" / "),
+                );
+            }
+            let aimed: Vec<usize> = steps
+                .iter()
+                .filter_map(|s| s.target())
+                .filter(|t| *t == gate.offset)
+                .collect();
+            if !aimed.is_empty() {
+                differ(
+                    "rts-reachable-only-below-the-split",
+                    "nothing inside the span branches into the gate read".to_owned(),
+                    format!("aimed from {aimed:?}"),
+                );
+            }
+            if split.target().is_none_or(|t| t <= gate.offset) {
+                differ(
+                    "rts-reachable-only-below-the-split",
+                    "the upper side jumps past the gate read, so it never sees it".to_owned(),
+                    format!(
+                        "{} -> {}",
+                        label(Some(split)),
+                        label(split.target().and_then(|t| tail_block_step_at(steps, t)))
+                    ),
+                );
+            }
+        }
+        (branch_out, rts, _, _, _) => differ(
+            "rts-reachable-only-below-the-split",
+            "a bne, an rts, a bcs and a cpx, all present".to_owned(),
+            format!("{} / {}", label(branch_out), label(rts)),
+        ),
+    }
+
+    // 5. The exit reads back the byte it wrote, then leaves through the trampoline.
+    let jump = find("jmp", Some(i32::from(TAIL_BLOCK_TRAMPOLINE)));
+    let read_back = find("lda-abs-y", Some(i32::from(TAIL_BLOCK_TABLE_CELL)));
+    match (jump, read_back) {
+        (Some(jump), Some(read_back)) => {
+            if read_back.next() != jump.offset {
+                differ(
+                    "exit-reads-the-table-cell-then-jumps",
+                    "the read-back sits directly before the jump".to_owned(),
+                    format!("{} then {}", label(Some(read_back)), label(Some(jump))),
+                );
+            }
+            if steps.last().is_none_or(|last| last.opcode != 0x60) {
+                differ(
+                    "exit-reads-the-table-cell-then-jumps",
+                    "the span ends on the rts the bne aims at".to_owned(),
+                    label(steps.last().copied().as_ref()),
+                );
+            }
+        }
+        (jump, read_back) => differ(
+            "exit-reads-the-table-cell-then-jumps",
+            format!("jmp ${TAIL_BLOCK_TRAMPOLINE:04X} after lda ${TAIL_BLOCK_TABLE_CELL:04X},y"),
+            format!("{} / {}", label(jump), label(read_back)),
+        ),
+    }
+    findings
+}
+
+/// Byte-pattern occurrences of a three-byte instruction **shape** in the physical PRG image.
+///
+/// This is deliberately weaker than a decoder and is named for what it actually is: it walks
+/// every offset and asks whether `opcode` and the two operand bytes match, without knowing
+/// where instructions start. Three consequences have to travel with any number it produces:
+///
+///   * a **zero** is the useful answer. "No site matches this shape" means no byte sequence in
+///     the image looks like that instruction at all, so no decoded census could find one;
+///   * a **count** is not a writer set. Data can spell an instruction, and a genuine site can
+///     be counted that no CPU reaches;
+///   * addressing forms with no operand bytes in the instruction — `(zp),Y`, `[$addr],X`, the
+///     boot clear's `sta ($04),Y` at `ph$1fd7b` ([`W4A5_CENSUS_SITES`]) — are invisible here by
+///     construction. A shape census says nothing about them, in either direction.
+///
+/// Offsets are physical PRG offsets, the same coordinate as [`TAIL_BLOCK_PHYS`].
+#[must_use]
+pub fn prg_byte_pattern_sites(bytes: &[u8], opcodes: &[u8], operand: [u8; 2]) -> Vec<usize> {
+    let mut sites = Vec::new();
+    if bytes.len() < 3 {
+        return sites;
+    }
+    for offset in 0..bytes.len() - 2 {
+        if opcodes.contains(&bytes[offset]) && bytes[offset + 1..offset + 3] == operand {
+            sites.push(offset);
+        }
+    }
+    sites
+}
+
+/// One way of naming a run of zero-page cells: a base plus the index range observed for it.
+///
+/// The gate the block reads is addressed **two** ways by two different routines, and both
+/// spellings were needed to see that they name the same bytes: the base comes from the ROM
+/// bytes, the index range from a band. Keeping them as rows instead of collapsing them into
+/// "cell `$0734`" is what keeps an instrument from counting one byte twice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GateCellConvention {
+    /// Whose reading supplied this convention, and in their words.
+    pub label: &'static str,
+    /// Operand base the instruction carries.
+    pub base: u16,
+    /// Index values the band actually observed, inclusive.
+    pub index_low: u8,
+    pub index_high: u8,
+}
+
+impl GateCellConvention {
+    /// The cells this convention can name.
+    #[must_use]
+    pub fn cells(&self) -> Vec<u16> {
+        let mut out = Vec::new();
+        let mut index = self.index_low;
+        while index <= self.index_high {
+            out.push(self.base + u16::from(index));
+            index += 1;
+        }
+        out
+    }
+}
+
+/// Three conventions in play, each one half transcribed and half recomputed: the base and the
+/// uniqueness of each spelling come from the image bytes ([`prg_byte_pattern_sites`]), the index
+/// ranges from their bands. The reader's `X in 00..03` is their P5b163 `gatev` rows; the two
+/// writer ranges come from their P5b164 role-station `X` histograms in
+/// `evidence/p5b164_gate_writers.json` sha256 6351c40d256b2dd2d94fc54e9ec0d3d9e3dcc8a6abcbbc7d732ad1d42df83b20,
+/// which is where `04..07` for the role stations and `15..18` for `ph$14180` are read from —
+/// those two ranges are **band readings**, not ROM bounds, so they carry their band names and
+/// are never unioned across bands.
+pub const GATE_CELL_CONVENTIONS: [GateCellConvention; 3] = [
+    GateCellConvention {
+        label: "read: lda $0734,x inside the block (their P5b163 gatev rows: x in 00..03)",
+        base: 0x07_34,
+        index_low: 0x00,
+        index_high: 0x03,
+    },
+    GateCellConvention {
+        label: "write: sta $0730,x at the four role stations (their P5b164 W1: x in 04..07)",
+        base: 0x07_30,
+        index_low: 0x04,
+        index_high: 0x07,
+    },
+    GateCellConvention {
+        label: "write: sta $071f,x at the init station ph$14180 (their P5b164 W1: x in 15..18)",
+        base: 0x07_1F,
+        index_low: 0x15,
+        index_high: 0x18,
+    },
+];
+
+/// What the conventions above do and do not say the same thing about.
+#[must_use]
+pub fn gate_cell_convention_findings() -> Vec<TailBlockFinding> {
+    let mut findings = Vec::new();
+    let mut differ = |what: &'static str, expected: String, found: String| {
+        findings.push(TailBlockFinding::FactHoldsDifferently {
+            what,
+            expected,
+            found,
+        });
+    };
+    let mut seen: Vec<&GateCellConvention> = Vec::new();
+    for row in &GATE_CELL_CONVENTIONS {
+        if row.cells().is_empty() {
+            differ(
+                "gate-cell-conventions-name-one-run",
+                "a non-empty index range".to_owned(),
+                row.label.to_owned(),
+            );
+        }
+        for other in &seen {
+            let share_index = !(row.index_high < other.index_low
+                || other.index_high < row.index_low
+                || row.base != other.base);
+            if share_index {
+                differ(
+                    "gate-cell-conventions-name-one-run",
+                    "two conventions that differ in base, index range, or both".to_owned(),
+                    format!("{} and {}", row.label, other.label),
+                );
+            }
+        }
+        seen.push(row);
+    }
+    let first = GATE_CELL_CONVENTIONS[0].cells();
+    for row in &GATE_CELL_CONVENTIONS[1..] {
+        if row.cells() != first {
+            differ(
+                "gate-cell-conventions-name-one-run",
+                format!("{first:?}"),
+                format!("{} -> {:?}", row.label, row.cells()),
+            );
+        }
+    }
+    findings
+}
+
+/// One transcribed row of their P5b163 per-event context samples: what their instrument saw at
+/// the block's entry, counted here so the *strength* of their port prediction is on the record
+/// next to the byte fact it tests.
+///
+/// The distinction the fields keep apart is the one their §2 needs: `upper_distinguishing` is
+/// how many `X >= 4` samples would have separated "port from `Y & $0F`" from "port from
+/// `A & $0F`", and `lower_whole_byte_possible` is how many `X < 4` samples could have separated
+/// "whole `Y`" from "`Y & $0F`". A zero in the second column is not a failure — it is the reason
+/// the lower half of their wording is only confirmed on the bytes, never on those bands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TheirPortLawRow {
+    /// Their band key, transcribed.
+    pub band: &'static str,
+    /// The tape the band replayed, transcribed from `bands.<band>.tape`.
+    pub tape: &'static str,
+    /// `bands.<band>.boots`, transcribed. A band that crossed a reset is a different object, so
+    /// the number travels with it.
+    pub boots: u8,
+    pub samples: usize,
+    pub upper: usize,
+    pub upper_distinguishing: usize,
+    pub lower: usize,
+    pub lower_whole_byte_possible: usize,
+    /// Their `counters.predPortBad`, transcribed.
+    pub pred_port_bad: u64,
+}
+
+/// Three bands, transcribed by counting `bands.*.entry[].ctx` in
+/// `evidence/p5b163_gate.json` sha256 c16b6a7550a86066ae7c28ff2d667ce4bd59496be8a00ce158373f352166d7ab.
+/// This crate ran no tape to produce them; it counted their published samples.
+pub const THEIR_PORT_LAW_ROWS: [TheirPortLawRow; 3] = [
+    TheirPortLawRow {
+        band: "pause",
+        tape: "tapes/tape_pause.json",
+        boots: 1,
+        samples: 52,
+        upper: 8,
+        upper_distinguishing: 7,
+        lower: 44,
+        lower_whole_byte_possible: 0,
+        pred_port_bad: 0,
+    },
+    TheirPortLawRow {
+        band: "over",
+        tape: "tapes/tape_gameover.json",
+        boots: 1,
+        samples: 54,
+        upper: 9,
+        upper_distinguishing: 8,
+        lower: 45,
+        lower_whole_byte_possible: 0,
+        pred_port_bad: 0,
+    },
+    TheirPortLawRow {
+        band: "bossinj",
+        tape: "evidence/p5b113_tape_bossinj_s3.json",
+        boots: 2,
+        samples: 54,
+        upper: 12,
+        upper_distinguishing: 12,
+        lower: 42,
+        lower_whole_byte_possible: 0,
+        pred_port_bad: 0,
+    },
+];
+
+/// Arithmetic over the transcribed rows, plus the two statements they entitle and the one they
+/// do not.
+#[must_use]
+pub fn their_port_law_findings() -> Vec<TailBlockFinding> {
+    let mut findings = Vec::new();
+    let mut differ = |what: &'static str, expected: String, found: String| {
+        findings.push(TailBlockFinding::FactHoldsDifferently {
+            what,
+            expected,
+            found,
+        });
+    };
+    let mut total_upper = 0usize;
+    let mut total_distinguishing = 0usize;
+    for row in &THEIR_PORT_LAW_ROWS {
+        if row.upper + row.lower != row.samples {
+            differ(
+                "their-port-law-samples-split",
+                format!("{} = {} + {}", row.samples, row.upper, row.lower),
+                format!("{} + {} for {}", row.upper, row.lower, row.band),
+            );
+        }
+        if row.upper_distinguishing > row.upper {
+            differ(
+                "their-port-law-samples-split",
+                format!(
+                    "distinguishing samples within the upper half ({})",
+                    row.upper
+                ),
+                format!("{} for {}", row.upper_distinguishing, row.band),
+            );
+        }
+        if row.lower_whole_byte_possible > row.lower {
+            differ(
+                "their-port-law-samples-split",
+                format!(
+                    "whole-byte candidates within the lower half ({})",
+                    row.lower
+                ),
+                format!("{} for {}", row.lower_whole_byte_possible, row.band),
+            );
+        }
+        if row.pred_port_bad != 0 {
+            differ(
+                "their-port-law-was-not-tautological",
+                "their counter predPortBad at zero".to_owned(),
+                format!("{} for {}", row.pred_port_bad, row.band),
+            );
+        }
+        total_upper += row.upper;
+        total_distinguishing += row.upper_distinguishing;
+    }
+    // The upper half of their wording was exercised: with a counter at zero and samples where
+    // the two candidate sources disagree, "the source is Y, not A" is a reading, not a tautology.
+    if total_distinguishing == 0 || total_distinguishing > total_upper {
+        differ(
+            "their-port-law-was-not-tautological",
+            "some upper-half sample where a&$0F and y&$0F differ".to_owned(),
+            format!("{total_distinguishing} of {total_upper}"),
+        );
+    }
+    // The lower half was not: no sample there has Y > $0F, so those bands cannot tell a masked
+    // write from a whole-byte write. Pinned as a zero on purpose — if a future band supplies
+    // candidates, this red is the instruction to withdraw the disclaimer.
+    let lower_candidates: usize = THEIR_PORT_LAW_ROWS
+        .iter()
+        .map(|row| row.lower_whole_byte_possible)
+        .sum();
+    if lower_candidates != 0 {
+        differ(
+            "their-port-law-lower-half-unexercised",
+            "no lower-half sample can separate whole Y from Y&$0F".to_owned(),
+            format!("{lower_candidates} candidates"),
+        );
+    }
+    findings
+}
