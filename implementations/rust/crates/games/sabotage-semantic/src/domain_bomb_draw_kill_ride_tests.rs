@@ -16083,9 +16083,9 @@ fn p287e_the_per_store_log_on_the_first_world_names_every_stroke_of_the_thirteen
             "frame {frame}: the session's own latch answered a different keyboard byte"
         );
         assert_eq!(
-            game.city_edge_escape(),
+            game.reseat_report(),
             None,
-            "frame {frame}: the reseat scan left the city and the domain declined the frame"
+            "frame {frame}: the reseat cycle declined the frame (city edge or stop-row debt)"
         );
         latch.advance();
         let spkr_before = m.bus.spkr;
@@ -16803,9 +16803,9 @@ fn p287g_the_previous_writer_closure_of_the_thirteen_chains_and_the_intra_add_re
             "frame {frame}: the session's own latch answered a different keyboard byte"
         );
         assert_eq!(
-            game.city_edge_escape(),
+            game.reseat_report(),
             None,
-            "frame {frame}: the reseat scan left the city and the domain declined the frame"
+            "frame {frame}: the reseat cycle declined the frame (city edge or stop-row debt)"
         );
         latch.advance();
         let spkr_before = m.bus.spkr;
@@ -17717,9 +17717,9 @@ fn p288a_the_mask_aware_w_closure_of_the_thirteen_chains_and_the_spray_frag_cens
             "frame {frame}: the session's own latch answered a different keyboard byte"
         );
         assert_eq!(
-            game.city_edge_escape(),
+            game.reseat_report(),
             None,
-            "frame {frame}: the reseat scan left the city and the domain declined the frame"
+            "frame {frame}: the reseat cycle declined the frame (city edge or stop-row debt)"
         );
         latch.advance();
         let spkr_before = m.bus.spkr;
@@ -19003,9 +19003,9 @@ fn p288b_the_flier_x_vel_value_range_closure_spawn_sites_and_the_full_life_hit_c
             "frame {frame}: the session's own latch answered a different keyboard byte"
         );
         assert_eq!(
-            game.city_edge_escape(),
+            game.reseat_report(),
             None,
-            "frame {frame}: the reseat scan left the city and the domain declined the frame"
+            "frame {frame}: the reseat cycle declined the frame (city edge or stop-row debt)"
         );
         latch.advance();
         let spkr_before = m.bus.spkr;
@@ -20400,9 +20400,9 @@ fn p288c_the_add_slot_allocation_mechanism_closure_three_way_write_path_census_a
             "frame {frame}: the session's own latch answered a different keyboard byte"
         );
         assert_eq!(
-            game.city_edge_escape(),
+            game.reseat_report(),
             None,
-            "frame {frame}: the reseat scan left the city and the domain declined the frame"
+            "frame {frame}: the reseat cycle declined the frame (city edge or stop-row debt)"
         );
         latch.advance();
         let spkr_before = m.bus.spkr;

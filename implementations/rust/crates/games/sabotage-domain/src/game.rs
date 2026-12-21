@@ -46,7 +46,7 @@ use crate::score::Bcd16;
 use crate::screen::{BombDrawLog, RngArrivals, ScoreArrivals, Screen};
 use crate::state::{DomainSnapshot, Printout};
 use crate::text::TextPage;
-use crate::updates::CityEdgeEscape;
+use crate::updates::ReseatReport;
 
 /// One game session: the world a frame acts on, **owned**.
 ///
@@ -87,13 +87,13 @@ pub struct Game {
     /// is the read. Deliberately **not** snapshot state: it reports the frame
     /// rather than carrying any of it, so adding it cannot move a state fold.
     last_sound: Option<FrameSound>,
-    /// 【P227b】The reseat scan's edge report for the last frame body this session
-    /// ran. Read it with [`Game::city_edge_escape`]. The same reason as
-    /// `last_sound` two lines above: it reports the frame rather than carrying
-    /// any of it, so it cannot move a state fold — and, unlike the panic it
-    /// replaces, it cannot end a ride whose board simply ran off the end of the
-    /// ground table.
-    last_city_edge: Option<CityEdgeEscape>,
+    /// 【P289a】The reseat cycle's decline report for the last frame body this
+    /// session ran (【P227b】's city-edge escape or the stop-row debt). Read it
+    /// with [`Game::reseat_report`]. The same reason as `last_sound` two lines
+    /// above: it reports the frame rather than carrying any of it, so it cannot
+    /// move a state fold — and, unlike the panics they replace, they cannot end
+    /// a ride whose board simply ran past the end of a table the domain owns.
+    last_reseat: Option<ReseatReport>,
     /// The `$C000` **key latch** — the board's, not the program's — now owned by
     /// the session. 【P175a】
     ///
@@ -160,7 +160,7 @@ impl Game {
             page,
             text,
             last_sound: None,
-            last_city_edge: None,
+            last_reseat: None,
             keyboard: KeyLatch::at_rest(),
         }
     }
@@ -210,7 +210,7 @@ impl Game {
             page: Screen::default(),
             text: Some(text),
             last_sound: None,
-            last_city_edge: None,
+            last_reseat: None,
             keyboard: KeyLatch::at_rest(),
         }
     }
@@ -357,7 +357,7 @@ impl Game {
         let mut frame = PageFrame::new(&mut self.page, &bitmaps, &legs);
         let report = tick_with_screen(&mut self.snapshot, &mut frame, input);
         self.last_sound = Some(report.sound);
-        self.last_city_edge = report.city_edge;
+        self.last_reseat = report.reseat;
         // `$4173`: the frame body clears the key strobe it just read, and warm
         // init's own `STX $C010` at `$4041` clears it again on a frame that dies —
         // idempotent, so one call covers both. A session driven from the board
@@ -495,7 +495,7 @@ impl Game {
         let mut frame = PageFrame::new(&mut self.page, &bitmaps, &legs);
         let report = update_game_with_screen(&mut self.snapshot, &mut frame, input);
         self.last_sound = Some(report.sound);
-        self.last_city_edge = report.city_edge;
+        self.last_reseat = report.reseat;
         RestartOutcome::Restarted
     }
 
@@ -586,22 +586,23 @@ impl Game {
         self.last_sound
     }
 
-    /// 【P227b】Did the last frame body's reseat scan walk off the end of the
-    /// 40-column ground table?
+    /// Did the last frame body's reseat cycle decline the frame?
     ///
     /// `None` is the ordinary answer, and it is the answer every ride in
     /// `sabotage-semantic` asserts frame by frame (`bot_ride_frame`). `Some`
     /// means `check_sabotage_with_screen` declined that frame: it drew nothing
     /// and did not re-seed the walker, while the machine — which reads bytes
-    /// outside the board at that point, and P227a measured it digging the
-    /// difficulty ramp's entry 0, a byte the next game loads back — kept going.
-    /// From that frame on the two sides are apart, and this model reports the
-    /// fact instead of either crashing on it or inventing the missing bytes. The
-    /// two halves will not close the same way, which is why the side is part of
-    /// the value.
+    /// outside the board's tables at that point — kept going. 【P227b】The
+    /// scan walked off the end of the 40-column ground table (P227a measured
+    /// it digging the difficulty ramp's entry 0, a byte the next game loads
+    /// back); 【P289a】or the scan claimed a column, but the dig left a height
+    /// the 16-entry stop-row table cannot answer (P230a measured the bytes
+    /// that follow it). From such a frame on the two sides are apart, and this
+    /// model reports the fact instead of either crashing on it or inventing
+    /// the missing bytes.
     #[must_use]
-    pub const fn city_edge_escape(&self) -> Option<CityEdgeEscape> {
-        self.last_city_edge
+    pub const fn reseat_report(&self) -> Option<ReseatReport> {
+        self.last_reseat
     }
 
     /// Park the sound latch `$6CD5:$6CD6` to a pair the forensics band also parked

@@ -3530,14 +3530,25 @@ pub const PARA_YMOVE_3: [i8; 7] = [2, 2, 1, 0, -1, -2, -2];
 ///   the edge (`the_whole_game_keeps_every_reseat_scan_inside_the_city`), and
 ///   `sabotage-semantic`'s `bot_ride_frame` refuses a declined frame on every
 ///   frame of every ride.
+/// - 【P289a】The dug column's stop-row read has its own boundary, and the
+///   same rule answers it: a scan that claims a column **inside** the city is
+///   fine, but the dig's height must still index the 16-entry table at
+///   `$4D4A`. A dug height of 16 or more reads the bytes that follow the
+///   table — P230a measured `$4D5A`'s `$10/$20/$40/$80`, then the hires
+///   line-address table — which is outside every table the domain owns. That
+///   frame is **declined, not panicked** too: the two ground writes (the
+///   neighbour raise and the dig) stay, because they land inside the board
+///   and the machine makes them before the stop-row read; the walk is not
+///   re-seated, nothing draws, and the frame reports a [`StopRowDebt`].
 /// - `exploding_gun_counter` is written `$FF` by the explode branch and read
 ///   nowhere else in the domain yet (the gun-explosion subsystem that
 ///   consumes it is a later slice).
 ///
-/// The return value is the [`CityEdgeEscape`] report of 【P227b】, `None` for
-/// every frame whose scan stayed inside the city. It is the only voice that
-/// divergence has, so a caller that drops it drops the report: `Game` keeps the
-/// last one per frame (`Game::city_edge_escape`), and every ride in
+/// The return value is the 【P289a】[`ReseatReport`] of this frame's reseat
+/// cycle, `None` for every frame whose scan stayed inside the city and whose
+/// dug column stayed inside the stop-row table. It is the only voice that
+/// divergence has, so a caller that drops it drops the report: `Game` keeps
+/// the last one per frame (`Game::reseat_report`), and every ride in
 /// `sabotage-semantic` asserts it stays `None`.
 pub fn check_sabotage(
     side: &mut u8,
@@ -3547,7 +3558,7 @@ pub fn check_sabotage(
     active_bomber_count: u8,
     helicopter_count: u8,
     exploding_gun_counter: &mut u8,
-) -> Option<CityEdgeEscape> {
+) -> Option<ReseatReport> {
     check_sabotage_inner(
         side,
         walk,
@@ -3579,7 +3590,7 @@ pub fn check_sabotage_with_screen(
     helicopter_count: u8,
     exploding_gun_counter: &mut u8,
     page: &mut Screen,
-) -> Option<CityEdgeEscape> {
+) -> Option<ReseatReport> {
     check_sabotage_inner(
         side,
         walk,
@@ -3602,7 +3613,7 @@ fn check_sabotage_inner(
     helicopter_count: u8,
     exploding_gun_counter: &mut u8,
     page: Option<&mut Screen>,
-) -> Option<CityEdgeEscape> {
+) -> Option<ReseatReport> {
     if *exploding_gun_counter != 0 {
         return None;
     }
@@ -3632,7 +3643,11 @@ fn check_sabotage_inner(
             // draw at are a column outside the board. Nothing is drawn and the
             // caller is told, which is the whole difference between a decline
             // and a silent divergence.
-            SaboCycle::LeftCity(escape) => return Some(escape),
+            SaboCycle::LeftCity(escape) => return Some(ReseatReport::CityEdge(escape)),
+            // 【P289a】The scan claimed a column inside the city, but the dig
+            // left a height the stop-row table cannot answer. The same rule as
+            // the LeftCity decline above: nothing draws and the caller is told.
+            SaboCycle::StopRowDebt(debt) => return Some(ReseatReport::StopRowDebt(debt)),
             SaboCycle::Reseat => {}
         }
     }
@@ -3732,7 +3747,9 @@ fn sabo_detect(
 /// owes the caller a step and two draw passes. `ExplodeGun` sets the gun timer
 /// and returns **before** either `draw_walking_para` JSR, and 【P227b】's
 /// `LeftCity` declines for the same reason — the walker it would have drawn is
-/// standing on a column that does not exist. The caller does the step
+/// standing on a column that does not exist — and 【P289a】's `StopRowDebt`
+/// declines because the stop-row read the re-seed needs answers with bytes no
+/// table the domain owns answers. The caller does the step
 /// (`saboteur_update_anim`) after its own erase pass, because the machine falls
 /// through SimpleMove into UpdateAnim in one flow.
 fn sabo_cycle_reseat(
@@ -3777,12 +3794,32 @@ fn sabo_cycle_reseat(
     // reflects the pre-INC ground; the INC only changes the stored column.
     let neighbour = if side == 1 { column + 1 } else { column - 1 };
     ground[neighbour] = ground[neighbour].wrapping_add(1);
-    // PrepAnim ($59B4): re-seed the walk, then dig the column it stands on.
+    // PrepAnim ($59B4) digs the column it stands on. Both ground writes land
+    // inside the board and the machine makes them before it reads the stop
+    // row, so a decline keeps them — the P227b rule: the report keeps the
+    // writes it can own.
+    let dug = ground[column].wrapping_sub(1);
+    ground[column] = dug;
+    // SimpleMove ($59EC) would hang the walker four pixels above the stop row
+    // of the dug column — the machine's `LDX $4D4A,Y` with `Y = dug`. A dug
+    // height of 16 or more reads the bytes that follow the table (P230a
+    // measured `$4D5A`'s `$10/$20/$40/$80`, then the hires line-address
+    // table), which is outside every table the domain owns. 【P289a】That
+    // frame is declined, not panicked: the walk keeps the state the frame
+    // found it in, and the report names the column and the height.
+    if dug >= PARA_STOP_ROW.len() as u8 {
+        return SaboCycle::StopRowDebt(StopRowDebt {
+            column: column as u8,
+            dug,
+        });
+    }
+    // PrepAnim ($59B4): re-seed the walk. The machine's order runs the
+    // re-seed before the dig; the two write disjoint state, so the order
+    // between them is unobservable, and the decline above needs the dig's
+    // height before it touches the walk.
     walk.walk_x_lo = 0;
     walk.horizontal_mvmt = 7;
     walk.walk_x_hi = column as u8;
-    let dug = ground[column].wrapping_sub(1);
-    ground[column] = dug;
     // The mode latches from the pre-dig difference. The BEQ after the DEC
     // tests the dug column becoming zero (ground was 1), **not** the
     // difference: a diff of 1 with ground > 1 becomes mode 3, but a diff of
@@ -3798,12 +3835,6 @@ fn sabo_cycle_reseat(
         mode = 2;
     }
     walk.anim_mode = mode;
-    // SimpleMove ($59EC): the walker's row hangs four pixels above the stop
-    // row of the dug column.
-    assert!(
-        dug < PARA_STOP_ROW.len() as u8,
-        "dug ground height {dug} outside the 0..=15 contract"
-    );
     walk.walk_y = PARA_STOP_ROW[dug as usize].wrapping_add(4);
     // UpdateAnim ($59F9) falls through from SimpleMove in the same frame: the
     // caller draws, steps and draws again.
@@ -3834,7 +3865,7 @@ enum SaboScan {
 ///
 /// Reported, never carried: this is not board state, it is the routine saying
 /// "my contract ran out here". `Game` keeps the last one for the frame
-/// (`Game::city_edge_escape`, the same shape as `Game::frame_sound`) and
+/// (`Game::reseat_report`, the same shape as `Game::frame_sound`) and
 /// `sabotage-semantic`'s `bot_ride_frame` asserts every ride keeps seeing
 /// `None`, so a decline cannot slip into a long-run diff unannounced.
 ///
@@ -3853,7 +3884,38 @@ pub enum CityEdgeEscape {
     Right { raw_column: u8 },
 }
 
-/// The three exits of [`sabo_cycle_reseat`].
+/// 【P289a】A dug column whose height ran off the 16-entry stop-row table.
+///
+/// The machine answers the out-of-table read with the bytes that follow
+/// `$4D4A` — P230a measured `$4D5A`'s `$10/$20/$40/$80`, then the hires
+/// line-address table — and reseeds the walker from them. The domain owns
+/// none of those bytes, so it declines the re-seed instead of inventing one
+/// (the P227b rule): the report says which column was dug and to what
+/// height, and the walk keeps the state the frame found it in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StopRowDebt {
+    /// The column the scan claimed and this frame dug.
+    pub column: u8,
+    /// The height the dig left there — the `Y` the machine's `LDX $4D4A,Y`
+    /// would have used, at or past the table's 16 entries.
+    pub dug: u8,
+}
+
+/// 【P289a】What the reseat cycle reports back for a frame it declines.
+///
+/// One frame carries at most one report: the cycle exits down exactly one
+/// path per frame. `Game` keeps the last one (`Game::reseat_report`) and
+/// every ride in `sabotage-semantic` asserts it stays `None`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReseatReport {
+    /// 【P227b】The scan left the 40-column ground table.
+    CityEdge(CityEdgeEscape),
+    /// 【P289a】The scan claimed a column, the frame dug it, and the dug
+    /// height left the stop-row table.
+    StopRowDebt(StopRowDebt),
+}
+
+/// The four exits of [`sabo_cycle_reseat`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SaboCycle {
     /// The walk was re-seated: the caller owes the step and both draw passes.
@@ -3862,6 +3924,10 @@ enum SaboCycle {
     ExplodeGun,
     /// 【P227b】The scan left the city: nothing draws, and the frame is reported.
     LeftCity(CityEdgeEscape),
+    /// 【P289a】The dug height left the stop-row table: the in-table writes
+    /// stand, the walk keeps the state the frame found it in, nothing draws,
+    /// and the frame is reported.
+    StopRowDebt(StopRowDebt),
 }
 
 /// `$5981-$5991` (left) and `$599F-$59B1` (right): scan the columns towards
@@ -9140,7 +9206,7 @@ mod saboteur_tests {
         SaboteurWalk,
         [u8; GROUND_COLUMNS],
         u8,
-        Option<CityEdgeEscape>,
+        Option<ReseatReport>,
     ) {
         let mut side = side;
         let mut walk = *walk;
@@ -9179,7 +9245,12 @@ mod saboteur_tests {
             0,
             0,
         );
-        assert_eq!(escape, Some(CityEdgeEscape::Left { raw_column: 0xff }));
+        assert_eq!(
+            escape,
+            Some(ReseatReport::CityEdge(CityEdgeEscape::Left {
+                raw_column: 0xff
+            }))
+        );
         assert_eq!(ground, [0u8; GROUND_COLUMNS], "the decline writes nothing");
         assert_eq!(walked, walk, "the decline leaves the walk unseated");
         assert_eq!(side, 1, "an armed walk never re-runs the detector");
@@ -9202,7 +9273,12 @@ mod saboteur_tests {
             0,
             0,
         );
-        assert_eq!(escape, Some(CityEdgeEscape::Right { raw_column: 40 }));
+        assert_eq!(
+            escape,
+            Some(ReseatReport::CityEdge(CityEdgeEscape::Right {
+                raw_column: 40
+            }))
+        );
         let mut expected = [0u8; GROUND_COLUMNS];
         expected[GROUND_COLUMNS - 1] = 1;
         assert_eq!(ground, expected, "only the in-table raise is the model's");
@@ -9236,20 +9312,112 @@ mod saboteur_tests {
             &mut gun,
             &mut page,
         );
-        assert_eq!(escape, Some(CityEdgeEscape::Right { raw_column: 40 }));
+        assert_eq!(
+            escape,
+            Some(ReseatReport::CityEdge(CityEdgeEscape::Right {
+                raw_column: 40
+            }))
+        );
         assert_eq!(*page.page(), before, "the decline drew nothing");
         assert_eq!(walk, armed(), "and it stepped nothing");
     }
 
     #[test]
-    #[should_panic(expected = "outside the 0..=15 contract")]
-    fn a_dug_column_above_the_stop_row_contract_panics() {
-        // ground 17 at column 15 (armed walk): the scan stops there, the dig
-        // leaves 16, and the stop-row lookup has no entry — contract break.
+    fn a_dug_column_above_the_stop_row_contract_declines_and_reports() {
+        // Ground 17 at column 15 (armed walk): the scan stops there, the dig
+        // leaves 16, and the stop-row lookup has no entry — P230a measured
+        // what the machine reads instead ($4D5A's $10/$20/$40/$80, then the
+        // hires line-address table), and P227b's rule decides the domain's
+        // answer: keep the two ground writes the machine really made, refuse
+        // the re-seed the table cannot answer, and say so. (This test replaced
+        // a `should_panic`; a contract the product can be handed must report,
+        // not crash.)
+        let walk = armed();
         let mut ground = [0u8; GROUND_COLUMNS];
         ground[15] = 17;
+        let (side, walked, dug_ground, gun, report) =
+            sabo_once_reported(1, &walk, &ground, &[Para::default(); PARA_SLOTS], 0, 0, 0);
+        assert_eq!(
+            report,
+            Some(ReseatReport::StopRowDebt(StopRowDebt {
+                column: 15,
+                dug: 16
+            }))
+        );
+        let mut expected = [0u8; GROUND_COLUMNS];
+        expected[15] = 16; // the dig, kept
+        expected[16] = 1; // the neighbour raise, kept
+        assert_eq!(dug_ground, expected, "the in-table writes stay");
+        assert_eq!(walked, walk, "the decline leaves the walk unseated");
+        assert_eq!(side, 1, "an armed walk never re-runs the detector");
+        assert_eq!(gun, 0, "a decline is not the ExplodeGun exit");
+    }
+
+    #[test]
+    fn a_dug_column_at_the_last_table_entry_still_reseats() {
+        // The boundary the decline above draws: a dug height of 15 is the
+        // table's last entry, and the frame must re-seed and step exactly as
+        // it did before P289a. Ground 16 at column 15: the scan claims it,
+        // the dig leaves 15, and walk_y hangs four pixels above
+        // PARA_STOP_ROW[15]; the caller's step then moves it by
+        // PARA_YMOVE_2[6] (diff 16 latches mode 2, extra_drop 70).
         let walk = armed();
-        sabo_once(1, &walk, &ground, &[Para::default(); PARA_SLOTS], 0, 0, 0);
+        let mut ground = [0u8; GROUND_COLUMNS];
+        ground[15] = 16;
+        let (side, walked, dug_ground, gun, report) =
+            sabo_once_reported(1, &walk, &ground, &[Para::default(); PARA_SLOTS], 0, 0, 0);
+        assert_eq!(report, None, "the last entry answers the read");
+        let mut expected = [0u8; GROUND_COLUMNS];
+        expected[15] = 15; // the dig
+        expected[16] = 1; // the neighbour raise
+        assert_eq!(dug_ground, expected);
+        assert_eq!(
+            walked.walk_y,
+            PARA_STOP_ROW[15]
+                .wrapping_add(4)
+                .wrapping_add(PARA_YMOVE_2[6] as u8)
+        );
+        assert_eq!(walked.walk_x_hi, 15);
+        assert_eq!(walked.walk_x_lo, 1);
+        assert_eq!(walked.horizontal_mvmt, 6);
+        assert_eq!(walked.anim_mode, 2);
+        assert_eq!(walked.extra_drop, 70);
+        assert_eq!(side, 1);
+        assert_eq!(gun, 0);
+    }
+
+    #[test]
+    fn a_stop_row_debt_frame_hands_the_page_to_no_one() {
+        // Same page rule as P227b's city-edge decline: the machine draws on
+        // this frame, and the domain refuses to draw at a row it cannot
+        // answer — the page stays byte for byte what it arrived as.
+        let mut page = Screen::new();
+        let before = *page.page();
+        let mut side = 1u8;
+        let mut walk = armed();
+        let mut ground = [0u8; GROUND_COLUMNS];
+        ground[15] = 17;
+        let mut gun = 0u8;
+        let paras = [Para::default(); PARA_SLOTS];
+        let report = check_sabotage_with_screen(
+            &mut side,
+            &mut walk,
+            &mut ground,
+            &paras,
+            0,
+            0,
+            &mut gun,
+            &mut page,
+        );
+        assert_eq!(
+            report,
+            Some(ReseatReport::StopRowDebt(StopRowDebt {
+                column: 15,
+                dug: 16
+            }))
+        );
+        assert_eq!(*page.page(), before, "the decline drew nothing");
+        assert_eq!(walk, armed(), "and it stepped nothing");
     }
 }
 

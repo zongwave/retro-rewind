@@ -3290,22 +3290,25 @@ pub(crate) fn bot_ride_frame(
         ran.keyboard, reading.keyboard
     );
     let input = ran;
-    // ★【P227b】The reseat scan's edge report joins the per-frame contract at the
-    // same boundary as the speaker axis below, so **every** ride in this crate —
-    // the seed families, the rides that cross a death and a restart, and the
-    // stream the machine-free replay records — refuses a declined frame instead of
-    // quietly riding through one. The domain stopped panicking when its
-    // `$5981`/`$599F` scan walks off the 40-column board (P225a showed that state
-    // is reachable on a board `init_game` paints); it declines the frame and
-    // reports it. A report here means this diff has just stepped outside the
-    // model, and the board keeps its own company from that frame on — P227a
-    // measured which of its own bytes that read digs, and that the next game then
-    // loads the byte back.
+    // ★【P289a】The reseat cycle's decline report (【P227b】's city-edge escape
+    // or the stop-row debt) joins the per-frame contract at the same boundary as
+    // the speaker axis below, so **every** ride in this crate — the seed
+    // families, the rides that cross a death and a restart, and the stream the
+    // machine-free replay records — refuses a declined frame instead of quietly
+    // riding through one. The domain stopped panicking when its `$5981`/`$599F`
+    // scan walks off the 40-column board (P225a showed that state is reachable on
+    // a board `init_game` paints) and when a dug column's height leaves the
+    // 16-entry stop-row table (P230a measured the bytes that follow it); it
+    // declines the frame and reports it. A report here means this diff has just
+    // stepped outside the model, and the board keeps its own company from that
+    // frame on — P227a measured which of its own bytes that read digs, and that
+    // the next game then loads the byte back.
     assert_eq!(
-        game.city_edge_escape(),
+        game.reseat_report(),
         None,
-        "frame {frame}: the reseat scan left the city and the domain declined the frame — \
-         from here the page this diff compares is not a page the model is painting"
+        "frame {frame}: the reseat cycle declined the frame — the scan left the city \
+         or the dug height left the stop-row table; from here the page this diff \
+         compares is not a page the model is painting"
     );
     latch.advance();
     let spkr_before = m.bus.spkr;

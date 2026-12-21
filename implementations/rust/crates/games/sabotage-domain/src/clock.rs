@@ -113,8 +113,8 @@ use crate::updates::{
     update_bombs, update_flier_create, update_fliers, update_para_drop, update_paras,
     update_paras_with_page, update_shells, update_shells_with_page_and_tails, update_shrapnel,
     update_shrapnel_with_page_and_tails, zero_shell_twin, BombDetonationWorld, BombFrameWorld,
-    BombScanWindow, BombScreenFrame, CityEdgeEscape, FireWorld, FrameHeadWorld, GunTimerOutcome,
-    GunTimerWorld, ParaDropWorld, ParaWorld, ShellCollisionWorld, ShellTailReport, ShellTails,
+    BombScanWindow, BombScreenFrame, FireWorld, FrameHeadWorld, GunTimerOutcome, GunTimerWorld,
+    ParaDropWorld, ParaWorld, ReseatReport, ShellCollisionWorld, ShellTailReport, ShellTails,
     ShrapnelPageWorld, ShrapnelTailReport, ShrapnelTails,
 };
 
@@ -396,20 +396,22 @@ impl FrameSound {
 }
 
 /// What one frame body hands its caller: the speaker axis, plus the reseat
-/// scan's edge report of 【P227b】.
+/// cycle's decline report of 【P227b】/【P289a】.
 ///
 /// Both halves **report** the frame and carry none of it, which is why either can
 /// sit on a `Game` without moving a state fold — see `FrameSound`'s own note.
-/// `city_edge` is `None` for every frame whose `$5981`/`$599F` scan found its
-/// column inside the 40-column board, which is every frame of every corpus this
+/// `reseat` is `None` for every frame whose `$5981`/`$599F` scan found its
+/// column inside the 40-column board and whose dug height stayed inside the
+/// 16-entry stop-row table, which is every frame of every corpus this
 /// workspace has measured.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameReport {
     /// The frame's `$C030` budget.
     pub sound: FrameSound,
-    /// The reseat scan refused to seat a walker on a column the board does not
-    /// have; see [`CityEdgeEscape`].
-    pub city_edge: Option<CityEdgeEscape>,
+    /// The reseat cycle declined the frame — the scan left the city
+    /// (【P227b】) or the dug height left the stop-row table (【P289a】);
+    /// see [`ReseatReport`].
+    pub reseat: Option<ReseatReport>,
 }
 
 pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) -> FrameReport {
@@ -590,7 +592,7 @@ fn frame_body(
     // draw), which is the ground band's writer, so it comes first with the page
     // as with everything else — the band it paints is the same page the para and
     // shrapnel sprites below it merge into a few microseconds later.
-    let city_edge = match page_frame.as_mut() {
+    let reseat = match page_frame.as_mut() {
         Some(pf) => check_sabotage_with_screen(
             &mut snapshot.sabotage_side,
             &mut snapshot.saboteur,
@@ -1049,7 +1051,7 @@ fn frame_body(
             call_b,
             rotor_strobes: rotor,
         },
-        city_edge,
+        reseat,
     }
 }
 
