@@ -1,0 +1,217 @@
+{
+ "schema": "dd2-p5b162-mut/v1",
+ "band": "pause",
+ "src": "/tmp/p162_out/p162_pause.jsonl",
+ "base": {
+  "rc": 0,
+  "gate": "",
+  "msg": "GATES pause: L1=11067/11067/10109/958/7/7  L2=11067/17/0/0  L3=ph$1484e/11067/11067/11067/{\"sty\":10109,\"sta\":958}  L4=11067/11067/16/0  L5=7/2/ph$14059,ph$14063  L6=16/2/17/ph$146fa/11408  L7=11067/0/5327/11 | WROTE /tmp"
+ },
+ "cells": [
+  {
+   "cell": "BASE",
+   "expect": "GREEN",
+   "verdict": "GREEN",
+   "rc": 0,
+   "gate": "",
+   "note": "不突变",
+   "msg": "GATES pause: L1=11067/11067/10109/958/7/7  L2=11067/17/0/0  L3=ph$1484e/11067/11067/11067/{\"sty\":10109,\"sta\":958}  L4=11067/11067/16/0  L5=7/2/ph$14059,ph$14063  L6=16/2/17/ph$146fa/11408  L7=11067/0/5327/11 | WROTE /tmp"
+  },
+  {
+   "cell": "R1",
+   "expect": "RED",
+   "want": "L1",
+   "verdict": "CAUGHT",
+   "rc": 1,
+   "gate": "L1",
+   "note": "rxe +1（换带/换机器/喂错输入的替身）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p162_summarize.js:58 |   if(!(tail.rxe===ref.identity.rxe&&tail.tailJmp===ref.identity.entries)) throw new Error(\"L1 rxe/entries \"+band+\" rxe=\"+tail."
+  },
+  {
+   "cell": "R2",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "rc": 1,
+   "gate": "J4",
+   "note": "meta.tapeSha 换成假 sha",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p162_summarize.js:52 |   if(meta.tapeSha!==sha(path.join(W,tapeArg))) throw new Error(\"J4 tapeSha 失配 \"+band); |                                      "
+  },
+  {
+   "cell": "R3",
+   "expect": "RED",
+   "want": "L2",
+   "verdict": "CAUGHT",
+   "rc": 1,
+   "gate": "L2",
+   "note": "落点少记一笔（Σland<rxe）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p162_summarize.js:67 |   if(sumLand!==tail.rxe) throw new Error(\"L2 Σland!=rxe \"+band+\" \"+sumLand+\"/\"+tail.rxe); |                          ^ |  | Er"
+  },
+  {
+   "cell": "R4",
+   "expect": "RED",
+   "want": "L2",
+   "verdict": "CAUGHT",
+   "rc": 1,
+   "gate": "L2",
+   "note": "落点上一帧不是 jsr",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p162_summarize.js:69 |   if(badMn!==0) throw new Error(\"L2 落点上一帧不是 jsr \"+band+\" \"+badMn); |                 ^ |  | Error: L2 落点上一帧不是 jsr pause 5327 |"
+  },
+  {
+   "cell": "R5",
+   "expect": "RED",
+   "want": "L2",
+   "verdict": "CAUGHT",
+   "rc": 1,
+   "gate": "L2",
+   "note": "F2 口径错：返回址落进 RAM",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p162_summarize.js:71 |   if(ramLand.length) throw new Error(\"L2 落点落进 RAM \"+band+\" \"+JSON.stringify(ramLand)); |                      ^ |  | Error: L2"
+  },
+  {
+   "cell": "R6",
+   "expect": "RED",
+   "want": "L3",
+   "verdict": "CAUGHT",
+   "rc": 1,
+   "gate": "L3",
+   "note": "唯一前驱多出一站",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p162_summarize.js:75 |     throw new Error(\"L3 pred 非单站 \"+band+\" \"+JSON.stringify(tail.pred)); |     ^ |  | Error: L3 pred 非单站 pause [[\"ph$1484e\",110"
+  },
+  {
+   "cell": "R7",
+   "expect": "RED",
+   "want": "L3",
+   "verdict": "CAUGHT",
+   "rc": 1,
+   "gate": "L3",
+   "note": "bus 侧笔数少一笔",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p162_summarize.js:76 |   if(tail.busTramp!==tail.rxe||tail.busFromRts!==tail.rxe) throw new Error(\"L3 bus 计数 \"+band+\" \"+tail.busTramp+\"/\"+tail.busFro"
+  },
+  {
+   "cell": "R8",
+   "expect": "RED",
+   "want": "L4",
+   "verdict": "CAUGHT",
+   "rc": 1,
+   "gate": "L4",
+   "note": "端口⇄总线单格错位（和不变）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p162_summarize.js:89 |     if(pw[ak]!==v) throw new Error(\"L4 端口笔数!=总线笔数 \"+band+\" port=\"+pk+\" bus=\"+ak+\" \"+v+\"/\"+pw[ak]); } |                    ^ | "
+  },
+  {
+   "cell": "R9",
+   "expect": "RED",
+   "want": "L4",
+   "verdict": "CAUGHT",
+   "rc": 1,
+   "gate": "L4",
+   "note": "端口直方截断（形状对、和不对）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p162_summarize.js:83 |   if(sumPort!==tail.rxe) throw new Error(\"L4 Σport \"+band+\" \"+sumPort+\"/\"+tail.rxe); |                          ^ |  | Error: "
+  },
+  {
+   "cell": "R10",
+   "expect": "RED",
+   "want": "L4",
+   "verdict": "CAUGHT",
+   "rc": 1,
+   "gate": "L4",
+   "note": "写地址挪出 $4000..$400f",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p162_summarize.js:87 |   if(outside.length) throw new Error(\"L4 端口越出 $4000..$400f \"+band+\" \"+JSON.stringify(outside)); |                      ^ |  | "
+  },
+  {
+   "cell": "R11",
+   "expect": "RED",
+   "want": "L5",
+   "verdict": "CAUGHT",
+   "rc": 1,
+   "gate": "L5",
+   "note": "伪造安装入口 ph$140ff",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p162_summarize.js:98 |   if(dynInst.join()!==STATIC_INSTALL.join()) throw new Error(\"L5 安装入口⇄静态不等 \"+band+\" dyn=\"+dynInst.join()+\" static=\"+STATIC_INS"
+  },
+  {
+   "cell": "R12",
+   "expect": "RED",
+   "want": "L5",
+   "verdict": "CAUGHT",
+   "rc": 1,
+   "gate": "L5",
+   "note": "安装落点 != caller+3",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p162_summarize.js:95 |     const c=e.jsr.replace(\"ph$\",\"0x\"); if(e.landLog.toLowerCase()!==(\"$\"+hex4((parseInt(c,16)-0x14000)+0x8000+3))) throw new E"
+  },
+  {
+   "cell": "R13",
+   "expect": "RED",
+   "want": "L6",
+   "verdict": "CAUGHT",
+   "rc": 1,
+   "gate": "L6",
+   "note": "外部站 target 抹掉⇒冒充内部入口",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p162_summarize.js:105 |   for(const k of intKeys) if(!STATIC_BR8832.includes(k)) throw new Error(\"L6 内部入口键不是跳向 $8832 的分支 \"+band+\" \"+k); |            "
+  },
+  {
+   "cell": "R14",
+   "expect": "RED",
+   "want": "L6",
+   "verdict": "CAUGHT",
+   "rc": 1,
+   "gate": "L6",
+   "note": "外部入口键不在 ROM 命中集",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p162_summarize.js:104 |   for(const k of extKeys) if(!STATIC_TAIL.includes(k)) throw new Error(\"L6 外部入口键不在 ROM jsr/jmp $8834 命中集 \"+band+\" \"+k); |    "
+  },
+  {
+   "cell": "R15",
+   "expect": "RED",
+   "want": "L7",
+   "verdict": "CAUGHT",
+   "rc": 1,
+   "gate": "L7",
+   "note": "上级帧少一笔（Σup<rxe）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p162_summarize.js:112 |   if(sumUp!==tail.rxe) throw new Error(\"L7 Σup!=rxe \"+band+\" \"+sumUp); |                        ^ |  | Error: L7 Σup!=rxe pau"
+  },
+  {
+   "cell": "G1",
+   "expect": "GREEN",
+   "want": "",
+   "verdict": "GREEN",
+   "rc": 0,
+   "gate": "",
+   "note": "正对照：只改 ctx 帧号",
+   "msg": "GATES pause: L1=11067/11067/10109/958/7/7  L2=11067/17/0/0  L3=ph$1484e/11067/11067/11067/{\"sty\":10109,\"sta\":958}  L4=11067/11067/16/0  L5=7/2/ph$14059,ph$14063  L6=16/2/17/ph$146fa/11408  L7=11067/0/5327/11 | WROTE /tmp"
+  },
+  {
+   "cell": "G2",
+   "expect": "GREEN",
+   "want": "",
+   "verdict": "GREEN",
+   "rc": 0,
+   "gate": "",
+   "note": "正对照：只改 trampV 写值直方",
+   "msg": "GATES pause: L1=11067/11067/10109/958/7/7  L2=11067/17/0/0  L3=ph$1484e/11067/11067/11067/{\"sty\":10109,\"sta\":958}  L4=11067/11067/16/0  L5=7/2/ph$14059,ph$14063  L6=16/2/17/ph$146fa/11408  L7=11067/0/5327/11 | WROTE /tmp"
+  },
+  {
+   "cell": "G3",
+   "expect": "GREEN",
+   "want": "",
+   "verdict": "GREEN",
+   "rc": 0,
+   "gate": "",
+   "note": "正对照：清空 instUp（只登记项）",
+   "msg": "GATES pause: L1=11067/11067/10109/958/7/7  L2=11067/17/0/0  L3=ph$1484e/11067/11067/11067/{\"sty\":10109,\"sta\":958}  L4=11067/11067/16/0  L5=7/2/ph$14059,ph$14063  L6=16/2/17/ph$146fa/11408  L7=11067/0/5327/11 | WROTE /tmp"
+  },
+  {
+   "cell": "B1",
+   "expect": "GREEN",
+   "want": "",
+   "verdict": "GREEN",
+   "rc": 0,
+   "gate": "",
+   "note": "已声明盲区：追加行不该被判据逮住",
+   "msg": "GATES pause: L1=11067/11067/10109/958/7/7  L2=11067/17/0/0  L3=ph$1484e/11067/11067/11067/{\"sty\":10109,\"sta\":958}  L4=11067/11067/16/0  L5=7/2/ph$14059,ph$14063  L6=16/2/17/ph$146fa/11408  L7=11067/0/5327/11 | WROTE /tmp"
+  }
+ ],
+ "tally": {
+  "GREEN": 5,
+  "CAUGHT": 15,
+  "MISS": 0,
+  "WRONGGATE": 0
+ }
+}
