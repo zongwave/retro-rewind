@@ -9372,3 +9372,9 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ① 对领域线：引用这组计数请改用两列口径——族调用数＝ΣjsrSite（站分解 b082/a341）＋BCS 旁路笔数；p155 的 jsr-post 和（128/47）含旁路，单列引用会重演"把 post 和读成调用数"。p155 观测数一字未改。
 ② 门与电池：summarize K1（match+other＝famhead）／K4a（post 签名 slot1≠5 即红）／K4b（prev 白名单 be5d|b076）／K4c（post$b085.n＝jsrSite$b082.n＋旁路、post$a344.n＝jsrSite$a341.n 逐带 throw）／L2/L3b（窗总和／jsrSite 窗≠1 即红）；突变电池 M1-M6 全 CAUGHT＋绿控 PASS＋BAD0。
 ③ 射程：BCS 的 A≥2 语义（`$12` 比较含义）＝静态读法未测；相邻性≠中断不可入，NMI 重入带内只 1 笔无反复样本；`$12` 领域归属与 NMI 抢占点分布＝后续独立取证项。零规则照旧：R-MOVE-2/3 不命名、`Game::tick()` 不接、js/** 只读。
+
+## 第一百九十四段（取证线 · P5b157 交付：**p156 旁路闸门闭合——片段唯一入边＝`JMP ($002B)` 间接跳表（`ph$ae76`，`LDA $AE7A,Y; STA $2C` 末），三带入边笔数≡闸门笔数 94/42/3；`$12` 写手五站归属具名（`ph$ae00`＝`$12:=$1A`／`ph$ae1d`＝`$12:=$19`／`ph$b485`＝`ADC #$FF; STA $0C,X` 减一／bank7 `1d205/1d21f`＝boot/状态装载）；旁路条件动态复核：taken 全 A∈{02,03}、notTaken 全 A≡ram[$12]==$00，A≠ram 零反证；跨批互钉 taken≡p156 旁路 19/4/0、notTaken≡p156 jsrSite$b082 75/38/3（famAdj/post 口径 vs 闸门结果口径两条独立通道同数）**）2026-12-21；代码件 `d7613fa`（5 路径 blob 5/5 SAME，基线 origin/main `48a0049`）＝新 tools/p157_{gate12,summarize}.js＋evidence/p5b157_{gate12.json,gate12.md,checksums.txt}
+
+① 引用口径：`$12≥2`→旁路直达 `$b085`、`$12==0`→走 JSR $BDFB 是**带读数**（boss/over/pause 三带，取值只 {00,02,03}），不是 ROM 值域；`$12` 领域含义未判，宿主片段（含 p155 家族）继续不命名。
+② 数字巧合登记不升格：`ph$ae1d` 笔数≡notTaken（75/38/3）＝同频相关，未控制变量不作因果；`$12` 带内值域含 01/ff（减一穿零）但闸门样本从未观测 01/ff 时刻。
+③ 门与电池：工具 T1（taken 全 ≥2／notTaken 全 <2 即 throw）＋静态钉 S1-S5；summarize L1 闸门守恒／L2 跨批互钉（读 p156 件 sha a4c3cb07…）／L3 值域／L4 具名入边；电池 N1-N4 全 CAUGHT＋绿控 PASS＋BAD0。零规则照旧：R-MOVE-2/3 不命名、`Game::tick()` 不接、js/** 只读。
