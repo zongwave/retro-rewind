@@ -433,7 +433,7 @@ const scene_alarm_arms_bars_b915 = {
 };
 
 // —— 第九十五批（2026-12-04）：scenestream 冷区簇 $A0E8-$A22A（mode6 步进剧本流）——
-// 数据语义：流字节≥0=命令（低 4 位+1→$0653,高 4 位=槽号；bit4→坡道表 $A1EE,Y→$0379）；
+// 数据语义：流字节≥0=命令（低 4 位+1→$0653,高 4 位=槽号；bit4→坡道表 $A1EF,Y→$0379，P5b162 勘正：原写 $A1EE 偏一格）；
 // #$7F=序列结束；<0=重复计数（$065e 累计）。$065d=步进指针，$0654=快照，$d0/$d1=16 位 X 坐标。
 const scenestream_walk_a0e8 = {
   name: "scenestream_walk_a0e8",
@@ -443,7 +443,7 @@ const scenestream_walk_a0e8 = {
        "装流头 ($29,$2a)=$A15F（$d1!=0）或 $A17A；Y=$065d 逐字节读：负值→$065e 重复计数，" +
        "越限→RTS；#$7F→$065d=0+RTS；否则 sta $19→JSR 本批 stream_quad_range_test_a1a3，" +
        "BCS→$065d++、$0379=#$FF、RTS；否则 $0653,($19>>4)=($19&0f)+1，($19&$10)→" +
-       "$0379=$A1EE,($19&0f)（坡道表），$065d++、RTS。入口=已证 scenestream_modegate_a0d7 " +
+       "$0379=$A1EF,($19&0f)（坡道表；P5b162 勘正＝phys$0a14c 字节 b9 ef a1 是 LDA $A1EF,Y，全 ROM 里作 operand 的 $A1EE 零出现），$065d++、RTS。入口=已证 scenestream_modegate_a0d7 " +
        "span 尾（$A0E6 BNE 不取即落穿，同族先例 scenestream_tail_a0b6 落穿入口）。" +
        "cold(五带 heat 0)，沿 b93 静态入口+stage-2 黑盒验收先例。",
 };
