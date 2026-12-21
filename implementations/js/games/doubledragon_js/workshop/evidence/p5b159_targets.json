@@ -1,0 +1,4345 @@
+{
+ "schema": "dd2-dispatch-targets/v1",
+ "generatedBy": "tools/p159_summarize.js",
+ "bands": [
+  "boss",
+  "over",
+  "pause"
+ ],
+ "provenance": {
+  "producer": "tools/p159_targets.js",
+  "producerSha": "84d29ec3d61fd5bd70345c25c0afe3b1be20ba552d509b1adf06c92cb7103780",
+  "summarizerSha": "f601bea15b041e236032ce50ff2f7ba614dbb16e40f854d4e73be78b1c519446",
+  "p158FileSha": "9f99c16364833442da7c47e33e7dd8a641ee7b4874c28453fc58be77c31915c1",
+  "bands": {
+   "boss": {
+    "tape": "evidence/p5b113_tape_bossinj_s3.json",
+    "tapeSha": "0b5c55917699c99d",
+    "frames": 60000,
+    "resets": [
+     34214
+    ],
+    "cap": 400,
+    "setcap": 6000,
+    "linesExclMeta": 2
+   },
+   "over": {
+    "tape": "tapes/tape_gameover.json",
+    "tapeSha": "3dc337252a218a90",
+    "frames": 20300,
+    "resets": [],
+    "cap": 400,
+    "setcap": 6000,
+    "linesExclMeta": 1
+   },
+   "pause": {
+    "tape": "tapes/tape_pause.json",
+    "tapeSha": "1c0f9a3c4f19516e",
+    "frames": 3600,
+    "resets": [],
+    "cap": 400,
+    "setcap": 6000,
+    "linesExclMeta": 1
+   }
+  }
+ },
+ "pinnedTo": "evidence/p5b158_dispatcher.json",
+ "method": "区间＝落点（派发后第一条到达）→ 深度模型收口：JSR(0x20) 深度＋1、RTS(0x60) 深度－1，深度归零处那条 RTS 的末＝本例程返回；区间内再次到达派发器＝dispatch-inside 当场收口；指令数≥CAP(400)＝cap；physOf(pc)<0 的到达＝零页常驻代码，opcode 从 RAM 视图取（否则 JSR/RTS 深度漏计），单列 ramArrivals/ramTop 发布",
+ "claims": {
+  "L1": "逐落点笔数与 p158 派发器逐格相等（两批不同工具、同一 p158 口径：tgt=(ram[$2C]<<8)|ram[$2B]）",
+  "L2": "区间记账闭合：派发＝ok＋NMI＋其它；opened＝ok；Σevents＝opened＝closed",
+  "L3": "落点 $ae9d（表项 A=0）＝空操作：ROM 首字节 $60，全部区间单指令、执行集合单格、零写",
+  "L4": "boot 处收口笔数守恒且 ≤ boots−1（每带只有复位那一次可截断区间）",
+  "scope": "执行集合与写 census 只发布不判；dispatch-inside/cap 只说明收口理由，不说明该例程有无返回语义；静态只给落点首字节＋不跟随分支的线性扫描（branches＝该对照的弱点标注）；落点例程的领域含义本批一律不命名；区间内 bus.write 口径受编译档外壳影响＝下界；R-MOVE-2/3 不命名"
+ },
+ "perBand": {
+  "boss": {
+   "frames": 60000,
+   "boots": 2,
+   "nmiVec": "$ff60",
+   "dispN": 2262,
+   "ok": 2260,
+   "nmi": 2,
+   "other": {},
+   "opened": 2260,
+   "closed": 2260,
+   "closedAtBoot": 0,
+   "perTarget": {
+    "$b10f": {
+     "events": 228,
+     "reason": {
+      "dispatch-inside": 225,
+      "cap": 3
+     },
+     "unbalanced": 0,
+     "maxDepth": 2,
+     "insTotal": 7050,
+     "meanIns": 30.92,
+     "maxIns": 400,
+     "minIns": 26,
+     "n1": 0,
+     "setSize": 280,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 3,
+     "sigTop": [
+      [
+       "0,2,3,5,6,8,10,11,12,14",
+       226
+      ],
+      [
+       "0,2,3,5,6,8,10,85587,85589,85591",
+       1
+      ]
+     ],
+     "writeTotal": 488,
+     "writes": [
+      [
+       "ph$b126@$2A",
+       226
+      ],
+      [
+       "ph$b129@$29",
+       226
+      ],
+      [
+       "ph$1c6be@$19",
+       8
+      ],
+      [
+       "ph$1c6c3@$1A",
+       8
+      ],
+      [
+       "ph$1c6d2@$1B",
+       8
+      ],
+      [
+       "ph$1c680@$1B",
+       3
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bb",
+       130
+      ],
+      [
+       "$29=70",
+       82
+      ],
+      [
+       "$2A=bd",
+       59
+      ],
+      [
+       "$29=3f",
+       53
+      ],
+      [
+       "$29=53",
+       48
+      ],
+      [
+       "$2A=bc",
+       37
+      ],
+      [
+       "$29=00",
+       24
+      ],
+      [
+       "$29=b3",
+       18
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a5",
+      "firstMn": "lda",
+      "linearToRts": 33,
+      "scanIns": 33,
+      "branches": 0
+     }
+    },
+    "$b08a": {
+     "events": 342,
+     "reason": {
+      "dispatch-inside": 298,
+      "cap": 44
+     },
+     "unbalanced": 0,
+     "maxDepth": 8,
+     "insTotal": 75389,
+     "meanIns": 220.44,
+     "maxIns": 400,
+     "minIns": 189,
+     "n1": 0,
+     "setSize": 730,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 4,
+     "sigTop": [
+      [
+       "0,2,4,69500,84886,84889,84892,84893,84895,85667",
+       339
+      ],
+      [
+       "0,2,4,69500,85720,85722,85724,80657,80658,80659",
+       1
+      ]
+     ],
+     "writeTotal": 912,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       300
+      ],
+      [
+       "ph$b144@$2A",
+       300
+      ],
+      [
+       "ph$1c6be@$19",
+       87
+      ],
+      [
+       "ph$1c6c3@$1A",
+       87
+      ],
+      [
+       "ph$1c6d2@$1B",
+       84
+      ],
+      [
+       "ph$1c680@$1B",
+       40
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bb",
+       155
+      ],
+      [
+       "$2A=bc",
+       90
+      ],
+      [
+       "$19=e5",
+       87
+      ],
+      [
+       "$1A=c6",
+       87
+      ],
+      [
+       "$29=72",
+       71
+      ],
+      [
+       "$29=65",
+       63
+      ],
+      [
+       "$2A=bd",
+       55
+      ],
+      [
+       "$29=43",
+       49
+      ]
+     ],
+     "ramArrivals": 16,
+     "ramTop": [
+      [
+       "$7f0",
+       8
+      ],
+      [
+       "$7f3",
+       8
+      ]
+     ],
+     "static": {
+      "firstByte": "$a0",
+      "firstMn": "ldy",
+      "linearToRts": 93,
+      "scanIns": 93,
+      "branches": 4
+     }
+    },
+    "$aec0": {
+     "events": 342,
+     "reason": {
+      "dispatch-inside": 337,
+      "cap": 5
+     },
+     "unbalanced": 0,
+     "maxDepth": 8,
+     "insTotal": 10805,
+     "meanIns": 31.59,
+     "maxIns": 400,
+     "minIns": 26,
+     "n1": 0,
+     "setSize": 524,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 4,
+     "sigTop": [
+      [
+       "0,2,4,6,8,11,12,14,18,21",
+       295
+      ],
+      [
+       "0,2,4,6,8,11,12,14,16,18",
+       45
+      ]
+     ],
+     "writeTotal": 1054,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       339
+      ],
+      [
+       "ph$b144@$2A",
+       339
+      ],
+      [
+       "ph$aed5@$41e",
+       218
+      ],
+      [
+       "ph$aed5@$421",
+       64
+      ],
+      [
+       "ph$aed5@$420",
+       58
+      ],
+      [
+       "ph$1c6be@$19",
+       8
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bb",
+       178
+      ],
+      [
+       "$2A=bc",
+       101
+      ],
+      [
+       "$29=74",
+       82
+      ],
+      [
+       "$29=67",
+       70
+      ],
+      [
+       "$2A=bd",
+       60
+      ],
+      [
+       "$29=41",
+       55
+      ],
+      [
+       "$29=57",
+       48
+      ],
+      [
+       "$29=e1",
+       39
+      ]
+     ],
+     "ramArrivals": 16,
+     "ramTop": [
+      [
+       "$7f0",
+       8
+      ],
+      [
+       "$7f3",
+       8
+      ]
+     ],
+     "static": {
+      "firstByte": "$a6",
+      "firstMn": "ldx",
+      "linearToRts": null,
+      "scanIns": 256,
+      "branches": 24
+     }
+    },
+    "$af2b": {
+     "events": 130,
+     "reason": {
+      "dispatch-inside": 124,
+      "cap": 6
+     },
+     "unbalanced": 0,
+     "maxDepth": 8,
+     "insTotal": 8908,
+     "meanIns": 68.52,
+     "maxIns": 400,
+     "minIns": 23,
+     "n1": 0,
+     "setSize": 540,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 2,
+     "sigTop": [
+      [
+       "0,2,4,17,19,21,23,25,27,29",
+       128
+      ],
+      [
+       "0,2,4,6,8,10,12,14,526,527",
+       2
+      ]
+     ],
+     "writeTotal": 372,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       125
+      ],
+      [
+       "ph$b144@$2A",
+       125
+      ],
+      [
+       "ph$af92@$43",
+       79
+      ],
+      [
+       "ph$1c6be@$19",
+       9
+      ],
+      [
+       "ph$1c6c3@$1A",
+       9
+      ],
+      [
+       "ph$1c6d2@$1B",
+       9
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bb",
+       125
+      ],
+      [
+       "$29=7c",
+       79
+      ],
+      [
+       "$43=14",
+       49
+      ],
+      [
+       "$29=6f",
+       46
+      ],
+      [
+       "$43=16",
+       30
+      ],
+      [
+       "$19=e5",
+       9
+      ],
+      [
+       "$1A=c6",
+       9
+      ],
+      [
+       "$1B=78",
+       4
+      ]
+     ],
+     "ramArrivals": 11,
+     "ramTop": [
+      [
+       "$7f0",
+       6
+      ],
+      [
+       "$7f3",
+       5
+      ]
+     ],
+     "static": {
+      "firstByte": "$a6",
+      "firstMn": "ldx",
+      "linearToRts": null,
+      "scanIns": 256,
+      "branches": 17
+     }
+    },
+    "$ae9d": {
+     "events": 594,
+     "reason": {
+      "rts": 594
+     },
+     "unbalanced": 0,
+     "maxDepth": 0,
+     "insTotal": 594,
+     "meanIns": 1,
+     "maxIns": 1,
+     "minIns": 1,
+     "n1": 594,
+     "setSize": 1,
+     "setOverflow": false,
+     "setMin": "$44701",
+     "setMax": "$44701",
+     "sigKinds": 1,
+     "sigTop": [
+      [
+       "0",
+       594
+      ]
+     ],
+     "writeTotal": 0,
+     "writes": [],
+     "cells": [],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$60",
+      "firstMn": "rts",
+      "linearToRts": 0,
+      "scanIns": 0,
+      "branches": 0
+     }
+    },
+    "$b0ab": {
+     "events": 229,
+     "reason": {
+      "dispatch-inside": 226,
+      "cap": 3
+     },
+     "unbalanced": 0,
+     "maxDepth": 1,
+     "insTotal": 6482,
+     "meanIns": 28.31,
+     "maxIns": 400,
+     "minIns": 23,
+     "n1": 0,
+     "setSize": 272,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 5,
+     "sigTop": [
+      [
+       "0,2,4,8,9,11,14,16,142,143",
+       142
+      ],
+      [
+       "0,2,4,6,8,9,11,14,16,142",
+       84
+      ]
+     ],
+     "writeTotal": 488,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       226
+      ],
+      [
+       "ph$b144@$2A",
+       226
+      ],
+      [
+       "ph$1c6be@$19",
+       8
+      ],
+      [
+       "ph$1c6c3@$1A",
+       8
+      ],
+      [
+       "ph$1c6d2@$1B",
+       8
+      ],
+      [
+       "ph$1c680@$1B",
+       3
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bb",
+       131
+      ],
+      [
+       "$29=52",
+       129
+      ],
+      [
+       "$2A=bc",
+       61
+      ],
+      [
+       "$29=37",
+       34
+      ],
+      [
+       "$2A=bd",
+       34
+      ],
+      [
+       "$29=ff",
+       24
+      ],
+      [
+       "$29=46",
+       19
+      ],
+      [
+       "$29=b2",
+       18
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a0",
+      "firstMn": "ldy",
+      "linearToRts": 78,
+      "scanIns": 78,
+      "branches": 4
+     }
+    },
+    "$afc2": {
+     "events": 72,
+     "reason": {
+      "dispatch-inside": 69,
+      "cap": 3
+     },
+     "unbalanced": 0,
+     "maxDepth": 8,
+     "insTotal": 3063,
+     "meanIns": 42.54,
+     "maxIns": 400,
+     "minIns": 27,
+     "n1": 0,
+     "setSize": 514,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 2,
+     "sigTop": [
+      [
+       "0,2,4,6,8,16,19,20,22,23",
+       71
+      ],
+      [
+       "0,85920,85922,85924,80857,80858,80859,80860,80861,80862",
+       1
+      ]
+     ],
+     "writeTotal": 151,
+     "writes": [
+      [
+       "ph$afe4@$2A",
+       69
+      ],
+      [
+       "ph$afe7@$29",
+       69
+      ],
+      [
+       "ph$1c6be@$19",
+       3
+      ],
+      [
+       "ph$1c6c3@$1A",
+       3
+      ],
+      [
+       "ph$1c6d2@$1B",
+       3
+      ],
+      [
+       "ph$1c680@$1B",
+       1
+      ]
+     ],
+     "cells": [
+      [
+       "$29=63",
+       69
+      ],
+      [
+       "$2A=bb",
+       45
+      ],
+      [
+       "$2A=bc",
+       24
+      ],
+      [
+       "$19=e5",
+       3
+      ],
+      [
+       "$1A=c6",
+       3
+      ],
+      [
+       "$1B=78",
+       1
+      ],
+      [
+       "$1B=4a",
+       1
+      ],
+      [
+       "$1B=1c",
+       1
+      ]
+     ],
+     "ramArrivals": 16,
+     "ramTop": [
+      [
+       "$7f0",
+       8
+      ],
+      [
+       "$7f3",
+       8
+      ]
+     ],
+     "static": {
+      "firstByte": "$a6",
+      "firstMn": "ldx",
+      "linearToRts": 196,
+      "scanIns": 196,
+      "branches": 7
+     }
+    },
+    "$b0be": {
+     "events": 65,
+     "reason": {
+      "dispatch-inside": 65
+     },
+     "unbalanced": 0,
+     "maxDepth": 0,
+     "insTotal": 1563,
+     "meanIns": 24.05,
+     "maxIns": 25,
+     "minIns": 23,
+     "n1": 0,
+     "setSize": 25,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 2,
+     "sigTop": [
+      [
+       "0,2,4,6,8,-11,-10,-8,-5,-3",
+       34
+      ],
+      [
+       "0,2,4,-11,-10,-8,-5,-3,123,124",
+       31
+      ]
+     ],
+     "writeTotal": 130,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       65
+      ],
+      [
+       "ph$b144@$2A",
+       65
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bc",
+       65
+      ],
+      [
+       "$29=e4",
+       40
+      ],
+      [
+       "$29=68",
+       24
+      ],
+      [
+       "$29=3c",
+       1
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a0",
+      "firstMn": "ldy",
+      "linearToRts": 69,
+      "scanIns": 69,
+      "branches": 3
+     }
+    },
+    "$b072": {
+     "events": 94,
+     "reason": {
+      "dispatch-inside": 88,
+      "cap": 6
+     },
+     "unbalanced": 0,
+     "maxDepth": 9,
+     "insTotal": 12596,
+     "meanIns": 134,
+     "maxIns": 400,
+     "minIns": 20,
+     "n1": 0,
+     "setSize": 611,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 3,
+     "sigTop": [
+      [
+       "0,2,4,6,7,8,10,11,12,14",
+       74
+      ],
+      [
+       "0,2,4,19,21,199,200,202,204,206",
+       19
+      ]
+     ],
+     "writeTotal": 631,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       88
+      ],
+      [
+       "ph$b144@$2A",
+       88
+      ],
+      [
+       "ph$bea5@$486",
+       76
+      ],
+      [
+       "ph$bdfd@$1B",
+       73
+      ],
+      [
+       "ph$beb2@$486",
+       72
+      ],
+      [
+       "ph$be51@$48c",
+       70
+      ]
+     ],
+     "cells": [
+      [
+       "$1B=01",
+       70
+      ],
+      [
+       "$48e=00",
+       70
+      ],
+      [
+       "$48d=00",
+       58
+      ],
+      [
+       "$2A=bb",
+       45
+      ],
+      [
+       "$29=62",
+       44
+      ],
+      [
+       "$2A=bc",
+       43
+      ],
+      [
+       "$29=6a",
+       24
+      ],
+      [
+       "$29=48",
+       19
+      ]
+     ],
+     "ramArrivals": 18,
+     "ramTop": [
+      [
+       "$7f0",
+       9
+      ],
+      [
+       "$7f3",
+       9
+      ]
+     ],
+     "static": {
+      "firstByte": "$a5",
+      "firstMn": "lda",
+      "linearToRts": 106,
+      "scanIns": 106,
+      "branches": 5
+     }
+    },
+    "$aeda": {
+     "events": 48,
+     "reason": {
+      "dispatch-inside": 46,
+      "cap": 2
+     },
+     "unbalanced": 0,
+     "maxDepth": 1,
+     "insTotal": 2743,
+     "meanIns": 57.15,
+     "maxIns": 400,
+     "minIns": 33,
+     "n1": 0,
+     "setSize": 236,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 1,
+     "sigTop": [
+      [
+       "0,2,4,17,19,21,23,25,27,29",
+       48
+      ]
+     ],
+     "writeTotal": 141,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       48
+      ],
+      [
+       "ph$b144@$2A",
+       48
+      ],
+      [
+       "ph$af26@$43",
+       24
+      ],
+      [
+       "ph$1c6be@$19",
+       6
+      ],
+      [
+       "ph$1c6c3@$1A",
+       6
+      ],
+      [
+       "ph$1c6d2@$1B",
+       6
+      ]
+     ],
+     "cells": [
+      [
+       "$29=70",
+       24
+      ],
+      [
+       "$2A=bc",
+       24
+      ],
+      [
+       "$29=0a",
+       24
+      ],
+      [
+       "$2A=bd",
+       24
+      ],
+      [
+       "$43=1a",
+       14
+      ],
+      [
+       "$43=16",
+       10
+      ],
+      [
+       "$19=e5",
+       6
+      ],
+      [
+       "$1A=c6",
+       6
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a6",
+      "firstMn": "ldx",
+      "linearToRts": null,
+      "scanIns": 256,
+      "branches": 24
+     }
+    },
+    "$afb5": {
+     "events": 74,
+     "reason": {
+      "dispatch-inside": 73,
+      "cap": 1
+     },
+     "unbalanced": 0,
+     "maxDepth": 1,
+     "insTotal": 1933,
+     "meanIns": 26.12,
+     "maxIns": 400,
+     "minIns": 21,
+     "n1": 0,
+     "setSize": 274,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 2,
+     "sigTop": [
+      [
+       "0,2,4,6,8,10,388,389,391,393",
+       73
+      ],
+      [
+       "0,2,85933,85935,85937,80870,80871,80872,80873,80874",
+       1
+      ]
+     ],
+     "writeTotal": 228,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       73
+      ],
+      [
+       "ph$b144@$2A",
+       73
+      ],
+      [
+       "ph$afbd@$43",
+       72
+      ],
+      [
+       "ph$1c6be@$19",
+       2
+      ],
+      [
+       "ph$1c6c3@$1A",
+       2
+      ],
+      [
+       "ph$1c6d2@$1B",
+       2
+      ]
+     ],
+     "cells": [
+      [
+       "$43=1b",
+       72
+      ],
+      [
+       "$29=45",
+       54
+      ],
+      [
+       "$2A=bc",
+       37
+      ],
+      [
+       "$2A=bd",
+       36
+      ],
+      [
+       "$29=b9",
+       18
+      ],
+      [
+       "$19=e5",
+       2
+      ],
+      [
+       "$1A=c6",
+       2
+      ],
+      [
+       "$29=3b",
+       1
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a0",
+      "firstMn": "ldy",
+      "linearToRts": 202,
+      "scanIns": 202,
+      "branches": 7
+     }
+    },
+    "$af97": {
+     "events": 42,
+     "reason": {
+      "dispatch-inside": 41,
+      "cap": 1
+     },
+     "unbalanced": 0,
+     "maxDepth": 1,
+     "insTotal": 1569,
+     "meanIns": 37.36,
+     "maxIns": 400,
+     "minIns": 28,
+     "n1": 0,
+     "setSize": 241,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 2,
+     "sigTop": [
+      [
+       "0,2,4,6,8,11,13,16,18,19",
+       21
+      ],
+      [
+       "0,2,4,6,8,11,13,16,19,21",
+       21
+      ]
+     ],
+     "writeTotal": 134,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       41
+      ],
+      [
+       "ph$b144@$2A",
+       41
+      ],
+      [
+       "ph$afb0@$43",
+       39
+      ],
+      [
+       "ph$1c6be@$19",
+       3
+      ],
+      [
+       "ph$1c6c3@$1A",
+       3
+      ],
+      [
+       "ph$1c6d2@$1B",
+       3
+      ]
+     ],
+     "cells": [
+      [
+       "$29=e7",
+       39
+      ],
+      [
+       "$2A=bc",
+       39
+      ],
+      [
+       "$43=1b",
+       21
+      ],
+      [
+       "$43=1a",
+       18
+      ],
+      [
+       "$19=e5",
+       3
+      ],
+      [
+       "$1A=c6",
+       3
+      ],
+      [
+       "$29=ce",
+       2
+      ],
+      [
+       "$2A=bb",
+       2
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a0",
+      "firstMn": "ldy",
+      "linearToRts": 216,
+      "scanIns": 216,
+      "branches": 8
+     }
+    }
+   }
+  },
+  "over": {
+   "frames": 20300,
+   "boots": 1,
+   "nmiVec": "$ff60",
+   "dispN": 1640,
+   "ok": 1640,
+   "nmi": 0,
+   "other": {},
+   "opened": 1640,
+   "closed": 1640,
+   "closedAtBoot": 0,
+   "perTarget": {
+    "$b10f": {
+     "events": 194,
+     "reason": {
+      "dispatch-inside": 194
+     },
+     "unbalanced": 0,
+     "maxDepth": 1,
+     "insTotal": 5044,
+     "meanIns": 26,
+     "maxIns": 26,
+     "minIns": 26,
+     "n1": 0,
+     "setSize": 26,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$45353",
+     "sigKinds": 1,
+     "sigTop": [
+      [
+       "0,2,3,5,6,8,10,11,12,14",
+       194
+      ]
+     ],
+     "writeTotal": 388,
+     "writes": [
+      [
+       "ph$b126@$2A",
+       194
+      ],
+      [
+       "ph$b129@$29",
+       194
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bb",
+       134
+      ],
+      [
+       "$29=70",
+       109
+      ],
+      [
+       "$2A=bc",
+       44
+      ],
+      [
+       "$29=b3",
+       40
+      ],
+      [
+       "$29=53",
+       25
+      ],
+      [
+       "$2A=bd",
+       16
+      ],
+      [
+       "$29=00",
+       16
+      ],
+      [
+       "$29=3f",
+       4
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a5",
+      "firstMn": "lda",
+      "linearToRts": 33,
+      "scanIns": 33,
+      "branches": 0
+     }
+    },
+    "$b08a": {
+     "events": 243,
+     "reason": {
+      "dispatch-inside": 224,
+      "cap": 19
+     },
+     "unbalanced": 0,
+     "maxDepth": 7,
+     "insTotal": 51765,
+     "meanIns": 213.02,
+     "maxIns": 400,
+     "minIns": 189,
+     "n1": 0,
+     "setSize": 660,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 2,
+     "sigTop": [
+      [
+       "0,2,4,69500,84886,84889,84892,84893,84895,85667",
+       242
+      ],
+      [
+       "0,2,4,69500,84886,85720,85722,85724,80657,80658",
+       1
+      ]
+     ],
+     "writeTotal": 559,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       226
+      ],
+      [
+       "ph$b144@$2A",
+       225
+      ],
+      [
+       "ph$1c6be@$19",
+       31
+      ],
+      [
+       "ph$1c6c3@$1A",
+       30
+      ],
+      [
+       "ph$1c6d2@$1B",
+       29
+      ],
+      [
+       "ph$1c680@$1B",
+       15
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bb",
+       147
+      ],
+      [
+       "$29=72",
+       104
+      ],
+      [
+       "$2A=bc",
+       63
+      ],
+      [
+       "$29=b7",
+       40
+      ],
+      [
+       "$29=65",
+       31
+      ],
+      [
+       "$19=e5",
+       31
+      ],
+      [
+       "$1A=c6",
+       30
+      ],
+      [
+       "$29=55",
+       23
+      ]
+     ],
+     "ramArrivals": 2,
+     "ramTop": [
+      [
+       "$7f0",
+       1
+      ],
+      [
+       "$7f3",
+       1
+      ]
+     ],
+     "static": {
+      "firstByte": "$a0",
+      "firstMn": "ldy",
+      "linearToRts": 93,
+      "scanIns": 93,
+      "branches": 4
+     }
+    },
+    "$aec0": {
+     "events": 243,
+     "reason": {
+      "dispatch-inside": 237,
+      "cap": 6
+     },
+     "unbalanced": 0,
+     "maxDepth": 8,
+     "insTotal": 8586,
+     "meanIns": 35.33,
+     "maxIns": 400,
+     "minIns": 26,
+     "n1": 0,
+     "setSize": 610,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 4,
+     "sigTop": [
+      [
+       "0,2,4,6,8,11,12,14,18,21",
+       217
+      ],
+      [
+       "0,2,4,6,8,11,12,14,16,18",
+       24
+      ]
+     ],
+     "writeTotal": 756,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       238
+      ],
+      [
+       "ph$b144@$2A",
+       238
+      ],
+      [
+       "ph$aed5@$41e",
+       179
+      ],
+      [
+       "ph$aed5@$420",
+       44
+      ],
+      [
+       "ph$aed5@$421",
+       18
+      ],
+      [
+       "ph$1c6be@$19",
+       9
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bb",
+       157
+      ],
+      [
+       "$29=74",
+       108
+      ],
+      [
+       "$2A=bc",
+       65
+      ],
+      [
+       "$29=b5",
+       39
+      ],
+      [
+       "$29=67",
+       33
+      ],
+      [
+       "$29=57",
+       25
+      ],
+      [
+       "$420=00",
+       18
+      ],
+      [
+       "$29=02",
+       16
+      ]
+     ],
+     "ramArrivals": 18,
+     "ramTop": [
+      [
+       "$7f0",
+       9
+      ],
+      [
+       "$7f3",
+       9
+      ]
+     ],
+     "static": {
+      "firstByte": "$a6",
+      "firstMn": "ldx",
+      "linearToRts": null,
+      "scanIns": 256,
+      "branches": 24
+     }
+    },
+    "$af2b": {
+     "events": 134,
+     "reason": {
+      "dispatch-inside": 128,
+      "cap": 6
+     },
+     "unbalanced": 0,
+     "maxDepth": 8,
+     "insTotal": 9124,
+     "meanIns": 68.09,
+     "maxIns": 400,
+     "minIns": 23,
+     "n1": 0,
+     "setSize": 542,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 3,
+     "sigTop": [
+      [
+       "0,2,4,17,19,21,23,25,27,29",
+       128
+      ],
+      [
+       "0,2,4,6,8,10,12,14,526,527",
+       5
+      ]
+     ],
+     "writeTotal": 399,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       129
+      ],
+      [
+       "ph$b144@$2A",
+       129
+      ],
+      [
+       "ph$af92@$43",
+       106
+      ],
+      [
+       "ph$1c6be@$19",
+       9
+      ],
+      [
+       "ph$1c6c3@$1A",
+       9
+      ],
+      [
+       "ph$1c6d2@$1B",
+       9
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bb",
+       129
+      ],
+      [
+       "$29=7c",
+       106
+      ],
+      [
+       "$43=16",
+       86
+      ],
+      [
+       "$29=6f",
+       23
+      ],
+      [
+       "$43=14",
+       20
+      ],
+      [
+       "$19=e5",
+       9
+      ],
+      [
+       "$1A=c6",
+       9
+      ],
+      [
+       "$1B=78",
+       3
+      ]
+     ],
+     "ramArrivals": 20,
+     "ramTop": [
+      [
+       "$7f0",
+       10
+      ],
+      [
+       "$7f3",
+       10
+      ]
+     ],
+     "static": {
+      "firstByte": "$a6",
+      "firstMn": "ldx",
+      "linearToRts": null,
+      "scanIns": 256,
+      "branches": 17
+     }
+    },
+    "$ae9d": {
+     "events": 447,
+     "reason": {
+      "rts": 447
+     },
+     "unbalanced": 0,
+     "maxDepth": 0,
+     "insTotal": 447,
+     "meanIns": 1,
+     "maxIns": 1,
+     "minIns": 1,
+     "n1": 447,
+     "setSize": 1,
+     "setOverflow": false,
+     "setMin": "$44701",
+     "setMax": "$44701",
+     "sigKinds": 1,
+     "sigTop": [
+      [
+       "0",
+       447
+      ]
+     ],
+     "writeTotal": 0,
+     "writes": [],
+     "cells": [],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$60",
+      "firstMn": "rts",
+      "linearToRts": 0,
+      "scanIns": 0,
+      "branches": 0
+     }
+    },
+    "$b0ab": {
+     "events": 197,
+     "reason": {
+      "dispatch-inside": 193,
+      "cap": 4
+     },
+     "unbalanced": 0,
+     "maxDepth": 8,
+     "insTotal": 6067,
+     "meanIns": 30.8,
+     "maxIns": 400,
+     "minIns": 23,
+     "n1": 0,
+     "setSize": 513,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 4,
+     "sigTop": [
+      [
+       "0,2,4,8,9,11,14,16,142,143",
+       166
+      ],
+      [
+       "0,2,4,6,8,9,11,14,16,142",
+       29
+      ]
+     ],
+     "writeTotal": 403,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       195
+      ],
+      [
+       "ph$b144@$2A",
+       195
+      ],
+      [
+       "ph$1c6be@$19",
+       3
+      ],
+      [
+       "ph$1c6c3@$1A",
+       3
+      ],
+      [
+       "ph$1c6d2@$1B",
+       3
+      ],
+      [
+       "ph$1c680@$1B",
+       1
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bb",
+       134
+      ],
+      [
+       "$29=52",
+       133
+      ],
+      [
+       "$2A=bc",
+       61
+      ],
+      [
+       "$29=b2",
+       39
+      ],
+      [
+       "$29=ff",
+       16
+      ],
+      [
+       "$29=46",
+       4
+      ],
+      [
+       "$19=e5",
+       3
+      ],
+      [
+       "$1A=c6",
+       3
+      ]
+     ],
+     "ramArrivals": 24,
+     "ramTop": [
+      [
+       "$7f0",
+       12
+      ],
+      [
+       "$7f3",
+       12
+      ]
+     ],
+     "static": {
+      "firstByte": "$a0",
+      "firstMn": "ldy",
+      "linearToRts": 78,
+      "scanIns": 78,
+      "branches": 4
+     }
+    },
+    "$afc2": {
+     "events": 35,
+     "reason": {
+      "dispatch-inside": 35
+     },
+     "unbalanced": 0,
+     "maxDepth": 1,
+     "insTotal": 945,
+     "meanIns": 27,
+     "maxIns": 27,
+     "minIns": 27,
+     "n1": 0,
+     "setSize": 27,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$45031",
+     "sigKinds": 1,
+     "sigTop": [
+      [
+       "0,2,4,6,8,16,19,20,22,23",
+       35
+      ]
+     ],
+     "writeTotal": 70,
+     "writes": [
+      [
+       "ph$afe4@$2A",
+       35
+      ],
+      [
+       "ph$afe7@$29",
+       35
+      ]
+     ],
+     "cells": [
+      [
+       "$29=63",
+       35
+      ],
+      [
+       "$2A=bb",
+       25
+      ],
+      [
+       "$2A=bc",
+       10
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a6",
+      "firstMn": "ldx",
+      "linearToRts": 196,
+      "scanIns": 196,
+      "branches": 7
+     }
+    },
+    "$b0be": {
+     "events": 21,
+     "reason": {
+      "dispatch-inside": 21
+     },
+     "unbalanced": 0,
+     "maxDepth": 0,
+     "insTotal": 503,
+     "meanIns": 23.95,
+     "maxIns": 25,
+     "minIns": 23,
+     "n1": 0,
+     "setSize": 25,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 2,
+     "sigTop": [
+      [
+       "0,2,4,-11,-10,-8,-5,-3,123,124",
+       11
+      ],
+      [
+       "0,2,4,6,8,-11,-10,-8,-5,-3",
+       10
+      ]
+     ],
+     "writeTotal": 42,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       21
+      ],
+      [
+       "ph$b144@$2A",
+       21
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bc",
+       21
+      ],
+      [
+       "$29=e4",
+       11
+      ],
+      [
+       "$29=68",
+       10
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a0",
+      "firstMn": "ldy",
+      "linearToRts": 69,
+      "scanIns": 69,
+      "branches": 3
+     }
+    },
+    "$b072": {
+     "events": 42,
+     "reason": {
+      "dispatch-inside": 38,
+      "cap": 4
+     },
+     "unbalanced": 0,
+     "maxDepth": 7,
+     "insTotal": 6529,
+     "meanIns": 155.45,
+     "maxIns": 400,
+     "minIns": 20,
+     "n1": 0,
+     "setSize": 506,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 2,
+     "sigTop": [
+      [
+       "0,2,4,6,7,8,10,11,12,14",
+       38
+      ],
+      [
+       "0,2,4,19,21,199,200,202,204,206",
+       4
+      ]
+     ],
+     "writeTotal": 322,
+     "writes": [
+      [
+       "ph$bea5@$486",
+       39
+      ],
+      [
+       "ph$b13e@$29",
+       39
+      ],
+      [
+       "ph$bdfd@$1B",
+       38
+      ],
+      [
+       "ph$beb2@$486",
+       38
+      ],
+      [
+       "ph$b144@$2A",
+       38
+      ],
+      [
+       "ph$be51@$48c",
+       36
+      ]
+     ],
+     "cells": [
+      [
+       "$48e=00",
+       36
+      ],
+      [
+       "$1B=01",
+       35
+      ],
+      [
+       "$29=62",
+       23
+      ],
+      [
+       "$2A=bb",
+       23
+      ],
+      [
+       "$48d=00",
+       20
+      ],
+      [
+       "$48d=01",
+       16
+      ],
+      [
+       "$2A=bc",
+       15
+      ],
+      [
+       "$29=6a",
+       9
+      ]
+     ],
+     "ramArrivals": 2,
+     "ramTop": [
+      [
+       "$7f0",
+       1
+      ],
+      [
+       "$7f3",
+       1
+      ]
+     ],
+     "static": {
+      "firstByte": "$a5",
+      "firstMn": "lda",
+      "linearToRts": 106,
+      "scanIns": 106,
+      "branches": 5
+     }
+    },
+    "$aeda": {
+     "events": 26,
+     "reason": {
+      "dispatch-inside": 26
+     },
+     "unbalanced": 0,
+     "maxDepth": 0,
+     "insTotal": 1090,
+     "meanIns": 41.92,
+     "maxIns": 44,
+     "minIns": 23,
+     "n1": 0,
+     "setSize": 49,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 2,
+     "sigTop": [
+      [
+       "0,2,4,17,19,21,23,25,27,29",
+       25
+      ],
+      [
+       "0,2,4,6,8,10,12,14,607,608",
+       1
+      ]
+     ],
+     "writeTotal": 68,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       26
+      ],
+      [
+       "ph$b144@$2A",
+       26
+      ],
+      [
+       "ph$af26@$43",
+       16
+      ]
+     ],
+     "cells": [
+      [
+       "$29=0a",
+       16
+      ],
+      [
+       "$2A=bd",
+       16
+      ],
+      [
+       "$29=70",
+       10
+      ],
+      [
+       "$2A=bc",
+       10
+      ],
+      [
+       "$43=1a",
+       9
+      ],
+      [
+       "$43=16",
+       7
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a6",
+      "firstMn": "ldx",
+      "linearToRts": null,
+      "scanIns": 256,
+      "branches": 24
+     }
+    },
+    "$afb5": {
+     "events": 46,
+     "reason": {
+      "dispatch-inside": 46
+     },
+     "unbalanced": 0,
+     "maxDepth": 0,
+     "insTotal": 966,
+     "meanIns": 21,
+     "maxIns": 21,
+     "minIns": 21,
+     "n1": 0,
+     "setSize": 21,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 1,
+     "sigTop": [
+      [
+       "0,2,4,6,8,10,388,389,391,393",
+       46
+      ]
+     ],
+     "writeTotal": 136,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       46
+      ],
+      [
+       "ph$b144@$2A",
+       46
+      ],
+      [
+       "ph$afbd@$43",
+       44
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bc",
+       46
+      ],
+      [
+       "$43=1b",
+       44
+      ],
+      [
+       "$29=b9",
+       40
+      ],
+      [
+       "$29=45",
+       4
+      ],
+      [
+       "$29=db",
+       2
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a0",
+      "firstMn": "ldy",
+      "linearToRts": 202,
+      "scanIns": 202,
+      "branches": 7
+     }
+    },
+    "$af97": {
+     "events": 12,
+     "reason": {
+      "dispatch-inside": 12
+     },
+     "unbalanced": 0,
+     "maxDepth": 0,
+     "insTotal": 337,
+     "meanIns": 28.08,
+     "maxIns": 29,
+     "minIns": 28,
+     "n1": 0,
+     "setSize": 29,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 2,
+     "sigTop": [
+      [
+       "0,2,4,6,8,11,13,16,19,21",
+       11
+      ],
+      [
+       "0,2,4,6,8,11,13,16,18,19",
+       1
+      ]
+     ],
+     "writeTotal": 35,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       12
+      ],
+      [
+       "ph$b144@$2A",
+       12
+      ],
+      [
+       "ph$afb0@$43",
+       11
+      ]
+     ],
+     "cells": [
+      [
+       "$43=1a",
+       11
+      ],
+      [
+       "$29=e7",
+       11
+      ],
+      [
+       "$2A=bc",
+       11
+      ],
+      [
+       "$29=ce",
+       1
+      ],
+      [
+       "$2A=bb",
+       1
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a0",
+      "firstMn": "ldy",
+      "linearToRts": 216,
+      "scanIns": 216,
+      "branches": 8
+     }
+    }
+   }
+  },
+  "pause": {
+   "frames": 3600,
+   "boots": 1,
+   "nmiVec": "$ff60",
+   "dispN": 88,
+   "ok": 88,
+   "nmi": 0,
+   "other": {},
+   "opened": 88,
+   "closed": 88,
+   "closedAtBoot": 0,
+   "perTarget": {
+    "$b10f": {
+     "events": 10,
+     "reason": {
+      "dispatch-inside": 10
+     },
+     "unbalanced": 0,
+     "maxDepth": 1,
+     "insTotal": 260,
+     "meanIns": 26,
+     "maxIns": 26,
+     "minIns": 26,
+     "n1": 0,
+     "setSize": 26,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$45353",
+     "sigKinds": 1,
+     "sigTop": [
+      [
+       "0,2,3,5,6,8,10,11,12,14",
+       10
+      ]
+     ],
+     "writeTotal": 20,
+     "writes": [
+      [
+       "ph$b126@$2A",
+       10
+      ],
+      [
+       "ph$b129@$29",
+       10
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bd",
+       5
+      ],
+      [
+       "$29=00",
+       5
+      ],
+      [
+       "$2A=bb",
+       5
+      ],
+      [
+       "$29=70",
+       3
+      ],
+      [
+       "$29=53",
+       2
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a5",
+      "firstMn": "lda",
+      "linearToRts": 33,
+      "scanIns": 33,
+      "branches": 0
+     }
+    },
+    "$aec0": {
+     "events": 13,
+     "reason": {
+      "dispatch-inside": 13
+     },
+     "unbalanced": 0,
+     "maxDepth": 0,
+     "insTotal": 338,
+     "meanIns": 26,
+     "maxIns": 26,
+     "minIns": 26,
+     "n1": 0,
+     "setSize": 26,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 1,
+     "sigTop": [
+      [
+       "0,2,4,6,8,11,12,14,18,21",
+       13
+      ]
+     ],
+     "writeTotal": 39,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       13
+      ],
+      [
+       "ph$b144@$2A",
+       13
+      ],
+      [
+       "ph$aed5@$41e",
+       8
+      ],
+      [
+       "ph$aed5@$420",
+       5
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bb",
+       7
+      ],
+      [
+       "$29=02",
+       5
+      ],
+      [
+       "$2A=bd",
+       5
+      ],
+      [
+       "$29=67",
+       3
+      ],
+      [
+       "$29=74",
+       3
+      ],
+      [
+       "$29=57",
+       2
+      ],
+      [
+       "$41e=7d",
+       1
+      ],
+      [
+       "$41e=7b",
+       1
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a6",
+      "firstMn": "ldx",
+      "linearToRts": null,
+      "scanIns": 256,
+      "branches": 24
+     }
+    },
+    "$b08a": {
+     "events": 13,
+     "reason": {
+      "dispatch-inside": 11,
+      "cap": 2
+     },
+     "unbalanced": 0,
+     "maxDepth": 3,
+     "insTotal": 2879,
+     "meanIns": 221.46,
+     "maxIns": 400,
+     "minIns": 189,
+     "n1": 0,
+     "setSize": 310,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 1,
+     "sigTop": [
+      [
+       "0,2,4,69500,84886,84889,84892,84893,84895,85667",
+       13
+      ]
+     ],
+     "writeTotal": 37,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       12
+      ],
+      [
+       "ph$b144@$2A",
+       12
+      ],
+      [
+       "ph$1c6be@$19",
+       4
+      ],
+      [
+       "ph$1c6c3@$1A",
+       4
+      ],
+      [
+       "ph$1c6d2@$1B",
+       3
+      ],
+      [
+       "ph$1c680@$1B",
+       2
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bb",
+       6
+      ],
+      [
+       "$29=04",
+       5
+      ],
+      [
+       "$2A=bd",
+       5
+      ],
+      [
+       "$19=e5",
+       4
+      ],
+      [
+       "$1A=c6",
+       4
+      ],
+      [
+       "$29=72",
+       3
+      ],
+      [
+       "$29=55",
+       2
+      ],
+      [
+       "$29=65",
+       2
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a0",
+      "firstMn": "ldy",
+      "linearToRts": 93,
+      "scanIns": 93,
+      "branches": 4
+     }
+    },
+    "$aeda": {
+     "events": 6,
+     "reason": {
+      "dispatch-inside": 6
+     },
+     "unbalanced": 0,
+     "maxDepth": 0,
+     "insTotal": 253,
+     "meanIns": 42.17,
+     "maxIns": 44,
+     "minIns": 41,
+     "n1": 0,
+     "setSize": 44,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 1,
+     "sigTop": [
+      [
+       "0,2,4,17,19,21,23,25,27,29",
+       6
+      ]
+     ],
+     "writeTotal": 17,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       6
+      ],
+      [
+       "ph$b144@$2A",
+       6
+      ],
+      [
+       "ph$af26@$43",
+       5
+      ]
+     ],
+     "cells": [
+      [
+       "$29=0a",
+       5
+      ],
+      [
+       "$2A=bd",
+       5
+      ],
+      [
+       "$43=16",
+       3
+      ],
+      [
+       "$43=1a",
+       2
+      ],
+      [
+       "$29=70",
+       1
+      ],
+      [
+       "$2A=bc",
+       1
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a6",
+      "firstMn": "ldx",
+      "linearToRts": null,
+      "scanIns": 256,
+      "branches": 24
+     }
+    },
+    "$ae9d": {
+     "events": 24,
+     "reason": {
+      "rts": 24
+     },
+     "unbalanced": 0,
+     "maxDepth": 0,
+     "insTotal": 24,
+     "meanIns": 1,
+     "maxIns": 1,
+     "minIns": 1,
+     "n1": 24,
+     "setSize": 1,
+     "setOverflow": false,
+     "setMin": "$44701",
+     "setMax": "$44701",
+     "sigKinds": 1,
+     "sigTop": [
+      [
+       "0",
+       24
+      ]
+     ],
+     "writeTotal": 0,
+     "writes": [],
+     "cells": [],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$60",
+      "firstMn": "rts",
+      "linearToRts": 0,
+      "scanIns": 0,
+      "branches": 0
+     }
+    },
+    "$b0ab": {
+     "events": 10,
+     "reason": {
+      "dispatch-inside": 10
+     },
+     "unbalanced": 0,
+     "maxDepth": 0,
+     "insTotal": 235,
+     "meanIns": 23.5,
+     "maxIns": 24,
+     "minIns": 23,
+     "n1": 0,
+     "setSize": 24,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 2,
+     "sigTop": [
+      [
+       "0,2,4,6,8,9,11,14,16,142",
+       5
+      ],
+      [
+       "0,2,4,8,9,11,14,16,142,143",
+       5
+      ]
+     ],
+     "writeTotal": 20,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       10
+      ],
+      [
+       "ph$b144@$2A",
+       10
+      ]
+     ],
+     "cells": [
+      [
+       "$29=ff",
+       5
+      ],
+      [
+       "$2A=bc",
+       5
+      ],
+      [
+       "$29=52",
+       5
+      ],
+      [
+       "$2A=bb",
+       5
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a0",
+      "firstMn": "ldy",
+      "linearToRts": 78,
+      "scanIns": 78,
+      "branches": 4
+     }
+    },
+    "$afc2": {
+     "events": 3,
+     "reason": {
+      "dispatch-inside": 3
+     },
+     "unbalanced": 0,
+     "maxDepth": 1,
+     "insTotal": 81,
+     "meanIns": 27,
+     "maxIns": 27,
+     "minIns": 27,
+     "n1": 0,
+     "setSize": 27,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$45031",
+     "sigKinds": 1,
+     "sigTop": [
+      [
+       "0,2,4,6,8,16,19,20,22,23",
+       3
+      ]
+     ],
+     "writeTotal": 6,
+     "writes": [
+      [
+       "ph$afe4@$2A",
+       3
+      ],
+      [
+       "ph$afe7@$29",
+       3
+      ]
+     ],
+     "cells": [
+      [
+       "$29=63",
+       3
+      ],
+      [
+       "$2A=bb",
+       2
+      ],
+      [
+       "$2A=bc",
+       1
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a6",
+      "firstMn": "ldx",
+      "linearToRts": 196,
+      "scanIns": 196,
+      "branches": 7
+     }
+    },
+    "$af2b": {
+     "events": 5,
+     "reason": {
+      "dispatch-inside": 4,
+      "cap": 1
+     },
+     "unbalanced": 0,
+     "maxDepth": 1,
+     "insTotal": 610,
+     "meanIns": 122,
+     "maxIns": 400,
+     "minIns": 52,
+     "n1": 0,
+     "setSize": 243,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 1,
+     "sigTop": [
+      [
+       "0,2,4,17,19,21,23,25,27,29",
+       5
+      ]
+     ],
+     "writeTotal": 21,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       4
+      ],
+      [
+       "ph$b144@$2A",
+       4
+      ],
+      [
+       "ph$1c6be@$19",
+       3
+      ],
+      [
+       "ph$1c6c3@$1A",
+       3
+      ],
+      [
+       "ph$1c6d2@$1B",
+       3
+      ],
+      [
+       "ph$af92@$43",
+       2
+      ]
+     ],
+     "cells": [
+      [
+       "$2A=bb",
+       4
+      ],
+      [
+       "$19=e5",
+       3
+      ],
+      [
+       "$1A=c6",
+       3
+      ],
+      [
+       "$29=6f",
+       2
+      ],
+      [
+       "$43=14",
+       2
+      ],
+      [
+       "$29=7c",
+       2
+      ],
+      [
+       "$1B=78",
+       1
+      ],
+      [
+       "$1B=4a",
+       1
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a6",
+      "firstMn": "ldx",
+      "linearToRts": null,
+      "scanIns": 256,
+      "branches": 17
+     }
+    },
+    "$b072": {
+     "events": 3,
+     "reason": {
+      "dispatch-inside": 3
+     },
+     "unbalanced": 0,
+     "maxDepth": 2,
+     "insTotal": 417,
+     "meanIns": 139,
+     "maxIns": 139,
+     "minIns": 139,
+     "n1": 0,
+     "setSize": 112,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$48832",
+     "sigKinds": 1,
+     "sigTop": [
+      [
+       "0,2,4,6,7,8,10,11,12,14",
+       3
+      ]
+     ],
+     "writeTotal": 24,
+     "writes": [
+      [
+       "ph$bdfd@$1B",
+       3
+      ],
+      [
+       "ph$beb2@$486",
+       3
+      ],
+      [
+       "ph$bea5@$486",
+       3
+      ],
+      [
+       "ph$be51@$48c",
+       3
+      ],
+      [
+       "ph$be57@$48d",
+       3
+      ],
+      [
+       "ph$be5d@$48e",
+       3
+      ]
+     ],
+     "cells": [
+      [
+       "$1B=01",
+       3
+      ],
+      [
+       "$48d=00",
+       3
+      ],
+      [
+       "$48e=00",
+       3
+      ],
+      [
+       "$486=01",
+       2
+      ],
+      [
+       "$29=62",
+       2
+      ],
+      [
+       "$2A=bb",
+       2
+      ],
+      [
+       "$486=02",
+       2
+      ],
+      [
+       "$486=03",
+       2
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a5",
+      "firstMn": "lda",
+      "linearToRts": 106,
+      "scanIns": 106,
+      "branches": 5
+     }
+    },
+    "$b0be": {
+     "events": 1,
+     "reason": {
+      "dispatch-inside": 1
+     },
+     "unbalanced": 0,
+     "maxDepth": 0,
+     "insTotal": 25,
+     "meanIns": 25,
+     "maxIns": 25,
+     "minIns": 25,
+     "n1": 0,
+     "setSize": 25,
+     "setOverflow": false,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 1,
+     "sigTop": [
+      [
+       "0,2,4,6,8,-11,-10,-8,-5,-3",
+       1
+      ]
+     ],
+     "writeTotal": 2,
+     "writes": [
+      [
+       "ph$b13e@$29",
+       1
+      ],
+      [
+       "ph$b144@$2A",
+       1
+      ]
+     ],
+     "cells": [
+      [
+       "$29=68",
+       1
+      ],
+      [
+       "$2A=bc",
+       1
+      ]
+     ],
+     "ramArrivals": 0,
+     "ramTop": [],
+     "static": {
+      "firstByte": "$a0",
+      "firstMn": "ldy",
+      "linearToRts": 69,
+      "scanIns": 69,
+      "branches": 3
+     }
+    }
+   }
+  }
+ },
+ "targetIndex": {
+  "$b10f": {
+   "static": {
+    "firstByte": "$a5",
+    "firstMn": "lda",
+    "linearToRts": 33,
+    "scanIns": 33,
+    "branches": 0
+   },
+   "perBand": {
+    "boss": {
+     "events": 228,
+     "meanIns": 30.92,
+     "minIns": 26,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 2,
+     "setSize": 280,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 3,
+     "writeTotal": 488,
+     "reason": {
+      "dispatch-inside": 225,
+      "cap": 3
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    },
+    "over": {
+     "events": 194,
+     "meanIns": 26,
+     "minIns": 26,
+     "maxIns": 26,
+     "n1": 0,
+     "maxDepth": 1,
+     "setSize": 26,
+     "setMin": "$44646",
+     "setMax": "$45353",
+     "sigKinds": 1,
+     "writeTotal": 388,
+     "reason": {
+      "dispatch-inside": 194
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    },
+    "pause": {
+     "events": 10,
+     "meanIns": 26,
+     "minIns": 26,
+     "maxIns": 26,
+     "n1": 0,
+     "maxDepth": 1,
+     "setSize": 26,
+     "setMin": "$44646",
+     "setMax": "$45353",
+     "sigKinds": 1,
+     "writeTotal": 20,
+     "reason": {
+      "dispatch-inside": 10
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    }
+   },
+   "reason": {
+    "dispatch-inside": 429,
+    "cap": 3
+   },
+   "insTotal": 12354,
+   "writeCells": {
+    "$2A=bb": 269,
+    "$29=70": 194,
+    "$2A=bd": 80,
+    "$29=3f": 57,
+    "$29=53": 75,
+    "$2A=bc": 81,
+    "$29=00": 45,
+    "$29=b3": 58
+   },
+   "cellsTop": [
+    [
+     "$2A=bb",
+     269
+    ],
+    [
+     "$29=70",
+     194
+    ],
+    [
+     "$2A=bc",
+     81
+    ],
+    [
+     "$2A=bd",
+     80
+    ],
+    [
+     "$29=53",
+     75
+    ],
+    [
+     "$29=b3",
+     58
+    ],
+    [
+     "$29=3f",
+     57
+    ],
+    [
+     "$29=00",
+     45
+    ]
+   ]
+  },
+  "$b08a": {
+   "static": {
+    "firstByte": "$a0",
+    "firstMn": "ldy",
+    "linearToRts": 93,
+    "scanIns": 93,
+    "branches": 4
+   },
+   "perBand": {
+    "boss": {
+     "events": 342,
+     "meanIns": 220.44,
+     "minIns": 189,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 8,
+     "setSize": 730,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 4,
+     "writeTotal": 912,
+     "reason": {
+      "dispatch-inside": 298,
+      "cap": 44
+     },
+     "ramArrivals": 16,
+     "ramTop": [
+      [
+       "$7f0",
+       8
+      ],
+      [
+       "$7f3",
+       8
+      ]
+     ]
+    },
+    "over": {
+     "events": 243,
+     "meanIns": 213.02,
+     "minIns": 189,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 7,
+     "setSize": 660,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 2,
+     "writeTotal": 559,
+     "reason": {
+      "dispatch-inside": 224,
+      "cap": 19
+     },
+     "ramArrivals": 2,
+     "ramTop": [
+      [
+       "$7f0",
+       1
+      ],
+      [
+       "$7f3",
+       1
+      ]
+     ]
+    },
+    "pause": {
+     "events": 13,
+     "meanIns": 221.46,
+     "minIns": 189,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 3,
+     "setSize": 310,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 1,
+     "writeTotal": 37,
+     "reason": {
+      "dispatch-inside": 11,
+      "cap": 2
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    }
+   },
+   "reason": {
+    "dispatch-inside": 533,
+    "cap": 65
+   },
+   "insTotal": 130033,
+   "writeCells": {
+    "$2A=bb": 308,
+    "$2A=bc": 153,
+    "$19=e5": 122,
+    "$1A=c6": 121,
+    "$29=72": 178,
+    "$29=65": 96,
+    "$2A=bd": 60,
+    "$29=43": 49,
+    "$29=b7": 40,
+    "$29=55": 25,
+    "$29=04": 5
+   },
+   "cellsTop": [
+    [
+     "$2A=bb",
+     308
+    ],
+    [
+     "$29=72",
+     178
+    ],
+    [
+     "$2A=bc",
+     153
+    ],
+    [
+     "$19=e5",
+     122
+    ],
+    [
+     "$1A=c6",
+     121
+    ],
+    [
+     "$29=65",
+     96
+    ],
+    [
+     "$2A=bd",
+     60
+    ],
+    [
+     "$29=43",
+     49
+    ]
+   ]
+  },
+  "$aec0": {
+   "static": {
+    "firstByte": "$a6",
+    "firstMn": "ldx",
+    "linearToRts": null,
+    "scanIns": 256,
+    "branches": 24
+   },
+   "perBand": {
+    "boss": {
+     "events": 342,
+     "meanIns": 31.59,
+     "minIns": 26,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 8,
+     "setSize": 524,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 4,
+     "writeTotal": 1054,
+     "reason": {
+      "dispatch-inside": 337,
+      "cap": 5
+     },
+     "ramArrivals": 16,
+     "ramTop": [
+      [
+       "$7f0",
+       8
+      ],
+      [
+       "$7f3",
+       8
+      ]
+     ]
+    },
+    "over": {
+     "events": 243,
+     "meanIns": 35.33,
+     "minIns": 26,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 8,
+     "setSize": 610,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 4,
+     "writeTotal": 756,
+     "reason": {
+      "dispatch-inside": 237,
+      "cap": 6
+     },
+     "ramArrivals": 18,
+     "ramTop": [
+      [
+       "$7f0",
+       9
+      ],
+      [
+       "$7f3",
+       9
+      ]
+     ]
+    },
+    "pause": {
+     "events": 13,
+     "meanIns": 26,
+     "minIns": 26,
+     "maxIns": 26,
+     "n1": 0,
+     "maxDepth": 0,
+     "setSize": 26,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 1,
+     "writeTotal": 39,
+     "reason": {
+      "dispatch-inside": 13
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    }
+   },
+   "reason": {
+    "dispatch-inside": 587,
+    "cap": 11
+   },
+   "insTotal": 19729,
+   "writeCells": {
+    "$2A=bb": 342,
+    "$2A=bc": 166,
+    "$29=74": 193,
+    "$29=67": 106,
+    "$2A=bd": 65,
+    "$29=41": 55,
+    "$29=57": 75,
+    "$29=e1": 39,
+    "$29=b5": 39,
+    "$420=00": 18,
+    "$29=02": 21,
+    "$41e=7d": 1,
+    "$41e=7b": 1
+   },
+   "cellsTop": [
+    [
+     "$2A=bb",
+     342
+    ],
+    [
+     "$29=74",
+     193
+    ],
+    [
+     "$2A=bc",
+     166
+    ],
+    [
+     "$29=67",
+     106
+    ],
+    [
+     "$29=57",
+     75
+    ],
+    [
+     "$2A=bd",
+     65
+    ],
+    [
+     "$29=41",
+     55
+    ],
+    [
+     "$29=e1",
+     39
+    ]
+   ]
+  },
+  "$af2b": {
+   "static": {
+    "firstByte": "$a6",
+    "firstMn": "ldx",
+    "linearToRts": null,
+    "scanIns": 256,
+    "branches": 17
+   },
+   "perBand": {
+    "boss": {
+     "events": 130,
+     "meanIns": 68.52,
+     "minIns": 23,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 8,
+     "setSize": 540,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 2,
+     "writeTotal": 372,
+     "reason": {
+      "dispatch-inside": 124,
+      "cap": 6
+     },
+     "ramArrivals": 11,
+     "ramTop": [
+      [
+       "$7f0",
+       6
+      ],
+      [
+       "$7f3",
+       5
+      ]
+     ]
+    },
+    "over": {
+     "events": 134,
+     "meanIns": 68.09,
+     "minIns": 23,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 8,
+     "setSize": 542,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 3,
+     "writeTotal": 399,
+     "reason": {
+      "dispatch-inside": 128,
+      "cap": 6
+     },
+     "ramArrivals": 20,
+     "ramTop": [
+      [
+       "$7f0",
+       10
+      ],
+      [
+       "$7f3",
+       10
+      ]
+     ]
+    },
+    "pause": {
+     "events": 5,
+     "meanIns": 122,
+     "minIns": 52,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 1,
+     "setSize": 243,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 1,
+     "writeTotal": 21,
+     "reason": {
+      "dispatch-inside": 4,
+      "cap": 1
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    }
+   },
+   "reason": {
+    "dispatch-inside": 256,
+    "cap": 13
+   },
+   "insTotal": 18642,
+   "writeCells": {
+    "$2A=bb": 258,
+    "$29=7c": 187,
+    "$43=14": 71,
+    "$29=6f": 71,
+    "$43=16": 116,
+    "$19=e5": 21,
+    "$1A=c6": 21,
+    "$1B=78": 8,
+    "$1B=4a": 1
+   },
+   "cellsTop": [
+    [
+     "$2A=bb",
+     258
+    ],
+    [
+     "$29=7c",
+     187
+    ],
+    [
+     "$43=16",
+     116
+    ],
+    [
+     "$43=14",
+     71
+    ],
+    [
+     "$29=6f",
+     71
+    ],
+    [
+     "$19=e5",
+     21
+    ],
+    [
+     "$1A=c6",
+     21
+    ],
+    [
+     "$1B=78",
+     8
+    ]
+   ]
+  },
+  "$ae9d": {
+   "static": {
+    "firstByte": "$60",
+    "firstMn": "rts",
+    "linearToRts": 0,
+    "scanIns": 0,
+    "branches": 0
+   },
+   "perBand": {
+    "boss": {
+     "events": 594,
+     "meanIns": 1,
+     "minIns": 1,
+     "maxIns": 1,
+     "n1": 594,
+     "maxDepth": 0,
+     "setSize": 1,
+     "setMin": "$44701",
+     "setMax": "$44701",
+     "sigKinds": 1,
+     "writeTotal": 0,
+     "reason": {
+      "rts": 594
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    },
+    "over": {
+     "events": 447,
+     "meanIns": 1,
+     "minIns": 1,
+     "maxIns": 1,
+     "n1": 447,
+     "maxDepth": 0,
+     "setSize": 1,
+     "setMin": "$44701",
+     "setMax": "$44701",
+     "sigKinds": 1,
+     "writeTotal": 0,
+     "reason": {
+      "rts": 447
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    },
+    "pause": {
+     "events": 24,
+     "meanIns": 1,
+     "minIns": 1,
+     "maxIns": 1,
+     "n1": 24,
+     "maxDepth": 0,
+     "setSize": 1,
+     "setMin": "$44701",
+     "setMax": "$44701",
+     "sigKinds": 1,
+     "writeTotal": 0,
+     "reason": {
+      "rts": 24
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    }
+   },
+   "reason": {
+    "rts": 1065
+   },
+   "insTotal": 1065,
+   "writeCells": {},
+   "cellsTop": []
+  },
+  "$b0ab": {
+   "static": {
+    "firstByte": "$a0",
+    "firstMn": "ldy",
+    "linearToRts": 78,
+    "scanIns": 78,
+    "branches": 4
+   },
+   "perBand": {
+    "boss": {
+     "events": 229,
+     "meanIns": 28.31,
+     "minIns": 23,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 1,
+     "setSize": 272,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 5,
+     "writeTotal": 488,
+     "reason": {
+      "dispatch-inside": 226,
+      "cap": 3
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    },
+    "over": {
+     "events": 197,
+     "meanIns": 30.8,
+     "minIns": 23,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 8,
+     "setSize": 513,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 4,
+     "writeTotal": 403,
+     "reason": {
+      "dispatch-inside": 193,
+      "cap": 4
+     },
+     "ramArrivals": 24,
+     "ramTop": [
+      [
+       "$7f0",
+       12
+      ],
+      [
+       "$7f3",
+       12
+      ]
+     ]
+    },
+    "pause": {
+     "events": 10,
+     "meanIns": 23.5,
+     "minIns": 23,
+     "maxIns": 24,
+     "n1": 0,
+     "maxDepth": 0,
+     "setSize": 24,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 2,
+     "writeTotal": 20,
+     "reason": {
+      "dispatch-inside": 10
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    }
+   },
+   "reason": {
+    "dispatch-inside": 429,
+    "cap": 7
+   },
+   "insTotal": 12784,
+   "writeCells": {
+    "$2A=bb": 270,
+    "$29=52": 267,
+    "$2A=bc": 127,
+    "$29=37": 34,
+    "$2A=bd": 34,
+    "$29=ff": 45,
+    "$29=46": 23,
+    "$29=b2": 57,
+    "$19=e5": 3,
+    "$1A=c6": 3
+   },
+   "cellsTop": [
+    [
+     "$2A=bb",
+     270
+    ],
+    [
+     "$29=52",
+     267
+    ],
+    [
+     "$2A=bc",
+     127
+    ],
+    [
+     "$29=b2",
+     57
+    ],
+    [
+     "$29=ff",
+     45
+    ],
+    [
+     "$29=37",
+     34
+    ],
+    [
+     "$2A=bd",
+     34
+    ],
+    [
+     "$29=46",
+     23
+    ]
+   ]
+  },
+  "$afc2": {
+   "static": {
+    "firstByte": "$a6",
+    "firstMn": "ldx",
+    "linearToRts": 196,
+    "scanIns": 196,
+    "branches": 7
+   },
+   "perBand": {
+    "boss": {
+     "events": 72,
+     "meanIns": 42.54,
+     "minIns": 27,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 8,
+     "setSize": 514,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 2,
+     "writeTotal": 151,
+     "reason": {
+      "dispatch-inside": 69,
+      "cap": 3
+     },
+     "ramArrivals": 16,
+     "ramTop": [
+      [
+       "$7f0",
+       8
+      ],
+      [
+       "$7f3",
+       8
+      ]
+     ]
+    },
+    "over": {
+     "events": 35,
+     "meanIns": 27,
+     "minIns": 27,
+     "maxIns": 27,
+     "n1": 0,
+     "maxDepth": 1,
+     "setSize": 27,
+     "setMin": "$44646",
+     "setMax": "$45031",
+     "sigKinds": 1,
+     "writeTotal": 70,
+     "reason": {
+      "dispatch-inside": 35
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    },
+    "pause": {
+     "events": 3,
+     "meanIns": 27,
+     "minIns": 27,
+     "maxIns": 27,
+     "n1": 0,
+     "maxDepth": 1,
+     "setSize": 27,
+     "setMin": "$44646",
+     "setMax": "$45031",
+     "sigKinds": 1,
+     "writeTotal": 6,
+     "reason": {
+      "dispatch-inside": 3
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    }
+   },
+   "reason": {
+    "dispatch-inside": 107,
+    "cap": 3
+   },
+   "insTotal": 4089,
+   "writeCells": {
+    "$29=63": 107,
+    "$2A=bb": 72,
+    "$2A=bc": 35,
+    "$19=e5": 3,
+    "$1A=c6": 3,
+    "$1B=78": 1,
+    "$1B=4a": 1,
+    "$1B=1c": 1
+   },
+   "cellsTop": [
+    [
+     "$29=63",
+     107
+    ],
+    [
+     "$2A=bb",
+     72
+    ],
+    [
+     "$2A=bc",
+     35
+    ],
+    [
+     "$19=e5",
+     3
+    ],
+    [
+     "$1A=c6",
+     3
+    ],
+    [
+     "$1B=78",
+     1
+    ],
+    [
+     "$1B=4a",
+     1
+    ],
+    [
+     "$1B=1c",
+     1
+    ]
+   ]
+  },
+  "$b0be": {
+   "static": {
+    "firstByte": "$a0",
+    "firstMn": "ldy",
+    "linearToRts": 69,
+    "scanIns": 69,
+    "branches": 3
+   },
+   "perBand": {
+    "boss": {
+     "events": 65,
+     "meanIns": 24.05,
+     "minIns": 23,
+     "maxIns": 25,
+     "n1": 0,
+     "maxDepth": 0,
+     "setSize": 25,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 2,
+     "writeTotal": 130,
+     "reason": {
+      "dispatch-inside": 65
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    },
+    "over": {
+     "events": 21,
+     "meanIns": 23.95,
+     "minIns": 23,
+     "maxIns": 25,
+     "n1": 0,
+     "maxDepth": 0,
+     "setSize": 25,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 2,
+     "writeTotal": 42,
+     "reason": {
+      "dispatch-inside": 21
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    },
+    "pause": {
+     "events": 1,
+     "meanIns": 25,
+     "minIns": 25,
+     "maxIns": 25,
+     "n1": 0,
+     "maxDepth": 0,
+     "setSize": 25,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 1,
+     "writeTotal": 2,
+     "reason": {
+      "dispatch-inside": 1
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    }
+   },
+   "reason": {
+    "dispatch-inside": 87
+   },
+   "insTotal": 2091,
+   "writeCells": {
+    "$2A=bc": 87,
+    "$29=e4": 51,
+    "$29=68": 35,
+    "$29=3c": 1
+   },
+   "cellsTop": [
+    [
+     "$2A=bc",
+     87
+    ],
+    [
+     "$29=e4",
+     51
+    ],
+    [
+     "$29=68",
+     35
+    ],
+    [
+     "$29=3c",
+     1
+    ]
+   ]
+  },
+  "$b072": {
+   "static": {
+    "firstByte": "$a5",
+    "firstMn": "lda",
+    "linearToRts": 106,
+    "scanIns": 106,
+    "branches": 5
+   },
+   "perBand": {
+    "boss": {
+     "events": 94,
+     "meanIns": 134,
+     "minIns": 20,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 9,
+     "setSize": 611,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 3,
+     "writeTotal": 631,
+     "reason": {
+      "dispatch-inside": 88,
+      "cap": 6
+     },
+     "ramArrivals": 18,
+     "ramTop": [
+      [
+       "$7f0",
+       9
+      ],
+      [
+       "$7f3",
+       9
+      ]
+     ]
+    },
+    "over": {
+     "events": 42,
+     "meanIns": 155.45,
+     "minIns": 20,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 7,
+     "setSize": 506,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 2,
+     "writeTotal": 322,
+     "reason": {
+      "dispatch-inside": 38,
+      "cap": 4
+     },
+     "ramArrivals": 2,
+     "ramTop": [
+      [
+       "$7f0",
+       1
+      ],
+      [
+       "$7f3",
+       1
+      ]
+     ]
+    },
+    "pause": {
+     "events": 3,
+     "meanIns": 139,
+     "minIns": 139,
+     "maxIns": 139,
+     "n1": 0,
+     "maxDepth": 2,
+     "setSize": 112,
+     "setMin": "$44646",
+     "setMax": "$48832",
+     "sigKinds": 1,
+     "writeTotal": 24,
+     "reason": {
+      "dispatch-inside": 3
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    }
+   },
+   "reason": {
+    "dispatch-inside": 129,
+    "cap": 10
+   },
+   "insTotal": 19542,
+   "writeCells": {
+    "$1B=01": 108,
+    "$48e=00": 109,
+    "$48d=00": 81,
+    "$2A=bb": 70,
+    "$29=62": 69,
+    "$2A=bc": 58,
+    "$29=6a": 33,
+    "$29=48": 19,
+    "$48d=01": 16,
+    "$486=01": 2,
+    "$486=02": 2,
+    "$486=03": 2
+   },
+   "cellsTop": [
+    [
+     "$48e=00",
+     109
+    ],
+    [
+     "$1B=01",
+     108
+    ],
+    [
+     "$48d=00",
+     81
+    ],
+    [
+     "$2A=bb",
+     70
+    ],
+    [
+     "$29=62",
+     69
+    ],
+    [
+     "$2A=bc",
+     58
+    ],
+    [
+     "$29=6a",
+     33
+    ],
+    [
+     "$29=48",
+     19
+    ]
+   ]
+  },
+  "$aeda": {
+   "static": {
+    "firstByte": "$a6",
+    "firstMn": "ldx",
+    "linearToRts": null,
+    "scanIns": 256,
+    "branches": 24
+   },
+   "perBand": {
+    "boss": {
+     "events": 48,
+     "meanIns": 57.15,
+     "minIns": 33,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 1,
+     "setSize": 236,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 1,
+     "writeTotal": 141,
+     "reason": {
+      "dispatch-inside": 46,
+      "cap": 2
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    },
+    "over": {
+     "events": 26,
+     "meanIns": 41.92,
+     "minIns": 23,
+     "maxIns": 44,
+     "n1": 0,
+     "maxDepth": 0,
+     "setSize": 49,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 2,
+     "writeTotal": 68,
+     "reason": {
+      "dispatch-inside": 26
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    },
+    "pause": {
+     "events": 6,
+     "meanIns": 42.17,
+     "minIns": 41,
+     "maxIns": 44,
+     "n1": 0,
+     "maxDepth": 0,
+     "setSize": 44,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 1,
+     "writeTotal": 17,
+     "reason": {
+      "dispatch-inside": 6
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    }
+   },
+   "reason": {
+    "dispatch-inside": 78,
+    "cap": 2
+   },
+   "insTotal": 4086,
+   "writeCells": {
+    "$29=70": 35,
+    "$2A=bc": 35,
+    "$29=0a": 45,
+    "$2A=bd": 45,
+    "$43=1a": 25,
+    "$43=16": 20,
+    "$19=e5": 6,
+    "$1A=c6": 6
+   },
+   "cellsTop": [
+    [
+     "$29=0a",
+     45
+    ],
+    [
+     "$2A=bd",
+     45
+    ],
+    [
+     "$29=70",
+     35
+    ],
+    [
+     "$2A=bc",
+     35
+    ],
+    [
+     "$43=1a",
+     25
+    ],
+    [
+     "$43=16",
+     20
+    ],
+    [
+     "$19=e5",
+     6
+    ],
+    [
+     "$1A=c6",
+     6
+    ]
+   ]
+  },
+  "$afb5": {
+   "static": {
+    "firstByte": "$a0",
+    "firstMn": "ldy",
+    "linearToRts": 202,
+    "scanIns": 202,
+    "branches": 7
+   },
+   "perBand": {
+    "boss": {
+     "events": 74,
+     "meanIns": 26.12,
+     "minIns": 21,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 1,
+     "setSize": 274,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 2,
+     "writeTotal": 228,
+     "reason": {
+      "dispatch-inside": 73,
+      "cap": 1
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    },
+    "over": {
+     "events": 46,
+     "meanIns": 21,
+     "minIns": 21,
+     "maxIns": 21,
+     "n1": 0,
+     "maxDepth": 0,
+     "setSize": 21,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 1,
+     "writeTotal": 136,
+     "reason": {
+      "dispatch-inside": 46
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    }
+   },
+   "reason": {
+    "dispatch-inside": 119,
+    "cap": 1
+   },
+   "insTotal": 2899,
+   "writeCells": {
+    "$43=1b": 116,
+    "$29=45": 58,
+    "$2A=bc": 83,
+    "$2A=bd": 36,
+    "$29=b9": 58,
+    "$19=e5": 2,
+    "$1A=c6": 2,
+    "$29=3b": 1,
+    "$29=db": 2
+   },
+   "cellsTop": [
+    [
+     "$43=1b",
+     116
+    ],
+    [
+     "$2A=bc",
+     83
+    ],
+    [
+     "$29=45",
+     58
+    ],
+    [
+     "$29=b9",
+     58
+    ],
+    [
+     "$2A=bd",
+     36
+    ],
+    [
+     "$19=e5",
+     2
+    ],
+    [
+     "$1A=c6",
+     2
+    ],
+    [
+     "$29=db",
+     2
+    ]
+   ]
+  },
+  "$af97": {
+   "static": {
+    "firstByte": "$a0",
+    "firstMn": "ldy",
+    "linearToRts": 216,
+    "scanIns": 216,
+    "branches": 8
+   },
+   "perBand": {
+    "boss": {
+     "events": 42,
+     "meanIns": 37.36,
+     "minIns": 28,
+     "maxIns": 400,
+     "n1": 0,
+     "maxDepth": 1,
+     "setSize": 241,
+     "setMin": "$44646",
+     "setMax": "$130918",
+     "sigKinds": 2,
+     "writeTotal": 134,
+     "reason": {
+      "dispatch-inside": 41,
+      "cap": 1
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    },
+    "over": {
+     "events": 12,
+     "meanIns": 28.08,
+     "minIns": 28,
+     "maxIns": 29,
+     "n1": 0,
+     "maxDepth": 0,
+     "setSize": 29,
+     "setMin": "$44646",
+     "setMax": "$45380",
+     "sigKinds": 2,
+     "writeTotal": 35,
+     "reason": {
+      "dispatch-inside": 12
+     },
+     "ramArrivals": 0,
+     "ramTop": []
+    }
+   },
+   "reason": {
+    "dispatch-inside": 53,
+    "cap": 1
+   },
+   "insTotal": 1906,
+   "writeCells": {
+    "$29=e7": 50,
+    "$2A=bc": 50,
+    "$43=1b": 21,
+    "$43=1a": 29,
+    "$19=e5": 3,
+    "$1A=c6": 3,
+    "$29=ce": 3,
+    "$2A=bb": 3
+   },
+   "cellsTop": [
+    [
+     "$29=e7",
+     50
+    ],
+    [
+     "$2A=bc",
+     50
+    ],
+    [
+     "$43=1a",
+     29
+    ],
+    [
+     "$43=1b",
+     21
+    ],
+    [
+     "$19=e5",
+     3
+    ],
+    [
+     "$1A=c6",
+     3
+    ],
+    [
+     "$29=ce",
+     3
+    ],
+    [
+     "$2A=bb",
+     3
+    ]
+   ]
+  }
+ }
+}
