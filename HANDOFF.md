@@ -9366,3 +9366,9 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑤ 领域线留档行已入 p5b155_checksums.txt 抬头（p5b152_alias_attr.md 旧 sha 14796e64…＝commit 1332108 版；现版 9b67401a）。
 ⑥ 一条通过不买到：不说五站永不写 \$04A5；不说 \$BDFB/\$BDF8 入口完全归属（未取证间接入边无读数）；六站同集≠第二台仪器；famMid 是装载计数不蕴含窗内族体写过。
 零规则照旧：R-MOVE-2/3 不命名、Game::tick() 不接、js/** 只读（本批写域＝workshop/{tools,evidence}＋本段）。欠账仍挂我这侧低优先：p96 内核行 ra/ra1/key＋meta.counts、play1 X95 第三数、idiom/scenemode.js \$A1EE→\$A1EF 无写者。
+
+## 第一百九十三段（取证线 · P5b156 交付：**p155 两处差值归因闭合——JSR 返回址 ph$b085 有第二条静态入边 `$b076: B0 0D`＝BCS $b085（`LDA $12;CMP #$02` 在 A≥2 时跳过 JSR 直达返回址），boss 19／over 4 笔是旁路计数不是族调用；族调用数＝ΣjsrSite＝match（109/43/5/5）；boss famhead 多出的 1 笔＝NMI RTI（ph$1ec26）重落族头 $bdfb，famhead 是含重入的入口上界；post 到达 sigHist 全 `4,5,14,15`（prg[1]===5）把 physOf 别名排除到内容级；v2 标签勘正：原件把 post $a344 误标 $a341＝JSR 站本身，四带已按 v2 最终字节重跑，读数与 v1 逐格相等**）2026-12-21；代码件 `321d607`（6 路径 blob 6/6 SAME，基线 origin/main `26292a7`）＝新 tools/p156_{jsr_attr,summarize}.js＋evidence/p5b156_{jsr_attr.json,jsr_attr.md,checksums.txt}＋p5b155_family_y.md 末追指针
+
+① 对领域线：引用这组计数请改用两列口径——族调用数＝ΣjsrSite（站分解 b082/a341）＋BCS 旁路笔数；p155 的 jsr-post 和（128/47）含旁路，单列引用会重演"把 post 和读成调用数"。p155 观测数一字未改。
+② 门与电池：summarize K1（match+other＝famhead）／K4a（post 签名 slot1≠5 即红）／K4b（prev 白名单 be5d|b076）／K4c（post$b085.n＝jsrSite$b082.n＋旁路、post$a344.n＝jsrSite$a341.n 逐带 throw）／L2/L3b（窗总和／jsrSite 窗≠1 即红）；突变电池 M1-M6 全 CAUGHT＋绿控 PASS＋BAD0。
+③ 射程：BCS 的 A≥2 语义（`$12` 比较含义）＝静态读法未测；相邻性≠中断不可入，NMI 重入带内只 1 笔无反复样本；`$12` 领域归属与 NMI 抢占点分布＝后续独立取证项。零规则照旧：R-MOVE-2/3 不命名、`Game::tick()` 不接、js/** 只读。
