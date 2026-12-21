@@ -1,0 +1,225 @@
+{
+ "schema": "dd2-p5b163-battery/v1",
+ "band": "pause",
+ "source": "p163_pause.jsonl",
+ "cells": [
+  {
+   "cell": "BASE",
+   "expect": "GREEN",
+   "verdict": "GREEN",
+   "gate": "E1",
+   "note": "不突变：全绿才继续"
+  },
+  {
+   "cell": "R1",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "meta.tapeSha 换假 sha",
+   "msg": null
+  },
+  {
+   "cell": "R2",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "块体字节自检：bne 偏移 d0 11→d0 12",
+   "msg": null
+  },
+  {
+   "cell": "R3",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "tail.frames +1（帧数⇄meta 失配）",
+   "msg": null
+  },
+  {
+   "cell": "R4",
+   "expect": "RED",
+   "want": "E1",
+   "verdict": "CAUGHT",
+   "gate": "E1",
+   "note": "entries +1（划分恒等破）",
+   "msg": null
+  },
+  {
+   "cell": "R5",
+   "expect": "RED",
+   "want": "E1",
+   "verdict": "CAUGHT",
+   "gate": "E1",
+   "note": "path 直方少一笔（Σpath<entries）",
+   "msg": null
+  },
+  {
+   "cell": "R6",
+   "expect": "RED",
+   "want": "E2",
+   "verdict": "CAUGHT",
+   "gate": "E2",
+   "note": "逐笔路径预测违例改 1",
+   "msg": null
+  },
+  {
+   "cell": "R7",
+   "expect": "RED",
+   "want": "E2",
+   "verdict": "CAUGHT",
+   "gate": "E2",
+   "note": "闸门为零却早返改 1（预测律反例）",
+   "msg": null
+  },
+  {
+   "cell": "R8",
+   "expect": "RED",
+   "want": "E2",
+   "verdict": "CAUGHT",
+   "gate": "E2",
+   "note": "孤儿出口改 1（出口无进入）",
+   "msg": null
+  },
+  {
+   "cell": "R9",
+   "expect": "RED",
+   "want": "E2",
+   "verdict": "CAUGHT",
+   "gate": "E2",
+   "note": "收尾悬挂改 1（进入未闭合）",
+   "msg": null
+  },
+  {
+   "cell": "R10",
+   "expect": "RED",
+   "want": "E2",
+   "verdict": "CAUGHT",
+   "gate": "E2",
+   "note": "X≥4 却早返改 1（支路律反例）",
+   "msg": null
+  },
+  {
+   "cell": "R11",
+   "expect": "RED",
+   "want": "E3",
+   "verdict": "CAUGHT",
+   "gate": "E3",
+   "note": "蹦床独立计数 −1（output==trampExec 破）",
+   "msg": null
+  },
+  {
+   "cell": "R12",
+   "expect": "RED",
+   "want": "E3",
+   "verdict": "CAUGHT",
+   "gate": "E3",
+   "note": "337 笔 early↔output 互换：E1 全绿，E3 回归钉必须独自逮住",
+   "msg": null
+  },
+  {
+   "cell": "R13",
+   "expect": "RED",
+   "want": "E4",
+   "verdict": "CAUGHT",
+   "gate": "E4",
+   "note": "块体 STA 站笔数 −1（⇄staInWindow 失配）",
+   "msg": null
+  },
+  {
+   "cell": "R14",
+   "expect": "RED",
+   "want": "E4",
+   "verdict": "CAUGHT",
+   "gate": "E4",
+   "note": "staInWindow −1（in+out==entries 破）",
+   "msg": null
+  },
+  {
+   "cell": "R15",
+   "expect": "RED",
+   "want": "E4",
+   "verdict": "CAUGHT",
+   "gate": "E4",
+   "note": "块体 cell 挪出 $07CE..$07DE 窗外",
+   "msg": null
+  },
+  {
+   "cell": "R16",
+   "expect": "RED",
+   "want": "E4",
+   "verdict": "CAUGHT",
+   "gate": "E4",
+   "note": "boot 站 17 格减成 16 格",
+   "msg": null
+  },
+  {
+   "cell": "R17",
+   "expect": "RED",
+   "want": "E4",
+   "verdict": "CAUGHT",
+   "gate": "E4",
+   "note": "写手站名换成回推不到 ROM 起始的 ram$07e0",
+   "msg": null
+  },
+  {
+   "cell": "R18",
+   "expect": "RED",
+   "want": "E5",
+   "verdict": "CAUGHT",
+   "gate": "E5",
+   "note": "端口直方少一笔（Σport<output）",
+   "msg": null
+  },
+  {
+   "cell": "R19",
+   "expect": "RED",
+   "want": "E5",
+   "verdict": "CAUGHT",
+   "gate": "E5",
+   "note": "写值直方少一笔（Σoutval<output）",
+   "msg": null
+  },
+  {
+   "cell": "G1",
+   "expect": "GREEN",
+   "want": null,
+   "verdict": "GREEN",
+   "gate": "E1",
+   "note": "正对照：只改 ctx 帧号",
+   "msg": null
+  },
+  {
+   "cell": "G2",
+   "expect": "GREEN",
+   "want": null,
+   "verdict": "GREEN",
+   "gate": "E1",
+   "note": "正对照：只改 producer.vals 值直方（只登记）",
+   "msg": null
+  },
+  {
+   "cell": "G3",
+   "expect": "GREEN",
+   "want": null,
+   "verdict": "GREEN",
+   "gate": "E1",
+   "note": "正对照：只改 ya 直方（判定用的是 staInWindow 计数器）",
+   "msg": null
+  },
+  {
+   "cell": "B1",
+   "expect": "GREEN",
+   "want": null,
+   "verdict": "GREEN",
+   "gate": "E1",
+   "note": "已声明盲区：追加行不该被判据逮住",
+   "msg": null
+  }
+ ],
+ "tally": {
+  "GREEN": 5,
+  "CAUGHT": 19
+ }
+}
