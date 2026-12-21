@@ -1,0 +1,41 @@
+date: 多余的操作对象 "%T"
+请尝试执行 "date --help" 来获取更多信息。
+# P-Z4 闸门读数（tape_play_l4 f0..15193 主带；生成 Z；工具 v4_gates.js，命令见 notes-pZ4 §6）
+
+## 主带三门
+[PASS] CTRL-vs-ORIG  BEHAV bad=0/15194 | GEO bad=0 | COVER bad=0 tiles=128 unst=0 | FB checked=60326 bad=0 | NP0 checked=77288 bad=0 | BYTE diffs=1 unexpected=- padNZ=false | PPU45 checked=15194 bad=0 new@=0 | PPU67 bad=0 new@=0 | ORIGCHR=SAME
+[PASS] DER-vs-ORIG  BEHAV bad=0/15194 | GEO bad=0 | COVER bad=0 tiles=128 unst=0 | FB checked=5040 bad=0 | NP0 checked=77288 bad=0 | BYTE diffs=7 unexpected=- padNZ=false | PPU45 checked=15194 bad=0 new@=12665 | PPU67 bad=0 new@=10025 | ORIGCHR=SAME
+[RED ] DER-NOCOMP-vs-ORIG  BEHAV bad=0/15194 | GEO bad=0 | COVER bad=55145 tiles=128 unst=0 | FB checked=5040 bad=0 | NP0 checked=77288 bad=0 | BYTE diffs=7 unexpected=- padNZ=false | PPU45 checked=15194 bad=0 new@=0 | PPU67 bad=0 new@=10025 | ORIGCHR=SAME
+   COVER@ f2530 $41 bank65@1 f2530 $40 bank65@0 f2530 $31 bank64@49 f2530 $30 bank64@48 f2530 $15 bank64@21 f2530 $21 bank64@33
+
+## 牙电池（突变件＝v4_gates.js --role=battery 现产，sha 见下）
+MUT /tmp/pz4mut1.nes sha=c641e272d4ab199f
+MUT /tmp/pz4mut2.nes sha=568f2e346d34c73b
+MUT /tmp/pz4mut3.nes sha=a9351b82c8fb2342
+突变件就绪（mut1/2/3＋tape）。期望（第二版门，含 G_PPU*/G_ORIGPAGE）：T1 boss表字节⇒NP0红＋BYTE红(0x19ab9 不在登记表)；T2 抹 page128@$00 art⇒COVER红 且 G_PPU45 必红(独立期望)，BEHAV/GEO/ORIGPAGE 绿；T3 填充区 1B⇒BYTE.pad 红、重放门全绿；T4 带子右移⇒BEHAV红(⇒GEO 多半红)
+[RED ] T1-vs-DER  BEHAV bad=0/15194 | GEO bad=0 | COVER bad=0 tiles=128 unst=0 | FB checked=5040 bad=1419 | NP0 checked=77288 bad=17276 | BYTE diffs=1 unexpected=0x19ab9 padNZ=false | PPU45 checked=15194 bad=0 new@=12665 | PPU67 bad=0 new@=12301 | ORIGCHR=SAME
+   FB@ f3314 $f0 bank143@48 未回退 f3316 $f0 bank143@48 未回退 f3318 $f0 bank143@48 未回退 f3320 $87 bank142@7 未回退 f3320 $b6 bank142@54 未回退 f3320 $b5 bank142@53 未回退
+   NP0@ f2530 slot2 $c1 79@1 vs 143@1 f2530 slot2 $c0 79@0 vs 143@0 f2530 slot2 $b1 78@49 vs 142@49 f2530 slot2 $b0 78@48 vs 142@48 f2530 slot2 $a1 78@33 vs 142@33 f2530 slot2 $a0 78@32 vs 142@32
+[RED ] T2-vs-DER  BEHAV bad=0/15194 | GEO bad=0 | COVER bad=3387 tiles=128 unst=0 | FB checked=5040 bad=0 | NP0 checked=77288 bad=0 | BYTE diffs=0 unexpected=- padNZ=false | PPU45 checked=15194 bad=12665 new@=12665 | PPU67 bad=0 new@=10025 | ORIGCHR=SAME
+   PPU45@ f2514:b4=128,b5=129 f2515:b4=128,b5=129 f2516:b4=128,b5=129 f2517:b4=128,b5=129 f2518:b4=128,b5=129 f2519:b4=128,b5=129
+   COVER@ f2530 $0 bank128@0 f2532 $0 bank128@0 f2534 $0 bank128@0 f2536 $0 bank128@0 f2538 $0 bank128@0 f2540 $0 bank128@0
+[RED ] T3-vs-DER  BEHAV bad=0/15194 | GEO bad=0 | COVER bad=0 tiles=128 unst=0 | FB checked=5040 bad=0 | NP0 checked=77288 bad=0 | BYTE diffs=0 unexpected=- padNZ=true | PPU45 checked=15194 bad=0 new@=12665 | PPU67 bad=0 new@=10025 | ORIGCHR=SAME
+[RED ] T4-tape-vs-DER  BEHAV bad=7549/15194@f7645 | GEO bad=3775@f7645 | COVER bad=0 tiles=119 unst=0 | FB checked=3619 bad=0 | NP0 checked=30709 bad=0 | BYTE diffs=0 unexpected=- padNZ=false | PPU45 checked=15194 bad=0 new@=12665 | PPU67 bad=0 new@=4510 | ORIGCHR=SAME
+
+## 跨带（逐带钉不并集；advL4/fuzz_long 本机不存在＝勘正）
+[PASS] DER-vs-ORIG-play1  BEHAV bad=0/60000 | GEO bad=0 | COVER bad=0 tiles=74 unst=0 | FB checked=8971 bad=0 | NP0 checked=455271 bad=0 | BYTE diffs=7 unexpected=- padNZ=false | PPU45 checked=60000 bad=0 new@=56788 | PPU67 bad=0 new@=0 | ORIGCHR=SAME
+[PASS] DER-vs-ORIG-play_l12  BEHAV bad=0/13200 | GEO bad=0 | COVER bad=0 tiles=115 unst=0 | FB checked=5308 bad=0 | NP0 checked=57619 bad=0 | BYTE diffs=7 unexpected=- padNZ=false | PPU45 checked=13200 bad=0 new@=10632 | PPU67 bad=0 new@=3027 | ORIGCHR=SAME
+[RED ] DER-vs-ORIG-2p  BEHAV bad=0/11000 | GEO bad=0 | COVER bad=0 tiles=70 unst=1004 | FB checked=723 bad=0 | NP0 checked=115020 bad=33672 | BYTE diffs=7 unexpected=- padNZ=false | PPU45 checked=11000 bad=0 new@=7991 | PPU67 bad=0 new@=0 | ORIGCHR=SAME
+   NP0@ f3025 slot1 $41 65@1 vs 129@1 f3025 slot1 $40 65@0 vs 129@0 f3025 slot1 $31 64@49 vs 128@49 f3025 slot1 $30 64@48 vs 128@48 f3025 slot1 $15 64@21 vs 128@21 f3025 slot1 $21 64@33 vs 128@33
+
+## 跨带补读数（同带 stn=2 缺 CMP 站对照，pz4_ft_digest.js）
+play_l4: stn2 在 f4790 崩（compiled mode: pc$90a9 phys 1052841 无编译产物）；stn3 全带 15194 帧无崩。
+play1(本批): stn2 vs stn3 f0..9999 → digestDiff=2908 valDiff=0 首分歧 f3226（$0498/$0499 值同＝128,78，mapper 写序列已分歧）；10k 帧内未崩＝崩只属 play_l4 的 PRG 切换路径，比较器计时效应本身两带都在。
+A) ft_3st vs 无补丁基线(dig_false): digestDiff=5138 valDiff=12680，5138 全落 {128,78→64,78:1131; 128,90→64,90:182; 128,130→64,130:3825}（1131+182+3825=5138）。
+B) stn3 vs stn3+physOf取模修正: 0/0 ⇒ 修正不必入产物。 C) 惰性补丁 ± 修正: 0/0 ⇒ 修正中性。
+
+## 2p 判定（O-4 新证）
+DER-vs-ORIG-2p 红在 NP0CONT bad=33672/115020：slot1(P2) 与 P1 共享常驻半窗口⇒重定向同样重绘 P2。
+量化（f0..10999）：P2 在派生页读到皮肤位唯一枚 52/62、共 34003 笔（slot1 总读 34194）。表：$0 $1 $2 $3 $4 $5 $7 $10 $11 $13 $14 $15 $16 $17 $18 $1b $20 $21 $22 $23 $25 $26 $27 $30 $31 $32 $33 $34 $35 $36 $40 $41 $42 $48 $4e $50 $51 $52 $53 $54 $58 $60 $61 $62 $63 $6a $70 $71 $72 $73 $76 $79
+⇒ 试点范围（1P）不受影响（play1/play_l12/play_l4 全绿）；2P 要双主角不同图必须动枚号/帧表＝超出本批，报线主裁决。
+勘正：本会话早前一次快速统计把 Object.keys 十进制串再按 16 进制 parse＝枚号表曾错印；上表为修正后（/tmp/pz4/o4_2p_stat.js）。

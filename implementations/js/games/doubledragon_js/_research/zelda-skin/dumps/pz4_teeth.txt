@@ -1,0 +1,8 @@
+# P-Z4 牙登记（每条＝"故意做错 X ⇒ 门 Y 必须红"；实跑读数见 pz4_v4_report.txt；复现 v4_gates.js --role=battery＋compare）
+# 基线 DER＝out/dd2_link_ext.nes sha256:8f441b4771da9edb（下表突变件 sha 均前 16 位）
+T1 boss 表字节 0x19ab9 $4e→$8e            mut=c641e272d4ab199f  期望红:NP0CONT+P0FALLBACK+G_BYTE(unexpected)   实际红:NP0 bad=17276/FB 1419/BYTE [0x19ab9]   绿面:BEHAV/GEO/COVER/PPU45|67 全 0
+T2 抹 page128@pos0（$00 art 位）            mut=568f2e346d34c73b  期望红:COVER 且 G_PPU45（独立期望第二腿）      实际红:COVER 3387 + PPU45 12665(=new@)          绿面:BEHAV/GEO/ORIGPAGE/BYTE
+T3 填充区 1 字节 0x40010+72K 异或           mut=a9351b82c8fb2342  期望红:G_BYTE.padNonZero 仅此                 实际红:padNonZero=true                            绿面:全部重放门
+T4 带子 f7640..7690 置右（行为突变）        tape=/tmp/pz4mut_tape.json  期望红:G_BEHAV+P0GEO                   实际红:BEHAV 7549@f7645 + GEO 3775@f7645          绿面:COVER/NP0/BYTE/PPU
+T5 不打编译入口伴生（补丁链路失效）          der_nc（同 ROM，无 --companion） 期望:皮肤不落地                    实际红:COVER 55145 且 PPU45 new@=0；PPU67 new@=10025（数据表位不经伴生仍生效＝两口径分野）
+反例（不该红的没红/该红的没红＝没有）：CTRL-vs-ORIG 全绿＝追加区＋头翻倍惰性；DER-vs-ORIG 三带全绿。
