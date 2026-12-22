@@ -65,8 +65,13 @@
 //! about whether the game ever gets there by itself.
 
 use crate::domain_ground_band_tests::{page_of, ride};
+use crate::domain_shrapnel_draw_tests::{
+    arm_call, dark_page, page_bytes, poke_record, step_until, FRAME_ENTRY, GUN_EXPLODING,
+    RECORD_SPAN, RETURN_STUB, RNG,
+};
 use crate::domain_tick_frame_tests::boot_quiet_game;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::{shrapnel_draw_leg, shrapnel_erase_pass, Screen, SHRAPNEL_SLOTS};
 use sabotage_domain::{SCORE_FIRST_COLUMN, SCORE_FIRST_ROW, SCORE_GLYPHS, SCORE_GLYPH_ROWS};
 use std::collections::BTreeSet;
 
@@ -1533,6 +1538,109 @@ fn the_scoreboard_ink_law_holds_across_score_transitions() {
             }
         }
     }
+}
+
+#[test]
+#[ignore = "P299 probe: the collateral spray's shrapnel burst"]
+fn probe_p299_spray_shrapnel_burst() {
+    let mut m = empty_board_frame(0, 400);
+    let before_active = m
+        .domain_snapshot()
+        .shrapnel
+        .iter()
+        .filter(|s| s.is_active())
+        .count();
+    let (_before_page, pass) = force_one_pass(&mut m, 5, 16, 0x85);
+    let landing_leg = pass.landings.first().map(|l| l.leg);
+    let snap = m.domain_snapshot();
+    println!(
+        "before_active={before_active} leg={landing_leg:?} score_delta={} rng_before={:?} rng_after={:?}",
+        pass.score_delta, pass.rng_before, pass.rng_after
+    );
+    let active_slots: Vec<usize> = snap
+        .shrapnel
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.is_active())
+        .map(|(i, _)| i)
+        .collect();
+    println!(
+        "after active slot count={} slots={:?}",
+        active_slots.len(),
+        active_slots
+    );
+    for (slot, s) in snap.shrapnel.iter().enumerate() {
+        if s.is_active() {
+            println!(
+                "  slot {slot}: x_col={} y={} status={:#04x} color={:#04x} xvel={} yvel={} old_status={:#04x} old_y={}",
+                s.x_column, s.y, s.status, s.color, s.x_velocity, s.y_velocity, s.old_status, s.old_y
+            );
+        }
+    }
+}
+
+/// P299: the shrapnel half of P293's queue (2) "score/shrapnel draw-pass ink
+/// attribution". The `$85` Collateral landing falls through `$4B47` into
+/// `$4B4E`, so the spray fires two kind-0 bursts and this seed fills the whole
+/// 14-slot field with fresh active fragments (`old_status == 0`) — yet the
+/// `$4ABE` boundary paints none of them (P293). This witness spawns the burst
+/// for real, then replays the exact field through the fused `$52EE` frame
+/// drawer on a dark page and pins the whole 8K as `shrapnel_erase_pass` + one
+/// `shrapnel_draw_leg` per slot: the burst's draw-pass ink is the frame
+/// drawer's, byte for byte, and the fresh burst's erase leg paints nothing.
+#[test]
+fn the_collateral_spray_shrapnel_burst_is_attributed_to_the_frame_draw_legs() {
+    let mut m = empty_board_frame(0, 400);
+    let (_before, pass) = force_one_pass(&mut m, 5, 16, 0x85);
+    assert_eq!(pass.landings.len(), 1, "one landing");
+    assert_eq!(pass.landings[0].leg, Leg::Collateral, "the collateral leg");
+    assert_eq!(
+        pass.score_delta,
+        Leg::Collateral.score(),
+        "the spray scores four"
+    );
+    let burst = m.domain_snapshot().shrapnel;
+    let active = burst.iter().filter(|s| s.is_active()).count();
+    assert!(
+        active >= 12,
+        "two kind-0 bursts must fill the field, got {active}"
+    );
+    assert!(
+        burst.iter().all(|s| !s.is_active() || s.old_status == 0),
+        "a fresh burst carries no erase mirror"
+    );
+
+    let mut d = boot_quiet_game(0);
+    dark_page(&mut d);
+    for addr in RECORD_SPAN {
+        d.poke(addr, 0);
+    }
+    for (index, rec) in burst.iter().enumerate() {
+        poke_record(&mut d, index, rec);
+    }
+    d.poke(RNG, 0x34);
+    d.poke(RNG + 1, 0x12);
+    d.poke(GUN_EXPLODING, 0);
+    let d_before = page_bytes(&d);
+
+    arm_call(&mut d, FRAME_ENTRY);
+    step_until(&mut d, RETURN_STUB, 8000);
+    let d_machine = page_bytes(&d);
+
+    let mut page = Screen::from_page(&d_before).expect("dark page is a whole page");
+    let touched = shrapnel_erase_pass(&mut page, &burst);
+    for rec in &burst {
+        shrapnel_draw_leg(&mut page, rec);
+    }
+    assert_eq!(
+        page.page(),
+        &d_machine[..],
+        "the burst's draw-pass ink, whole 8K"
+    );
+    assert_eq!(
+        touched, [false; SHRAPNEL_SLOTS],
+        "a fresh burst erases nothing"
+    );
 }
 
 /// Print probe: the whole ladder, seed by seed, plus every free-fall landing the
