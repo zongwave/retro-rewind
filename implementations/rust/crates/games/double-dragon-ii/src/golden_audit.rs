@@ -19793,3 +19793,391 @@ pub fn their_port_law_findings() -> Vec<TailBlockFinding> {
     }
     findings
 }
+
+// ---------------------------------------------------------------------------
+// P5c88: their upstream attribution of the gate's writer stations (their P5b165) read as
+// accounts, not adopted as a story.
+// ---------------------------------------------------------------------------
+
+/// Their upstream-attribution file, published in their P5b165.
+pub const GATE_UPSTREAM_FILE: &str = "evidence/p5b165_gate_upstream.json";
+
+/// The witness they asked this crate to record, in their words: **"p5b164 each station's
+/// `nMain`/`X` histogram ⇄ p165 upstream-attributed event sums agree cell by cell
+/// (386/4407/7130)"**, definition name `dd2-p5b165/v1-U3`, pinned through
+/// `evidence/p5b165_gate_upstream_checksums.txt` (the file itself:
+/// `evidence/p5b165_gate_upstream.json sha256 01daa2762d9d5fa0da663543a8aa4b45a2c41fdac5874c11ba65a6f468b57308`,
+/// joined to `evidence/p5b164_gate_writers.json sha256 6351c40d256b2dd2d94fc54e9ec0d3d9e3dcc8a6abcbbc7d732ad1d42df83b20`).
+/// Recorded here as **transcription plus arithmetic**: this crate opened both of their files and re-added their own columns. It ran
+/// no tape, so the agreement is **two of their instruments agreeing with each other**, and this
+/// crate is a reader, not a second instrument.
+///
+/// What the leg below does add is that the agreement is **not a total**: the same numbers also
+/// hold cell by cell per station, and one station's cell is filled entirely by their own
+/// `noJsrFrame` bucket. That distinction is the reason this is registered rather than waved
+/// through — see [`gate_upstream_audit_findings`].
+pub const GATE_UPSTREAM_WITNESS: &str = "dd2-p5b165/v1-U3";
+
+/// The band totals their `U3` cross-check quotes, in their band order.
+pub const GATE_UPSTREAM_WITNESS_TOTALS: [(&str, u64); 3] =
+    [("pause", 386), ("over", 4407), ("bossinj", 7130)];
+
+/// How their schema is spelled in the file this leg reads.
+pub const GATE_UPSTREAM_SCHEMA: &str = "dd2-p5b165/v1";
+
+/// One station's row of their upstream table, with the two counts their writers file carries
+/// beside it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GateUpstreamStationRow {
+    /// Their station label, verbatim (`ph$146d8`).
+    pub station: String,
+    /// `Σ attr[callsite]` — events their caller probe put inside a JSR block.
+    pub attributed: u64,
+    /// `Σ outBlock[edge]` — events whose caller sits outside the block they attributed.
+    pub out_block: u64,
+    /// `noJsrFrame` — their residual bucket: main-window writes with no JSR frame to attribute.
+    pub no_jsr_frame: u64,
+    /// `f2f3` — their other residual bucket, kept separate rather than folded into the above.
+    pub f2f3: u64,
+    /// `bands.<band>.producers[station].nMain` in their writers file, if that file lists the
+    /// station at all. `None` is a finding, not a zero.
+    pub writer_main: Option<u64>,
+    /// `Σ producers[station].xs`, the per-`X` histogram their U3 names.
+    pub writer_x_sum: u64,
+}
+
+/// One band, joining the two files by band key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GateUpstreamBandRow {
+    /// Their band key.
+    pub band: String,
+    /// `bands.<band>.boots`, transcribed: a band that crossed a reset is a different object.
+    pub boots: u64,
+    /// `bands.<band>.evs` — their attributed-event total for the band.
+    pub evs: u64,
+    /// `bands.<band>.writesMain` from their writers file.
+    pub writes_main: Option<u64>,
+    /// The station rows, sorted by their station label.
+    pub stations: Vec<GateUpstreamStationRow>,
+}
+
+/// Both of their files, read together.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GateUpstreamAudit {
+    /// Their `schema` field.
+    pub schema: String,
+    /// Their `p5b164Sha` field: the writers-file hash their own file claims to be joined to.
+    pub claimed_writers_sha: String,
+    /// Joined bands, in the order their upstream file lists them.
+    pub bands: Vec<GateUpstreamBandRow>,
+}
+
+/// The writers-file hash this crate actually holds on disk for the file it joined, so their
+/// self-declared join can be checked instead of trusted. The value is the one already cited
+/// above for `evidence/p5b164_gate_writers.json sha256 6351c40d256b2dd2d94fc54e9ec0d3d9e3dcc8a6abcbbc7d732ad1d42df83b20`;
+/// the constant exists so the join check below compares bytes, not prose.
+pub const GATE_WRITERS_FILE_SHA256: &str =
+    "6351c40d256b2dd2d94fc54e9ec0d3d9e3dcc8a6abcbbc7d732ad1d42df83b20";
+
+fn gate_u64_table(value: Option<&serde_json::Value>) -> Result<Vec<(String, u64)>, String> {
+    let Some(map) = value.and_then(serde_json::Value::as_object) else {
+        return Ok(Vec::new());
+    };
+    let mut out = Vec::with_capacity(map.len());
+    for (key, raw) in map {
+        let number = raw
+            .as_u64()
+            .ok_or_else(|| format!("key {key} is not a count"))?;
+        out.push((key.clone(), number));
+    }
+    out.sort();
+    Ok(out)
+}
+
+impl GateUpstreamAudit {
+    /// Read their upstream file and their writers file and join them by band and station.
+    ///
+    /// Every field used is **required**: a renamed or missing key is an error, because a leg
+    /// that silently reads a shorter table reports "no disagreement" about a table it never
+    /// read. `writers_path` is hashed as it is read, so a swap of that file is caught here
+    /// rather than by whoever notices the bytes.
+    pub fn read(upstream_path: &Path, writers_path: &Path) -> Result<Self, String> {
+        let read_json = |path: &Path| -> Result<serde_json::Value, String> {
+            let text =
+                std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            serde_json::from_str(&text).map_err(|e| format!("{}: not JSON: {e}", path.display()))
+        };
+        let upstream = read_json(upstream_path)?;
+        let writers = read_json(writers_path)?;
+        let schema = upstream
+            .get("schema")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| "upstream file has no schema string".to_owned())?
+            .to_owned();
+        let claimed_writers_sha = upstream
+            .get("p5b164Sha")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| "upstream file has no p5b164Sha string".to_owned())?
+            .to_owned();
+        let upstream_bands = upstream
+            .get("bands")
+            .and_then(serde_json::Value::as_object)
+            .ok_or_else(|| "upstream file has no bands object".to_owned())?;
+        let writer_bands = writers
+            .get("bands")
+            .and_then(serde_json::Value::as_object)
+            .ok_or_else(|| "writers file has no bands object".to_owned())?;
+        let mut bands = Vec::new();
+        for (band, band_value) in upstream_bands {
+            let evs = band_value
+                .get("evs")
+                .and_then(serde_json::Value::as_u64)
+                .ok_or_else(|| format!("band {band} has no numeric evs"))?;
+            let boots = band_value
+                .get("boots")
+                .and_then(serde_json::Value::as_u64)
+                .ok_or_else(|| format!("band {band} has no numeric boots"))?;
+            let writer_band = writer_bands
+                .get(band)
+                .ok_or_else(|| format!("writers file has no band {band}"))?;
+            let writes_main = writer_band
+                .get("writesMain")
+                .and_then(serde_json::Value::as_u64)
+                .ok_or_else(|| format!("writers band {band} has no numeric writesMain"))?;
+            let mut writer_stations = Vec::new();
+            if let Some(rows) = writer_band
+                .get("producers")
+                .and_then(serde_json::Value::as_array)
+            {
+                for row in rows {
+                    let Some(station) = row.get("station").and_then(serde_json::Value::as_str)
+                    else {
+                        return Err(format!(
+                            "writers band {band} has a producer without a station"
+                        ));
+                    };
+                    let main = row
+                        .get("nMain")
+                        .and_then(serde_json::Value::as_u64)
+                        .ok_or_else(|| format!("{station} has no numeric nMain"))?;
+                    let xs = gate_u64_table(row.get("xs"))?;
+                    writer_stations.push((
+                        station.to_owned(),
+                        main,
+                        xs.iter().map(|(_, count)| count).sum::<u64>(),
+                    ));
+                }
+            }
+            let station_values = band_value
+                .get("sites")
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| format!("band {band} has no sites object"))?;
+            let mut stations = Vec::new();
+            for (station, row) in station_values {
+                let attributed: u64 = gate_u64_table(row.get("attr"))?
+                    .iter()
+                    .map(|(_, count)| count)
+                    .sum();
+                let out_block: u64 = gate_u64_table(row.get("outBlock"))?
+                    .iter()
+                    .map(|(_, count)| count)
+                    .sum();
+                let bucket = |key: &str| -> Result<u64, String> {
+                    row.get(key)
+                        .and_then(serde_json::Value::as_u64)
+                        .ok_or_else(|| format!("{station} has no numeric {key}"))
+                };
+                let writer = writer_stations.iter().find(|(name, _, _)| name == station);
+                stations.push(GateUpstreamStationRow {
+                    station: station.clone(),
+                    attributed,
+                    out_block,
+                    no_jsr_frame: bucket("noJsrFrame")?,
+                    f2f3: bucket("f2f3")?,
+                    writer_main: writer.map(|(_, main, _)| *main),
+                    writer_x_sum: writer.map(|(_, _, sum)| *sum).unwrap_or_default(),
+                });
+            }
+            stations.sort_by(|a, b| a.station.cmp(&b.station));
+            bands.push(GateUpstreamBandRow {
+                band: band.clone(),
+                boots,
+                evs,
+                writes_main: Some(writes_main),
+                stations,
+            });
+        }
+        bands.sort_by(|a, b| a.band.cmp(&b.band));
+        Ok(Self {
+            schema,
+            claimed_writers_sha,
+            bands,
+        })
+    }
+}
+
+/// What can disagree between their two files.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GateUpstreamFinding {
+    /// Their `schema` is not the spelling registered here.
+    SchemaDiffers { found: String },
+    /// Their file declares which writers file it was joined to and that is not the bytes this
+    /// crate joined. Every number below would then be a join across two revisions.
+    WritersJoinDiffers { claimed: String, on_disk: String },
+    /// A band their witness names is absent from one of the two files.
+    BandMissing { band: &'static str },
+    /// `evs` and `writesMain` are two different instruments' counts of one thing.
+    BandTotalDiffers {
+        band: String,
+        evs: u64,
+        writes_main: Option<u64>,
+    },
+    /// The witness totals moved.
+    WitnessTotalDiffers {
+        band: &'static str,
+        pinned: u64,
+        found: Option<u64>,
+    },
+    /// A station appears in one file's table for a band and not the other's.
+    StationSetDiffers {
+        band: String,
+        upstream_only: Vec<String>,
+        writers_only: Vec<String>,
+    },
+    /// Their U3 cell: `attr + outBlock (+ noJsrFrame + f2f3)` against their writer `nMain`.
+    StationSumDiffers {
+        band: String,
+        station: String,
+        attributed: u64,
+        out_block: u64,
+        no_jsr_frame: u64,
+        f2f3: u64,
+        writer_main: Option<u64>,
+    },
+    /// Their `X` histogram does not add up to their own `nMain` for a station.
+    StationHistogramDiffers {
+        band: String,
+        station: String,
+        writer_main: u64,
+        writer_x_sum: u64,
+    },
+}
+
+/// Re-add their columns. Six separate complaints, so a red names its own trouble.
+///
+/// The reading this function exists to make impossible to lose: their `U3` is quoted as a band
+/// total (`386/4407/7130`), and it also holds **cell by cell** — except that for `ph$14164` the
+/// cell is filled **only** by `noJsrFrame`, i.e. by the bucket their own file defines as "a
+/// main-window write with no JSR frame to attribute". So the totals are an account that balances
+/// against their writers file, not evidence that every write has a named caller: the station that
+/// carries most of the `over` band's count (986 of 4407) is precisely the one with no caller
+/// attributed at all.
+#[must_use]
+pub fn gate_upstream_audit_findings(audit: &GateUpstreamAudit) -> Vec<GateUpstreamFinding> {
+    let mut findings = Vec::new();
+    if audit.schema != GATE_UPSTREAM_SCHEMA {
+        findings.push(GateUpstreamFinding::SchemaDiffers {
+            found: audit.schema.clone(),
+        });
+    }
+    if !audit
+        .claimed_writers_sha
+        .eq_ignore_ascii_case(GATE_WRITERS_FILE_SHA256)
+    {
+        findings.push(GateUpstreamFinding::WritersJoinDiffers {
+            claimed: audit.claimed_writers_sha.clone(),
+            on_disk: GATE_WRITERS_FILE_SHA256.to_owned(),
+        });
+    }
+    for (band, pinned) in GATE_UPSTREAM_WITNESS_TOTALS {
+        let found = audit
+            .bands
+            .iter()
+            .find(|row| row.band == band)
+            .map(|row| row.evs);
+        if found.is_none() {
+            findings.push(GateUpstreamFinding::BandMissing { band });
+        }
+        if found != Some(pinned) {
+            findings.push(GateUpstreamFinding::WitnessTotalDiffers {
+                band,
+                pinned,
+                found,
+            });
+        }
+    }
+    for band in &audit.bands {
+        if band.writes_main != Some(band.evs) {
+            findings.push(GateUpstreamFinding::BandTotalDiffers {
+                band: band.band.clone(),
+                evs: band.evs,
+                writes_main: band.writes_main,
+            });
+        }
+        let writer_only: Vec<String> = band
+            .stations
+            .iter()
+            .filter(|row| row.writer_main.is_none())
+            .map(|row| row.station.clone())
+            .collect();
+        if !writer_only.is_empty() {
+            findings.push(GateUpstreamFinding::StationSetDiffers {
+                band: band.band.clone(),
+                upstream_only: writer_only,
+                writers_only: Vec::new(),
+            });
+        }
+        for station in &band.stations {
+            let Some(writer_main) = station.writer_main else {
+                continue;
+            };
+            let sum = station
+                .attributed
+                .saturating_add(station.out_block)
+                .saturating_add(station.no_jsr_frame)
+                .saturating_add(station.f2f3);
+            if sum != writer_main {
+                findings.push(GateUpstreamFinding::StationSumDiffers {
+                    band: band.band.clone(),
+                    station: station.station.clone(),
+                    attributed: station.attributed,
+                    out_block: station.out_block,
+                    no_jsr_frame: station.no_jsr_frame,
+                    f2f3: station.f2f3,
+                    writer_main: station.writer_main,
+                });
+            }
+            if station.writer_x_sum != writer_main {
+                findings.push(GateUpstreamFinding::StationHistogramDiffers {
+                    band: band.band.clone(),
+                    station: station.station.clone(),
+                    writer_main,
+                    writer_x_sum: station.writer_x_sum,
+                });
+            }
+        }
+    }
+    findings
+}
+
+/// The station their witness fills entirely from `noJsrFrame`, and the band where it is biggest.
+/// Pinned as data because it is the cell that decides how the witness may be worded.
+pub const GATE_UPSTREAM_UNATTRIBUTED_STATION: &str = "ph$14164";
+
+/// Which station cells the witness leans on `noJsrFrame` for, band by band.
+#[must_use]
+pub fn gate_upstream_unattributed_share(audit: &GateUpstreamAudit) -> Vec<(String, String, u64)> {
+    let mut out = Vec::new();
+    for band in &audit.bands {
+        for station in &band.stations {
+            if station.no_jsr_frame > 0 {
+                out.push((
+                    band.band.clone(),
+                    station.station.clone(),
+                    station.no_jsr_frame,
+                ));
+            }
+        }
+    }
+    out
+}

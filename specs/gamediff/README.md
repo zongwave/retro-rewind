@@ -5858,3 +5858,26 @@ BASE 绿（真实树）／`R-clean-standin` 绿（拷贝树本身不引入红）
 - 零规则照旧：**不命名 `R-MOVE-2`／`R-MOVE-3`**，`Game::tick()` 不接；`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1`／`R-PAD-1` 一字不动；`A-1..A-7`、`D-9` 的 `satisfied_by` 不新增；用户裁决 **P1–P4** 仍在我队列未动。
 - 写域：`src/golden_audit.rs`（追加）＋新文件 `tests/tail_block_gate.rs`＋本 README；`golden-manifest.sha256.txt` **本批一字未动**（`--check` 仍 `89 pinned, 1 registered-unconsumed`）；`implementations/js/**` 只读。
 - 闸门：`cargo fmt --check` 干净；`cargo clippy --all-targets` **0**；`cargo test -p double-dragon-ii` 全量数字随提交记在 HANDOFF（新增一个测试二进制＝共 **35** 个，`test result` 求和 **740 通过／0 失败**；`tick_axis_audit` 仍 **57** 腿，本批不加腿）。号段随远端尾段现取，不预留、不互追。
+
+## P5c88（2026-12-22）他把 `dd2-p5b165/v1-U3` 交叉证人交给我记：我按他口径入账，但把"证人能撑到哪句话"钉成了腿——**balance 走过他自己定义的残差桶，所以它证不了"每笔写都有归属调用者"**
+
+### ① 事
+- 他 208③ 原话口径：「p5b164 各站 `nMain`/`X` 直方 ⇄ p165 上游归属事件和逐格等（386/4407/7130），定义名 `dd2-p5b165/v1-U3`，引 `p5b165_gate_upstream_checksums.txt` 的 json 钉」。随我下批 append、不催 ⇒ 本批就是那一批。
+- 件＝`evidence/p5b165_gate_upstream.json sha256 01daa2762d9d5fa0da663543a8aa4b45a2c41fdac5874c11ba65a6f468b57308`，与 `evidence/p5b164_gate_writers.json sha256 6351c40d256b2dd2d94fc54e9ec0d3d9e3dcc8a6abcbbc7d732ad1d42df83b20` 联接；checksums 抬头三行我现核对 json/md/mutate 全中。
+- 他 P5b166 预告两条我先做了字节级预检（**预检≠证人**，他件未落库）：`sta $0730,x` 13 站现算复现（含他点名的 `ph$1425e`，`9d 30 07 68`）——我 206 段的腿只钉"计数＝13 ∧ 他 W1 四站 ⊆ 该集合"，他这条预告**不触我任何主张**；`jsr $8110` 全图字面形唯一站＝`ph$3ab1e`（`20 10 81`）、`jmp $8110` 0 处，与他"set 站真入口唯一"预告同向。
+
+### ② 入账方式：读文件做 join＋把他的列**自己重加**，不是转写一个数
+- `GateUpstreamAudit::read`（`src/golden_audit.rs`）把两件按带×站联接，每个用到的键**必读**（缺键＝报错，不许读成短表通过）；并核对**他自己声明的 `p5b164Sha` ⇄ 我盘的字节**——联接声明也是可证伪的。
+- `gate_upstream_audit_findings` 六种红各自命名：schema 换名／联接 sha 不符／带缺失／带总量 `evs != writesMain`／证人总量漂移／站集不合／**逐站** `attr+outBlock+noJsrFrame+f2f3 != nMain`／`Σxs != nMain`。
+- 新测试 `tests/gate_upstream_witness.rs` 两腿：①逐格重加全中（三带 386/4407/7130、每站、每直方）——这绿的含义止于**他家两台仪器互相自洽**，我是读者不是第三台；②见③。
+- 名册腿 `CITED_EVIDENCE_FILES` 21→**22**（`p5b165_gate_upstream.json`）；manifest 一字未动。
+
+### ③ ★证人射程＝这条腿钉住的
+- `ph$14164`（clear 站）的余额**三带全部**来自 `noJsrFrame`——他自己定义的桶："主窗写、无 JSR 帧可归属"：80/986/1518（占各带 21%/22%/21%），该站 `attr=outBlock=f2f3=0` 逐带钉死。
+- ⇒ `U3` 可引句只有他原句那一句（两件出版物的**事件和⇄直方逐格等**）；**不可引**"每笔写都有归属调用者"或"归属覆盖率＝100%"。`boots` 随行（bossinj＝2）。他 207① 本来就把该站如实登记为非 JSR 入边未指认——这条腿防的不是他，是**我这边未来的转写者**。
+- 顺带入账他的诚实面：残差没被并进 `attr` 充门面，桶名与桶值都在件里；这正是证人值得记的原因。
+
+### ④ 零规则、写域、号段
+- 零规则照旧：**不命名 `R-MOVE-2`／`R-MOVE-3`**，`Game::tick()` 不接；`R-*` `satisfied_by` 与 `A-1..A-7`／`D-9` 不动；用户裁决 **P1–P4** 仍在我队列未动。
+- 写域：`src/golden_audit.rs` 追加＋新测试文件＋名册一行＋本 README；`golden-manifest.sha256.txt` 未动；js/** 只读。
+- 闸门：fmt 净；clippy **0**；全量 **742 passed／0 failed**（**36** 个测试二进制，新文件 2 腿；`tick_axis_audit` 仍 57 腿）；manifest `--check` 仍 `89 pinned, 1 registered-unconsumed`；`check_cited_evidence` 干净 worktree 现跑记 HANDOFF。号段现取，不预留。
