@@ -1781,6 +1781,132 @@ fn the_landing_leg_keys_on_the_status_sign_across_the_scanned_values() {
     }
 }
 
+/// P302: the synthesis of P298's score half and P299's shrapnel half — the
+/// whole event chain's page ink, attributed half by half, on one machine in
+/// one session. P298 measured the scoreboard's endpoint formula as a band XOR
+/// inside the landing step; P299 measured the burst's draw-pass ink as a
+/// whole 8K on a dark page in a fresh session. Neither saw the other half's
+/// ink sharing the page. This witness runs the same real landing (seed 0,
+/// column 5, height 16, `$85`), then puts the same burst through the fused
+/// `$52EE` frame drawer **on the live page of the same session**, and pins
+/// three laws:
+///
+/// 1. the landing step's whole-page delta is exactly the two-region
+///    composition — six rows of spray body at the landing column's stop rows,
+///    the scoreboard's endpoint glyph at the units column, and nothing else
+///    in all 8192 bytes: thirteen inked bytes, region-exhaustive;
+/// 2. the frame's whole-page delta on the live page is exactly
+///    `shrapnel_erase_pass` + one `shrapnel_draw_leg` per slot, and the
+///    fresh burst's erase is inert (`touched == [false; 14]`) — P299's law
+///    re-measured on the board the burst actually fell into;
+/// 3. neither half ever touches the other's ink: across the frame the score
+///    band (rows 180..=186, columns 16..=21) and the body rows stay
+///    byte-identical — the score half survives the shrapnel frame.
+#[test]
+fn the_two_halves_attribute_the_whole_landing_chain_page() {
+    // The chain's premise: the same real landing P299 witnessed.
+    let mut m = empty_board_frame(0, 400);
+    let score_before = m.current_score();
+    assert_eq!(score_before, 0, "the forced board scores zero");
+    let (before, pass) = force_one_pass(&mut m, 5, 16, 0x85);
+    assert_eq!(pass.landings.len(), 1, "one landing");
+    assert_eq!(pass.landings[0].leg, Leg::Collateral, "the collateral leg");
+    assert_eq!(
+        pass.score_delta,
+        Leg::Collateral.score(),
+        "the spray scores four"
+    );
+    let score_after = m.current_score();
+    assert_eq!(score_after, 4, "the score is four");
+
+    // Law 1: the landing step's whole-page delta, region-exhaustive.
+    let after1 = page_of(&m);
+    let tables = read_tables(&m);
+    let spray = spray_rows(&tables, 16).expect("a landing height");
+    let mut want = vec![0u8; after1.len()];
+    for (row, byte) in (spray.0..=spray.1).zip(&BODY_MASK) {
+        let addr = usize::from(line(&m, row)) + 5;
+        want[addr - PAGE] ^= *byte;
+    }
+    let ink = scoreboard_ink(score_before, score_after);
+    for row in SCORE_FIRST_ROW..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8 {
+        for (digit, col) in (SCORE_FIRST_COLUMN..=SCORE_FIRST_COLUMN + 3).enumerate() {
+            let addr = usize::from(line(&m, row)) + usize::from(col);
+            want[addr - PAGE] ^= ink[digit][usize::from(row - SCORE_FIRST_ROW)];
+        }
+    }
+    // The two regions' page offsets, captured before the frame moves anything.
+    let body_addrs: Vec<usize> = (spray.0..=spray.1)
+        .map(|row| usize::from(line(&m, row)) + 5 - PAGE)
+        .collect();
+    let mut band_addrs: Vec<(u8, u8, usize)> = Vec::new();
+    for row in SCORE_FIRST_ROW..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8 {
+        let base = usize::from(line(&m, row));
+        for col in (SCORE_FIRST_COLUMN - 1)..=(SCORE_FIRST_COLUMN + 4) {
+            band_addrs.push((row, col, base + usize::from(col) - PAGE));
+        }
+    }
+    let delta: Vec<u8> = before.iter().zip(&after1).map(|(&b, &a)| b ^ a).collect();
+    let inked = delta.iter().filter(|&&b| b != 0).count();
+    assert_eq!(
+        inked, 13,
+        "thirteen inked bytes: six rows of body, seven of glyph"
+    );
+    assert_eq!(
+        delta,
+        want,
+        "the landing step's whole-page ink, all {} bytes",
+        after1.len()
+    );
+
+    // The chain's second premise: the burst P299 characterized.
+    let burst = m.domain_snapshot().shrapnel;
+    let active = burst.iter().filter(|s| s.is_active()).count();
+    assert_eq!(
+        active, SHRAPNEL_SLOTS,
+        "both bursts fill all fourteen slots"
+    );
+    assert!(
+        burst.iter().all(|s| !s.is_active() || s.old_status == 0),
+        "a fresh burst carries no erase mirror"
+    );
+
+    // Law 2: the frame's whole-page delta on the live page.
+    let before2 = page_bytes(&m);
+    arm_call(&mut m, FRAME_ENTRY);
+    step_until(&mut m, RETURN_STUB, 8000);
+    let after2 = page_bytes(&m);
+    let mut page = Screen::from_page(&before2).expect("the live page is a whole page");
+    let touched = shrapnel_erase_pass(&mut page, &burst);
+    for rec in &burst {
+        shrapnel_draw_leg(&mut page, rec);
+    }
+    assert_eq!(
+        page.page(),
+        &after2[..],
+        "the frame's draw-pass ink on the live page, whole 8K"
+    );
+    assert_eq!(
+        touched, [false; SHRAPNEL_SLOTS],
+        "a fresh burst erases nothing"
+    );
+
+    // Law 3: neither half touches the other's ink across the frame.
+    for (i, row) in (spray.0..=spray.1).enumerate() {
+        let addr = body_addrs[i];
+        assert_eq!(
+            after1[addr], after2[addr],
+            "body r{row} c5: the leg half survives the frame"
+        );
+    }
+    for &(row, col, addr) in &band_addrs {
+        assert_eq!(
+            after1[addr], after2[addr],
+            "band r{row} c{col}: the score half survives the frame"
+        );
+    }
+}
+
 #[test]
 #[ignore = "P299 probe: the collateral spray's shrapnel burst"]
 fn probe_p299_spray_shrapnel_burst() {
@@ -1815,6 +1941,136 @@ fn probe_p299_spray_shrapnel_burst() {
             println!(
                 "  slot {slot}: x_col={} y={} status={:#04x} color={:#04x} xvel={} yvel={} old_status={:#04x} old_y={}",
                 s.x_column, s.y, s.status, s.color, s.x_velocity, s.y_velocity, s.old_status, s.old_y
+            );
+        }
+    }
+}
+
+#[test]
+#[ignore = "P302 probe: the landing step's whole-page delta, then the same-session $52EE frame"]
+fn probe_p302_chain_ink_attribution() {
+    // Step 1: the real landing on the empty board; the whole-page delta.
+    let mut m = empty_board_frame(0, 400);
+    let (before, pass) = force_one_pass(&mut m, 5, 16, 0x85);
+    println!(
+        "step1: leg={:?} score_delta={} rng_before={:?} rng_after={:?}",
+        pass.landings.first().map(|l| l.leg),
+        pass.score_delta,
+        pass.rng_before,
+        pass.rng_after
+    );
+    let after1 = page_of(&m);
+    let total_diff = before.iter().zip(&after1).filter(|(&b, &a)| b != a).count();
+    println!(
+        "step1: whole-page diff bytes = {total_diff} / {}",
+        after1.len()
+    );
+    let mut cells: Vec<(u8, u8)> = Vec::new();
+    for row in 0u8..192 {
+        let base = usize::from(line(&m, row));
+        for col in 0u8..40 {
+            let addr = base + usize::from(col);
+            if before[addr - PAGE] != after1[addr - PAGE] {
+                cells.push((row, col));
+            }
+        }
+    }
+    println!("step1: in-line diff cells = {}", cells.len());
+    let cols: BTreeSet<u8> = cells.iter().map(|&(_, c)| c).collect();
+    for col in cols {
+        let rows: Vec<u8> = cells
+            .iter()
+            .filter(|&&(_, c)| c == col)
+            .map(|&(r, _)| r)
+            .collect();
+        println!("  col {col}: rows {rows:?}");
+    }
+    // The expected delta: spray body at the stop rows, the scoreboard band
+    // formula, nothing else.
+    let tables = read_tables(&m);
+    let spray = spray_rows(&tables, 16);
+    println!(
+        "step1: spray_rows(h16) = {spray:?} stop_row[15] = {}",
+        tables.stop_row[15]
+    );
+    let mut want = vec![0u8; after1.len()];
+    if let Some((lo, hi)) = spray {
+        for (row, byte) in (lo..=hi).zip(&BODY_MASK) {
+            let addr = usize::from(line(&m, row)) + 5;
+            want[addr - PAGE] ^= *byte;
+        }
+    }
+    let ink = scoreboard_ink(0, 4);
+    for row in SCORE_FIRST_ROW..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8 {
+        for (digit, col) in (SCORE_FIRST_COLUMN..=SCORE_FIRST_COLUMN + 3).enumerate() {
+            let addr = usize::from(line(&m, row)) + usize::from(col);
+            want[addr - PAGE] ^= ink[digit][usize::from(row - SCORE_FIRST_ROW)];
+        }
+    }
+    let mut mism1_total = 0usize;
+    let mut mism1_first: Vec<(u8, u8, u8, u8)> = Vec::new();
+    for row in 0u8..192 {
+        let base = usize::from(line(&m, row));
+        for col in 0u8..40 {
+            let addr = base + usize::from(col);
+            let got = before[addr - PAGE] ^ after1[addr - PAGE];
+            if got != want[addr - PAGE] {
+                mism1_total += 1;
+                if mism1_first.len() < 12 {
+                    mism1_first.push((row, col, want[addr - PAGE], got));
+                }
+            }
+        }
+    }
+    println!(
+        "step1: formula mismatches = {mism1_total}, first 12 (row, col, want, got) = {mism1_first:?}"
+    );
+
+    // The board state at frame time.
+    let snap = m.domain_snapshot();
+    let active_paras = snap.paras.iter().filter(|p| p.is_active()).count();
+    let active_fliers = snap.fliers.iter().filter(|f| f.is_active()).count();
+    let burst = snap.shrapnel;
+    let burst_active = burst.iter().filter(|s| s.is_active()).count();
+    println!(
+        "frame state: paras={active_paras} fliers={active_fliers} shrapnel_active={burst_active} gun_exploding={gun:#04x} rng=[{rng_lo:#04x},{rng_hi:#04x}]",
+        gun = m.peek(GUN_EXPLODING),
+        rng_lo = m.peek(RNG),
+        rng_hi = m.peek(RNG + 1)
+    );
+
+    // Step 2: the same-session $52EE frame on the live page.
+    let before2 = page_bytes(&m);
+    arm_call(&mut m, FRAME_ENTRY);
+    let steps = step_until(&mut m, RETURN_STUB, 8000);
+    let after2 = page_bytes(&m);
+    println!("step2: the frame took {steps} steps to reach the stub");
+    let mut page = Screen::from_page(&before2).expect("the live page is a whole page");
+    let touched = shrapnel_erase_pass(&mut page, &burst);
+    for rec in &burst {
+        shrapnel_draw_leg(&mut page, rec);
+    }
+    let mut mism2_total = 0usize;
+    let mut mism2_first: Option<(usize, u8, u8)> = None;
+    for (i, (&w, &g)) in page.page().iter().zip(&after2).enumerate() {
+        if w != g {
+            mism2_total += 1;
+            if mism2_first.is_none() {
+                mism2_first = Some((i, w, g));
+            }
+        }
+    }
+    println!(
+        "step2: formula mismatches = {mism2_total} / 8192, first = {mism2_first:?}, touched = {} of 14",
+        touched.iter().filter(|&&t| t).count()
+    );
+    // Post-frame record drift (the integrate), for reading only.
+    let after_snap = m.domain_snapshot();
+    for (slot, (b, a)) in burst.iter().zip(&after_snap.shrapnel).enumerate() {
+        if b.is_active() && (b.y != a.y || b.x_column != a.x_column) {
+            println!(
+                "  slot {slot}: moved ({}, {}) -> ({}, {})",
+                b.x_column, b.y, a.x_column, a.y
             );
         }
     }
