@@ -1540,6 +1540,119 @@ fn the_scoreboard_ink_law_holds_across_score_transitions() {
     }
 }
 
+/// The single-add leg's scoreboard ink (P300): P298's endpoint formula was
+/// measured on the two-add `Collateral` chain (+4 = two `JSR $5BB8` calls, the
+/// middle passes cancelling column-for-column); the `NoCollateral` leg at the
+/// two fortress columns is the formula's minimal shape — **one** add (+2), one
+/// erase and one draw per digit column, no middle to cancel. The P298 doc
+/// predicted exactly this reduction; this witness measures it. The instrument
+/// winds at columns 16 and 21, where `$4B27`/`$4B2B` refuse the dig (the
+/// domain's `para.x != 16 && para.x != 21` model of the same guard — the
+/// landing side below is the machine ROM's, as P297 closed): the poked score's
+/// +2 lands on the scoreboard while the record's own column stays dark —
+/// ground not dug, sound `[7, 0]`, zero ink across the whole record column
+/// (P297 measured that dark column at all 16 heights; the `$00` latch draws no
+/// sprite and the erase leg is inert), and the band (rows 180..=186, columns
+/// 16..=21) equal to `scoreboard_ink(before, before + 2)` cell for cell. The
+/// cases mirror P298's at +2: no carry (0→2, leading zeros suppressed), carry
+/// at the single add (8→10), unchanged nonzero digit (40→42). Height 16, as
+/// in P298 — the refused leg's stop row draws nothing at any height, so the
+/// band's only ink is the scoreboard's.
+#[test]
+fn the_no_collateral_single_add_leg_carries_the_endpoint_formula_alone() {
+    // (score, shape) — poked before the pass; the NoCollateral leg adds 2 once.
+    let cases: [(u32, &str); 3] = [
+        (0, "no carry, leading zeros suppressed"),
+        (8, "carry at the single add"),
+        (40, "unchanged nonzero digit"),
+    ];
+    for (score, shape) in cases {
+        for column in [EXEMPT_LEFT, EXEMPT_RIGHT] {
+            let mut m = empty_board_frame(0, 400);
+            let lo = (((score % 100) / 10) << 4) | ((score % 100) % 10);
+            let hi = (((score / 100) / 10) << 4) | ((score / 100) % 10);
+            m.poke(CUR_SCORE_LO, lo as u8);
+            m.poke(CUR_SCORE_HI, hi as u8);
+            let score_before = m.current_score();
+            assert_eq!(
+                score_before, score,
+                "c{column} score {score}: the poke did not take"
+            );
+            let height = 16;
+            let (before, pass) = force_one_pass(&mut m, column, height, 0x85);
+            let score_after = m.current_score();
+            let only = pass.landings.first().expect("one landing");
+            assert_eq!(
+                pass.landings.len(),
+                1,
+                "c{column} score {score}: extra landing"
+            );
+            assert_eq!(
+                only.leg,
+                Leg::NoCollateral,
+                "c{column} score {score}: wrong leg"
+            );
+            let guard = if column == EXEMPT_LEFT {
+                GUARD_EDGE_LEFT
+            } else {
+                GUARD_EDGE_RIGHT
+            };
+            assert_eq!(
+                only.refused_at,
+                Some(guard),
+                "c{column} score {score}: refused at"
+            );
+            assert_eq!(
+                m.peek(GROUND_BASE + u16::from(column)),
+                height,
+                "c{column} score {score}: the refused column was dug"
+            );
+            assert_eq!(
+                score_after - score_before,
+                Leg::NoCollateral.score(),
+                "c{column} score {score}: the single add did not score two"
+            );
+            assert_eq!(
+                read_edge(&m).sound,
+                [7, 0],
+                "c{column} score {score}: the single add did not sound the fall"
+            );
+            // The whole record column stays dark: no spray body (the dig was
+            // refused), no sprite (the `$00` latch), no erase (old_status 0),
+            // and the scoreboard never draws at columns 16/21.
+            let got = column_mask(&m, &before, 0, 191, column);
+            let dark: Vec<(u8, u8)> = (0u8..192).map(|row| (row, 0)).collect();
+            assert_eq!(
+                got, dark,
+                "c{column} score {score}: the single-add leg left column ink"
+            );
+            // The band: the four digit columns carry the endpoint XOR, the two
+            // guard columns stay dark.
+            let want = scoreboard_ink(score_before, score_after);
+            let after = page_of(&m);
+            for row in SCORE_FIRST_ROW..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8 {
+                let line_addr = usize::from(line(&m, row));
+                for offset in 0u8..6 {
+                    let col = SCORE_FIRST_COLUMN - 1 + offset;
+                    let addr = line_addr + usize::from(col);
+                    let got = before[addr - PAGE] ^ after[addr - PAGE];
+                    let expected = if !(SCORE_FIRST_COLUMN..=SCORE_FIRST_COLUMN + 3).contains(&col)
+                    {
+                        0
+                    } else {
+                        want[usize::from(col - SCORE_FIRST_COLUMN)]
+                            [usize::from(row - SCORE_FIRST_ROW)]
+                    };
+                    assert_eq!(
+                        got, expected,
+                        "c{column} score {score} ({shape}), row {row} col {col}: the scoreboard ink"
+                    );
+                }
+            }
+        }
+    }
+}
+
 #[test]
 #[ignore = "P299 probe: the collateral spray's shrapnel burst"]
 fn probe_p299_spray_shrapnel_burst() {
