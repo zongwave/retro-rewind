@@ -1,0 +1,10 @@
+# P5b166 校验和（三带运行流 jsonl 不入库 ⇒ 靠 run: 行钉住；重放需同 producer/tape sha）
+09edd1641b9c40128b6e809f7f391e014f43aa0ac0e54e6c6c5b7bf00d902d9b  evidence/p5b166_entry_paths.json
+3da659c68f1c10574c78a2ed49de2393ebb8c827ec8a4e78d84bba77afc31d46  evidence/p5b166_entry_paths.md
+d0d16d67239c1c6e5f55133b664ed57d158582be3cab8cc7ad30ffaa59c0c853  evidence/p5b166_mutate.json
+run: 076866e42358fa036b0f0611dd3bfe15e7446bbfd68d12bd92de27cab0fb4f4c  /tmp/p163_out/run166c/p166_pause.jsonl
+run: d85a1193159b7072f40f4bb4357b72906c6de53b7de58ddb61c7a296aeeecade  /tmp/p163_out/run166c/p166_over.jsonl
+run: a93122af58d81e71f9fe9801cca61ec5d5f6d641df3ed246ef2ff0ec906263cc  /tmp/p163_out/run166c/p166_bossinj.jsonl
+tool: 030b2857290b3d339b60a0d5d12f0faca57082a23279bff2f8e48463cb85bd81  tools/p166_entry_paths.js
+tool: 30f29d8f323861309c852ab5685dee43829014fa75515160ba9a0985da1cb0d9  tools/p166_summarize.js
+tool: 4ac744d1f61d55f0ab133e8d52221f6a87c16edd545680c356c3f08258df75b3  tools/p166_mutate.py

@@ -1,0 +1,262 @@
+{
+ "schema": "dd2-p5b166-battery/v1",
+ "src": "p166_pause.jsonl",
+ "band": "pause",
+ "tally": {
+  "BASE": 1,
+  "BASE_GREEN": 1,
+  "CAUGHT": 19,
+  "GREEN": 8
+ },
+ "cells": [
+  {
+   "cell": "BASE",
+   "expect": "GREEN",
+   "verdict": "GREEN",
+   "note": "SUMMARIZE ok bands=pause"
+  },
+  {
+   "cell": "R1",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "meta.tapeSha 假 sha",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:40 |   if(meta.tapeSha!==sha(path.join(W,tapeArg))) throw new Error(\"J4 tapeSha 失配 \"+band); |                  "
+  },
+  {
+   "cell": "R2",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "meta.producerSha 假 sha",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:38 |   if(meta.producerSha!==sha(TOOL)) throw new Error(\"J4 producerSha 失配 \"+band); |                          "
+  },
+  {
+   "cell": "R3",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "tail.frames+1 ≠ meta.frames",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:41 |   if(tail.frames!==meta.frames||tail.boots!==meta.resets.length+1) throw new Error(\"J4 \"+band+\" 帧/boots 不符"
+  },
+  {
+   "cell": "R4",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "tail.boots+1 ≠ resets+1",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:41 |   if(tail.frames!==meta.frames||tail.boots!==meta.resets.length+1) throw new Error(\"J4 \"+band+\" 帧/boots 不符"
+  },
+  {
+   "cell": "R5",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "tail.band 改名 ≠ meta.band",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:42 |   if(tail.band!==meta.band) throw new Error(\"J4 band 标签错位 \"+band); |                             ^ |  | Er"
+  },
+  {
+   "cell": "R6",
+   "expect": "RED",
+   "want": "J4",
+   "verdict": "CAUGHT",
+   "gate": "J4",
+   "note": "depmiss 行站点越白名单",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:44 |   for(const r of missRows) if(r.site!==\"ph$14164\"&&r.site!==\"ph$1450d\") throw new Error(\"J4 depmiss 站点越白名单"
+  },
+  {
+   "cell": "R7",
+   "expect": "RED",
+   "want": "V1",
+   "verdict": "CAUGHT",
+   "gate": "V1",
+   "note": "gates.g503+1（V1 ⇄p164 破）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:67 |   if(g503!==n164[\"ph$1450d\"]) throw new Error(\"V1 g503≠p164 clear nMain \"+band+\" \"+g503+\"≠\"+n164[\"ph$1450d"
+  },
+  {
+   "cell": "R8",
+   "expect": "RED",
+   "want": "V2",
+   "verdict": "CAUGHT",
+   "gate": "V2",
+   "note": "d317[19]+1（V2 ⇄p165 破）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:68 |   if(d19!==ob) throw new Error(\"V2 d317[19]≠p165 outBlock \"+band+\" \"+d19+\"≠\"+ob); |                ^ |  | "
+  },
+  {
+   "cell": "R9",
+   "expect": "RED",
+   "want": "V4",
+   "verdict": "CAUGHT",
+   "gate": "V4",
+   "note": "clear 事件 fr 挪 ph$14233＋预聚合同步（V0 不逮，V4 逐带钉逮）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:74 |   if(keysC!==(CLR_CELLS[band]||[]).join(\",\")) throw new Error(\"V4 clear fr 格集合≠逐带钉 \"+band+\" [\"+keysC+\"]\");"
+  },
+  {
+   "cell": "R10",
+   "expect": "RED",
+   "want": "V4",
+   "verdict": "CAUGHT",
+   "gate": "V4",
+   "note": "set 事件 fr 挪格＋预聚合同步（V0 不逮，V4 逐带钉逮）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:81 |   if(ksS.join(\",\")!==wantS) throw new Error(\"V4 set fr 格集合≠逐带钉 \"+band+\" [\"+ksS.join(\",\")+\"]\"); |          "
+  },
+  {
+   "cell": "R11",
+   "expect": "RED",
+   "want": "V5",
+   "verdict": "CAUGHT",
+   "gate": "V5",
+   "note": "depCnt clear.g503−1（V5 全量在途破）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:87 |   if((tail.depCnt[\"ph$1450d\"]||{}).g503!==g503) throw new Error(\"V5 depCnt clear.g503≠V1 \"+band); |       "
+  },
+  {
+   "cell": "R12",
+   "expect": "RED",
+   "want": "V5",
+   "verdict": "CAUGHT",
+   "gate": "V5",
+   "note": "depCnt set.g116+1（V5 余额式破）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:89 |   if((tail.depCnt[\"ph$14164\"]||{}).g116!==setN-dmSet) throw new Error(\"V5 depCnt set.g116≠写数−depMiss \"+ban"
+  },
+  {
+   "cell": "R13",
+   "expect": "RED",
+   "want": "V5",
+   "verdict": "CAUGHT",
+   "gate": "V5",
+   "note": "depMiss 计数置 0 而行数=1（V5 互核破）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:89 |   if((tail.depCnt[\"ph$14164\"]||{}).g116!==setN-dmSet) throw new Error(\"V5 depCnt set.g116≠写数−depMiss \"+ban"
+  },
+  {
+   "cell": "R14",
+   "expect": "RED",
+   "want": "V6",
+   "verdict": "CAUGHT",
+   "gate": "V6",
+   "note": "g317+1（V6 g26d==g317 破）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:92 |   if(band!==\"bossinj\"&&tail.gates.g26d!==tail.gates.g317) throw new Error(\"V6 g26d≠g317 \"+band); |        "
+  },
+  {
+   "cell": "R15",
+   "expect": "RED",
+   "want": "V6",
+   "verdict": "CAUGHT",
+   "gate": "V6",
+   "note": "g263+1（V6 g245==g263 破）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:95 |   if(tail.gates.g245!==tail.gates.g263) throw new Error(\"V6 g245≠g263 \"+band); |                          "
+  },
+  {
+   "cell": "R16",
+   "expect": "RED",
+   "want": "V6",
+   "verdict": "CAUGHT",
+   "gate": "V6",
+   "note": "d317[1]+1（V6 Σd317==g317 破＝19 格之外有牙）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:94 |   if(sumv(tail.d317)!==tail.gates.g317) throw new Error(\"V6 Σd317≠g317 \"+band); |                         "
+  },
+  {
+   "cell": "R17",
+   "expect": "RED",
+   "want": "V7",
+   "verdict": "CAUGHT",
+   "gate": "V7",
+   "note": "set X=07→08（V7 X 直方⇄p164 破）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:98 |     for(const k in X1) if(X2[k]!==X1[k]) throw new Error(\"V7 X 直方失配 \"+band+\" \"+st+\" x=\"+k+\" \"+X1[k]+\"≠\"+X2"
+  },
+  {
+   "cell": "R18",
+   "expect": "RED",
+   "want": "V0",
+   "verdict": "CAUGHT",
+   "gate": "V0",
+   "note": "clear 事件 n−1（V0 Σ⇄evs⇄p164 破）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:54 |   if(evSum!==tail.evs) throw new Error(\"V0 events 和≠evs \"+band+\" \"+evSum+\"≠\"+tail.evs); |                 "
+  },
+  {
+   "cell": "R19",
+   "expect": "RED",
+   "want": "V0",
+   "verdict": "CAUGHT",
+   "gate": "V0",
+   "note": "tail.evs+1（V0 破）",
+   "msg": "/tmp/p5b154dev/implementations/js/games/doubledragon_js/workshop/tools/p166_summarize.js:54 |   if(evSum!==tail.evs) throw new Error(\"V0 events 和≠evs \"+band+\" \"+evSum+\"≠\"+tail.evs); |                 "
+  },
+  {
+   "cell": "G1",
+   "expect": "GREEN",
+   "want": "",
+   "verdict": "GREEN",
+   "gate": null,
+   "note": "正对照：ctx 帧号不承重",
+   "msg": "SUMMARIZE ok bands=pause"
+  },
+  {
+   "cell": "G2",
+   "expect": "GREEN",
+   "want": "",
+   "verdict": "GREEN",
+   "gate": null,
+   "note": "正对照：meta+tail 标签同改名不误伤",
+   "msg": "SUMMARIZE ok bands=pause"
+  },
+  {
+   "cell": "G3",
+   "expect": "GREEN",
+   "want": "",
+   "verdict": "GREEN",
+   "gate": null,
+   "note": "登记字段：par 翻动不逮",
+   "msg": "SUMMARIZE ok bands=pause"
+  },
+  {
+   "cell": "G4",
+   "expect": "GREEN",
+   "want": "",
+   "verdict": "GREEN",
+   "gate": null,
+   "note": "登记字段：gnmi 不逮",
+   "msg": "SUMMARIZE ok bands=pause"
+  },
+  {
+   "cell": "B1",
+   "expect": "GREEN",
+   "want": "",
+   "verdict": "GREEN",
+   "gate": null,
+   "note": "声明盲区：追加行不逮",
+   "msg": "SUMMARIZE ok bands=pause"
+  },
+  {
+   "cell": "B2",
+   "expect": "GREEN",
+   "want": "",
+   "verdict": "GREEN",
+   "gate": null,
+   "note": "声明盲区：g245==g263 对同涨不敏感",
+   "msg": "SUMMARIZE ok bands=pause"
+  },
+  {
+   "cell": "B3",
+   "expect": "GREEN",
+   "want": "",
+   "verdict": "GREEN",
+   "gate": null,
+   "note": "声明盲区：链路三列同涨 V6 不敏感（19 格有 p165 对家，其余格无）",
+   "msg": "SUMMARIZE ok bands=pause"
+  },
+  {
+   "cell": "B4",
+   "expect": "GREEN",
+   "want": "",
+   "verdict": "GREEN",
+   "gate": null,
+   "note": "声明盲区：depCnt/depMiss 等价挪移 V5 不敏感（行数同动）",
+   "msg": "SUMMARIZE ok bands=pause"
+  }
+ ]
+}
