@@ -14,12 +14,14 @@
  * 级别＝〔实测〕。*/
 const fs = require("fs"), path = require("path");
 const S = require("./skin_sheet.js");
-const { TILES } = require("./skin_tiles.js");
+const DICT = (() => { const a = process.argv.find(x => x.startsWith("--dict=")); return a ? a.slice(7) : "./skin_tiles.js"; })();
+const MOD = require(DICT);
+const { TILES } = MOD;
 const APPLY = process.argv.includes("--apply");
 /* ADD 白名单：允许的**轮廓加法**（tile -> 说明）。
  * ★勘正：旧注释写"加完必须仍单连通（skin_check.js G7）"＝引用了从未实现的门，已删；
  *   加法是否好看＝人眼范畴，机器只承重"不退"（G2 墨形）与"改动⊆字典偏移"（V3-W6）。*/
-const ADD = {
+const ADD_BUILTIN = {
   "00": "帽尖垂向脑后（原版这里没有墨＝加 1 列；帽尖是林克第一识别特征）",
   "25": "帽尖（待机 B 帧同部位）",
   "33": "帽尖最外端（待机 B 帧的头左上格）",
@@ -28,6 +30,7 @@ const ADD = {
   "22": "盾缘外凸 1 列（持盾臂）",
   "42": "盾缘外凸 1 列（持盾臂 B 形）",
 };
+const ADD = (MOD && MOD.ADD) ? MOD.ADD : ADD_BUILTIN;   // dictionary-provided whitelist wins (r1 = zero-add)
 function snap(t, art) {
   const o = S.tileRows(t);
   const m = art.map(r => r.split(""));
@@ -59,7 +62,7 @@ for (const k of Object.keys(TILES).sort((a, b) => parseInt(a, 16) - parseInt(b, 
   TILES[k].art = art;
 }
 if (APPLY) {
-  const p = path.join(__dirname, "skin_tiles.js");
+  const p = DICT.startsWith("./") ? path.join(__dirname, DICT.slice(2)) : path.resolve(DICT);
   let src = fs.readFileSync(p, "utf8");
   for (const k of Object.keys(TILES)) {
     const re = new RegExp(`(put\\("${k}",[^,]+,\\s*"[^"]*",\\s*\\[)([\\s\\S]*?\\])`, "m");
@@ -69,4 +72,4 @@ if (APPLY) {
   }
   fs.writeFileSync(p, src);
 }
-console.log(`# 动过的枚=${touched}/${Object.keys(TILES).length}${APPLY ? "（已写回 skin_tiles.js）" : "（未写回；--apply 生效）"}`);
+console.log(`# 动过的枚=${touched}/${Object.keys(TILES).length}${APPLY ? `（已写回 ${DICT}）` : "（未写回；--apply 生效）"}`);

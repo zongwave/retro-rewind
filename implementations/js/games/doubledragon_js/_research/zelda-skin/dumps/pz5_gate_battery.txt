@@ -1,0 +1,17 @@
+# P-Z5 菜单窗电池输出〔实测〕 引擎根=/tmp/pz5/main@7a6a570 node v22
+$ node pz5_menu_gate.js role=battery interp=1 root=..  （解释档）
+B1 GREEN orig-vs-ctrl(expect 0): frames=901 diffFrames=0 per={"oam":0,"nt0":0,"attr":0,"pal":0,"win":0}
+B2 RED  string-copyA: frames=901 diffFrames=0 per={"oam":0,"nt0":0,"attr":0,"pal":0,"win":0}
+B2b RED string-copyB(menu组): frames=901 diffFrames=578 first=f323 nt0 per={"oam":0,"nt0":578,"attr":0,"pal":0,"win":0}
+B3 RED   cursorTable-mut(expect >0): frames=901 diffFrames=561 first=f340 nt0 per={"oam":0,"nt0":561,"attr":0,"pal":0,"win":0}
+BATTERY(interp): CAUGHT3(1G+2R)+REGISTER1(copy0 窗内无读者=负面) PASS dir /tmp/pz5b-h0DuWM
+
+
+$ node pz5_menu_gate.js role=battery root=..  （出厂编译档）
+B1 GREEN orig-vs-ctrl(expect 0): frames=901 diffFrames=0 per={"oam":0,"nt0":0,"attr":0,"pal":0,"win":0}
+B2 ??    string-copyA: frames=901 diffFrames=0 per={"oam":0,"nt0":0,"attr":0,"pal":0,"win":0}
+B2b ??   string-copyB(menu组): frames=901 diffFrames=0 per={"oam":0,"nt0":0,"attr":0,"pal":0,"win":0}
+B3 RED   cursorTable-mut(expect >0): frames=901 diffFrames=561 first=f340 nt0 per={"oam":0,"nt0":561,"attr":0,"pal":0,"win":0}
+BATTERY(compiled): CAUGHT2(1G+1R)+REGISTER2(编译档字符串冻结=机理预期) PASS dir /tmp/pz5b-6kEsI3
+
+注：dumps/pz5_gate_{orig,ctrl}.jsonl 为编译档承重件；interp 跑不落 dumps。copy0=attract 组在 f<=900 窗内无读者（0 差＝负面读数）。

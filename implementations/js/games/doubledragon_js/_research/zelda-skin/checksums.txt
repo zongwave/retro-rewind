@@ -1,4 +1,5 @@
-# pZ2/pZ3/pZ4（zelda-skin）自对账：sha256 量具＋读数件＋文档＋派生产物（_research/zelda-skin 相对路径）；复算＝sha256sum -c 本文件（在本目录内跑）
+# P-Z5 引擎运行根＝origin/main 7a6a570 快照（/tmp/pz5/main，验证用只读工作根，非入库件）；本目录工具收 root= 参数，缺省 __dirname/../..。
+# pZ2/pZ3/pZ4/pZ5（zelda-skin）自对账：sha256 量具＋读数件＋文档＋派生产物（_research/zelda-skin 相对路径）；复算＝sha256sum -c 本文件（在本目录内跑）
 # 本文件自身不入表。字节数另列文末 "# bytes:" 段（sha256sum -c 只认 "sha256␣␣路径" 两字段）。
 # 带输入（workshop/tapes/，取证线写域，本批只读、非本批产物）sha256 前缀：tape_play_l4.json 88f9de8264222003／tape_play1.json 6919a6187a2595dd／tape_2p.json 4f5aaf2580131a5b／tape_play_l12.json 691ef77ce56645fe
 # 引用取证线读数一律带 路径＋sha256；本目录不消费未落库读数（README §七.4 隔离红线：皮肤不得污染 golden/tapes/验证体系）。
@@ -27,6 +28,30 @@ e0323b313f3e9af69fb2fcb37d94e7344e2ba9372bc1a03aa47129f6248330e9  dumps/pipeline
 90f85f4040f4875edf6d4b89fad5337a4b2d9ada4736de13a21cf0bf901f8853  dumps/pz4_share_audit.txt
 c99cb4d57f113a93a5a19f6e75341cec7f11d9183094350407e9c646cdc647fa  dumps/pz4_teeth.txt
 4fa9e6189b894669e74ce236099c101fe4758fa7099aade36b5bb247d5d9be58  dumps/pz4_v4_report.txt
+94d8ddf8938eff3af89dcf935e2e3e7deb0d687078e287b1d166f9a1ab3e4367  dumps/pz5_c_1p_ram.bin
+28a4f04ff19f53bf6d8213f930ace1bb3a5a7400c3e802bb96aab15cd514819e  dumps/pz5_c_1p.txt
+77e3a4a5afd925d8ace65943875f2a82183181be6c9cdf3eaab867134af0f0ce  dumps/pz5_c_2pa_ram.bin
+ab5d2be09636dc66b69a7b03dace687d67223bf2dcd291d04a39648acaad75c1  dumps/pz5_c_2pa.txt
+16b2d4d9def3af27fd6fe6f158a23972c1dab3fab96a0ea1ae1456e22934ad80  dumps/pz5_c_2pb_ram.bin
+82999541e00483f482b0fc4f96c25fce230f5bd85a2f46ce49527cd998954748  dumps/pz5_c_2pb.txt
+1f43b8b6b933b836d925244d7977070d9096a8bd468d480962c3606f5fe7f1c2  dumps/pz5_c_prac_ram.bin
+5664489814fb81743d2f698ef5d11e2e429855937331eb802862c4b8eddffbab  dumps/pz5_c_prac.txt
+1a537774a7e98d64eeb9bca4ab86e03bc5c0e6d2532530b31034acf6bf0414ba  dumps/pz5_c_sup_ram.bin
+6c92f8543b424e2fa3aab4f746231e2c025d7df665ebf94dbceb6cd01f89d074  dumps/pz5_c_sup.txt
+3ed1f5f04e623f846453f410a976aa1a2464027470ce3c985815e82c40def8cd  dumps/pz5_gate_battery.txt
+70540bb9719717f298dd1bf7e694ccf61ab67ae56905b6d5a6e87baa2010657a  dumps/pz5_gate_ctrl.jsonl
+70540bb9719717f298dd1bf7e694ccf61ab67ae56905b6d5a6e87baa2010657a  dumps/pz5_gate_orig.jsonl
+eeefd1ecf8b6a3265ab4e9ae8ad867479c4972358f33caa8ebf88b455d99c7f6  dumps/pz5_interp_probe.txt
+1f15939711570aa7b00c5535af9f81187567a848432e9f33539ac0d39289ed31  dumps/pz5_m3_base.txt
+2e6e79d170affb94a00803b42d734401444f41463f74a83fe0f0bc6306c21953  dumps/pz5_m3_d1.txt
+2ff0b2b9a545aecee299164f6193118503ee15009e79f9ef546aff794437d001  dumps/pz5_m3_d2.txt
+0d17fadc8ab2da9bcdf7887f9ad012523d4a57ef70073314a56fe61a5b652608  dumps/pz5_m3_d3.txt
+9d0af25e7ca260688b01f9b4cd8f0f894302c2ee188e327d9b87182beff9a6d9  dumps/pz5_m3_sel1.txt
+384b0f5337da8699d4de603df6fd3f19a11736b3a2b3fcefcdb1c2230ef8a1c9  dumps/pz5_m3_sel3.txt
+409d8648ddc8aa4b1b6acce5d6255d34ae5d0e1d37ee624d7af1fa367cbe560d  dumps/pz5_m3_up1.txt
+d01e1ced79a984dda0229233d32ba3c12e6d2079aaa18a3031dfb5c9a557341f  dumps/pz5_menu_tables.txt
+66455f41aa1992bdee7cabb5fb4b8f1265b83967f9afca2c416dff8ec7c1d729  dumps/pz5_sel600_nt0.bin
+455074b02acc8586c81a4d957f45934b857df76fcc828a2ad04880a279bd95bf  dumps/pz5_sel600_nt0.txt
 ded590c18d04ea438062247d4c6f8acb46c9fcb7291647d0557fe69a0cab0fad  dumps/tape_2p_f6000.txt
 e6ffb02b1f61edd82eb07bfb0c35353de16821541c5f1623ea5d5e6c8f329eb3  dumps/tape_play1_f4000.txt
 00d47eab2113bd16fb58bd00e482aa59c6e21b0704c437cc160a5c28e2c3d34b  dumps/tape_play1_slot2_anim_5000-7500.txt
@@ -54,6 +79,7 @@ c1efb680e97a43084fedcbcbcbd82160212a24c9860e3c8cc3ad558b2355d47a  mapping.md
 5394c97f60ba43b5a50d4047610693f17b51106f5e9a55b4a1d6639278ba0bfc  notes-pZ2.md
 7e2de7d0754f257c23bfd8a5ed331225e6e2443332c2ebcb3ecbafa4625b0e73  notes-pZ3.md
 0ed668518c78f759bd5d76165cb8f142e36ef8cc4ad4b4e3fa3a66b849f4c7f2  notes-pZ4.md
+beb0aeaf014befc76e2214c38eeecbbfb952c327f315aacfb7c841bca49e5ebb  notes-pZ5.md
 1943985cfd4dbc6a9037a5b11459d5b3f8d346821be08f28a3e6cf54c8f3e744  o4_2p.js
 789d46703a18f4ba8a5ea0644184f56787c89d838316769916c8b9510c539b8b  out/dd2_link_ext_ctrl.nes
 8f441b4771da9edb911472b13c269e0fde1c6671438147456a7bc1e57b254db0  out/dd2_link_ext.nes
@@ -69,6 +95,7 @@ e42f2088ab8a38b7e319ab4136b0369eeabfe07661f66fb614642f6d0494c917  png/l4_W1_walk
 92b633a8eb29c11fa483c21e6b4265bae7e29dc73fbac579813c898200ca87f5  png/l4_W2_spec_hit_down_getup_slot0.png
 ebbe5b888034c82d1ee262ebc9502d87c8104f70f75267aca2b2ea0259519e8e  png/l4_W3_jump_slot0.png
 45bb55e5c1fbf1b545bdc02f3c12af23f586f80137ac24b0818be36d2580a69f  png/play1_f4000_cluster.png
+f96465301147458f8be195478624ad012dd56336c858f5a5c16fa97031e5a753  png/pz5_menu_sel600.png
 e207e8037d168176de9b4d60ee53e0af68627259ca493dcd9498f9cd647264d8  png/v3_倒地_f12773.png
 6bce18dda3dd7a62577fc43c16a9f047df5882e50718301db39c0c996c847615  png/v3_攻击A拳_f13757.png
 011f4dc8ef42f58b1d0828343d13ed6dccbfe193593db227cb2f4ef9a77fd34f  png/v3_攻击B踢_f8677.png
@@ -81,7 +108,16 @@ fd7cfc00c8fc109243911884e10da7792bfa70159b9ee8b1c7f973a15b7e3fe8  probe_oam_writ
 a53ea660686770a620e60c18e9905702827e696c4efc297a13f7160559c1e8a7  pz4_branchcount.js
 5a43312a13b5f50ab7aed5945bf10f2d0db4d51aecb2aac283fdfb191f9048a1  pz4_culprit.js
 e97a106f4bcb9ca44d20a16d50532e9857fc787fb8f8b9b5c880c69bcd37420d  pz4_ft_digest.js
-6b6ed199609fa05331249d80d0bb2bbf7e53aaf2fe63cd45cc90f6331a8ae9e5  README.md
+348b9e7a2c1428f7f3263de548af66a5a1c97f3bde3bd1edb70f4d7b277bfab7  pz5_confirm.js
+9aeffeecea64fd4e688e9841432ada18f108189bd87c7ace5e01ac3cbb52a0b6  pz5_interp_probe.js
+50c14e82f2781ae00b6f06f4f2f4b84394efbcded80ccf1a484549ad6d59aef9  pz5_menu3.js
+63e9149198da393fc230565e29f9b529d5a88699b9c5a90a6bd89e7983f95505  pz5_menu_gate.js
+0bc397a89ffffac0c01bec13895aedbbc2d44f54439d77b40322ba92305537c8  pz5_menu.js
+6e31a50aeaacc27baff633570af72167f84ab94a7917cbd2ec9f5e9928efe2cb  pz5_ntdiff.js
+e577759ca95e3d5618e0480bac472bd0c168a5b2825212f5f44feae1198e2e32  pz5_render.js
+b62ec97f2b432283894aa44f3d0ad57c461b6268db0cde12fc26b3c9ad69dd27  pz5_scene.js
+04640cf604213512e3d62af8e30eb332e0263b9fbd9e25915c7e25bf6374b0ac  pz5_sel.js
+8e5560e32cc8541a678f6bd38471a54fa4fe143b583e7a741906c38aa30988ce  README.md
 b8040db007356339c8712e677632c5f01497fd26220fc56fd6559cbd21b12ce7  share_audit.js
 e7d369a252f8612a71cfc99968548434b5c81c9c7f99ea59ca0ff0e6a50f4ac4  skin_asm.js
 5f7dc4962fb86b6fade582d7e6569baf27b58d89e9c2ac5b06c3ad4b796a85de  skin_check.js
@@ -119,6 +155,30 @@ ea724d79560660711ce11298fa248dc2a324e3e5ee230922fa1e42eaef5cd8d8  v1_capture.sh
 # bytes:    7120  dumps/pz4_share_audit.txt
 # bytes:    1464  dumps/pz4_teeth.txt
 # bytes:    5886  dumps/pz4_v4_report.txt
+# bytes:    2048  dumps/pz5_c_1p_ram.bin
+# bytes:    1079  dumps/pz5_c_1p.txt
+# bytes:    2048  dumps/pz5_c_2pa_ram.bin
+# bytes:    1104  dumps/pz5_c_2pa.txt
+# bytes:    2048  dumps/pz5_c_2pb_ram.bin
+# bytes:    1113  dumps/pz5_c_2pb.txt
+# bytes:    2048  dumps/pz5_c_prac_ram.bin
+# bytes:    1095  dumps/pz5_c_prac.txt
+# bytes:    2048  dumps/pz5_c_sup_ram.bin
+# bytes:    1087  dumps/pz5_c_sup.txt
+# bytes:    1465  dumps/pz5_gate_battery.txt
+# bytes:  114297  dumps/pz5_gate_ctrl.jsonl
+# bytes:  114297  dumps/pz5_gate_orig.jsonl
+# bytes:     359  dumps/pz5_interp_probe.txt
+# bytes:    2114  dumps/pz5_m3_base.txt
+# bytes:    2253  dumps/pz5_m3_d1.txt
+# bytes:    2356  dumps/pz5_m3_d2.txt
+# bytes:    2365  dumps/pz5_m3_d3.txt
+# bytes:    1418  dumps/pz5_m3_sel1.txt
+# bytes:    1618  dumps/pz5_m3_sel3.txt
+# bytes:    2291  dumps/pz5_m3_up1.txt
+# bytes:    1898  dumps/pz5_menu_tables.txt
+# bytes:    1024  dumps/pz5_sel600_nt0.bin
+# bytes:    3000  dumps/pz5_sel600_nt0.txt
 # bytes:    3676  dumps/tape_2p_f6000.txt
 # bytes:    2836  dumps/tape_play1_f4000.txt
 # bytes:   31245  dumps/tape_play1_slot2_anim_5000-7500.txt
@@ -146,6 +206,7 @@ ea724d79560660711ce11298fa248dc2a324e3e5ee230922fa1e42eaef5cd8d8  v1_capture.sh
 # bytes:   22789  notes-pZ2.md
 # bytes:   13462  notes-pZ3.md
 # bytes:   15534  notes-pZ4.md
+# bytes:   14157  notes-pZ5.md
 # bytes:    5350  o4_2p.js
 # bytes:  393232  out/dd2_link_ext_ctrl.nes
 # bytes:  393232  out/dd2_link_ext.nes
@@ -161,6 +222,7 @@ ea724d79560660711ce11298fa248dc2a324e3e5ee230922fa1e42eaef5cd8d8  v1_capture.sh
 # bytes:   14604  png/l4_W2_spec_hit_down_getup_slot0.png
 # bytes:    5908  png/l4_W3_jump_slot0.png
 # bytes:    1167  png/play1_f4000_cluster.png
+# bytes:    1199  png/pz5_menu_sel600.png
 # bytes:     264  png/v3_倒地_f12773.png
 # bytes:     451  png/v3_攻击A拳_f13757.png
 # bytes:     554  png/v3_攻击B踢_f8677.png
@@ -173,7 +235,16 @@ ea724d79560660711ce11298fa248dc2a324e3e5ee230922fa1e42eaef5cd8d8  v1_capture.sh
 # bytes:    2289  pz4_branchcount.js
 # bytes:    1854  pz4_culprit.js
 # bytes:    2974  pz4_ft_digest.js
-# bytes:   18043  README.md
+# bytes:    2552  pz5_confirm.js
+# bytes:    1988  pz5_interp_probe.js
+# bytes:    2075  pz5_menu3.js
+# bytes:    5862  pz5_menu_gate.js
+# bytes:    2685  pz5_menu.js
+# bytes:    1843  pz5_ntdiff.js
+# bytes:    2602  pz5_render.js
+# bytes:    2934  pz5_scene.js
+# bytes:    4840  pz5_sel.js
+# bytes:   20908  README.md
 # bytes:    8151  share_audit.js
 # bytes:    5677  skin_asm.js
 # bytes:   15276  skin_check.js

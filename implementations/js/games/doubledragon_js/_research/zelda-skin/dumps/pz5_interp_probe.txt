@@ -1,0 +1,5 @@
+# P-Z5 interp-mode string-mutation probe 〔实测〕 cmd: node pz5_interp_probe.js copy=0 ; copy=1  (engine=/tmp/pz5/main@7a6a570)
+interp: mutcopies=2 diffFrames(nt0)=0 first=f-1
+mutating copy1 ph$1f79a
+interp: mutcopies=2 diffFrames(nt0)=578 first=f323
+# compiled 对照：pz5_menu_gate.js role=battery 的 B2/B2b diffFrames=0（见 pz5_gate_battery.txt）

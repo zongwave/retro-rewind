@@ -1,0 +1,36 @@
+P-Z5 menu tables — bytes read from origin/main ROM md5 b83eaf48 (Double Dragon II (U) (PRG0) [!]) via disk copy; ph = flat PRG phys (= fileOff-16)
+
+[A] cursor pos table MODE  ph$1f568, 3 x u16 (VRAM addr lo,hi), one per $0434 row idx:
+09 21 49 21 89 21 48 AD
+35 04 0A AA 
+  decode: $2109/$2149/$2189 = nt0 row 8/10/12, col 9  (= measured cursor rows for 1P/2PA/2PB; blink parity handled in redraw code, not table)
+
+[B] cursor pos table DIFF  ph$1f59d, 3 x u16 (ph$1f5a3.. = following bytes, 3 more u16, unattributed):
+49 22 89
+22 C9 22 04 23 0B 23 14 23 
+  decode: $2249/$2289/$22C9 = nt0 row 18/20/22, col 9  (= measured cursor rows for PRACTICE/WARRIOR/SUPREME MASTER)
+  following $2304/$230B/$2314 (row 24 cols 4/11/20): role unattributed (未观测≠不可能)
+
+[C] string pointer table ph$1f710 (16B):
+28 F7 77 F7 DE F7 EA F7 2C F8 3F F8 4A F8 53 F8
+
+
+[D] attract string block ph$1f728 (block start) len 0x30:
+88 20 44 4F 55 42 4C 45
+20 20 44 52 41 47 4F 4E 01 0A 21 31 50 20 50 4C
+41 59 01 4A 21 32 50 20 50 4C 41 59 20 41 01 8A
+21 32 50 20 50 4C 41 59 
+[E] menu string block ph$1f780 len 0x5A (bytes beyond 0x1f7d7 truncated by len 0x5a; full block $1f780..$1f7d9) (renderer ph$1f6a0: [ntlo][nthi][flags: 01=next pair,00=end,else ASCII char->tile]):
+44 52 41 47 4F 4E 20 25 20 20 54 48 45 20 52 45
+56 45 4E 47 45 01 0A 21 31 50 20 50 4C 41 59 01
+4A 21 32 50 20 50 4C 41 59 20 41 01 8A 21 32 50
+20 50 4C 41 59 20 42 01 4A 22 50 52 41 43 54 49
+43 45 01 8A 22 57 41 52 52 49 4F 52 01 CA 22 53
+55 50 52 45 4D 45 20 4D 41 53 
+  converter ph$1f6d5: space->00, ! ->FA, , ->F7, . ->F6, % ->4A, 0-9 ->+$BA, A-Z ->+$8F
+  codeconst (gen 7a6a570) freezes 0x1f796..0x1f7ba: cc[0x1f79a]=80 dec (=0x50  P) => compiled readers constant-fold these bytes; see notes-pZ5 pit ledger
+
+[F] confirm value table ph$1f47d, 3 bytes:
+00 80 C0
+
+  confirm-loop ph$1f430: $34=($34&$3F)|TBL[$0434]; observed [00,80,C0]
