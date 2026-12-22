@@ -65,15 +65,20 @@
 //! about whether the game ever gets there by itself.
 
 use crate::domain_ground_band_tests::{page_of, ride};
+use crate::domain_shrapnel_chain_tests::{para, write_paras};
 use crate::domain_shrapnel_draw_tests::{
     arm_call, dark_page, page_bytes, poke_record, step_until, FRAME_ENTRY, GUN_EXPLODING,
     RECORD_SPAN, RETURN_STUB, RNG,
 };
 use crate::domain_tick_frame_tests::boot_quiet_game;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
-use sabotage_domain::{shrapnel_draw_leg, shrapnel_erase_pass, Screen, SHRAPNEL_SLOTS};
+use sabotage_domain::rules::shrapnel_bitmap;
+use sabotage_domain::{
+    shrapnel_draw_leg, shrapnel_erase_pass, update_shrapnel_with_page_and_tails, Para, Screen,
+    Shrapnel, ShrapnelPageWorld, ShrapnelTailReport, ShrapnelTails, SHRAPNEL_SLOTS,
+};
 use sabotage_domain::{SCORE_FIRST_COLUMN, SCORE_FIRST_ROW, SCORE_GLYPHS, SCORE_GLYPH_ROWS};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// `$4ABE update_paras`: one pass (遍) over the eight para slots, and the only
 /// step boundary at which the landing branch can be attributed.
@@ -2199,6 +2204,376 @@ fn the_shrapnel_chain_retires_all_fourteen_slots_and_settles_into_a_no_op_frame(
     );
 }
 
+/// P305: the collision leg on the chain's built board — P302-P304 ran the
+/// `$52EE` chain on fresh fragments alone (status 1/2), where the `$5354`
+/// parity compare skips every slot and neither hit leg ever fired; this
+/// witness builds the board the chain has never had — one promoted fragment
+/// (status 3, the parity gate), one open-chute para five rows above it (the
+/// body-row recipe, dy 5: the scan opens at para row 5 and the first
+/// diagonal contact lands at row 6, in the body (row >= 4)), and one lit
+/// pixel under the fragment's
+/// gate block — and runs the fused frame twice: the hit frame and the
+/// aftermath. The lit pixel is not cosmetic: the probe's unlit variants
+/// (promoted fragment, same para, no page ink under the sprite) never hit —
+/// the gate (`$5460`) opens only on a sprite bit over page ink. Four laws:
+///
+/// 1. **the hit frame is the domain composition's, byte for byte** — the hit
+///    tail rewrites slots mid-frame, so the plain erase+draw law does not
+///    apply to it; the law here is machine ==
+///    `update_shrapnel_with_page_and_tails` on the same pre-frame state:
+///    the whole 8K page, the fourteen slots, the paras, the fliers, the RNG
+///    pair, the score and the cursor, all equal;
+/// 2. **the BodyShot signature** — the chute para dies by status (1→0) with
+///    its mirror keeping the pre-hit byte (old_status 1) and its position
+///    untouched (x 5, y 13, old_y 13); the hit scores two (4→6, the units
+///    glyph redrawn in the score band); the cursor walks nine (1→$0A) —
+///    the type-0 burst's nine scheduled fragments, all nine claiming slots
+///    ahead of the loop (attempts 9, frags 9, ahead 9, overwritten 9, self
+///    0, behind 0); the frame's RNG pair lands at $17B6;
+/// 3. **the hit does not retire** — the hitting fragment keeps status 3 and
+///    moves on (column 5→4, y 18→16); the nine overwritten slots (2..=10)
+///    take the burst's records and its color ($08→$03) and are drawn this
+///    same frame by the loop's own passes; the un-hit fresh slots keep
+///    their color ($08) and move normally; slot $B leaves the frame dead
+///    (status $00) through the chain's own status leg — the frame-1 fizzle
+///    reading P304's retirements walked, cause inferred as there; the
+///    frame's 28 page bytes sit inside the draw rows 17..=26 or the score
+///    band's units column, nothing else in all 8192;
+/// 4. **the aftermath frame returns to the plain law** — no tail fires (the
+///    para is dead), the frame's whole-page delta is exactly
+///    `shrapnel_erase_pass` + one `shrapnel_draw_leg` per slot on the
+///    post-hit records, the machine matches the domain composition again
+///    (RNG and cursor included), the dead para stays dead, the dead slot's
+///    live fields are a no-op, and the score and cursor hold.
+///
+/// What this batch does **not** claim: the flier hit leg and the ChutePop
+/// leg never fire here (the board has no fliers; the only para is shot from
+/// the body row), and the board is the poked one — whether a natural chain
+/// ever meets a live para under a status≥3 fragment stays open.
+#[test]
+fn the_body_shot_kills_the_chute_scores_two_and_the_chain_returns_to_its_plain_law() {
+    // The chain's premise: the same real landing P302-P304 witnessed.
+    let mut m = empty_board_frame(0, 400);
+    let (_before, pass) = force_one_pass(&mut m, 5, 16, 0x85);
+    assert_eq!(pass.landings.len(), 1, "one landing");
+    assert_eq!(pass.landings[0].leg, Leg::Collateral, "the collateral leg");
+    assert_eq!(m.current_score(), 4, "the spray scores four");
+
+    // The built board: the landing's slot 0 promoted to status 3 — the
+    // parity rule's gate, which the fresh chain (status 1/2) never passes —
+    // with an open-chute para five rows above it and one lit pixel in the
+    // gate block.
+    let land = m.domain_snapshot();
+    let rec = land.shrapnel[0];
+    assert_eq!(
+        (rec.x_column, rec.y, rec.status, rec.color),
+        (5, 18, 1, 0x08),
+        "slot 0: the fresh fragment at column 5, row 18"
+    );
+    poke_record(&mut m, 0, &Shrapnel { status: 3, ..rec });
+    let mut paras = [Para::default(); PARA_SLOTS];
+    paras[0] = para(1, 5, 13);
+    write_paras(&mut m, &paras);
+    // The lit pixel: the promoted fragment's window (status 3, fine 0) has
+    // sprite byte 2 as its first $7F-nonzero byte — gate-block cell (5, 19).
+    let bits = shrapnel_bitmap(3, 0);
+    let lit = (0..10usize)
+        .find(|&k| bits[k] & 0x7f != 0)
+        .expect("a lit sprite byte");
+    assert_eq!(lit, 2, "the first lit sprite byte of window (3, fine 0)");
+    let gate_addr = line(&m, rec.y + (lit / 2) as u8) + u16::from(rec.x_column + (lit % 2) as u8);
+    m.poke(gate_addr, m.peek(gate_addr) | 0x7f);
+
+    // The built board's state — the frame's and the domain's shared premise.
+    let pre = m.domain_snapshot();
+    assert_eq!(pre.shrapnel[0].status, 3, "the promoted fragment");
+    assert_eq!(pre.shrapnel_cursor, 0x01, "the cursor starts at one");
+    assert_eq!(pre.score.lo, 4, "the score starts at four");
+    assert_eq!(
+        (
+            pre.paras[0].status,
+            pre.paras[0].old_status,
+            pre.paras[0].x,
+            pre.paras[0].y,
+            pre.paras[0].old_y
+        ),
+        (1, 1, 5, 13, 13),
+        "the open chute five rows above"
+    );
+    assert!(
+        pre.fliers.iter().all(|f| !f.is_active()),
+        "the board has no fliers"
+    );
+    assert_eq!(m.peek(GUN_EXPLODING), 0, "the gun is quiet");
+    assert_eq!(
+        u16::from(m.peek(RNG)) | (u16::from(m.peek(RNG + 1)) << 8),
+        0xa344,
+        "the landing leaves the RNG pair at $A344"
+    );
+
+    // ---- Frame 1: the hit frame. ----
+    let page_before = page_bytes(&m);
+    let mut d_slots = pre.shrapnel;
+    let mut d_paras = pre.paras;
+    let mut d_fliers = pre.fliers;
+    let mut d_rng = u16::from(m.peek(RNG)) | (u16::from(m.peek(RNG + 1)) << 8);
+    let mut d_score = pre.score;
+    let mut d_cursor = pre.shrapnel_cursor;
+    let gun = m.peek(GUN_EXPLODING);
+    arm_call(&mut m, FRAME_ENTRY);
+    step_until(&mut m, RETURN_STUB, 8000);
+    let page_after = page_bytes(&m);
+    let post = m.domain_snapshot();
+
+    // The domain composition on the same pre-frame state.
+    let mut page = Screen::from_page(&page_before).expect("a whole page");
+    let report = {
+        let mut world = ShrapnelPageWorld {
+            paras: &mut d_paras,
+            fliers: &mut d_fliers,
+        };
+        let mut tails = ShrapnelTails {
+            score: &mut d_score,
+            shrapnel_cursor: &mut d_cursor,
+            report: ShrapnelTailReport::default(),
+        };
+        update_shrapnel_with_page_and_tails(
+            &mut d_slots,
+            &mut d_rng,
+            gun,
+            &mut world,
+            &mut tails,
+            &mut page,
+        );
+        tails.report
+    };
+
+    // Law 1: the hit frame is the domain composition's, byte for byte.
+    assert_eq!(page.page(), &page_after[..], "frame 1: the whole 8K");
+    assert_eq!(d_slots, post.shrapnel, "frame 1: the fourteen slots");
+    assert_eq!(d_paras, post.paras, "frame 1: the paras");
+    assert_eq!(d_fliers, post.fliers, "frame 1: the fliers");
+    assert_eq!(
+        d_rng,
+        u16::from(m.peek(RNG)) | (u16::from(m.peek(RNG + 1)) << 8),
+        "frame 1: the RNG pair"
+    );
+    assert_eq!(d_score, post.score, "frame 1: the score");
+    assert_eq!(d_cursor, post.shrapnel_cursor, "frame 1: the cursor");
+
+    // Law 2: the BodyShot signature — the report's counts, the dead chute,
+    // the two points, the nine-step cursor walk, the RNG endpoint.
+    assert_eq!(report.hit_tails, 1, "frame 1: exactly one hit tail ran");
+    assert_eq!(report.frag_attempts, 9, "frame 1: nine scheduled fragments");
+    assert_eq!(report.frags, 9, "frame 1: nine claims placed");
+    assert_eq!(report.frags_ahead, 9, "frame 1: all nine ahead of the loop");
+    assert_eq!(report.frags_self, 0, "frame 1: none in the hitting slot");
+    assert_eq!(report.frags_behind, 0, "frame 1: none behind the loop");
+    assert_eq!(
+        report.frags_overwritten, 9,
+        "frame 1: all nine overwrote live records"
+    );
+    assert_eq!(
+        (post.paras[0].status, post.paras[0].old_status),
+        (0, 1),
+        "frame 1: the body shot kills the chute, the mirror keeps the byte"
+    );
+    assert_eq!(
+        (post.paras[0].x, post.paras[0].y, post.paras[0].old_y),
+        (5, 13, 13),
+        "frame 1: the body shot does not move the para"
+    );
+    assert_eq!(m.current_score(), 6, "frame 1: the hit scores two");
+    assert_eq!(post.shrapnel_cursor, 0x0a, "frame 1: the cursor walks nine");
+    assert_eq!(d_rng, 0x17b6, "frame 1: the RNG pair lands at $17B6");
+    // The score band's units glyph, redrawn 4→6 — P298's law, the hit's two
+    // points' only page ink outside the draw rows.
+    let units_ink = score_units_ink(4, 6);
+    for row in SCORE_FIRST_ROW..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8 {
+        let addr = usize::from(line(&m, row)) + usize::from(SCORE_UNITS_COLUMN);
+        assert_eq!(
+            page_after[addr - PAGE] ^ page_before[addr - PAGE],
+            units_ink[usize::from(row - SCORE_FIRST_ROW)],
+            "score band r{row}: the units glyph 4→6"
+        );
+    }
+
+    // Law 3: the hit does not retire — and the burst recolors nine ahead.
+    assert_eq!(
+        post.shrapnel[0].status, 3,
+        "frame 1: the hit does not retire the fragment"
+    );
+    assert_eq!(
+        (post.shrapnel[0].x_column, post.shrapnel[0].y),
+        (4, 16),
+        "frame 1: the hitting fragment moves on"
+    );
+    for (slot, rec) in post.shrapnel.iter().enumerate().skip(2).take(9) {
+        assert_eq!(
+            rec.color, 0x03,
+            "frame 1 slot {slot}: the burst's color over the fresh"
+        );
+    }
+    for &slot in &[1usize, 12, 13] {
+        assert_eq!(
+            post.shrapnel[slot].color, 0x08,
+            "frame 1 slot {slot}: the un-hit fresh color"
+        );
+    }
+    assert_eq!(
+        post.shrapnel[11].status, 0,
+        "frame 1 slot 11: dead by the frame's own status leg"
+    );
+
+    // The frame-1 page delta, region-exhaustive: twenty-eight bytes in all
+    // 8192, every one inside the draw rows 17..=26 or the score band's
+    // units column.
+    let inked = page_before
+        .iter()
+        .zip(&page_after)
+        .filter(|(&b, &a)| b != a)
+        .count();
+    assert_eq!(inked, 28, "frame 1: the inked bytes, whole 8K");
+    for row in 0u8..192 {
+        let base = usize::from(line(&m, row));
+        for col in 0u8..40 {
+            let addr = base + usize::from(col);
+            if page_before[addr - PAGE] == page_after[addr - PAGE] {
+                continue;
+            }
+            let in_draw = (17..=26).contains(&row);
+            let in_band = col == SCORE_UNITS_COLUMN
+                && (SCORE_FIRST_ROW..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8).contains(&row);
+            assert!(
+                in_draw || in_band,
+                "frame 1: ink outside the two regions at r{row} c{col}"
+            );
+        }
+    }
+
+    // ---- Frame 2: the aftermath — the plain law returns. ----
+    let page_before2 = page_bytes(&m);
+    let mut d_slots2 = post.shrapnel;
+    let mut d_paras2 = post.paras;
+    let mut d_fliers2 = post.fliers;
+    let mut d_rng2 = u16::from(m.peek(RNG)) | (u16::from(m.peek(RNG + 1)) << 8);
+    let mut d_score2 = post.score;
+    let mut d_cursor2 = post.shrapnel_cursor;
+    let gun2 = m.peek(GUN_EXPLODING);
+    arm_call(&mut m, FRAME_ENTRY);
+    step_until(&mut m, RETURN_STUB, 8000);
+    let page_after2 = page_bytes(&m);
+    let post2 = m.domain_snapshot();
+
+    let mut page2 = Screen::from_page(&page_before2).expect("a whole page");
+    let report2 = {
+        let mut world = ShrapnelPageWorld {
+            paras: &mut d_paras2,
+            fliers: &mut d_fliers2,
+        };
+        let mut tails = ShrapnelTails {
+            score: &mut d_score2,
+            shrapnel_cursor: &mut d_cursor2,
+            report: ShrapnelTailReport::default(),
+        };
+        update_shrapnel_with_page_and_tails(
+            &mut d_slots2,
+            &mut d_rng2,
+            gun2,
+            &mut world,
+            &mut tails,
+            &mut page2,
+        );
+        tails.report
+    };
+
+    // Law 4: the composition matches the machine again, and no tail fires.
+    assert_eq!(page2.page(), &page_after2[..], "frame 2: the whole 8K");
+    assert_eq!(d_slots2, post2.shrapnel, "frame 2: the fourteen slots");
+    assert_eq!(d_paras2, post2.paras, "frame 2: the paras");
+    assert_eq!(d_fliers2, post2.fliers, "frame 2: the fliers");
+    assert_eq!(
+        d_rng2,
+        u16::from(m.peek(RNG)) | (u16::from(m.peek(RNG + 1)) << 8),
+        "frame 2: the RNG pair"
+    );
+    assert_eq!(d_score2, post2.score, "frame 2: the score");
+    assert_eq!(d_cursor2, post2.shrapnel_cursor, "frame 2: the cursor");
+    assert_eq!(
+        (
+            report2.hit_tails,
+            report2.frag_attempts,
+            report2.frags,
+            report2.frags_ahead,
+            report2.frags_self,
+            report2.frags_behind,
+            report2.frags_overwritten
+        ),
+        (0, 0, 0, 0, 0, 0, 0),
+        "frame 2: no tail fires"
+    );
+
+    // The plain law: the frame's whole-page delta is exactly erase + draw
+    // of the post-hit records — P303/P304's law 1 on the mixed board.
+    let mut plain = Screen::from_page(&page_before2).expect("a whole page");
+    let _erased2 = shrapnel_erase_pass(&mut plain, &post.shrapnel);
+    for rec in &post.shrapnel {
+        shrapnel_draw_leg(&mut plain, rec);
+    }
+    assert_eq!(
+        plain.page(),
+        &page_after2[..],
+        "frame 2: the plain law, whole 8K"
+    );
+
+    // The named readings: the dead para stays dead, the score and cursor
+    // hold, the dead slot's live fields are a no-op, and the mixed board
+    // keeps moving.
+    assert_eq!(
+        (
+            post2.paras[0].status,
+            post2.paras[0].old_status,
+            post2.paras[0].x,
+            post2.paras[0].y,
+            post2.paras[0].old_y
+        ),
+        (0, 1, 5, 13, 13),
+        "frame 2: the dead para stays dead"
+    );
+    assert_eq!(m.current_score(), 6, "frame 2: the score holds");
+    assert_eq!(post2.shrapnel_cursor, 0x0a, "frame 2: the cursor holds");
+    assert_eq!(d_rng2, 0x40d1, "frame 2: the RNG pair lands at $40D1");
+    let dead1 = post.shrapnel[11];
+    let dead2 = post2.shrapnel[11];
+    assert_eq!(
+        (
+            dead2.x_column,
+            dead2.x_pixel_x8,
+            dead2.y,
+            dead2.status,
+            dead2.color
+        ),
+        (
+            dead1.x_column,
+            dead1.x_pixel_x8,
+            dead1.y,
+            dead1.status,
+            dead1.color
+        ),
+        "frame 2 slot 11: the dead slot's live fields are a no-op"
+    );
+    assert_eq!(
+        post2.shrapnel[0].status, 3,
+        "frame 2: the promoted fragment is still in the field"
+    );
+    for (slot, rec) in post2.shrapnel.iter().enumerate().skip(2).take(9) {
+        assert_eq!(
+            rec.color, 0x03,
+            "frame 2 slot {slot}: the burst color persists"
+        );
+    }
+}
+
 #[test]
 #[ignore = "P299 probe: the collateral spray's shrapnel burst"]
 fn probe_p299_spray_shrapnel_burst() {
@@ -2514,6 +2889,208 @@ fn probe_p304_retirement_regime() {
     println!(
         "P304: first_retirement={first_retirement:?} total_retirements={total_retirements} over 40 frames"
     );
+}
+
+#[test]
+#[ignore = "P305 probe: the collision leg on the chain's built board — a promoted fragment under a poked para"]
+fn probe_p305_collision_on_chain() {
+    // The chain's premise in every variant: the same real landing P302-P304
+    // witnessed. The built board adds one promoted fragment (status 3 — the
+    // parity rule's gate), one poked chute para five rows above it, and —
+    // in the lit variant — one pixel under its gate block. Two frames run:
+    // the hit frame and the aftermath.
+    p305_probe_run("A slot0 unlit", 0, false);
+    p305_probe_run("B slot0 lit", 0, true);
+    p305_probe_run("C slot13 unlit", 13, false);
+}
+
+fn p305_probe_run(name: &str, promote: usize, light: bool) {
+    println!("=== P305 variant {name} ===");
+    let mut m = empty_board_frame(0, 400);
+    let (_before, pass) = force_one_pass(&mut m, 5, 16, 0x85);
+    assert_eq!(pass.landings.len(), 1, "one landing");
+    let land = m.domain_snapshot();
+    println!(
+        "landing: score={:?} rng=[{:#04x},{:#04x}] cursor={:#04x}",
+        land.score,
+        m.peek(RNG),
+        m.peek(RNG + 1),
+        land.shrapnel_cursor
+    );
+    let rec = land.shrapnel[promote];
+    println!(
+        "  target: xcol {} xpix {:#04x} (fine {}) y {} status {:#04x} color {:#04x} xvel {:#04x} yvel {:#04x}",
+        rec.x_column,
+        rec.x_pixel_x8,
+        rec.x_pixel_x8 >> 3,
+        rec.y,
+        rec.status,
+        rec.color,
+        rec.x_velocity,
+        rec.y_velocity
+    );
+    // Promote the fragment: the same record at status 3.
+    poke_record(&mut m, promote, &Shrapnel { status: 3, ..rec });
+    // The para: an open chute five rows above the fragment — the body-row
+    // recipe (dy 5).
+    let mut paras = [Para::default(); PARA_SLOTS];
+    paras[0] = para(1, rec.x_column, rec.y.wrapping_sub(5));
+    write_paras(&mut m, &paras);
+    // The optional lit pixel: one gate-block cell whose sprite bit is set.
+    if light {
+        let bits = shrapnel_bitmap(3, rec.x_pixel_x8 >> 3);
+        match (0..10usize).find(|&k| bits[k] & 0x7f != 0) {
+            Some(k) => {
+                let row = rec.y.wrapping_add((k / 2) as u8);
+                let col = rec.x_column.wrapping_add((k % 2) as u8);
+                let addr = line(&m, row) + u16::from(col);
+                m.poke(addr, m.peek(addr) | 0x7f);
+                println!("  lit cell ({col}, {row}) from bitmap byte {k}");
+            }
+            None => println!("  no lit cell: every sprite byte masks to zero"),
+        }
+    }
+    // The built board's state — the frame's and the domain's shared premise.
+    let mut pre = m.domain_snapshot();
+    println!(
+        "built: score={:?} rng=[{:#04x},{:#04x}] cursor={:#04x} gun={:#04x} paras={} fliers={}",
+        pre.score,
+        m.peek(RNG),
+        m.peek(RNG + 1),
+        pre.shrapnel_cursor,
+        m.peek(GUN_EXPLODING),
+        pre.paras.iter().filter(|p| p.is_active()).count(),
+        pre.fliers.iter().filter(|f| f.is_active()).count()
+    );
+    for frame in 1u32..=2 {
+        // The machine's fused $52EE frame.
+        let page_before = page_bytes(&m);
+        let mut d_slots = pre.shrapnel;
+        let mut d_paras = pre.paras;
+        let mut d_fliers = pre.fliers;
+        let mut d_rng = u16::from(m.peek(RNG)) | (u16::from(m.peek(RNG + 1)) << 8);
+        let mut d_score = pre.score;
+        let mut d_cursor = pre.shrapnel_cursor;
+        let gun = m.peek(GUN_EXPLODING);
+        arm_call(&mut m, FRAME_ENTRY);
+        let steps = step_until(&mut m, RETURN_STUB, 8000);
+        let page_after = page_bytes(&m);
+        let post = m.domain_snapshot();
+        // The domain composition on the same pre-frame state.
+        let mut page = Screen::from_page(&page_before).expect("a whole page");
+        let report = {
+            let mut world = ShrapnelPageWorld {
+                paras: &mut d_paras,
+                fliers: &mut d_fliers,
+            };
+            let mut tails = ShrapnelTails {
+                score: &mut d_score,
+                shrapnel_cursor: &mut d_cursor,
+                report: ShrapnelTailReport::default(),
+            };
+            update_shrapnel_with_page_and_tails(
+                &mut d_slots,
+                &mut d_rng,
+                gun,
+                &mut world,
+                &mut tails,
+                &mut page,
+            );
+            tails.report
+        };
+        println!("  frame {frame}: {steps} steps to the stub");
+        let mism = page
+            .page()
+            .iter()
+            .zip(&page_after)
+            .filter(|(&w, &g)| w != g)
+            .count();
+        println!(
+            "  frame {frame} parity: page {mism}/8192; score machine={:?} domain={d_score:?}; cursor machine={:#04x} domain={d_cursor:#04x}; rng machine=[{:#04x},{:#04x}] domain={d_rng:#06x}",
+            post.score,
+            post.shrapnel_cursor,
+            m.peek(RNG),
+            m.peek(RNG + 1)
+        );
+        println!(
+            "  frame {frame} parity: slots {} / paras {} / fliers {}",
+            if d_slots == post.shrapnel {
+                "match"
+            } else {
+                "DIFF"
+            },
+            if d_paras == post.paras {
+                "match"
+            } else {
+                "DIFF"
+            },
+            if d_fliers == post.fliers {
+                "match"
+            } else {
+                "DIFF"
+            }
+        );
+        for (i, (w, g)) in d_slots.iter().zip(&post.shrapnel).enumerate() {
+            if w != g {
+                println!("    frame {frame} slot {i}: domain={w:?} machine={g:?}");
+            }
+        }
+        println!("  frame {frame} report: hit_tails={} attempts={} frags={} ahead={} self={} behind={} overwritten={}",
+            report.hit_tails, report.frag_attempts, report.frags, report.frags_ahead,
+            report.frags_self, report.frags_behind, report.frags_overwritten);
+        for (i, (a, b)) in pre.paras.iter().zip(&post.paras).enumerate() {
+            if *a != *b || a.is_active() || b.is_active() {
+                println!(
+                    "  frame {frame} para {i}: ({:#04x}, x {}, y {}, old_y {}, old_status {:#04x}) -> ({:#04x}, x {}, y {}, old_y {}, old_status {:#04x})",
+                    a.status, a.x, a.y, a.old_y, a.old_status,
+                    b.status, b.x, b.y, b.old_y, b.old_status
+                );
+            }
+        }
+        let mut changed = 0usize;
+        for (a, b) in pre.shrapnel.iter().zip(&post.shrapnel) {
+            if a != b {
+                changed += 1;
+            }
+        }
+        println!("  frame {frame} frag board: {changed} slots changed vs built board");
+        for (i, (a, b)) in pre.shrapnel.iter().zip(&post.shrapnel).enumerate() {
+            if a != b {
+                println!(
+                    "    frame {frame} frag {i}: (xcol {}, xpix {:#04x}, y {}, st {:#04x}, co {:#04x}) -> (xcol {}, xpix {:#04x}, y {}, st {:#04x}, co {:#04x})",
+                    a.x_column, a.x_pixel_x8, a.y, a.status, a.color,
+                    b.x_column, b.x_pixel_x8, b.y, b.status, b.color
+                );
+            }
+        }
+        // The page delta: count, bounding box, per-row histogram.
+        let mut rows: BTreeMap<u8, usize> = BTreeMap::new();
+        let (mut rlo, mut rhi) = (255u8, 0u8);
+        let (mut clo, mut chi) = (255u8, 0u8);
+        let mut total = 0usize;
+        for row in 0u8..192 {
+            let base = usize::from(line(&m, row));
+            for col in 0u8..40 {
+                let addr = base + usize::from(col);
+                if page_before[addr - PAGE] != page_after[addr - PAGE] {
+                    total += 1;
+                    *rows.entry(row).or_insert(0) += 1;
+                    rlo = rlo.min(row);
+                    rhi = rhi.max(row);
+                    clo = clo.min(col);
+                    chi = chi.max(col);
+                }
+            }
+        }
+        println!("  frame {frame} page delta: {total} bytes, rows {rlo}..{rhi}, cols {clo}..{chi}");
+        println!("  frame {frame} page delta rows: {rows:?}");
+        // The next frame starts from this state.
+        pre.shrapnel = post.shrapnel;
+        pre.paras = post.paras;
+        pre.fliers = post.fliers;
+        pre.score = post.score;
+        pre.shrapnel_cursor = post.shrapnel_cursor;
+    }
 }
 
 /// P299: the shrapnel half of P293's queue (2) "score/shrapnel draw-pass ink
