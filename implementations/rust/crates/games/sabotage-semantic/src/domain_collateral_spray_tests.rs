@@ -1907,6 +1907,109 @@ fn the_two_halves_attribute_the_whole_landing_chain_page() {
     }
 }
 
+/// P303: the multi-frame `$52EE` chain — P302 pinned one frame of the burst
+/// on the live page; this witness keeps the same session running and pins
+/// what frames 2 and 3 add. Three laws, measured over a three-frame chain on
+/// the same real landing (seed 0, column 5, height 16, `$85`):
+///
+/// 1. **the per-frame formula carries** — every frame's whole-page delta is
+///    exactly `shrapnel_erase_pass` + one `shrapnel_draw_leg` per slot on the
+///    records as they stood **before that frame**, and the erase leg wakes
+///    up: frame 1's fresh mirrors leave it inert (`touched == [false; 14]`),
+///    frames 2 and 3 light it (`touched == [true; 14]`) — each frame erases
+///    what the previous frame drew;
+/// 2. **the mirror copy is exact** — after every frame all fourteen slots'
+///    five `old_*` mirrors equal the previous frame's live fields
+///    (x pixel, column, y, status, color), byte for byte: the erase source
+///    of frame N+1 is precisely frame N's draw state;
+/// 3. **integration drifts the field** — all fourteen slots move every frame
+///    (the draw positions of law 1 are the post-integration ones, since the
+///    machine integrates after drawing), and nothing retires inside three
+///    frames: the chain stays fourteen slots wide across the whole measurement.
+#[test]
+fn the_shrapnel_frame_chain_erases_the_previous_frame_and_draws_its_own_position() {
+    // The chain's premise: the same real landing P302 witnessed.
+    let mut m = empty_board_frame(0, 400);
+    let (_before, pass) = force_one_pass(&mut m, 5, 16, 0x85);
+    assert_eq!(pass.landings.len(), 1, "one landing");
+    assert_eq!(pass.landings[0].leg, Leg::Collateral, "the collateral leg");
+
+    let mut prev = m.domain_snapshot().shrapnel;
+    assert_eq!(
+        prev.iter().filter(|s| s.is_active()).count(),
+        SHRAPNEL_SLOTS,
+        "both bursts fill all fourteen slots"
+    );
+    assert!(
+        prev.iter().all(|s| !s.is_active() || s.old_status == 0),
+        "a fresh burst carries no erase mirror"
+    );
+    let mut page_before = page_bytes(&m);
+
+    for frame in 1u32..=3 {
+        arm_call(&mut m, FRAME_ENTRY);
+        step_until(&mut m, RETURN_STUB, 8000);
+        let page_after = page_bytes(&m);
+        let cur = m.domain_snapshot().shrapnel;
+
+        // Law 1: the frame's whole-page delta == erase(prev) + draw(prev).
+        let mut page = Screen::from_page(&page_before).expect("a whole page");
+        let touched = shrapnel_erase_pass(&mut page, &prev);
+        for rec in &prev {
+            shrapnel_draw_leg(&mut page, rec);
+        }
+        assert_eq!(
+            page.page(),
+            &page_after[..],
+            "frame {frame}: the chain's ink, whole 8K"
+        );
+        let touched_count = touched.iter().filter(|&&t| t).count();
+        assert_eq!(
+            touched_count,
+            if frame == 1 { 0 } else { SHRAPNEL_SLOTS },
+            "frame {frame}: the erase leg's activation"
+        );
+
+        // Law 2: the mirror copy is exact, all five fields, all slots.
+        for (slot, (c, p)) in cur.iter().zip(&prev).enumerate() {
+            assert_eq!(
+                c.old_x_pixel_x8, p.x_pixel_x8,
+                "frame {frame} slot {slot}: the mirror x pixel"
+            );
+            assert_eq!(
+                c.old_x_column, p.x_column,
+                "frame {frame} slot {slot}: the mirror x column"
+            );
+            assert_eq!(c.old_y, p.y, "frame {frame} slot {slot}: the mirror y");
+            assert_eq!(
+                c.old_status, p.status,
+                "frame {frame} slot {slot}: the mirror status"
+            );
+            assert_eq!(
+                c.old_color, p.color,
+                "frame {frame} slot {slot}: the mirror color"
+            );
+        }
+
+        // Law 3: integration drifts every slot; nothing retires in three frames.
+        let mut moved = 0usize;
+        for (c, p) in cur.iter().zip(&prev) {
+            if p.y != c.y || p.x_column != c.x_column || p.x_pixel_x8 != c.x_pixel_x8 {
+                moved += 1;
+            }
+            assert!(p.is_active(), "frame {frame}: a slot died before the frame");
+            assert!(c.is_active(), "frame {frame}: a slot retired in it");
+        }
+        assert_eq!(
+            moved, SHRAPNEL_SLOTS,
+            "frame {frame}: all fourteen slots drift"
+        );
+
+        prev = cur;
+        page_before = page_after;
+    }
+}
+
 #[test]
 #[ignore = "P299 probe: the collateral spray's shrapnel burst"]
 fn probe_p299_spray_shrapnel_burst() {
@@ -2073,6 +2176,82 @@ fn probe_p302_chain_ink_attribution() {
                 b.x_column, b.y, a.x_column, a.y
             );
         }
+    }
+}
+
+#[test]
+#[ignore = "P303 probe: the multi-frame $52EE chain — formula, mirrors, drift, retirements"]
+fn probe_p303_chain_frames() {
+    let mut m = empty_board_frame(0, 400);
+    let (_before, pass) = force_one_pass(&mut m, 5, 16, 0x85);
+    assert_eq!(pass.landings.len(), 1, "one landing");
+    let mut prev = m.domain_snapshot().shrapnel;
+    let mut page_before = page_bytes(&m);
+    for frame in 1u32..=3 {
+        arm_call(&mut m, FRAME_ENTRY);
+        step_until(&mut m, RETURN_STUB, 8000);
+        let page_after = page_bytes(&m);
+        let cur = m.domain_snapshot().shrapnel;
+        // The frame formula on the pre-frame records.
+        let mut page = Screen::from_page(&page_before).expect("a whole page");
+        let touched = shrapnel_erase_pass(&mut page, &prev);
+        for rec in &prev {
+            shrapnel_draw_leg(&mut page, rec);
+        }
+        let mut mism = 0usize;
+        let mut first: Option<(usize, u8, u8)> = None;
+        for (i, (&w, &g)) in page.page().iter().zip(&page_after).enumerate() {
+            if w != g {
+                mism += 1;
+                if first.is_none() {
+                    first = Some((i, w, g));
+                }
+            }
+        }
+        println!(
+            "frame {frame}: formula mismatches={mism} first={first:?} touched={}/14 prev_active={}",
+            touched.iter().filter(|&&t| t).count(),
+            prev.iter().filter(|s| s.is_active()).count()
+        );
+        // The mirror law: this frame's old_* mirrors == the previous frame's live fields.
+        let mut mirror_bad = 0;
+        for (i, (c, p)) in cur.iter().zip(&prev).enumerate() {
+            if c.old_x_pixel_x8 != p.x_pixel_x8
+                || c.old_x_column != p.x_column
+                || c.old_y != p.y
+                || c.old_status != p.status
+                || c.old_color != p.color
+            {
+                mirror_bad += 1;
+                println!(
+                    "  slot {i}: mirror=({:#04x},{},{},{:#04x},{:#04x}) prev_live=({:#04x},{},{},{:#04x},{:#04x})",
+                    c.old_x_pixel_x8, c.old_x_column, c.old_y, c.old_status, c.old_color,
+                    p.x_pixel_x8, p.x_column, p.y, p.status, p.color
+                );
+            }
+        }
+        println!("frame {frame}: mirror mismatches = {mirror_bad} / 14");
+        // Drift and retirement readings.
+        let mut moved = 0usize;
+        let mut retired = 0usize;
+        for (i, (c, p)) in cur.iter().zip(&prev).enumerate() {
+            if p.y != c.y || p.x_column != c.x_column || p.x_pixel_x8 != c.x_pixel_x8 {
+                moved += 1;
+            }
+            if p.is_active() && !c.is_active() {
+                retired += 1;
+                println!(
+                    "  slot {i}: retired in frame {frame} (status {:#04x} -> 0)",
+                    p.status
+                );
+            }
+        }
+        println!(
+            "frame {frame}: moved={moved} retired={retired} active_now={}",
+            cur.iter().filter(|s| s.is_active()).count()
+        );
+        prev = cur;
+        page_before = page_after;
     }
 }
 
