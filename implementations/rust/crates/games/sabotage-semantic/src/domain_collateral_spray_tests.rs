@@ -2010,6 +2010,195 @@ fn the_shrapnel_frame_chain_erases_the_previous_frame_and_draws_its_own_position
     }
 }
 
+/// P304: the retirement regime of the `$52EE` chain — P303 pinned the first
+/// three frames, where nothing retired and the erase leg's steady state was
+/// only queued; this witness keeps the same session running for **forty**
+/// frames on the same real landing (seed 0, column 5, height 16, `$85`) and
+/// measures what the retirement regime does to the chain. Four laws, every
+/// frame pinned:
+///
+/// 1. **the per-frame formula carries** — every frame's whole-page delta is
+///    still exactly `shrapnel_erase_pass` + one `shrapnel_draw_leg` per slot
+///    on the records as they stood **before that frame**: forty frames, zero
+///    deviation, retirements included;
+/// 2. **the erase leg's activation walks the retirements with a two-frame
+///    lag** — fresh mirrors leave it inert (frame 1), the field burns full
+///    while it lives, and the frame after a retirement still erases that
+///    slot's last ink through the mirror (the mirror is the only place a
+///    retired fragment's last pixels can come from) before the frame after
+///    that finds the mirror blank: the measured count walks
+///    0, 14, 14, …, 1, 1, 0, 0, … (the table below pins it);
+/// 3. **the mirror copy is exact** — after every frame all fourteen slots'
+///    five `old_*` mirrors equal the previous frame's live fields
+///    (x pixel, column, y, status, color), byte for byte, for the whole
+///    regime;
+/// 4. **the chain drains on a measured schedule and the frame goes no-op** —
+///    fourteen retirements across frames 5..32 (schedule pinned below), the
+///    first at frame 5, the field empty from frame 32 on, a retired slot
+///    never returns, and from frame 34 on the page delta is empty: the
+///    frame does nothing at all. That is P303's queued "erase-leg steady
+///    state", measured.
+///
+/// The retirement **cause** is inferred, not asserted: every retiring slot's
+/// pre-frame y (9..151) sits far above the bottom row `$BE` and its column
+/// (1..8) stays within bounds, so the readings point at the random-fizzle
+/// leg — but the bottom/column retirement paths never fired in this burst
+/// and stay unmeasured. This witness claims only that the retirements happen,
+/// on the pinned schedule, and that the laws hold through them.
+#[test]
+fn the_shrapnel_chain_retires_all_fourteen_slots_and_settles_into_a_no_op_frame() {
+    // The chain's premise: the same real landing P302/P303 witnessed.
+    let mut m = empty_board_frame(0, 400);
+    let (_before, pass) = force_one_pass(&mut m, 5, 16, 0x85);
+    assert_eq!(pass.landings.len(), 1, "one landing");
+    assert_eq!(pass.landings[0].leg, Leg::Collateral, "the collateral leg");
+
+    let mut prev = m.domain_snapshot().shrapnel;
+    assert_eq!(
+        prev.iter().filter(|s| s.is_active()).count(),
+        SHRAPNEL_SLOTS,
+        "both bursts fill all fourteen slots"
+    );
+    let mut page_before = page_bytes(&m);
+
+    // The measured retirement schedule: (frame, slot) in run order — every
+    // retirement this burst produces, and the only ones it produces.
+    const RETIREMENTS: [(u32, usize); 14] = [
+        (5, 12),
+        (7, 10),
+        (9, 8),
+        (11, 6),
+        (13, 4),
+        (15, 2),
+        (17, 0),
+        (20, 13),
+        (22, 11),
+        (24, 9),
+        (26, 7),
+        (28, 3),
+        (28, 5),
+        (32, 1),
+    ];
+    // The measured erase-leg activation, frames 1..=40: inert fresh mirrors,
+    // full burn while the field lives, then one count per retirement lagging
+    // two frames behind it, and zero once the last mirror ink is gone.
+    const TOUCHED: [usize; 40] = [
+        0, 14, 14, 14, 14, 14, 13, 13, 12, 12, 11, 11, 10, 10, 9, 9, 8, 8, 7, 7, 7, 6, 6, 5, 5, 4,
+        4, 3, 3, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0,
+    ];
+    // The measured end states: the field is empty from frame 32 (the last
+    // retirement) on, and the frame is a no-op — empty page delta — from
+    // frame 34 on.
+    const EMPTY_FROM: u32 = 32;
+    const NOOP_FROM: u32 = 34;
+
+    let mut dead = [false; SHRAPNEL_SLOTS];
+    let mut total_retirements = 0usize;
+    let mut first_retirement: Option<u32> = None;
+    for (idx, frame) in (1u32..=40).enumerate() {
+        arm_call(&mut m, FRAME_ENTRY);
+        step_until(&mut m, RETURN_STUB, 8000);
+        let page_after = page_bytes(&m);
+        let cur = m.domain_snapshot().shrapnel;
+
+        // Law 1: the frame's whole-page delta == erase(prev) + draw(prev).
+        let mut page = Screen::from_page(&page_before).expect("a whole page");
+        let touched = shrapnel_erase_pass(&mut page, &prev);
+        for rec in &prev {
+            shrapnel_draw_leg(&mut page, rec);
+        }
+        assert_eq!(
+            page.page(),
+            &page_after[..],
+            "frame {frame}: the chain's ink, whole 8K"
+        );
+
+        // Law 2: the erase leg's activation walk.
+        let touched_count = touched.iter().filter(|&&t| t).count();
+        assert_eq!(
+            touched_count, TOUCHED[idx],
+            "frame {frame}: the erase leg's activation"
+        );
+
+        // Law 3: the mirror copy is exact — and a retired slot never
+        // returns (`dead` carries the retirements seen so far).
+        for (slot, (c, p)) in cur.iter().zip(&prev).enumerate() {
+            assert_eq!(
+                c.old_x_pixel_x8, p.x_pixel_x8,
+                "frame {frame} slot {slot}: the mirror x pixel"
+            );
+            assert_eq!(
+                c.old_x_column, p.x_column,
+                "frame {frame} slot {slot}: the mirror x column"
+            );
+            assert_eq!(c.old_y, p.y, "frame {frame} slot {slot}: the mirror y");
+            assert_eq!(
+                c.old_status, p.status,
+                "frame {frame} slot {slot}: the mirror status"
+            );
+            assert_eq!(
+                c.old_color, p.color,
+                "frame {frame} slot {slot}: the mirror color"
+            );
+            if dead[slot] {
+                assert!(
+                    !c.is_active(),
+                    "frame {frame} slot {slot}: a retired slot returned"
+                );
+            }
+        }
+
+        // Law 4: the retirements happen exactly on the pinned schedule —
+        // detected as pre-active and post-inactive, slot by slot.
+        let mut retired_now: Vec<usize> = Vec::new();
+        for (slot, (c, p)) in cur.iter().zip(&prev).enumerate() {
+            if p.is_active() && !c.is_active() {
+                retired_now.push(slot);
+                dead[slot] = true;
+            }
+        }
+        let scheduled: Vec<usize> = RETIREMENTS
+            .iter()
+            .filter(|(f, _)| *f == frame)
+            .map(|(_, s)| *s)
+            .collect();
+        assert_eq!(retired_now, scheduled, "frame {frame}: the retirement set");
+        if !retired_now.is_empty() {
+            if first_retirement.is_none() {
+                first_retirement = Some(frame);
+            }
+            total_retirements += retired_now.len();
+        }
+
+        // The end states: the empty field, then the no-op frames.
+        let active = cur.iter().filter(|s| s.is_active()).count();
+        if frame >= EMPTY_FROM {
+            assert_eq!(active, 0, "frame {frame}: the field is empty");
+        }
+        if frame >= NOOP_FROM {
+            assert_eq!(
+                page_after, page_before,
+                "frame {frame}: the no-op frame, whole 8K"
+            );
+        }
+
+        prev = cur;
+        page_before = page_after;
+    }
+
+    // The named readings: the first retirement lands at frame 5, and every
+    // one of the fourteen slots retires across the run.
+    assert_eq!(
+        first_retirement,
+        Some(5),
+        "the first retirement lands at frame 5"
+    );
+    assert_eq!(
+        total_retirements, SHRAPNEL_SLOTS,
+        "all fourteen slots retire within the forty frames"
+    );
+}
+
 #[test]
 #[ignore = "P299 probe: the collateral spray's shrapnel burst"]
 fn probe_p299_spray_shrapnel_burst() {
@@ -2253,6 +2442,78 @@ fn probe_p303_chain_frames() {
         prev = cur;
         page_before = page_after;
     }
+}
+
+#[test]
+#[ignore = "P304 probe: the retirement regime of the $52EE chain — forty frames"]
+fn probe_p304_retirement_regime() {
+    let mut m = empty_board_frame(0, 400);
+    let (_before, pass) = force_one_pass(&mut m, 5, 16, 0x85);
+    assert_eq!(pass.landings.len(), 1, "one landing");
+    let mut prev = m.domain_snapshot().shrapnel;
+    let mut page_before = page_bytes(&m);
+    let mut total_retirements = 0usize;
+    let mut first_retirement: Option<u32> = None;
+    for frame in 1u32..=40 {
+        arm_call(&mut m, FRAME_ENTRY);
+        step_until(&mut m, RETURN_STUB, 8000);
+        let page_after = page_bytes(&m);
+        let cur = m.domain_snapshot().shrapnel;
+        let mut page = Screen::from_page(&page_before).expect("a whole page");
+        let touched = shrapnel_erase_pass(&mut page, &prev);
+        for rec in &prev {
+            shrapnel_draw_leg(&mut page, rec);
+        }
+        let mism = page
+            .page()
+            .iter()
+            .zip(&page_after)
+            .filter(|(&w, &g)| w != g)
+            .count();
+        let mirror_bad = cur
+            .iter()
+            .zip(&prev)
+            .filter(|(c, p)| {
+                c.old_x_pixel_x8 != p.x_pixel_x8
+                    || c.old_x_column != p.x_column
+                    || c.old_y != p.y
+                    || c.old_status != p.status
+                    || c.old_color != p.color
+            })
+            .count();
+        let retired: Vec<usize> = cur
+            .iter()
+            .zip(&prev)
+            .enumerate()
+            .filter(|(_, (c, p))| p.is_active() && !c.is_active())
+            .map(|(i, _)| i)
+            .collect();
+        let active = cur.iter().filter(|s| s.is_active()).count();
+        if !retired.is_empty() {
+            if first_retirement.is_none() {
+                first_retirement = Some(frame);
+            }
+            total_retirements += retired.len();
+            for i in &retired {
+                let p = &prev[*i];
+                println!(
+                    "  frame {frame} slot {i}: retired pre=(status {:#04x}, xcol {}, xpix {:#04x}, y {}, yvel {:#04x}, color {:#04x})",
+                    p.status, p.x_column, p.x_pixel_x8, p.y, p.y_velocity, p.color
+                );
+            }
+        }
+        if frame <= 6 || frame % 5 == 0 || !retired.is_empty() {
+            println!(
+                "frame {frame}: mism={mism} mirror_bad={mirror_bad} touched={}/14 active={active}",
+                touched.iter().filter(|&&t| t).count()
+            );
+        }
+        prev = cur;
+        page_before = page_after;
+    }
+    println!(
+        "P304: first_retirement={first_retirement:?} total_retirements={total_retirements} over 40 frames"
+    );
 }
 
 /// P299: the shrapnel half of P293's queue (2) "score/shrapnel draw-pass ink
