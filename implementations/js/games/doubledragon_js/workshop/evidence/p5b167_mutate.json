@@ -1,0 +1,472 @@
+{
+ "schema": "dd2-p167-mutate/v2",
+ "meta": {
+  "measuredFirst": true,
+  "note": "期望红集合先 --measure 实测后钉；REGISTER=该腿被别的判据先抓住（如实登记红点归属，不冒充本腿有牙）",
+  "inputs": {
+   "fixed": {
+    "pause": "0f47c7e058f5cb18c67d6890cc0b921dc7d07bcd1138543c0016a828ba43fd58",
+    "over": "ff5f5ddcf447b0674671f9b1710b3b2a5f82132de68f71b09e3386190dc80d25",
+    "bossinj": "1c5d88949fc21c4b59930e03098ecad3ac17e5690b06a7577942206794b423b6"
+   },
+   "legacy": {
+    "pause": "406599a224e2f4e6c69f0a6dd5569b248fe6670948295344d09d4a6668cb1819",
+    "over": "d271f01e6bd5a077d1de9dbfe7404ef6afc09c19e3a55ca5b98aae388718c703",
+    "bossinj": "8c7de301e77ab0e7c992807b970c27021bbef1347f2794ce920ada8b30fa8b8b"
+   },
+   "probe2": "ed3de5cd285c641766758f0a7c844136b7993f0ddfbfad487a31fe6b5d9d2eb3",
+   "probe3": "f59a95b91e44d7defb0546cadf2150a9e735d9602c8da6058e8a43caa85436b0"
+  },
+  "summarizeSha": "7d0a6c79683ef50025881a4a37bdef32b6df20df19de6052295c2631392ef04e",
+  "instrumentSha": "64123c96cb7d094161f7f9fc527805edd424f156217ad967d4d8c48084ab4d78"
+ },
+ "cells": [
+  {
+   "cell": "base",
+   "role": "BASE",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "BASE"
+  },
+  {
+   "cell": "j4_tape_sha",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "j4_producer_sha",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "j4_static_sha",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "j4_p166_sha",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "j4_frames",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "j4_boots",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "j4_band_label",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "j4_mode_meta",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "j4_mode_tail",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "j4_legacy_producer",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "j4_missing_stream",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "g1_drop_a",
+   "role": "RED",
+   "expect": "G1",
+   "skip": null,
+   "rc": 1,
+   "actual": "G1",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "g1_na_plus",
+   "role": "RED",
+   "expect": "G1",
+   "skip": null,
+   "rc": 1,
+   "actual": "G1",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "g1_drop_p",
+   "role": "RED",
+   "expect": "G1",
+   "skip": null,
+   "rc": 1,
+   "actual": "G1",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "g1_nu_plus",
+   "role": "RED",
+   "expect": "G1",
+   "skip": null,
+   "rc": 1,
+   "actual": "G1",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "g1_byboot_sum",
+   "role": "RED",
+   "expect": "G1",
+   "skip": null,
+   "rc": 1,
+   "actual": "G1",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "g1_landhist",
+   "role": "RED",
+   "expect": "G1",
+   "skip": null,
+   "rc": 1,
+   "actual": "G1",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "g1_boot_rows",
+   "role": "RED",
+   "expect": "G1",
+   "skip": null,
+   "rc": 1,
+   "actual": "G1",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "g2_gap_pair",
+   "role": "RED",
+   "expect": "G2",
+   "skip": null,
+   "rc": 1,
+   "actual": "G2",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "g2_orow",
+   "role": "RED",
+   "expect": "G2",
+   "skip": null,
+   "rc": 1,
+   "actual": "G2",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "n1_nested",
+   "role": "RED",
+   "expect": "N1",
+   "skip": null,
+   "rc": 1,
+   "actual": "N1",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "n1_aflag",
+   "role": "RED",
+   "expect": "N1",
+   "skip": null,
+   "rc": 1,
+   "actual": "N1",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "n2_depth_native",
+   "role": "RED",
+   "expect": "N2",
+   "skip": null,
+   "rc": 1,
+   "actual": "N2",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "n2_depth_idiom",
+   "role": "RED",
+   "expect": "N2",
+   "skip": null,
+   "rc": 1,
+   "actual": "N2",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "n2_chain_native",
+   "role": "RED",
+   "expect": "N2",
+   "skip": null,
+   "rc": 1,
+   "actual": "N2",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "n2_chain_idiom",
+   "role": "RED",
+   "expect": "N2",
+   "skip": null,
+   "rc": 1,
+   "actual": "N2",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "d1_g317_sub_g1",
+   "role": "REG",
+   "expect": "G1",
+   "skip": null,
+   "rc": 1,
+   "actual": "G1",
+   "verdict": "REGISTER"
+  },
+  {
+   "cell": "d1_nested",
+   "role": "RED",
+   "expect": "D1",
+   "skip": null,
+   "rc": 1,
+   "actual": "D1",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "d2_gnmi",
+   "role": "RED",
+   "expect": "D2",
+   "skip": null,
+   "rc": 1,
+   "actual": "D2",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "d2_d317",
+   "role": "RED",
+   "expect": "D2",
+   "skip": null,
+   "rc": 1,
+   "actual": "D2",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "d3_idiom_inflate",
+   "role": "RED",
+   "expect": "D3",
+   "skip": "D2",
+   "rc": 1,
+   "actual": "D3",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "d3_native_inflate",
+   "role": "RED",
+   "expect": "D3",
+   "skip": "D2",
+   "rc": 1,
+   "actual": "D3",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "d3_corrected_girq",
+   "role": "RED",
+   "expect": "D3",
+   "skip": null,
+   "rc": 1,
+   "actual": "D3",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "g6_inedge",
+   "role": "RED",
+   "expect": "G6",
+   "skip": null,
+   "rc": 1,
+   "actual": "G6",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "n2_chain_fixed",
+   "role": "RED",
+   "expect": "N2",
+   "skip": null,
+   "rc": 1,
+   "actual": "N2",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "p1_fires",
+   "role": "RED",
+   "expect": "P1",
+   "skip": null,
+   "rc": 1,
+   "actual": "P1",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "p1_chain_v3",
+   "role": "RED",
+   "expect": "P1",
+   "skip": null,
+   "rc": 1,
+   "actual": "P1",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "p1_leftover",
+   "role": "RED",
+   "expect": "P1",
+   "skip": null,
+   "rc": 1,
+   "actual": "P1",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "p1_control",
+   "role": "RED",
+   "expect": "P1",
+   "skip": null,
+   "rc": 1,
+   "actual": "P1",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "reg_legacy_g26d",
+   "role": "REG",
+   "expect": "G1",
+   "skip": null,
+   "rc": 1,
+   "actual": "G1",
+   "verdict": "REGISTER"
+  },
+  {
+   "cell": "reg_fixed_boot2na",
+   "role": "REG",
+   "expect": "G1",
+   "skip": null,
+   "rc": 1,
+   "actual": "G1",
+   "verdict": "REGISTER"
+  },
+  {
+   "cell": "reg_legacy_p2o",
+   "role": "REG",
+   "expect": "D1",
+   "skip": null,
+   "rc": 1,
+   "actual": "D1",
+   "verdict": "REGISTER"
+  },
+  {
+   "cell": "green_a_x",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN"
+  },
+  {
+   "cell": "green_a_a",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN"
+  },
+  {
+   "cell": "green_a_sl",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN"
+  },
+  {
+   "cell": "green_p_pd",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN"
+  },
+  {
+   "cell": "green_samples",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN"
+  },
+  {
+   "cell": "green_meta_pokes",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN"
+  }
+ ],
+ "tally": {
+  "BASE": 1,
+  "CAUGHT": 38,
+  "REGISTER": 4,
+  "GREEN": 6
+ }
+}
