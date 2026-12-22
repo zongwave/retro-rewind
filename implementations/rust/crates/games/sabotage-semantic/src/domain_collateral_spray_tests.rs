@@ -1653,6 +1653,134 @@ fn the_no_collateral_single_add_leg_carries_the_endpoint_formula_alone() {
     }
 }
 
+/// The status-dimension forced scan (P301): P297 closed the column dimension
+/// at two status values (`$85`/`$7F`); this batch winds the same instrument
+/// across the status byte's category boundaries and pins the machine's
+/// observations at each: **the landing leg keys on the status's sign, not its
+/// value**. The pre-registered law (the domain's own model, `entities.rs`):
+/// `(status as i8) > 0` is an open chute — it falls one row per pass and takes
+/// SafeLanding at every column (the dig/edge guards refuse only the spray,
+/// never the lift); `(status as i8) < 0` is the free-fall family — the
+/// countdown (`$80..$FE`, which the machine decrements mid-motion, `$4AF5`/
+/// `$4AF7`) and the `$FF` latch (decrement refused) — falling three rows per
+/// pass and taking the free-fall leg at the record's own column (Collateral,
+/// or NoCollateral at the fortress edges / on flat ground). `$80` is the
+/// sharpest case: its mid-motion decrement crosses the sign boundary
+/// (`$80 → $7F`), yet the landing names the pre-motion status — the scan pins
+/// that the machine agrees. `$FF` had never been force-wound before (the
+/// census sees it in natural play, where it never lands); this batch lands it
+/// for the first time. Height 16 (P297/P298/P300's height) across the three
+/// leg columns (5/16/21), plus the flat cross at height 0 (`$4B25 BEQ $4B4E`
+/// runs before the edge guards — the refusal names GUARD_FLAT at every column)
+/// and the chute contrast there (the SafeLanding lift has no flat guard). The
+/// status decrement itself is a mid-motion fact the landing pass clears
+/// (`$4B12` zeroes both status bytes) — the motion/census line owns it, not
+/// this witness.
+#[test]
+fn the_landing_leg_keys_on_the_status_sign_across_the_scanned_values() {
+    // (status, shape) — the sign law pre-registered value by value; the
+    // machine's observations must match at every one.
+    let scan: [(u8, &str); 9] = [
+        (0x01, "lowest chute"),
+        (0x7e, "chute below the boundary"),
+        (0x7f, "highest chute — P295/P297's known value"),
+        (0x80, "most negative countdown — the sign boundary"),
+        (0x81, "countdown"),
+        (
+            0x85,
+            "countdown — P297's known value, difficulty table's first",
+        ),
+        (0xa5, "countdown — difficulty table's last"),
+        (0xfe, "countdown below the latch"),
+        (0xff, "free-fall latch — first forced landing"),
+    ];
+    for (status, _shape) in scan {
+        let chute = (status as i8) > 0;
+        for height in [16u8, 0] {
+            for column in [5u8, EXEMPT_LEFT, EXEMPT_RIGHT] {
+                let mut m = empty_board_frame(0, 400);
+                let score_before = m.current_score();
+                let (before, pass) = force_one_pass(&mut m, column, height, status);
+                let score_after = m.current_score();
+                let only = pass.landings.first().expect("one landing");
+                assert_eq!(
+                    pass.landings.len(),
+                    1,
+                    "s${status:02x} h{height} c{column}: extra landing"
+                );
+                // The motion rate, by category: the chute adds one row, the
+                // free-fall family adds three.
+                let drop = only.y_after.wrapping_sub(only.y_before);
+                assert_eq!(
+                    drop,
+                    if chute { 1 } else { 3 },
+                    "s${status:02x} h{height} c{column}: the drop rate"
+                );
+                // The pre-registered shape, by (sign, height, column).
+                let (want_leg, want_refused, want_ground, want_score, want_sound) = if chute {
+                    (Leg::SafeLanding, None, height.wrapping_add(1), 0, [0, 0])
+                } else if height == 0 {
+                    (Leg::NoCollateral, Some(GUARD_FLAT), height, 2, [7, 0])
+                } else if column == EXEMPT_LEFT {
+                    (Leg::NoCollateral, Some(GUARD_EDGE_LEFT), height, 2, [7, 0])
+                } else if column == EXEMPT_RIGHT {
+                    (Leg::NoCollateral, Some(GUARD_EDGE_RIGHT), height, 2, [7, 0])
+                } else {
+                    (Leg::Collateral, None, height.wrapping_sub(1), 4, [7, 0])
+                };
+                assert_eq!(
+                    only.leg, want_leg,
+                    "s${status:02x} h{height} c{column}: wrong leg"
+                );
+                assert_eq!(
+                    only.refused_at, want_refused,
+                    "s${status:02x} h{height} c{column}: refused at"
+                );
+                assert_eq!(
+                    m.peek(GROUND_BASE + u16::from(column)),
+                    want_ground,
+                    "s${status:02x} h{height} c{column}: the ground"
+                );
+                assert_eq!(
+                    score_after - score_before,
+                    want_score,
+                    "s${status:02x} h{height} c{column}: the score"
+                );
+                assert_eq!(
+                    read_edge(&m).sound,
+                    want_sound,
+                    "s${status:02x} h{height} c{column}: the sound"
+                );
+                // The column ink, by shape: the chute's no-chute body at its
+                // stop row, the collateral spray body, or — for every refused
+                // free-fall leg — a dark column (P295/P293/P297's laws,
+                // re-measured at each status).
+                let tables = read_tables(&m);
+                let mut want = [0u8; 192];
+                if chute {
+                    let body = body_rows(tables.stop_row[usize::from(height)]);
+                    for (row, byte) in (body.0..).zip(&BODY_MASK) {
+                        want[usize::from(row)] ^= *byte;
+                    }
+                } else if height != 0 && column != EXEMPT_LEFT && column != EXEMPT_RIGHT {
+                    let spray = spray_rows(&tables, height).expect("a landing height");
+                    for (row, byte) in (spray.0..).zip(&BODY_MASK) {
+                        want[usize::from(row)] ^= *byte;
+                    }
+                }
+                let got = column_mask(&m, &before, 0, 191, column);
+                let expected: Vec<(u8, u8)> = (0u8..192)
+                    .map(|row| (row, want[usize::from(row)]))
+                    .collect();
+                assert_eq!(
+                    got, expected,
+                    "s${status:02x} h{height} c{column}: the column ink"
+                );
+            }
+        }
+    }
+}
+
 #[test]
 #[ignore = "P299 probe: the collateral spray's shrapnel burst"]
 fn probe_p299_spray_shrapnel_burst() {
