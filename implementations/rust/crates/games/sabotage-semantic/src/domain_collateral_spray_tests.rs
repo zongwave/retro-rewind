@@ -16181,3 +16181,753 @@ fn the_second_writer_of_the_zero_byte_only_speaks_when_the_frame_runs_whole() {
         );
     }
 }
+
+// ── P320：一帧里 `draw_shrap_frag` 被叫两趟——擦循环与画循环的分界与两趟颜色来源 ──
+
+/// P320 工装：`$5429 LDA $5646,X`／`$542E LDA $5647,X` 那张**颜色对表**的首地址。
+const P320_COLOR_TABLE: u16 = 0x5646;
+
+/// P320 工装：[`P320_COLOR_TABLE`] 起采多少字节。
+const P320_COLOR_TABLE_BYTES: usize = 32;
+
+/// P320 工装：★擦循环（`$52F2`..`$5319`，逐槽读 `shrp_old_*`）里那枚 `JSR $5420`。
+const P320_JSR_ERASE: u16 = 0x5310;
+
+/// P320 工装：★画循环（`$531D`..`$53FC`，逐槽读 `shrp_*` 再把新值抄进 `shrp_old_*`）里那枚 `JSR $5420`。
+const P320_JSR_DRAW: u16 = 0x5370;
+
+/// P320 工装：一次调用里要采样的十个点——两枚 `JSR`（[`P320_JSR_ERASE`]／[`P320_JSR_DRAW`]）、
+/// `$8F` 的两枚写入者、`draw_shrap_frag` 的入口、算下标的 `ADC $8F`、取两枚掩码的两条 `LDA`、
+/// 落笔的两条 `STA`（[`P317_WATCH`] 里那两枚），再加两笔落完之后的 `$5433`
+/// （★那一刻读 `[$8D,$8E]` 就是这一趟真正留在零页上的那对掩码）。
+const P320_WATCH: [u16; 10] = [
+    0x530A, 0x5310, 0x536A, 0x5370, 0x5420, 0x5426, 0x5429, 0x542C, 0x5431, 0x5433,
+];
+
+/// P320 工装：被盯指令**将要执行**那一刻的寄存器与相关内存快照。
+struct P320Sample {
+    step: u32,
+    pc: u16,
+    a: u8,
+    x: u8,
+    y: u8,
+    /// `[$008F]`——这一刻的下标基数（[`P319_WATCH`] 里那两枚写入者之一刚摆好它）。
+    base: u8,
+    /// `[$0085]`——槽游标（`draw_shrap_frag` 自己不碰它）。
+    slot: u8,
+    /// `shrp_old_color $58EA,slot`。
+    old_color: u8,
+    /// `shrp_color $58A4,slot`。
+    new_color: u8,
+    /// `[$008D,$008E]`——这一刻零页上那对掩码。
+    pair: [u8; 2],
+}
+
+/// P320 工装：一次 `draw_shrap_frag` 调用里那对掩码的来龙去脉。
+struct P320Event {
+    /// `$542C` 将要落笔那一刻是第几条指令。
+    step: u32,
+    /// ★`1`＝擦趟（从 [`P320_JSR_ERASE`] 进来），`2`＝画趟（从 [`P320_JSR_DRAW`] 进来）。
+    pass: u8,
+    slot: u8,
+    /// 下标基数＝`[$8F]`。
+    base: u8,
+    /// 下标的另一半＝`Y & 1`。
+    parity: u8,
+    /// 真正的表下标＝`base + parity`（也是 `$5429` 取数时的 X）。
+    index: u8,
+    /// `$542C` 存进 `$8D` 的那枚掩码。
+    mask_even: u8,
+    /// `$5431` 存进 `$8E` 的那枚掩码。
+    mask_odd: u8,
+    /// 两笔落完之后零页上实际那对（在 `$5433` 采样）。
+    landed: [u8; 2],
+    /// 表里第 `index`／`index + 1` 枚。
+    table: [u8; 2],
+    old_color: u8,
+    new_color: u8,
+}
+
+/// P320 工装：一次合帧（`$427A`→返回桩）里与这两趟画线有关的采样实录。
+struct P320Frame {
+    steps: u32,
+    samples: Vec<P320Sample>,
+    table: [u8; P320_COLOR_TABLE_BYTES],
+}
+
+impl P320Frame {
+    /// 某条被盯 pc 的全部采样（按时刻升序）。
+    fn at(&self, pc: u16) -> Vec<&P320Sample> {
+        self.samples
+            .iter()
+            .filter(|sample| sample.pc == pc)
+            .collect()
+    }
+}
+
+/// P320 工装：把一块板复位、摆好 flier，拆熔后从 `$427A` 走一整帧，
+/// 沿途在 [`P320_WATCH`] 那十点上做快照（★只采样，不逐条比零页）。
+fn p320_frame_run(
+    m: &mut SemanticMachine,
+    state: &P316State,
+    fliers: &[Flier; FLIER_SLOTS],
+) -> P320Frame {
+    p316_restore(m, state);
+    p307_write_fliers(m, fliers);
+    let was_fused = m.defuse_routines(true);
+    let mut table = [0u8; P320_COLOR_TABLE_BYTES];
+    for (offset, byte) in table.iter_mut().enumerate() {
+        *byte = m.peek(P320_COLOR_TABLE + offset as u16);
+    }
+    arm_call(m, P319_UPDATES_ENTRY);
+    let mut samples: Vec<P320Sample> = Vec::new();
+    let mut reached = false;
+    let mut steps = 0u32;
+    for step_index in 0..1_200_000u32 {
+        let pc = m.cpu.pc;
+        if P320_WATCH.contains(&pc) {
+            let slot = m.peek(0x0085);
+            samples.push(P320Sample {
+                step: step_index,
+                pc,
+                a: m.cpu.a,
+                x: m.cpu.x,
+                y: m.cpu.y,
+                base: m.peek(0x008F),
+                slot,
+                old_color: m.peek(0x58EA + u16::from(slot)),
+                new_color: m.peek(0x58A4 + u16::from(slot)),
+                pair: [m.peek(0x008D), m.peek(0x008E)],
+            });
+        }
+        if pc == RETURN_STUB {
+            reached = true;
+            steps = step_index;
+            break;
+        }
+        m.step();
+        if m.cpu.crashed {
+            panic!(
+                "P320 合帧走查把机器跑崩在 pc {:#06X}（第 {} 条指令）",
+                m.cpu.pc, step_index
+            );
+        }
+    }
+    m.defuse_routines(was_fused);
+    assert!(reached, "P320：从 $427A 走 1,200,000 条指令也没回到返回桩");
+    P320Frame {
+        steps,
+        samples,
+        table,
+    }
+}
+
+/// P320 工装：★把 `$542C` 的每一笔落笔按"最近一次进 `draw_shrap_frag` 是从哪枚 `JSR` 来的"
+/// 记上趟号——[`P320_JSR_ERASE`] 是擦趟，[`P320_JSR_DRAW`] 是画趟。
+/// 两枚 `STA` 与 `$5433` 的采样按调用配成一对掩码，落笔后的零页读回来钉在 [`P320Event::landed`]。
+fn p320_events(frame: &P320Frame) -> Vec<P320Event> {
+    let mut events: Vec<P320Event> = Vec::new();
+    let mut pass = 0u8;
+    let mut pending: Option<&P320Sample> = None;
+    for sample in &frame.samples {
+        match sample.pc {
+            P320_JSR_ERASE => pass = 1,
+            P320_JSR_DRAW => pass = 2,
+            0x542C => pending = Some(sample),
+            0x5431 => {
+                let first = pending.take().expect("$5431 之前必然先采样到 $542C");
+                assert_ne!(pass, 0, "P320：$542C 落笔之前没采到两枚 JSR 里的任何一枚");
+                let index = usize::from(sample.x);
+                let table_even = *frame.table.get(index).unwrap_or_else(|| {
+                    panic!("P320：表下标 {index} 出界（$542C 第 {} 条）", first.step)
+                });
+                let table_odd = *frame.table.get(index + 1).unwrap_or_else(|| {
+                    panic!(
+                        "P320：表下标 {} 出界（$5431 第 {} 条）",
+                        index + 1,
+                        sample.step
+                    )
+                });
+                events.push(P320Event {
+                    step: first.step,
+                    pass,
+                    slot: sample.slot,
+                    base: sample.base,
+                    parity: sample.y & 1,
+                    index: sample.x,
+                    mask_even: first.a,
+                    mask_odd: sample.a,
+                    landed: [0, 0],
+                    table: [table_even, table_odd],
+                    old_color: sample.old_color,
+                    new_color: sample.new_color,
+                });
+            }
+            0x5433 => {
+                if let Some(last) = events.last_mut() {
+                    assert_eq!(
+                        last.landed,
+                        [0, 0],
+                        "P320：$5433 多采了一次（第 {} 条）",
+                        sample.step
+                    );
+                    last.landed = sample.pair;
+                }
+            }
+            _ => {}
+        }
+    }
+    events
+}
+
+/// P320 探针 1：三块板的两趟分界与每笔掩码的来路（要 `--ignored` 才跑）。
+#[test]
+#[ignore = "P320 probe: the two draw passes inside one frame — boundary, slot order, and where each mask comes from"]
+fn probe_p320_two_pass_boundary_and_color_index() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    for (label, index) in [("cells[0]", 0usize), ("cells[1]", 1), ("cells[490]", 490)] {
+        let frame = p320_frame_run(&mut m, &state, &cells[index].fliers);
+        let events = p320_events(&frame);
+        let erase: Vec<&P320Event> = events.iter().filter(|event| event.pass == 1).collect();
+        let draw: Vec<&P320Event> = events.iter().filter(|event| event.pass == 2).collect();
+        println!(
+            "── {label}：一帧 {} 条指令；颜色对表 ${:04X} = {:02X?}",
+            frame.steps, P320_COLOR_TABLE, frame.table
+        );
+        println!(
+            "   JSR 到访：擦趟 {:>2} 次／画趟 {:>2} 次；$5420 入口 {:>2} 次；$8F 两枚 {:>2}/{:>2} 次",
+            frame.at(P320_JSR_ERASE).len(),
+            frame.at(P320_JSR_DRAW).len(),
+            frame.at(0x5420).len(),
+            frame.at(0x530A).len(),
+            frame.at(0x536A).len()
+        );
+        println!(
+            "   擦趟 {} 笔（第 {}..第 {} 条）／画趟 {} 笔（第 {}..第 {} 条）",
+            erase.len(),
+            erase.first().map_or(0, |event| event.step),
+            erase.last().map_or(0, |event| event.step),
+            draw.len(),
+            draw.first().map_or(0, |event| event.step),
+            draw.last().map_or(0, |event| event.step)
+        );
+        for event in &events {
+            println!(
+                "   第 {:>6} 条 趟{} 槽{:>2} base={:02X} parity={} index={:>2} 掩码=({:02X},{:02X}) 零页=({:02X},{:02X}) 表=({:02X},{:02X}) old={:02X} new={:02X}",
+                event.step,
+                event.pass,
+                event.slot,
+                event.base,
+                event.parity,
+                event.index,
+                event.mask_even,
+                event.mask_odd,
+                event.landed[0],
+                event.landed[1],
+                event.table[0],
+                event.table[1],
+                event.old_color,
+                event.new_color
+            );
+        }
+    }
+}
+
+/// P320 探针 2：★980 格普查——两趟的分界、下标算式、掩码是否就是表里那两枚、
+/// 以及两趟各自的下标基数是不是那两枚 `shrp_*_color`（要 `--ignored` 才跑）。
+#[test]
+#[ignore = "P320 probe: census over the 980 cells — pass split, index arithmetic, table identity, colour source"]
+fn probe_p320_two_pass_invariants_over_cells() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut splits: BTreeMap<(usize, usize), usize> = BTreeMap::new();
+    let mut crossings: BTreeMap<(u32, u32), usize> = BTreeMap::new();
+    let mut bad_index = 0usize;
+    let mut bad_table = 0usize;
+    let mut bad_landed = 0usize;
+    let mut bad_base_erase = 0usize;
+    let mut bad_base_draw = 0usize;
+    let mut bad_slot_order = 0usize;
+    let mut mask_erase: BTreeMap<(u8, u8), usize> = BTreeMap::new();
+    let mut mask_draw: BTreeMap<(u8, u8), usize> = BTreeMap::new();
+    let mut base_erase: BTreeMap<u8, usize> = BTreeMap::new();
+    let mut base_draw: BTreeMap<u8, usize> = BTreeMap::new();
+    let mut parity_erase: BTreeMap<u8, usize> = BTreeMap::new();
+    let mut parity_draw: BTreeMap<u8, usize> = BTreeMap::new();
+    let mut index_draw: BTreeMap<u8, usize> = BTreeMap::new();
+    let mut draw_base_zero_frames = 0usize;
+    let mut erase_last_steps: BTreeMap<u32, usize> = BTreeMap::new();
+    let mut frames = 0usize;
+    for cell in &cells {
+        let frame = p320_frame_run(&mut m, &state, &cell.fliers);
+        let events = p320_events(&frame);
+        frames += 1;
+        let erase: Vec<&P320Event> = events.iter().filter(|event| event.pass == 1).collect();
+        let draw: Vec<&P320Event> = events.iter().filter(|event| event.pass == 2).collect();
+        if draw.iter().all(|event| event.base == 0) {
+            draw_base_zero_frames += 1;
+        }
+        *splits.entry((erase.len(), draw.len())).or_default() += 1;
+        if let (Some(last_erase), Some(first_draw)) = (erase.last(), draw.first()) {
+            let key = (last_erase.step, first_draw.step);
+            *crossings.entry(key).or_default() += 1;
+        }
+        if let Some(last_erase) = erase.last() {
+            *erase_last_steps.entry(last_erase.step).or_default() += 1;
+        }
+        for (pass, events_pass, tally) in
+            [(1u8, &erase, &mut mask_erase), (2u8, &draw, &mut mask_draw)]
+        {
+            let slots: Vec<u8> = events_pass.iter().map(|event| event.slot).collect();
+            if slots != (0u8..14).collect::<Vec<u8>>() {
+                bad_slot_order += 1;
+            }
+            for event in events_pass.iter() {
+                if usize::from(event.index) != usize::from(event.base) + usize::from(event.parity) {
+                    bad_index += 1;
+                }
+                if event.mask_even != event.table[0] || event.mask_odd != event.table[1] {
+                    bad_table += 1;
+                }
+                if event.landed != [event.mask_even, event.mask_odd] {
+                    bad_landed += 1;
+                }
+                if pass == 1 && event.base != event.old_color {
+                    bad_base_erase += 1;
+                }
+                if pass == 2 && event.base != event.new_color {
+                    bad_base_draw += 1;
+                }
+                if pass == 1 {
+                    *base_erase.entry(event.base).or_default() += 1;
+                    *parity_erase.entry(event.parity).or_default() += 1;
+                } else {
+                    *base_draw.entry(event.base).or_default() += 1;
+                    *parity_draw.entry(event.parity).or_default() += 1;
+                    *index_draw.entry(event.index).or_default() += 1;
+                }
+                *tally.entry((event.mask_even, event.mask_odd)).or_default() += 1;
+            }
+        }
+    }
+    println!("普查 {frames} 格");
+    println!("两趟笔数分布 (擦,画): {splits:?}");
+    println!("分界点 (擦末笔,画首笔) 分布: {crossings:?}");
+    println!(
+        "下标算式破口 {bad_index}／掩码不等于表里那两枚 {bad_table}／落笔与掩码不合 {bad_landed}"
+    );
+    println!(
+        "擦趟基数不等于 shrp_old_color {bad_base_erase}／画趟基数不等于 shrp_color {bad_base_draw}"
+    );
+    println!("槽序不是 0..13 的趟数 {bad_slot_order}");
+    println!("擦趟掩码对分布: {mask_erase:?}");
+    println!("画趟掩码对分布: {mask_draw:?}");
+    println!("擦趟基数分布: {base_erase:?}／画趟基数分布: {base_draw:?}");
+    println!("擦趟奇偶分布: {parity_erase:?}／画趟奇偶分布: {parity_draw:?}");
+    println!("画趟下标分布: {index_draw:?}");
+    println!("画趟基数全 0 的格数: {draw_base_zero_frames}");
+    println!("擦趟末笔步数分布: {erase_last_steps:?}");
+}
+
+/// P320 证人：`$5646` 颜色对表在本板上的实测快照（32 字节，三块板与 980 格全等）。
+const P320_TABLE_SNAPSHOT: [u8; P320_COLOR_TABLE_BYTES] = [
+    0xFF, 0xFF, 0xFF, 0x2A, 0x55, 0x2A, 0x55, 0xAA, 0xD5, 0xAA, 0xD5, 0x09, 0x13, 0x1D, 0x27, 0x31,
+    0x3B, 0x45, 0x66, 0x56, 0xAC, 0x56, 0xF2, 0x56, 0x38, 0x57, 0x7E, 0x57, 0xC4, 0x57, 0x0A, 0x58,
+];
+
+/// P320 证人一：★一帧里 `$5420 draw_shrap_frag` 被叫**两趟**，两趟各十四笔，
+/// 分界在两枚不同的 `JSR` 上——擦循环那枚 `$5310`、画循环那枚 `$5370`。
+///
+/// P317 数到"`$542C/$5431` 各 14 次"、P319 数到"合帧一帧里各 **28** 次＝两趟各 14"，
+/// 但都没说这两趟**从哪儿进来、在什么时候换档**。本证人用 [`p320_events`] 把趟号
+/// 记在每笔落笔上（趟号＝最近一次进 `draw_shrap_frag` 之前路过的那枚 `JSR`），三块板实测：
+/// * `cells[0]`/`cells[1]` 一帧 **11,764** 条指令：擦趟十四笔在第 **3715..6341** 条、
+///   画趟十四笔在第 **6801..11592** 条；`cells[490]`（走命中支）一帧 **13,565** 条：
+///   擦趟同在第 3715..6341 条、画趟推迟到第 **8322..13414** 条——★两趟的间距由
+///   命中那一截的长短决定，擦趟的位置却一格不差；
+/// * 两枚 `JSR` 各到访 **14** 次、`$5420` 入口 **28** 次、`$8F` 的两枚写入者 `$530A`/`$536A`
+///   各 **14** 次——★每笔落笔都排在它自己那枚 `JSR` 之后（逐笔配对核验，不是总量巧合）；
+/// * 两趟的槽序都恰为 `0..13` 各一次（擦趟按槽升序擦旧痕，画趟按同一顺序画新痕）；
+/// * ★擦趟末笔严格早于画趟首笔 ⇒ 同一帧里"先把上一帧的痕擦掉、再画这一帧的痕"，
+///   中间隔着几千条别的指令，不存在交错。
+#[test]
+fn one_frame_draws_shrapnel_twice_fourteen_strokes_apiece() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    for (label, cell_index, steps, erase_first, erase_last, draw_first, draw_last) in [
+        (
+            "cells[0]", 0usize, 11764u32, 3715u32, 6341u32, 6801u32, 11592u32,
+        ),
+        ("cells[1]", 1, 11764, 3715, 6341, 6801, 11592),
+        ("cells[490]", 490, 13565, 3715, 6341, 8322, 13414),
+    ] {
+        let frame = p320_frame_run(&mut m, &state, &cells[cell_index].fliers);
+        let events = p320_events(&frame);
+        let erase: Vec<&P320Event> = events.iter().filter(|event| event.pass == 1).collect();
+        let draw: Vec<&P320Event> = events.iter().filter(|event| event.pass == 2).collect();
+        assert_eq!(
+            frame.table, P320_TABLE_SNAPSHOT,
+            "{label}：颜色对表 $5646 的快照"
+        );
+        assert_eq!(frame.steps, steps, "{label}：一帧的指令总数");
+        assert_eq!(
+            (
+                frame.at(P320_JSR_ERASE).len(),
+                frame.at(P320_JSR_DRAW).len(),
+                frame.at(0x5420).len(),
+                frame.at(0x530A).len(),
+                frame.at(0x536A).len(),
+            ),
+            (14, 14, 28, 14, 14),
+            "★{label}：两枚 JSR 各 14 次、$5420 入口 28 次＝两趟各 14；$8F 的两枚写入者各 14 次"
+        );
+        assert_eq!(
+            (erase.len(), draw.len()),
+            (14, 14),
+            "★{label}：一帧 28 笔落笔，擦趟与画趟各分到 14 笔"
+        );
+        assert_eq!(
+            (
+                erase.first().expect("擦趟有笔").step,
+                erase.last().expect("擦趟有末笔").step,
+                draw.first().expect("画趟有笔").step,
+                draw.last().expect("画趟有末笔").step,
+            ),
+            (erase_first, erase_last, draw_first, draw_last),
+            "★{label}：两趟的分界（擦趟首末／画趟首末，单位＝一帧里的第几条指令）"
+        );
+        for (name, strokes) in [("擦趟", &erase), ("画趟", &draw)] {
+            let slots: Vec<u8> = strokes.iter().map(|event| event.slot).collect();
+            assert_eq!(
+                slots,
+                (0u8..14).collect::<Vec<u8>>(),
+                "★{label}：{name}的槽序恰为 0..13 各一次"
+            );
+        }
+        for (name, visits, strokes) in [
+            ("擦趟", frame.at(P320_JSR_ERASE), &erase),
+            ("画趟", frame.at(P320_JSR_DRAW), &draw),
+        ] {
+            assert_eq!(
+                visits.len(),
+                strokes.len(),
+                "{label}：{name}的 JSR 数与落笔数相配"
+            );
+            for (visit, stroke) in visits.iter().zip(strokes.iter()) {
+                assert!(
+                    visit.step < stroke.step,
+                    "★{label}：{name}第 {} 笔（第 {} 条）没有排在它自己那枚 JSR（第 {} 条）之后",
+                    stroke.slot,
+                    stroke.step,
+                    visit.step
+                );
+            }
+        }
+        assert!(
+            erase.last().expect("擦趟有末笔").step < draw.first().expect("画趟有首笔").step,
+            "★{label}：擦趟末笔晚于画趟首笔 ⇒ 两趟交错"
+        );
+    }
+}
+
+/// P320 证人二：★每笔落笔的那对掩码是**表里取来的**，下标＝`[$008F] + (Y & 1)`，
+/// 而 `$8F` 的两枚写入者正好按趟喂不同的东西——擦趟喂 `shrp_old_color`、画趟喂 `shrp_color`。
+///
+/// P317 说"`$8D/$8E` 恒 `$FF`、13,720 次写入零痕迹"；P318 说"喂进去的 `shrp_old_color`
+/// 实测全 `$00`"；P319 说"弹片那一路的末笔出口是颜色字节"。本证人把这三句接成一条链，
+/// 三块板 84 笔逐笔核验（★无一破口）：
+/// * `index == base + (Y & 1)`、`(mask_even, mask_odd) == (table[index], table[index + 1])`、
+///   `landed == (mask_even, mask_odd)`——落笔后从 `$5433` 读回的零页就是这一对，没有第三手；
+/// * ★擦趟十四笔：`base == shrp_old_color`（本板全 `$00`）且 `Y & 1` 全为 `1` ⇒ 下标恒 `1`
+///   ⇒ 掩码恒 `($FF,$FF)`＝表里第 1/2 枚——★这就是 P317 那句"恒 `$FF`"的出处；
+/// * ★画趟十四笔：`base == shrp_color`（`cells[0]`/`cells[1]` 全 `$08`、`cells[490]` 是
+///   `$08`/`$04` 混合）⇒ 下标挪到 `8`/`9` 或 `4`/`5` ⇒ 掩码落在 hires 颜色字节上：
+///   `cells[0]`/`cells[1]` 是 `12 × (AA,D5) + 2 × (D5,AA)`（槽 8、11 因 `Y` 为偶数换序），
+///   `cells[490]` 是 `2 × (AA,D5) + 7 × (2A,55) + 5 × (55,2A)`。
+#[test]
+fn each_stroke_pair_comes_from_the_color_table_indexed_by_color_and_parity() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let erase_index: [u8; 14] = [1u8; 14];
+    let draw_index_flat: [u8; 14] = [9, 9, 9, 9, 9, 9, 9, 9, 8, 9, 9, 8, 9, 9];
+    let draw_index_hit: [u8; 14] = [9, 9, 5, 5, 5, 4, 5, 5, 4, 4, 5, 5, 4, 4];
+    let flat_masks: BTreeMap<(u8, u8), usize> =
+        [((0xAAu8, 0xD5u8), 12usize), ((0xD5u8, 0xAAu8), 2)]
+            .into_iter()
+            .collect();
+    let hit_masks: BTreeMap<(u8, u8), usize> = [
+        ((0xAAu8, 0xD5u8), 2usize),
+        ((0x2Au8, 0x55u8), 7),
+        ((0x55u8, 0x2Au8), 5),
+    ]
+    .into_iter()
+    .collect();
+    let all_ff: BTreeMap<(u8, u8), usize> = [((0xFFu8, 0xFFu8), 14usize)].into_iter().collect();
+    for (label, cell_index, want_draw_index, want_draw_masks) in [
+        ("cells[0]", 0usize, &draw_index_flat, &flat_masks),
+        ("cells[1]", 1, &draw_index_flat, &flat_masks),
+        ("cells[490]", 490, &draw_index_hit, &hit_masks),
+    ] {
+        let frame = p320_frame_run(&mut m, &state, &cells[cell_index].fliers);
+        assert_eq!(
+            frame.table, P320_TABLE_SNAPSHOT,
+            "{label}：颜色对表 $5646 的快照"
+        );
+        let events = p320_events(&frame);
+        for event in &events {
+            assert_eq!(
+                usize::from(event.index),
+                usize::from(event.base) + usize::from(event.parity),
+                "★{label} 第 {} 条：下标应等于 [$8F]({:02X}) + (Y & 1)({})",
+                event.step,
+                event.base,
+                event.parity
+            );
+            assert_eq!(
+                [event.mask_even, event.mask_odd],
+                event.table,
+                "★{label} 第 {} 条：掩码对应等于表里第 {} 与 {} 枚",
+                event.step,
+                event.index,
+                event.index + 1
+            );
+            assert_eq!(
+                event.landed,
+                [event.mask_even, event.mask_odd],
+                "★{label} 第 {} 条：两笔落完后零页上就是这一对",
+                event.step
+            );
+        }
+        let erase: Vec<&P320Event> = events.iter().filter(|event| event.pass == 1).collect();
+        let draw: Vec<&P320Event> = events.iter().filter(|event| event.pass == 2).collect();
+        let mut erase_masks: BTreeMap<(u8, u8), usize> = BTreeMap::new();
+        for event in &erase {
+            assert_eq!(
+                event.base, event.old_color,
+                "★{label}：擦趟槽 {} 的下标基数应就是 shrp_old_color",
+                event.slot
+            );
+            assert_eq!(
+                event.parity, 1,
+                "★{label}：擦趟槽 {} 的 Y & 1 应恒为 1（⇒ 下标恒 1）",
+                event.slot
+            );
+            *erase_masks
+                .entry((event.mask_even, event.mask_odd))
+                .or_default() += 1;
+        }
+        assert_eq!(
+            erase.iter().map(|event| event.index).collect::<Vec<u8>>(),
+            erase_index.to_vec(),
+            "★{label}：擦趟十四笔的表下标全为 1 ⇒ 掩码取表的第 1/2 枚"
+        );
+        assert_eq!(
+            erase_masks, all_ff,
+            "★{label}：擦趟十四笔的掩码对全是 ($FF,$FF)＝P317 那句恒 $FF 的出处"
+        );
+        assert_eq!(
+            draw.iter().map(|event| event.index).collect::<Vec<u8>>(),
+            want_draw_index.to_vec(),
+            "★{label}：画趟十四笔按槽 0..13 的下标序列"
+        );
+        let mut draw_masks: BTreeMap<(u8, u8), usize> = BTreeMap::new();
+        for event in &draw {
+            assert_eq!(
+                event.base, event.new_color,
+                "★{label}：画趟槽 {} 的下标基数应就是 shrp_color",
+                event.slot
+            );
+            *draw_masks
+                .entry((event.mask_even, event.mask_odd))
+                .or_default() += 1;
+        }
+        assert_eq!(
+            draw_masks, *want_draw_masks,
+            "★{label}：画趟十四笔的颜色分布由 shrp_color 决定"
+        );
+    }
+}
+
+/// P320 证人三：★上面那两条在 980 格上**全部**成立——两趟各十四笔、下标算式、
+/// 掩码即表里那两枚、落笔即掩码、两趟的基数分别等于 `shrp_old_color`/`shrp_color`。
+///
+/// 980 格实测（[`p320_frame_run`] 走完整帧，★一格都不例外）：
+/// * 两趟笔数分布只有 `(14, 14)` 一种，共 980 格；每格 28 笔 ⇒ 27,440 笔；
+/// * 六项破口计数全为 **0**：下标算式／掩码不等于表里那两枚／落笔与掩码不合／
+///   擦趟基数不等于 `shrp_old_color`／画趟基数不等于 `shrp_color`／槽序不是 `0..13`（1,960 趟）；
+/// * ★擦趟 13,720 笔的基数全为 `$00`、`Y & 1` 全为 `1`、掩码对全是 `($FF,$FF)`
+///   ⇒ P317 的"13,720 次写入零痕迹／恒 `$FF`"在 980 格上无一例外，其成因是本板
+///   `shrp_old_color` 全 `$00` 把下标钉在表的第 1 枚；
+/// * 画趟 13,720 笔的基数只有 `$04`（2,772 笔）与 `$08`（10,948 笔）两种，★基数全为 `$00`
+///   的格数 **0**；下标只落在 `4`/`5`/`8`/`9` 四枚，掩码对恰是表里那四对：
+///   `(2A,55)` 1,394／`(55,2A)` 1,378／`(AA,D5)` 9,450／`(D5,AA)` 1,498；
+/// * 擦趟末笔只有第 **6341**（770 格）与第 **6343**（210 格）两条，★每格的画趟首笔都晚于它。
+#[test]
+fn the_two_pass_split_and_index_arithmetic_hold_on_all_nine_hundred_eighty_cells() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut split_counts: BTreeMap<(usize, usize), usize> = BTreeMap::new();
+    let mut erase_masks: BTreeMap<(u8, u8), usize> = BTreeMap::new();
+    let mut draw_masks: BTreeMap<(u8, u8), usize> = BTreeMap::new();
+    let mut erase_base: BTreeMap<u8, usize> = BTreeMap::new();
+    let mut erase_parity: BTreeMap<u8, usize> = BTreeMap::new();
+    let mut draw_base: BTreeMap<u8, usize> = BTreeMap::new();
+    let mut draw_index: BTreeMap<u8, usize> = BTreeMap::new();
+    let mut erase_last_steps: BTreeMap<u32, usize> = BTreeMap::new();
+    let mut bad_index = 0usize;
+    let mut bad_table = 0usize;
+    let mut bad_landed = 0usize;
+    let mut bad_base_erase = 0usize;
+    let mut bad_base_draw = 0usize;
+    let mut bad_slot_order = 0usize;
+    let mut frames = 0usize;
+    let mut draw_base_zero_frames = 0usize;
+    for cell in &cells {
+        let frame = p320_frame_run(&mut m, &state, &cell.fliers);
+        assert_eq!(
+            frame.table, P320_TABLE_SNAPSHOT,
+            "颜色对表 $5646 的快照逐格相同"
+        );
+        frames += 1;
+        let events = p320_events(&frame);
+        let erase: Vec<&P320Event> = events.iter().filter(|event| event.pass == 1).collect();
+        let draw: Vec<&P320Event> = events.iter().filter(|event| event.pass == 2).collect();
+        *split_counts.entry((erase.len(), draw.len())).or_default() += 1;
+        let slots_ok = |strokes: &[&P320Event]| strokes.iter().map(|event| event.slot).eq(0u8..14);
+        for strokes in [&erase, &draw] {
+            if !slots_ok(strokes) {
+                bad_slot_order += 1;
+            }
+        }
+        if let (Some(last_erase), Some(first_draw)) = (erase.last(), draw.first()) {
+            assert!(
+                last_erase.step < first_draw.step,
+                "★第 {frames} 格：擦趟末笔 {} 没有早于画趟首笔 {}",
+                last_erase.step,
+                first_draw.step
+            );
+            *erase_last_steps.entry(last_erase.step).or_default() += 1;
+        }
+        if draw.iter().all(|event| event.base == 0) {
+            draw_base_zero_frames += 1;
+        }
+        for (pass, strokes) in [(1u8, &erase), (2u8, &draw)] {
+            for event in strokes {
+                if usize::from(event.index) != usize::from(event.base) + usize::from(event.parity) {
+                    bad_index += 1;
+                }
+                if event.mask_even != event.table[0] || event.mask_odd != event.table[1] {
+                    bad_table += 1;
+                }
+                if event.landed != [event.mask_even, event.mask_odd] {
+                    bad_landed += 1;
+                }
+                if pass == 1 {
+                    if event.base != event.old_color {
+                        bad_base_erase += 1;
+                    }
+                    *erase_base.entry(event.base).or_default() += 1;
+                    *erase_parity.entry(event.parity).or_default() += 1;
+                    *erase_masks
+                        .entry((event.mask_even, event.mask_odd))
+                        .or_default() += 1;
+                } else {
+                    if event.base != event.new_color {
+                        bad_base_draw += 1;
+                    }
+                    *draw_base.entry(event.base).or_default() += 1;
+                    *draw_index.entry(event.index).or_default() += 1;
+                    *draw_masks
+                        .entry((event.mask_even, event.mask_odd))
+                        .or_default() += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(frames, 980, "P315 的板 (3,3) 有 980 格");
+    let want_splits: BTreeMap<(usize, usize), usize> =
+        [((14usize, 14usize), 980usize)].into_iter().collect();
+    assert_eq!(
+        split_counts, want_splits,
+        "★980 格的两趟笔数全是 (擦 14, 画 14)：{:?}",
+        split_counts
+    );
+    assert_eq!(
+        bad_index, 0,
+        "★980 格 27,440 笔里下标算式 index = base + (Y & 1) 无一破口"
+    );
+    assert_eq!(
+        bad_table, 0,
+        "★980 格里掩码对不等于表里第 index/index+1 枚的笔数"
+    );
+    assert_eq!(bad_landed, 0, "★980 格里两笔落完后零页与掩码对不合的笔数");
+    assert_eq!(
+        bad_base_erase, 0,
+        "★擦趟的下标基数在 980 格里全等于 shrp_old_color"
+    );
+    assert_eq!(
+        bad_base_draw, 0,
+        "★画趟的下标基数在 980 格里全等于 shrp_color"
+    );
+    assert_eq!(bad_slot_order, 0, "★1,960 趟的槽序全是 0..13 各一次");
+    let want_erase_masks: BTreeMap<(u8, u8), usize> =
+        [((0xFFu8, 0xFFu8), 13720usize)].into_iter().collect();
+    assert_eq!(
+        erase_masks, want_erase_masks,
+        "★擦趟 13,720 笔的掩码对全是 ($FF,$FF)：{:?}",
+        erase_masks
+    );
+    let want_draw_masks: BTreeMap<(u8, u8), usize> = [
+        ((0x2Au8, 0x55u8), 1394usize),
+        ((0x55u8, 0x2Au8), 1378),
+        ((0xAAu8, 0xD5u8), 9450),
+        ((0xD5u8, 0xAAu8), 1498),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        draw_masks, want_draw_masks,
+        "★画趟 13,720 笔的颜色只出自表里那四对：{:?}",
+        draw_masks
+    );
+    let want_erase_base: BTreeMap<u8, usize> = [(0u8, 13720usize)].into_iter().collect();
+    let want_erase_parity: BTreeMap<u8, usize> = [(1u8, 13720usize)].into_iter().collect();
+    let want_draw_base: BTreeMap<u8, usize> =
+        [(4u8, 2772usize), (8u8, 10948)].into_iter().collect();
+    let want_draw_index: BTreeMap<u8, usize> =
+        [(4u8, 1378usize), (5u8, 1394), (8u8, 1498), (9u8, 9450)]
+            .into_iter()
+            .collect();
+    let want_erase_last: BTreeMap<u32, usize> =
+        [(6341u32, 770usize), (6343u32, 210)].into_iter().collect();
+    assert_eq!(
+        erase_base, want_erase_base,
+        "★擦趟的下标基数 980 格里全是 $00"
+    );
+    assert_eq!(
+        erase_parity, want_erase_parity,
+        "★擦趟的 Y & 1 980 格里全是 1 ⇒ 下标恒 1"
+    );
+    assert_eq!(
+        draw_base, want_draw_base,
+        "★画趟的下标基数只有 $04/$08 两种"
+    );
+    assert_eq!(
+        draw_index, want_draw_index,
+        "★画趟的表下标只落在 4/5/8/9 四枚"
+    );
+    assert_eq!(
+        erase_last_steps, want_erase_last,
+        "★擦趟末笔只有第 6341/6343 两条"
+    );
+    assert_eq!(
+        draw_base_zero_frames, 0,
+        "★画趟基数全为 $00 的格数＝0 ⇒ 颜色一定来自 shrp_color"
+    );
+}
