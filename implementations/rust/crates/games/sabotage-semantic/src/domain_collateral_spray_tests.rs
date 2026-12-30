@@ -4182,3 +4182,993 @@ fn the_natural_ground_ceiling_holds_at_four_across_the_tape_corpus() {
         assert_eq!(tape_walk, want_walk, "{name}: the armed walk frames moved");
     }
 }
+
+// ---------------------------------------------------------------------------
+// P307: the flier leg (`$5552` test, `$560B-$562F` tail) on the built board.
+// ---------------------------------------------------------------------------
+
+/// `$4345`: the four flier records, ten bytes each — `old_status`/`old_y`/
+/// `old_x_column`/`old_x_pixel`/`status`/`y`/`x_column`/`x_pixel`/`x_velocity`/
+/// `y_velocity`.
+const FLIER_BASE: u16 = 0x4345;
+const FLIER_STRIDE: u16 = 10;
+
+fn p307_write_fliers(m: &mut SemanticMachine, fliers: &[Flier; FLIER_SLOTS]) {
+    for slot in 0..FLIER_SLOTS as u16 {
+        for field in 0..FLIER_STRIDE {
+            m.poke(FLIER_BASE + slot * FLIER_STRIDE + field, 0);
+        }
+    }
+    for (slot, flier) in fliers.iter().enumerate() {
+        let base = FLIER_BASE + slot as u16 * FLIER_STRIDE;
+        m.poke(base, flier.old_status);
+        m.poke(base + 1, flier.old_y);
+        m.poke(base + 2, flier.old_x_column);
+        m.poke(base + 3, flier.old_x_pixel);
+        m.poke(base + 4, flier.status);
+        m.poke(base + 5, flier.y);
+        m.poke(base + 6, flier.x_column);
+        m.poke(base + 7, flier.x_pixel);
+        m.poke(base + 8, flier.x_velocity);
+        m.poke(base + 9, flier.y_velocity);
+    }
+}
+
+/// P305/P306's board with **no** target family written yet: the same real
+/// `$85` landing (empty board, column 5, height 16, seed 0), slot 0 promoted
+/// to status 3, one lit pixel under its gate block. Returns the machine and
+/// the promoted record.
+fn p307_base() -> (SemanticMachine, Shrapnel, [u8; 10]) {
+    let mut m = empty_board_frame(0, 400);
+    let (_before, pass) = force_one_pass(&mut m, 5, 16, 0x85);
+    assert_eq!(pass.landings.len(), 1, "one landing");
+    assert_eq!(m.current_score(), 4, "the spray scores four");
+    let rec = m.domain_snapshot().shrapnel[0];
+    let frag = Shrapnel { status: 3, ..rec };
+    poke_record(&mut m, 0, &frag);
+    let bits = shrapnel_bitmap(3, frag.x_pixel_x8 >> 3);
+    let lit = (0..10usize)
+        .find(|&k| bits[k] & 0x7f != 0)
+        .expect("a lit sprite byte");
+    let gate_addr = line(&m, frag.y + (lit / 2) as u8) + u16::from(frag.x_column + (lit % 2) as u8);
+    m.poke(gate_addr, m.peek(gate_addr) | 0x7f);
+    let pre = m.domain_snapshot();
+    assert!(
+        pre.paras.iter().all(|p| !p.is_active()),
+        "the board has no paras",
+    );
+    assert!(
+        pre.fliers.iter().all(|f| !f.is_active()),
+        "the board has no fliers yet",
+    );
+    (m, frag, bits)
+}
+
+/// A flier parked at `xdiff = fragment.x_column - old_x_column` and
+/// `dy = fragment.y - old_y` from the promoted fragment, with its live fields
+/// equal to its mirror (`old_*`) and its own `x_velocity`.
+fn p307_parked(
+    frag: &Shrapnel,
+    old_status: u8,
+    old_x_pixel: u8,
+    dy: i16,
+    xdiff: i8,
+    vx: u8,
+) -> Flier {
+    Flier {
+        old_status,
+        old_y: frag.y.wrapping_sub(dy as u8),
+        old_x_column: frag.x_column.wrapping_sub(xdiff as u8),
+        old_x_pixel,
+        status: old_status,
+        y: frag.y.wrapping_sub(dy as u8),
+        x_column: frag.x_column.wrapping_sub(xdiff as u8),
+        x_pixel: old_x_pixel,
+        x_velocity: vx,
+        y_velocity: 0,
+    }
+}
+
+/// One flier in slot 0, the other three empty.
+fn p307_only(target: Flier) -> [Flier; FLIER_SLOTS] {
+    let mut fliers = [Flier::default(); FLIER_SLOTS];
+    fliers[0] = target;
+    fliers
+}
+
+/// P305's built board with a flier board and a para board written in.
+fn p307_rig(
+    fliers: [Flier; FLIER_SLOTS],
+    paras: [Para; PARA_SLOTS],
+) -> (SemanticMachine, Shrapnel) {
+    let (mut m, frag, _bits) = p307_base();
+    p307_write_fliers(&mut m, &fliers);
+    write_paras(&mut m, &paras);
+    (m, frag)
+}
+
+/// Where `$5552`'s sweep first lands: `(fragment byte, window byte)` of the
+/// first non-zero AND, mirroring [`shrapnel_hits_flier`]'s walk. Only used by
+/// the probe to describe a hit; the witnesses ask the routine itself.
+fn p307_first_touch(
+    frag: &Shrapnel,
+    bits: &[u8; 10],
+    target: &Flier,
+    window: &[u8; sabotage_domain::FLIER_BMP_WINDOW],
+) -> Option<(usize, usize)> {
+    if target.old_status == 0 || target.status == 0 {
+        return None;
+    }
+    let xdiff = frag.x_column.wrapping_sub(target.old_x_column);
+    if xdiff >= 4 && xdiff != 0xff {
+        return None;
+    }
+    let dy = frag.y.wrapping_sub(target.old_y);
+    let (xrow, yrow) = if dy >= 0xfc {
+        (dy.wrapping_neg(), 0)
+    } else if dy >= 10 {
+        return None;
+    } else {
+        (0, dy)
+    };
+    let offset = i16::from(yrow) * 10 + i16::from(xdiff as i8);
+    let mut frag_byte = xrow as usize * 2;
+    let mut step = 0i16;
+    loop {
+        if offset >= 0 {
+            let index = (offset + 4 * step) as usize;
+            if bits[frag_byte] & 0x7f & window[index] != 0 {
+                return Some((frag_byte, index));
+            }
+        }
+        frag_byte += 1;
+        if offset != 3 {
+            let index = (offset + 4 * step + 1) as usize;
+            if bits[frag_byte] & 0x7f & window[index] != 0 {
+                return Some((frag_byte, index));
+            }
+        }
+        frag_byte += 1;
+        if offset + 4 * (step + 1) >= 40 || frag_byte >= 10 {
+            return None;
+        }
+        step += 1;
+    }
+}
+
+/// The geometry sweep: what the promoted fragment at (column 5, row 18) sees
+/// for each flier parked at `xdiff = 5 - old_x_column` and `dy = 18 - old_y`.
+#[test]
+#[ignore = "P307 probe: which flier geometry the $5552 sweep clashes with on P305's board"]
+fn probe_p307_flier_geometry_sweep() {
+    let (_m, frag, bits) = p307_base();
+    println!(
+        "promoted fragment: (xcol {}, xpix {:#04x}, y {}, st {:#04x}) window {:?}",
+        frag.x_column, frag.x_pixel_x8, frag.y, frag.status, bits
+    );
+    for &old_status in &[2u8, 4, 6, 8] {
+        for &old_x_pixel in &[0u8, 3, 6] {
+            let mut line = String::new();
+            for &dy in &[-2i16, -1, 0, 1, 2, 3, 4, 5, 8, 9, 10, 11] {
+                for &xdiff in &[-1i8, 0, 1, 2, 3, 4] {
+                    let target = Flier {
+                        old_status,
+                        old_y: frag.y.wrapping_sub(dy as u8),
+                        old_x_column: frag.x_column.wrapping_sub(xdiff as u8),
+                        old_x_pixel,
+                        status: old_status,
+                        y: frag.y.wrapping_sub(dy as u8),
+                        x_column: frag.x_column.wrapping_sub(xdiff as u8),
+                        x_pixel: old_x_pixel,
+                        ..Flier::default()
+                    };
+                    let window = sabotage_domain::flier_art::flier_bitmaps(&{
+                        let mut f = [Flier::default(); FLIER_SLOTS];
+                        f[0] = target;
+                        f
+                    })[0];
+                    let hit = p307_first_touch(&frag, &bits, &target, &window);
+                    let machine_agrees = {
+                        let fliers = {
+                            let mut f = [Flier::default(); FLIER_SLOTS];
+                            f[0] = target;
+                            f
+                        };
+                        sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &bits, &{
+                            sabotage_domain::flier_art::flier_bitmaps(&fliers)
+                        })
+                        .is_some()
+                    };
+                    assert_eq!(
+                        hit.is_some(),
+                        machine_agrees,
+                        "my walk and the routine disagree at st {old_status} pixel {old_x_pixel} dy {dy:+} xdiff {xdiff}"
+                    );
+                    match hit {
+                        Some((fb, wi)) => {
+                            line.push_str(&format!("dy{dy:+}/x{xdiff}:+{fb}.{wi:02} "))
+                        }
+                        None => line.push_str(&format!("dy{dy:+}/x{xdiff}:-      ")),
+                    }
+                }
+            }
+            println!("st {old_status:02} old_x_pixel {old_x_pixel}: {line}");
+        }
+    }
+}
+
+/// One named scenario for the probe: a flier board plus (optionally) a para.
+fn p307_probe_run(name: &str, fliers: [Flier; FLIER_SLOTS], paras: [Para; PARA_SLOTS]) {
+    let (mut m, _frag, _) = p307_base();
+    p307_write_fliers(&mut m, &fliers);
+    write_paras(&mut m, &paras);
+    println!("=== P307 variant {name} ===");
+    let pre_fliers = m.domain_snapshot().fliers;
+    let pre_paras = m.domain_snapshot().paras;
+    for frame in 0..2 {
+        let f = p306_frame(&mut m);
+        let ink = p306_ink(&m, &f.page_before, &f.page_after);
+        let rows: BTreeMap<u8, usize> = ink.iter().fold(BTreeMap::new(), |mut acc, &(row, _)| {
+            *acc.entry(row).or_insert(0) += 1;
+            acc
+        });
+        let band = ink
+            .iter()
+            .filter(|&&(row, _)| (180..=186).contains(&row))
+            .count();
+        println!(
+            "  frame {frame}: parity slots {} paras {} fliers {} page {} score machine={:?} domain={:?} cursor machine={:#04x} domain={:#04x} rng machine=[{:#04x},{:#04x}] domain={:#06x}",
+            if f.slots == f.post.shrapnel { "match" } else { "DIFF" },
+            if f.paras == f.post.paras { "match" } else { "DIFF" },
+            if f.fliers == f.post.fliers { "match" } else { "DIFF" },
+            {
+                let diff = f
+                    .page
+                    .page()
+                    .iter()
+                    .zip(&f.page_after)
+                    .filter(|(&w, &g)| w != g)
+                    .count();
+                if diff == 0 { "match".to_string() } else { format!("{diff} DIFF") }
+            },
+            f.post.score, f.score, f.post.shrapnel_cursor, f.cursor,
+            m.peek(RNG), m.peek(RNG + 1), f.rng,
+        );
+        println!(
+            "  frame {frame}: report hit_tails={} attempts={} frags={} ahead={} self={} behind={} overwritten={}",
+            f.report.hit_tails, f.report.frag_attempts, f.report.frags, f.report.frags_ahead,
+            f.report.frags_self, f.report.frags_behind, f.report.frags_overwritten,
+        );
+        println!(
+            "  frame {frame}: ink {} bytes, band {} bytes, rows {:?}",
+            ink.len(),
+            band,
+            rows,
+        );
+        for (i, (a, b)) in pre_fliers.iter().zip(&f.post.fliers).enumerate() {
+            if a != b || a.is_active() {
+                println!(
+                    "  frame {frame} flier {i}: (st {:#04x} old_st {:#04x} old_y {} old_col {} old_pix {} vx {:#04x}) -> (st {:#04x} old_st {:#04x} old_y {} old_col {} old_pix {} vx {:#04x})",
+                    a.status, a.old_status, a.old_y, a.old_x_column, a.old_x_pixel, a.x_velocity,
+                    b.status, b.old_status, b.old_y, b.old_x_column, b.old_x_pixel, b.x_velocity,
+                );
+            }
+        }
+        for (i, (a, b)) in pre_paras.iter().zip(&f.post.paras).enumerate() {
+            if a != b || a.is_active() {
+                println!(
+                    "  frame {frame} para {i}: (st {:#04x} old_st {:#04x} x {} y {} old_y {}) -> (st {:#04x} old_st {:#04x} x {} y {} old_y {})",
+                    a.status, a.old_status, a.x, a.y, a.old_y,
+                    b.status, b.old_status, b.x, b.y, b.old_y,
+                );
+            }
+        }
+    }
+}
+
+/// P307: the flier clash on the machine's own frame. Which geometries clash
+/// and what the `$560B-$562F` tail leaves behind.
+#[test]
+#[ignore = "P307 probe: the $5552 clash and its $560B-$562F tail on P305's built board"]
+fn probe_p307_flier_hit_on_chain() {
+    let (_m, frag, _bits) = p307_base();
+    let parked = |old_status: u8, old_x_pixel: u8, dy: i16, xdiff: i8, vx: u8| {
+        p307_parked(&frag, old_status, old_x_pixel, dy, xdiff, vx)
+    };
+    let none = [Flier::default(); FLIER_SLOTS];
+    let no_paras = [Para::default(); PARA_SLOTS];
+    let only = |f: Flier| {
+        let mut a = none;
+        a[0] = f;
+        a
+    };
+    p307_probe_run(
+        "A st02 pixel0 dy+1 xdiff0 vx$20",
+        only(parked(2, 0, 1, 0, 0x20)),
+        no_paras,
+    );
+    p307_probe_run(
+        "B st02 pixel0 dy0 xdiff0",
+        only(parked(2, 0, 0, 0, 0x20)),
+        no_paras,
+    );
+    p307_probe_run(
+        "C st02 pixel0 dy+4 (stride quirk)",
+        only(parked(2, 0, 4, 0, 0x20)),
+        no_paras,
+    );
+    p307_probe_run(
+        "D st02 pixel0 dy+1 xdiff4 (gate)",
+        only(parked(2, 0, 1, 4, 0x20)),
+        no_paras,
+    );
+    p307_probe_run(
+        "E st02 pixel0 dy+1 xdiff-1",
+        only(parked(2, 0, 1, -1, 0x20)),
+        no_paras,
+    );
+    p307_probe_run(
+        "F st08 pixel0 dy+1 xdiff0",
+        only(parked(8, 0, 1, 0, 0x20)),
+        no_paras,
+    );
+    p307_probe_run(
+        "G st02 pixel0 dy+1 xdiff0 vx$E0",
+        only(parked(2, 0, 1, 0, 0xE0)),
+        no_paras,
+    );
+    let mut two = none;
+    two[0] = parked(2, 0, 1, 0, 0x20);
+    two[1] = parked(4, 0, 1, 0, 0x20);
+    p307_probe_run("H two clashing fliers (0 then 1)", two, no_paras);
+    let mut pop = no_paras;
+    pop[0] = para(1, frag.x_column, frag.y.wrapping_sub(1));
+    p307_probe_run(
+        "I a para chute-pop AND a clashing flier (dy +1)",
+        only(parked(2, 0, 1, 0, 0x20)),
+        pop,
+    );
+    let mut body = no_paras;
+    body[0] = para(1, frag.x_column, frag.y.wrapping_sub(2));
+    p307_probe_run(
+        "J a para body-shot AND a clashing flier (dy +2)",
+        only(parked(2, 0, 1, 0, 0x20)),
+        body,
+    );
+}
+
+/// The readout table the witnesses are written against: for one scenario, the
+/// frame's scalars plus the fourteen fragment records and the burst colors.
+fn p307_readout(name: &str, fliers: [Flier; FLIER_SLOTS], paras: [Para; PARA_SLOTS]) {
+    let (mut m, frag, _bits) = p307_base();
+    p307_write_fliers(&mut m, &fliers);
+    write_paras(&mut m, &paras);
+    println!(
+        "=== P307 readout {name} (fragment at col {}, row {}) ===",
+        frag.x_column, frag.y
+    );
+    for frame in 0..2 {
+        let pre = m.domain_snapshot();
+        let f = p306_frame(&mut m);
+        let ink = p306_ink(&m, &f.page_before, &f.page_after);
+        let band: Vec<u8> = ink
+            .iter()
+            .filter(|&&(row, _)| (180..=186).contains(&row))
+            .map(|&(_, col)| col)
+            .collect();
+        let rows: BTreeMap<u8, usize> = ink.iter().fold(BTreeMap::new(), |mut acc, &(row, _)| {
+            *acc.entry(row).or_insert(0) += 1;
+            acc
+        });
+        println!(
+            "  frame {frame}: parity slots {} paras {} fliers {} page {} | score {:#04x}->{:#04x} cursor {:#04x}->{:#04x} rng {:#06x} report {}/{} frags {} ahead {} behind {} over {}",
+            if f.slots == f.post.shrapnel { "match" } else { "DIFF" },
+            if f.paras == f.post.paras { "match" } else { "DIFF" },
+            if f.fliers == f.post.fliers { "match" } else { "DIFF" },
+            {
+                let diff = f.page.page().iter().zip(&f.page_after).filter(|(&w, &g)| w != g).count();
+                if diff == 0 { "match" } else { "DIFF" }
+            },
+            pre.score.lo,
+            f.post.score.lo,
+            pre.shrapnel_cursor,
+            f.post.shrapnel_cursor,
+            f.rng,
+            f.report.hit_tails,
+            f.report.frag_attempts,
+            f.report.frags,
+            f.report.frags_ahead,
+            f.report.frags_behind,
+            f.report.frags_overwritten,
+        );
+        println!(
+            "  frame {frame}: ink {} bytes rows {:?}; band cols {:?}",
+            ink.len(),
+            rows,
+            band
+        );
+        for (i, rec) in f.post.shrapnel.iter().enumerate() {
+            println!(
+                "    frame {frame} slot {i:02}: (xcol {}, xpix {:#04x}, y {}, st {:#04x}, co {:#04x}, vx {:#04x}, vy {:#04x}) old(st {:#04x}, y {}, col {}, pix {:#04x})",
+                rec.x_column, rec.x_pixel_x8, rec.y, rec.status, rec.color,
+                rec.x_velocity, rec.y_velocity,
+                rec.old_status, rec.old_y, rec.x_column, rec.old_x_pixel_x8,
+            );
+        }
+        for (i, fl) in f.post.fliers.iter().enumerate() {
+            if fl.old_status != 0 {
+                println!(
+                    "    frame {frame} flier {i}: st {:#04x} old_st {:#04x} old(y {}, col {}, pix {:#04x}) live(y {}, col {}, pix {:#04x}) vx {:#04x}",
+                    fl.status, fl.old_status, fl.old_y, fl.old_x_column, fl.old_x_pixel,
+                    fl.y, fl.x_column, fl.x_pixel, fl.x_velocity,
+                );
+            }
+        }
+        for (i, para) in f.post.paras.iter().enumerate() {
+            if para.is_active() || para.old_status != 0 {
+                println!(
+                    "    frame {frame} para {i}: st {:#04x} old_st {:#04x} x {} y {} old_y {}",
+                    para.status, para.old_status, para.x, para.y, para.old_y,
+                );
+            }
+        }
+    }
+}
+
+/// Same numbers, machine only: what the ROM leaves on the board when a promoted
+/// fragment clashes with a flier.
+#[test]
+#[ignore = "P307 probe: the $560B-$562F tail's named readouts"]
+fn probe_p307_flier_burst_readout() {
+    let (_m, frag, _bits) = p307_base();
+    let parked = |old_status: u8, old_x_pixel: u8, dy: i16, xdiff: i8, vx: u8| {
+        p307_parked(&frag, old_status, old_x_pixel, dy, xdiff, vx)
+    };
+    let none = [Flier::default(); FLIER_SLOTS];
+    let no_paras = [Para::default(); PARA_SLOTS];
+    let only = |f: Flier| {
+        let mut a = none;
+        a[0] = f;
+        a
+    };
+    p307_readout(
+        "A st02 dy+1 xdiff0 vx$20",
+        only(parked(2, 0, 1, 0, 0x20)),
+        no_paras,
+    );
+    p307_readout(
+        "G st02 dy+1 xdiff0 vx$E0",
+        only(parked(2, 0, 1, 0, 0xE0)),
+        no_paras,
+    );
+    p307_readout(
+        "C st02 dy+4 xdiff0 (stride quirk)",
+        only(parked(2, 0, 4, 0, 0x20)),
+        no_paras,
+    );
+    p307_readout(
+        "D st02 dy+1 xdiff4 (gate)",
+        only(parked(2, 0, 1, 4, 0x20)),
+        no_paras,
+    );
+    p307_readout(
+        "E st02 dy+1 xdiff-1",
+        only(parked(2, 0, 1, -1, 0x20)),
+        no_paras,
+    );
+    p307_readout(
+        "K st02 dy+1 xdiff0 vx$04 (bias $20)",
+        only(parked(2, 0, 1, 0, 0x04)),
+        no_paras,
+    );
+    p307_readout(
+        "L st02 dy+1 xdiff0 vx$00 (no bias)",
+        only(parked(2, 0, 1, 0, 0x00)),
+        no_paras,
+    );
+    p307_readout(
+        "M st02 pixel3 dy+1 xdiff0 vx$00 (col_lo 3)",
+        only(parked(2, 3, 1, 0, 0x00)),
+        no_paras,
+    );
+    // The mirror is where the flier was drawn last frame; the live fields have
+    // since moved. The tail's row/column must come from the mirror.
+    let moved = Flier {
+        old_status: 2,
+        old_y: frag.y - 1,
+        old_x_column: frag.x_column,
+        old_x_pixel: 0,
+        status: 2,
+        y: frag.y + 6,
+        x_column: frag.x_column + 2,
+        x_pixel: 0x18,
+        x_velocity: 0x20,
+        y_velocity: 0,
+    };
+    p307_readout("N mirror stays, live moved", only(moved), no_paras);
+    let mut two = none;
+    two[0] = parked(2, 0, 1, 0, 0x20);
+    two[1] = parked(4, 0, 1, 0, 0x20);
+    p307_readout("H two clashing fliers", two, no_paras);
+    let mut pop = no_paras;
+    pop[0] = para(1, frag.x_column, frag.y.wrapping_sub(1));
+    p307_readout(
+        "I para chute-pop (dy +1) preempts the flier",
+        only(parked(2, 0, 1, 0, 0x20)),
+        pop,
+    );
+    let mut body = no_paras;
+    body[0] = para(1, frag.x_column, frag.y.wrapping_sub(2));
+    p307_readout(
+        "J para body-shot (dy +2) then the flier next frame",
+        only(parked(2, 0, 1, 0, 0x20)),
+        body,
+    );
+}
+
+/// 律 1 的复用形（P307 加）：这一帧的机器侧与域合成八项逐字节相同——
+/// 十四槽、paras、fliers、RNG 对、分数、游标、整 8K 页。P306 把它写在证人
+/// 正文里；P307 的几何变体多，每跑都要问一遍，否则域侧的几何就没人管。
+fn p307_law_one(m: &SemanticMachine, f: &P306Frame, name: &str) {
+    assert_eq!(f.slots, f.post.shrapnel, "{name}：十四槽");
+    assert_eq!(f.paras, f.post.paras, "{name}：paras");
+    assert_eq!(f.fliers, f.post.fliers, "{name}：fliers");
+    assert_eq!(
+        f.rng,
+        u16::from(m.peek(RNG)) | (u16::from(m.peek(RNG + 1)) << 8),
+        "{name}：RNG 对"
+    );
+    assert_eq!(f.score, f.post.score, "{name}：分数");
+    assert_eq!(f.cursor, f.post.shrapnel_cursor, "{name}：游标");
+    assert_eq!(f.page.page(), &f.page_after[..], "{name}：整 8K");
+}
+
+/// 这一遍兑现的是 flier 命中支本体（`$5552` 扫掠 + `$560B-$562F` 尾）：
+///
+/// - **律 1（帧）**：命中帧＝域合成的逐字节——整 8K 页＋14 槽＋paras＋fliers＋
+///   RNG 对＋分数＋游标全等。命中帧里尾改写了槽位，plain 擦＋画律不适用，
+///   合成即律（与 P305/P306 同口径）。
+/// - **律 2（`$560B`-`$560F`）**：命中即**退役**——`status ← 0`，`old_status` 镜像
+///   照留（这里留 2），镜像与 live 位置都不动。这是 para 两支都没有的形状：
+///   剥伞写 `$FF`、body 支写 0 但**不**动镜像；flier 支写 0 且镜像留存。
+/// - **律 3（`$5612`-`$5628`）**：尾是 **type-2** 爆，落在 flier 自己的**镜像**位置
+///   （`old_y`/`old_x_column`/`old_x_pixel`），带 flier 自己的 `x_velocity` 作 x bias、
+///   y bias 0；12 发全在命中槽之前落位、全部覆盖现役记录，游标 1 → `$0D`，
+///   爆片色 `$04`（命中槽与 slot 1 的 `$08` 不受扰）。
+/// - **律 4（`$562B`-`$562F`）**：**＋5 分在爆之后**——与 para body 支（先加分后爆）
+///   反序；次序通过 RNG 可见（`IncreaseScore` 是第二个 RNG 写者），本证人的
+///   `$8620` 读数就是它的钉子。分数从 4 走到 9，记分板带（行 180..=186 × 列 20）
+///   留下 4→9 的个位字形，逐行 ≡ `score_units_ink(4, 9)`。
+/// - **律 5（次帧）**：尾只跑一次——次帧无尾、游标恒 `$0D`、带零墨，退役的 flier
+///   恒退役。
+#[test]
+fn a_flier_clash_retires_the_record_and_pays_five_after_the_burst() {
+    let (mut m, frag, _bits) = p307_base();
+    p307_write_fliers(&mut m, &p307_only(p307_parked(&frag, 2, 0, 1, 0, 0x20)));
+    let pre = m.domain_snapshot();
+    assert_eq!(
+        (
+            pre.fliers[0].status,
+            pre.fliers[0].old_status,
+            pre.fliers[0].old_y,
+            pre.fliers[0].old_x_column,
+            pre.fliers[0].old_x_pixel,
+        ),
+        (2, 2, 17, 5, 0),
+        "一枚 flier 停在弹片的镜像格上（dy +1、xdiff 0）"
+    );
+    assert_eq!(pre.shrapnel_cursor, 1, "游标在链首");
+    assert_eq!(m.current_score(), 4, "造板本身已花四分");
+
+    // ---- 帧 1：命中。 ----
+    let f1 = p306_frame(&mut m);
+    assert_eq!(f1.slots, f1.post.shrapnel, "帧 1：十四个槽");
+    assert_eq!(f1.paras, f1.post.paras, "帧 1：paras");
+    assert_eq!(f1.fliers, f1.post.fliers, "帧 1：fliers");
+    assert_eq!(
+        f1.rng,
+        u16::from(m.peek(RNG)) | (u16::from(m.peek(RNG + 1)) << 8),
+        "帧 1：RNG 对"
+    );
+    assert_eq!(f1.score, f1.post.score, "帧 1：分数");
+    assert_eq!(f1.cursor, f1.post.shrapnel_cursor, "帧 1：游标");
+    assert_eq!(f1.page.page(), &f1.page_after[..], "帧 1：整 8K");
+
+    // 律 2：退役，镜像留存，位置不动。
+    assert_eq!(
+        (f1.post.fliers[0].status, f1.post.fliers[0].old_status),
+        (0, 2),
+        "帧 1：`$560B` 写下 0，镜像仍持 2"
+    );
+    assert_eq!(
+        (
+            f1.post.fliers[0].old_y,
+            f1.post.fliers[0].old_x_column,
+            f1.post.fliers[0].old_x_pixel,
+            f1.post.fliers[0].y,
+            f1.post.fliers[0].x_column,
+        ),
+        (17, 5, 0, 17, 5),
+        "帧 1：命中不挪动 flier 的任何位置字段"
+    );
+
+    // 律 3：type-2 尾的具名读数。
+    assert_eq!(f1.report.hit_tails, 1, "帧 1：恰一枚尾");
+    assert_eq!(f1.report.frag_attempts, 12, "帧 1：十二次排期");
+    assert_eq!(f1.report.frags, 12, "帧 1：十二发落位");
+    assert_eq!(f1.report.frags_ahead, 12, "帧 1：十二发全在命中槽之前");
+    assert_eq!(f1.report.frags_self, 0, "帧 1：命中槽自己没有复得");
+    assert_eq!(f1.report.frags_behind, 0, "帧 1：无发落在循环之后");
+    assert_eq!(f1.report.frags_overwritten, 12, "帧 1：十二发全覆盖现役");
+    assert_eq!(f1.post.shrapnel_cursor, 0x0d, "帧 1：游标走十二（1 → $0D）");
+    for (slot, rec) in f1.post.shrapnel.iter().enumerate().skip(2) {
+        assert_eq!(rec.color, 0x04, "帧 1 slot {slot}: type-2 爆的色");
+    }
+    for slot in [0usize, 1] {
+        assert_eq!(
+            f1.post.shrapnel[slot].color, 0x08,
+            "帧 1 slot {slot}: 爆没碰的槽保持原色"
+        );
+    }
+    assert_eq!(
+        (
+            f1.post.shrapnel[0].status,
+            f1.post.shrapnel[0].x_column,
+            f1.post.shrapnel[0].y
+        ),
+        (3, 4, 16),
+        "帧 1：命中槽自己照旧存活续动",
+    );
+
+    // 律 4：＋5 分在爆之后 ⇒ 落点 $8620；带上的个位字形 4→9。
+    assert_eq!(f1.rng, 0x8620, "帧 1：RNG 落在 $8620（爆先于加分的钉子）");
+    assert_eq!(m.current_score(), 9, "帧 1：＋5 付讫（4 → 9）");
+    assert_eq!(f1.post.score.lo, 0x09, "帧 1：BCD 个位在 9");
+    let ink1 = p306_ink(&m, &f1.page_before, &f1.page_after);
+    assert_eq!(ink1.len(), 31, "帧 1：整 8K 的墨字节数");
+    let units_ink = score_units_ink(4, 9);
+    for row in SCORE_FIRST_ROW..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8 {
+        let addr = usize::from(line(&m, row)) + usize::from(SCORE_UNITS_COLUMN);
+        assert_eq!(
+            f1.page_after[addr - PAGE] ^ f1.page_before[addr - PAGE],
+            units_ink[usize::from(row - SCORE_FIRST_ROW)],
+            "帧 1 带 r{row}: 个位字形 4→9"
+        );
+        assert!(
+            ink1.iter()
+                .any(|&(r, c)| r == row && c == SCORE_UNITS_COLUMN),
+            "帧 1 带 r{row}: 付讫的字形出现在增量里"
+        );
+    }
+    assert!(
+        ink1.iter().all(|&(row, _)| (18..=27).contains(&row)
+            || (SCORE_FIRST_ROW..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8).contains(&row)),
+        "帧 1：墨只在弹片画行与记分板带：{ink1:?}"
+    );
+
+    // ---- 帧 2：尾只跑一次，次帧归 plain 律。 ----
+    let f2 = p306_frame(&mut m);
+    assert_eq!(f2.slots, f2.post.shrapnel, "帧 2：十四个槽");
+    assert_eq!(f2.fliers, f2.post.fliers, "帧 2：fliers");
+    assert_eq!(f2.score, f2.post.score, "帧 2：分数");
+    assert_eq!(f2.cursor, f2.post.shrapnel_cursor, "帧 2：游标");
+    assert_eq!(f2.page.page(), &f2.page_after[..], "帧 2：整 8K");
+    assert_eq!(f2.report.hit_tails, 0, "帧 2：没有第二枚尾");
+    assert_eq!(f2.report.frags, 0, "帧 2：零发");
+    assert_eq!(
+        f2.post.shrapnel_cursor, 0x0d,
+        "帧 2：游标恒 $0D（没有尾去走它）"
+    );
+    assert_eq!(f2.rng, 0xaf3b, "帧 2：RNG 落在 $AF3B");
+    assert_eq!(m.current_score(), 9, "帧 2：分数不再动");
+    assert_eq!(
+        (f2.post.fliers[0].status, f2.post.fliers[0].old_status),
+        (0, 2),
+        "帧 2：退役的 flier 恒退役，镜像留存"
+    );
+    let ink2 = p306_ink(&m, &f2.page_before, &f2.page_after);
+    assert_eq!(ink2.len(), 28, "帧 2：整 8K 的墨字节数");
+    assert!(
+        !ink2.iter().any(
+            |&(row, _)| (SCORE_FIRST_ROW..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8).contains(&row)
+        ),
+        "帧 2：记分板带零墨（没有第二笔加分）"
+    );
+}
+
+/// 尾的**落点**取自 flier 的哪一组字段——这一遍把它钉在镜像（`old_*`）上，
+/// 顺带钉下 `$5229` 偏置的字节宽度与 `$5552` 门的两翼：
+///
+/// - **镜像律**：把同一枚 flier 的 live 字段挪远（y 24、列 7、像素 `$18`）而镜像
+///   原样留在弹片格上 ⇒ 整帧与"live 即镜像"的那一跑**逐字节相同**（十四槽数组
+///   相等、游标 `$0D`、RNG `$8620`、分 9、墨 31 且行只在 18..=27 ∪ 记分板带）。
+///   尾看的是"上帧画在哪儿"，不看这帧它在哪儿。
+/// - **`col_lo`＝`old_x_pixel`**：像素 0 → 3 的两跑，游标/RNG/分/七元报告**全同**，
+///   十二发爆片的 `y`/`status`/`color`/`x_velocity`/`y_velocity` 逐项相等，只有
+///   x 字段（列与像素）被搬走——`$51CB` 的 `x_total = x_off + col_lo` 只搬 x。
+/// - **偏置只有五位**：`$5229` 把 flier 的 `x_velocity` 乘 8 后加进片速 ⇒
+///   vx `$04` 相对 `$00` 让十二发的 `x_velocity` 各多 `$20`；而 vx `$20` 与 `$E0`
+///   低五位皆零，两跑**观测全等**（乘 8 在字节里把高三位挤掉了）。
+/// - **两翼皆零命中**：`dy +4`（×10 步距把窗口字节推到 40 以上，那里只剩被 `$7F`
+///   掩死的第 0/1 片段字节）与 `xdiff 4`（`$5552` 的门）都不开尾：报告全零、
+///   游标恒 `$01`、分恒 4、flier 恒 st 2、帧仍有 20 字节的链墨。
+#[test]
+fn the_flier_tail_bursts_at_the_mirror_and_only_five_bits_of_bias_survive() {
+    // ---- 镜像律：live 挪远，整帧不变。 ----
+    let (mut plain_m, frag, _bits) = p307_base();
+    p307_write_fliers(
+        &mut plain_m,
+        &p307_only(p307_parked(&frag, 2, 0, 1, 0, 0x20)),
+    );
+    let plain = p306_frame(&mut plain_m);
+    let moved = Flier {
+        y: frag.y + 6,
+        x_column: frag.x_column + 2,
+        x_pixel: 0x18,
+        ..p307_parked(&frag, 2, 0, 1, 0, 0x20)
+    };
+    let (mut moved_m, _frag) = p307_rig(p307_only(moved), [Para::default(); PARA_SLOTS]);
+    let moved_frame = p306_frame(&mut moved_m);
+    p307_law_one(&moved_m, &moved_frame, "live 挪远那一帧");
+    assert_eq!(moved_frame.post.fliers[0].status, 0, "live 挪远也照样退役");
+    assert_eq!(
+        moved_frame.post.shrapnel, plain.post.shrapnel,
+        "十四槽逐字节：尾落点在镜像，不在 live 位置"
+    );
+    assert_eq!(moved_frame.rng, 0x8620, "同一枚尾，同一个 $8620");
+    assert_eq!(moved_frame.post.shrapnel_cursor, 0x0d, "游标照走十二");
+    assert_eq!(moved_m.current_score(), 9, "加分照付");
+    let moved_ink = p306_ink(&moved_m, &moved_frame.page_before, &moved_frame.page_after);
+    assert_eq!(moved_ink.len(), 31, "整帧的墨与 live 位置无关");
+    assert!(
+        moved_ink.iter().all(|&(row, _)| row <= 27
+            || (SCORE_FIRST_ROW..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8).contains(&row)),
+        "尾的画行以镜像行 17 为心（live 已在 24）：{moved_ink:?}"
+    );
+
+    // ---- `col_lo`＝`old_x_pixel`：只搬 x。 ----
+    let (mut zero_m, frag, _bits) = p307_base();
+    p307_write_fliers(&mut zero_m, &p307_only(p307_parked(&frag, 2, 0, 1, 0, 0)));
+    let zero = p306_frame(&mut zero_m);
+    let (mut three_m, _frag) = p307_rig(
+        p307_only(p307_parked(&frag, 2, 3, 1, 0, 0)),
+        [Para::default(); PARA_SLOTS],
+    );
+    let three = p306_frame(&mut three_m);
+    p307_law_one(&zero_m, &zero, "col_lo 0 那一帧");
+    p307_law_one(&three_m, &three, "col_lo 3 那一帧");
+    assert_eq!(three.rng, zero.rng, "col_lo 不动 RNG");
+    assert_eq!(
+        three.post.shrapnel_cursor, zero.post.shrapnel_cursor,
+        "col_lo 不动游标"
+    );
+    assert_eq!(three.report, zero.report, "col_lo 不动七元报告");
+    for slot in 2..SHRAPNEL_SLOTS {
+        let a = zero.post.shrapnel[slot];
+        let b = three.post.shrapnel[slot];
+        assert_eq!(
+            (b.y, b.status, b.color, b.x_velocity, b.y_velocity),
+            (a.y, a.status, a.color, a.x_velocity, a.y_velocity),
+            "slot {slot}: 只有 x 被 col_lo 搬走"
+        );
+        assert_ne!(
+            (b.x_column, b.x_pixel_x8),
+            (a.x_column, a.x_pixel_x8),
+            "slot {slot}: 镜像像素 3 把这一发搬走了"
+        );
+    }
+
+    // ---- 偏置宽度：vx 的低五位进入片速，高三位被乘 8 挤掉。 ----
+    let (mut bias_m, frag, _bits) = p307_base();
+    p307_write_fliers(
+        &mut bias_m,
+        &p307_only(p307_parked(&frag, 2, 0, 1, 0, 0x04)),
+    );
+    let biased = p306_frame(&mut bias_m);
+    p307_law_one(&bias_m, &biased, "vx $04 那一帧");
+    for slot in 2..SHRAPNEL_SLOTS {
+        assert_eq!(
+            biased.post.shrapnel[slot].x_velocity,
+            zero.post.shrapnel[slot].x_velocity.wrapping_add(0x20),
+            "slot {slot}: vx $04 ×8 = $20 加进片速"
+        );
+        assert_eq!(
+            biased.post.shrapnel[slot].y_velocity, zero.post.shrapnel[slot].y_velocity,
+            "slot {slot}: y bias 仍是 0"
+        );
+    }
+    let (mut high_m, _frag) = p307_rig(
+        p307_only(p307_parked(&frag, 2, 0, 1, 0, 0xe0)),
+        [Para::default(); PARA_SLOTS],
+    );
+    let high = p306_frame(&mut high_m);
+    p307_law_one(&high_m, &high, "vx $E0 那一帧");
+    assert_eq!(
+        high.post.shrapnel, plain.post.shrapnel,
+        "vx $E0 与 $20 的低五位皆零：乘 8 之后观测全等"
+    );
+    assert_eq!(high.rng, plain.rng, "同一个 $8620");
+
+    // ---- 门的两翼：dy +4 与 xdiff 4 都不开尾。 ----
+    for (name, dy, xdiff) in [("dy +4", 4i16, 0i8), ("xdiff 4", 1, 4)] {
+        let (mut m, frag, bits) = p307_base();
+        let target = p307_parked(&frag, 2, 0, dy, xdiff, 0x20);
+        p307_write_fliers(&mut m, &p307_only(target));
+        let windows = sabotage_domain::flier_art::flier_bitmaps(&m.domain_snapshot().fliers);
+        assert_eq!(
+            sabotage_domain::shrapnel_hits_flier(
+                &frag,
+                &m.domain_snapshot().fliers,
+                &bits,
+                &windows
+            ),
+            None,
+            "{name}: 分类器说无接触"
+        );
+        let f = p306_frame(&mut m);
+        p307_law_one(&m, &f, "{name} 那一帧");
+        assert_eq!(f.report.hit_tails, 0, "{name}: 没有尾");
+        assert_eq!(f.report.frags, 0, "{name}: 零发");
+        assert_eq!(
+            f.post.shrapnel_cursor, 0x01,
+            "{name}: 游标恒 $01（没有东西去走它）"
+        );
+        assert_eq!(m.current_score(), 4, "{name}: 分恒 4");
+        assert_eq!(f.post.fliers[0].status, 2, "{name}: flier 存活");
+        assert_eq!(f.rng, 0xcc5f, "{name}: 无尾帧的 RNG 与命中帧不同");
+        let ink = p306_ink(&m, &f.page_before, &f.page_after);
+        assert_eq!(ink.len(), 20, "{name}: 链墨仍在");
+        assert!(
+            !ink.iter().any(|&(row, _)| (SCORE_FIRST_ROW
+                ..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8)
+                .contains(&row)),
+            "{name}: 未付分 ⇒ 记分板带零墨"
+        );
+    }
+
+    // 一行之隔的分界：dy +3 仍开尾（×10 步距在 +4 处才断）。
+    let (mut near_m, frag, bits) = p307_base();
+    let near = p307_parked(&frag, 2, 0, 3, 0, 0x20);
+    p307_write_fliers(&mut near_m, &p307_only(near));
+    let windows = sabotage_domain::flier_art::flier_bitmaps(&near_m.domain_snapshot().fliers);
+    assert_eq!(
+        sabotage_domain::shrapnel_hits_flier(
+            &frag,
+            &near_m.domain_snapshot().fliers,
+            &bits,
+            &windows
+        ),
+        Some(0),
+        "dy +3 仍在窗口里（片段字节 4、窗口字节 38）"
+    );
+}
+
+/// 同帧的**抢占**：`$550C` 的 para 测试与 `$5552` 的 flier 测试在同一个槽的通过里
+/// 是 `if/else if`——弹片碰得上伞兵就轮不着 flier。
+///
+/// - **剥伞当帧**：伞兵 `1 → $FF`、零分、四发、游标 `$01` → `$05`、RNG `$0A4C`，
+///   而**同一格里那枚 flier 整帧存活**（st 2）；次帧同一条弹片经负窗再剥一次
+///   （游标 `$05` → `$08`、RNG `$A1D8`），flier 照旧活着——链还长，它一直轮不上。
+/// - **body 支当帧**：伞兵 `1 → 0`、＋2 分（4→6、个位字形带 7 字节）、九发、
+///   游标 `$01` → `$0A`、RNG `$17B6`，flier 仍活；**次帧**伞兵已死 ⇒ flier 尾才跑：
+///   6 → `0x11`（十进制 11）、游标 `$0A` → `$0D`、RNG `$9988`、
+///   一枚尾／十四次排期／十三发（ahead 13、覆盖 12）、50 字节墨、带上 13 字节
+///   （十位与个位两列同时改写——＋5 把 6 抬成 11）。
+/// - 两支的**先后**在这里是可见的：para 支先加分后爆（P305/P306 读数），flier 支
+///   先爆后加分（上一证人的 `$8620`）；本证人读的是"谁能进这一帧"。
+#[test]
+fn a_para_contact_in_the_same_frame_preempts_the_flier_tail() {
+    // ---- 剥伞当帧：flier 整帧存活。 ----
+    let (mut m, frag, _bits) = p307_base();
+    p307_write_fliers(&mut m, &p307_only(p307_parked(&frag, 2, 0, 1, 0, 0x20)));
+    let mut pop = [Para::default(); PARA_SLOTS];
+    pop[0] = para(1, frag.x_column, frag.y - 1);
+    write_paras(&mut m, &pop);
+    let f1 = p306_frame(&mut m);
+    p307_law_one(&m, &f1, "剥伞当帧");
+    assert_eq!(
+        (f1.post.paras[0].status, f1.post.paras[0].old_status),
+        (0xff, 1),
+        "帧 1：伞兵被剥成自由落体"
+    );
+    assert_eq!(
+        f1.post.fliers[0].status, 2,
+        "帧 1：同格 flier 整帧存活——para 命中吃掉出口"
+    );
+    assert_eq!(f1.report.hit_tails, 1, "帧 1：只有 para 那一枚尾");
+    assert_eq!(f1.report.frags, 4, "帧 1：四发（type-1）");
+    assert_eq!(f1.post.shrapnel_cursor, 0x05, "帧 1：游标走四");
+    assert_eq!(f1.rng, 0x0a4c, "帧 1：剥伞的 RNG $0A4C");
+    assert_eq!(m.current_score(), 4, "帧 1：剥伞不付分");
+    let f2 = p306_frame(&mut m);
+    p307_law_one(&m, &f2, "再剥一次那帧");
+    assert_eq!(f2.report.frags, 3, "帧 2：再剥一次，三发");
+    assert_eq!(f2.post.shrapnel_cursor, 0x08, "帧 2：游标 $05 → $08");
+    assert_eq!(f2.rng, 0xa1d8, "帧 2：RNG $A1D8");
+    assert_eq!(
+        f2.post.fliers[0].status, 2,
+        "帧 2：flier 还活着——它排在 para 之后，两帧都没轮到"
+    );
+
+    // ---- body 支当帧；它把伞兵打死，尾才轮到 flier。 ----
+    let (mut m, frag, _bits) = p307_base();
+    p307_write_fliers(&mut m, &p307_only(p307_parked(&frag, 2, 0, 1, 0, 0x20)));
+    let mut body = [Para::default(); PARA_SLOTS];
+    body[0] = para(1, frag.x_column, frag.y - 2);
+    write_paras(&mut m, &body);
+    let g1 = p306_frame(&mut m);
+    p307_law_one(&m, &g1, "body 支当帧");
+    assert_eq!(
+        (g1.post.paras[0].status, g1.post.paras[0].old_status),
+        (0, 1),
+        "帧 1：body 命中打死伞兵，镜像留 1"
+    );
+    assert_eq!(
+        g1.post.fliers[0].status, 2,
+        "帧 1：同帧的 flier 不被测——if/else 的 else 没跑"
+    );
+    assert_eq!(g1.report.frags, 9, "帧 1：九发（type-0）");
+    assert_eq!(g1.post.shrapnel_cursor, 0x0a, "帧 1：游标走九");
+    assert_eq!(g1.rng, 0x17b6, "帧 1：body 支的 RNG $17B6");
+    assert_eq!(m.current_score(), 6, "帧 1：＋2 分");
+    let ink1 = p306_ink(&m, &g1.page_before, &g1.page_after);
+    assert_eq!(ink1.len(), 27, "帧 1：墨 27 字节");
+    assert_eq!(
+        ink1.iter()
+            .filter(
+                |&&(row, _)| (SCORE_FIRST_ROW..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8)
+                    .contains(&row)
+            )
+            .count(),
+        7,
+        "帧 1：记分板带 7 字节（个位字形 4→6）"
+    );
+    assert_eq!(g1.fliers[0].status, 2, "帧 1：域侧同样让 flier 活着");
+
+    let g2 = p306_frame(&mut m);
+    assert_eq!(g2.slots, g2.post.shrapnel, "帧 2：十四个槽");
+    assert_eq!(g2.fliers, g2.post.fliers, "帧 2：fliers");
+    assert_eq!(g2.score, g2.post.score, "帧 2：分数");
+    assert_eq!(g2.cursor, g2.post.shrapnel_cursor, "帧 2：游标");
+    assert_eq!(g2.page.page(), &g2.page_after[..], "帧 2：整 8K");
+    assert_eq!(
+        (g2.post.fliers[0].status, g2.post.fliers[0].old_status),
+        (0, 2),
+        "帧 2：伞兵已死 ⇒ 这帧 flier 尾才跑，flier 退役"
+    );
+    assert_eq!(g2.report.hit_tails, 1, "帧 2：一枚尾");
+    assert_eq!(g2.report.frag_attempts, 14, "帧 2：十四次排期");
+    assert_eq!(g2.report.frags, 13, "帧 2：十三发落位");
+    assert_eq!(g2.report.frags_ahead, 13, "帧 2：十三发全在命中槽之前");
+    assert_eq!(g2.report.frags_overwritten, 12, "帧 2：其中十二发覆盖现役");
+    assert_eq!(g2.post.shrapnel_cursor, 0x0d, "帧 2：游标 $0A → $0D");
+    assert_eq!(g2.rng, 0x9988, "帧 2：RNG $9988");
+    assert_eq!(m.current_score(), 11, "帧 2：＋5 分（6 → 11）");
+    assert_eq!(
+        g2.post.score.lo, 0x11,
+        "帧 2：BCD 个位在 $11（十进制 11 的 packed 形）"
+    );
+    let ink2 = p306_ink(&m, &g2.page_before, &g2.page_after);
+    assert_eq!(ink2.len(), 50, "帧 2：墨 50 字节");
+    assert_eq!(
+        ink2.iter()
+            .filter(
+                |&&(row, _)| (SCORE_FIRST_ROW..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8)
+                    .contains(&row)
+            )
+            .count(),
+        13,
+        "帧 2：带 13 字节——6 → 11 要同时改十位与个位"
+    );
+    assert_eq!(
+        ink2.iter()
+            .filter(
+                |&&(row, _)| (SCORE_FIRST_ROW..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8)
+                    .contains(&row)
+            )
+            .map(|&(_, col)| col)
+            .collect::<BTreeSet<u8>>(),
+        BTreeSet::from([19, 20]),
+        "帧 2：带墨只在十位与个位两列"
+    );
+}
