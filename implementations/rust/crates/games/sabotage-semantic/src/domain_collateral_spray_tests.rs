@@ -64,12 +64,14 @@
 //! wind the state up by hand so the witnesses have to fire — and say nothing
 //! about whether the game ever gets there by itself.
 
+use crate::domain_bomb_dispatch_naming_tests::listing_text;
 use crate::domain_ground_band_tests::{page_of, ride};
 use crate::domain_shrapnel_chain_tests::{para, write_paras};
 use crate::domain_shrapnel_draw_tests::{
     arm_call, dark_page, page_bytes, poke_record, step_until, FRAME_ENTRY, GUN_EXPLODING,
     RECORD_SPAN, RETURN_STUB, RNG,
 };
+use crate::domain_state_family_naming_tests::listing;
 use crate::domain_tick_frame_tests::boot_quiet_game;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::rules::shrapnel_bitmap;
@@ -18007,4 +18009,1391 @@ fn both_frames_and_the_copy_law_hold_on_all_nine_hundred_eighty_cells() {
         ([2772, 1508], [2360, 1404], [2541, 1160]),
         "★帧边界上 `old != 上一帧 live` 的槽次——拷贝律之外，帧间 live 本身也会改"
     );
+}
+
+// ── P322：弹片数组族的字面写入者穷尽 + 一帧内 live/old 的逐笔归因 ──
+
+/// P322 工装：弹片数组族在页上的起点。listing 的 `.byte` 行把 `$5850`..`$58F7` 排成
+/// **十二条 14 槽数组**（live 七条＋old 五条），P318/P321 盯的 `color`/`old_color` 只是其中两格。
+/// ★`$5842`..`$584F` 是碎片位图数据、不在族内；`$58F8` 起是 `check_sabotage` 的代码。
+const P322_FAMILY_BASE: u16 = 0x5850;
+
+/// P322 工装：族内数组条数。
+const P322_FAMILY_ARRAYS: usize = 12;
+
+/// P322 工装：listing 里那十二条数组的名字，顺序＝地址升序。
+const P322_ARRAY_NAMES: [&str; P322_FAMILY_ARRAYS] = [
+    "shrp_xlo_x8",
+    "shrp_xhi",
+    "shrp_xvel",
+    "shrp_y",
+    "shrp_yvel",
+    "shrp_status",
+    "shrp_color",
+    "shrp_old_xlo_x8",
+    "shrp_old_xhi",
+    "shrp_old_y",
+    "shrp_old_status",
+    "shrp_old_color",
+];
+
+/// P322 工装：会**改内存**的助记符族——存储族加读-改-写族。
+/// ★`ADC abs,X`（如 `$53DA 7D 7A 58 ADC $587A,X`）在 6502 上是 RMW，
+/// 它自己就把和数写回了 `shrp_y`，紧跟的 `$53DD STA $587A,X` 只是把同一个值再存一遍。
+const P322_WRITE_FAMILY: [&str; 20] = [
+    "STA", "STX", "STY", "SXA", "SHA", "SHX", "SHY", "ASL", "LSR", "ROL", "ROR", "DEC", "INC",
+    "ADC", "SBC", "AND", "ORA", "EOR", "DCP", "ISC",
+];
+
+/// P322 工装：从一条助记符/操作数里取出**绝对地址**。
+/// 认 `$5896`、`$5896,X`、`$5896,Y` 三种；`($12),Y`、`($34,X)`、`#..`、零页一律返回 `None`
+/// （本探针只穷尽**字面**绝对寻址，间接寻址不在射程——探针自己把这条口径说清楚）。
+fn p322_operand_addr(operand: &str) -> Option<u16> {
+    let head = operand.split(',').next()?;
+    let hex = head.trim().strip_prefix('$')?;
+    if hex.len() != 4 {
+        return None;
+    }
+    u16::from_str_radix(hex, 16).ok()
+}
+
+/// P322 工装：族内下标——`addr` 落在第几条数组的第几槽。
+fn p322_slot_of(addr: u16) -> Option<(usize, usize)> {
+    let offset = addr.checked_sub(P322_FAMILY_BASE)?;
+    if usize::from(offset) >= P322_FAMILY_ARRAYS * P318_SHRP_SLOTS {
+        return None;
+    }
+    Some((
+        usize::from(offset) / P318_SHRP_SLOTS,
+        usize::from(offset) % P318_SHRP_SLOTS,
+    ))
+}
+
+/// P322 探针 1：listing 全文扫描——谁在写这十二条数组（要 `--ignored` 才跑）。
+#[test]
+#[ignore = "P322 probe: exhaustive literal writers of the twelve shrapnel arrays in DISASSEMBLY.md"]
+fn probe_p322_listing_writers() {
+    let l = listing();
+    let mut rows: Vec<(u16, crate::domain_state_family_naming_tests::Line)> = l
+        .rows
+        .iter()
+        .filter_map(|(addr, line)| {
+            let addr = *addr;
+            (!line.data).then(|| (addr, line.clone()))
+        })
+        .filter(|(_, line)| {
+            line.operand.contains('$')
+                && p322_slot_of(p322_operand_addr(&line.operand).unwrap_or(0xFFFF)).is_some()
+        })
+        .collect();
+    rows.sort_by_key(|(addr, _)| *addr);
+    println!(
+        "── 族范围 ${P322_FAMILY_BASE:04X}..${:04X}",
+        P322_FAMILY_BASE + (P322_FAMILY_ARRAYS * P318_SHRP_SLOTS) as u16 - 1
+    );
+    let mut hist: BTreeMap<&str, usize> = BTreeMap::new();
+    for (addr, line) in &rows {
+        *hist.entry(line.mnemonic.as_str()).or_default() += 1;
+        let (array, slot) = p322_slot_of(p322_operand_addr(&line.operand).unwrap()).unwrap();
+        let write = P322_WRITE_FAMILY.contains(&line.mnemonic.as_str());
+        println!(
+            "  {:>4} ${addr:04X}  {:<6} {:<14} {:<26} {}",
+            if write { "WRITE" } else { "read" },
+            line.mnemonic,
+            line.operand,
+            format!("[{} 槽 {slot}]", P322_ARRAY_NAMES[array]),
+            line.note,
+        );
+    }
+    println!("── 助记符分布：{hist:?}");
+    println!("── 写入者（按数组分列）");
+    for (array, array_name) in P322_ARRAY_NAMES.iter().enumerate() {
+        let mut pcs: Vec<String> = Vec::new();
+        for (addr, line) in &rows {
+            if !P322_WRITE_FAMILY.contains(&line.mnemonic.as_str()) {
+                continue;
+            }
+            let (mine, _) = p322_slot_of(p322_operand_addr(&line.operand).unwrap()).unwrap();
+            if mine == array {
+                pcs.push(format!("${addr:04X} {}", line.mnemonic));
+            }
+        }
+        println!("   {:<18} {array_name}", pcs.join(" "));
+    }
+    println!("── 关键 pc 的标签");
+    for pc in [
+        0x51A0u16, 0x51CE, 0x5226, 0x5257, 0x5378, 0x53A1, 0x53AD, 0x53DA, 0x53DD, 0x53F6, 0x5D21,
+        0x5D24, 0x5D35, 0x5D3B, 0x5D3E, 0x51F8,
+    ] {
+        println!(
+            "   ${pc:04X} labels={:?} line={:?}",
+            l.labels.get(&pc).cloned().unwrap_or_default(),
+            l.rows
+                .get(&pc)
+                .map(|line| format!("{} {}", line.mnemonic, line.operand)),
+        );
+    }
+    println!("── mentions of $58A4 / $58EA");
+    for pc in [0x58A4u16, 0x58EA] {
+        // ★`mentions` 的 Vec 是顺着 `HashMap` 拼出来的，打印前按地址排一次才可比。
+        let mut ms = l.mentions.get(&pc).cloned().unwrap_or_default();
+        ms.sort_by_key(|(addr, _)| *addr);
+        println!(
+            "   ${pc:04X}: {}",
+            ms.iter()
+                .map(|(addr, line)| format!("${addr:04X} {}", line.mnemonic))
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
+    }
+}
+
+/// P322 工装：例程索引里与本批有关的六条例程范围（`listing_text()` 的表行，`(start, end, name)`）。
+const P322_ROUTINES: [(u16, u16, &str); 6] = [
+    (0x4D36, 0x4D4A, "explode_para"),
+    (0x510E, 0x526C, "add_shrapnel"),
+    (0x52EE, 0x5420, "update_shrapnel"),
+    (0x5420, 0x5491, "draw_shrap_frag"),
+    (0x5491, 0x5552, "test_shrp_hit_para"),
+    (0x5CEC, 0x5DE9, "init_game"),
+];
+
+/// P322 工装：把 `pc` 归到 [`P322_ROUTINES`] 的哪一条例程里（**范围端点取自 listing 自己的表**）。
+fn p322_routine_of(pc: u16) -> Option<&'static str> {
+    P322_ROUTINES
+        .iter()
+        .find(|(start, end, _)| *start <= pc && pc < *end)
+        .map(|(_, _, name)| *name)
+}
+
+/// P322 工装：`listing_text()` 里例程索引表的行——
+/// `| \`$510E\` | \`$526C\` | shrapnel | \`add_shrapnel\` | JS | … |`，
+/// 六列＝地址／结束／域／例程／实现／作用，★例程名在**第四列**（第三列是域）。
+/// 返回 `(start, end, name)`；证人一用它核对 [`P322_ROUTINES`] 抄的是 listing 的原表。
+fn p322_index_rows() -> Vec<(u16, u16, String)> {
+    let mut out: Vec<(u16, u16, String)> = Vec::new();
+    for line in listing_text().lines() {
+        if !line.starts_with("| `$") {
+            continue;
+        }
+        let cells: Vec<&str> = line
+            .split('|')
+            .map(|cell| cell.trim().trim_matches('`').trim())
+            .collect();
+        if cells.len() < 5 {
+            continue;
+        }
+        let parse =
+            |cell: &str| -> Option<u16> { u16::from_str_radix(cell.strip_prefix('$')?, 16).ok() };
+        let (Some(start), Some(end)) = (parse(cells[1]), parse(cells[2])) else {
+            continue;
+        };
+        if cells[4].is_empty() || cells[4].contains(' ') {
+            continue;
+        }
+        out.push((start, end, cells[4].to_string()));
+    }
+    out
+}
+
+/// P322 工装：一次合帧里要采样的二十一个点＝[`P321_WATCH`] 十一点 ＋ 十条写入者
+/// （三条 live 数组 `color`/`y`/`status` 的全部游戏内写入者，再加 `shrp_xhi` 的四条）。
+const P322_WATCH: [u16; 21] = [
+    0x530A, 0x5310, 0x536A, 0x5370, 0x5420, 0x5426, 0x5429, 0x542C, 0x5431, 0x5433, 0x5375, 0x51CE,
+    0x51F8, 0x5226, 0x5257, 0x51A0, 0x53DA, 0x53DD, 0x53F6, 0x53A1, 0x53AD,
+];
+
+/// P322 工装：一条写入者指令的**写值算式**——`STA` 写 `A`，`INC`/`DEC` 写原值 ±1，
+/// `ADC abs,X` 是读-改-写，写 `原值 + A + C`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum P322Kind {
+    Store,
+    Inc,
+    Dec,
+    Adc,
+}
+
+impl P322Kind {
+    /// 这一刻**将要**写回 target 的值。
+    fn value(self, before: u8, a: u8, carry: bool) -> u8 {
+        match self {
+            P322Kind::Store => a,
+            P322Kind::Inc => before.wrapping_add(1),
+            P322Kind::Dec => before.wrapping_sub(1),
+            P322Kind::Adc => before.wrapping_add(a).wrapping_add(u8::from(carry)),
+        }
+    }
+}
+
+/// P322 工装：`pc → (族内数组下标, 写值算式)`。★表里没有的 pc＝不是写入者。
+fn p322_writer(pc: u16) -> Option<(usize, P322Kind)> {
+    Some(match pc {
+        0x51A0 => (5, P322Kind::Store), // shrp_status ← A
+        0x51CE => (1, P322Kind::Store), // shrp_xhi ← A
+        0x51F8 => (1, P322Kind::Inc),   // shrp_xhi + 1
+        0x5226 => (3, P322Kind::Store), // shrp_y ← A
+        0x5257 => (6, P322Kind::Store), // shrp_color ← A
+        0x53A1 => (1, P322Kind::Dec),   // shrp_xhi − 1
+        0x53AD => (1, P322Kind::Inc),   // shrp_xhi + 1
+        0x53DA => (3, P322Kind::Adc),   // shrp_y ← shrp_y + A + C
+        0x53DD => (3, P322Kind::Store), // shrp_y ← A
+        0x53F6 => (5, P322Kind::Store), // shrp_status ← A
+        _ => return None,
+    })
+}
+
+/// P322 工装：写入者指令**将要执行**那一刻的实录。
+struct P322Write {
+    step: u32,
+    pc: u16,
+    /// `X`＝这一笔写的槽号（★`add_shrapnel` 那几枚的槽号是它自己的循环变元，
+    /// 不等于槽游标 `[$85]`；`update_shrapnel` 那几枚才两者相同）。
+    slot: u8,
+    /// 写之前 target 上的值。
+    before: u8,
+    /// 这一刻的槽游标 `[$85]`——★`add_shrapnel` 那几枚写的槽号是它自己的循环变元 `X`，
+    /// 与游标不是一回事。
+    cursor: u8,
+    /// 按 [`P322Kind`] 算出的写值。
+    written: u8,
+    /// ★内存窥视（逐条指令比对页上那 168 字节）实录的实际写值；`None`＝这一笔没落地。
+    snooped: Option<u8>,
+}
+
+/// P322 工装：一帧里的两类实录——`samples` 沿用 [`P320Sample`] 的十一点（[`p320_events`] 照吃），
+/// `writes` 是十条写入者的写值实录。
+struct P322Frame {
+    steps: u32,
+    samples: Vec<P320Sample>,
+    writes: Vec<P322Write>,
+    /// ★逐条指令窥视族范围记到的**全部**落地写：`(step, pc, 族内偏移, 写值)`。
+    snoops: Vec<(u32, u16, usize, u8)>,
+    /// 这一帧有没有开逐条指令窥视（★九百八十格的普查不开——每步多读 168 字节太贵）。
+    snoop: bool,
+}
+
+impl P322Frame {
+    /// 某条被盯 pc 的全部采样（升序）。
+    fn at(&self, pc: u16) -> Vec<&P320Sample> {
+        self.samples
+            .iter()
+            .filter(|sample| sample.pc == pc)
+            .collect()
+    }
+
+    /// 某条写入者的全部实录（升序）。
+    fn writes_at(&self, pc: u16) -> Vec<&P322Write> {
+        self.writes.iter().filter(|write| write.pc == pc).collect()
+    }
+}
+
+/// P322 工装：★在**当前板**上再走一帧，二十一点采样 ＋ 十条写入者写值 ＋ 逐条指令窥视族范围。
+/// 拆熔开关由调用方负责（[`p322_two_frames`]）。
+fn p322_frame_now(m: &mut SemanticMachine, snoop: bool) -> P322Frame {
+    arm_call(m, P319_UPDATES_ENTRY);
+    let family_bytes = P322_FAMILY_ARRAYS * P318_SHRP_SLOTS;
+    let mut last: Vec<u8> = (0..family_bytes)
+        .map(|offset| m.peek(P322_FAMILY_BASE + offset as u16))
+        .collect();
+    let mut samples: Vec<P320Sample> = Vec::new();
+    let mut writes: Vec<P322Write> = Vec::new();
+    let mut snoops: Vec<(u32, u16, usize, u8)> = Vec::new();
+    let mut reached = false;
+    let mut steps = 0u32;
+    for step_index in 0..1_200_000u32 {
+        let pc = m.cpu.pc;
+        if P322_WATCH.contains(&pc) {
+            let slot = m.peek(0x0085);
+            samples.push(P320Sample {
+                step: step_index,
+                pc,
+                a: m.cpu.a,
+                x: m.cpu.x,
+                y: m.cpu.y,
+                base: m.peek(0x008F),
+                slot,
+                old_color: m.peek(P318_SHRP_OLD_COLOR + u16::from(slot)),
+                new_color: m.peek(P321_SHRP_COLOR + u16::from(slot)),
+                pair: [m.peek(0x008D), m.peek(0x008E)],
+            });
+        }
+        if let Some((array, kind)) = p322_writer(pc) {
+            let slot = m.cpu.x;
+            let offset = array * P318_SHRP_SLOTS + usize::from(slot);
+            let before = m.peek(P322_FAMILY_BASE + offset as u16);
+            writes.push(P322Write {
+                step: step_index,
+                pc,
+                slot,
+                before,
+                cursor: m.peek(0x0085),
+                written: kind.value(before, m.cpu.a, m.cpu.c),
+                snooped: None,
+            });
+        }
+        if pc == RETURN_STUB {
+            reached = true;
+            steps = step_index;
+            break;
+        }
+        m.step();
+        if m.cpu.crashed {
+            panic!(
+                "P322 连跑走查把机器跑崩在 pc {:#06X}（帧内第 {} 条指令）",
+                m.cpu.pc, step_index
+            );
+        }
+        if snoop {
+            for (offset, prev) in last.iter_mut().enumerate() {
+                let now = m.peek(P322_FAMILY_BASE + offset as u16);
+                if now != *prev {
+                    snoops.push((step_index, pc, offset, now));
+                    *prev = now;
+                }
+            }
+        }
+    }
+    assert!(reached, "P322：从 $427A 走 1,200,000 条指令也没回到返回桩");
+    // ★把窥视结果贴回写入者实录：同一 step、同一 target 的那一笔。
+    for write in &mut writes {
+        write.snooped = snoops
+            .iter()
+            .find(|(step, _, offset, _)| {
+                *step == write.step
+                    && *offset
+                        == p322_writer(write.pc).expect("写入者必有数组").0 * P318_SHRP_SLOTS
+                            + usize::from(write.slot)
+            })
+            .map(|(_, _, _, value)| *value);
+    }
+    P322Frame {
+        steps,
+        samples,
+        writes,
+        snoops,
+        snoop,
+    }
+}
+
+/// P322 工装：一次连跑两帧的实录（帧边界快照沿用 [`P321Slots`]）。
+struct P322Run {
+    first: P322Frame,
+    second: P322Frame,
+    before: P321Slots,
+    mid: P321Slots,
+    after: P321Slots,
+}
+
+/// P322 工装：复位、摆 flier、拆熔，★连走两帧（两帧之间不复位）。
+fn p322_two_frames(
+    m: &mut SemanticMachine,
+    state: &P316State,
+    fliers: &[Flier; FLIER_SLOTS],
+    snoop: bool,
+) -> P322Run {
+    p316_restore(m, state);
+    p307_write_fliers(m, fliers);
+    let was_fused = m.defuse_routines(true);
+    let before = P321Slots::capture(m);
+    let first = p322_frame_now(m, snoop);
+    let mid = P321Slots::capture(m);
+    let second = p322_frame_now(m, snoop);
+    let after = P321Slots::capture(m);
+    m.defuse_routines(was_fused);
+    P322Run {
+        first,
+        second,
+        before,
+        mid,
+        after,
+    }
+}
+
+/// P322 工装：[`P321Slots`] 里存着的字段，按 [`P322_FAMILY_BASE`] 族内下标取。
+/// ★只三条 live（`y`/`status`/`color`）加它们对应的三条 old 在快照里——
+/// `xvel`/`yvel`/`xhi`/`old_x*` 不在这批的口径里。
+fn p321_field(slots: &P321Slots, array: usize) -> &[u8; P318_SHRP_SLOTS] {
+    match array {
+        3 => &slots.y,
+        5 => &slots.status,
+        6 => &slots.color,
+        9 => &slots.old_y,
+        10 => &slots.old_status,
+        11 => &slots.old_color,
+        other => panic!("P322：{other} 号数组不在帧边界快照里"),
+    }
+}
+
+/// P322 工装：本批逐笔归因的三条数组——`(live 族内下标, old 族内下标, 名字)`。
+const P322_TRACKED: [(usize, usize, &str); 3] = [
+    (6, 11, "shrp_color"),
+    (3, 9, "shrp_y"),
+    (5, 10, "shrp_status"),
+];
+
+/// P322 工装：listing 全文扫描得到的★四十二条字面写入者——`(pc, 族内数组下标, 助记符)`。
+/// 这既是证人一硬码的名单，也是运行时逐条指令窥视的名单：谁在动这 168 字节，只认这张表。
+const P322_LISTING_WRITERS: [(u16, usize, &str); 42] = [
+    (0x51A0, 5, "STA"),
+    (0x51AA, 2, "STA"),
+    (0x51BB, 4, "STA"),
+    (0x51C5, 4, "ASL"),
+    (0x51C8, 2, "ASL"),
+    (0x51CE, 1, "STA"),
+    (0x51EB, 2, "STA"),
+    (0x51F8, 1, "INC"),
+    (0x5202, 0, "STA"),
+    (0x521E, 4, "STA"),
+    (0x5226, 3, "STA"),
+    (0x522D, 2, "ADC"),
+    (0x5230, 2, "STA"),
+    (0x5237, 4, "ADC"),
+    (0x523A, 4, "STA"),
+    (0x5257, 6, "STA"),
+    (0x5378, 11, "STA"),
+    (0x537E, 7, "STA"),
+    (0x5384, 8, "STA"),
+    (0x538A, 9, "STA"),
+    (0x5390, 10, "STA"),
+    (0x5399, 2, "ADC"),
+    (0x53A1, 1, "DEC"),
+    (0x53AD, 1, "INC"),
+    (0x53B0, 0, "STA"),
+    (0x53C6, 4, "INC"),
+    (0x53C9, 4, "INC"),
+    (0x53DA, 3, "ADC"),
+    (0x53DD, 3, "STA"),
+    (0x53F6, 5, "STA"),
+    (0x5D21, 6, "STA"),
+    (0x5D24, 11, "STA"),
+    (0x5D27, 5, "STA"),
+    (0x5D2A, 10, "STA"),
+    (0x5D2D, 2, "STA"),
+    (0x5D30, 4, "STA"),
+    (0x5D35, 3, "STA"),
+    (0x5D38, 9, "STA"),
+    (0x5D3B, 1, "STA"),
+    (0x5D3E, 1, "STA"),
+    (0x5D41, 7, "STA"),
+    (0x5D44, 8, "STA"),
+];
+
+/// P322 工装：listing 按 6502 语义算作写入（`ADC abs,X` 是读-改-写）、★但本后端的解码把它当
+/// 纯读的 pc——`Mne::Adc` 只做 `let v = self.opnd(bus, md); self.adc(v)`，内存原值一个字都不回写。
+/// 于是 `$53DA ADC $587A,X` 在机器里**从不**改 `shrp_y`，真正落地的只有紧跟的 `$53DD STA $587A,X`
+/// （两者算出的和相同，所以归因不受影响）。
+const P322_READ_ONLY_HERE: [u16; 4] = [0x522D, 0x5237, 0x5399, 0x53DA];
+
+/// P322 工装：把一次到访/落地次数并进 `(min, max)`。
+fn p322_bump(map: &mut BTreeMap<u16, (usize, usize)>, pc: u16, hits: usize) {
+    let entry = map.entry(pc).or_insert((usize::MAX, 0));
+    entry.0 = entry.0.min(hits);
+    entry.1 = entry.1.max(hits);
+}
+
+/// P322 工装：一帧的逐笔归因累加器——证人二／三与探针 2 共用一份判据。
+#[derive(Default)]
+struct P322Tally {
+    /// 吞下的帧数。
+    frames: usize,
+    /// ★帧末 `old[k]` 不等于"拷贝头之前最后一条写入者的写值（一条没有＝帧初 `live[k]`）"的槽次。
+    bad_old: usize,
+    /// ★帧末 `live[k]` 不等于"拷贝头之后最后一条写入者的写值（一条没有＝拷进 `old` 的那枚）"的槽次。
+    bad_live: usize,
+    /// 拷贝头采样缺席的槽次（P321 证过每帧 14 次槽序 `0..13`，这里只是兜底）。
+    bad_old_head: usize,
+    /// ★拷贝头那一步同时又是一枚被盯写者的执行步——结构性应为 0（`$5375` 是 `LDA` 纯读）。
+    /// 它为 0 才说明归因里 `< copy_step`／`> copy_step` 的**边界开闭**无关紧要。
+    bad_boundary_coincide: usize,
+    /// ★逐条指令窥视族范围看到的落地写总数。
+    snoops: usize,
+    /// ★落地写的 pc **不在** [`P322_LISTING_WRITERS`] 里——listing 之外还有谁在写这块页。
+    bad_snoop_unlisted: usize,
+    /// ★窥视到的偏移与该笔写入者的目标槽对不上。
+    bad_snoop_target: usize,
+    /// ★窥视到的写值与 [`P322Kind`] 算式不符。
+    bad_snoop_value: usize,
+    /// 落地写来自本批没盯的写入者（表内 42 枚减去盯的 10 枚）。
+    snoops_unwatched: usize,
+    /// ★写入者到访了、内存没变、且写值不等于原值 ⇒ 这一笔的口径出了错。
+    bad_no_landing: usize,
+    /// 到访了但写回同一枚字节（内存无差异，窥视看不见）。
+    no_landing_same: usize,
+    /// 到访了但 [`P322_READ_ONLY_HERE`] 那几枚在后端里不落地。
+    no_landing_readonly: usize,
+    /// 十条写入者每帧**到访**次数的最小/最大，键＝pc。
+    visits: BTreeMap<u16, (usize, usize)>,
+    /// ★十条写入者每帧**落地**次数的最小/最大。
+    lands: BTreeMap<u16, (usize, usize)>,
+    /// ★帧末 `old[k] != 帧初 live[k]` 里，拷贝头**之前**确有该数组写入者到访的槽次。
+    gap_old_attributed: [usize; 2],
+    /// ★同一破口里拷贝头之前没有任何写入者的槽次（归因不上的那部分，应为 0）。
+    gap_old_unexplained: [usize; 2],
+    /// ★拷贝头之前有写入者、但写回的值恰好与帧初相同 ⇒ 破口没露出来。
+    gap_old_masked: [usize; 2],
+    /// ★帧末 `live[k] != old[k]` 里，拷贝头**之后**确有写入者到访的槽次。
+    gap_live_attributed: [usize; 2],
+    /// ★同一破口里拷贝头之后没有写入者的槽次（应为 0）。
+    gap_live_unexplained: [usize; 2],
+    /// ★拷贝头之后有写入者、但值绕回了 `old[k]`。
+    gap_live_masked: [usize; 2],
+    /// 破口总数：帧末 `old != 帧初 live`（下标＝帧号）。
+    gap_old_total: [usize; 2],
+    /// 破口总数：帧末 `live != old`。
+    gap_live_total: [usize; 2],
+    /// ★`add_shrapnel` 那四枚到访时 `X == [$85]` 的条数（★它写的槽号是自己的循环变元，
+    /// 撞上正被画的那枚只是巧合）。
+    add_slot_eq_cursor: usize,
+    /// ★`update_shrapnel` 那几枚到访时 `X != [$85]` 的条数。
+    update_slot_ne_cursor: usize,
+    /// 每帧"被归因到的破口槽次总数"分布。
+    per_frame_gap: BTreeMap<usize, usize>,
+}
+
+impl P322Tally {
+    /// P322 工装：吞下一帧——三条数组逐槽归因 ＋ 写入者实录对账逐条指令窥视。
+    fn absorb_frame(
+        &mut self,
+        index: usize,
+        frame: &P322Frame,
+        start: &P321Slots,
+        end: &P321Slots,
+    ) {
+        self.frames += 1;
+        let mut visit_hits: BTreeMap<u16, usize> = BTreeMap::new();
+        let mut land_hits: BTreeMap<u16, usize> = BTreeMap::new();
+        for write in &frame.writes {
+            *visit_hits.entry(write.pc).or_default() += 1;
+            if write.snooped.is_some() {
+                *land_hits.entry(write.pc).or_default() += 1;
+            }
+        }
+        if frame.snoop {
+            self.absorb_write_cursors(frame);
+            self.absorb_snoops(frame);
+            self.absorb_landings(frame);
+        }
+        for (pc, hits) in &visit_hits {
+            p322_bump(&mut self.visits, *pc, *hits);
+        }
+        for (pc, hits) in &land_hits {
+            p322_bump(&mut self.lands, *pc, *hits);
+        }
+        // ── 三条数组逐槽归因 ──
+        let mut attributed = 0usize;
+        let head = frame.at(0x5375);
+        // ★一步只有一个 pc：拷贝头采在 `$5375 LDA $58A4,X`（纯读），它自己不在
+        // [`p322_writer`] 表里 ⇒ 下面按 `step < copy_step`／`step > copy_step` 切两截，
+        // 换成 `<=`／`>=` 结果不变。这条不是想当然，是这里逐帧数出来的。
+        for sample in &head {
+            if frame.writes.iter().any(|write| write.step == sample.step) {
+                self.bad_boundary_coincide += 1;
+            }
+        }
+        for (live_array, old_array, _) in P322_TRACKED {
+            let start_live = p321_field(start, live_array);
+            let end_live = p321_field(end, live_array);
+            let end_old = p321_field(end, old_array);
+            for slot in 0..P318_SHRP_SLOTS {
+                let Some(sample) = head.iter().find(|mine| usize::from(mine.slot) == slot) else {
+                    self.bad_old_head += 1;
+                    continue;
+                };
+                let copy_step = sample.step;
+                let before: Vec<&P322Write> = frame
+                    .writes
+                    .iter()
+                    .filter(|write| {
+                        p322_writer(write.pc).expect("写入者必有表项").0 == live_array
+                            && usize::from(write.slot) == slot
+                            && write.step < copy_step
+                    })
+                    .collect();
+                let after: Vec<&P322Write> = frame
+                    .writes
+                    .iter()
+                    .filter(|write| {
+                        p322_writer(write.pc).expect("写入者必有表项").0 == live_array
+                            && usize::from(write.slot) == slot
+                            && write.step > copy_step
+                    })
+                    .collect();
+                // ★拷进 `old` 的那枚＝拷贝头之前最后一笔写入者的写值；一笔没有＝帧初的 live。
+                let carried = before
+                    .last()
+                    .map_or(start_live[slot], |write| write.written);
+                // ★帧末 live＝拷贝之后最后一笔写入者的写值；一笔没有＝拷进 `old` 的那枚。
+                let landed = after.last().map_or(carried, |write| write.written);
+                if end_old[slot] != carried {
+                    self.bad_old += 1;
+                }
+                if end_live[slot] != landed {
+                    self.bad_live += 1;
+                }
+                if end_old[slot] != start_live[slot] {
+                    self.gap_old_total[index] += 1;
+                    if before.is_empty() {
+                        self.gap_old_unexplained[index] += 1;
+                    } else {
+                        self.gap_old_attributed[index] += 1;
+                        attributed += 1;
+                    }
+                } else if !before.is_empty() {
+                    self.gap_old_masked[index] += 1;
+                }
+                if end_live[slot] != end_old[slot] {
+                    self.gap_live_total[index] += 1;
+                    if after.is_empty() {
+                        self.gap_live_unexplained[index] += 1;
+                    } else {
+                        self.gap_live_attributed[index] += 1;
+                        attributed += 1;
+                    }
+                } else if !after.is_empty() {
+                    self.gap_live_masked[index] += 1;
+                }
+            }
+        }
+        *self.per_frame_gap.entry(attributed).or_default() += 1;
+    }
+
+    /// P322 工装：写入者实录里的槽号与游标 `[$85]` 的关系——
+    /// ★`add_shrapnel` 写的是它自己挑中的槽，`update_shrapnel` 写的才是游标那一枚。
+    fn absorb_write_cursors(&mut self, frame: &P322Frame) {
+        for write in &frame.writes {
+            let is_add = p322_routine_of(write.pc) == Some("add_shrapnel");
+            if is_add {
+                if write.cursor == write.slot {
+                    self.add_slot_eq_cursor += 1;
+                }
+            } else if write.cursor != write.slot {
+                self.update_slot_ne_cursor += 1;
+            }
+        }
+    }
+
+    /// P322 工装：逐条指令窥到的每一笔落地写都要落进 [`P322_LISTING_WRITERS`]，
+    /// 且与本批盯到的那笔实录对上（同一 step、同一目标槽、同一个写值）。
+    fn absorb_snoops(&mut self, frame: &P322Frame) {
+        for (step, pc, offset, value) in &frame.snoops {
+            self.snoops += 1;
+            let Some(hit) = P322_LISTING_WRITERS
+                .iter()
+                .find(|(listed_pc, _, _)| listed_pc == pc)
+            else {
+                self.bad_snoop_unlisted += 1;
+                continue;
+            };
+            let listed = hit.1;
+            let Some(write) = frame
+                .writes
+                .iter()
+                .find(|mine| mine.step == *step && mine.pc == *pc)
+            else {
+                self.snoops_unwatched += 1;
+                continue;
+            };
+            let want = p322_writer(*pc).expect("本批盯的一定在表内").0;
+            if want != listed || *offset != want * P318_SHRP_SLOTS + usize::from(write.slot) {
+                self.bad_snoop_target += 1;
+            }
+            if write.snooped != Some(*value) || write.written != *value {
+                self.bad_snoop_value += 1;
+            }
+        }
+    }
+
+    /// P322 工装：到访了却没让内存变样的那些笔——只许是"写回同一枚字节"或
+    /// [`P322_READ_ONLY_HERE`]（后端的 `ADC abs,X` 纯读）两种口径。
+    fn absorb_landings(&mut self, frame: &P322Frame) {
+        for write in &frame.writes {
+            if write.snooped.is_some() {
+                continue;
+            }
+            if P322_READ_ONLY_HERE.contains(&write.pc) {
+                self.no_landing_readonly += 1;
+            } else if write.written == write.before {
+                self.no_landing_same += 1;
+            } else {
+                self.bad_no_landing += 1;
+            }
+        }
+    }
+
+    /// P322 工装：吞下一格（两帧）。
+    fn absorb(&mut self, run: &P322Run) {
+        self.absorb_frame(0, &run.first, &run.before, &run.mid);
+        self.absorb_frame(1, &run.second, &run.mid, &run.after);
+    }
+}
+
+/// P322 探针 2：三块板连跑两帧——帧末 `old`/`live` 的逐笔归因、写入者与窥视对账（要 `--ignored`）。
+#[test]
+#[ignore = "P322 probe: per-write attribution of the frame-end old/live on three boards"]
+fn probe_p322_frame_attribution() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    for (label, index) in [("cells[0]", 0usize), ("cells[1]", 1), ("cells[490]", 490)] {
+        let run = p322_two_frames(&mut m, &state, &cells[index].fliers, true);
+        let mut tally = P322Tally::default();
+        tally.absorb(&run);
+        println!(
+            "── {label}：帧 1 {} 条 帧 2 {} 条",
+            run.first.steps, run.second.steps
+        );
+        println!(
+            "   归因例外 old={} live={} head={}｜窥视 unlisted={} target={} value={} 总笔数={} 未盯={}",
+            tally.bad_old,
+            tally.bad_live,
+            tally.bad_old_head,
+            tally.bad_snoop_unlisted,
+            tally.bad_snoop_target,
+            tally.bad_snoop_value,
+            tally.snoops,
+            tally.snoops_unwatched
+        );
+        println!(
+            "   没落地的到访：same={} read-only={} 例外={}",
+            tally.no_landing_same, tally.no_landing_readonly, tally.bad_no_landing
+        );
+        println!(
+            "   破口 old 归因={:?} 归不上={:?} 同值盖住={:?} 总数={:?}",
+            tally.gap_old_attributed,
+            tally.gap_old_unexplained,
+            tally.gap_old_masked,
+            tally.gap_old_total
+        );
+        println!(
+            "   破口 live 归因={:?} 归不上={:?} 绕回={:?} 总数={:?}",
+            tally.gap_live_attributed,
+            tally.gap_live_unexplained,
+            tally.gap_live_masked,
+            tally.gap_live_total
+        );
+        println!(
+            "   add X==[$85] {} 条｜update X!=$85 {} 条",
+            tally.add_slot_eq_cursor, tally.update_slot_ne_cursor
+        );
+        println!("   每枚写入者 到访(min..max) 落地(min..max)：");
+        for (pc, (lo, hi)) in &tally.visits {
+            let (lolo, hihi) = tally.lands.get(pc).copied().unwrap_or((0, 0));
+            let array = p322_writer(*pc).expect("本批盯的一定在表内").0;
+            println!(
+                "     ${pc:04X} {:<16} {:<18} 到访 {lo:>3}..{hi:<3} 落地 {lolo:>3}..{hihi:<3}",
+                p322_routine_of(*pc).unwrap_or("?"),
+                P322_ARRAY_NAMES[array],
+            );
+        }
+        for (tag, frame, start, end) in [
+            ("帧 1", &run.first, &run.before, &run.mid),
+            ("帧 2", &run.second, &run.mid, &run.after),
+        ] {
+            let head = frame.at(0x5375);
+            for (live_array, old_array, name) in P322_TRACKED {
+                let start_live = p321_field(start, live_array);
+                let end_live = p321_field(end, live_array);
+                let end_old = p321_field(end, old_array);
+                for slot in 0..P318_SHRP_SLOTS {
+                    let copy_step = head
+                        .iter()
+                        .find(|mine| usize::from(mine.slot) == slot)
+                        .map_or(u32::MAX, |mine| mine.step);
+                    let writers: Vec<String> = frame
+                        .writes
+                        .iter()
+                        .filter(|write| {
+                            p322_writer(write.pc).expect("写入者必有表项").0 == live_array
+                                && usize::from(write.slot) == slot
+                        })
+                        .map(|write| {
+                            let side = if write.step < copy_step {
+                                "<"
+                            } else if write.step > copy_step {
+                                ">"
+                            } else {
+                                "="
+                            };
+                            let landed = if write.snooped.is_some() { "↓" } else { "·" };
+                            format!("{}{}${:02X}", side, landed, write.written)
+                        })
+                        .collect();
+                    let (was, now_old, now_live) =
+                        (start_live[slot], end_old[slot], end_live[slot]);
+                    println!(
+                        "   {tag} {name:<11} 槽 {slot:>2}：帧初 live=${was:02X} 拷贝头 step={copy_step:>6} 帧末 old=${now_old:02X} live=${now_live:02X} 写入 {:>2} 笔 {}",
+                        writers.len(),
+                        writers.join(" ")
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// P322 探针 3：980 格两帧普查——逐笔归因的例外、破口的双向构成、写入者的到访／落地次数
+/// （要 `--ignored`；★不开逐条指令窥视，九百八十格每步多读 168 字节太贵）。
+#[test]
+#[ignore = "P322 probe: the per-write attribution as a census over all 980 cells"]
+fn probe_p322_attribution_census_over_cells() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut tally = P322Tally::default();
+    for cell in &cells {
+        let run = p322_two_frames(&mut m, &state, &cell.fliers, false);
+        tally.absorb(&run);
+    }
+    println!("── 帧数：{}", tally.frames);
+    println!(
+        "   归因例外 old={} live={} head={}",
+        tally.bad_old, tally.bad_live, tally.bad_old_head
+    );
+    println!(
+        "   破口 old 归因={:?} 归不上={:?} 同值盖住={:?} 总数={:?}",
+        tally.gap_old_attributed,
+        tally.gap_old_unexplained,
+        tally.gap_old_masked,
+        tally.gap_old_total
+    );
+    println!(
+        "   破口 live 归因={:?} 归不上={:?} 绕回={:?} 总数={:?}",
+        tally.gap_live_attributed,
+        tally.gap_live_unexplained,
+        tally.gap_live_masked,
+        tally.gap_live_total
+    );
+    println!("   每帧归因到的破口槽次分布={:?}", tally.per_frame_gap);
+    println!("   写入者到访次数 (min,max)：");
+    for (pc, (lo, hi)) in &tally.visits {
+        let (lolo, hihi) = tally.lands.get(pc).copied().unwrap_or((0, 0));
+        println!(
+            "     ${pc:04X} {:<16} {:<18} 到访 {lo:>3}..{hi:<4} 落地 {lolo:>3}..{hihi}",
+            p322_routine_of(*pc).unwrap_or("?"),
+            P322_ARRAY_NAMES[p322_writer(*pc).expect("本批盯的一定在表内").0],
+        );
+    }
+}
+
+// ── P322 证人 ──
+
+/// P322 证人一：★页上那 168 字节（`$5850`..`$58F7`＝十二条 14 槽数组，live 七条＋old 五条）
+/// 的字面写入者**只有** listing 印出来的那四十二枚，一枚不多一枚不少。
+///
+/// 判据全部取自 [`listing()]，不碰机器：
+/// * 操作数落在族内的指令行 **75** 条——写 **42**／读 **33**；写侧助记符只能是
+///   `STA` 31／`ADC` 4／`INC` 4／`ASL` 2／`DEC` 1，读侧只能是 `LDA` 29／`LDY` 4；
+/// * ★四十二枚逐枚等于 [`P322_LISTING_WRITERS`]（`pc`、族内数组号、助记符三样全对）；
+/// * ★例程归属只有三处：`add_shrapnel` **16** 枚、`update_shrapnel` **14** 枚、
+///   `init_game` **12** 枚——范围端点抄的是 listing 自己的例程索引表（[`p322_index_rows`]）；
+/// * 族的两端钉死：十二条数组的基址各有一行 `.byte`，`$58F8` 是 `check_sabotage` 的代码行；
+///   槽数 14 由 `$5187`/`$53FA` 的 `CPX #$0E` 与冷启环的 `LDX #$0D` 三处共同钉住；
+/// * ★冷启清零环 `InitGame_Loop_5D1F` 一次转圈 **12 枚 STA 抄满十一条数组**
+///   （`$5D21`..`$5D44`＝`$5D33 LDA #$03` 前六后六），★唯独 `$5850 shrp_xlo_x8` 一枚都没有；
+///   其中 `$5D3B`/`$5D3E` 是**同一操作数** `STA $585E,X` 的双写——`shrp_xhi` 冷启被抄两遍；
+///   `$5D33 LDA #$03` 之后才抄 `y`/`old_y`，所以 `y`/`old_y` 冷启是 `$03` 而不是 `$00`；
+/// * ★`add_shrapnel` 那 16 枚**一枚都不落在 old_\***（数组号全 `< 7`）——新 spawn 的槽只被写 live；
+/// * ★`shrp_old_color` 全 ROM 只有两枚写者：`$5378`（画循环末尾的拷贝）与 `$5D24`（冷启）。
+///   `shrp_xlo_x8` 也只有 `$5202`（spawn）与 `$53B0`（每帧运动段）两枚。
+///
+/// ⇒ 一个刚被 `add_shrapnel` 占下的槽，**第一帧擦趟用的是它上一辈子的 `old_color`**：
+/// 除了冷启那一圈，没有任何路径在 spawn 时同步 `old`。
+#[test]
+fn only_the_forty_two_listing_writers_ever_touch_the_twelve_shrapnel_arrays() {
+    let l = listing();
+    let mut writes: Vec<(u16, usize, String)> = Vec::new();
+    let mut reads: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut touched = 0usize;
+    for (addr, line) in &l.rows {
+        if line.data {
+            continue;
+        }
+        let Some(target) = p322_operand_addr(&line.operand) else {
+            continue;
+        };
+        let Some((array, _)) = p322_slot_of(target) else {
+            continue;
+        };
+        touched += 1;
+        if P322_WRITE_FAMILY.contains(&line.mnemonic.as_str()) {
+            writes.push((*addr, array, line.mnemonic.clone()));
+        } else {
+            *reads.entry(line.mnemonic.as_str()).or_default() += 1;
+        }
+    }
+    assert_eq!(touched, 75, "★触及族内的指令行总数");
+    assert_eq!(writes.len(), 42, "★其中的写入者枚数");
+    let want_reads: BTreeMap<&str, usize> = [("LDA", 29usize), ("LDY", 4)].into_iter().collect();
+    assert_eq!(reads, want_reads, "★读侧只能是 LDA/LDY 两种助记符");
+    writes.sort();
+    let listed: Vec<(u16, usize, String)> = P322_LISTING_WRITERS
+        .iter()
+        .map(|(pc, array, mnemonic)| (*pc, *array, (*mnemonic).to_string()))
+        .collect();
+    assert_eq!(
+        writes, listed,
+        "★四十二枚字面写入者逐枚相等（pc、数组号、助记符）"
+    );
+    let mut by_routine: BTreeMap<&str, usize> = BTreeMap::new();
+    for (pc, _, _) in &P322_LISTING_WRITERS {
+        *by_routine
+            .entry(p322_routine_of(*pc).unwrap_or("(不在任何例程里)"))
+            .or_default() += 1;
+    }
+    let want_routine: BTreeMap<&str, usize> = [
+        ("add_shrapnel", 16usize),
+        ("update_shrapnel", 14),
+        ("init_game", 12),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        by_routine, want_routine,
+        "★写者只出自这三条例程，枚数 16/14/12"
+    );
+    let index = p322_index_rows();
+    for (start, end, name) in &P322_ROUTINES {
+        assert!(
+            index.contains(&(*start, *end, (*name).to_string())),
+            "★[`P322_ROUTINES`] 抄的必须是 listing 的原表：${start:04X}..${end:04X} {name}"
+        );
+    }
+    assert!(
+        index.contains(&(0x58F8, 0x5A6B, "check_sabotage".to_string())),
+        "★族的右端之外就是 `check_sabotage`"
+    );
+    for (array, array_name) in P322_ARRAY_NAMES.iter().enumerate() {
+        let base = P322_FAMILY_BASE + (array * P318_SHRP_SLOTS) as u16;
+        assert!(
+            l.at(base, "P322 证人一：数组基址").data,
+            "★{array} 号数组 `{array_name}` 的基址 ${base:04X} 必须是 listing 的 `.byte` 数据行"
+        );
+    }
+    assert!(
+        !l.at(0x58F8, "P322 证人一：族右端之外").data,
+        "★$58F8 是代码行——族到 $58F7 为止"
+    );
+    assert_eq!(P322_FAMILY_ARRAYS * P318_SHRP_SLOTS, 168, "★族内 168 字节");
+    assert!(
+        l.at(0x5187, "P322 证人一：spawn 找空槽的环")
+            .is("CPX", "#$0E")
+            && l.at(0x53FA, "P322 证人一：运动段的环").is("CPX", "#$0E"),
+        "★两枚 `CPX #$0E` 钉住 14 槽"
+    );
+    assert_eq!(
+        l.labels.get(&0x5D1F).cloned().unwrap_or_default(),
+        vec!["InitGame_Loop_5D1F".to_string()],
+        "★冷启环有 ROM 自己的标签"
+    );
+    assert!(
+        l.at(0x5D1D, "P322 证人一：冷启环的变元").is("LDX", "#$0D")
+            && l.at(0x5D1F, "P322 证人一：冷启环的环头").is("LDA", "#$00")
+            && l.at(0x5D33, "P322 证人一：改抄 $03").is("LDA", "#$03")
+            && l.at(0x5D47, "P322 证人一：冷启环收变元").is("DEX", "")
+            && l.at(0x5D48, "P322 证人一：冷启环回跳").is("BPL", "$5D1F"),
+        "★冷启环的形状：`LDX #$0D`→`LDA #$00`→六条 STA→`LDA #$03`→六条 STA→`DEX`→`BPL`"
+    );
+    assert_eq!(
+        l.at(0x5D3B, "P322 证人一").operand,
+        l.at(0x5D3E, "P322 证人一").operand,
+        "★$5D3B/$5D3E 同一操作数——冷启把 shrp_xhi 抄两遍"
+    );
+    let mut cold: Vec<(u16, usize)> = Vec::new();
+    for (addr, line) in &l.rows {
+        if line.data || !(0x5D1F..=0x5D46).contains(addr) {
+            continue;
+        }
+        if !P322_WRITE_FAMILY.contains(&line.mnemonic.as_str()) {
+            continue;
+        }
+        if let Some((array, _)) = p322_operand_addr(&line.operand).and_then(p322_slot_of) {
+            cold.push((*addr, array));
+        }
+    }
+    cold.sort();
+    assert_eq!(
+        cold.iter().filter(|(addr, _)| *addr < 0x5D33).count(),
+        6,
+        "★`$5D33 LDA #$03` 之前有六枚 STA（抄 `$00`）"
+    );
+    assert_eq!(
+        cold.iter().filter(|(addr, _)| *addr > 0x5D33).count(),
+        6,
+        "★`$5D33 LDA #$03` 之后有六枚 STA——`y`/`old_y` 冷启是 `$03`（`shrp_xhi` 也是）"
+    );
+    let cold_arrays: BTreeSet<usize> = cold.iter().map(|(_, array)| *array).collect();
+    let want_cold: BTreeSet<usize> = (1..P322_FAMILY_ARRAYS).collect();
+    assert_eq!(
+        cold_arrays, want_cold,
+        "★冷启那一圈抄满除 `{}` 之外的十一条数组——★`$5850` 一枚都没有",
+        P322_ARRAY_NAMES[0]
+    );
+    assert_eq!(
+        cold.iter().filter(|(_, array)| *array == 1).count(),
+        2,
+        "★`shrp_xhi` 在冷启那一圈被抄两枚"
+    );
+    for (pc, array, _) in &P322_LISTING_WRITERS {
+        if p322_routine_of(*pc) == Some("add_shrapnel") {
+            assert!(
+                *array < 7,
+                "★add_shrapnel 的 ${pc:04X} 越界写进了 old_ 数组（{} 号）",
+                P322_ARRAY_NAMES[*array]
+            );
+        }
+    }
+    let only_two = |array: usize, want: &[u16]| {
+        let got: Vec<u16> = P322_LISTING_WRITERS
+            .iter()
+            .filter(|(_, mine, _)| *mine == array)
+            .map(|(pc, _, _)| *pc)
+            .collect();
+        assert_eq!(
+            got,
+            want.to_vec(),
+            "★`{}` 的写者名单",
+            P322_ARRAY_NAMES[array]
+        );
+    };
+    only_two(11, &[0x5378, 0x5D24]);
+    only_two(0, &[0x5202, 0x53B0]);
+    only_two(6, &[0x5257, 0x5D21]);
+}
+
+/// P322 证人二：★三块板上连跑两帧，帧末那六条数组的**每一枚值都归因到某一次到访的写者**，
+/// 归不上的 0 笔；逐条指令窥视到的每一笔落地写也都在那四十二枚之内。
+///
+/// 判据（[`P322Tally`]）：对每条被盯数组的第 k 槽，以该槽 [`P321_COPY_HEAD`] 那一步为界——
+/// 帧末 `old[k]` ＝界**之前**最后一条该数组写者的写值（一条没有＝帧初 `live[k]`）；
+/// 帧末 `live[k]` ＝界**之后**最后一条写者的写值（一条没有＝界前那枚）。实测：
+///
+/// | 板 | 帧 1/帧 2 指令数 | 窥视总笔／未盯 | 没落地：同值／纯读 | 破口 old | 破口 live | live 绕回 |
+/// |---|---|---|---|---|---|---|
+/// | `cells[0]` | 11,764／11,610 | 204／176 | 4／28 | [0,0] | [11,13] | [3,1] |
+/// | `cells[1]` | 11,764／11,675 | 204／176 | 4／28 | [0,0] | [11,13] | [3,1] |
+/// | `cells[490]` | 13,565／11,766 | 286／209 | 8／26 | [35,0] | [11,11] | [3,2] |
+///
+/// * ★十项例外计数（`bad_old`/`bad_live`/`bad_old_head`/`bad_boundary_coincide`/
+///   `bad_snoop_unlisted`/`bad_snoop_target`/`bad_snoop_value`/`bad_no_landing` 与两个游标项）
+///   **逐枚为 0**；★`bad_boundary_coincide == 0` 说的是拷贝头那一步（`$5375` 纯读）从来不落写者，
+///   ⇒ 归因按 step 切两截时**边界开不开**都同解（牙咬不动的那处，此判据把它闭合）；
+/// * ★`bad_snoop_unlisted == 0` 意味着这块页上的**每一笔**落地写都在那四十二枚里——
+///   没有间接寻址、没有融合层偷写；
+/// * ★没落地的到访只有两种口径：写回同一枚字节，或 [`P322_READ_ONLY_HERE`]——
+///   ★本后端的 `ADC abs,X` 只做 `opnd()` 不回写内存，于是 `$53DA` 每帧到访 13/14 次而
+///   **落地 0 次**，真正改 `shrp_y` 的只有紧跟的 `$53DD`（两者算出的和相同，归因不受影响）；
+/// * ★空板上 `add_shrapnel` 那五枚写者一次都不到访（`writes_at` 逐枚为空）；`cells[490]`
+///   帧 1 里它们到访 12/12/9/12/12 次；
+/// * ★`cells[490]` 帧 1 的 35 笔 old 破口：命中尾落在早槽，画趟里就地 spawn，
+///   新槽 2..13 的 `color` 被 `$5257` 改成 `$04` **在拷贝头之前** ⇒ 帧末 old 带的是
+///   **新 spawn 的色**（`run.mid.old_color` ＝ `[08,08,04×12]`），槽 13 的 `status` 另有
+///   一笔拷贝**之后**的退役（`old $02`／`live $00`）。
+#[test]
+fn every_frame_end_old_and_live_value_belongs_to_a_listed_writer_on_three_boards() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let spawn_pcs: [u16; 5] = [0x51A0, 0x51CE, 0x51F8, 0x5226, 0x5257];
+    struct Case {
+        label: &'static str,
+        index: usize,
+        steps: [u32; 2],
+        snoops: usize,
+        unwatched: usize,
+        no_landing: [usize; 2],
+        gap_old: [usize; 2],
+        gap_old_masked: [usize; 2],
+        gap_live: [usize; 2],
+        gap_live_masked: [usize; 2],
+        adc_visits: usize,
+        y_lands: [usize; 2],
+        spawn: bool,
+    }
+    let flat = [8u8; P318_SHRP_SLOTS];
+    for case in [
+        Case {
+            label: "cells[0]",
+            index: 0,
+            steps: [11764, 11610],
+            snoops: 204,
+            unwatched: 176,
+            no_landing: [4, 28],
+            gap_old: [0, 0],
+            gap_old_masked: [0, 0],
+            gap_live: [11, 13],
+            gap_live_masked: [3, 1],
+            adc_visits: 14,
+            y_lands: [11, 13],
+            spawn: false,
+        },
+        Case {
+            label: "cells[1]",
+            index: 1,
+            steps: [11764, 11675],
+            snoops: 204,
+            unwatched: 176,
+            no_landing: [4, 28],
+            gap_old: [0, 0],
+            gap_old_masked: [0, 0],
+            gap_live: [11, 13],
+            gap_live_masked: [3, 1],
+            adc_visits: 14,
+            y_lands: [11, 13],
+            spawn: false,
+        },
+        Case {
+            label: "cells[490]",
+            index: 490,
+            steps: [13565, 11766],
+            snoops: 286,
+            unwatched: 209,
+            no_landing: [8, 26],
+            gap_old: [35, 0],
+            gap_old_masked: [1, 0],
+            gap_live: [11, 11],
+            gap_live_masked: [3, 2],
+            adc_visits: 13,
+            y_lands: [10, 11],
+            spawn: true,
+        },
+    ] {
+        let run = p322_two_frames(&mut m, &state, &cells[case.index].fliers, true);
+        let mut tally = P322Tally::default();
+        tally.absorb(&run);
+        assert_eq!(
+            (run.first.steps, run.second.steps),
+            (case.steps[0], case.steps[1]),
+            "{}：两帧的指令数",
+            case.label
+        );
+        assert_eq!(
+            (
+                tally.bad_old,
+                tally.bad_live,
+                tally.bad_old_head,
+                tally.bad_boundary_coincide,
+                tally.bad_snoop_unlisted,
+                tally.bad_snoop_target,
+                tally.bad_snoop_value,
+                tally.bad_no_landing,
+                tally.add_slot_eq_cursor,
+                tally.update_slot_ne_cursor,
+            ),
+            (0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            "★{}：逐笔归因与逐条指令窥视的十项例外全为 0",
+            case.label
+        );
+        assert_eq!(
+            (tally.snoops, tally.snoops_unwatched),
+            (case.snoops, case.unwatched),
+            "★{}：窥视到的落地写总数／来自本批没盯的写者",
+            case.label
+        );
+        assert_eq!(
+            (tally.no_landing_same, tally.no_landing_readonly),
+            (case.no_landing[0], case.no_landing[1]),
+            "★{}：到访却没改内存的两种口径——写回同值／后端纯读",
+            case.label
+        );
+        assert_eq!(
+            (
+                tally.gap_old_attributed,
+                tally.gap_old_unexplained,
+                tally.gap_old_masked,
+                tally.gap_old_total,
+            ),
+            (case.gap_old, [0, 0], case.gap_old_masked, case.gap_old),
+            "★{}：old 的破口全部归因得上，无一笔归不上",
+            case.label
+        );
+        assert_eq!(
+            (
+                tally.gap_live_attributed,
+                tally.gap_live_unexplained,
+                tally.gap_live_masked,
+                tally.gap_live_total,
+            ),
+            (case.gap_live, [0, 0], case.gap_live_masked, case.gap_live),
+            "★{}：live 的破口全部归因得上，无一笔归不上",
+            case.label
+        );
+        let spawn_visits: Vec<usize> = spawn_pcs
+            .iter()
+            .map(|pc| run.first.writes_at(*pc).len() + run.second.writes_at(*pc).len())
+            .collect();
+        if case.spawn {
+            assert!(
+                spawn_visits.iter().all(|hits| *hits > 0),
+                "★{}：命中尾就地 spawn ⇒ add_shrapnel 那五枚都要到访，实录 {:?}",
+                case.label,
+                spawn_visits
+            );
+        } else {
+            assert_eq!(
+                spawn_visits,
+                vec![0; 5],
+                "★{}：板面上没有命中尾，add_shrapnel 那五枚一次都不该到访",
+                case.label
+            );
+        }
+        assert!(
+            run.first
+                .writes_at(0x53F6)
+                .iter()
+                .all(|write| usize::from(write.cursor) < P318_SHRP_SLOTS),
+            "★{}：退役那枚写者的游标必须落在 14 槽内",
+            case.label
+        );
+        let adc = run.first.writes_at(0x53DA);
+        assert_eq!(
+            adc.len(),
+            case.adc_visits,
+            "★{}：`$53DA ADC $587A,X` 帧 1 的到访次数",
+            case.label
+        );
+        assert!(
+            adc.iter().all(|write| write.snooped.is_none()),
+            "★{}：后端的 `ADC abs,X` 纯读，一笔都不回写内存",
+            case.label
+        );
+        let y_landed: Vec<usize> = [&run.first, &run.second]
+            .iter()
+            .map(|frame| {
+                frame
+                    .writes_at(0x53DD)
+                    .iter()
+                    .filter(|write| write.snooped.is_some())
+                    .count()
+            })
+            .collect();
+        assert_eq!(
+            y_landed,
+            vec![case.y_lands[0], case.y_lands[1]],
+            "★{}：真正落地改 `shrp_y` 的是 `$53DD`，逐帧笔数",
+            case.label
+        );
+        if case.index == 490 {
+            let want_spawn: [usize; 5] = [12, 12, 9, 12, 12];
+            for (pc, want) in spawn_pcs.iter().zip(want_spawn) {
+                assert_eq!(
+                    run.first.writes_at(*pc).len(),
+                    want,
+                    "★cells[490] 帧 1：spawn 那枚 ${pc:04X} 的到访次数"
+                );
+            }
+            let mut mid_color = flat;
+            mid_color[2..].fill(4);
+            assert_eq!(
+                run.mid.color, mid_color,
+                "★cells[490] 帧 1：画趟就地 spawn 把槽 2..13 的 live 色改成 $04"
+            );
+            assert_eq!(
+                run.mid.old_color, mid_color,
+                "★cells[490] 帧 1：★拷贝在 spawn 之后 ⇒ 帧末 old 带的是**新 spawn 的色**"
+            );
+            assert_eq!(
+                (run.mid.status[13], run.mid.old_status[13]),
+                (0, 2),
+                "★cells[490] 帧 1：槽 13 的退役在拷贝**之后**，那一格 old 追不上 live"
+            );
+        }
+    }
+}
+
+/// P322 证人三：★九百八十格 × 两帧＝**1,960 帧**的普查上，逐笔归因依然一枚不漏。
+///
+/// * 四项归因例外（`bad_old`/`bad_live`/`bad_old_head`/`bad_boundary_coincide`）**全 0**；
+/// * ★old 破口 `[7673, 4072]` 笔**全部**归因得上（归不上 `[0,0]`），另有同值盖住
+///   `[643, 452]` 笔；live 破口 `[10780, 11698]` 笔同样全部归因得上，绕回 `[2940, 1791]` 笔；
+/// * ★与 P321 的帧边界口径**交叉对账**：old 侧 `[2772,2360,2541]`／`[1508,1404,1160]`
+///   两条数组分量之和正是这里的 7,673／4,072；live 侧 P321 那三档
+///   `231×11＋749×11` ＝ 10,780、`116×8＋231×11＋633×13` ＝ 11,698 也逐枚对上；
+/// * ★每帧被归因到的破口槽次只有七种取值 `{11, 13, 40, 42, 43, 44, 46}`——
+///   980 格帧 1 全是 11（帧初没有 spawn），帧 2 多出 633 格 13，命中尾那 100 格跳到 40 以上；
+/// * ★十条被盯写者的每帧到访次数区间硬码（`$51F8` 的进位环最多 **68** 次，
+///   `$53F6` 的退役每帧恰好 **1** 次）。
+#[test]
+fn the_per_write_attribution_holds_on_all_nine_hundred_eighty_cells() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut tally = P322Tally::default();
+    for cell in &cells {
+        let run = p322_two_frames(&mut m, &state, &cell.fliers, false);
+        tally.absorb(&run);
+    }
+    assert_eq!(tally.frames, 1960, "★980 格 × 2 帧");
+    assert_eq!(
+        (
+            tally.bad_old,
+            tally.bad_live,
+            tally.bad_old_head,
+            tally.bad_boundary_coincide,
+        ),
+        (0, 0, 0, 0),
+        "★1,960 帧 × 42 槽次的归因例外全为 0（★含拷贝那头一步不落写者＝边界开闭无关）"
+    );
+    assert_eq!(
+        (
+            tally.gap_old_attributed,
+            tally.gap_old_unexplained,
+            tally.gap_old_masked
+        ),
+        ([7673, 4072], [0, 0], [643, 452]),
+        "★old 破口全部归因得上；同值盖住的那部分是另一本账"
+    );
+    assert_eq!(
+        (
+            tally.gap_live_attributed,
+            tally.gap_live_unexplained,
+            tally.gap_live_masked
+        ),
+        ([10780, 11698], [0, 0], [2940, 1791]),
+        "★live 破口同样全部归因得上"
+    );
+    assert_eq!(
+        (
+            tally.gap_old_attributed[0],
+            tally.gap_old_attributed[1],
+            tally.gap_live_attributed[0],
+            tally.gap_live_attributed[1],
+        ),
+        (
+            2772 + 2360 + 2541,
+            1508 + 1404 + 1160,
+            231 * 11 + 749 * 11,
+            116 * 8 + 231 * 11 + 633 * 13,
+        ),
+        "★与 P321 证人三的帧边界实数交叉对账：三条数组分量之和逐枚相等"
+    );
+    let want_gap: BTreeMap<usize, usize> = [
+        (11usize, 980usize),
+        (13, 633),
+        (40, 5),
+        (42, 31),
+        (43, 180),
+        (44, 27),
+        (46, 104),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        tally.per_frame_gap, want_gap,
+        "★每帧归因到的破口槽次只有这七种取值（合计 1,960 帧）"
+    );
+    let want_visits: BTreeMap<u16, (usize, usize)> = [
+        (0x51A0u16, (12usize, 14usize)),
+        (0x51CE, (12, 14)),
+        (0x51F8, (9, 68)),
+        (0x5226, (12, 14)),
+        (0x5257, (12, 14)),
+        (0x53A1, (1, 2)),
+        (0x53AD, (1, 2)),
+        (0x53DA, (13, 14)),
+        (0x53DD, (13, 14)),
+        (0x53F6, (1, 1)),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(tally.visits, want_visits, "★十条被盯写者的每帧到访次数区间");
 }
