@@ -16931,3 +16931,1080 @@ fn the_two_pass_split_and_index_arithmetic_hold_on_all_nine_hundred_eighty_cells
         "★画趟基数全为 $00 的格数＝0 ⇒ 颜色一定来自 shrp_color"
     );
 }
+
+// ── P321：同一块板连跑两帧——擦趟那对掩码是不是上一帧画趟留下的那对 ──
+
+/// P321 工装：`shrp_y $587A`。
+const P321_SHRP_Y: u16 = 0x587A;
+
+/// P321 工装：`shrp_status $5896`。
+const P321_SHRP_STATUS: u16 = 0x5896;
+
+/// P321 工装：`shrp_color $58A4`——画趟那笔 `STA $8F` 的来处。
+const P321_SHRP_COLOR: u16 = 0x58A4;
+
+/// P321 工装：`shrp_old_y $58CE`——擦趟那笔 `LDA $58CE,X` 的去处。
+const P321_SHRP_OLD_Y: u16 = 0x58CE;
+
+/// P321 工装：`shrp_old_status $58DC`。
+const P321_SHRP_OLD_STATUS: u16 = 0x58DC;
+
+/// P321 工装：★画循环末尾那段拷贝指令的首地址 `$5375 LDA $58A4,X`（紧跟 `$5378 STA $58EA,X`，
+/// 一路到 `$5390 STA $58DC,X` 抄满五条）。★这一刻画趟刚返回、运动段（`$5393` 之后）还没跑，
+/// 是"上一帧的 live 抄成这一帧的 old"这条律**唯一能被直接看见**的瞬间。
+const P321_COPY_HEAD: u16 = 0x5375;
+
+/// P321 工装：[`P320_WATCH`] 那十点再加 [`P321_COPY_HEAD`]。★只有 [`p321_frame_now`] 用这份；
+/// [`p320_events`] 对认不出的 pc 一律跳过，所以多出来的一点不打乱它的配对。
+const P321_WATCH: [u16; 11] = [
+    0x530A, 0x5310, 0x536A, 0x5370, 0x5420, 0x5426, 0x5429, 0x542C, 0x5431, 0x5433, 0x5375,
+];
+
+/// P321 工装：十四槽某一条弹片数组的整条快照。
+fn p321_bytes(m: &SemanticMachine, base: u16) -> [u8; P318_SHRP_SLOTS] {
+    std::array::from_fn(|k| m.peek(base + u16::try_from(k).expect("槽位在 u16 内")))
+}
+
+/// P321 工装：帧边界上十四槽的 `color/old_color`、`y/old_y`、`status/old_status` 六条数组。
+/// ★[`P315Cell`] 只给每格一次的准备件，这里给的是**跑完之后**板上真正留下的那六条，
+/// 用来把拷贝律钉在 RAM 上，而不是只从落笔事件反推。
+#[derive(Clone)]
+struct P321Slots {
+    color: [u8; P318_SHRP_SLOTS],
+    old_color: [u8; P318_SHRP_SLOTS],
+    y: [u8; P318_SHRP_SLOTS],
+    old_y: [u8; P318_SHRP_SLOTS],
+    status: [u8; P318_SHRP_SLOTS],
+    old_status: [u8; P318_SHRP_SLOTS],
+}
+
+impl P321Slots {
+    /// P321 工装：抄当前板上这六条数组。
+    fn capture(m: &SemanticMachine) -> P321Slots {
+        P321Slots {
+            color: p321_bytes(m, P321_SHRP_COLOR),
+            old_color: p321_bytes(m, P318_SHRP_OLD_COLOR),
+            y: p321_bytes(m, P321_SHRP_Y),
+            old_y: p321_bytes(m, P321_SHRP_OLD_Y),
+            status: p321_bytes(m, P321_SHRP_STATUS),
+            old_status: p321_bytes(m, P321_SHRP_OLD_STATUS),
+        }
+    }
+
+    /// P321 工装：同一时刻 `old_* != live_*` 的槽数，按 `color`/`y`/`status` 分列。
+    /// ★不为零才是常态——拷贝之后运动段还要改 live（P305 的重力/命中都在那一段）。
+    fn gaps(&self) -> (usize, usize, usize) {
+        let mut out = (0usize, 0usize, 0usize);
+        for k in 0..P318_SHRP_SLOTS {
+            if self.color[k] != self.old_color[k] {
+                out.0 += 1;
+            }
+            if self.y[k] != self.old_y[k] {
+                out.1 += 1;
+            }
+            if self.status[k] != self.old_status[k] {
+                out.2 += 1;
+            }
+        }
+        out
+    }
+
+    /// P321 工装：★拷贝律的帧边界口径——本快照的 `old_*` 三条逐槽等于 `earlier` 的 `live_*`
+    /// 三条吗？返回三条各自的破口槽数（`color`/`y`/`status`）。
+    fn carry_gaps(&self, earlier: &P321Slots) -> (usize, usize, usize) {
+        let mut out = (0usize, 0usize, 0usize);
+        for k in 0..P318_SHRP_SLOTS {
+            if self.old_color[k] != earlier.color[k] {
+                out.0 += 1;
+            }
+            if self.old_y[k] != earlier.y[k] {
+                out.1 += 1;
+            }
+            if self.old_status[k] != earlier.status[k] {
+                out.2 += 1;
+            }
+        }
+        out
+    }
+
+    /// P321 工装：两份快照逐槽逐条不同的字节位数（六条 × 14 槽 ＝ 84 个位）。
+    fn diff(&self, other: &P321Slots) -> usize {
+        let mut gaps = 0usize;
+        for (mine, theirs) in [
+            (&self.color, &other.color),
+            (&self.old_color, &other.old_color),
+            (&self.y, &other.y),
+            (&self.old_y, &other.old_y),
+            (&self.status, &other.status),
+            (&self.old_status, &other.old_status),
+        ] {
+            for k in 0..P318_SHRP_SLOTS {
+                if mine[k] != theirs[k] {
+                    gaps += 1;
+                }
+            }
+        }
+        gaps
+    }
+}
+
+/// P321 工装：一次连跑两帧的实录——两帧各自的 [`P320Frame`]（★[`p320_events`] 直接可喂），
+/// 加上帧边界上的三张槽快照：跑第一帧之前／第一帧之后＝第二帧之前／第二帧之后。
+struct P321Run {
+    first: P320Frame,
+    second: P320Frame,
+    before: P321Slots,
+    mid: P321Slots,
+    after: P321Slots,
+}
+
+/// P321 工装：★在**当前板**上再走一帧——不复位、不摆 flier、不动拆熔开关。
+/// 采样点用 [`P321_WATCH`]，结构沿用 [`P320Frame`]，所以 [`p320_events`]、[`P320Event`]
+/// 那一整套读法在第二帧上一字不改地能用。
+fn p321_frame_now(m: &mut SemanticMachine) -> P320Frame {
+    let mut table = [0u8; P320_COLOR_TABLE_BYTES];
+    for (offset, byte) in table.iter_mut().enumerate() {
+        *byte = m.peek(P320_COLOR_TABLE + offset as u16);
+    }
+    arm_call(m, P319_UPDATES_ENTRY);
+    let mut samples: Vec<P320Sample> = Vec::new();
+    let mut reached = false;
+    let mut steps = 0u32;
+    for step_index in 0..1_200_000u32 {
+        let pc = m.cpu.pc;
+        if P321_WATCH.contains(&pc) {
+            let slot = m.peek(0x0085);
+            samples.push(P320Sample {
+                step: step_index,
+                pc,
+                a: m.cpu.a,
+                x: m.cpu.x,
+                y: m.cpu.y,
+                base: m.peek(0x008F),
+                slot,
+                old_color: m.peek(P318_SHRP_OLD_COLOR + u16::from(slot)),
+                new_color: m.peek(P321_SHRP_COLOR + u16::from(slot)),
+                pair: [m.peek(0x008D), m.peek(0x008E)],
+            });
+        }
+        if pc == RETURN_STUB {
+            reached = true;
+            steps = step_index;
+            break;
+        }
+        m.step();
+        if m.cpu.crashed {
+            panic!(
+                "P321 连跑走查把机器跑崩在 pc {:#06X}（帧内第 {} 条指令）",
+                m.cpu.pc, step_index
+            );
+        }
+    }
+    assert!(reached, "P321：从 $427A 走 1,200,000 条指令也没回到返回桩");
+    P320Frame {
+        steps,
+        samples,
+        table,
+    }
+}
+
+/// P321 工装：把一块板复位、摆好 flier、拆熔，★连着走两帧 `$427A`——
+/// 两帧之间不复位、不重摆 flier、不重抄零页；末了把拆熔开关还原。
+fn p321_two_frames(
+    m: &mut SemanticMachine,
+    state: &P316State,
+    fliers: &[Flier; FLIER_SLOTS],
+) -> P321Run {
+    p316_restore(m, state);
+    p307_write_fliers(m, fliers);
+    let was_fused = m.defuse_routines(true);
+    let before = P321Slots::capture(m);
+    let first = p321_frame_now(m);
+    let mid = P321Slots::capture(m);
+    let second = p321_frame_now(m);
+    let after = P321Slots::capture(m);
+    m.defuse_routines(was_fused);
+    P321Run {
+        first,
+        second,
+        before,
+        mid,
+        after,
+    }
+}
+
+/// P321 工装：一帧里两趟的落笔按趟分开（★`p320_events` 的返回按 pc 顺序排，趟号已钉好）。
+fn p321_split(events: &[P320Event]) -> (Vec<&P320Event>, Vec<&P320Event>) {
+    let erase: Vec<&P320Event> = events.iter().filter(|event| event.pass == 1).collect();
+    let draw: Vec<&P320Event> = events.iter().filter(|event| event.pass == 2).collect();
+    (erase, draw)
+}
+
+/// P321 工装：一帧里 [`P321_COPY_HEAD`] 那枚采样的槽序（应为 `0..13` 各一次）。
+fn p321_copy_head(frame: &P320Frame) -> Vec<&P320Sample> {
+    frame.at(P321_COPY_HEAD)
+}
+
+/// P321 探针 1：三块板连跑两帧——两帧分界、逐槽拷贝律、掩码对复现（要 `--ignored` 才跑）。
+#[test]
+#[ignore = "P321 probe: two frames on one board — the copy law at $5375 and how the erase mask carries over"]
+fn probe_p321_two_frame_carry_over() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    for (label, index) in [("cells[0]", 0usize), ("cells[1]", 1), ("cells[490]", 490)] {
+        let run = p321_two_frames(&mut m, &state, &cells[index].fliers);
+        let ev1 = p320_events(&run.first);
+        let ev2 = p320_events(&run.second);
+        let (erase1, draw1) = p321_split(&ev1);
+        let (erase2, draw2) = p321_split(&ev2);
+        let edge = |strokes: &[&P320Event]| -> (u32, u32) {
+            (
+                strokes.first().map_or(0, |event| event.step),
+                strokes.last().map_or(0, |event| event.step),
+            )
+        };
+        println!(
+            "── {label}：帧 1 {} 条 擦 {:?} 画 {:?}｜帧 2 {} 条 擦 {:?} 画 {:?}",
+            run.first.steps,
+            edge(&erase1),
+            edge(&draw1),
+            run.second.steps,
+            edge(&erase2),
+            edge(&draw2)
+        );
+        println!(
+            "   两帧笔数：帧 1 (擦,画)=({},{}) 帧 2 (擦,画)=({},{})；拷贝头采样 帧 1 {} 次／帧 2 {} 次",
+            erase1.len(),
+            draw1.len(),
+            erase2.len(),
+            draw2.len(),
+            p321_copy_head(&run.first).len(),
+            p321_copy_head(&run.second).len()
+        );
+        println!(
+            "   old_color：before={:?} → mid={:?} → after={:?}",
+            run.before.old_color, run.mid.old_color, run.after.old_color
+        );
+        println!(
+            "   live color：before={:?} → mid={:?} → after={:?}",
+            run.before.color, run.mid.color, run.after.color
+        );
+        println!(
+            "   同时刻破口 (color,y,status)：before={:?} mid={:?} after={:?}",
+            run.before.gaps(),
+            run.mid.gaps(),
+            run.after.gaps()
+        );
+        println!(
+            "   ★拷贝律破口：mid.old vs before.live={:?} after.old vs mid.live={:?}",
+            run.mid.carry_gaps(&run.before),
+            run.after.carry_gaps(&run.mid)
+        );
+        println!(
+            "   快照差异：before→mid={} after→mid={}（84 位里）",
+            run.before.diff(&run.mid),
+            run.after.diff(&run.mid)
+        );
+        println!(
+            "   y/old_y：mid={:?}/{:?} after={:?}/{:?}",
+            run.mid.y, run.mid.old_y, run.after.y, run.after.old_y
+        );
+        println!(
+            "   status/old_status：mid={:?}/{:?} after={:?}/{:?}",
+            run.mid.status, run.mid.old_status, run.after.status, run.after.old_status
+        );
+        let head1 = p321_copy_head(&run.first);
+        for slot in 0..P318_SHRP_SLOTS {
+            let d = draw1[slot];
+            let e = erase2[slot];
+            let h = head1[slot];
+            println!(
+                "   槽 {:>2}：帧1画 new=${:02X} par={} 掩码=({:02X},{:02X}) idx={} ‖ 拷贝头 slot={} new=${:02X} old=${:02X} ‖ 帧2擦 old=${:02X} base=${:02X} par={} 掩码=({:02X},{:02X}) idx={} ‖ 同par={} 同掩码={} ‖ mid old=${:02X} color=${:02X}｜帧2画 new=${:02X} par={} 掩码=({:02X},{:02X})",
+                slot,
+                d.new_color,
+                d.parity,
+                d.mask_even,
+                d.mask_odd,
+                d.index,
+                h.slot,
+                h.new_color,
+                h.old_color,
+                e.old_color,
+                e.base,
+                e.parity,
+                e.mask_even,
+                e.mask_odd,
+                e.index,
+                d.parity == e.parity,
+                (d.mask_even, d.mask_odd) == (e.mask_even, e.mask_odd),
+                run.mid.old_color[slot],
+                run.mid.color[slot],
+                draw2[slot].new_color,
+                draw2[slot].parity,
+                draw2[slot].mask_even,
+                draw2[slot].mask_odd,
+            );
+        }
+    }
+}
+
+/// P321 工装：980 格两帧口径的普查累加器——证人三与探针 2 共用一份，
+/// 免得两处各写一遍判据（写了两次就会有一次是错的）。
+#[derive(Default)]
+struct P321Census {
+    /// 跑了多少格（一格＝连跑两帧）。
+    cells: usize,
+    /// 两趟笔数分布，下标 `0`＝帧 1、`1`＝帧 2。
+    split: [BTreeMap<(usize, usize), usize>; 2],
+    /// 一帧指令数的最小/最大值，下标同上。
+    steps: [(u32, u32); 2],
+    /// ★六项落笔破口（两帧合并计数）：下标算式／掩码不合表／落笔不合掩码／
+    /// 擦趟基数不合 `shrp_old_color`／画趟基数不合 `shrp_color`／槽序不是 `0..13`。
+    bad_index: usize,
+    bad_table: usize,
+    bad_landed: usize,
+    bad_base_erase: usize,
+    bad_base_draw: usize,
+    bad_slot_order: usize,
+    /// ★[`P321_COPY_HEAD`] 三查（两帧合并）：槽序不是 `0..13`／那一刻的 `old_color`
+    /// 不等于本帧擦趟基数／那一刻的 `new_color` 不等于本帧画趟新色。
+    bad_head_order: usize,
+    bad_head_old: usize,
+    bad_head_new: usize,
+    /// ★帧末 `old_color[slot]` 不等于该槽拷贝头的 `new_color` 的槽次（＝拷贝没兑现）。
+    bad_head_copied: usize,
+    /// ★帧末 `old_color != color` 的槽次（拷贝律的帧边界口径）。
+    bad_copy_law: usize,
+    /// 帧边界拷贝律 `本帧末.old_* != 上一帧.live_*` 的槽次，按 `color`/`y`/`status`；
+    /// 下标 `0`＝帧 1 末 vs 帧 1 前、`1`＝帧 2 末 vs 帧 1 末。★破了的那些就是"拷贝之后
+    /// 运动/命中又把 live 改掉"的槽——不是拷贝律破了，是 live 又动了。
+    carry_color: [usize; 2],
+    carry_y: [usize; 2],
+    carry_status: [usize; 2],
+    /// 擦趟/画趟的基数、奇偶、下标、掩码分布，下标同上。
+    erase_base: [BTreeMap<u8, usize>; 2],
+    erase_parity: [BTreeMap<u8, usize>; 2],
+    erase_index: [BTreeMap<u8, usize>; 2],
+    erase_masks: [BTreeMap<(u8, u8), usize>; 2],
+    draw_base: [BTreeMap<u8, usize>; 2],
+    draw_parity: [BTreeMap<u8, usize>; 2],
+    draw_index: [BTreeMap<u8, usize>; 2],
+    draw_masks: [BTreeMap<(u8, u8), usize>; 2],
+    /// ★帧 2 擦趟 vs 帧 1 画趟逐槽：基数／奇偶／掩码对不合的槽次。
+    carry_base: usize,
+    carry_parity: usize,
+    carry_mask: usize,
+    /// 每格"帧 2 擦趟里 `Y & 1 == 0` 的槽数"分布。
+    erase2_even_slots: BTreeMap<usize, usize>,
+    /// 每格"帧 2 擦趟掩码对 == 帧 1 画趟掩码对"的槽数分布。
+    mask_same_slots: BTreeMap<usize, usize>,
+    /// 擦趟基数全为 `$00` 的格数，下标同上。
+    erase_all_zero: [usize; 2],
+    /// 每格 live `color`/`status`/`y` 在两帧之间改动的槽数分布（帧 1 末 → 帧 2 末）。
+    color_moves: BTreeMap<usize, usize>,
+    status_moves: BTreeMap<usize, usize>,
+    y_moves: BTreeMap<usize, usize>,
+    /// 帧末同时刻破口 `(color, y, status)` 的分布，下标同上。
+    gaps: [BTreeMap<(usize, usize, usize), usize>; 2],
+}
+
+impl P321Census {
+    /// P321 工装：吞下一帧——落笔六项、趟内分布、拷贝头三查、帧末拷贝律。
+    fn absorb_frame(&mut self, index: usize, frame: &P320Frame, end: &P321Slots) {
+        let events = p320_events(frame);
+        let (erase, draw) = p321_split(&events);
+        *self.split[index]
+            .entry((erase.len(), draw.len()))
+            .or_default() += 1;
+        let (lo, hi) = self.steps[index];
+        let lo = if lo == 0 {
+            frame.steps
+        } else {
+            lo.min(frame.steps)
+        };
+        self.steps[index] = (lo, hi.max(frame.steps));
+        *self.gaps[index].entry(end.gaps()).or_default() += 1;
+        if erase.iter().all(|event| event.base == 0) {
+            self.erase_all_zero[index] += 1;
+        }
+        for (pass, strokes) in [(1u8, &erase), (2u8, &draw)] {
+            if !strokes.iter().map(|event| event.slot).eq(0u8..14) {
+                self.bad_slot_order += 1;
+            }
+            for event in strokes {
+                if usize::from(event.index) != usize::from(event.base) + usize::from(event.parity) {
+                    self.bad_index += 1;
+                }
+                if event.mask_even != event.table[0] || event.mask_odd != event.table[1] {
+                    self.bad_table += 1;
+                }
+                if event.landed != [event.mask_even, event.mask_odd] {
+                    self.bad_landed += 1;
+                }
+                let map_base = if pass == 1 {
+                    &mut self.erase_base[index]
+                } else {
+                    &mut self.draw_base[index]
+                };
+                *map_base.entry(event.base).or_default() += 1;
+                if pass == 1 {
+                    if event.base != event.old_color {
+                        self.bad_base_erase += 1;
+                    }
+                    *self.erase_parity[index].entry(event.parity).or_default() += 1;
+                    *self.erase_index[index].entry(event.index).or_default() += 1;
+                    *self.erase_masks[index]
+                        .entry((event.mask_even, event.mask_odd))
+                        .or_default() += 1;
+                } else {
+                    if event.base != event.new_color {
+                        self.bad_base_draw += 1;
+                    }
+                    *self.draw_parity[index].entry(event.parity).or_default() += 1;
+                    *self.draw_index[index].entry(event.index).or_default() += 1;
+                    *self.draw_masks[index]
+                        .entry((event.mask_even, event.mask_odd))
+                        .or_default() += 1;
+                }
+            }
+        }
+        // ★拷贝头三查 + 帧末拷贝兑现。
+        let head = p321_copy_head(frame);
+        if !head.iter().map(|sample| sample.slot).eq(0u8..14) {
+            self.bad_head_order += 1;
+        }
+        if head.len() != draw.len() {
+            self.bad_head_new += 1;
+            return;
+        }
+        for (sample, stroke) in head.iter().zip(draw.iter()) {
+            if usize::from(sample.slot) >= P318_SHRP_SLOTS {
+                self.bad_head_order += 1;
+                continue;
+            }
+            let slot = usize::from(sample.slot);
+            if sample.old_color != erase[slot].base {
+                self.bad_head_old += 1;
+            }
+            if sample.new_color != stroke.new_color {
+                self.bad_head_new += 1;
+            }
+            if end.old_color[slot] != sample.new_color {
+                self.bad_head_copied += 1;
+            }
+            if end.old_color[slot] != end.color[slot] {
+                self.bad_copy_law += 1;
+            }
+        }
+    }
+
+    /// P321 工装：吞下一格（两帧 + 帧边界两条拷贝律 + 帧 2 擦趟 vs 帧 1 画趟）。
+    fn absorb(&mut self, run: &P321Run) {
+        self.cells += 1;
+        self.absorb_frame(0, &run.first, &run.mid);
+        self.absorb_frame(1, &run.second, &run.after);
+        for (index, (later, earlier)) in [(&run.mid, &run.before), (&run.after, &run.mid)]
+            .iter()
+            .enumerate()
+        {
+            let (color, y, status) = later.carry_gaps(earlier);
+            self.carry_color[index] += color;
+            self.carry_y[index] += y;
+            self.carry_status[index] += status;
+        }
+        let ev1 = p320_events(&run.first);
+        let ev2 = p320_events(&run.second);
+        let (_, draw1) = p321_split(&ev1);
+        let (erase2, _) = p321_split(&ev2);
+        if erase2.len() == draw1.len() {
+            let mut even = 0usize;
+            let mut same = 0usize;
+            for (earlier, later) in draw1.iter().zip(erase2.iter()) {
+                if earlier.new_color != later.base {
+                    self.carry_base += 1;
+                }
+                if earlier.parity != later.parity {
+                    self.carry_parity += 1;
+                }
+                if (earlier.mask_even, earlier.mask_odd) != (later.mask_even, later.mask_odd) {
+                    self.carry_mask += 1;
+                } else {
+                    same += 1;
+                }
+                if later.parity == 0 {
+                    even += 1;
+                }
+            }
+            *self.erase2_even_slots.entry(even).or_default() += 1;
+            *self.mask_same_slots.entry(same).or_default() += 1;
+        }
+        let mut moved = (0usize, 0usize, 0usize);
+        for k in 0..P318_SHRP_SLOTS {
+            if run.mid.color[k] != run.after.color[k] {
+                moved.0 += 1;
+            }
+            if run.mid.status[k] != run.after.status[k] {
+                moved.1 += 1;
+            }
+            if run.mid.y[k] != run.after.y[k] {
+                moved.2 += 1;
+            }
+        }
+        *self.color_moves.entry(moved.0).or_default() += 1;
+        *self.status_moves.entry(moved.1).or_default() += 1;
+        *self.y_moves.entry(moved.2).or_default() += 1;
+    }
+}
+
+/// P321 探针 2：980 格两帧普查——拷贝律、掩码复现、帧间改动，全部照登实数（要 `--ignored`）。
+#[test]
+#[ignore = "P321 probe: the two-frame copy law and mask carry-over as a census over all 980 cells"]
+fn probe_p321_two_frame_census_over_cells() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut census = P321Census::default();
+    for cell in &cells {
+        let run = p321_two_frames(&mut m, &state, &cell.fliers);
+        census.absorb(&run);
+    }
+    println!("── 格数：{}", census.cells);
+    println!("   两趟笔数 帧 1={:?}", census.split[0]);
+    println!("   两趟笔数 帧 2={:?}", census.split[1]);
+    println!(
+        "   一帧指令数 帧 1={:?} 帧 2={:?}",
+        census.steps[0], census.steps[1]
+    );
+    println!(
+        "   六项破口 index={} table={} landed={} base_erase={} base_draw={} slot_order={}",
+        census.bad_index,
+        census.bad_table,
+        census.bad_landed,
+        census.bad_base_erase,
+        census.bad_base_draw,
+        census.bad_slot_order
+    );
+    println!(
+        "   拷贝头破口 order={} old_vs_erase_base={} new_vs_draw_new={} copied_at_frame_end={} copy_law={}",
+        census.bad_head_order,
+        census.bad_head_old,
+        census.bad_head_new,
+        census.bad_head_copied,
+        census.bad_copy_law
+    );
+    println!(
+        "   帧边界拷贝律破口 color={:?} y={:?} status={:?}",
+        census.carry_color, census.carry_y, census.carry_status
+    );
+    println!(
+        "   帧 2 擦趟 vs 帧 1 画趟 base={} parity={} mask={}｜掩码对相同的槽数分布={:?}",
+        census.carry_base, census.carry_parity, census.carry_mask, census.mask_same_slots
+    );
+    println!(
+        "   擦趟基数 帧 1={:?} 帧 2={:?}",
+        census.erase_base[0], census.erase_base[1]
+    );
+    println!(
+        "   擦趟奇偶 帧 1={:?} 帧 2={:?}",
+        census.erase_parity[0], census.erase_parity[1]
+    );
+    println!(
+        "   擦趟下标 帧 1={:?} 帧 2={:?}",
+        census.erase_index[0], census.erase_index[1]
+    );
+    println!(
+        "   画趟奇偶 帧 1={:?} 帧 2={:?}",
+        census.draw_parity[0], census.draw_parity[1]
+    );
+    println!(
+        "   擦趟掩码 帧 1={:?} 帧 2={:?}",
+        census.erase_masks[0], census.erase_masks[1]
+    );
+    println!(
+        "   画趟基数 帧 1={:?} 帧 2={:?}",
+        census.draw_base[0], census.draw_base[1]
+    );
+    println!(
+        "   画趟下标 帧 1={:?} 帧 2={:?}",
+        census.draw_index[0], census.draw_index[1]
+    );
+    println!(
+        "   画趟掩码 帧 1={:?} 帧 2={:?}",
+        census.draw_masks[0], census.draw_masks[1]
+    );
+    println!(
+        "   擦趟基数全 $00 的格数 帧 1={} 帧 2={}",
+        census.erase_all_zero[0], census.erase_all_zero[1]
+    );
+    println!(
+        "   帧 2 擦趟 parity==0 槽数分布={:?}",
+        census.erase2_even_slots
+    );
+    println!(
+        "   帧间改动槽数分布 color={:?} status={:?} y={:?}",
+        census.color_moves, census.status_moves, census.y_moves
+    );
+    println!(
+        "   帧末同时刻破口 帧 1={:?} 帧 2={:?}",
+        census.gaps[0], census.gaps[1]
+    );
+}
+
+/// P321 证人一：★画循环末尾那段 `$5375`..`$5390` 把**本帧画趟用的那枚颜色**抄进
+/// `shrp_old_color`，抄的时点在画趟返回之后、运动段之前——三块板逐槽钉住。
+///
+/// P320 只看了一个冷启板：擦趟基数全 `$00`、掩码恒 `($FF,$FF)`，于是"擦趟的颜色从哪来"
+/// 这一半没有证人。本证人在同一块板上**连跑两帧**（[`p321_two_frames`]：两帧之间不复位、
+/// 不重摆精灵、不重抄零页），把 [`P321_COPY_HEAD`] 加进采样点，三块板 42 笔逐槽实测：
+/// * 拷贝头 `$5375` 每帧恰好 **14** 次、槽序 `0..13` 各一次；那一刻 `[$85]` 就是槽号，
+///   `shrp_old_color[slot]` **还是上一帧的值**（帧 1 ＝ rig 摆下的 `$00`），
+///   `shrp_color[slot]` 恰是本帧画趟那一笔的下标基数；
+/// * ★帧末 `shrp_old_color[slot]` 等于该槽拷贝头那一刻的 `shrp_color`——★三块板 28 笔无一破口；
+/// * ★帧末 `old_color == color` 逐槽成立（`cells[490]` 的 `mid`：`[08,08,04×12]`＝这一帧
+///   命中尾改过色之后再抄，改色在拷贝之前）；同时刻 `status` 也一样，只有 `y` 被运动段挪走
+///   （`mid` 差 10~11 槽、`after` 差 11~13 槽）⇒ **old 抄的是画趟当时的 live，不是帧末的 live**；
+/// * `after.old_y` 逐槽等于 `mid.y`、`after.old_status` 逐槽等于 `mid.status`；
+///   ★`status` 全程只有一个例外：`cells[490]` 槽 `13` 在帧 1 的拷贝**之后**退役（`3`→`0`），
+///   那一格帧末 `status != old_status`——980 格普查里它就是 `gaps` 那枚 `status=1` 的分量；
+/// * 两帧各 28 笔落笔（擦 14／画 14）；帧 2 的指令数比帧 1 少（`cells[0]` 11,764→11,610、
+///   `cells[490]` 13,565→11,766，★命中那一截没有再跑）。
+#[test]
+fn the_copy_at_5375_moves_this_frames_color_into_shrp_old_by_the_frame_end() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let flat_color: [u8; P318_SHRP_SLOTS] = [8u8; P318_SHRP_SLOTS];
+    let hit_color: [u8; P318_SHRP_SLOTS] = [8, 8, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4];
+    let flat_y: [u8; P318_SHRP_SLOTS] = [16, 23, 18, 24, 23, 25, 17, 22, 16, 18, 22, 19, 24, 22];
+    let flat_y_next: [u8; P318_SHRP_SLOTS] =
+        [15, 24, 18, 25, 25, 26, 15, 23, 14, 17, 24, 18, 26, 23];
+    let hit_y: [u8; P318_SHRP_SLOTS] = [16, 23, 17, 22, 20, 22, 15, 21, 22, 17, 20, 16, 15, 19];
+    let hit_y_next: [u8; P318_SHRP_SLOTS] =
+        [15, 24, 17, 22, 21, 23, 14, 23, 23, 16, 21, 15, 14, 19];
+    let flat_status: [u8; P318_SHRP_SLOTS] = [3, 2, 2, 1, 2, 1, 1, 2, 1, 2, 2, 1, 2, 1];
+    let hit_status: [u8; P318_SHRP_SLOTS] = [3, 2, 4, 3, 1, 5, 3, 1, 5, 3, 2, 6, 4, 0];
+    let flat_old_status: [u8; P318_SHRP_SLOTS] = [3, 2, 2, 1, 2, 1, 1, 2, 1, 2, 2, 1, 2, 1];
+    let hit_old_status: [u8; P318_SHRP_SLOTS] = [3, 2, 4, 3, 1, 5, 3, 1, 5, 3, 2, 6, 4, 2];
+    for (
+        label,
+        cell_index,
+        first_steps,
+        second_steps,
+        want_color,
+        want_y,
+        want_y_next,
+        want_status,
+        want_mid_old_status,
+    ) in [
+        (
+            "cells[0]",
+            0usize,
+            11764u32,
+            11610u32,
+            &flat_color,
+            &flat_y,
+            &flat_y_next,
+            &flat_status,
+            &flat_old_status,
+        ),
+        (
+            "cells[1]",
+            1,
+            11764,
+            11675,
+            &flat_color,
+            &flat_y,
+            &flat_y_next,
+            &flat_status,
+            &flat_old_status,
+        ),
+        (
+            "cells[490]",
+            490,
+            13565,
+            11766,
+            &hit_color,
+            &hit_y,
+            &hit_y_next,
+            &hit_status,
+            &hit_old_status,
+        ),
+    ] {
+        let run = p321_two_frames(&mut m, &state, &cells[cell_index].fliers);
+        assert_eq!(
+            (run.first.steps, run.second.steps),
+            (first_steps, second_steps),
+            "{label}：两帧的指令数"
+        );
+        assert_eq!(
+            run.before.old_color, [0u8; P318_SHRP_SLOTS],
+            "{label}：rig 摆下的 `shrp_old_color` 全 $00——P320 那句恒 $FF 的历史值"
+        );
+        assert_eq!(
+            run.before.gaps(),
+            (14, 14, 14),
+            "{label}：冷启板三条数组逐槽都不相等（old 从没抄过）"
+        );
+        assert_eq!(
+            run.mid.old_color, *want_color,
+            "★{label}：帧 1 之后 `shrp_old_color` ＝这一帧画趟用的颜色"
+        );
+        assert_eq!(
+            run.after.old_color, run.mid.old_color,
+            "★{label}：帧 2 之后 `shrp_old_color` 仍是同一枚——颜色两帧没动"
+        );
+        assert_eq!(
+            run.mid.status, *want_status,
+            "{label}：帧 1 之后的 `shrp_status`"
+        );
+        assert_eq!(
+            run.after.old_status, run.mid.status,
+            "★{label}：帧 2 之后 `shrp_old_status` 逐槽等于帧 1 末的 `shrp_status`"
+        );
+        assert_eq!(
+            run.after.old_y, run.mid.y,
+            "★{label}：帧 2 之后 `shrp_old_y` 逐槽等于帧 1 末的 `shrp_y`"
+        );
+        assert_eq!(run.mid.y, *want_y, "{label}：帧 1 末的 `shrp_y`");
+        assert_eq!(run.after.y, *want_y_next, "{label}：帧 2 末的 `shrp_y`");
+        assert_ne!(
+            run.after.y, run.after.old_y,
+            "★{label}：帧末 `y != old_y`——拷贝之后运动段又挪了 `y`"
+        );
+        assert_eq!(
+            (run.mid.gaps().0, run.after.gaps().0),
+            (0, 0),
+            "★{label}：帧末 `old_color == color` 逐槽成立（两帧）"
+        );
+        assert_eq!(
+            run.mid.old_status, *want_mid_old_status,
+            "★{label}：帧 1 末的 `shrp_old_status` 就是拷贝下来的那一枚；`cells[490]` 槽 13              在这里露出全程唯一一处帧末 `status != old_status`——它在拷贝**之后**退役（3→0）"
+        );
+        assert_eq!(
+            run.after.gaps().2,
+            0,
+            "★{label}：帧 2 末 `old_status == status` 逐槽成立（上一帧的退役已被抄平）"
+        );
+        for (tag, frame) in [("帧 1", &run.first), ("帧 2", &run.second)] {
+            let head = p321_copy_head(frame);
+            let events = p320_events(frame);
+            let (erase, draw) = p321_split(&events);
+            assert_eq!(
+                (head.len(), erase.len(), draw.len()),
+                (14, 14, 14),
+                "★{label}：{tag}拷贝头 14 次、两趟各 14 笔"
+            );
+            assert!(
+                head.iter().map(|sample| sample.slot).eq(0u8..14),
+                "★{label}：{tag}拷贝头的槽序不是 0..13"
+            );
+            for slot in 0..P318_SHRP_SLOTS {
+                assert_eq!(
+                    head[slot].old_color, erase[slot].base,
+                    "★{label}：{tag}槽 {slot} 拷贝头上的 old_color 应就是本帧擦趟的基数"
+                );
+                assert_eq!(
+                    head[slot].new_color, draw[slot].new_color,
+                    "★{label}：{tag}槽 {slot} 拷贝头上的 color 应就是本帧画趟的基数"
+                );
+            }
+        }
+    }
+}
+
+/// P321 证人二：★下一帧擦趟的那对掩码**逐槽等于**上一帧画趟的那对——基数、奇偶、
+/// 表下标、两枚掩码四项全等；而帧 1 的擦趟仍是 P320 那副 `$00 → ($FF,$FF)` 的样子。
+///
+/// P320 只跑了一帧，看到"擦趟基数全 `$00`、`Y & 1` 恒 `1`、掩码恒 `($FF,$FF)`"，
+/// 但没说这是**律**还是**这一帧的历史值**。本证人连跑两帧，三块板 42 笔逐槽实测：
+/// * 帧 1 擦趟：基数 `$00`、下标 `1`、掩码 `($FF,$FF)` ×42 笔——P320 的口径一位不动；
+/// * ★帧 2 擦趟：基数变成 `$04`/`$08`（＝帧 1 画趟那笔的 `shrp_color`）、下标挪到 `4/5/8/9`、
+///   掩码是表里那四对之一，★逐槽等于帧 1 画趟的对应笔（42/42 全等，无一枚例外）；
+/// * ★`Y & 1` 也跟着复现：帧 1 擦趟 42 笔全为 `1`，帧 2 擦趟在 `cells[0]`/`cells[1]` 的
+///   槽 `8`/`11`、`cells[490]` 的槽 `5`/`8`/`9`/`12`/`13` 上是 `0` ⇒ 掩码对**换序**
+///   （`(AA,D5)`↔`(D5,AA)`、`(2A,55)`↔`(55,2A)`）——★P320 那句"擦趟 parity 恒 1"就此
+///   限定为第一帧专有（擦趟的 `Y` 来自 `shrp_old_xhi`，抄的是上一帧画趟当时的 `shrp_xhi`）；
+/// * ★帧 2 画趟的奇偶又不等于帧 2 擦趟：`cells[0]` 的槽 `5` 在帧 2 画趟翻成 `0`——
+///   画趟读的是**运动之后**的 `shrp_xhi`，擦趟读的是拷贝下来的那枚。
+#[test]
+fn the_next_frames_erase_pass_replays_the_previous_frames_draw_pairs_exactly() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let flat_parity: [u8; P318_SHRP_SLOTS] = [1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1];
+    let flat_parity_draw2: [u8; P318_SHRP_SLOTS] = [1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1];
+    let hit_parity: [u8; P318_SHRP_SLOTS] = [1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0, 0];
+    let hit_parity_draw2: [u8; P318_SHRP_SLOTS] = [1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0, 0];
+    for (label, cell_index, want_carry_parity, want_draw2_parity) in [
+        ("cells[0]", 0usize, &flat_parity, &flat_parity_draw2),
+        ("cells[1]", 1, &flat_parity, &flat_parity_draw2),
+        ("cells[490]", 490, &hit_parity, &hit_parity_draw2),
+    ] {
+        let run = p321_two_frames(&mut m, &state, &cells[cell_index].fliers);
+        let ev1 = p320_events(&run.first);
+        let ev2 = p320_events(&run.second);
+        let (erase1, draw1) = p321_split(&ev1);
+        let (erase2, draw2) = p321_split(&ev2);
+        for slot in 0..P318_SHRP_SLOTS {
+            assert_eq!(
+                (erase1[slot].base, erase1[slot].index, erase1[slot].parity),
+                (0, 1, 1),
+                "★{label}：帧 1 擦趟槽 {slot} 仍是 P320 那副基数 $00、下标 1、奇偶 1",
+            );
+            assert_eq!(
+                (erase1[slot].mask_even, erase1[slot].mask_odd),
+                (0xFF, 0xFF),
+                "★{label}：帧 1 擦趟槽 {slot} 的掩码恒 ($FF,$FF)"
+            );
+            assert_eq!(
+                erase2[slot].base, draw1[slot].new_color,
+                "★{label}：帧 2 擦趟槽 {slot} 的基数应就是帧 1 画趟画下去的那枚颜色"
+            );
+            assert_eq!(
+                erase2[slot].base, run.mid.old_color[slot],
+                "★{label}：帧 2 擦趟槽 {slot} 的基数应就是 `shrp_old_color` 里抄好的那枚"
+            );
+            assert_eq!(
+                (erase2[slot].parity, erase2[slot].index),
+                (want_carry_parity[slot], draw1[slot].index),
+                "★{label}：帧 2 擦趟槽 {slot} 的奇偶与表下标应逐槽复现帧 1 画趟"
+            );
+            assert_eq!(
+                (
+                    erase2[slot].mask_even,
+                    erase2[slot].mask_odd,
+                    erase2[slot].landed
+                ),
+                (
+                    draw1[slot].mask_even,
+                    draw1[slot].mask_odd,
+                    draw1[slot].landed
+                ),
+                "★{label}：帧 2 擦趟槽 {slot} 的掩码对与零页落点应逐枚等于帧 1 画趟"
+            );
+            assert_ne!(
+                (erase2[slot].mask_even, erase2[slot].mask_odd),
+                (0xFF, 0xFF),
+                "★{label}：帧 2 擦趟槽 {slot} 不该再是 ($FF,$FF)"
+            );
+            assert_eq!(
+                draw2[slot].parity, want_draw2_parity[slot],
+                "★{label}：帧 2 画趟槽 {slot} 的奇偶由运动后的 shrp_xhi 决定"
+            );
+        }
+    }
+}
+
+/// P321 证人三：★上面那两条在 980 格上**全部**成立，并且把"擦趟复现上一帧画趟"
+/// 钉成四个分布的逐枚相等。
+///
+/// 980 格每格连跑两帧（[`P321Census`]，★一格都不例外）：
+/// * 两帧的两趟笔数分布都只有 `(14, 14)`；一帧指令数帧 1 `11,760..13,864`、帧 2
+///   `11,227..14,348`；
+/// * ★落笔六项破口在 54,880 笔上全为 **0**（下标算式／掩码不合表／落笔不合掩码／
+///   擦趟基数不合 `shrp_old_color`／画趟基数不合 `shrp_color`／槽序不是 `0..13`）；
+/// * ★拷贝头三查与拷贝律破口全为 **0**：`$5375` 每帧 14 次槽序 `0..13`、那一刻的
+///   `old_color` ＝本帧擦趟基数、`color` ＝本帧画趟基数、帧末 `old_color` ＝那一刻的 `color`、
+///   帧末 `old_color == color`（27,440 槽次）；
+/// * ★帧 2 擦趟与帧 1 画趟逐槽比：基数破口 **0**、奇偶破口 **0**、掩码对破口 **0**，
+///   "14 槽全等"的格数＝**980**；四个分布逐枚相等——基数 `{4:2772, 8:10948}`、
+///   奇偶 `{0:2876, 1:10844}`、下标 `{4:1378, 5:1394, 8:1498, 9:9450}`、
+///   掩码 `{(2A,55):1394, (55,2A):1378, (AA,D5):9450, (D5,AA):1498}`；
+/// * ★对比帧 1 擦趟：基数全 `$00`（13,720 笔）、奇偶全 `1`、下标全 `1`、掩码全 `($FF,$FF)`，
+///   擦趟基数全 `$00` 的格数帧 1＝**980**、帧 2＝**0**；帧 2 擦趟里奇偶为 `0` 的槽数在
+///   980 格上是 `2`(749 格)/`4`(50)/`5`(51)/`6`(34)/`7`(49)/`8`(47)——★P320 的"恒 1／恒 $FF"
+///   只属于第一帧；
+/// * ★帧间的 live 改动照登（别把拷贝律念成"帧间不变"）：live `color` 改动 0 槽 864 格／
+///   13 槽 116 格，`status` 0 槽 864 格／11 槽 116 格，`y` 在 10..13 槽之间动；
+///   帧边界上 `old != 上一帧 live` 的槽次 color `[2772, 1508]`／`y` `[2360, 1404]`／
+///   `status` `[2541, 1160]` ⇒ 帧 2 的画趟基数与帧 1 不同（`{4:4280, 8:9440}`）。
+#[test]
+fn both_frames_and_the_copy_law_hold_on_all_nine_hundred_eighty_cells() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut census = P321Census::default();
+    for cell in &cells {
+        let run = p321_two_frames(&mut m, &state, &cell.fliers);
+        census.absorb(&run);
+    }
+    assert_eq!(census.cells, 980, "P315 的板 (3,3) 有 980 格");
+    let want_split: BTreeMap<(usize, usize), usize> =
+        [((14usize, 14usize), 980usize)].into_iter().collect();
+    assert_eq!(
+        (census.split[0].clone(), census.split[1].clone()),
+        (want_split.clone(), want_split),
+        "★两帧的两趟笔数全是 (擦 14, 画 14)"
+    );
+    assert_eq!(
+        census.steps[0],
+        (11760, 13864),
+        "★帧 1 一帧指令数的最小/最大"
+    );
+    assert_eq!(
+        census.steps[1],
+        (11227, 14348),
+        "★帧 2 一帧指令数的最小/最大"
+    );
+    assert_eq!(
+        (
+            census.bad_index,
+            census.bad_table,
+            census.bad_landed,
+            census.bad_base_erase,
+            census.bad_base_draw,
+            census.bad_slot_order
+        ),
+        (0, 0, 0, 0, 0, 0),
+        "★54,880 笔落笔的六项破口全为 0"
+    );
+    assert_eq!(
+        (
+            census.bad_head_order,
+            census.bad_head_old,
+            census.bad_head_new,
+            census.bad_head_copied,
+            census.bad_copy_law
+        ),
+        (0, 0, 0, 0, 0),
+        "★拷贝头三查 + 帧末拷贝兑现 + `old_color == color` 的破口全为 0"
+    );
+    assert_eq!(
+        (census.carry_base, census.carry_parity, census.carry_mask),
+        (0, 0, 0),
+        "★帧 2 擦趟逐槽复现帧 1 画趟：基数/奇偶/掩码对无一破口"
+    );
+    let want_same: BTreeMap<usize, usize> = [(14usize, 980usize)].into_iter().collect();
+    assert_eq!(
+        census.mask_same_slots, want_same,
+        "★980 格每格 14 槽的掩码对全部复现"
+    );
+    let want_erase_base1: BTreeMap<u8, usize> = [(0u8, 13720usize)].into_iter().collect();
+    let want_draw_base1: BTreeMap<u8, usize> =
+        [(4u8, 2772usize), (8u8, 10948)].into_iter().collect();
+    assert_eq!(
+        census.erase_base[0], want_erase_base1,
+        "★帧 1 擦趟基数 13,720 笔全 $00"
+    );
+    assert_eq!(
+        (census.erase_base[1].clone(), census.draw_base[0].clone()),
+        (want_draw_base1.clone(), want_draw_base1),
+        "★帧 2 擦趟的基数分布逐枚等于帧 1 画趟"
+    );
+    assert_eq!(
+        (
+            census.erase_parity[1].clone(),
+            census.draw_parity[0].clone()
+        ),
+        (
+            [(0u8, 2876usize), (1u8, 10844)]
+                .into_iter()
+                .collect::<BTreeMap<u8, usize>>(),
+            [(0u8, 2876usize), (1u8, 10844)]
+                .into_iter()
+                .collect::<BTreeMap<u8, usize>>()
+        ),
+        "★帧 2 擦趟的奇偶分布逐枚等于帧 1 画趟；帧 1 擦趟却是全 1"
+    );
+    assert_eq!(
+        (census.erase_index[1].clone(), census.draw_index[0].clone()),
+        (
+            [(4u8, 1378usize), (5u8, 1394), (8u8, 1498), (9u8, 9450)]
+                .into_iter()
+                .collect::<BTreeMap<u8, usize>>(),
+            [(4u8, 1378usize), (5u8, 1394), (8u8, 1498), (9u8, 9450)]
+                .into_iter()
+                .collect::<BTreeMap<u8, usize>>()
+        ),
+        "★帧 2 擦趟的表下标分布逐枚等于帧 1 画趟"
+    );
+    let want_pairs: BTreeMap<(u8, u8), usize> = [
+        ((0x2Au8, 0x55u8), 1394usize),
+        ((0x55u8, 0x2Au8), 1378),
+        ((0xAAu8, 0xD5u8), 9450),
+        ((0xD5u8, 0xAAu8), 1498),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        (census.erase_masks[1].clone(), census.draw_masks[0].clone()),
+        (want_pairs.clone(), want_pairs),
+        "★帧 2 擦趟的掩码对分布逐枚等于帧 1 画趟"
+    );
+    let want_erase1: BTreeMap<(u8, u8), usize> =
+        [((0xFFu8, 0xFFu8), 13720usize)].into_iter().collect();
+    let want_parity1: BTreeMap<u8, usize> = [(1u8, 13720usize)].into_iter().collect();
+    let want_index1: BTreeMap<u8, usize> = [(1u8, 13720usize)].into_iter().collect();
+    assert_eq!(
+        (
+            census.erase_masks[0].clone(),
+            census.erase_parity[0].clone(),
+            census.erase_index[0].clone()
+        ),
+        (want_erase1, want_parity1, want_index1),
+        "★帧 1 擦趟 13,720 笔仍是 P320 那副奇偶恒 1、下标恒 1、掩码恒 ($FF,$FF)"
+    );
+    assert_eq!(
+        census.erase_all_zero,
+        [980, 0],
+        "★擦趟基数全 $00 的格数：帧 1 全部、帧 2 一格也没有"
+    );
+    let want_even: BTreeMap<usize, usize> = [
+        (2usize, 749usize),
+        (4, 50),
+        (5, 51),
+        (6, 34),
+        (7, 49),
+        (8, 47),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        census.erase2_even_slots, want_even,
+        "★帧 2 擦趟里奇偶为 0 的槽数分布（掩码换序的槽数）"
+    );
+    let want_color_moves: BTreeMap<usize, usize> =
+        [(0usize, 864usize), (13, 116)].into_iter().collect();
+    let want_status_moves: BTreeMap<usize, usize> =
+        [(0usize, 864usize), (11, 116)].into_iter().collect();
+    let want_y_moves: BTreeMap<usize, usize> = [(10usize, 12usize), (11, 268), (12, 5), (13, 695)]
+        .into_iter()
+        .collect();
+    assert_eq!(
+        (
+            census.color_moves.clone(),
+            census.status_moves.clone(),
+            census.y_moves.clone()
+        ),
+        (want_color_moves, want_status_moves, want_y_moves),
+        "★帧 2 的 live color/status/y 相对帧 1 末的改动槽数分布：116 格被命中尾改了色"
+    );
+    let want_draw_base2: BTreeMap<u8, usize> =
+        [(4u8, 4280usize), (8u8, 9440)].into_iter().collect();
+    assert_eq!(
+        census.draw_base[1], want_draw_base2,
+        "★帧 2 画趟的基数与帧 1 不同——改色之后的新颜色"
+    );
+    let want_gaps1: BTreeMap<(usize, usize, usize), usize> =
+        [((0usize, 10usize, 1usize), 231usize), ((0, 11, 0), 749)]
+            .into_iter()
+            .collect();
+    let want_gaps2: BTreeMap<(usize, usize, usize), usize> = [
+        ((0usize, 7usize, 1usize), 116usize),
+        ((0, 11, 0), 231),
+        ((0, 13, 0), 633),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        (census.gaps[0].clone(), census.gaps[1].clone()),
+        (want_gaps1, want_gaps2),
+        "★帧末同时刻破口：color 分量恒 0，只有 y（与偶发的一枚 status）在拷贝后被运动/退役改掉"
+    );
+    assert_eq!(
+        (census.carry_color, census.carry_y, census.carry_status),
+        ([2772, 1508], [2360, 1404], [2541, 1160]),
+        "★帧边界上 `old != 上一帧 live` 的槽次——拷贝律之外，帧间 live 本身也会改"
+    );
+}
