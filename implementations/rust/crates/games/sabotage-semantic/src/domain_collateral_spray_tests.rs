@@ -11132,3 +11132,1386 @@ fn the_window_ceiling_never_bites_first_where_rows_come_from_the_fragment_start(
         "同一行同一姿态（`st 2 pix 3`）：窗口最前四字节里只有第 1/2 格亮着，于是 `xdiff 0/+1`          两格答在片段字节 9，`xdiff -1/+2` 两格读空，`offset == 3` 那一格连读都不给读"
     );
 }
+
+// ---------------------------------------------------------------------------
+// P314：扫掠里的**次序**。P313 排队 (1)「"两测都能答"的 15 张图上"首测先答会不会吃掉
+// 第二测"只有格数，没有逐格次序归因」与 P313 排队 (5) 里的"异格两枚的槽序 vs 命中次序
+// 穷尽"——同一格里那两次读谁先问、早一步与晚一步谁先问，都改不了返回值；唯一有可观察
+// 后果的先后是**槽号**（低槽吃掉高槽，另一枚要等下一帧）。
+// ---------------------------------------------------------------------------
+
+/// P314 工装：一枚的摆位——`status`、`x_pixel` 格、行差 `dy`、列差 `xdiff`。
+type P314Place = (u8, u8, i16, i8);
+
+/// P314 工装：一个带槽号的摆位（本线一律只摆槽 1／槽 2，槽 0 那个位置留给"不摆"）。
+type P314SlotPlace = (usize, P314Place);
+
+/// P314 工装：[`shrapnel_hits_flier`] 的逐行克隆（P309 那件的扩展），三个开关——
+/// `first`／`second` 各自关掉一测（另一测的字节配对与门一位不动），`last_slot`
+/// 撤掉跨槽的提前返回（四枚扫完，记下**最后**命中的那枚）。
+fn p314_sweep_variant(
+    frag: &Shrapnel,
+    fliers: &[Flier; FLIER_SLOTS],
+    bits: &[u8; 10],
+    windows: &[[u8; sabotage_domain::FLIER_BMP_WINDOW]; FLIER_SLOTS],
+    first: bool,
+    second: bool,
+    last_slot: bool,
+) -> Option<u8> {
+    let mut answer: Option<u8> = None;
+    for (slot, flier) in fliers.iter().enumerate() {
+        if flier.old_status == 0 || flier.status == 0 {
+            continue;
+        }
+        let xdiff = frag.x_column.wrapping_sub(flier.old_x_column);
+        if xdiff >= 4 && xdiff != 0xff {
+            continue;
+        }
+        let dy = frag.y.wrapping_sub(flier.old_y);
+        let (xrow, yrow) = if dy >= 0xfc {
+            (dy.wrapping_neg(), 0)
+        } else if dy >= 10 {
+            continue;
+        } else {
+            (0, dy)
+        };
+        let offset = i16::from(yrow) * 10 + i16::from(xdiff as i8);
+        let window = &windows[slot];
+        let mut frag_byte = usize::from(xrow) * 2;
+        let mut step = 0i16;
+        loop {
+            if first && offset >= 0 {
+                let index = (offset + 4 * step) as usize;
+                if bits[frag_byte] & 0x7f & window[index] != 0 {
+                    if !last_slot {
+                        return Some(slot as u8);
+                    }
+                    answer = Some(slot as u8);
+                    break;
+                }
+            }
+            frag_byte += 1;
+            if second && offset != 3 {
+                let index = (offset + 4 * step + 1) as usize;
+                if bits[frag_byte] & 0x7f & window[index] != 0 {
+                    if !last_slot {
+                        return Some(slot as u8);
+                    }
+                    answer = Some(slot as u8);
+                    break;
+                }
+            }
+            frag_byte += 1;
+            let next_offset = offset + 4 * (step + 1);
+            if next_offset >= 40 || frag_byte >= 10 {
+                break;
+            }
+            step += 1;
+        }
+    }
+    answer
+}
+
+/// P314 工装：**独立算尺**——完全不看那条循环。先把"这一格一共会问到哪些读"用闭式列出来
+/// （步数＝`min(max(1, ceil((40 - offset) / 4)), 5 - xrow)`，P312/P313 两张表在这里合成
+/// 一条），再逐读问"有没有人答话"。它与生产的 do-while 结构、与两次读的先后、与跨槽的
+/// 提前返回**都无关**，因此能当反事实对照用。
+fn p314_any_read_answers(
+    frag: &Shrapnel,
+    fliers: &[Flier; FLIER_SLOTS],
+    bits: &[u8; 10],
+    windows: &[[u8; sabotage_domain::FLIER_BMP_WINDOW]; FLIER_SLOTS],
+    first: bool,
+    second: bool,
+) -> Option<u8> {
+    for (slot, flier) in fliers.iter().enumerate() {
+        if flier.old_status == 0 || flier.status == 0 {
+            continue;
+        }
+        let xdiff = frag.x_column.wrapping_sub(flier.old_x_column);
+        if xdiff >= 4 && xdiff != 0xff {
+            continue;
+        }
+        let dy = frag.y.wrapping_sub(flier.old_y);
+        let (xrow, yrow) = if dy >= 0xfc {
+            (dy.wrapping_neg(), 0)
+        } else if dy >= 10 {
+            continue;
+        } else {
+            (0, dy)
+        };
+        let offset = i16::from(yrow) * 10 + i16::from(xdiff as i8);
+        let window = &windows[slot];
+        let window_steps = ((40 - offset) + 3).div_euclid(4).max(1);
+        let fragment_steps = 5 - i16::from(xrow);
+        let steps = window_steps.min(fragment_steps);
+        let start = usize::from(xrow) * 2;
+        for step in 0..steps {
+            let first_byte = start + 2 * usize::try_from(step).expect("P314 算尺：步数非负");
+            let second_byte = first_byte + 1;
+            if first
+                && offset >= 0
+                && bits[first_byte] & 0x7f & window[(offset + 4 * step) as usize] != 0
+            {
+                return Some(slot as u8);
+            }
+            if second
+                && offset != 3
+                && bits[second_byte] & 0x7f & window[(offset + 4 * step + 1) as usize] != 0
+            {
+                return Some(slot as u8);
+            }
+        }
+    }
+    None
+}
+
+/// P314 工装：一格（一枚摆在槽 0 的精灵）在四种算尺下的答案。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct P314Cell {
+    /// 生产件本体（两支都开＋跨槽提前返回）。
+    prod: Option<u8>,
+    /// 只开首测。
+    first_only: Option<u8>,
+    /// 只开第二测。
+    second_only: Option<u8>,
+    /// 独立算尺（闭式步数＋两支都开）。
+    oracle: Option<u8>,
+}
+
+/// P314 工装：把一枚精灵（`p309_at` 同形）摆进槽 0，四种算尺各问一遍。
+fn p314_cell(
+    frag: &Shrapnel,
+    bits: &[u8; 10],
+    status: u8,
+    pix: u8,
+    dy: i16,
+    xdiff: i8,
+) -> P314Cell {
+    let mut fliers = [Flier::default(); FLIER_SLOTS];
+    fliers[0] = p309_at(frag, status, status, pix, dy, xdiff, 0x20);
+    let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+    P314Cell {
+        prod: sabotage_domain::shrapnel_hits_flier(frag, &fliers, bits, &windows),
+        first_only: p314_sweep_variant(frag, &fliers, bits, &windows, true, false, false),
+        second_only: p314_sweep_variant(frag, &fliers, bits, &windows, false, true, false),
+        oracle: p314_any_read_answers(frag, &fliers, bits, &windows, true, true),
+    }
+}
+
+/// P314 工装：一张片段图形在 14 行 × 5 列 × 14 枚姿态（980 格）上的**次序普查**——
+/// 按"关掉另一测之后这格还答不答"分四类，外加"生产与独立算尺不符"的格数。
+/// 四类：`B` 两支都能救（先后吃掉一次读）／`F` 只有首测能救／`S` 只有第二测能救／
+/// `N` 都救不了。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+struct P314Census {
+    both: usize,
+    only_first: usize,
+    only_second: usize,
+    neither: usize,
+    /// 生产 ≢ 独立算尺 的格数（期望 0）。
+    oracle_mismatch: usize,
+    /// 生产答话的 `(步, 第几测)` 求和用的两个累加器。
+    answered_first: usize,
+    answered_second: usize,
+    /// 生产答在首测、**同一步**的第二测那一次读也会中的格数（真正的同步步遮挡）。
+    same_step_double: usize,
+    /// 关掉另一测之后答话**跑到更晚的步**上的格数（跨步遮挡）。
+    later_step: usize,
+    /// 关掉另一测之后答话反而**跑到更早的步**上的格数——按扫掠的程序序这不可能发生
+    /// （被掩掉的那一测只会让扫掠走得更远），本字段是给证人用的反证：期望恒 0。
+    earlier_step: usize,
+}
+
+/// P314 工装：把片段字节按奇偶**掩掉一半**——只掩字节，不动循环、不动门、不动
+/// `frag_byte` 的步进，于是台账里的 `(步, 片段字节, 窗口下标)` 与生产逐字段同源，
+/// 只是某一测永远读空。掩偶数＝"只有第二测有声"，掩奇数＝"只有首测有声"。
+///
+/// 静音用本线一贯的**暗片段字节** `$80`（bit7 置位、低七位清零）：生产的读式是
+/// `bits[k] & 0x7f & window[i]`，`$80 & 0x7f == 0` ⇒ 那一测永远读空。★自记：先前写成
+/// `*byte |= 0x80`，保留了低七位 ⇒ 对**亮**字节是空操作，三方台账因此完全同值
+/// （"遮挡"数恰等于答话数、"跨步"恒 0），这正是不动旋钮的掩码必须**改值**而不是**改标志位**。
+fn p314_mask_parity(bits: &[u8; 10], even_to_zero: bool) -> [u8; 10] {
+    let mut out = *bits;
+    for (index, byte) in out.iter_mut().enumerate() {
+        if (index % 2 == 0) == even_to_zero {
+            *byte = 0x80;
+        }
+    }
+    out
+}
+
+/// P314 工装：一格的三份台账（生产／掩奇数＝只有首测有声／掩偶数＝只有第二测有声）。
+#[derive(Debug)]
+struct P314Ledgers {
+    prod: P312Sweep,
+    first_only: P312Sweep,
+    second_only: P312Sweep,
+}
+
+fn p314_ledgers(
+    frag: &Shrapnel,
+    bits: &[u8; 10],
+    status: u8,
+    pix: u8,
+    dy: i16,
+    xdiff: i8,
+) -> P314Ledgers {
+    P314Ledgers {
+        prod: p312_sweep_cell(frag, bits, status, pix, dy, xdiff),
+        first_only: p312_sweep_cell(frag, &p314_mask_parity(bits, false), status, pix, dy, xdiff),
+        second_only: p312_sweep_cell(frag, &p314_mask_parity(bits, true), status, pix, dy, xdiff),
+    }
+}
+
+impl P314Census {
+    /// 把"只留另一测"的那次答话按**步**归进遮挡三档（同步／更晚／更早）。
+    fn absorb_step(&mut self, other: Option<P312Hit>, answered_step: i16) {
+        let Some(other) = other else { return };
+        match other.step.cmp(&answered_step) {
+            std::cmp::Ordering::Equal => self.same_step_double += 1,
+            std::cmp::Ordering::Greater => self.later_step += 1,
+            std::cmp::Ordering::Less => self.earlier_step += 1,
+        }
+    }
+}
+
+fn p314_order_census(frag: &Shrapnel, bits: &[u8; 10]) -> P314Census {
+    let mut out = P314Census::default();
+    for dy in -4i16..=9 {
+        for xdiff in [-1i8, 0, 1, 2, 3] {
+            for status in [2u8, 4] {
+                for pix in 0u8..=6 {
+                    let cell = p314_cell(frag, bits, status, pix, dy, xdiff);
+                    match (cell.first_only.is_some(), cell.second_only.is_some()) {
+                        (true, true) => out.both += 1,
+                        (true, false) => out.only_first += 1,
+                        (false, true) => out.only_second += 1,
+                        (false, false) => out.neither += 1,
+                    }
+                    if cell.prod != cell.oracle {
+                        out.oracle_mismatch += 1;
+                    }
+                    let ledgers = p314_ledgers(frag, bits, status, pix, dy, xdiff);
+                    let Some(hit) = ledgers.prod.answered else {
+                        continue;
+                    };
+                    if hit.test == 0 {
+                        out.answered_first += 1;
+                        out.absorb_step(ledgers.second_only.answered, hit.step);
+                    } else {
+                        out.answered_second += 1;
+                        out.absorb_step(ledgers.first_only.answered, hit.step);
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// P314 探针 1：49 张片段图形 × 980 格（14 行 `dy -4..=+9` × 5 列 `xdiff -1..=+3`
+/// × 14 枚姿态）的**次序普查**——四类计数、答话按测的分布、"吃掉另一测"的两种形状
+/// （同一步／晚一步），外加生产与独立算尺不符的格数（期望恒 0）。
+#[test]
+#[ignore = "P314 probe: does the order of the two reads ever change the returned answer"]
+fn probe_p314_oracle_census() {
+    let (_probe, frag, _base) = p307_base();
+    let mut sums = [0usize; 6];
+    let mut mismatch = 0usize;
+    let mut earlier = 0usize;
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let bits = shrapnel_bitmap(set, fine);
+            let c = p314_order_census(&frag, &bits);
+            mismatch += c.oracle_mismatch;
+            sums[0] += c.both;
+            sums[1] += c.only_first;
+            sums[2] += c.only_second;
+            sums[3] += c.neither;
+            sums[4] += c.answered_first + c.answered_second;
+            sums[5] += c.same_step_double + c.later_step;
+            earlier += c.earlier_step;
+            println!(
+                "set {set} fine {fine}：两支都能救 {:>3}／只首测 {:>3}／只第二测 {:>3}／都救不了 {:>3}｜答首测 {:>3} 答第二测 {:>3}｜同步 {:>3} 更晚 {:>3} 更早 {:>2}｜算尺不符 {}",
+                c.both,
+                c.only_first,
+                c.only_second,
+                c.neither,
+                c.answered_first,
+                c.answered_second,
+                c.same_step_double,
+                c.later_step,
+                c.earlier_step,
+                c.oracle_mismatch
+            );
+        }
+    }
+    println!(
+        "总计 48,020 格：两支 {:>5}／只首测 {:>5}／只第二测 {:>5}／都救不了 {:>5}｜答话 {:>5}｜遮挡（同步＋更晚）{:>5}｜更早 {earlier}｜生产≢算尺 {mismatch}",
+        sums[0], sums[1], sums[2], sums[3], sums[4], sums[5]
+    );
+}
+
+/// P314 探针 2：两张代表图形（`set 6 fine 3` 两支都能／`set 5 fine 5` 只奇数列）上，
+/// 70 格（`(st 2 pix 3)`）的三方读数（生产／掩奇＝只有首测有声／掩偶＝只有第二测有声），
+/// 外加每一格的三份台账尾条——答在首测时那一步的第二读在台账里的形状。
+#[test]
+#[ignore = "P314 probe: named cells where masking one test moves the answer"]
+fn probe_p314_mask_rows() {
+    let (_probe, frag, _base) = p307_base();
+    for &(set, fine) in &[(6u8, 3u8), (5u8, 5u8)] {
+        let bits = shrapnel_bitmap(set, fine);
+        println!("=== set {set} fine {fine} 片段 [{bits:02x?}] ===");
+        for dy in -4i16..=9 {
+            let mut line = format!("dy {dy:+}：");
+            for xdiff in [-1i8, 0, 1, 2, 3] {
+                let cell = p314_cell(&frag, &bits, 2, 3, dy, xdiff);
+                let say = |o: Option<u8>| match o {
+                    Some(s) => format!("槽{s}"),
+                    None => "哑".to_string(),
+                };
+                let offset = if dy < 0 {
+                    i16::from(xdiff)
+                } else {
+                    10 * i16::from(dy as u8) + i16::from(xdiff)
+                };
+                line.push_str(&format!(
+                    " off{offset:>2} 生{} 首{} 二{} 尺{} ｜",
+                    say(cell.prod),
+                    say(cell.first_only),
+                    say(cell.second_only),
+                    say(cell.oracle),
+                ));
+            }
+            println!("{line}");
+        }
+        println!("---- 三方台账尾条（只列两测各自都能答的格）----");
+        for dy in -4i16..=9 {
+            for xdiff in [-1i8, 0, 1, 2, 3] {
+                let ledgers = p314_ledgers(&frag, &bits, 2, 3, dy, xdiff);
+                let both =
+                    ledgers.prod.answered.is_some() && ledgers.second_only.answered.is_some();
+                if !both {
+                    continue;
+                }
+                let tail = |sweep: &P312Sweep| -> String {
+                    let last = sweep.asks.last().expect("台账至少有一步");
+                    format!(
+                        "步{}首(片{}窗{}门{})第二(片{}窗{}门{})",
+                        last.step,
+                        last.first_frag,
+                        last.first_index,
+                        last.first_ran,
+                        last.second_frag,
+                        last.second_index,
+                        last.second_ran
+                    )
+                };
+                let hit = |sweep: &P312Sweep| -> String {
+                    match &sweep.answered {
+                        Some(h) => format!("答步{}测{}片{}窗{}", h.step, h.test, h.frag, h.index),
+                        None => "无".to_string(),
+                    }
+                };
+                println!(
+                    "dy {dy:+} xdiff {xdiff:+} offset {}：生产 {}｜步 {} 尾[{}]；只有首测 {}｜步 {} 尾[{}]；只有第二测 {}｜步 {} 尾[{}]",
+                    ledgers.prod.offset,
+                    hit(&ledgers.prod),
+                    ledgers.prod.asks.len(),
+                    tail(&ledgers.prod),
+                    hit(&ledgers.first_only),
+                    ledgers.first_only.asks.len(),
+                    tail(&ledgers.first_only),
+                    hit(&ledgers.second_only),
+                    ledgers.second_only.asks.len(),
+                    tail(&ledgers.second_only),
+                );
+            }
+        }
+    }
+}
+
+/// P314 工装：把两枚精灵（各给自己的 `(status, pix, dy, xdiff)`）摆进指定两槽。
+fn p314_two_slot_fliers(
+    frag: &Shrapnel,
+    a: (u8, u8, i16, i8),
+    slot_a: usize,
+    b: (u8, u8, i16, i8),
+    slot_b: usize,
+) -> [Flier; FLIER_SLOTS] {
+    let mut fliers = [Flier::default(); FLIER_SLOTS];
+    fliers[slot_a] = p309_at(frag, a.0, a.0, a.1, a.2, a.3, 0x20);
+    fliers[slot_b] = p309_at(frag, b.0, b.0, b.1, b.2, b.3, 0x20);
+    fliers
+}
+
+/// P314 探针 3：两枚都能答时的**槽序 vs 命中次序**——四槽 12 个有序对 × 多种格子对，
+/// 生产恒答 `min(slot)`；把两枚换槽 ⇒ 答案跟着槽号翻转；`last_slot` 变体答 `max(slot)`。
+/// 同时打出两枚**各自**的命中步（谁早谁晚），看命中次序是否 ever 越过槽序。
+#[test]
+#[ignore = "P314 probe: two answering fliers — slot order beats hit order"]
+fn probe_p314_two_slot_pairs() {
+    let (_probe, frag, _base) = p307_base();
+    let bits = shrapnel_bitmap(6, 3);
+    let mut rows = 0usize;
+    let mut min_holds = 0usize;
+    let mut last_holds = 0usize;
+    let mut hit_order_conflict = 0usize;
+    for &(dy_a, xd_a, pix_a, dy_b, xd_b, pix_b) in &[
+        (0i16, 0i8, 3u8, 1i16, 0i8, 3u8),
+        (0, 0, 3, 2, 1, 4),
+        (-1, 0, 3, 0, 1, 3),
+        (-2, 1, 2, 3, 2, 5),
+        (0, 0, 3, 0, 0, 4),
+        (-1, 0, 3, -1, 0, 2),
+    ] {
+        let a = (2u8, pix_a, dy_a, xd_a);
+        let b = (2u8, pix_b, dy_b, xd_b);
+        let solo_a = p314_cell(&frag, &bits, a.0, a.1, a.2, a.3);
+        let solo_b = p314_cell(&frag, &bits, b.0, b.1, b.2, b.3);
+        if solo_a.prod.is_none() || solo_b.prod.is_none() {
+            println!("格子对 A{a:?} B{b:?}：有一枚单独就不答，跳过");
+            continue;
+        }
+        let lead_a = p312_sweep_cell(&frag, &bits, a.0, a.1, a.2, a.3)
+            .answered
+            .expect("A 答话");
+        let lead_b = p312_sweep_cell(&frag, &bits, b.0, b.1, b.2, b.3)
+            .answered
+            .expect("B 答话");
+        for slot_a in 0..FLIER_SLOTS {
+            for slot_b in 0..FLIER_SLOTS {
+                if slot_a == slot_b {
+                    continue;
+                }
+                let fliers = p314_two_slot_fliers(&frag, a, slot_a, b, slot_b);
+                let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+                let prod = sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &bits, &windows);
+                let last = p314_sweep_variant(&frag, &fliers, &bits, &windows, true, true, true);
+                let first_only =
+                    p314_sweep_variant(&frag, &fliers, &bits, &windows, true, false, false);
+                let second_only =
+                    p314_sweep_variant(&frag, &fliers, &bits, &windows, false, true, false);
+                let lo = slot_a.min(slot_b);
+                let hi = slot_a.max(slot_b);
+                rows += 1;
+                min_holds += usize::from(prod == Some(lo as u8));
+                last_holds += usize::from(last == Some(hi as u8));
+                let earlier_is_a = (lead_a.step, lead_a.test) < (lead_b.step, lead_b.test);
+                let answer_follows_hit =
+                    prod == Some(if earlier_is_a { slot_a } else { slot_b } as u8);
+                hit_order_conflict += usize::from(!answer_follows_hit);
+                println!(
+                    "A{a:?}(槽{slot_a} 步{}测{}) B{b:?}(槽{slot_b} 步{}测{})：生产 {:?}／last_slot {:?}／只首测 {:?}／只第二测 {:?}｜早的那枚在槽 {}",
+                    lead_a.step,
+                    lead_a.test,
+                    lead_b.step,
+                    lead_b.test,
+                    prod,
+                    last,
+                    first_only,
+                    second_only,
+                    if earlier_is_a { slot_a } else { slot_b }
+                );
+            }
+        }
+    }
+    println!(
+        "共 {rows} 个摆位：生产 == min(slot) {min_holds}／last_slot == max(slot) {last_holds}／生产**不**跟着命中早晚走 {hit_order_conflict}"
+    );
+}
+
+/// P314 工装：把 `(xrow, yrow, offset)` 换成闭式步数（P312/P313 的两枚上界合成一条）。
+fn p314_closed_steps(xrow: u8, offset: i16) -> (i16, i16, i16) {
+    let window_steps = ((40 - offset) + 3).div_euclid(4).max(1);
+    let fragment_steps = 5 - i16::from(xrow);
+    (
+        window_steps,
+        fragment_steps,
+        window_steps.min(fragment_steps),
+    )
+}
+
+/// P314 探针 4：**步数截断谱**——70 格每格的闭式步数与台账步数对拍，谁那枚上界先换人，
+/// 以及撤掉两枚上界之后会不会多答出一格（截断到底有没有吃掉答案）。
+#[test]
+#[ignore = "P314 probe: the step budget and what the two ceilings truncate"]
+fn probe_p314_step_truncation() {
+    let (_probe, frag, _base) = p307_base();
+    let dark = [0x80u8; 10];
+    let mut mismatch = 0usize;
+    let mut window_first = 0usize;
+    let mut fragment_first = 0usize;
+    let mut both_at_once = 0usize;
+    for dy in -4i16..=9 {
+        for xdiff in [-1i8, 0, 1, 2, 3] {
+            let sweep = p312_sweep_cell(&frag, &dark, 2, 3, dy, xdiff);
+            let (w, f, steps) = p314_closed_steps(sweep.xrow, sweep.offset);
+            let asked = i16::try_from(sweep.asks.len()).expect("步数在 i16 内");
+            if asked != steps {
+                mismatch += 1;
+            }
+            match (sweep.stopped_by_window, sweep.stopped_by_fragment) {
+                (true, true) => both_at_once += 1,
+                (true, false) => window_first += 1,
+                (false, true) => fragment_first += 1,
+                (false, false) => panic!("循环必然结束在某一枚上界上"),
+            }
+            println!(
+                "dy {dy:+} xdiff {xdiff:+}：xrow {} yrow {} offset {:>2}｜闭式 窗{w} 片{f} ⇒ {steps}｜台账 {asked}｜止于 窗{:?} 片{:?}｜窗口先 {} 片段先 {} 同时 {}",
+                sweep.xrow,
+                sweep.yrow,
+                sweep.offset,
+                sweep.stopped_by_window,
+                sweep.stopped_by_fragment,
+                w < f,
+                f < w,
+                w == f,
+            );
+        }
+    }
+    println!(
+        "70 格：闭式≢台账 {mismatch}｜止于窗口界 {window_first}／止于片段界 {fragment_first}／两界同至 {both_at_once}"
+    );
+    println!("---- 撤掉两枚上界（放开到窗 95 字节／片 10 字节）之后多答的格 ----");
+    let mut extra = 0usize;
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let bits = shrapnel_bitmap(set, fine);
+            for dy in -4i16..=9 {
+                for xdiff in [-1i8, 0, 1, 2, 3] {
+                    for status in [2u8, 4] {
+                        for pix in 0u8..=6 {
+                            let mut fliers = [Flier::default(); FLIER_SLOTS];
+                            fliers[0] = p309_at(&frag, status, status, pix, dy, xdiff, 0x20);
+                            let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+                            let prod = sabotage_domain::shrapnel_hits_flier(
+                                &frag, &fliers, &bits, &windows,
+                            );
+                            let uncapped = p314_uncapped(&frag, &fliers, &bits, &windows);
+                            if prod.is_none() && uncapped.is_some() {
+                                extra += 1;
+                                if extra <= 12 {
+                                    println!(
+                                        "多答一格：set {set} fine {fine} dy {dy:+} xdiff {xdiff:+} st {status} pix {pix} ⇒ 槽 {uncapped:?}"
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    println!("48,020 格里被两枚上界截断掉的答案共 {extra} 格");
+}
+
+/// P314 工装：**撤掉两枚上界**的扫掠克隆——只要 `frag_byte` 还在 10 字节内、窗口下标还在
+/// 95 字节窗口内就一直走，用来量"截断本身吃掉了多少答案"。
+fn p314_uncapped(
+    frag: &Shrapnel,
+    fliers: &[Flier; FLIER_SLOTS],
+    bits: &[u8; 10],
+    windows: &[[u8; sabotage_domain::FLIER_BMP_WINDOW]; FLIER_SLOTS],
+) -> Option<u8> {
+    for (slot, flier) in fliers.iter().enumerate() {
+        if flier.old_status == 0 || flier.status == 0 {
+            continue;
+        }
+        let xdiff = frag.x_column.wrapping_sub(flier.old_x_column);
+        if xdiff >= 4 && xdiff != 0xff {
+            continue;
+        }
+        let dy = frag.y.wrapping_sub(flier.old_y);
+        let (xrow, yrow) = if dy >= 0xfc {
+            (dy.wrapping_neg(), 0)
+        } else if dy >= 10 {
+            continue;
+        } else {
+            (0, dy)
+        };
+        let offset = i16::from(yrow) * 10 + i16::from(xdiff as i8);
+        let window = &windows[slot];
+        let mut frag_byte = usize::from(xrow) * 2;
+        let mut step = 0i16;
+        while frag_byte < 10 {
+            let first = offset + 4 * step;
+            let second = first + 1;
+            if offset >= 0 && first < 95 && bits[frag_byte] & 0x7f & window[first as usize] != 0 {
+                return Some(slot as u8);
+            }
+            if frag_byte + 1 >= 10 {
+                break;
+            }
+            if offset != 3
+                && second < 95
+                && bits[frag_byte + 1] & 0x7f & window[second as usize] != 0
+            {
+                return Some(slot as u8);
+            }
+            frag_byte += 2;
+            step += 1;
+        }
+    }
+    None
+}
+
+/// P314 探针 5：返回的**槽号**决定了尾那笔用谁的字段——把两枚能答的精灵摆进不同槽，
+/// 打印生产返回的槽与该槽精灵的 `(old_y, old_x_column, old_x_pixel, x_velocity)`，
+/// 再换槽对拍：同一对格子换槽 ⇒ 尾字段整套跟着换。
+#[test]
+#[ignore = "P314 probe: the returned slot decides which record the tail spends"]
+fn probe_p314_slot_swap_domain() {
+    let (_probe, frag, _base) = p307_base();
+    let bits = shrapnel_bitmap(6, 3);
+    let a = (2u8, 3u8, 0i16, 0i8);
+    let b = (2u8, 4u8, 2i16, 1i8);
+    for (slot_a, slot_b) in [(0usize, 1usize), (2usize, 0usize), (3usize, 1usize)] {
+        let fliers = p314_two_slot_fliers(&frag, a, slot_a, b, slot_b);
+        let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+        let Some(slot) = sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &bits, &windows)
+        else {
+            println!("槽 ({slot_a},{slot_b})：生产不答话");
+            continue;
+        };
+        let spent = fliers[usize::from(slot)];
+        let other = fliers[if usize::from(slot) == slot_a {
+            slot_b
+        } else {
+            slot_a
+        }];
+        println!(
+            "槽 ({slot_a},{slot_b})：返回槽 {slot} ⇒ 尾用 A{:?} 字段 (y {}, col {}, pix {:#04x}, vx {:#04x})；另一枚 (y {}, col {}, pix {:#04x}) 留着",
+            if usize::from(slot) == slot_a {
+                "格 A"
+            } else {
+                "格 B"
+            },
+            spent.old_y,
+            spent.old_x_column,
+            spent.old_x_pixel,
+            spent.x_velocity,
+            other.old_y,
+            other.old_x_column,
+            other.old_x_pixel,
+        );
+    }
+}
+
+/// P314 工装：`(set, fine)` 图形板上**只留槽 0 那一发弹片**——其余 13 个槽位的记录整条
+/// 抹平（`$534A` 的 `status >= 3` 门因此对它们关着），于是"一帧内谁先吃掉谁"完全由
+/// `shrapnel_hits_flier` 的**槽序**决定，不会被别的弹片各吃一枚混掉。
+fn p314_solo_frag_board(set: u8, fine: u8) -> (SemanticMachine, Shrapnel, [u8; 10]) {
+    let (mut m, frag, bits) = p310_art_board(set, fine);
+    for slot in 1..SHRAPNEL_SLOTS {
+        poke_record(&mut m, slot, &Shrapnel::default());
+    }
+    let after = m.domain_snapshot();
+    assert_eq!(
+        after.shrapnel.iter().filter(|s| s.status >= 3).count(),
+        1,
+        "只有槽 0 那一发过大弹片门"
+    );
+    (m, frag, bits)
+}
+
+/// P314 工装：在**单发板**上摆好精灵跑 `frames` 帧；除槽 0 记录以外的槽位一律抹平。
+fn p314_solo_frames(
+    set: u8,
+    fine: u8,
+    fliers: &[Flier; FLIER_SLOTS],
+    frames: usize,
+) -> Vec<P310Frame> {
+    let (mut m, _frag, _bits) = p314_solo_frag_board(set, fine);
+    p307_write_fliers(&mut m, fliers);
+    (0..frames)
+        .map(|_| {
+            let f = p306_frame(&mut m);
+            p307_law_one(&m, &f, &format!("set {set} fine {fine} 单发板"));
+            P310Frame {
+                report: f.report,
+                score: f.post.score,
+                cursor: f.post.shrapnel_cursor,
+                rng: f.rng,
+                ink: p306_ink(&m, &f.page_before, &f.page_after),
+                slots: f.post.shrapnel,
+                fliers: f.post.fliers,
+            }
+        })
+        .collect()
+}
+
+/// P314 探针 6：机器级——**单发板**（只槽 0 一发弹片过 `$5354` 门）上两枚都能答的板，
+/// 帧 0 只退役**低槽**那枚（另一枚活着），帧 1 才可能轮到它；四块"只摆一枚"的板做对照，
+/// 外加"整板多发"的对照——那一板上一帧退役两枚，因为**每发弹片各吃一枚**，
+/// "一帧一枚"是**每次调用**的限额，不是整帧的限额。
+#[test]
+#[ignore = "P314 probe: one fragment retires one flier per frame, low slot first"]
+fn probe_p314_two_flier_machine() {
+    let (_m, frag, bits) = p314_solo_frag_board(3, 3);
+    let a = (2u8, 3u8, 0i16, 0i8);
+    let b = (2u8, 4u8, 2i16, 1i8);
+    println!(
+        "单发板 set 3 fine 3 片段 [{bits:02x?}]｜弹片 y {} col {}",
+        frag.y, frag.x_column
+    );
+    for (tag, cell) in [("A dy0 col0 pix3", a), ("B dy+2 col+1 pix4", b)] {
+        let one = p314_cell(&frag, &bits, cell.0, cell.1, cell.2, cell.3);
+        let sweep = p312_sweep_cell(&frag, &bits, cell.0, cell.1, cell.2, cell.3);
+        let hit = sweep.answered.expect("探针前提：两枚单独都能答");
+        println!(
+            "{tag}：生产 {:?}／只首测 {:?}／只第二测 {:?}／算尺 {:?}｜答在步 {} 测 {} 片段字节 {} 窗口下标 {}（offset {}）",
+            one.prod, one.first_only, one.second_only, one.oracle, hit.step, hit.test, hit.frag, hit.index, sweep.offset
+        );
+    }
+    let none = [Flier::default(); FLIER_SLOTS];
+    let boards: [(&str, [P314SlotPlace; 2]); 6] = [
+        ("两枚：A 在槽 1（低），B 在槽 2（高）", [(1, a), (2, b)]),
+        ("两枚换槽：B 在槽 1（低），A 在槽 2（高）", [(1, b), (2, a)]),
+        ("只摆 A，在槽 1", [(1, a), (0, (0, 0, 0, 0))]),
+        ("只摆 A，在槽 2", [(2, a), (0, (0, 0, 0, 0))]),
+        ("只摆 B，在槽 1", [(1, b), (0, (0, 0, 0, 0))]),
+        ("只摆 B，在槽 2", [(2, b), (0, (0, 0, 0, 0))]),
+    ];
+    for (tag, pairs) in boards {
+        let mut fliers = none;
+        for (slot, cell) in pairs {
+            if slot != 0 {
+                fliers[slot] = p309_at(&frag, cell.0, cell.0, cell.1, cell.2, cell.3, 0x20);
+            }
+        }
+        let rows = p314_solo_frames(3, 3, &fliers, 3);
+        println!("---- {tag} ----");
+        for (index, row) in rows.iter().enumerate() {
+            let r = &row.report;
+            println!(
+                "帧 {index}：尾{}/试{}/片{} 前{}自{}后{}覆{}｜分 {} 游标 {:#04x} rng {:#06x} 墨{:>3}｜枚 0 st {:#04x}｜枚 1 st {:#04x} (镜 y {}, col {}, pix {:#04x})｜枚 2 st {:#04x} (镜 y {}, col {}, pix {:#04x})｜枚 3 st {:#04x}",
+                r.hit_tails,
+                r.frag_attempts,
+                r.frags,
+                r.frags_ahead,
+                r.frags_self,
+                r.frags_behind,
+                r.frags_overwritten,
+                row.score.lo,
+                row.cursor,
+                row.rng,
+                row.ink.len(),
+                row.fliers[0].status,
+                row.fliers[1].status,
+                row.fliers[1].old_y,
+                row.fliers[1].old_x_column,
+                row.fliers[1].old_x_pixel,
+                row.fliers[2].status,
+                row.fliers[2].old_y,
+                row.fliers[2].old_x_column,
+                row.fliers[2].old_x_pixel,
+                row.fliers[3].status,
+            );
+        }
+    }
+    println!("---- 对照：整板多发（不清其它弹片）同一对摆位 ----");
+    let (mut m, frag2, _bits2) = p310_art_board(3, 3);
+    let mut two = none;
+    two[1] = p309_at(&frag2, a.0, a.0, a.1, a.2, a.3, 0x20);
+    two[2] = p309_at(&frag2, b.0, b.0, b.1, b.2, b.3, 0x20);
+    p307_write_fliers(&mut m, &two);
+    for index in 0..3 {
+        let f = p306_frame(&mut m);
+        p307_law_one(&m, &f, "整板多发对照");
+        println!(
+            "帧 {index}：尾{}/试{}/片{}｜分 {}｜枚 1 st {:#04x}｜枚 2 st {:#04x}",
+            f.report.hit_tails,
+            f.report.frag_attempts,
+            f.report.frags,
+            m.current_score(),
+            f.post.fliers[1].status,
+            f.post.fliers[2].status,
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// P314 证人
+// ---------------------------------------------------------------------------
+
+/// P314 证人一：同一格里那**两次读的先后**在返回值上不留痕迹。
+///
+/// 把 P305–P313 那一次真落地造板上的弹片图形逐张搬到 980 格（14 行 `dy -4..=+9` × 5 列
+/// `xdiff -1..=+3` × 14 枚姿态 `st ∈ {2,4}` × `pix 0..=6`）上问一遍，49 张图形共 48,020 格，
+/// 每格问四种算尺（生产／把奇数字节静音＝只剩首测有声／把偶数字节静音＝只剩第二测有声／
+/// 完全不看那条循环的闭式算尺）。三件事同时成立：
+/// ① 生产 ≡ 独立算尺 **48,020 格零例外**——算尺只问"这一格里存不存在一次会中的读"，
+///    不问谁先问、不问循环是 do-while、也不问跨槽有没有提前返回 ⇒ **先后与提前返回改不了"哪一格答"**；
+/// ② 每张图形上"答话格数 == 两支合起来能救的格数"（`答首测 + 答第二测 == 两支 + 只首测 + 只第二测`），
+///    而且**遮挡总数 == 两支都能救的格数**（`同一步 + 晚一步 == 两支`，总计 2,689 == 2,689）——
+///    先问的那一次真的吃掉后一次，但吃掉的只是"台账记为第几测"，不是答案本身；
+/// ③ 把另一测静音**永远不会把答案提前**（`更早 == 0`，49 张全零）：被掩掉的那一测只会让扫掠
+///    走得更远（`dy -3 xdiff 0` 生产答在步 0 测 1，只留首测就一路跑到步 1 的片段字节 8/窗口 4 才停）。
+#[test]
+fn the_order_of_the_two_reads_leaves_no_trace_in_the_answer() {
+    let (_probe, frag, _base) = p307_base();
+    // 每张图形一行：[fine, 两支都能救, 只首测能救, 只第二测能救, 都救不了, 答首测, 答第二测, 同步步遮挡, 晚一步遮挡]
+    const CENSUS: [[usize; 9]; 49] = [
+        [0, 0, 0, 0, 980, 0, 0, 0, 0],             // set 0
+        [1, 0, 0, 0, 980, 0, 0, 0, 0],             // set 0
+        [2, 0, 0, 0, 980, 0, 0, 0, 0],             // set 0
+        [3, 0, 0, 0, 980, 0, 0, 0, 0],             // set 0
+        [4, 0, 0, 0, 980, 0, 0, 0, 0],             // set 0
+        [5, 0, 0, 0, 980, 0, 0, 0, 0],             // set 0
+        [6, 0, 0, 0, 980, 0, 0, 0, 0],             // set 0
+        [0, 0, 101, 0, 879, 101, 0, 0, 0],         // set 1
+        [1, 0, 101, 0, 879, 101, 0, 0, 0],         // set 1
+        [2, 0, 103, 0, 877, 103, 0, 0, 0],         // set 1
+        [3, 0, 101, 0, 879, 101, 0, 0, 0],         // set 1
+        [4, 0, 0, 107, 873, 0, 107, 0, 0],         // set 1
+        [5, 0, 0, 105, 875, 0, 105, 0, 0],         // set 1
+        [6, 0, 0, 104, 876, 0, 104, 0, 0],         // set 1
+        [0, 0, 162, 0, 818, 162, 0, 0, 0],         // set 2
+        [1, 0, 170, 0, 810, 170, 0, 0, 0],         // set 2
+        [2, 0, 133, 0, 847, 133, 0, 0, 0],         // set 2
+        [3, 0, 168, 0, 812, 168, 0, 0, 0],         // set 2
+        [4, 0, 0, 208, 772, 0, 208, 0, 0],         // set 2
+        [5, 0, 0, 170, 810, 0, 170, 0, 0],         // set 2
+        [6, 0, 0, 164, 816, 0, 164, 0, 0],         // set 2
+        [0, 0, 233, 0, 747, 233, 0, 0, 0],         // set 3
+        [1, 0, 225, 0, 755, 225, 0, 0, 0],         // set 3
+        [2, 100, 119, 7, 754, 211, 15, 46, 54],    // set 3
+        [3, 149, 59, 23, 749, 197, 34, 69, 80],    // set 3
+        [4, 98, 3, 131, 748, 52, 180, 45, 53],     // set 3
+        [5, 0, 0, 233, 747, 0, 233, 0, 0],         // set 3
+        [6, 0, 0, 229, 751, 0, 229, 0, 0],         // set 3
+        [0, 0, 382, 0, 598, 382, 0, 0, 0],         // set 4
+        [1, 0, 382, 0, 598, 382, 0, 0, 0],         // set 4
+        [2, 141, 98, 20, 721, 232, 27, 53, 88],    // set 4
+        [3, 157, 71, 18, 734, 221, 25, 65, 92],    // set 4
+        [4, 149, 9, 113, 709, 78, 193, 61, 88],    // set 4
+        [5, 116, 15, 123, 726, 46, 208, 31, 85],   // set 4
+        [6, 0, 0, 236, 744, 0, 236, 0, 0],         // set 4
+        [0, 0, 510, 0, 470, 510, 0, 0, 0],         // set 5
+        [1, 0, 488, 0, 492, 488, 0, 0, 0],         // set 5
+        [2, 195, 242, 18, 525, 427, 28, 66, 129],  // set 5
+        [3, 224, 49, 61, 646, 233, 101, 150, 74],  // set 5
+        [4, 194, 14, 245, 527, 100, 353, 74, 120], // set 5
+        [5, 99, 6, 203, 672, 38, 270, 28, 71],     // set 5
+        [6, 0, 0, 320, 660, 0, 320, 0, 0],         // set 5
+        [0, 0, 520, 0, 460, 520, 0, 0, 0],         // set 6
+        [1, 0, 504, 0, 476, 504, 0, 0, 0],         // set 6
+        [2, 196, 298, 12, 474, 483, 23, 61, 135],  // set 6
+        [3, 329, 142, 80, 429, 450, 101, 262, 67], // set 6
+        [4, 350, 48, 119, 463, 353, 164, 278, 72], // set 6
+        [5, 192, 10, 307, 471, 89, 420, 68, 124],  // set 6
+        [6, 0, 0, 467, 513, 0, 467, 0, 0],         // set 6
+    ];
+    let mut seen: Vec<[usize; 9]> = Vec::new();
+    let mut earlier = 0usize;
+    let mut mismatch = 0usize;
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let c = p314_order_census(&frag, &shrapnel_bitmap(set, fine));
+            assert_eq!(
+                c.both + c.only_first + c.only_second + c.neither,
+                980,
+                "set {set} fine {fine}：四类必须铺满 980 格"
+            );
+            assert_eq!(
+                c.answered_first + c.answered_second,
+                c.both + c.only_first + c.only_second,
+                "set {set} fine {fine}：答话格数 == 两测合起来能救的格数（先后不增不减）"
+            );
+            assert_eq!(
+                c.same_step_double + c.later_step,
+                c.both,
+                "set {set} fine {fine}：每一格「两支都能」都被真吃掉一次读"
+            );
+            assert_eq!(
+                (c.earlier_step, c.oracle_mismatch),
+                (0, 0),
+                "set {set} fine {fine}：静音另一测从不提前答案，生产从不符独立算尺"
+            );
+            earlier += c.earlier_step;
+            mismatch += c.oracle_mismatch;
+            seen.push([
+                usize::from(fine),
+                c.both,
+                c.only_first,
+                c.only_second,
+                c.neither,
+                c.answered_first,
+                c.answered_second,
+                c.same_step_double,
+                c.later_step,
+            ]);
+        }
+    }
+    assert_eq!(seen, CENSUS.to_vec(), "49 张图形的次序普查与硬码不同");
+    let total = |column: usize| -> usize { seen.iter().map(|row| row[column]).sum() };
+    assert_eq!(
+        (
+            total(1),
+            total(2),
+            total(3),
+            total(4),
+            total(5) + total(6),
+            total(7),
+            total(8)
+        ),
+        (2689, 5466, 3823, 36042, 11978, 1357, 1332),
+        "48,020 格的总计：两支 2,689／只首测 5,466／只第二测 3,823／都救不了 36,042｜答话 11,978｜同步 1,357＋更晚 1,332"
+    );
+    assert_eq!(
+        total(1) + total(2) + total(3) + total(4),
+        49 * 980,
+        "总计铺满 48,020 格"
+    );
+    assert_eq!(
+        (total(7) + total(8), earlier, mismatch),
+        (total(1), 0, 0),
+        "★遮挡总数 == 两支都能救的格数，更早恒 0，生产 ≡ 独立算尺"
+    );
+
+    // ---- 具名格：两张"只有一半有声"的图形把先后照出来。 ----
+    let bits = shrapnel_bitmap(6, 3);
+    assert_eq!(
+        bits,
+        [0xf0, 0x81, 0xf8, 0x83, 0xf8, 0x87, 0x98, 0x86, 0x90, 0x82],
+        "set 6 fine 3 的片段图形"
+    );
+    // `dy -4 xdiff 0`：步 0 首测读片段字节 8（`$80`＝暗）读空，第二测读字节 9 中窗口第 1 格。
+    assert_eq!(
+        p314_cell(&frag, &bits, 2, 3, -4, 0),
+        P314Cell {
+            prod: Some(0),
+            first_only: None,
+            second_only: Some(0),
+            oracle: Some(0),
+        },
+        "`dy -4 xdiff 0`：首测读空、第二测答，生产答的正是第二测那一次"
+    );
+    // 对偶面：`dy -1 xdiff +2` 只有首测能答。
+    assert_eq!(
+        p314_cell(&frag, &bits, 2, 3, -1, 2),
+        P314Cell {
+            prod: Some(0),
+            first_only: Some(0),
+            second_only: None,
+            oracle: Some(0),
+        },
+        "`dy -1 xdiff +2`：反过来只有首测有声——两道门与奇偶配对在 P313 已钉死"
+    );
+    for (dy, xdiff) in [(1i16, 1i8), (2, -1), (4, 0)] {
+        assert_eq!(
+            p314_cell(&frag, &bits, 2, 3, dy, xdiff),
+            P314Cell {
+                prod: None,
+                first_only: None,
+                second_only: None,
+                oracle: None,
+            },
+            "dy {dy:+} xdiff {xdiff:+}：四把算尺齐哑——先不问的东西不存在，谈不上先后"
+        );
+    }
+
+    // ---- 具名台账：静音另一测只会把扫掠推远，不会提前答案。 ----
+    let ledgers = p314_ledgers(&frag, &bits, 2, 3, -3, 0);
+    let hit = ledgers
+        .prod
+        .answered
+        .as_ref()
+        .expect("前提：生产在这一格答话");
+    assert_eq!(
+        (
+            hit.step,
+            hit.test,
+            hit.frag,
+            hit.index,
+            ledgers.prod.asks.len()
+        ),
+        (0, 1, 7, 1, 1),
+        "dy -3 xdiff 0：生产答步 0 测 1 片段字节 7 窗口 1，一步就停"
+    );
+    assert_eq!(
+        ledgers.second_only.answered.as_ref(),
+        Some(hit),
+        "只剩第二测：答话逐字段同一次"
+    );
+    assert!(
+        ledgers.first_only.answered.is_none() && ledgers.first_only.asks.len() == 2,
+        "只剩首测：一路走到步 1（片段字节 8/窗口 4 与 9/窗口 5）才止于片段界，一格也不答"
+    );
+    let crossed = p314_ledgers(&frag, &bits, 2, 3, -1, 0);
+    let crossed_hit = crossed
+        .first_only
+        .answered
+        .expect("前提：只剩首测时这一格仍然答话");
+    assert_eq!(
+        (crossed_hit.step, crossed_hit.test, crossed_hit.frag, crossed_hit.index),
+        (3, 0, 8, 12),
+        "dy -1 xdiff 0：答案本在步 0 测 1；抹掉第二测后同一枚要走到步 3 才撞上首测——这就是遮挡里那 1,332 格"
+    );
+}
+
+/// P314 证人二：**槽号是这台机器唯一看得见的先后**。
+///
+/// 同一次扫掠里两枚都能答时，返回值只跟槽号走：把 P313 那张"两支都能答"的图（`set 6 fine 3`）
+/// 摆上 5 对格子（另有一对里有一枚单独就不答，照登）× 12 个有序槽对 ＝ 60 个摆位，
+/// 生产 60/60 等于 `min(slot)`，撤掉跨槽提前返回的变体 60/60 等于 `max(slot)`——
+/// 提前返回就是"低槽吃掉高槽"的全部因由。命中早晚不是因由：**只有 30/60 摆位碰巧与槽序一致**，
+/// 另外 30 个摆位里更早答的那枚明明在高槽，生产照样返回低槽。
+/// 机器级同一件事：尾那笔花的是**返回槽**那枚的字段，与谁先命中无关（三格对拍）。
+#[test]
+fn the_slot_number_is_the_only_order_the_machine_can_see() {
+    let (_probe, frag, _base) = p307_base();
+    let bits = shrapnel_bitmap(6, 3);
+    // (dy_a, xdiff_a, pix_a, dy_b, xdiff_b, pix_b)
+    const PAIRS: [(i16, i8, u8, i16, i8, u8); 6] = [
+        (0, 0, 3, 1, 0, 3),
+        (0, 0, 3, 2, 1, 4),
+        (-1, 0, 3, 0, 1, 3),
+        (-2, 1, 2, 3, 2, 5),
+        (0, 0, 3, 0, 0, 4),
+        (-1, 0, 3, -1, 0, 2),
+    ];
+    let mut rows = 0usize;
+    let mut min_holds = 0usize;
+    let mut last_holds = 0usize;
+    let mut follows_hit = 0usize;
+    let mut single_test_min = 0usize;
+    let mut skipped: Vec<(P314Place, P314Place)> = Vec::new();
+    for &(dy_a, xd_a, pix_a, dy_b, xd_b, pix_b) in PAIRS.iter() {
+        let a = (2u8, pix_a, dy_a, xd_a);
+        let b = (2u8, pix_b, dy_b, xd_b);
+        if p314_cell(&frag, &bits, a.0, a.1, a.2, a.3).prod.is_none()
+            || p314_cell(&frag, &bits, b.0, b.1, b.2, b.3).prod.is_none()
+        {
+            skipped.push((a, b));
+            continue;
+        }
+        let lead_a = p312_sweep_cell(&frag, &bits, a.0, a.1, a.2, a.3)
+            .answered
+            .expect("A 单独能答");
+        let lead_b = p312_sweep_cell(&frag, &bits, b.0, b.1, b.2, b.3)
+            .answered
+            .expect("B 单独能答");
+        let earlier_is_a = (lead_a.step, lead_a.test) < (lead_b.step, lead_b.test);
+        for slot_a in 0..FLIER_SLOTS {
+            for slot_b in 0..FLIER_SLOTS {
+                if slot_a == slot_b {
+                    continue;
+                }
+                let fliers = p314_two_slot_fliers(&frag, a, slot_a, b, slot_b);
+                let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+                let lo = slot_a.min(slot_b) as u8;
+                let hi = slot_a.max(slot_b) as u8;
+                let prod = sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &bits, &windows);
+                let last = p314_sweep_variant(&frag, &fliers, &bits, &windows, true, true, true);
+                let first_only =
+                    p314_sweep_variant(&frag, &fliers, &bits, &windows, true, false, false);
+                let second_only =
+                    p314_sweep_variant(&frag, &fliers, &bits, &windows, false, true, false);
+                rows += 1;
+                min_holds += usize::from(prod == Some(lo));
+                last_holds += usize::from(last == Some(hi));
+                let earlier_slot = if earlier_is_a {
+                    slot_a as u8
+                } else {
+                    slot_b as u8
+                };
+                follows_hit += usize::from(prod == Some(earlier_slot));
+                single_test_min += usize::from(first_only == Some(lo) && second_only == Some(lo));
+                assert_eq!(
+                    (prod, last),
+                    (Some(lo), Some(hi)),
+                    "A{a:?} 槽 {slot_a}／B{b:?} 槽 {slot_b}：生产答低槽、撤掉提前返回就答高槽"
+                );
+            }
+        }
+    }
+    assert_eq!(
+        skipped,
+        vec![((2, 2, -2, 1), (2, 5, 3, 2))],
+        "唯一被跳过的一对：`B(2, 5, +3, +2)` 单独摆时就不答（`offset` 与片段字节对不上），拿不到两枚都能答的前提"
+    );
+    assert_eq!(
+        (rows, min_holds, last_holds),
+        (60, 60, 60),
+        "60 个摆位：生产恒 == min(slot)，撤掉提前返回恒 == max(slot)"
+    );
+    assert_eq!(
+        follows_hit, 30,
+        "★只有半数摆位与命中早晚一致——命中次序不是因由，一致的那 30 格是巧合"
+    );
+    assert_eq!(
+        single_test_min, 48,
+        "两支都开时恒 min(slot)；只留一测时有 12 格落到高槽——那一测让低槽那枚根本读不中"
+    );
+
+    // 具名反例：A 与 B 同步（步 0），B 在测 0 答（早于测 1），A 在低槽照样吃掉 B。
+    let a = (2u8, 3u8, 0i16, 0i8);
+    let b = (2u8, 4u8, 2i16, 1i8);
+    let lead_a = p312_sweep_cell(&frag, &bits, a.0, a.1, a.2, a.3)
+        .answered
+        .expect("A 能答");
+    let lead_b = p312_sweep_cell(&frag, &bits, b.0, b.1, b.2, b.3)
+        .answered
+        .expect("B 能答");
+    assert_eq!(
+        ((lead_a.step, lead_a.test), (lead_b.step, lead_b.test)),
+        ((0, 1), (0, 0)),
+        "A 答在步 0 测 1、B 答在步 0 测 0——同一步里 B 先"
+    );
+    for (slot_a, slot_b, want) in [(0usize, 1usize, 0u8), (1usize, 0usize, 0u8), (3, 1, 1)] {
+        let fliers = p314_two_slot_fliers(&frag, a, slot_a, b, slot_b);
+        let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+        let prod = sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &bits, &windows);
+        assert_eq!(
+            prod,
+            Some(want),
+            "A 槽 {slot_a}／B 槽 {slot_b}：返回的只是低槽，B 更早也轮不到它"
+        );
+    }
+
+    // ---- 机器级：返回的槽号决定尾那笔花谁的字段。 ----
+    let spend = |slot_a: usize, slot_b: usize| -> (u8, (u8, u8, u8), (u8, u8, u8)) {
+        let fliers = p314_two_slot_fliers(&frag, a, slot_a, b, slot_b);
+        let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+        let slot = sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &bits, &windows)
+            .expect("这两枚单独都能答");
+        let spent = fliers[usize::from(slot)];
+        let other = fliers[if usize::from(slot) == slot_a {
+            slot_b
+        } else {
+            slot_a
+        }];
+        assert_eq!(spent.x_velocity, 0x20, "被花掉的那枚带着摆进去的速度字段");
+        (
+            slot,
+            (spent.old_y, spent.old_x_column, spent.old_x_pixel),
+            (other.old_y, other.old_x_column, other.old_x_pixel),
+        )
+    };
+    assert_eq!(
+        spend(0, 1),
+        (0, (18, 5, 3), (16, 4, 4)),
+        "槽 (0,1)：尾花 A 的字段，B 留着"
+    );
+    assert_eq!(
+        spend(2, 0),
+        (0, (16, 4, 4), (18, 5, 3)),
+        "槽 (2,0)：同样的两格换槽 ⇒ 尾改花 B 的字段"
+    );
+    assert_eq!(
+        spend(3, 1),
+        (1, (16, 4, 4), (18, 5, 3)),
+        "槽 (3,1)：低槽换成 1，尾仍跟着槽号走"
+    );
+}
+
+/// P314 证人三：**"一帧一枚"是每次调用的限额，不是整帧的限额**。
+///
+/// 调用级：一次 `shrapnel_hits_flier` 只返回一个槽——把跨槽的提前返回撤掉（`last_slot`），
+/// 同一块板就多出一个**不同**的槽（`max`），说明"另一枚本来也中，只是轮不到"。
+///
+/// ★帧级实测**推翻**了本批原先的设计意图：在一块"只有槽 0 一发弹片过 `$534A` 门"的单发板上
+/// 摆两枚都能答的精灵，**帧 0 就把两枚一起退役**（尾 2），换槽也一样。原因不在扫掠——
+/// `tails.burst` 的 `AddShrapnel` 在本帧的后续槽位又造出新弹片记录，那一枚被**别的弹片槽位**吃掉。
+/// 于是"低槽先吃、另一枚等下一帧"这条命题只在**单次调用级**成立（上面的 60 摆位已钉死），
+/// 在帧级**没有证到**；要证帧级得另设一块禁 burst 的域侧板（排队项 (1)）。
+/// 这里照登帧级数据，包括"只摆一枚"与"整板多发"两块对照。
+#[test]
+fn one_call_retires_one_flier_but_a_frame_can_retire_two() {
+    let (_m, frag, bits) = p314_solo_frag_board(3, 3);
+    assert_eq!(
+        (frag.y, frag.x_column),
+        (18, 5),
+        "单发板：槽 0 那一发弹片的位置"
+    );
+    let a = (2u8, 3u8, 0i16, 0i8);
+    let b = (2u8, 4u8, 2i16, 1i8);
+    assert_eq!(
+        p314_cell(&frag, &bits, a.0, a.1, a.2, a.3),
+        P314Cell {
+            prod: Some(0),
+            first_only: None,
+            second_only: Some(0),
+            oracle: Some(0),
+        },
+        "A（dy 0 列 0 像素 3）靠第二测答"
+    );
+    assert_eq!(
+        p314_cell(&frag, &bits, b.0, b.1, b.2, b.3),
+        P314Cell {
+            prod: Some(0),
+            first_only: Some(0),
+            second_only: Some(0),
+            oracle: Some(0),
+        },
+        "B（dy +2 列 +1 像素 4）两支都能答"
+    );
+    let lead_a = p312_sweep_cell(&frag, &bits, a.0, a.1, a.2, a.3)
+        .answered
+        .expect("A 能答");
+    let lead_b = p312_sweep_cell(&frag, &bits, b.0, b.1, b.2, b.3)
+        .answered
+        .expect("B 能答");
+    assert_eq!(
+        (lead_a.step, lead_a.test, lead_a.frag, lead_a.index),
+        (2, 1, 5, 9),
+        "A 答在步 2 测 1（offset 0）"
+    );
+    assert_eq!(
+        (lead_b.step, lead_b.test, lead_b.frag, lead_b.index),
+        (1, 0, 2, 25),
+        "B 答在步 1 测 0（offset 21）——B 更早"
+    );
+
+    // ---- 调用级：一次调用只花一枚，撤掉提前返回就露出另一枚。 ----
+    for (slot_a, slot_b) in [(1usize, 2usize), (2, 1)] {
+        let fliers = p314_two_slot_fliers(&frag, a, slot_a, b, slot_b);
+        let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+        let prod = sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &bits, &windows);
+        let last = p314_sweep_variant(&frag, &fliers, &bits, &windows, true, true, true);
+        assert_eq!(
+            (prod, last),
+            (
+                Some(slot_a.min(slot_b) as u8),
+                Some(slot_a.max(slot_b) as u8)
+            ),
+            "槽 ({slot_a},{slot_b})：生产只答低槽，撤掉提前返回才露出高槽"
+        );
+    }
+
+    // ---- 帧级实测（★没证到"一帧一枚"，照登反例数据）。 ----
+    let place = |pairs: [P314SlotPlace; 2]| -> [Flier; FLIER_SLOTS] {
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        for (slot, cell) in pairs {
+            if slot != 0 {
+                fliers[slot] = p309_at(&frag, cell.0, cell.0, cell.1, cell.2, cell.3, 0x20);
+            }
+        }
+        fliers
+    };
+    let both = place([(1, a), (2, b)]);
+    let frames = p314_solo_frames(3, 3, &both, 3);
+    let first = &frames[0];
+    assert_eq!(
+        (
+            first.report.hit_tails,
+            first.report.frag_attempts,
+            first.report.frags,
+            first.report.frags_ahead,
+            first.report.frags_self,
+            first.report.frags_behind,
+            first.report.frags_overwritten,
+        ),
+        (2, 25, 20, 14, 0, 6, 7),
+        "★单发板两枚都能答：帧 0 就开两条尾——一帧两枚，扫掠的限额不是帧的限额"
+    );
+    assert_eq!(
+        (first.score.lo, first.cursor, first.rng, first.ink.len()),
+        (20, 0x03, 0x0f64, 32),
+        "那一帧的分/游标/RNG/墨"
+    );
+    assert!(
+        first.fliers[1].status == 0 && first.fliers[2].status == 0,
+        "两枚都在帧 0 退役（镜像格 A (18,5,3)／B (16,4,4) 留在原位）"
+    );
+    assert_eq!(
+        (
+            first.fliers[1].old_y,
+            first.fliers[1].old_x_column,
+            first.fliers[1].old_x_pixel
+        ),
+        (18, 5, 3),
+        "A 的镜像格"
+    );
+    assert_eq!(
+        (
+            first.fliers[2].old_y,
+            first.fliers[2].old_x_column,
+            first.fliers[2].old_x_pixel
+        ),
+        (16, 4, 4),
+        "B 的镜像格"
+    );
+    for (frame, row) in frames[1..].iter().enumerate() {
+        assert_eq!(
+            (row.report.hit_tails, row.score.lo, row.cursor),
+            (0, 20, 0x03),
+            "帧 {n}：之后再无尾",
+            n = frame + 1
+        );
+    }
+    // 换槽：整条链跟着变（分恒 20，游标与 RNG 全不同）。
+    let swapped = place([(1, b), (2, a)]);
+    let rows = p314_solo_frames(3, 3, &swapped, 1);
+    assert_eq!(
+        (
+            rows[0].report.hit_tails,
+            rows[0].report.frag_attempts,
+            rows[0].report.frags,
+            rows[0].report.frags_ahead,
+            rows[0].report.frags_behind,
+            rows[0].report.frags_overwritten,
+            rows[0].score.lo,
+            rows[0].cursor,
+            rows[0].rng,
+            rows[0].ink.len(),
+        ),
+        (2, 26, 19, 17, 2, 6, 20, 0x02, 0xdedd, 40),
+        "换槽（B 低 A 高）：照样帧 0 两尾，游标 `0x02`、RNG `0xdedd`、墨 40"
+    );
+    // 对照一：只摆一枚（低槽或高槽）——帧上处处相同，槽号在单枚时完全不留痕迹。
+    for solo in [
+        place([(1, a), (0, (0, 0, 0, 0))]),
+        place([(2, a), (0, (0, 0, 0, 0))]),
+    ] {
+        let rows = p314_solo_frames(3, 3, &solo, 3);
+        assert_eq!(
+            (
+                rows[0].report.hit_tails,
+                rows[0].report.frag_attempts,
+                rows[0].score.lo,
+                rows[0].cursor,
+                rows[0].rng,
+            ),
+            (1, 12, 9, 0x0d, 0x8620),
+            "只摆 A：一尾十二发全 ahead、分 9、游标 `0x0d`"
+        );
+        assert_eq!(
+            rows.iter().map(|row| row.ink.len()).collect::<Vec<_>>(),
+            vec![33, 29, 29],
+            "只摆 A 的三帧墨账（摆低槽与摆高槽逐字节同）"
+        );
+    }
+    for solo in [
+        place([(1, b), (0, (0, 0, 0, 0))]),
+        place([(2, b), (0, (0, 0, 0, 0))]),
+    ] {
+        let rows = p314_solo_frames(3, 3, &solo, 3);
+        assert_eq!(
+            rows.iter().map(|row| row.ink.len()).collect::<Vec<_>>(),
+            vec![28, 28, 25],
+            "只摆 B 的三帧墨账（同样与槽号无关）"
+        );
+    }
+    // 对照二：整板多发（不清其它弹片）同一对摆位。
+    let (mut m, frag2, _bits2) = p310_art_board(3, 3);
+    let mut board = [Flier::default(); FLIER_SLOTS];
+    board[1] = p309_at(&frag2, a.0, a.0, a.1, a.2, a.3, 0x20);
+    board[2] = p309_at(&frag2, b.0, b.0, b.1, b.2, b.3, 0x20);
+    p307_write_fliers(&mut m, &board);
+    let frame = p306_frame(&mut m);
+    p307_law_one(&m, &frame, "整板多发对照");
+    assert_eq!(
+        (
+            frame.report.hit_tails,
+            frame.report.frag_attempts,
+            frame.report.frags,
+            m.current_score(),
+        ),
+        (2, 25, 20, 14),
+        "整板多发：帧 0 两尾、分 14——每发弹片各吃一枚"
+    );
+}
