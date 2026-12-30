@@ -8014,3 +8014,771 @@ fn whether_the_skipped_first_test_is_missed_is_the_fragments_own_choice() {
         );
     }
 }
+
+// ---------------------------------------------------------------------------
+// P311：首测的片段字节起点 `xrow * 2`——行距决定读片段图形的哪一列（P310 牙 `N6` 转正）。
+// ---------------------------------------------------------------------------
+
+/// P311 工装：把 P310 牙 `N6` 那条挪位做成**可调开关**的归因扫描。
+///
+/// 与 [`p310_sweep_trace`] 逐行同形，只有一处不同：`start_at_zero` 为真时片段字节从 `0`
+/// 起走，而不是从 `xrow * 2` 起走。★窗口那一侧的下标一位没动——挪的只是片段那一侧，
+/// 所以两版的 `(槽, 步, 下标)` 相同，只差 `片段字节` 那一个数（差值恒 `2 * xrow`）。
+/// 负偏移跳过（`offset >= 0`）两版都留着：本批只问起点，不问 [`p310_sweep_trace`] 那条门。
+/// P311 工装：一次首测的完整读数 `(槽, 步, 片段字节, 窗口下标)`。
+type P311Read = (u8, i16, usize, i16);
+/// P311 工装：表行 `(dy, 生产答话的那一次读（步／片段字节／窗口下标）)`。
+type P311Row = (i16, Option<(i16, usize, i16)>);
+
+fn p311_sweep_trace(
+    frag: &Shrapnel,
+    fliers: &[Flier; FLIER_SLOTS],
+    bits: &[u8; 10],
+    windows: &[[u8; sabotage_domain::FLIER_BMP_WINDOW]; FLIER_SLOTS],
+    start_at_zero: bool,
+) -> Option<P311Read> {
+    for (slot, flier) in fliers.iter().enumerate() {
+        if flier.old_status == 0 || flier.status == 0 {
+            continue;
+        }
+        let xdiff = frag.x_column.wrapping_sub(flier.old_x_column);
+        if xdiff >= 4 && xdiff != 0xff {
+            continue;
+        }
+        let dy = frag.y.wrapping_sub(flier.old_y);
+        let (xrow, yrow) = if dy >= 0xfc {
+            (dy.wrapping_neg(), 0)
+        } else if dy >= 10 {
+            continue;
+        } else {
+            (0, dy)
+        };
+        let offset = i16::from(yrow) * 10 + i16::from(xdiff as i8);
+        let window = &windows[slot];
+        let mut frag_byte = if start_at_zero {
+            0usize
+        } else {
+            usize::from(xrow) * 2
+        };
+        let mut step = 0i16;
+        loop {
+            if offset >= 0 {
+                let raw = offset + 4 * step;
+                if bits[frag_byte] & 0x7f & window[raw.max(0) as usize] != 0 {
+                    return Some((slot as u8, step, frag_byte, raw));
+                }
+            }
+            frag_byte += 1;
+            if offset != 3 {
+                let raw = offset + 4 * step + 1;
+                if bits[frag_byte] & 0x7f & window[raw.max(0) as usize] != 0 {
+                    return Some((slot as u8, step, frag_byte, raw));
+                }
+            }
+            frag_byte += 1;
+            let next_offset = offset + 4 * (step + 1);
+            if next_offset >= 40 || frag_byte >= 10 {
+                break;
+            }
+            step += 1;
+        }
+    }
+    None
+}
+
+/// P311 工装：同一格上"生产"与"起点抹平成 `0`"两版结论折成一个标。
+///
+/// `.` 两版皆不中；`P` **只有生产中**（生产读到更靠后的亮字节，抹平之后那一格读的是空字节）；
+/// `S` 只有起点抹平版中（生产已经走进片段图形的空列，抹平之后撞上前面的亮字节）；
+/// `B` 两版都中（那一格对这条挪位无所谓）。★`P` 与 `S` 是仅有的两种"有后果"，
+/// 一条律若只数 `P` 会漏掉一半。
+fn p311_mark(prod: Option<u8>, shifted: Option<u8>) -> char {
+    match (prod.is_some(), shifted.is_some()) {
+        (false, false) => '.',
+        (true, false) => 'P',
+        (false, true) => 'S',
+        (true, true) => 'B',
+    }
+}
+
+/// P311 探针：片段字节**阶梯**——首测沿步走的字节序列是 `2 * (xrow + step)`，
+/// 行距 `xrow` 只是把整条阶梯往前推 `2 * xrow`。这里把本线一贯图形（set 3、fine 0）
+/// 上每一档 `xrow` 依次读到的片段字节连同掩码后的值一起打出来。
+#[test]
+#[ignore = "P311 probe: which fragment bytes the first test walks through, per xrow"]
+fn probe_p311_fragment_byte_ladder() {
+    for (set, fine) in [(3u8, 0u8), (3, 5), (4, 2)] {
+        let bits = shrapnel_bitmap(set, fine);
+        println!("片段字节 set {set} fine {fine} = {bits:02x?}");
+        for xrow in 0u8..=4 {
+            let mut reads: Vec<(usize, u8)> = Vec::new();
+            let mut frag_byte = usize::from(xrow) * 2;
+            let mut step = 0i16;
+            loop {
+                reads.push((frag_byte, bits[frag_byte] & 0x7f));
+                frag_byte += 2;
+                if 4 * (step + 1) >= 40 || frag_byte >= 10 {
+                    break;
+                }
+                step += 1;
+            }
+            let lit = reads.iter().filter(|&&(_, m)| m != 0).count();
+            println!(
+                "  xrow {xrow}（起点 {}）：依次读 {reads:02x?}｜亮的 {lit} 个{}",
+                usize::from(xrow) * 2,
+                if lit == 0 {
+                    "  ★整条阶梯全空 ⇒ 这一行首测句句不答"
+                } else {
+                    ""
+                }
+            );
+            let flat: Vec<(usize, u8)> = {
+                let mut v = Vec::new();
+                let mut fb = 0usize;
+                let mut st = 0i16;
+                loop {
+                    v.push((fb, bits[fb] & 0x7f));
+                    fb += 2;
+                    if 4 * (st + 1) >= 40 || fb >= 10 {
+                        break;
+                    }
+                    st += 1;
+                }
+                v
+            };
+            println!(
+                "    抹平之后（起点 0）：依次读 {flat:02x?}｜亮的 {} 个",
+                flat.iter().filter(|&&(_, m)| m != 0).count()
+            );
+        }
+    }
+}
+
+/// P311 探针：本线一贯的那块板（set 3、fine 0）上，**起点挪位**在哪些格上有可观察后果。
+///
+/// 五个 `dy`（`-4`…`0` ⇒ `xrow` 4…0）各出一张 14 枚姿态 × `xdiff -1..=+3` 的标表，
+/// 标见 [`p311_mark`]；每表尾行给出该 `dy` 上 `P`/`S`/`B` 的格数。
+#[test]
+#[ignore = "P311 probe: which cells on the usual board notice the xrow * 2 fragment start"]
+fn probe_p311_frag_start_grid() {
+    let (_probe, frag, bits) = p307_base();
+    println!(
+        "片段字节 set 3 fine 0 = {bits:02x?}（偶数下标掩码后 {:?}）",
+        bits.iter().step_by(2).map(|b| b & 0x7f).collect::<Vec<_>>()
+    );
+    for dy in [-4i16, -3, -2, -1, 0] {
+        let xrow = if dy < 0 { (-dy) as u8 } else { 0 };
+        println!(
+            "  dy {dy:+}（xrow {xrow} ⇒ 首测从片段字节 {} 起走）",
+            usize::from(xrow) * 2
+        );
+        let (mut p, mut s, mut b) = (0usize, 0usize, 0usize);
+        for status in [2u8, 4] {
+            for pix in 0u8..=6 {
+                let mut row = format!("    st {status} pix {pix}: ");
+                for xdiff in [-1i8, 0, 1, 2, 3] {
+                    let mut fliers = [Flier::default(); FLIER_SLOTS];
+                    fliers[0] = p309_at(&frag, status, status, pix, dy, xdiff, 0x20);
+                    let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+                    let prod =
+                        sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &bits, &windows);
+                    let shifted = p311_sweep_trace(&frag, &fliers, &bits, &windows, true)
+                        .map(|(slot, ..)| slot);
+                    let mark = p311_mark(prod, shifted);
+                    row.push(mark);
+                    match mark {
+                        'P' => p += 1,
+                        'S' => s += 1,
+                        'B' => b += 1,
+                        _ => {}
+                    }
+                }
+                println!("{row}");
+            }
+        }
+        println!("    dy {dy:+}：P {p} 格／S {s} 格／B {b} 格");
+    }
+}
+
+/// P311 探针：片段图形的**最后一列**（字节 8 与 9）是不是在 49 张图上恒空。
+///
+/// 首测与第二测读的是同一行的偶／奇两个字节，所以"最后一列恒空"＝"`xrow == 4`
+/// （`dy == -4`）那一行在任何图形上都句句不答"——阶梯律的天花板。
+#[test]
+#[ignore = "P311 probe: are the last two fragment bytes empty on every shrapnel bitmap"]
+fn probe_p311_fragment_edge_columns() {
+    let mut edge_empty = 0usize;
+    let mut first_empty = 0usize;
+    let mut odd_last = Vec::new();
+    let mut odd_first = Vec::new();
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let bits = shrapnel_bitmap(set, fine);
+            if bits[8] & 0x7f == 0 && bits[9] & 0x7f == 0 {
+                edge_empty += 1;
+            } else {
+                odd_last.push((set, fine, bits[8], bits[9]));
+            }
+            if bits[0] & 0x7f == 0 && bits[1] & 0x7f == 0 {
+                first_empty += 1;
+            } else {
+                odd_first.push((set, fine, bits[0], bits[1]));
+            }
+        }
+    }
+    println!("49 张图里最后一列（字节 8/9）掩码后全空的：{edge_empty} 张；例外 {odd_last:?}");
+    println!("49 张图里第一列（字节 0/1）掩码后全空的：{first_empty} 张；例外 {odd_first:?}");
+}
+
+/// P311 探针：`dy == -4`（`xrow == 4`）那一行在 49 张图上是否**整行沉默**。
+#[test]
+#[ignore = "P311 probe: does xrow 4 go silent on every shrapnel bitmap"]
+fn probe_p311_row_four_silence() {
+    let (_probe, frag, _base) = p307_base();
+    let mut loud: Vec<(u8, u8, u8, u8, i8)> = Vec::new();
+    let mut cells = 0usize;
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let bits = shrapnel_bitmap(set, fine);
+            for status in [2u8, 4] {
+                for pix in 0u8..=6 {
+                    for xdiff in [-1i8, 0, 1, 2, 3] {
+                        let mut fliers = [Flier::default(); FLIER_SLOTS];
+                        fliers[0] = p309_at(&frag, status, status, pix, -4, xdiff, 0x20);
+                        let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+                        cells += 1;
+                        let prod =
+                            sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &bits, &windows);
+                        if prod.is_some() {
+                            loud.push((set, fine, status, pix, xdiff));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    println!("`dy -4` 全表 {cells} 格：生产中会答的 {loud:?}");
+}
+
+/// P311 探针：几组代表格的**两侧归因**——生产中哪一次读答话（片段字节几、窗口下标几），
+/// 起点抹平之后又是哪一次读答话。★两版的 `(步, 下标)` 相同，片段字节差 `2 * xrow`。
+#[test]
+#[ignore = "P311 probe: which read answers on each side of the fragment-start shift"]
+fn probe_p311_frag_start_trace() {
+    let (_probe, frag, bits) = p307_base();
+    let cells: [(u8, u8, i16, i8); 10] = [
+        (2, 3, -3, 1),
+        (2, 3, -3, 0),
+        (2, 4, -3, 3),
+        (2, 4, -3, 1),
+        (2, 5, -3, 1),
+        (2, 3, -2, 1),
+        (2, 3, -1, 1),
+        (4, 4, -3, 0),
+        (2, 6, -4, 3),
+        (2, 0, -4, 0),
+    ];
+    for (status, pix, dy, xdiff) in cells {
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = p309_at(&frag, status, status, pix, dy, xdiff, 0x20);
+        let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+        let prod = sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &bits, &windows);
+        let prod_read = p311_sweep_trace(&frag, &fliers, &bits, &windows, false);
+        let flat_read = p311_sweep_trace(&frag, &fliers, &bits, &windows, true);
+        println!(
+            "st {status} pix {pix} dy {dy:+} xdiff {xdiff:+}：生产 {:?} 读 {:?}｜抹平 {:?} 读 {:?}｜片段 {:?}",
+            prod.map(|s| s.to_string()),
+            prod_read,
+            flat_read.is_some(),
+            flat_read,
+            p311_mark(prod, flat_read.map(|(slot, ..)| slot)),
+        );
+    }
+}
+
+/// P311 探针：起点挪位在**真板**上的三帧读数——`P` 格（只有生产中）当帧退役，
+/// `S` 格与 `dy -4` 那一行等于没摆，最后一列亮的图形（set 4、fine 3）在同一格又会答。
+#[test]
+#[ignore = "P311 probe: three-frame machine readouts for the fragment-start shift"]
+fn probe_p311_frag_start_machine() {
+    let empty30 = p310_frames(3, 0, None, 3);
+    let empty43 = p310_frames(4, 3, None, 3);
+    println!(
+        "set 3 fine 0 空板三帧：{}",
+        empty30
+            .iter()
+            .map(p310_lean)
+            .collect::<Vec<_>>()
+            .join(" ｜ ")
+    );
+    println!(
+        "set 4 fine 3 空板三帧：{}",
+        empty43
+            .iter()
+            .map(p310_lean)
+            .collect::<Vec<_>>()
+            .join(" ｜ ")
+    );
+    let cells: [(u8, u8, u8, u8, i16, i8); 7] = [
+        (3, 0, 2, 3, -3, 1),
+        (3, 0, 2, 4, -3, 3),
+        (3, 0, 4, 4, -3, 0),
+        (3, 0, 2, 3, -3, 0),
+        (3, 0, 2, 0, -4, 0),
+        (3, 0, 2, 6, -4, 3),
+        (4, 3, 2, 0, -4, 1),
+    ];
+    for (set, fine, st, pix, dy, xdiff) in cells {
+        let rows = p310_frames(set, fine, Some((st, pix, dy, xdiff, 0x20)), 3);
+        let empty = if (set, fine) == (4, 3) {
+            &empty43
+        } else {
+            &empty30
+        };
+        let same = rows.iter().zip(empty.iter()).all(|(a, b)| {
+            a.rng == b.rng
+                && a.ink == b.ink
+                && a.slots == b.slots
+                && a.score == b.score
+                && a.cursor == b.cursor
+        });
+        println!(
+            "set {set} fine {fine} st {st} pix {pix} dy {dy:+} xdiff {xdiff:+}：{} ｜ 与空板 {}",
+            rows.iter().map(p310_lean).collect::<Vec<_>>().join(" ｜ "),
+            if same { "同" } else { "DIFF" }
+        );
+    }
+}
+
+/// P311 探针：证人一那条"同一列只拧行距"的读逐格打印——`(st, pix)` 四枚 × `dy -4..=0`
+/// × `xdiff -1..=+1`，生产与起点抹平两版并排，步号与窗口下标一起给（证人一的先测量尺）。
+#[test]
+#[ignore = "P311 probe: full read tuples along the ladder column, both variants"]
+fn probe_p311_ladder_read_tuples() {
+    let (_probe, frag, bits) = p307_base();
+    let read = |status: u8, pix: u8, dy: i16, xdiff: i8, flat: bool| {
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = p309_at(&frag, status, status, pix, dy, xdiff, 0x20);
+        let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+        p311_sweep_trace(&frag, &fliers, &bits, &windows, flat)
+    };
+    for (status, pix) in [(2u8, 3u8), (4, 3), (2, 0), (2, 6)] {
+        for dy in -4i16..=0 {
+            let row: Vec<String> = [-1i8, 0, 1]
+                .iter()
+                .map(|xdiff| {
+                    format!(
+                        "xdiff {xdiff:+}：生产 {:?} ／ 抹平 {:?}",
+                        read(status, pix, dy, *xdiff, false),
+                        read(status, pix, dy, *xdiff, true)
+                    )
+                })
+                .collect();
+            println!("st {status} pix {pix} dy {dy:+}：{}", row.join(" ｜ "));
+        }
+    }
+}
+
+/// P311 证人一：**片段字节阶梯**——首测每走一步读片段图形的下一个字节，而行距 `xrow`
+/// 把整条阶梯往前推 `2 * xrow` 个字节（`frag_byte` 的起点）。
+///
+/// 于是阶梯的天花板由**图形自己**给出：`xrow == 4`（`dy == -4`，`$5552` 只往下问四行）时
+/// 只剩片段图形的最后一列（字节 8 与 9），那一列在 49 张图里 32 张是空的 ⇒ **整行哑**，
+/// 其余 17 张（set 4 的 fine 3/4/5 与 set 5／set 6 全部）会答。★把起点抹成 `0`
+/// （P310 牙 `N6`）之后这一行照样句句有读——沉默不是几何给的，是起点＋图形边界给的。
+#[test]
+fn the_fragment_ladder_walks_two_bytes_per_row_and_dies_at_the_last_column() {
+    let (_probe, frag, bits) = p307_base();
+
+    // ---- 阶梯本身：同一枚精灵、同一列，只拧行距 ⇒ 答话的片段字节 = 2 * (xrow + 步)。 ----
+    let ask = |status: u8,
+               pix: u8,
+               dy: i16,
+               xdiff: i8,
+               start_at_zero: bool|
+     -> Option<(u8, i16, usize, i16)> {
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = p309_at(&frag, status, status, pix, dy, xdiff, 0x20);
+        let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+        p311_sweep_trace(&frag, &fliers, &bits, &windows, start_at_zero)
+    };
+    let ladder: Vec<(i16, i16, usize)> = (-3i16..=0)
+        .filter_map(|dy| {
+            let (_, step, frag_byte, _) = ask(2, 3, dy, 1, false)?;
+            Some((dy, step, frag_byte))
+        })
+        .collect();
+    assert_eq!(
+        ladder,
+        vec![(-3, 0, 6), (-2, 0, 4), (-1, 0, 2)],
+        "同一枚精灵（pix 3）、同一列（xdiff +1）只拧行距：答话的片段字节随 `xrow` 走 6／4／2\
+         （`dy 0` 那一行这一格不答，见 P310 证人一的奇偶律）"
+    );
+
+    // ---- 换一列：`xdiff == 0`（`offset == 0`，正窗支）时各行在生产里的读数。 ----
+    let zero_column: Vec<P311Row> = (-4i16..=0)
+        .map(|dy| {
+            (
+                dy,
+                ask(2, 3, dy, 0, false).map(|(_, step, byte, index)| (step, byte, index)),
+            )
+        })
+        .collect();
+    assert_eq!(
+        zero_column,
+        vec![
+            (-4, None),
+            (-3, None),
+            (-2, None),
+            (-1, None),
+            (0, Some((3, 6, 12)))
+        ],
+        "`st 2 pix 3 xdiff 0`：`dy -4..=-1` 四行生产全哑——阶梯被行距整体推到片段的空列上，\
+         只有起点本来就是 0 的 `dy 0` 答话，答在步 3 × 片段字节 6 × 窗口下标 12"
+    );
+    // ★反读：把起点抹平，`xdiff == 0` 那一列的**每一行**都退回 `dy 0` 那一行的生产读数
+    //   （步／字节／下标三位全同）⇒ 行距对片段侧的全部影响就是把阶梯往前推 `2 * xrow`
+    //   个字节，一步不多，一步不少。
+    for dy in -4i16..=0 {
+        for (status, pix) in [(2u8, 3u8), (4, 3), (2, 0)] {
+            assert_eq!(
+                ask(status, pix, dy, 0, true),
+                ask(status, pix, 0, 0, false),
+                "st {status} pix {pix}：起点抹平之后 `dy {dy:+}` 的读 ≡ `dy 0` 的生产读\
+                 ——阶梯只是被行距整体平移 {row_start}",
+                row_start = 2 * usize::try_from(-dy).unwrap(),
+            );
+        }
+    }
+
+    // ---- 天花板：49 张图上的 `dy == -4` 那一行，哑与答由最后一列决定。 ----
+    let mut silent_art = 0usize;
+    let mut loud_art = 0usize;
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let art = shrapnel_bitmap(set, fine);
+            let last_column_empty = art[8] & 0x7f == 0 && art[9] & 0x7f == 0;
+            let mut answers = Vec::new();
+            for status in [2u8, 4] {
+                for pix in 0u8..=6 {
+                    for xdiff in [-1i8, 0, 1, 2, 3] {
+                        let mut fliers = [Flier::default(); FLIER_SLOTS];
+                        fliers[0] = p309_at(&frag, status, status, pix, -4, xdiff, 0x20);
+                        let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+                        if sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &art, &windows)
+                            .is_some()
+                        {
+                            answers.push((status, pix, xdiff));
+                        }
+                    }
+                }
+            }
+            if last_column_empty {
+                assert!(
+                    answers.is_empty(),
+                    "set {set} fine {fine}：最后一列（字节 8/9）掩码后全空 ⇒ `dy -4` 这一行 70 格\
+                     应句句不答，实测会答 {answers:?}"
+                );
+                silent_art += 1;
+            } else {
+                assert!(
+                    !answers.is_empty(),
+                    "set {set} fine {fine}：最后一列亮着 ⇒ `dy -4` 这一行至少该有一格答话"
+                );
+                loud_art += 1;
+            }
+        }
+    }
+    assert_eq!(
+        (silent_art, loud_art),
+        (32, 17),
+        "49 张片段图形里 32 张的最后一列是空的（`dy -4` 整行哑），17 张会答"
+    );
+
+    // ---- 反证：起点抹平成 0 之后，这一行立刻有读——而且归因在窗口内。 ----
+    let flat_read = |status: u8, pix: u8, dy: i16, xdiff: i8| ask(status, pix, dy, xdiff, true);
+    assert_eq!(
+        flat_read(2, 0, -4, 0),
+        Some((0, 2, 4, 8)),
+        "`dy -4`、`st 2 pix 0 xdiff 0`：生产沉默，起点抹平之后是步 2 的片段字节 4 × 窗口下标 8 答话"
+    );
+    assert_eq!(
+        ask(2, 0, -4, 0, false),
+        None,
+        "同一格生产不答——生产在这一行只读片段字节 8（`$80`，被 `$7f` 掩空）"
+    );
+}
+
+/// P311 探针：`B` 格（两版都答）上两版的**完整读数**——步号／片段字节／窗口下标是否同源。
+#[test]
+#[ignore = "P311 probe: full read tuples on cells where both variants answer"]
+fn probe_p311_both_answer_reads() {
+    let (_probe, frag, bits) = p307_base();
+    for dy in [-3i16, -1] {
+        for status in [2u8, 4] {
+            for pix in 0u8..=6 {
+                for xdiff in [-1i8, 0, 1, 2, 3] {
+                    let mut fliers = [Flier::default(); FLIER_SLOTS];
+                    fliers[0] = p309_at(&frag, status, status, pix, dy, xdiff, 0x20);
+                    let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+                    let prod = p311_sweep_trace(&frag, &fliers, &bits, &windows, false);
+                    let flat = p311_sweep_trace(&frag, &fliers, &bits, &windows, true);
+                    if prod.is_some() && flat.is_some() {
+                        println!(
+                            "dy {dy:+} st {status} pix {pix} xdiff {xdiff:+}：生产 {prod:?} ｜ 抹平 {flat:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// P311 证人二：起点挪位（`xrow * 2` → `0`）在 `xrow >= 1` 的格上**双向**翻面——
+/// 既有"只有生产中"的格（`P`：生产读到更靠后的亮字节），也有"只有抹平版中"的格
+/// （`S`：生产已经走进空列，抹平之后撞上前面的亮字节），只数一个方向会漏掉一半；
+/// 而 `xrow == 0` 那一行 `P`/`S` 双双为零 ⇒ 这条起点在正窗支上完全不可观察。
+#[test]
+fn moving_the_fragment_start_backwards_flips_cells_in_both_directions() {
+    let (_probe, frag, bits) = p307_base();
+    let tally = |dy: i16| -> (usize, usize, usize, usize) {
+        let (mut p, mut s, mut b, mut n) = (0usize, 0usize, 0usize, 0usize);
+        for status in [2u8, 4] {
+            for pix in 0u8..=6 {
+                for xdiff in [-1i8, 0, 1, 2, 3] {
+                    let mut fliers = [Flier::default(); FLIER_SLOTS];
+                    fliers[0] = p309_at(&frag, status, status, pix, dy, xdiff, 0x20);
+                    let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+                    let prod =
+                        sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &bits, &windows);
+                    let flat = p311_sweep_trace(&frag, &fliers, &bits, &windows, true)
+                        .map(|(slot, ..)| slot);
+                    match p311_mark(prod, flat) {
+                        'P' => p += 1,
+                        'S' => s += 1,
+                        'B' => b += 1,
+                        _ => n += 1,
+                    }
+                }
+            }
+        }
+        (p, s, b, n)
+    };
+    assert_eq!(
+        tally(-4),
+        (0, 32, 0, 38),
+        "`dy -4`（xrow 4）：一个 `P` 也没有——生产这一行读不到亮字节；抹平版多答 32 格"
+    );
+    assert_eq!(
+        tally(-3),
+        (6, 17, 15, 32),
+        "`dy -3`（xrow 3）：`P` 与 `S` 同时存在 ⇒ 挪位不是单向的变严或变松"
+    );
+    assert_eq!(
+        tally(-2),
+        (6, 15, 17, 32),
+        "`dy -2`（xrow 2）：与 `dy -3` 同样两头翻，只是 `B` 与 `S` 换了 2 格"
+    );
+    assert_eq!(
+        tally(-1),
+        (5, 14, 18, 33),
+        "`dy -1`（xrow 1）：行距只差 1 行也照样两头翻——`P` 少 1 格"
+    );
+    assert_eq!(
+        tally(0),
+        (0, 0, 32, 38),
+        "`dy 0`（xrow 0）：起点本来就是 0 ⇒ 这条挪位在这里一格也翻不动"
+    );
+
+    // ---- `P` 格：答话的那一次读，片段字节随 `xrow` 走，窗口下标一位不动。 ----
+    for (status, pix, dy, xdiff, byte, index) in [
+        (2u8, 3u8, -1i16, 1i8, 2usize, 1i16),
+        (2, 3, -2, 1, 4, 1),
+        (2, 3, -3, 1, 6, 1),
+        (2, 4, -3, 3, 6, 3),
+        (4, 4, -3, 0, 6, 0),
+    ] {
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = p309_at(&frag, status, status, pix, dy, xdiff, 0x20);
+        let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+        let prod = sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &bits, &windows);
+        let read = p311_sweep_trace(&frag, &fliers, &bits, &windows, false);
+        let flat = p311_sweep_trace(&frag, &fliers, &bits, &windows, true);
+        assert_eq!(
+            prod,
+            Some(0),
+            "st {status} pix {pix} dy {dy:+} xdiff {xdiff:+}：生产中"
+        );
+        assert_eq!(
+            read,
+            Some((0, 0, byte, index)),
+            "st {status} pix {pix} dy {dy:+} xdiff {xdiff:+}：答话的读＝步 0 × 片段字节 {byte} × 窗口下标 {index}"
+        );
+        assert_eq!(
+            flat, None,
+            "st {status} pix {pix} dy {dy:+} xdiff {xdiff:+}：起点抹平之后这一格哑了（`P`）"
+        );
+    }
+
+    // ---- `S` 格：生产沉默，但精灵里明明有一次读对得上前面那几列的亮字节。 ----
+    for (status, pix, dy, xdiff, step, byte, index) in [
+        (2u8, 3u8, -3i16, 0i8, 3i16, 6usize, 12i16),
+        (2, 0, -4, 0, 2, 4, 8),
+        (2, 6, -4, 3, 3, 6, 15),
+    ] {
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = p309_at(&frag, status, status, pix, dy, xdiff, 0x20);
+        let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+        assert_eq!(
+            sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &bits, &windows),
+            None,
+            "st {status} pix {pix} dy {dy:+} xdiff {xdiff:+}：生产不答"
+        );
+        assert_eq!(
+            p311_sweep_trace(&frag, &fliers, &bits, &windows, true),
+            Some((0, step, byte, index)),
+            "st {status} pix {pix} dy {dy:+} xdiff {xdiff:+}：起点抹平之后由步 {step} × 片段字节 {byte} × 窗口下标 {index} 答话（`S`）"
+        );
+    }
+
+    // ---- `B` 格：两版都答。答法只有两种形，两种都只是"同一条阶梯被整体平移"。 ----
+    // 形一：**同一步、同一窗口下标**，片段字节只差 `2 * xrow`——起点挪多少，读的就差多少。
+    for (status, pix, dy, xdiff, prod_byte, flat_byte, step, index) in [
+        (2u8, 2u8, -1i16, 0i8, 6usize, 4usize, 2i16, 8i16),
+        (4, 0, -1, 2, 6, 4, 2, 10),
+    ] {
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = p309_at(&frag, status, status, pix, dy, xdiff, 0x20);
+        let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+        assert_eq!(
+            p311_sweep_trace(&frag, &fliers, &bits, &windows, false),
+            Some((0, step, prod_byte, index)),
+            "st {status} pix {pix} dy {dy:+} xdiff {xdiff:+}：生产读步 {step} × 片段字节 {prod_byte} × 窗口下标 {index}"
+        );
+        assert_eq!(
+            p311_sweep_trace(&frag, &fliers, &bits, &windows, true),
+            Some((0, step, flat_byte, index)),
+            "st {status} pix {pix} dy {dy:+} xdiff {xdiff:+}：起点抹平之后步与窗口下标一位不动，\
+             只有片段字节从 {prod_byte} 退回 {flat_byte}"
+        );
+    }
+    // 形二：两版读到**同一个片段字节**，只是抹平版要多走 `xrow` 步 ⇒ 窗口下标多走 `4 * xrow`。
+    let mut fliers = [Flier::default(); FLIER_SLOTS];
+    fliers[0] = p309_at(&frag, 2, 2, 0, -3, 2, 0x20);
+    let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+    let prod = p311_sweep_trace(&frag, &fliers, &bits, &windows, false).expect("生产应答");
+    let flat = p311_sweep_trace(&frag, &fliers, &bits, &windows, true).expect("抹平应答");
+    assert_eq!(prod, (0, 0, 6, 2), "生产在步 0 就撞上阶梯的第一个亮字节 6");
+    assert_eq!(flat, (0, 3, 6, 14), "抹平版走满三步才追上同一个字节 6");
+    assert_eq!(flat.1 - prod.1, 3, "步号之差 = xrow＝3");
+    assert_eq!(
+        flat.3 - prod.3,
+        4 * 3,
+        "窗口下标之差 = 4 * xrow＝12——每进一步窗口那侧走 4 字节"
+    );
+    assert_eq!(flat.2, prod.2, "两版最终读的是同一个片段字节");
+}
+
+/// P311 证人三：起点在**真板**上有生死——`P` 格当帧退役（一尾十二发、分 4→9、游标 `$0D`），
+/// `S` 格与 `dy -4` 那一行等于没摆（三帧的 RNG／墨账／十四槽／分／游标与空板逐字节相同），
+/// 而把弹片换成最后一列亮的图形（set 4、fine 3）同一格又会答。
+#[test]
+fn the_board_retires_only_where_the_ladder_start_reaches_a_lit_fragment_byte() {
+    let empty = p310_frames(3, 0, None, 3);
+    let quiet_rng = empty.iter().map(|r| r.rng).collect::<Vec<_>>();
+    assert_eq!(
+        quiet_rng,
+        vec![0xcc5f, 0xf57a, 0x1e95],
+        "空板（set 3、fine 0）三帧 RNG"
+    );
+
+    // ---- `P` 格：起点走到亮字节那一格，当帧退役。 ----
+    for (st, pix, dy, xdiff, ink, retired) in [
+        (2u8, 3u8, -3i16, 1i8, [37usize, 35, 30], (21u8, 4u8, 3u8)),
+        (2, 4, -3, 3, [43, 38, 34], (21, 2, 4)),
+        (4, 4, -3, 0, [40, 38, 27], (21, 5, 4)),
+    ] {
+        let rows = p310_frames(3, 0, Some((st, pix, dy, xdiff, 0x20)), 3);
+        assert_eq!(
+            (
+                rows[0].report.hit_tails,
+                rows[0].report.frag_attempts,
+                rows[0].report.frags,
+                rows[0].report.frags_ahead,
+                rows[0].report.frags_overwritten,
+            ),
+            (1, 12, 12, 12, 12),
+            "st {st} pix {pix} dy {dy:+} xdiff {xdiff:+}：当帧一尾十二发全 ahead"
+        );
+        assert_eq!(rows[0].score.lo, 9, "st {st} pix {pix}：分 4 → 9");
+        assert_eq!(rows[0].cursor, 0x0d, "st {st} pix {pix}：游标 `$0D`");
+        assert_eq!(
+            rows.iter().map(|r| r.rng).collect::<Vec<_>>(),
+            vec![0x8620, 0xaf3b, 0xd856],
+            "st {st} pix {pix} dy {dy:+} xdiff {xdiff:+}：三帧 RNG 走了花过钱的那条链"
+        );
+        assert_eq!(
+            rows.iter().map(|r| r.ink.len()).collect::<Vec<_>>(),
+            ink.to_vec(),
+            "st {st} pix {pix} dy {dy:+} xdiff {xdiff:+}：三帧墨数"
+        );
+        assert_eq!(
+            rows[0].fliers[0].status, 0,
+            "st {st} pix {pix}：那一枚当帧退役"
+        );
+        assert_eq!(
+            (
+                rows[0].fliers[0].old_y,
+                rows[0].fliers[0].old_x_column,
+                rows[0].fliers[0].old_x_pixel,
+            ),
+            retired,
+            "st {st} pix {pix} dy {dy:+} xdiff {xdiff:+}：退役在自己的镜像格"
+        );
+    }
+
+    // ---- `S` 格与 `dy -4` 那一行：等于没摆。 ----
+    for (st, pix, dy, xdiff) in [
+        (2u8, 3u8, -3i16, 0i8),
+        (2, 0, -4, 0),
+        (2, 6, -4, 3),
+        (4, 3, -4, 1),
+    ] {
+        let rows = p310_frames(3, 0, Some((st, pix, dy, xdiff, 0x20)), 3);
+        for (frame, (hit, quiet)) in rows.iter().zip(&empty).enumerate() {
+            assert_eq!(
+                (
+                    hit.report.hit_tails,
+                    hit.report.frag_attempts,
+                    hit.report.frags
+                ),
+                (0, 0, 0),
+                "st {st} pix {pix} dy {dy:+} xdiff {xdiff:+} 帧 {frame}：开不了尾"
+            );
+            assert_eq!(hit.rng, quiet.rng, "帧 {frame}：RNG 与空板同");
+            assert_eq!(hit.ink, quiet.ink, "帧 {frame}：墨账与空板逐字节相同");
+            assert_eq!(hit.slots, quiet.slots, "帧 {frame}：十四槽逐字节相同");
+            assert_eq!(hit.score, quiet.score, "帧 {frame}：分恒 4");
+            assert_eq!(hit.cursor, quiet.cursor, "帧 {frame}：游标恒 `$01`");
+        }
+        assert_eq!(
+            rows[0].fliers[0].status, st,
+            "st {st} pix {pix} dy {dy:+} xdiff {xdiff:+}：那一枚原样活着"
+        );
+    }
+
+    // ---- 换图重问：最后一列亮的图形（set 4、fine 3）在同一格会答。 ----
+    let swapped = p310_frames(4, 3, Some((2, 0, -4, 1, 0x20)), 3);
+    let empty43 = p310_frames(4, 3, None, 3);
+    assert_eq!(
+        swapped.iter().map(|r| r.ink.len()).collect::<Vec<_>>(),
+        vec![40, 30, 31],
+        "set 4 fine 3、`st 2 pix 0 dy -4 xdiff +1`：三帧墨数——同一格换一张图就退役"
+    );
+    assert_eq!(swapped[0].fliers[0].status, 0, "那一枚当帧退役");
+    assert_eq!(swapped[0].score.lo, 9, "分 4 → 9");
+    assert_ne!(
+        swapped[0].ink, empty43[0].ink,
+        "这一帧的墨与空板不同——`dy -4` 那一行的沉默是**图形边界**给的，不是几何给的"
+    );
+}
