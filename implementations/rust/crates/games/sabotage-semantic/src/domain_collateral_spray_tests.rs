@@ -19397,3 +19397,1675 @@ fn the_per_write_attribution_holds_on_all_nine_hundred_eighty_cells() {
     .collect();
     assert_eq!(tally.visits, want_visits, "★十条被盯写者的每帧到访次数区间");
 }
+
+// ── P323：★整族 168 字节的逐笔**重放**（补上 P322 没盯的六条）＋ spawn 的 ÷7 除法与运动段的回绕 ──
+
+/// P323 工装：写值算式——比 [`P322Kind`] 多一枚 `ASL`（`$51C5`/`$51C8` 那两枚移位）。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum P323Kind {
+    Store,
+    Inc,
+    Dec,
+    Adc,
+    Asl,
+}
+
+impl P323Kind {
+    /// 这一刻**将要**写回 target 的值。
+    fn value(self, before: u8, a: u8, carry: bool) -> u8 {
+        match self {
+            P323Kind::Store => a,
+            P323Kind::Inc => before.wrapping_add(1),
+            P323Kind::Dec => before.wrapping_sub(1),
+            P323Kind::Adc => before.wrapping_add(a).wrapping_add(u8::from(carry)),
+            P323Kind::Asl => before.wrapping_mul(2),
+        }
+    }
+}
+
+/// P323 工装：★四十二枚字面写入者的完整表 `pc → (族内数组号, 写值算式)`。
+/// [`p322_writer`] 只是其中被 P322 盯住的十枚；本表补上拷贝头那五枚、`add_shrapnel`
+/// 剩下的那些、运动段的 `$5202`/`$53B0`/`$53C6`/`$53C9` 与冷启那十一枚。
+/// 证人一把它与 [`P322_LISTING_WRITERS`] 逐枚对账（数组号与助记符都必须一致）。
+fn p323_writer(pc: u16) -> Option<(usize, P323Kind)> {
+    use P323Kind::{Adc, Asl, Dec, Inc, Store};
+    Some(match pc {
+        0x51A0 => (5, Store),  // shrp_status  ← A
+        0x51AA => (2, Store),  // shrp_xvel    ← A
+        0x51BB => (4, Store),  // shrp_yvel    ← A
+        0x51C5 => (4, Asl),    // shrp_yvel    ← 左移一位
+        0x51C8 => (2, Asl),    // shrp_xvel    ← 左移一位
+        0x51CE => (1, Store),  // shrp_xhi     ← A（= `shrp_col_hi`）
+        0x51EB => (2, Store),  // shrp_xvel    ← 取负
+        0x51F8 => (1, Inc),    // shrp_xhi     + 1（÷7 环每减掉一个 7 加一枚）
+        0x5202 => (0, Store),  // shrp_xlo_x8  ← 余数 ×8
+        0x521E => (4, Store),  // shrp_yvel    ← 取负
+        0x5226 => (3, Store),  // shrp_y       ← A
+        0x522D => (2, Adc),    // shrp_xvel    ← xvel + A + C（★本后端纯读）
+        0x5230 => (2, Store),  // shrp_xvel    ← A
+        0x5237 => (4, Adc),    // shrp_yvel    ← yvel + A + C（★本后端纯读）
+        0x523A => (4, Store),  // shrp_yvel    ← A
+        0x5257 => (6, Store),  // shrp_color   ← A
+        0x5378 => (11, Store), // shrp_old_color  ← 拷贝头
+        0x537E => (7, Store),  // shrp_old_xlo_x8 ← 拷贝头
+        0x5384 => (8, Store),  // shrp_old_xhi    ← 拷贝头
+        0x538A => (9, Store),  // shrp_old_y      ← 拷贝头
+        0x5390 => (10, Store), // shrp_old_status ← 拷贝头（★顺带把 Z 交给 `$5393`）
+        0x5399 => (2, Adc),    // shrp_xvel    ← xvel + xlo + C（★本后端纯读）
+        0x53A1 => (1, Dec),    // shrp_xhi     − 1（向左绕回一列）
+        0x53AD => (1, Inc),    // shrp_xhi     + 1（向右绕回一列）
+        0x53B0 => (0, Store),  // shrp_xlo_x8  ← 回绕后的位置
+        0x53C6 => (4, Inc),    // shrp_yvel    + 1
+        0x53C9 => (4, Inc),    // shrp_yvel    + 1（同一枚连加两次）
+        0x53DA => (3, Adc),    // shrp_y       ← y + A + C（★本后端纯读）
+        0x53DD => (3, Store),  // shrp_y       ← A
+        0x53F6 => (5, Store),  // shrp_status  ← #$00（退役）
+        0x5D21 => (6, Store),  // 冷启
+        0x5D24 => (11, Store),
+        0x5D27 => (5, Store),
+        0x5D2A => (10, Store),
+        0x5D2D => (2, Store),
+        0x5D30 => (4, Store),
+        0x5D35 => (3, Store),
+        0x5D38 => (9, Store),
+        0x5D3B => (1, Store),
+        0x5D3E => (1, Store),
+        0x5D41 => (7, Store),
+        0x5D44 => (8, Store),
+        _ => return None,
+    })
+}
+
+/// P323 工装：拷贝头那五枚 `STA`——`(STA 的 pc, old 数组号, 配对的 live 数组号)`。
+/// 配对不是猜的：证人一从 listing 里那五对相邻的 `LDA`/`STA` 现推，再与本表对账。
+const P323_COPY_HEADS: [(u16, usize, usize); 5] = [
+    (0x5378, 11, 6),
+    (0x537E, 7, 0),
+    (0x5384, 8, 1),
+    (0x538A, 9, 3),
+    (0x5390, 10, 5),
+];
+
+/// P323 工装：一帧里要采的十个结构点（★采的是**执行前**的状态，所以要看某条指令算出的
+/// 值就采它的下一条）：
+/// * `$51F6` `SBC #$07`／`$51FB` `CMP #$07`／`$51FF` `ASL A`——spawn 的 ÷7 环，
+///   `$51FB` 的 `A` 就是每次判定的被除数、`$51FF` 的 `A` 是最后的余数；
+/// * `$5367` `LDA $58A4,X`——运动段进槽（`$5364 LDY $585E,X` 的下一条），`Y`＝本槽
+///   进段前的 `xhi`；
+/// * `$5395` `LDA $5850,X`——运动段起点（`status == 0` 的槽被 `$5393` 直接跳过）；
+/// * `$5398` `CLC` 的 `A`＝回绕前的 `xlo_x8`；`$539C` `BPL` 的 `A`＝`xlo_x8 + xvel`；
+/// * `$53A7` `CMP #$38` 的 `A`＝同一枚和（只在非负支出现）；`$53AB` `SBC #$38` 的 `A`
+///   ＝同一枚和（只在 `>= $38` 支出现）；
+/// * `$53B6` `BMI $53F4`——`$53B3 LDA $585E,X` 的下一条，`A`＝这一槽绕完之后、
+///   判退之前的 `xhi`。
+const P323_WATCH: [u16; 10] = [
+    0x51F6, 0x51FB, 0x51FF, 0x5367, 0x5395, 0x5398, 0x539C, 0x53A7, 0x53AB, 0x53B6,
+];
+
+/// P323 工装：一个结构点**执行前**的实录。
+#[derive(Clone, Copy)]
+struct P323Probe {
+    step: u32,
+    pc: u16,
+    a: u8,
+    x: u8,
+    y: u8,
+    /// 槽游标 `[$85]`——`update_shrapnel` 里它与 `X` 相同，`add_shrapnel` 里不是。
+    cursor: u8,
+}
+
+/// P323 工装：一枚写入者**将要执行**那一刻的实录。
+#[derive(Clone, Copy)]
+struct P323Write {
+    step: u32,
+    pc: u16,
+    /// 槽号＝这一刻的 `X`。
+    slot: u8,
+    cursor: u8,
+    before: u8,
+    written: u8,
+    /// ★逐条指令窥视实录的实际写值；`None`＝这一笔没让内存变样。
+    snooped: Option<u8>,
+    /// ★拷贝头那五枚才有：同一刻**配对 live 数组**该槽的值。
+    source: Option<u8>,
+}
+
+/// P323 工装：一帧的实录——帧初/帧末的**整族**快照 ＋ 四十二枚写者 ＋ 十个结构点 ＋ 窥视。
+struct P323Frame {
+    steps: u32,
+    snoop: bool,
+    start: [[u8; P318_SHRP_SLOTS]; P322_FAMILY_ARRAYS],
+    end: [[u8; P318_SHRP_SLOTS]; P322_FAMILY_ARRAYS],
+    writes: Vec<P323Write>,
+    probes: Vec<P323Probe>,
+    snoops: Vec<(u32, u16, usize, u8)>,
+}
+
+/// P323 工装：抄当前板上整族 168 字节。
+fn p323_capture(m: &SemanticMachine) -> [[u8; P318_SHRP_SLOTS]; P322_FAMILY_ARRAYS] {
+    let mut out = [[0u8; P318_SHRP_SLOTS]; P322_FAMILY_ARRAYS];
+    for (array, row) in out.iter_mut().enumerate() {
+        let base = P322_FAMILY_BASE + (array * P318_SHRP_SLOTS) as u16;
+        for (slot, byte) in row.iter_mut().enumerate() {
+            *byte = m.peek(base + slot as u16);
+        }
+    }
+    out
+}
+
+impl P323Frame {
+    /// 某个结构点的全部采样（升序）。
+    fn at(&self, pc: u16) -> Vec<&P323Probe> {
+        self.probes.iter().filter(|probe| probe.pc == pc).collect()
+    }
+
+    /// 某枚写入者的全部实录（升序）。
+    fn writes_at(&self, pc: u16) -> Vec<&P323Write> {
+        self.writes.iter().filter(|write| write.pc == pc).collect()
+    }
+
+    /// ★★把帧内那四十二枚写者的序列**重放**在帧初快照上，看能不能抄出帧末那 168 字节。
+    /// 一笔写者到底改不改内存，按后端口径判：窥视记到就算落地；[`P322_READ_ONLY_HERE`]
+    /// 那四枚 `ADC abs,X` 在本后端里纯读；写回同一枚字节等于没改。
+    fn replay(&self) -> [[u8; P318_SHRP_SLOTS]; P322_FAMILY_ARRAYS] {
+        let mut out = self.start;
+        for write in &self.writes {
+            let (array, _) = p323_writer(write.pc).expect("写者必有表项");
+            let slot = usize::from(write.slot);
+            if slot >= P318_SHRP_SLOTS {
+                continue;
+            }
+            let landed = if let Some(value) = write.snooped {
+                Some(value)
+            } else if P322_READ_ONLY_HERE.contains(&write.pc) || write.written == write.before {
+                None
+            } else {
+                Some(write.written)
+            };
+            if let Some(value) = landed {
+                out[array][slot] = value;
+            }
+        }
+        out
+    }
+}
+
+/// P323 工装：★在**当前板**上再走一帧——整族快照 ＋ 四十二枚写者 ＋ 十个结构点 ＋ 窥视。
+fn p323_frame_now(m: &mut SemanticMachine, snoop: bool) -> P323Frame {
+    arm_call(m, P319_UPDATES_ENTRY);
+    let start = p323_capture(m);
+    let mut last: Vec<u8> = start.iter().flatten().copied().collect();
+    let mut probes: Vec<P323Probe> = Vec::new();
+    let mut writes: Vec<P323Write> = Vec::new();
+    let mut snoops: Vec<(u32, u16, usize, u8)> = Vec::new();
+    let mut steps = 0u32;
+    let mut reached = false;
+    for step_index in 0..1_200_000u32 {
+        let pc = m.cpu.pc;
+        if P323_WATCH.contains(&pc) {
+            probes.push(P323Probe {
+                step: step_index,
+                pc,
+                a: m.cpu.a,
+                x: m.cpu.x,
+                y: m.cpu.y,
+                cursor: m.peek(0x0085),
+            });
+        }
+        if let Some((array, kind)) = p323_writer(pc) {
+            let slot = m.cpu.x;
+            let before =
+                m.peek(P322_FAMILY_BASE + (array * P318_SHRP_SLOTS + usize::from(slot)) as u16);
+            let source = P323_COPY_HEADS
+                .iter()
+                .find(|(head, old, _)| *head == pc && *old == array)
+                .map(|(_, _, live)| {
+                    m.peek(P322_FAMILY_BASE + (*live * P318_SHRP_SLOTS + usize::from(slot)) as u16)
+                });
+            writes.push(P323Write {
+                step: step_index,
+                pc,
+                slot,
+                cursor: m.peek(0x0085),
+                before,
+                written: kind.value(before, m.cpu.a, m.cpu.c),
+                snooped: None,
+                source,
+            });
+        }
+        if pc == RETURN_STUB {
+            reached = true;
+            steps = step_index;
+            break;
+        }
+        m.step();
+        if m.cpu.crashed {
+            panic!(
+                "P323 连跑走查把机器跑崩在 pc {:#06X}（帧内第 {} 条指令）",
+                m.cpu.pc, step_index
+            );
+        }
+        if snoop {
+            for (offset, prev) in last.iter_mut().enumerate() {
+                let now = m.peek(P322_FAMILY_BASE + offset as u16);
+                if now != *prev {
+                    snoops.push((step_index, pc, offset, now));
+                    *prev = now;
+                }
+            }
+        }
+    }
+    assert!(reached, "P323：从 $427A 走 1,200,000 条指令也没回到返回桩");
+    let end = p323_capture(m);
+    for write in &mut writes {
+        write.snooped = snoops
+            .iter()
+            .find(|(step, _, offset, _)| {
+                *step == write.step
+                    && *offset
+                        == p323_writer(write.pc).expect("写者必有数组").0 * P318_SHRP_SLOTS
+                            + usize::from(write.slot)
+            })
+            .map(|(_, _, _, value)| *value);
+    }
+    P323Frame {
+        steps,
+        snoop,
+        start,
+        end,
+        writes,
+        probes,
+        snoops,
+    }
+}
+
+/// P323 工装：一次连跑 `frames` 帧的实录（帧与帧之间不复位）。
+struct P323Run {
+    frames: Vec<P323Frame>,
+}
+
+/// P323 工装：复位、摆 flier、拆熔，★连走 `frames` 帧。
+fn p323_frames(
+    m: &mut SemanticMachine,
+    state: &P316State,
+    fliers: &[Flier; FLIER_SLOTS],
+    frames: usize,
+    snoop: bool,
+) -> P323Run {
+    p316_restore(m, state);
+    p307_write_fliers(m, fliers);
+    let was_fused = m.defuse_routines(true);
+    let frames = (0..frames).map(|_| p323_frame_now(m, snoop)).collect();
+    m.defuse_routines(was_fused);
+    P323Run { frames }
+}
+
+/// P323 工装：一帧的**整族重放**累加器——两枚证人与两枚探针共用一份判据。
+#[derive(Default)]
+struct P323Tally {
+    /// 吞下的帧数。
+    frames: usize,
+    /// ★★帧末 168 字节里重放**对不上**的格数（整族 12 条 × 14 槽全口径）。
+    bad_replay: usize,
+    /// ★帧末 != 帧初 的格数，按数组分列。
+    changed: [usize; P322_FAMILY_ARRAYS],
+    /// ★上面这些里帧内确有一笔该槽写者的格数。
+    changed_attributed: [usize; P322_FAMILY_ARRAYS],
+    /// ★帧内没有该槽写者＝重放归不上的格数（★应为 0）。
+    changed_unexplained: [usize; P322_FAMILY_ARRAYS],
+    /// ★帧内有写者但末值绕回帧初（破口没露出来）。
+    changed_masked: [usize; P322_FAMILY_ARRAYS],
+    /// ★拷贝头 STA 落笔的枚数（每帧每对应为 14）。
+    copy_heads: usize,
+    /// ★拷贝头写进去的值 != 同一刻配对 live 数组该槽的值。
+    bad_copy_source: usize,
+    /// ★[`P323_COPY_HEADS`] 记的 old 数组号与 [`p323_writer`] 对不上。
+    bad_copy_target: usize,
+    /// ★拷贝头写 `old_status` 时 `!= 0` 的枚数（下一枚 `BEQ` 因此放行运动段）。
+    copied_live: usize,
+    /// ★`old_status` 拷成 `0` 却仍然进了该槽运动段（`$5395` 到访）的次数——应为 0。
+    bad_dead_slot_moved: usize,
+    /// ★`old_status` 拷成非 `0` 却没进运动段的次数（该槽在拷贝之后才退役等，只许出现在
+    /// 拷贝之后被 `$53F6` 写 `0` 的槽上）。
+    live_but_no_motion: usize,
+    /// ── 窥视侧 ──
+    snoops: usize,
+    /// 窥视到的 pc 不在四十二枚里。
+    bad_snoop_unlisted: usize,
+    /// 窥视到的偏移与该笔写者的目标槽对不上。
+    bad_snoop_target: usize,
+    /// 窥视到的写值与算式不符。
+    bad_snoop_value: usize,
+    /// ★窥视记到落地、但本帧的写者序列里没有这一笔——★四十二枚全盯之后应为 0
+    /// （P322 那里这一项是 176/209，因为只盯了十条）。
+    snoops_unrecorded: usize,
+    no_landing_same: usize,
+    no_landing_readonly: usize,
+    bad_no_landing: usize,
+    /// ★`add_shrapnel` 那批写者到访时游标 `[$85]` 恰好撞上自己的循环变元 `X` 的枚数
+    /// （P322 数过：撞上是巧合，不是同一条游标）。
+    add_slot_eq_cursor: usize,
+    /// ★`update_shrapnel` 那批写者到访时 `X != [$85]` 的枚数——★应为 0。
+    bad_update_slot_ne_cursor: usize,
+    /// ★十个结构点里运动段那七个 `X != [$85]` 的次数——★应为 0。
+    bad_probe_cursor: usize,
+    /// 结构点里 spawn 那三个 `X == [$85]` 的次数（同样只是巧合）。
+    add_probe_cursor_eq_x: usize,
+    /// 四十二枚写者每帧到访／落地次数，键＝pc。
+    visits: BTreeMap<u16, (usize, usize)>,
+    lands: BTreeMap<u16, (usize, usize)>,
+    /// ── spawn 的 ÷7 环 ──
+    /// 数完的 spawn 段数（`$51CE` 起、`$5202` 收）。
+    episodes: usize,
+    /// `$5202` 没有配对的 `$51CE`（段头丢了）。
+    bad_div_no_open: usize,
+    /// 段里找不到 `$51FB` 判定（被除数取不到）。
+    bad_div_no_entry: usize,
+    /// ★INC 枚数 != 被除数 ÷ 7。
+    bad_div_count: usize,
+    /// ★段内 `xhi` 链断了（前一笔的写值 != 后一笔的原值，或首笔原值 != 段头写的）。
+    bad_div_chain: usize,
+    /// ★段末 `xhi` != `col_hi + 枚数`。
+    bad_div_xhi: usize,
+    /// ★`$5202` 写下的 != (被除数 mod 7) × 8。
+    bad_div_xlo: usize,
+    /// ★`$51FF`（三次 `ASL A` 的第一条）的 `A` != 被除数 mod 7。
+    bad_div_remainder: usize,
+    /// 每段 INC 枚数的分布。
+    div_counts: BTreeMap<usize, usize>,
+    /// 被除数取到的全部值（min/max 从它读）。
+    div_entries: BTreeSet<u8>,
+    /// 每段收下的 `xlo_x8` 取值集合大小与升序表。
+    div_xlo: BTreeSet<u8>,
+    /// ── 运动段的回绕 ──
+    /// 数完的运动段（一枚 `$5395` 一段）。
+    passes: usize,
+    /// 段里找不到 `$5398`/`$539C`。
+    bad_pass_probe: usize,
+    /// ★`$53B0` 写下的 != 按 `$38` 回绕算出的位置。
+    bad_wrap_value: usize,
+    /// ★该段的 `xhi` 增减与走的分支不符。
+    bad_wrap_delta: usize,
+    /// ★`$53B3` 的 `A` != 进段时的 `xhi` + 该段的增减。
+    bad_pass_xhi: usize,
+    /// 一段里没有 `$53B0`（★只许是判退支）。
+    bad_pass_no_store: usize,
+    /// 三支分支计数：`stay`（和留在 `[0,$38)`）／`neg`（和为负 → 加 `$38`、`xhi −1`）／
+    /// `over`（和 `>= $38` → 减 `$38`、`xhi +1`）。
+    wrap_kinds: BTreeMap<&'static str, usize>,
+    /// 每段 `xhi` 增减的分布。
+    wrap_delta: BTreeMap<i32, usize>,
+    /// 每段收下的 `xlo_x8` 与回绕前位置相等的格数（回绕没起作用）。
+    wrap_same: usize,
+}
+
+impl P323Tally {
+    /// P323 工装：吞下一帧——整族重放 ＋ 拷贝头 ＋ 窥视 ＋ ÷7 ＋ 回绕。
+    fn absorb(&mut self, frame: &P323Frame) {
+        self.frames += 1;
+        self.absorb_cursors(frame);
+        self.absorb_replay(frame);
+        self.absorb_copy_heads(frame);
+        if frame.snoop {
+            self.absorb_snoops(frame);
+            self.absorb_landings(frame);
+        }
+        let mut visit_hits: BTreeMap<u16, usize> = BTreeMap::new();
+        let mut land_hits: BTreeMap<u16, usize> = BTreeMap::new();
+        for write in &frame.writes {
+            *visit_hits.entry(write.pc).or_default() += 1;
+            if write.snooped.is_some() {
+                *land_hits.entry(write.pc).or_default() += 1;
+            }
+        }
+        for (pc, hits) in visit_hits {
+            p322_bump(&mut self.visits, pc, hits);
+        }
+        for (pc, hits) in land_hits {
+            p322_bump(&mut self.lands, pc, hits);
+        }
+        self.absorb_division(frame);
+        self.absorb_wrap(frame);
+    }
+
+    /// 游标：★`update_shrapnel` 写的一定是游标那一枚，`add_shrapnel` 写的是它自己挑中的槽。
+    fn absorb_cursors(&mut self, frame: &P323Frame) {
+        for write in &frame.writes {
+            match p322_routine_of(write.pc) {
+                Some("add_shrapnel") if write.cursor == write.slot => {
+                    self.add_slot_eq_cursor += 1;
+                }
+                Some("update_shrapnel") if write.cursor != write.slot => {
+                    self.bad_update_slot_ne_cursor += 1;
+                }
+                _ => {}
+            }
+        }
+        for probe in &frame.probes {
+            if probe.pc >= 0x5367 {
+                if probe.cursor != probe.x {
+                    self.bad_probe_cursor += 1;
+                }
+            } else if probe.cursor == probe.x {
+                self.add_probe_cursor_eq_x += 1;
+            }
+        }
+    }
+
+    /// 整族重放：帧末 168 字节逐格对 [`P323Frame::replay`]。
+    fn absorb_replay(&mut self, frame: &P323Frame) {
+        let replay = frame.replay();
+        for array in 0..P322_FAMILY_ARRAYS {
+            for slot in 0..P318_SHRP_SLOTS {
+                if replay[array][slot] != frame.end[array][slot] {
+                    self.bad_replay += 1;
+                }
+                let hits: Vec<&P323Write> = frame
+                    .writes
+                    .iter()
+                    .filter(|write| {
+                        p323_writer(write.pc).expect("写者必有表项").0 == array
+                            && usize::from(write.slot) == slot
+                    })
+                    .collect();
+                if frame.start[array][slot] != frame.end[array][slot] {
+                    self.changed[array] += 1;
+                    if hits.is_empty() {
+                        self.changed_unexplained[array] += 1;
+                    } else {
+                        self.changed_attributed[array] += 1;
+                    }
+                } else if !hits.is_empty() {
+                    self.changed_masked[array] += 1;
+                }
+            }
+        }
+    }
+
+    /// 拷贝头：五对 `live → old` 逐枚验"抄的就是那一格 live"。
+    fn absorb_copy_heads(&mut self, frame: &P323Frame) {
+        for write in &frame.writes {
+            let Some((_, old, _)) = P323_COPY_HEADS
+                .iter()
+                .find(|(head, _, _)| *head == write.pc)
+            else {
+                continue;
+            };
+            self.copy_heads += 1;
+            if write.source != Some(write.written) {
+                self.bad_copy_source += 1;
+            }
+            if p323_writer(write.pc).expect("拷贝头必是写者").0 != *old {
+                self.bad_copy_target += 1;
+            }
+            if write.pc == 0x5390 {
+                if write.written == 0 {
+                    let moved = frame
+                        .at(0x5395)
+                        .iter()
+                        .any(|probe| probe.x == write.slot && probe.step > write.step);
+                    if moved {
+                        self.bad_dead_slot_moved += 1;
+                    }
+                } else {
+                    self.copied_live += 1;
+                    let moved = frame
+                        .at(0x5395)
+                        .iter()
+                        .any(|probe| probe.x == write.slot && probe.step > write.step);
+                    if !moved {
+                        self.live_but_no_motion += 1;
+                    }
+                }
+            }
+        }
+    }
+
+    /// 窥视的每一笔都要落进四十二枚写者与本帧实录。
+    fn absorb_snoops(&mut self, frame: &P323Frame) {
+        for (step, pc, offset, value) in &frame.snoops {
+            self.snoops += 1;
+            let Some((array, _)) = p323_writer(*pc) else {
+                self.bad_snoop_unlisted += 1;
+                continue;
+            };
+            let Some(write) = frame
+                .writes
+                .iter()
+                .find(|mine| mine.step == *step && mine.pc == *pc)
+            else {
+                self.snoops_unrecorded += 1;
+                continue;
+            };
+            if *offset != array * P318_SHRP_SLOTS + usize::from(write.slot) {
+                self.bad_snoop_target += 1;
+            }
+            if write.snooped != Some(*value) || write.written != *value {
+                self.bad_snoop_value += 1;
+            }
+        }
+    }
+
+    /// 到访却没让内存变样的：只许"写回同值"或四枚纯读 `ADC`。
+    fn absorb_landings(&mut self, frame: &P323Frame) {
+        for write in &frame.writes {
+            if write.snooped.is_some() {
+                continue;
+            }
+            if P322_READ_ONLY_HERE.contains(&write.pc) {
+                self.no_landing_readonly += 1;
+            } else if write.written == write.before {
+                self.no_landing_same += 1;
+            } else {
+                self.bad_no_landing += 1;
+            }
+        }
+    }
+
+    /// ★spawn 的 ÷7：`$51CE`（`xhi ← shrp_col_hi`）开一段，段里的 `$51F6`/`$51FB`/`$51F8`
+    /// 是"减掉一个 7、`xhi` 加一枚"，`$51FF` 收下余数，`$5202` 写 `xlo_x8 = 余数 × 8`。
+    fn absorb_division(&mut self, frame: &P323Frame) {
+        let mut open: BTreeMap<u8, usize> = BTreeMap::new();
+        for (index, write) in frame.writes.iter().enumerate() {
+            match write.pc {
+                0x51CE => {
+                    open.insert(write.slot, index);
+                }
+                0x5202 => {
+                    let Some(head) = open.remove(&write.slot) else {
+                        self.bad_div_no_open += 1;
+                        continue;
+                    };
+                    self.episodes += 1;
+                    let head_write = &frame.writes[head];
+                    let incs: Vec<&P323Write> = frame
+                        .writes
+                        .iter()
+                        .filter(|mine| {
+                            mine.pc == 0x51F8
+                                && mine.slot == write.slot
+                                && mine.step > head_write.step
+                                && mine.step < write.step
+                        })
+                        .collect();
+                    let entry = frame.probes.iter().find(|probe| {
+                        probe.pc == 0x51FB
+                            && probe.x == write.slot
+                            && probe.step > head_write.step
+                            && probe.step < write.step
+                    });
+                    let Some(entry) = entry else {
+                        self.bad_div_no_entry += 1;
+                        continue;
+                    };
+                    let entry = usize::from(entry.a);
+                    self.div_entries.insert(entry as u8);
+                    *self.div_counts.entry(incs.len()).or_default() += 1;
+                    if incs.len() != entry / 7 {
+                        self.bad_div_count += 1;
+                    }
+                    let mut expect = u32::from(head_write.written);
+                    for inc in &incs {
+                        if u32::from(inc.before) != expect {
+                            self.bad_div_chain += 1;
+                        }
+                        expect = u32::from(inc.written);
+                    }
+                    if expect != u32::from(head_write.written) + incs.len() as u32 {
+                        self.bad_div_xhi += 1;
+                    }
+                    if write.written != ((entry % 7) * 8) as u8 {
+                        self.bad_div_xlo += 1;
+                    }
+                    if let Some(shift) = frame.probes.iter().find(|probe| {
+                        probe.pc == 0x51FF
+                            && probe.x == write.slot
+                            && probe.step > head_write.step
+                            && probe.step < write.step
+                    }) {
+                        if usize::from(shift.a) != entry % 7 {
+                            self.bad_div_remainder += 1;
+                        }
+                    } else {
+                        self.bad_div_remainder += 1;
+                    }
+                    self.div_xlo.insert(write.written);
+                }
+                _ => {}
+            }
+        }
+        self.bad_div_no_open += open.len();
+    }
+
+    /// ★运动段的回绕：`xlo_x8 += xvel`，和为负 ⇒ `+ $38` 且 `xhi − 1`；
+    /// 和 `>= $38` ⇒ `− $38` 且 `xhi + 1`；否则原地不动。
+    fn absorb_wrap(&mut self, frame: &P323Frame) {
+        for start in frame.at(0x5395) {
+            self.passes += 1;
+            let slot = start.x;
+            let found = |pc: u16| {
+                frame
+                    .probes
+                    .iter()
+                    .find(|probe| probe.pc == pc && probe.x == slot && probe.step >= start.step)
+                    .map(|probe| (probe.step, probe.a))
+            };
+            let (Some((_, before)), Some((_, sum))) = (found(0x5398), found(0x539C)) else {
+                self.bad_pass_probe += 1;
+                continue;
+            };
+            let Some(store) = frame
+                .writes
+                .iter()
+                .find(|write| write.pc == 0x53B0 && write.slot == slot && write.step >= start.step)
+            else {
+                self.bad_pass_no_store += 1;
+                continue;
+            };
+            let (kind, want, delta) = if (sum as i8) < 0 {
+                ("neg", sum.wrapping_add(0x38), -1)
+            } else if sum >= 0x38 {
+                ("over", sum.wrapping_sub(0x38), 1)
+            } else {
+                ("stay", sum, 0)
+            };
+            *self.wrap_kinds.entry(kind).or_default() += 1;
+            if kind == "stay" && store.written == before {
+                self.wrap_same += 1;
+            }
+            if store.written != want {
+                self.bad_wrap_value += 1;
+            }
+            let mut change = 0i32;
+            for pc in [0x53A1u16, 0x53AD] {
+                change += frame
+                    .writes
+                    .iter()
+                    .filter(|write| write.pc == pc && write.slot == slot && write.step > start.step)
+                    .count() as i32
+                    * if pc == 0x53A1 { -1 } else { 1 };
+            }
+            *self.wrap_delta.entry(change).or_default() += 1;
+            if change != delta {
+                self.bad_wrap_delta += 1;
+            }
+            let entered = frame
+                .probes
+                .iter()
+                .rev()
+                .find(|probe| probe.pc == 0x5367 && probe.x == slot && probe.step <= start.step)
+                .map(|probe| i32::from(probe.y));
+            let after = frame
+                .probes
+                .iter()
+                .find(|probe| probe.pc == 0x53B6 && probe.x == slot && probe.step > store.step)
+                .map(|probe| i32::from(probe.a));
+            if let (Some(entered), Some(after)) = (entered, after) {
+                if after != entered + change {
+                    self.bad_pass_xhi += 1;
+                }
+            } else {
+                self.bad_pass_xhi += 1;
+            }
+        }
+    }
+}
+
+/// P323 探针 1：三块板连跑两帧、开逐条指令窥视——整族 168 字节的逐笔重放、拷贝头配对、
+/// 四十二枚写者的到访／落地、÷7 与回绕的例外计数（要 `--ignored`）。
+#[test]
+#[ignore = "P323 probe: replay all 168 family bytes frame by frame on three boards"]
+fn probe_p323_family_replay() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    for (label, index) in [("cells[0]", 0usize), ("cells[1]", 1), ("cells[490]", 490)] {
+        let run = p323_frames(&mut m, &state, &cells[index].fliers, 2, true);
+        let mut tally = P323Tally::default();
+        for frame in &run.frames {
+            tally.absorb(frame);
+        }
+        println!(
+            "── {label}：帧 1 {} 条 帧 2 {} 条",
+            run.frames[0].steps, run.frames[1].steps
+        );
+        println!(
+            "   重放破口={}｜拷贝头 {} 枚 source={} target={}",
+            tally.bad_replay, tally.copy_heads, tally.bad_copy_source, tally.bad_copy_target
+        );
+        println!(
+            "   拷贝后 status=0 却动了={}｜status!=0 却没动={}",
+            tally.bad_dead_slot_moved, tally.live_but_no_motion
+        );
+        println!(
+            "   游标：add 撞上 [$85] {} 枚／{} 点｜update 离开 [$85] {} 枚／{} 点",
+            tally.add_slot_eq_cursor,
+            tally.add_probe_cursor_eq_x,
+            tally.bad_update_slot_ne_cursor,
+            tally.bad_probe_cursor
+        );
+        println!(
+            "   窥视 总={} 表外={} 未记={} 目标不符={} 值不符={}｜没落地 same={} 纯读={} 例外={}",
+            tally.snoops,
+            tally.bad_snoop_unlisted,
+            tally.snoops_unrecorded,
+            tally.bad_snoop_target,
+            tally.bad_snoop_value,
+            tally.no_landing_same,
+            tally.no_landing_readonly,
+            tally.bad_no_landing
+        );
+        println!("   逐条数组 变化／归因／归不上／绕回：");
+        for (array, name) in P322_ARRAY_NAMES.iter().enumerate() {
+            if tally.changed[array] == 0 && tally.changed_masked[array] == 0 {
+                continue;
+            }
+            println!(
+                "     {:<18} 变化 {:>3}  归因 {:>3}  归不上 {:>3}  绕回 {:>3}",
+                name,
+                tally.changed[array],
+                tally.changed_attributed[array],
+                tally.changed_unexplained[array],
+                tally.changed_masked[array],
+            );
+        }
+        println!(
+            "   ÷7：段数={} 无头={} 无被除数={} 枚数错={} 链错={} xhi错={} xlo错={} 余数错={} 枚数分布={:?}",
+            tally.episodes,
+            tally.bad_div_no_open,
+            tally.bad_div_no_entry,
+            tally.bad_div_count,
+            tally.bad_div_chain,
+            tally.bad_div_xhi,
+            tally.bad_div_xlo,
+            tally.bad_div_remainder,
+            tally.div_counts
+        );
+        println!(
+            "   被除数集合={:?} 收下的 xlo_x8={:?}",
+            tally.div_entries, tally.div_xlo
+        );
+        println!(
+            "   回绕：段数={} 探针缺={} 无落笔={} 值错={} 增减错={} xhi错={} 分支={:?} 增减={:?} 原地={}",
+            tally.passes,
+            tally.bad_pass_probe,
+            tally.bad_pass_no_store,
+            tally.bad_wrap_value,
+            tally.bad_wrap_delta,
+            tally.bad_pass_xhi,
+            tally.wrap_kinds,
+            tally.wrap_delta,
+            tally.wrap_same
+        );
+        println!("   四十二枚写者：到访(min..max) 落地(min..max)");
+        for (pc, (lo, hi)) in &tally.visits {
+            let (lolo, hihi) = tally.lands.get(pc).copied().unwrap_or((0, 0));
+            let array = p323_writer(*pc).expect("到访者必在表内").0;
+            println!(
+                "     ${pc:04X} {:<16} {:<18} 到访 {lo:>3}..{hi:<3} 落地 {lolo:>3}..{hihi:<3}",
+                p322_routine_of(*pc).unwrap_or("(不在表内例程)"),
+                P322_ARRAY_NAMES[array],
+            );
+        }
+    }
+}
+
+/// P323 探针 2：九百八十格两帧普查——整族重放、÷7 除法与运动段回绕的分布（要 `--ignored`；
+/// ★不开逐条指令窥视，重放按"到访即落笔"记账）。
+#[test]
+#[ignore = "P323 probe: the ÷7 spawn division and the $38 wrap as a census over all 980 cells"]
+fn probe_p323_division_census_over_cells() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut tally = P323Tally::default();
+    for cell in &cells {
+        let run = p323_frames(&mut m, &state, &cell.fliers, 2, false);
+        for frame in &run.frames {
+            tally.absorb(frame);
+        }
+    }
+    println!("── 帧数：{}", tally.frames);
+    println!("   重放破口={}", tally.bad_replay);
+    println!(
+        "   游标：add 撞上 [$85] {} 枚／{} 点｜update 离开 [$85] {} 枚／{} 点",
+        tally.add_slot_eq_cursor,
+        tally.add_probe_cursor_eq_x,
+        tally.bad_update_slot_ne_cursor,
+        tally.bad_probe_cursor
+    );
+    println!(
+        "   拷贝头={} source={} target={} status=0 却动了={} status!=0 却没动={}",
+        tally.copy_heads,
+        tally.bad_copy_source,
+        tally.bad_copy_target,
+        tally.bad_dead_slot_moved,
+        tally.live_but_no_motion
+    );
+    println!("   逐条数组 变化／归因／归不上／绕回：");
+    for (array, name) in P322_ARRAY_NAMES.iter().enumerate() {
+        println!(
+            "     {:<18} 变化 {:>6}  归因 {:>6}  归不上 {:>6}  绕回 {:>6}",
+            name,
+            tally.changed[array],
+            tally.changed_attributed[array],
+            tally.changed_unexplained[array],
+            tally.changed_masked[array],
+        );
+    }
+    println!(
+        "   ÷7：段数={} 无头={} 无被除数={} 枚数错={} 链错={} xhi错={} xlo错={} 余数错={}",
+        tally.episodes,
+        tally.bad_div_no_open,
+        tally.bad_div_no_entry,
+        tally.bad_div_count,
+        tally.bad_div_chain,
+        tally.bad_div_xhi,
+        tally.bad_div_xlo,
+        tally.bad_div_remainder
+    );
+    println!("   每段 INC 枚数分布={:?}", tally.div_counts);
+    let entries: Vec<u8> = tally.div_entries.iter().copied().collect();
+    println!(
+        "   被除数 {}..{}（{} 种）={:?}",
+        entries.first().copied().unwrap_or(0),
+        entries.last().copied().unwrap_or(0),
+        entries.len(),
+        entries
+    );
+    let xlo: Vec<u8> = tally.div_xlo.iter().copied().collect();
+    println!("   spawn 收下的 xlo_x8（{} 种）={:?}", xlo.len(), xlo);
+    println!(
+        "   回绕：段数={} 探针缺={} 无落笔={} 值错={} 增减错={} xhi错={} 原地={} 分支={:?} 增减={:?}",
+        tally.passes,
+        tally.bad_pass_probe,
+        tally.bad_pass_no_store,
+        tally.bad_wrap_value,
+        tally.bad_wrap_delta,
+        tally.bad_pass_xhi,
+        tally.wrap_same,
+        tally.wrap_kinds,
+        tally.wrap_delta
+    );
+    println!("   四十二枚写者：到访(min..max)");
+    for (pc, (lo, hi)) in &tally.visits {
+        let array = p323_writer(*pc).expect("到访者必在表内").0;
+        println!(
+            "     ${pc:04X} {:<16} {:<18} 到访 {lo:>4}..{hi:<4}",
+            p322_routine_of(*pc).unwrap_or("(不在表内例程)"),
+            P322_ARRAY_NAMES[array],
+        );
+    }
+}
+
+// ── P323 证人 ──
+
+/// P323 证人一：★画循环末尾那五对相邻的 `LDA`/`STA` 把**五条 live 数组**抄进**五条
+/// `old_` 数组**，配对一枚一枚钉死；★`add_shrapnel` 给一枚新弹片摆位置那一截是一台
+/// **除以 7** 的机器（`xhi`＝商、`xlo_x8`＝余数 ×8）；★运动段按 `$38` 回绕，绕出一格
+/// 就给 `xhi` 加／减一枚。判据全部取自 [`listing()]，不碰机器：
+///
+/// * ★拷贝头＝五条 `LDA abs,X`（`$5375`/`$537B`/`$5381`/`$5387`/`$538D`）紧跟五条
+///   `STA abs,X`（`$5378`/`$537E`/`$5384`/`$538A`/`$5390`，★每条只差三个字节），
+///   配对 `color→old_color`、`xlo_x8→old_xlo_x8`、`xhi→old_xhi`、`y→old_y`、
+///   `status→old_status`——五条 live 是 `{0,1,3,5,6}`、五条 old 是 `{7,8,9,10,11}`，
+///   两边各自不重不漏；★`xvel`/`yvel` **没有** old 副本（擦趟只按位置／颜色擦，速度不需要）；
+/// * ★往 old 五条里写的字面指令只有这五枚加冷启那五枚（`$5D24`/`$5D2A`/`$5D38`/`$5D41`/
+///   `$5D44`）——★除冷启那一圈，`old` 的唯一出处就是拷贝头；
+/// * ★最后一条拷贝 `$5390 STA $58DC,X` 之后紧跟 `$5393 BEQ $53F9`：★这一枚 `STA` 置的
+///   零标志就是那扇"死槽不进运动段"的门；
+/// * ★÷7 环：`$51CB LDA $52E9`（listing 注作 `[shrp_col_hi]`）→ `$51CE STA $585E,X` 先把
+///   `xhi` 摆成商的高位，环体 `$51F6 SBC #$07` ＋ `$51F8 INC $585E,X`，判定 `$51FB CMP #$07`
+///   ＋ `$51FD BCS $51F6`（★回跳目标就是环体首址）⇒ ★每减掉一个 7、`xhi` 恰好加一枚；
+///   收工时 `$51FF`/`$5200`/`$5201` 三条 `ASL A`（★×8）再 `$5202 STA $5850,X`
+///   ⇒ ★`xlo_x8` 只能是 `{0,8,16,24,32,40,48}` 七枚之一；
+/// * ★回绕：`$5395 LDA $5850,X` → `$5398 CLC` → `$5399 ADC $586C,X`（`+ xvel`）→
+///   `$539C BPL $53A7`；负支 `$539E CLC`＋`$539F ADC #$38`＋`$53A1 DEC $585E,X`；
+///   非负支 `$53A7 CMP #$38`＋`$53A9 BCC $53B0`＋`$53AB SBC #$38`＋`$53AD INC $585E,X`；
+///   两支汇到 `$53B0 STA $5850,X` ⇒ ★模数 `$38`（＝56＝7×8）与 `xhi` 的 ∓1 成对出现；
+/// * ★判退：`$53B3 LDA $585E,X`＋`$53B6 BMI $53F4`＋`$53B8 BEQ $53F4`＋`$53BA CMP #$26`＋
+///   `$53BC BCS $53F4` ⇒ ★`xhi` 只有落在 `[1, $25]` 才留下，否则走 `$53F4 LDA #$00` →
+///   `$53F6 STA $5896,X` 退役；
+/// * ★[`p323_writer`] 那四十二枚与 [`P322_LISTING_WRITERS`] 逐枚同表（同 pc、同数组号、
+///   助记符与算式对得上），且 [`p322_writer`] 是它的真子集。
+#[test]
+fn the_copy_head_pairs_five_live_arrays_and_the_spawn_divides_the_column_by_seven() {
+    let l = listing();
+    // ── ① 拷贝头：五条 LDA 紧跟五条 STA，配对一枚一枚钉死 ──
+    let mut live_arrays: BTreeSet<usize> = BTreeSet::new();
+    let mut old_arrays: BTreeSet<usize> = BTreeSet::new();
+    for (head, old, live) in P323_COPY_HEADS {
+        let sta = l.at(head, "P323 证人一：拷贝头 STA");
+        let lda = l.at(head - 3, "P323 证人一：拷贝头 LDA");
+        assert_eq!(sta.mnemonic, "STA", "★${head:04X} 必须是 STA");
+        assert_eq!(lda.mnemonic, "LDA", "★${:04X} 必须是 LDA", head - 3);
+        let sta_addr = p322_operand_addr(&sta.operand).expect("拷贝头 STA 有绝对操作数");
+        let lda_addr = p322_operand_addr(&lda.operand).expect("拷贝头 LDA 有绝对操作数");
+        let (old_array, old_slot) = p322_slot_of(sta_addr).expect("STA 落在族内");
+        let (live_array, live_slot) = p322_slot_of(lda_addr).expect("LDA 落在族内");
+        assert_eq!(
+            (old_array, live_array),
+            (old, live),
+            "★${head:04X} 这一对配对不符"
+        );
+        assert_eq!(
+            old_slot, live_slot,
+            "★拷贝头抄的是同一槽：{old} 号槽 {old_slot} vs {live} 号槽 {live_slot}"
+        );
+        live_arrays.insert(live_array);
+        old_arrays.insert(old_array);
+    }
+    assert_eq!(
+        live_arrays,
+        [0usize, 1, 3, 5, 6].into_iter().collect::<BTreeSet<_>>(),
+        "★被抄的五条 live：xlo_x8/xhi/y/status/color——★xvel/yvel 没有 old 副本"
+    );
+    assert_eq!(
+        old_arrays,
+        [7usize, 8, 9, 10, 11].into_iter().collect::<BTreeSet<_>>(),
+        "★抄进去的五条 old"
+    );
+    let mut old_writers: Vec<u16> = P322_LISTING_WRITERS
+        .iter()
+        .filter(|(_, array, _)| *array >= 7)
+        .map(|(pc, _, _)| *pc)
+        .collect();
+    old_writers.sort_unstable();
+    assert_eq!(
+        old_writers,
+        vec![0x5378u16, 0x537E, 0x5384, 0x538A, 0x5390, 0x5D24, 0x5D2A, 0x5D38, 0x5D41, 0x5D44],
+        "★往 old 五条里写的字面指令只有拷贝头五枚＋冷启五枚"
+    );
+    assert!(
+        l.at(0x5393, "P323 证人一：死槽门").is("BEQ", "$53F9"),
+        "★`$5390 STA old_status` 的零标志直接喂给 `$5393 BEQ $53F9`"
+    );
+    // ── ② ÷7 环 ──
+    let seed = l.at(0x51CB, "P323 证人一：商的初值");
+    assert!(
+        seed.is("LDA", "$52E9") && seed.expands("shrp_col_hi", 0x52E9),
+        "★`$51CB` 读的是 listing 注作 `shrp_col_hi` 的那枚：{seed:?}"
+    );
+    for (pc, mnemonic, operand) in [
+        (0x51CE, "STA", "$585E,X"),
+        (0x51F6, "SBC", "#$07"),
+        (0x51F8, "INC", "$585E,X"),
+        (0x51FB, "CMP", "#$07"),
+        (0x51FD, "BCS", "$51F6"),
+        (0x51FF, "ASL", "A"),
+        (0x5200, "ASL", "A"),
+        (0x5201, "ASL", "A"),
+        (0x5202, "STA", "$5850,X"),
+    ] {
+        let line = l.at(pc, "P323 证人一：÷7 环");
+        assert!(
+            line.is(mnemonic, operand),
+            "★÷7 环的 ${pc:04X} 应当是 `{mnemonic} {operand}`，实际 {line:?}"
+        );
+    }
+    assert_eq!(
+        p322_writer(0x51F8).map(|(array, _)| array),
+        Some(1),
+        "★环里唯一改内存的那枚写的是 shrp_xhi"
+    );
+    // ── ③ 运动段的 $38 回绕 ──
+    for (pc, mnemonic, operand) in [
+        (0x5395, "LDA", "$5850,X"),
+        (0x5398, "CLC", ""),
+        (0x5399, "ADC", "$586C,X"),
+        (0x539C, "BPL", "$53A7"),
+        (0x539E, "CLC", ""),
+        (0x539F, "ADC", "#$38"),
+        (0x53A1, "DEC", "$585E,X"),
+        (0x53A4, "JMP", "$53B0"),
+        (0x53A7, "CMP", "#$38"),
+        (0x53A9, "BCC", "$53B0"),
+        (0x53AB, "SBC", "#$38"),
+        (0x53AD, "INC", "$585E,X"),
+        (0x53B0, "STA", "$5850,X"),
+    ] {
+        let line = l.at(pc, "P323 证人一：回绕");
+        assert!(
+            line.is(mnemonic, operand),
+            "★回绕那截的 ${pc:04X} 应当是 `{mnemonic} {operand}`，实际 {line:?}"
+        );
+    }
+    // ── ④ 判退窗口 ──
+    for (pc, mnemonic, operand) in [
+        (0x53B3, "LDA", "$585E,X"),
+        (0x53B6, "BMI", "$53F4"),
+        (0x53B8, "BEQ", "$53F4"),
+        (0x53BA, "CMP", "#$26"),
+        (0x53BC, "BCS", "$53F4"),
+        (0x53F4, "LDA", "#$00"),
+        (0x53F6, "STA", "$5896,X"),
+    ] {
+        let line = l.at(pc, "P323 证人一：判退");
+        assert!(
+            line.is(mnemonic, operand),
+            "★判退那截的 ${pc:04X} 应当是 `{mnemonic} {operand}`，实际 {line:?}"
+        );
+    }
+    // ── ⑤ 四十二枚表：p323 ↔ P322_LISTING_WRITERS ↔ p322_writer ──
+    let kind_of = |mnemonic: &str| match mnemonic {
+        "STA" => P323Kind::Store,
+        "INC" => P323Kind::Inc,
+        "DEC" => P323Kind::Dec,
+        "ADC" => P323Kind::Adc,
+        "ASL" => P323Kind::Asl,
+        other => panic!("★没给 {other} 定过算式"),
+    };
+    let mut covered = 0usize;
+    for (pc, array, mnemonic) in P322_LISTING_WRITERS {
+        let (mine, kind) = p323_writer(pc).unwrap_or_else(|| panic!("★${pc:04X} 不在表里"));
+        assert_eq!(mine, array, "★${pc:04X} 的数组号两表不符");
+        assert_eq!(
+            kind,
+            kind_of(mnemonic),
+            "★${pc:04X} `{mnemonic}` 的算式应当是 {kind:?}"
+        );
+        covered += 1;
+    }
+    assert_eq!(covered, 42, "★四十二枚逐枚同表");
+    let mut extra = 0usize;
+    for pc in 0x5000u16..0x5F00 {
+        if let Some((array, kind)) = p322_writer(pc) {
+            let (mine, mine_kind) = p323_writer(pc).expect("★p322_writer 必是 p323_writer 的子集");
+            assert_eq!(mine, array, "★${pc:04X} 两表数组号不符");
+            assert_eq!(
+                (mine_kind, pc),
+                (
+                    match kind {
+                        P322Kind::Store => P323Kind::Store,
+                        P322Kind::Inc => P323Kind::Inc,
+                        P322Kind::Dec => P323Kind::Dec,
+                        P322Kind::Adc => P323Kind::Adc,
+                    },
+                    pc
+                ),
+                "★${pc:04X} 两表算式不符"
+            );
+        }
+        if p323_writer(pc).is_some() {
+            extra += 1;
+        }
+    }
+    assert_eq!(extra, 42, "★整页扫下来也只有这四十二枚");
+    for (head, old, _) in P323_COPY_HEADS {
+        assert_eq!(
+            p323_writer(head),
+            Some((old, P323Kind::Store)),
+            "★拷贝头 ${head:04X} 在表里必须是 old {old} 号的 Store"
+        );
+    }
+}
+
+/// P323 证人二：★三块板各连跑两帧、开逐条指令窥视——★帧末那 168 字节逐格等于把帧内
+/// 四十二枚写者的序列重放在帧初快照上（[`P323Frame::replay`] 的落人口径：窥视记到＝落地、
+/// [`P322_READ_ONLY_HERE`] 那四枚纯读、写回同值＝没改）。判据与实数全取自
+/// `probe_p323_family_replay`：
+///
+/// * ★重放破口 `0`——★含 P322 只盯五条时没查的 `xlo_x8`/`xhi`/`xvel`/`yvel`/`old_xlo_x8`/
+///   `old_xhi` 六条，`changed_unexplained` 十二条全 `0`；
+/// * ★拷贝头两帧 140 枚，每枚抄的都是配对 live 数组同一槽（`bad_copy_source`/`bad_copy_target`
+///   `0`）；★`$5390` 把 `old_status` 抄成 `0` 的槽下一枚 `$5393 BEQ $53F9` 一律挡在运动段外
+///   （`bad_dead_slot_moved` `0`），抄成非 `0` 的一律进了运动段（`live_but_no_motion` `0`）；
+/// * ★★窥视记到的落地写没有一枚在那四十二枚之外（`snoops_unrecorded` `0`）——P322 只盯十枚时
+///   这一项是 176/176/209，四十二枚全盯之后归零；到访却没落地的只许是同值或四枚纯读 `ADC`；
+/// * ★游标 `[$85]` 只属于 `update_shrapnel`：它的每一枚写者、运动段那七个结构点全都落在
+///   `[$85]` 上；`add_shrapnel` 的循环变元 `X` 在两帧里★一次都没撞上 `[$85]`；
+/// * ★÷7 环在 `cells[0]`/`cells[1]` 上★一枚都没到访（段数 `0`，`$51CE`/`$51F8`/`$5202`
+///   全空＝这两帧根本没有 spawn）；`cells[490]` 走命中支、两帧 spawn 十二段，★每段的 INC
+///   枚数＝被除数 ÷ 7、`xlo_x8`＝余数 × 8、`xhi` 链逐枚相接；
+/// * ★回绕 28/28/27 段全按 `$38` 的闭式，`xhi` 的 ∓1 与所走分支逐枚相符。
+#[test]
+fn every_byte_of_the_family_replays_from_the_forty_two_writers_on_three_boards() {
+    struct Want {
+        label: &'static str,
+        index: usize,
+        steps: [u32; 2],
+        changed: [usize; P322_FAMILY_ARRAYS],
+        masked: [usize; P322_FAMILY_ARRAYS],
+        snoops: usize,
+        same: usize,
+        readonly: usize,
+        episodes: usize,
+        div_counts: Vec<(usize, usize)>,
+        div_entries: Vec<u8>,
+        div_xlo: Vec<u8>,
+        passes: usize,
+        wrap_kinds: Vec<(&'static str, usize)>,
+        wrap_delta: Vec<(i32, usize)>,
+        wrap_same: usize,
+        visits: Vec<(u16, usize, usize)>,
+        lands: Vec<(u16, usize, usize)>,
+    }
+    let empty_boards = || {
+        // cells[0] 与 cells[1]：两帧的 tallies 除指令条数外逐枚相同
+        (
+            [28, 4, 0, 24, 28, 0, 0, 24, 15, 25, 14, 14],
+            [0, 0, 28, 4, 0, 0, 0, 4, 13, 3, 14, 14],
+        )
+    };
+    let empty_visits = || {
+        (
+            vec![
+                (0x5378u16, 14usize, 14usize),
+                (0x537E, 14, 14),
+                (0x5384, 14, 14),
+                (0x538A, 14, 14),
+                (0x5390, 14, 14),
+                (0x5399, 14, 14),
+                (0x53A1, 1, 1),
+                (0x53AD, 2, 2),
+                (0x53B0, 14, 14),
+                (0x53C6, 14, 14),
+                (0x53C9, 14, 14),
+                (0x53DA, 14, 14),
+                (0x53DD, 14, 14),
+            ],
+            vec![
+                (0x5378u16, 14usize, 14usize),
+                (0x537E, 10, 14),
+                (0x5384, 1, 14),
+                (0x538A, 11, 14),
+                (0x5390, 14, 14),
+                (0x53A1, 1, 1),
+                (0x53AD, 2, 2),
+                (0x53B0, 14, 14),
+                (0x53C6, 14, 14),
+                (0x53C9, 14, 14),
+                (0x53DD, 11, 13),
+            ],
+        )
+    };
+    let (quiet_changed, quiet_masked) = empty_boards();
+    let (quiet_visits, quiet_lands) = empty_visits();
+    let wants = [
+        Want {
+            label: "cells[0]",
+            index: 0,
+            steps: [11764, 11610],
+            changed: quiet_changed,
+            masked: quiet_masked,
+            snoops: 204,
+            same: 52,
+            readonly: 56,
+            episodes: 0,
+            div_counts: vec![],
+            div_entries: vec![],
+            div_xlo: vec![],
+            passes: 28,
+            wrap_kinds: vec![("neg", 2), ("over", 2), ("stay", 24)],
+            wrap_delta: vec![(-1, 2), (0, 24), (1, 2)],
+            wrap_same: 0,
+            visits: quiet_visits.clone(),
+            lands: quiet_lands.clone(),
+        },
+        Want {
+            label: "cells[1]",
+            index: 1,
+            steps: [11764, 11675],
+            changed: quiet_changed,
+            masked: quiet_masked,
+            snoops: 204,
+            same: 52,
+            readonly: 56,
+            episodes: 0,
+            div_counts: vec![],
+            div_entries: vec![],
+            div_xlo: vec![],
+            passes: 28,
+            wrap_kinds: vec![("neg", 2), ("over", 2), ("stay", 24)],
+            wrap_delta: vec![(-1, 2), (0, 24), (1, 2)],
+            wrap_same: 0,
+            visits: quiet_visits,
+            lands: quiet_lands,
+        },
+        Want {
+            label: "cells[490]",
+            index: 490,
+            steps: [13565, 11766],
+            changed: [26, 11, 12, 23, 27, 11, 12, 23, 15, 24, 15, 14],
+            masked: [1, 1, 15, 4, 0, 1, 0, 5, 13, 4, 13, 14],
+            snoops: 286,
+            same: 88,
+            readonly: 77,
+            episodes: 12,
+            div_counts: vec![(0, 4), (1, 7), (2, 1)],
+            div_entries: vec![0, 2, 4, 6, 7, 9, 10, 11, 13, 14],
+            div_xlo: vec![0, 16, 24, 32, 48],
+            passes: 27,
+            wrap_kinds: vec![("neg", 1), ("stay", 26)],
+            wrap_delta: vec![(-1, 1), (0, 26)],
+            wrap_same: 2,
+            visits: vec![
+                (0x51A0u16, 12usize, 12usize),
+                (0x51AA, 12, 12),
+                (0x51BB, 12, 12),
+                (0x51CE, 12, 12),
+                (0x51EB, 5, 5),
+                (0x51F8, 9, 9),
+                (0x5202, 12, 12),
+                (0x521E, 5, 5),
+                (0x5226, 12, 12),
+                (0x522D, 12, 12),
+                (0x5230, 12, 12),
+                (0x5237, 12, 12),
+                (0x523A, 12, 12),
+                (0x5257, 12, 12),
+                (0x5378, 14, 14),
+                (0x537E, 14, 14),
+                (0x5384, 14, 14),
+                (0x538A, 14, 14),
+                (0x5390, 14, 14),
+                (0x5399, 13, 14),
+                (0x53A1, 1, 1),
+                (0x53B0, 13, 14),
+                (0x53C6, 13, 13),
+                (0x53C9, 13, 13),
+                (0x53DA, 13, 13),
+                (0x53DD, 13, 13),
+                (0x53F6, 1, 1),
+            ],
+            lands: vec![
+                (0x51A0u16, 11usize, 11usize),
+                (0x51AA, 12, 12),
+                (0x51BB, 10, 10),
+                (0x51CE, 10, 10),
+                (0x51EB, 4, 4),
+                (0x51F8, 9, 9),
+                (0x5202, 11, 11),
+                (0x521E, 4, 4),
+                (0x5226, 12, 12),
+                (0x5257, 12, 12),
+                (0x5378, 14, 14),
+                (0x537E, 10, 13),
+                (0x5384, 1, 14),
+                (0x538A, 10, 14),
+                (0x5390, 1, 14),
+                (0x53A1, 1, 1),
+                (0x53B0, 12, 13),
+                (0x53C6, 13, 13),
+                (0x53C9, 13, 13),
+                (0x53DD, 10, 11),
+                (0x53F6, 1, 1),
+            ],
+        },
+    ];
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    for want in wants {
+        let run = p323_frames(&mut m, &state, &cells[want.index].fliers, 2, true);
+        assert_eq!(run.frames.len(), 2, "★连跑两帧不复位");
+        assert_eq!(
+            [run.frames[0].steps, run.frames[1].steps],
+            want.steps,
+            "★{}：两帧的指令条数",
+            want.label
+        );
+        for (number, frame) in run.frames.iter().enumerate() {
+            assert_eq!(
+                frame.replay(),
+                frame.end,
+                "★★{} 帧 {}：帧末 168 字节逐格等于四十二枚写者的重放",
+                want.label,
+                number + 1
+            );
+        }
+        if want.episodes == 0 {
+            for frame in &run.frames {
+                assert!(
+                    frame.writes_at(0x51CE).is_empty()
+                        && frame.writes_at(0x51F8).is_empty()
+                        && frame.writes_at(0x5202).is_empty(),
+                    "★{}：这两帧根本没有 spawn——÷7 那三枚一枚都没到访",
+                    want.label
+                );
+            }
+        }
+        let mut tally = P323Tally::default();
+        for frame in &run.frames {
+            tally.absorb(frame);
+        }
+        assert_eq!(tally.bad_replay, 0, "★{}：整族重放逐格全等", want.label);
+        assert_eq!(
+            (
+                tally.copy_heads,
+                tally.bad_copy_source,
+                tally.bad_copy_target
+            ),
+            (140, 0, 0),
+            "★{}：两帧 × 五枚拷贝头 × 14 槽；每枚抄的都是配对 live 数组那一格",
+            want.label
+        );
+        assert_eq!(
+            (tally.bad_dead_slot_moved, tally.live_but_no_motion),
+            (0, 0),
+            "★{}：$5390 抄下的 old_status 就是运动段那扇门",
+            want.label
+        );
+        assert_eq!(
+            (
+                tally.snoops,
+                tally.bad_snoop_unlisted,
+                tally.snoops_unrecorded,
+                tally.bad_snoop_target,
+                tally.bad_snoop_value
+            ),
+            (want.snoops, 0, 0, 0, 0),
+            "★{}：窥视记到的落地写全在四十二枚里（★P322 只盯十枚时未记项是 176/176/209）",
+            want.label
+        );
+        assert_eq!(
+            (
+                tally.no_landing_same,
+                tally.no_landing_readonly,
+                tally.bad_no_landing
+            ),
+            (want.same, want.readonly, 0),
+            "★{}：到访却没落地只许是同值或四枚纯读 ADC",
+            want.label
+        );
+        assert_eq!(
+            (
+                tally.add_slot_eq_cursor,
+                tally.add_probe_cursor_eq_x,
+                tally.bad_update_slot_ne_cursor,
+                tally.bad_probe_cursor
+            ),
+            (0, 0, 0, 0),
+            "★{}：游标 [$85] 只属于 update_shrapnel——add 的循环变元一次都没撞上它",
+            want.label
+        );
+        assert_eq!(
+            tally.changed, want.changed,
+            "★{}：逐条数组帧末≠帧初的格数",
+            want.label
+        );
+        assert_eq!(
+            tally.changed_attributed, want.changed,
+            "★★{}：变化的每一格都归得上一笔该槽写者",
+            want.label
+        );
+        assert_eq!(
+            tally.changed_unexplained, [0usize; P322_FAMILY_ARRAYS],
+            "★★{}：归不上的格子十二条数组一条都没有",
+            want.label
+        );
+        assert_eq!(
+            tally.changed_masked, want.masked,
+            "★{}：有写者但末值绕回帧初（同值盖住）的格数",
+            want.label
+        );
+        assert_eq!(
+            (
+                tally.episodes,
+                tally.bad_div_no_open,
+                tally.bad_div_no_entry,
+                tally.bad_div_count,
+                tally.bad_div_chain,
+                tally.bad_div_xhi,
+                tally.bad_div_xlo,
+                tally.bad_div_remainder
+            ),
+            (want.episodes, 0, 0, 0, 0, 0, 0, 0),
+            "★★{}：spawn 那一截就是除以 7——INC 枚数=商、xlo_x8=余数×8、xhi 链逐枚相接",
+            want.label
+        );
+        let counts: Vec<(usize, usize)> = tally.div_counts.iter().map(|(k, v)| (*k, *v)).collect();
+        assert_eq!(
+            counts, want.div_counts,
+            "★{}：每段 INC 枚数的分布",
+            want.label
+        );
+        let entries: Vec<u8> = tally.div_entries.iter().copied().collect();
+        assert_eq!(
+            entries, want.div_entries,
+            "★{}：被除数取到的全部值",
+            want.label
+        );
+        let xlo: Vec<u8> = tally.div_xlo.iter().copied().collect();
+        assert_eq!(
+            xlo, want.div_xlo,
+            "★{}：$5202 收下的 xlo_x8 只能是 8 的倍数、余数最大 6",
+            want.label
+        );
+        assert_eq!(
+            (
+                tally.passes,
+                tally.bad_pass_probe,
+                tally.bad_pass_no_store,
+                tally.bad_wrap_value,
+                tally.bad_wrap_delta,
+                tally.bad_pass_xhi
+            ),
+            (want.passes, 0, 0, 0, 0, 0),
+            "★★{}：运动段按 $38 回绕的闭式",
+            want.label
+        );
+        let kinds: Vec<(&'static str, usize)> =
+            tally.wrap_kinds.iter().map(|(k, v)| (*k, *v)).collect();
+        assert_eq!(kinds, want.wrap_kinds, "★{}：三支分支的计数", want.label);
+        let deltas: Vec<(i32, usize)> = tally.wrap_delta.iter().map(|(k, v)| (*k, *v)).collect();
+        assert_eq!(
+            deltas, want.wrap_delta,
+            "★{}：xhi 的增减与所走分支逐枚相符",
+            want.label
+        );
+        assert_eq!(
+            tally.wrap_same, want.wrap_same,
+            "★{}：原地且值未变的段数",
+            want.label
+        );
+        let visits: Vec<(u16, usize, usize)> = tally
+            .visits
+            .iter()
+            .map(|(pc, (lo, hi))| (*pc, *lo, *hi))
+            .collect();
+        assert_eq!(
+            visits, want.visits,
+            "★{}：这两帧真正到访过的写者与每帧次数区间",
+            want.label
+        );
+        let lands: Vec<(u16, usize, usize)> = tally
+            .lands
+            .iter()
+            .map(|(pc, (lo, hi))| (*pc, *lo, *hi))
+            .collect();
+        assert_eq!(
+            lands, want.lands,
+            "★{}：真正落地的写者与每帧次数区间（★纯读那四枚不在这里）",
+            want.label
+        );
+    }
+}
+
+/// P323 证人三：★九百八十格 × 两帧＝1,960 帧的普查——★整族 168 字节逐笔重放、spawn 的
+/// ÷7 除法、运动段的 `$38` 回绕三件事在★全部 329,280 格字节上没有一枚例外。实数全取自
+/// `probe_p323_division_census_over_cells`（★不开逐条指令窥视，落人口径＝"到访即落笔、
+/// 同值与四枚纯读 `ADC` 不算改"）：
+///
+/// * ★重放破口 `0`、`changed_unexplained` 十二条全 `0`——★P322 没盯的六条数组一并收口；
+/// * ★拷贝头 137,200 枚（＝1,960 帧 × 70）抄的来源／目标零破口，`$5390` 那扇门零破口；
+/// * ★÷7 段数 4,396：每段 INC 枚数＝被除数 ÷ 7、`xhi` ＝段头值 + 枚数、
+///   `xlo_x8` ＝(被除数 mod 7) × 8、`$51FF` 的 `A` ＝余数，七项破口全 `0`；
+///   ★被除数只取到 43 种（`0..20` 与 `25..46`，★`21`～`24` 一次都没出现），
+///   `$5202` 收下的 `xlo_x8` 恰为 `{0,8,16,24,32,40,48}` 七枚；
+/// * ★回绕 27,209 段：`{neg 1,620｜over 1,585｜stay 24,004}` 与 `xhi` 的 `{-1｜0｜+1}`
+///   逐项相等（★每段一枚），原地且值未变 694 段；
+/// * ★`$51F8`（环里唯一改内存的那枚）每帧到访 `9..68` 次——P322 只数到上限 68，
+///   本批逐次归因到了槽。
+#[test]
+fn the_spawn_division_by_seven_and_the_wrap_by_fifty_six_hold_on_all_nine_hundred_eighty_cells() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut tally = P323Tally::default();
+    for cell in &cells {
+        let run = p323_frames(&mut m, &state, &cell.fliers, 2, false);
+        for frame in &run.frames {
+            tally.absorb(frame);
+        }
+    }
+    assert_eq!(tally.frames, 1960, "★980 格 × 2 帧");
+    assert_eq!(
+        tally.bad_replay, 0,
+        "★★329,280 格字节（12 条 × 14 槽 × 1,960 帧）逐格重放全等"
+    );
+    assert_eq!(
+        (
+            tally.copy_heads,
+            tally.bad_copy_source,
+            tally.bad_copy_target
+        ),
+        (137_200, 0, 0),
+        "★1,960 帧 × 五枚拷贝头 × 14 槽，抄的全是配对那一格"
+    );
+    assert_eq!(
+        (tally.bad_dead_slot_moved, tally.live_but_no_motion),
+        (0, 0),
+        "★$5390 抄下的 old_status 与运动段的进出在全 980 格上也是同一扇门"
+    );
+    assert_eq!(
+        (
+            tally.add_slot_eq_cursor,
+            tally.add_probe_cursor_eq_x,
+            tally.bad_update_slot_ne_cursor,
+            tally.bad_probe_cursor
+        ),
+        (0, 0, 0, 0),
+        "★游标 [$85] 只属于 update_shrapnel：980 格里 add 的循环变元一次都没撞上它"
+    );
+    assert_eq!(
+        tally.changed,
+        [26912, 6430, 4280, 23027, 27093, 3817, 4280, 23368, 15821, 24499, 15111, 15228],
+        "★逐条数组帧末≠帧初的格数"
+    );
+    assert_eq!(
+        tally.changed_attributed,
+        [26912, 6430, 4280, 23027, 27093, 3817, 4280, 23368, 15821, 24499, 15111, 15228],
+        "★★变化的每一格都归得上一笔该槽写者"
+    );
+    assert_eq!(
+        tally.changed_unexplained, [0usize; P322_FAMILY_ARRAYS],
+        "★★归不上的格子十二条数组一条都没有（★含 P322 没盯的六条）"
+    );
+    assert_eq!(
+        tally.changed_masked,
+        [297, 698, 22929, 4066, 0, 579, 0, 4072, 11619, 2941, 12329, 12212],
+        "★有写者但末值绕回帧初（同值盖住）的格数是另一本账"
+    );
+    assert_eq!(
+        (
+            tally.episodes,
+            tally.bad_div_no_open,
+            tally.bad_div_no_entry,
+            tally.bad_div_count,
+            tally.bad_div_chain,
+            tally.bad_div_xhi,
+            tally.bad_div_xlo,
+            tally.bad_div_remainder
+        ),
+        (4396, 0, 0, 0, 0, 0, 0, 0),
+        "★★4,396 段 spawn：INC 枚数=被除数÷7、xhi=段头+枚数、xlo_x8=余数×8、A=余数"
+    );
+    let want_counts: BTreeMap<usize, usize> = [
+        (0usize, 529usize),
+        (1, 1292),
+        (2, 951),
+        (3, 120),
+        (4, 795),
+        (5, 547),
+        (6, 162),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        tally.div_counts, want_counts,
+        "★每段 INC 枚数只有 0..=6 七种（商的上界），合计 4,396 段"
+    );
+    assert_eq!(
+        tally.div_counts.values().sum::<usize>(),
+        tally.episodes,
+        "★每段都被数到了一次"
+    );
+    let entries: Vec<u8> = tally.div_entries.iter().copied().collect();
+    let want_entries: Vec<u8> = (0u8..=20).chain(25u8..=46).collect();
+    assert_eq!(
+        entries, want_entries,
+        "★★被除数只有 43 种：0..20 与 25..46（★21～24 一次都没出现）"
+    );
+    let xlo: Vec<u8> = tally.div_xlo.iter().copied().collect();
+    assert_eq!(
+        xlo,
+        vec![0u8, 8, 16, 24, 32, 40, 48],
+        "★★$5202 收下的 xlo_x8 恰为余数 ×8 的七枚"
+    );
+    assert_eq!(
+        (
+            tally.passes,
+            tally.bad_pass_probe,
+            tally.bad_pass_no_store,
+            tally.bad_wrap_value,
+            tally.bad_wrap_delta,
+            tally.bad_pass_xhi
+        ),
+        (27209, 0, 0, 0, 0, 0),
+        "★★27,209 段运动：和为负 ⇒ +$38 且 xhi−1；和 >= $38 ⇒ −$38 且 xhi+1；否则原地"
+    );
+    let want_kinds: BTreeMap<&'static str, usize> =
+        [("neg", 1620usize), ("over", 1585), ("stay", 24004)]
+            .into_iter()
+            .collect();
+    assert_eq!(tally.wrap_kinds, want_kinds, "★三支分支的计数");
+    let want_delta: BTreeMap<i32, usize> = [(-1i32, 1620usize), (0, 24004), (1, 1585)]
+        .into_iter()
+        .collect();
+    assert_eq!(
+        tally.wrap_delta, want_delta,
+        "★★xhi 的增减分布与分支计数逐项相等——绕一列正好一枚"
+    );
+    assert_eq!(tally.wrap_same, 694, "★原地且值未变的段数");
+    let want_visits: BTreeMap<u16, (usize, usize)> = [
+        (0x51A0u16, (12usize, 14usize)),
+        (0x51AA, (12, 14)),
+        (0x51BB, (12, 14)),
+        (0x51CE, (12, 14)),
+        (0x51EB, (5, 8)),
+        (0x51F8, (9, 68)),
+        (0x5202, (12, 14)),
+        (0x521E, (5, 7)),
+        (0x5226, (12, 14)),
+        (0x522D, (12, 14)),
+        (0x5230, (12, 14)),
+        (0x5237, (12, 14)),
+        (0x523A, (12, 14)),
+        (0x5257, (12, 14)),
+        (0x5378, (14, 14)),
+        (0x537E, (14, 14)),
+        (0x5384, (14, 14)),
+        (0x538A, (14, 14)),
+        (0x5390, (14, 14)),
+        (0x5399, (13, 14)),
+        (0x53A1, (1, 2)),
+        (0x53AD, (1, 2)),
+        (0x53B0, (13, 14)),
+        (0x53C6, (13, 14)),
+        (0x53C9, (13, 14)),
+        (0x53DA, (13, 14)),
+        (0x53DD, (13, 14)),
+        (0x53F6, (1, 1)),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        tally.visits, want_visits,
+        "★28 枚到访过的写者（★冷启那十一枚不在帧内）的每帧次数区间"
+    );
+    assert_eq!(
+        tally.snoops, 0,
+        "★普查不开逐条指令窥视——这一本账全靠四十二枚写者的重放"
+    );
+}
