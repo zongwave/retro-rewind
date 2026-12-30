@@ -5172,3 +5172,516 @@ fn a_para_contact_in_the_same_frame_preempts_the_flier_tail() {
         "帧 2：带墨只在十位与个位两列"
     );
 }
+
+/// P308 工装：在 P305 的板上写好 flier／para 两副牌，连跑 `frames` 帧，
+/// 把每一帧"扫掠问了什么、答了什么"打出来（parity＋报告＋分＋游标＋RNG＋墨）。
+fn p308_frames(name: &str, fliers: [Flier; FLIER_SLOTS], paras: [Para; PARA_SLOTS], frames: usize) {
+    let (mut m, frag, _bits) = p307_base();
+    p307_write_fliers(&mut m, &fliers);
+    write_paras(&mut m, &paras);
+    println!(
+        "=== P308 {name}（弹片在列 {}、行 {}）===",
+        frag.x_column, frag.y
+    );
+    for frame in 0..frames {
+        let score_before = m.current_score();
+        let cursor_before = m.domain_snapshot().shrapnel_cursor;
+        let f = p306_frame(&mut m);
+        let ink = p306_ink(&m, &f.page_before, &f.page_after);
+        let band: Vec<u8> = ink
+            .iter()
+            .filter(|&&(row, _)| {
+                (SCORE_FIRST_ROW..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8).contains(&row)
+            })
+            .map(|&(_, col)| col)
+            .collect();
+        let rows: BTreeMap<u8, usize> = ink.iter().fold(BTreeMap::new(), |mut acc, &(row, _)| {
+            *acc.entry(row).or_insert(0) += 1;
+            acc
+        });
+        println!(
+            "  帧 {frame}：parity slots {} paras {} fliers {} page {}｜分 {:>3}(${:04x})→{:>3}(${:04x}) 游标 {:#04x}→{:#04x} rng {:#06x}｜报告 尾{}/试{}/片{} 前{} 后{} 覆{}",
+            if f.slots == f.post.shrapnel { "同" } else { "DIFF" },
+            if f.paras == f.post.paras { "同" } else { "DIFF" },
+            if f.fliers == f.post.fliers { "同" } else { "DIFF" },
+            {
+                let diff = f
+                    .page
+                    .page()
+                    .iter()
+                    .zip(&f.page_after)
+                    .filter(|(&w, &g)| w != g)
+                    .count();
+                if diff == 0 { "同".to_string() } else { format!("{diff} DIFF") }
+            },
+            score_before,
+            f.post.score.lo,
+            m.current_score(),
+            f.post.score.lo,
+            cursor_before,
+            f.post.shrapnel_cursor,
+            f.rng,
+            f.report.hit_tails,
+            f.report.frag_attempts,
+            f.report.frags,
+            f.report.frags_ahead,
+            f.report.frags_behind,
+            f.report.frags_overwritten,
+        );
+        println!(
+            "  帧 {frame}：墨 {} 字节，行 {:?}；带列 {:?}",
+            ink.len(),
+            rows,
+            band
+        );
+        for (i, fl) in f.post.fliers.iter().enumerate() {
+            if fl.status != 0 || fl.old_status != 0 {
+                println!(
+                    "    帧 {frame} flier {i}: st {:#04x} old_st {:#04x} old(y {}, col {}, pix {:#04x}) live(y {}, col {}, pix {:#04x}) vx {:#04x}",
+                    fl.status, fl.old_status, fl.old_y, fl.old_x_column, fl.old_x_pixel,
+                    fl.y, fl.x_column, fl.x_pixel, fl.x_velocity,
+                );
+            }
+        }
+    }
+}
+
+/// P308 探针：一条链上的弹片**每帧**都重新问一遍——哪些格子第 0 帧扫不到、
+/// 后面某帧才扫到（尾不是单帧事件）。
+#[test]
+#[ignore = "P308 probe: which cells the chain's fragments clash with only in a later frame"]
+fn probe_p308_clash_grid_across_frames() {
+    let (_m, frag, _bits) = p307_base();
+    let none = [Flier::default(); FLIER_SLOTS];
+    let no_paras = [Para::default(); PARA_SLOTS];
+    for dy in -2i16..=4 {
+        for xdiff in -2i8..=2 {
+            let mut fliers = none;
+            fliers[0] = p307_parked(&frag, 2, 0, dy, xdiff, 0x20);
+            p308_frames(
+                &format!("单枚 dy{dy:+} xdiff{xdiff:+}"),
+                fliers,
+                no_paras,
+                3,
+            );
+        }
+    }
+}
+
+/// P308 探针：多枚 flier 的同帧／跨帧谱——同格两枚、异格两枚（一枚当帧中、
+/// 一枚次帧中）、以及退役那枚会不会被后面的弹片再问一次。
+#[test]
+#[ignore = "P308 probe: two live fliers, one frame apart"]
+fn probe_p308_two_fliers_across_frames() {
+    let (_m, frag, _bits) = p307_base();
+    let none = [Flier::default(); FLIER_SLOTS];
+    let no_paras = [Para::default(); PARA_SLOTS];
+    let mut same_cell = none;
+    same_cell[0] = p307_parked(&frag, 2, 0, 1, 0, 0x20);
+    same_cell[1] = p307_parked(&frag, 4, 0, 1, 0, 0x20);
+    p308_frames("同格两枚 st2+st4", same_cell, no_paras, 3);
+    for second_dy in 0i16..=4 {
+        let mut two = none;
+        two[0] = p307_parked(&frag, 2, 0, 1, 0, 0x20);
+        two[1] = p307_parked(&frag, 2, 0, second_dy, 0, 0x20);
+        p308_frames(
+            &format!("slot0 dy+1 与 slot1 dy{second_dy:+}（同列）"),
+            two,
+            no_paras,
+            3,
+        );
+    }
+    for second_xdiff in -2i8..=2 {
+        let mut two = none;
+        two[0] = p307_parked(&frag, 2, 0, 1, 0, 0x20);
+        two[1] = p307_parked(&frag, 2, 0, 1, second_xdiff, 0x20);
+        p308_frames(
+            &format!("slot0 xdiff0 与 slot1 xdiff{second_xdiff:+}（同行）"),
+            two,
+            no_paras,
+            3,
+        );
+    }
+}
+
+/// P308 读数表：证人就是照这张表写的。
+#[test]
+#[ignore = "P308 probe: the named readouts behind the two-flier witnesses"]
+fn probe_p308_two_flier_readout() {
+    let (_m, frag, _bits) = p307_base();
+    let none = [Flier::default(); FLIER_SLOTS];
+    let no_paras = [Para::default(); PARA_SLOTS];
+    let mut same_cell = none;
+    same_cell[0] = p307_parked(&frag, 2, 0, 1, 0, 0x20);
+    same_cell[1] = p307_parked(&frag, 4, 0, 1, 0, 0x20);
+    p307_readout("P 同格两枚 st2+st4（同帧两尾）", same_cell, no_paras);
+    let mut late = none;
+    late[0] = p307_parked(&frag, 2, 0, 1, 0, 0x20);
+    late[1] = p307_parked(&frag, 2, 0, 4, 0, 0x20);
+    p307_readout(
+        "Q slot0 dy+1 与 slot1 dy+4（第二尾迟到一帧）",
+        late,
+        no_paras,
+    );
+    let mut single_late = none;
+    single_late[0] = p307_parked(&frag, 2, 0, 3, 2, 0x20);
+    p307_readout("R 单枚 dy+3 xdiff+2（次帧才中）", single_late, no_paras);
+    let mut third = none;
+    third[0] = p307_parked(&frag, 2, 0, 4, 0, 0x20);
+    p308_frames("S 单枚 dy+4 xdiff0（第三帧才中）", third, no_paras, 3);
+    let mut neighbour = none;
+    neighbour[0] = p307_parked(&frag, 2, 0, 1, 1, 0x20);
+    p308_frames(
+        "N 单枚 dy+1 xdiff+1（邻格皆中它不中）",
+        neighbour,
+        no_paras,
+        3,
+    );
+}
+
+/// 记分板带的预期墨格（P298 端点律的复用形）：把 [`scoreboard_ink`] 的四列七行
+/// 摊成 `(行, 列)` 集合，证人拿它直接对整页增量的带部分。
+fn p308_band_cells(old: u32, new: u32) -> BTreeSet<(u8, u8)> {
+    let mut cells = BTreeSet::new();
+    for (index, column) in scoreboard_ink(old, new).iter().enumerate() {
+        for (row, &byte) in column.iter().enumerate() {
+            if byte != 0 {
+                cells.insert((
+                    SCORE_FIRST_ROW + u8::try_from(row).expect("seven glyph rows"),
+                    SCORE_FIRST_COLUMN + u8::try_from(index).expect("four digit columns"),
+                ));
+            }
+        }
+    }
+    cells
+}
+
+/// 帧内增量的记分板带部分，摊成 `(行, 列)` 集合。
+fn p308_band_ink(ink: &[(u8, u8)]) -> BTreeSet<(u8, u8)> {
+    ink.iter()
+        .filter(|&&(row, _)| {
+            (SCORE_FIRST_ROW..SCORE_FIRST_ROW + SCORE_GLYPH_ROWS as u8).contains(&row)
+        })
+        .copied()
+        .collect()
+}
+/// 一帧的粗读数（P308 的逐帧谱证人用）：尾数、发数、分、游标、RNG、墨数、
+/// 槽 0 那枚 flier 的 status。
+#[derive(Clone, Copy)]
+struct P308CellFrame {
+    tails: u16,
+    frags: u16,
+    score: u32,
+    cursor: u8,
+    rng: u16,
+    ink: usize,
+    flier_status: u8,
+}
+
+/// 单枚 flier 停在 `dy`/`xdiff` 的格上，连跑三帧的粗读数。
+fn p308_run_cell(dy: i16, xdiff: i8) -> [P308CellFrame; 3] {
+    let (mut m, frag, _bits) = p307_base();
+    p307_write_fliers(
+        &mut m,
+        &p307_only(p307_parked(&frag, 2, 0, dy, xdiff, 0x20)),
+    );
+    let blank = P308CellFrame {
+        tails: 0,
+        frags: 0,
+        score: 0,
+        cursor: 0,
+        rng: 0,
+        ink: 0,
+        flier_status: 0,
+    };
+    let mut out = [blank; 3];
+    for slot in out.iter_mut() {
+        let f = p306_frame(&mut m);
+        *slot = P308CellFrame {
+            tails: f.report.hit_tails,
+            frags: f.report.frags,
+            score: m.current_score(),
+            cursor: f.post.shrapnel_cursor,
+            rng: f.rng,
+            ink: p306_ink(&m, &f.page_before, &f.page_after).len(),
+            flier_status: f.post.fliers[0].status,
+        };
+    }
+    out
+}
+
+/// 这一遍钉**同帧两枚**：一枚弹片在同一格里碰上两枚 flier ⇒ 尾跑两次（每枚一次）。
+///
+/// - **一帧两尾**：报告 2 枚尾／25 次排期／20 发——第二尾的排期是 13 发，但环上
+///   只剩 8 格可占（第一尾刚把 12 格占满），其余排期在 15 探针扫描里放弃。
+/// - **`frags_behind` 在这条线上第一次非零**：14 发在命中槽之前、**6 发在命中槽之后**
+///   （`ahead`/`behind` 是相对**命中那一槽**而非游标，见 `ShrapnelTailReport`）——
+///   第二尾的命中记录不再是槽 0，而是第一尾刚写出来的那一枚。
+/// - **两笔 ＋5 在同一帧里走完**：分 4 → 14（BCD `$14`），而带墨只有**十位一列**的
+///   七字节——个位 4 → 4 相消，正是 P298 端点律；`{4 → 14}` 的带 ≡ [`scoreboard_ink]`。
+/// - **次帧不再开尾**：两枚都退役之后，下一帧报告全零、分与游标恒、带零墨。ROM
+///   的读法是 `$5552` 的扫掠跳过 `status == 0` 的记录，可**本板没能让这条守卫可区分**：
+///   只留 `old_status == 0` 的牙全绿（台账 F1 空变异）——次帧没有任何弹片的扫掠还压得
+///   到那两格镜像，于是"不开尾"既是观察到的事实，也是本板几何的巧合。
+#[test]
+fn two_fliers_in_one_cell_both_retire_and_only_the_tens_digit_moves() {
+    let (mut m, frag, _bits) = p307_base();
+    let mut fliers = [Flier::default(); FLIER_SLOTS];
+    fliers[0] = p307_parked(&frag, 2, 0, 1, 0, 0x20);
+    fliers[1] = p307_parked(&frag, 4, 0, 1, 0, 0x20);
+    p307_write_fliers(&mut m, &fliers);
+
+    let f1 = p306_frame(&mut m);
+    p307_law_one(&m, &f1, "同帧两尾");
+    assert_eq!(
+        (
+            f1.report.hit_tails,
+            f1.report.frag_attempts,
+            f1.report.frags
+        ),
+        (2, 25, 20),
+        "两枚尾、25 次排期只占下 20 格"
+    );
+    assert_eq!(
+        (
+            f1.report.frags_ahead,
+            f1.report.frags_self,
+            f1.report.frags_behind,
+            f1.report.frags_overwritten,
+        ),
+        (14, 0, 6, 20),
+        "六发落在命中槽之后——这条线上 `behind` 首次非零"
+    );
+    assert_eq!(m.current_score(), 14, "两笔 ＋5 在同一帧里走完：4 → 14");
+    assert_eq!(f1.post.score.lo, 0x14, "BCD `$14`＝十进制 14");
+    assert_eq!(f1.post.shrapnel_cursor, 0x03, "游标 1 → `$03`");
+    assert_eq!(f1.rng, 0x0f64, "两尾的 RNG 终点");
+    for (slot, mirror) in [(0usize, 2u8), (1, 4)] {
+        assert_eq!(
+            (
+                f1.post.fliers[slot].status,
+                f1.post.fliers[slot].old_status,
+                f1.post.fliers[slot].y,
+                f1.post.fliers[slot].old_y,
+            ),
+            (0, mirror, 17, 17),
+            "枚 {slot} 退役、镜像留原值、位置不动"
+        );
+    }
+    let ink = p306_ink(&m, &f1.page_before, &f1.page_after);
+    assert_eq!(ink.len(), 34, "墨 34＝弹片画行 27 ＋ 记分板带 7");
+    assert_eq!(
+        p308_band_ink(&ink),
+        p308_band_cells(4, 14),
+        "带＝P298 端点律：个位 4 → 4 相消，只点十位"
+    );
+
+    // 次帧：两枚都退役 ⇒ 这一帧不再开尾。观察事实如此；`status == 0` 守卫本身在
+    // 本板上不可区分（去掉它的牙全绿，见台账 F1）。
+    let f2 = p306_frame(&mut m);
+    p307_law_one(&m, &f2, "退役之后的那一帧");
+    assert_eq!(
+        (
+            f2.report.hit_tails,
+            f2.report.frag_attempts,
+            f2.report.frags
+        ),
+        (0, 0, 0),
+        "次帧不开尾：两枚都退役 ⇒ 报告全零"
+    );
+    assert_eq!(m.current_score(), 14, "次帧不再加分");
+    assert_eq!(f2.post.shrapnel_cursor, 0x03, "游标恒 `$03`");
+    assert_eq!(f2.rng, 0x387f, "次帧 RNG `$387F`");
+    assert_eq!(
+        (f2.post.fliers[0].status, f2.post.fliers[1].status),
+        (0, 0),
+        "退役恒退役"
+    );
+    let ink2 = p306_ink(&m, &f2.page_before, &f2.page_after);
+    assert_eq!(ink2.len(), 31, "次帧墨 31（链照画）");
+    assert!(
+        p308_band_ink(&ink2).is_empty(),
+        "次帧不带墨——没加分就没字形"
+    );
+}
+
+/// 这一遍钉**迟到的一尾**：同列两枚 flier，一枚在弹片的窗口里、一枚在窗口外
+/// （`dy +4` 被 ×10 步距推出）。第一帧只跑一尾且与 P307 的 A 案逐字节相同
+/// （第二枚不参与就不扰动）；次帧链上的弹片**重新问一遍**，那枚窗口外的 flier
+/// 被别的弹片撞上——它的尾落在环的后半，**七发里六发在命中槽之后**。
+#[test]
+fn the_second_flier_pays_its_five_one_frame_late_mostly_behind_the_hitting_slot() {
+    let (mut m, frag, _bits) = p307_base();
+    let mut fliers = [Flier::default(); FLIER_SLOTS];
+    fliers[0] = p307_parked(&frag, 2, 0, 1, 0, 0x20);
+    fliers[1] = p307_parked(&frag, 2, 0, 4, 0, 0x20);
+    p307_write_fliers(&mut m, &fliers);
+
+    // 帧 1：只有槽 0 那一枚在窗口里——读数与 P307 的 A 案逐字节相同。
+    let f1 = p306_frame(&mut m);
+    p307_law_one(&m, &f1, "窗口内那枚当帧");
+    assert_eq!(
+        (
+            f1.report.hit_tails,
+            f1.report.frag_attempts,
+            f1.report.frags
+        ),
+        (1, 12, 12),
+        "窗口外那枚不参与，就不扰动这一尾"
+    );
+    assert_eq!(
+        (
+            f1.report.frags_ahead,
+            f1.report.frags_self,
+            f1.report.frags_behind,
+            f1.report.frags_overwritten,
+        ),
+        (12, 0, 0, 12),
+        "命中槽是槽 0 ⇒ 十二发全在它之前"
+    );
+    assert_eq!(m.current_score(), 9, "只有一笔 ＋5：4 → 9");
+    assert_eq!(f1.post.shrapnel_cursor, 0x0d, "游标 1 → `$0D`");
+    assert_eq!(f1.rng, 0x8620, "P307 的 A 案同一个 RNG 终点");
+    assert_eq!(
+        (f1.post.fliers[0].status, f1.post.fliers[1].status),
+        (0, 2),
+        "窗口内那枚退役，窗口外那枚整帧活着"
+    );
+
+    // 帧 2：链上的弹片重新问一遍——迟到的那一尾在环的后半落位。
+    let f2 = p306_frame(&mut m);
+    p307_law_one(&m, &f2, "迟到那一尾");
+    assert_eq!(
+        (
+            f2.report.hit_tails,
+            f2.report.frag_attempts,
+            f2.report.frags
+        ),
+        (1, 13, 7),
+        "迟到那一尾排期 13 发只占下 7 格"
+    );
+    assert_eq!(
+        (
+            f2.report.frags_ahead,
+            f2.report.frags_self,
+            f2.report.frags_behind,
+            f2.report.frags_overwritten,
+        ),
+        (1, 1, 5, 6),
+        "七发：一发在命中槽之前、**一发正好压在命中那一格**（`frags_self` 首次非零）、五发在它之后"
+    );
+    assert_eq!(m.current_score(), 14, "第二笔 ＋5 迟到一帧：9 → 14");
+    assert_eq!(f2.post.score.lo, 0x14, "BCD `$14`＝十进制 14");
+    assert_eq!(
+        f2.post.shrapnel_cursor, 0x01,
+        "游标 `$0D` → `$01`（绕回环首）"
+    );
+    assert_eq!(f2.rng, 0x3877, "迟到那一尾的 RNG 终点");
+    assert_eq!(
+        (
+            f2.post.fliers[0].status,
+            f2.post.fliers[0].old_status,
+            f2.post.fliers[1].status,
+            f2.post.fliers[1].old_status,
+        ),
+        (0, 2, 0, 2),
+        "两枚各自退役——迟到的那枚也退役"
+    );
+    let ink = p306_ink(&m, &f2.page_before, &f2.page_after);
+    assert_eq!(ink.len(), 44, "墨 44＝画行 30 ＋ 带 14");
+    assert_eq!(
+        p308_band_ink(&ink),
+        p308_band_cells(9, 14),
+        "带＝端点律：9 → 14 个位与十位两列同改"
+    );
+}
+
+/// 这一遍钉**扫掠每帧都重新问一遍**：`dy`／`xdiff` 的命中格阵不是单调矩形，
+/// 而且弹片每帧都在动——今天问不中的格子，明天、后天可能问中。
+///
+/// - `dy +3, xdiff +2`：帧 1 不中（RNG `$CC5F`、零尾），**帧 2 中**（一尾／14 排期／
+///   13 发全在命中槽之前、游标 `$01`→`$03`、RNG `$4E2F`、分 4→9）。
+/// - `dy +4, xdiff 0`：帧 1、帧 2 都不中（RNG `$CC5F`、`$F57A`），**帧 3 中**
+///   （13 发、游标 `$01`→`$02`、RNG `$7754`、墨 48）。
+/// - `dy +1, xdiff +1`：它的四个邻格（`xdiff 0`／`+2`、`dy` 加减一档）皆中，
+///   它**三帧皆不中**（RNG `$CC5F`/`$F57A`/`$1E95`、报告恒零、flier 恒 st 2、
+///   分恒 4）——窗口字节与片段字节的与律在这里是棋盘形的。
+/// - 三案的**未被触碰帧**逐字节相同（RNG 与墨数一致）⇒ 一枚不参与命中的 flier
+///   对链本身毫无扰动。
+#[test]
+fn a_flier_the_sweep_misses_is_asked_again_the_next_frame_or_the_one_after() {
+    let (_probe, frag, bits) = p307_base();
+    for (dy, xdiff, want) in [(1i16, 0i8, true), (1, 1, false), (3, 2, false)] {
+        let (mut m, _frag, _bits) = p307_base();
+        p307_write_fliers(
+            &mut m,
+            &p307_only(p307_parked(&frag, 2, 0, dy, xdiff, 0x20)),
+        );
+        let fliers = m.domain_snapshot().fliers;
+        let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+        let hit = sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &bits, &windows);
+        if want {
+            assert_eq!(hit, Some(0), "dy {dy:+} xdiff {xdiff:+} 应当命中");
+        } else {
+            assert_eq!(hit, None, "dy {dy:+} xdiff {xdiff:+} 应当问不中");
+        }
+    }
+
+    // ---- 帧 2 才中的那一格。 ----
+    let (mut m, _frag, _bits) = p307_base();
+    p307_write_fliers(&mut m, &p307_only(p307_parked(&frag, 2, 0, 3, 2, 0x20)));
+    let f1 = p306_frame(&mut m);
+    p307_law_one(&m, &f1, "dy+3 xdiff+2 帧 1");
+    assert_eq!(f1.report.hit_tails, 0, "帧 1 问不中");
+    assert_eq!(f1.rng, 0xcc5f, "帧 1 的 RNG（零尾）");
+    let f2 = p306_frame(&mut m);
+    p307_law_one(&m, &f2, "dy+3 xdiff+2 帧 2");
+    assert_eq!(
+        (
+            f2.report.hit_tails,
+            f2.report.frag_attempts,
+            f2.report.frags
+        ),
+        (1, 14, 13),
+        "同一枚 flier，次帧被链上的弹片撞上"
+    );
+    assert_eq!(
+        (
+            f2.report.frags_ahead,
+            f2.report.frags_self,
+            f2.report.frags_behind,
+            f2.report.frags_overwritten,
+        ),
+        (13, 0, 0, 13),
+        "命中记录在环首 ⇒ 十三发全在它之前"
+    );
+    assert_eq!(m.current_score(), 9, "分迟到来一笔：4 → 9");
+    assert_eq!(f2.post.shrapnel_cursor, 0x03, "游标 `$01` → `$03`");
+    assert_eq!(f2.rng, 0x4e2f, "这一尾的 RNG `$4E2F`");
+    assert_eq!(
+        (f2.post.fliers[0].status, f2.post.fliers[0].old_status),
+        (0, 2),
+        "迟到那一尾同样退役"
+    );
+
+    // ---- 帧 3 才中的那一格，以及它的对照组：邻格棋盘格里三帧皆不中。 ----
+    let late = p308_run_cell(4, 0);
+    let miss = p308_run_cell(1, 1);
+    for frame in 0..2 {
+        let (a, b) = (&late[frame], &miss[frame]);
+        assert_eq!(a.rng, b.rng, "帧 {frame}：不中的 flier 不扰动链——RNG 相同");
+        assert_eq!(a.ink, b.ink, "帧 {frame}：墨数也相同");
+        assert_eq!(a.tails, 0, "帧 {frame}：两案都还没开尾");
+    }
+    assert_eq!(late[2].tails, 1, "`dy +4` 那一格第三帧才中");
+    assert_eq!(late[2].rng, 0x7754, "第三帧才中的那一尾 RNG `$7754`");
+    assert_eq!(late[2].frags, 13, "十三发");
+    assert_eq!(late[2].score, 9, "分 4 → 9");
+    assert_eq!(late[2].cursor, 0x02, "游标 `$01` → `$02`");
+    assert_eq!(late[2].ink, 48, "墨 48");
+    assert_eq!(miss[2].tails, 0, "`dy +1, xdiff +1` 三帧皆不中");
+    assert_eq!(miss[2].rng, 0x1e95, "第三帧的 RNG `$1E95`");
+    assert_eq!(miss[2].score, 4, "分恒 4");
+    assert_eq!(miss[2].ink, 43, "墨 43（链照画）");
+    assert_eq!(miss[2].flier_status, 2, "那枚 flier 三帧之后还活着");
+}
