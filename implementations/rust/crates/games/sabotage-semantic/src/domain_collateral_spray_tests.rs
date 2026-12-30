@@ -13405,3 +13405,992 @@ fn taking_both_sweep_bounds_away_leaves_the_sweep_with_no_stopping_condition() {
         "归因三堆合起来 == 生产哑格 36,042"
     );
 }
+
+// ---------------------------------------------------------------------------
+// P316：片段那枚上界的**界外真值**（机器自己读到的那一段零页）。
+//
+// P315 把"第 11 个字节起是 `$0080..` 的本例程 scratch、域侧收 `&[u8; 10]` 根本无法表达"
+// 写成了结论，但它证的其实是反事实的另一半——"若那里有亮位，撤掉片段界就多答
+// 110/111/132/132 格"。机器在那里到底读到什么，P315 没有读。这一批把它读出来：
+// 拆熔（[`SemanticMachine::defuse_routines`]）让 ROM 自己从 `$52EE` 走到 `$5552` 的
+// 两条读片段字节的指令跟前（正偏移支 `$55D9 LDA $76,X`／第二测 `$55E9`），再一条一条
+// 走到 `$560A` 返回，把 `$0076..$0095` 整段抄下来，并记下每一次读的 X／Y。四件事一次问清：
+//   ① 头十字节是不是域侧那张图（`sprite_assets_match_the_machine` 已单独钉过，这里当对照）；
+//   ② 第 11 个字节起机器读到的是**谁**——`$80`/`$81` 是 `$5460` 停在的那一行**屏幕地址**
+//      （★不是 P315 说的"窗口指针"，窗口指针是 `$89`/`$8A`），而 `$89`/`$8A` 本身是
+//      **ROM 美术里的直接指针**（域侧那份 95 字节窗口是拷贝，机器没有窗口这个东西）；
+//      `$82` = 2·yrow、`$83` = fine、`$84` = 弹片行、`$85` = 弹片槽、`$86` = set、
+//      `$87` = 弹片列、`$88` = flier 槽、`$8B` = 窗口偏移、`$8C` = 2·xrow；`$8D` 以远
+//      这条扫掠没有写入者；
+//   ③ 这些字节 `& $7f` 之后还剩不剩亮位——剩，则 P315 那句"若"要改成"机器在那里读的是亮位"；
+//   ④ 机器自己报出的第一次答话坐标（pc＝第几测、X＝片段字节、Y＝窗口下标）与工装台账、
+//      生产件三方对照——P314 排队 (5) 说的"测归因仍是单源"在**答话那一次读**上不再单源。
+//
+// ★拆熔的理由（`lib.rs` 的 `defused` 字段要求写明）：`$52EE` 与 `$5552` 都在融合层里，
+// `step()` 平时一口吞掉整条例程，pc 从不在扫掠内部出现（`p306_frame` 一步就走完一整帧）。
+// 本工装要的恰恰是"pc 站在那次读片段字节的指令跟前"，只能关掉融合层让 RAM 里的指令一条条走。
+// 同一个 RAM、同一套指令，融合层是抄近路不是改语义，所以抄下来的零页就是真机那一刻读到的东西。
+// ---------------------------------------------------------------------------
+
+/// P316 工装：真机零页读窗的底。`$0076` ＝ `$5402` 搬来的十字节弹片副本的头。
+const P316_ZP_BASE: u16 = 0x0076;
+
+/// P316 工装：读窗宽度。撤掉片段界后扫掠最深读到 `2 * xrow + 2 * (steps - 1) + 1`：
+/// `xrow` 最大 3、步数最大 `ceil((40 + 1) / 4) = 11` ⇒ 下标 27 ⇒ `$0091`。读到 `$0095` 兜住。
+const P316_ZP_BYTES: usize = 32;
+
+/// P316 工装：扫掠里那两条读片段字节的指令——正偏移支 `$55D9`，第二测 `$55E9`。
+const P316_READ_FIRST: u16 = 0x55d9;
+const P316_READ_SECOND: u16 = 0x55e9;
+
+/// P316 工装：`$5552` 的两条出口——`$560A` 正常返回（本例程不写零页），`$560B` 命中支
+/// （第一件事就是 `$5641 JSR $5402` 把 `$0076..` 重抄一遍，故零页比对必须停在它之前）。
+const P316_FLYER_RETURN: u16 = 0x560a;
+const P316_FLYER_CLASH: u16 = 0x560b;
+
+/// P316 工装：`$5552` 建窗口指针用的两张 ROM 表——`$641F`/`$6420` 是按 `old_status` 取的
+/// 美术基址（lo／hi），`$6418` 是按 `old_x_pixel`（精灵槽号）取的子图偏移。
+const P316_FLIER_ADDRS_LO: u16 = 0x641f;
+const P316_FLIER_ADDRS_HI: u16 = 0x6420;
+const P316_FLIER_BMP_OFF: u16 = 0x6418;
+
+/// P316 工装：一块板在"摆 flier 之前"的完整状态。拆熔走查会真跑 `$52EE` 的第一趟
+/// （移动＋擦＋画），RAM 与弹片记录必然被改；下一格必须从同一块板出发——实测不复位
+/// 则第 2 格起弹片已被上一趟挪走，`$5460` 的屏幕门关，`$5552` 根本不被调用。
+struct P316State {
+    ram: Vec<u8>,
+    cpu: crate::Cpu,
+    accesses: u64,
+    video: crate::VideoState,
+    key: u8,
+    key_latched: bool,
+}
+
+/// P316 工装：抄一块板的完整状态。
+fn p316_state(m: &SemanticMachine) -> P316State {
+    P316State {
+        ram: m.ram().to_vec(),
+        cpu: m.cpu.clone(),
+        accesses: m.bus.accesses,
+        video: m.bus.video,
+        key: m.bus.key,
+        key_latched: m.bus.key_latched,
+    }
+}
+
+/// P316 工装：把一块板放回抄本那一刻。
+fn p316_restore(m: &mut SemanticMachine, state: &P316State) {
+    m.bus.ram[..].copy_from_slice(&state.ram);
+    m.cpu = state.cpu.clone();
+    m.bus.accesses = state.accesses;
+    m.bus.video = state.video;
+    m.bus.key = state.key;
+    m.bus.key_latched = state.key_latched;
+}
+
+/// P316 工装：抄 `$0076..$0095`——片段界内与界外，机器实际读得到的那一段零页。
+fn p316_zeropage(m: &SemanticMachine) -> [u8; P316_ZP_BYTES] {
+    std::array::from_fn(|k| m.peek(P316_ZP_BASE + u16::try_from(k).expect("读窗在 u16 内")))
+}
+
+/// P316 工装：门 `$5460` 停下来的那一行屏幕地址——它把 hires 行指针写进 `$80`/`$81`，
+/// 停在**第一个**"片段位 ∧ 页墨"的字节上，而那一行就是 `$0076 + 字节下标 / 2` 那一行。
+/// 本板只在 `p310_art_board` 钉过那一处墨，所以停下的行可由片段图形算出：头一个亮字节的
+/// 行号 `lit / 2`。★P315 把 `$80`/`$81` 记成"窗口指针"不准——窗口指针是 `$89`/`$8A`。
+fn p316_gate(m: &SemanticMachine, frag: &Shrapnel, bits: &[u8; 10]) -> u16 {
+    let lit = (0..10usize)
+        .find(|&k| bits[k] & 0x7f != 0)
+        .expect("板上有亮字节才有门");
+    line(m, frag.y.wrapping_add((lit / 2) as u8))
+}
+
+/// P316 工装：一格扫掠的机器实录。`reads` 是每一次读片段字节的 `(pc, X, Y)`——
+/// `pc` 分第几测（`$55D9` 首测／`$55E9` 第二测），`X` 就是它读的片段字节下标，
+/// `Y` 就是它读的窗口下标（ROM 自己的两个变址寄存器，不经过任何工装换算）。
+/// `answer` 是把控制流送去 `$560B` 的那一次读；`drift` 是扫掠途中零页与首次抄本不同的
+/// 读数次数（期望恒 0——这条扫掠不写 `$0076..$0095`）。
+#[derive(Clone, Debug)]
+struct P316Sweep {
+    reads: Vec<(u16, u8, u8)>,
+    answer: Option<(u16, u8, u8)>,
+    first_zp: [u8; P316_ZP_BYTES],
+    last_zp: [u8; P316_ZP_BYTES],
+    drift: usize,
+    steps: u32,
+}
+
+/// P316 工装：把一格放回板上，摆上这格唯一的那枚 flier，拆熔，让 ROM 从 `$52EE` 自己
+/// 走到 `$5552` 走完（`$560A` 返回或 `$560B` 命中），沿途记录每一次读片段字节。
+fn p316_sweep_walk(m: &mut SemanticMachine, state: &P316State, cell: &P315Cell) -> P316Sweep {
+    p316_restore(m, state);
+    p307_write_fliers(m, &cell.fliers);
+    let was_fused = m.defuse_routines(true);
+    arm_call(m, FRAME_ENTRY);
+    let mut sweep = P316Sweep {
+        reads: Vec::new(),
+        answer: None,
+        first_zp: [0; P316_ZP_BYTES],
+        last_zp: [0; P316_ZP_BYTES],
+        drift: 0,
+        steps: 0,
+    };
+    for steps in 0..400_000u32 {
+        let pc = m.cpu.pc;
+        if pc == P316_READ_FIRST || pc == P316_READ_SECOND {
+            let zp = p316_zeropage(m);
+            if sweep.reads.is_empty() {
+                sweep.first_zp = zp;
+            } else if zp != sweep.first_zp {
+                sweep.drift += 1;
+            }
+            sweep.reads.push((pc, m.cpu.x, m.cpu.y));
+        } else if pc == P316_FLYER_CLASH {
+            sweep.answer = sweep.reads.last().copied();
+            sweep.steps = steps;
+            sweep.last_zp = p316_zeropage(m);
+            break;
+        } else if pc == P316_FLYER_RETURN {
+            sweep.steps = steps;
+            sweep.last_zp = p316_zeropage(m);
+            break;
+        } else if pc == RETURN_STUB {
+            panic!("从 $52EE 走到 RTS 也没进 $5552 的扫掠：屏幕门或 parity 门没开");
+        }
+        m.step();
+    }
+    m.defuse_routines(was_fused);
+    assert!(
+        !sweep.reads.is_empty(),
+        "400,000 条指令内没走到扫掠的第一次读（pc {:04X}）",
+        m.cpu.pc
+    );
+    sweep
+}
+
+/// P316 工装：把机器实录折成工装口径的答话坐标 `(槽, 步, 第几测, 片段字节, 窗口下标)`。
+/// 片段字节阶梯 `X = 2 * xrow + 2 * step + 测`，反解即得步与测；`Y` 是 ROM 的字节变址，
+/// 非负时与工装口径同值（负偏移的首测 ROM 根本不读，见 `$55D7 BMI`）。
+fn p316_answer(cell: &P315Cell, read: (u16, u8, u8)) -> Option<P315Answer> {
+    let (pc, x, y) = read;
+    let test = if pc == P316_READ_FIRST { 0u8 } else { 1u8 };
+    let base = usize::from(cell.xrow) * 2;
+    let asked = usize::from(x);
+    if asked < base + usize::from(test) {
+        return None;
+    }
+    let step = i16::try_from((asked - base - usize::from(test)) / 2).unwrap_or(i16::MAX);
+    Some((0, step, test, asked, i16::from(y)))
+}
+
+/// P316 工装：把真机零页抄本铺成工装宽的片段缓冲——`$0076` 起那 32 字节就是机器在片段
+/// 界内／界外读得到的东西；`$0096` 以远这格根本读不到（最深下标 27），填暗并照登。
+fn p316_scratch_bits(zp: &[u8; P316_ZP_BYTES]) -> [u8; P315_FRAG] {
+    let mut out = [0u8; P315_FRAG];
+    out[..P316_ZP_BYTES].copy_from_slice(zp);
+    out
+}
+
+/// P316 工装：一格里 `$0080..$008C` 这十三字节**应该**是谁——按反汇编的写入者算，不给机器
+/// 打分，只用来判断"抄本里的这个字节确实是本帧某个已知写入者留下的，而不是上一帧的残渣"。
+/// `None` ＝这一段里没有本例程的写入者，值属于更早的代码。
+///
+/// ★`gate` 是 [`p316_gate`]：`$80`/`$81` 装的是 `$5460` 停在的那一行**屏幕地址**，
+/// P315 把它记成"窗口指针"不准——窗口指针是 `$89`/`$8A`，且那是 ROM 美术的直接指针。
+fn p316_zp_owner(
+    cell: &P315Cell,
+    frag: &Shrapnel,
+    gate: u16,
+) -> [(usize, Option<u8>); P316_ZP_BYTES] {
+    use sabotage_domain::flier_art::flier_sprite_ptr;
+    let ptr = flier_sprite_ptr(cell.status, cell.pix).expect("表内姿态都有精灵指针");
+    let mut owners = [(0usize, None); P316_ZP_BYTES];
+    owners[10] = (10, Some(gate as u8));
+    owners[11] = (11, Some((gate >> 8) as u8));
+    owners[12] = (12, Some(cell.yrow * 2));
+    owners[13] = (13, Some(frag.x_pixel_x8 >> 3));
+    owners[14] = (14, Some(frag.y));
+    owners[15] = (15, Some(0));
+    owners[16] = (16, Some(frag.status));
+    owners[17] = (17, Some(frag.x_column));
+    owners[18] = (18, Some(0));
+    owners[19] = (19, Some(ptr as u8));
+    owners[20] = (20, Some((ptr >> 8) as u8));
+    owners[21] = (21, Some(cell.offset as u8));
+    owners[22] = (22, Some(cell.xrow * 2));
+    owners
+}
+
+/// P316 工装：ROM 自己按 `$55B8`/`$55BD` 那两条指令算法建出来的窗口指针。
+fn p316_rom_window_ptr(m: &SemanticMachine, old_status: u8, old_x_pixel: u8) -> u16 {
+    let lo = u16::from(m.peek(P316_FLIER_ADDRS_LO + u16::from(old_status)));
+    let hi = u16::from(m.peek(P316_FLIER_ADDRS_HI + u16::from(old_status)));
+    let off = u16::from(m.peek(P316_FLIER_BMP_OFF + u16::from(old_x_pixel)));
+    let sum = lo + off;
+    let carry = u16::from(sum > 0xff);
+    (sum & 0xff) | ((hi + carry) << 8)
+}
+
+/// P316 探针 1：真机在扫掠里的 `$0076..$0095`——逐字节归因＋亮位普查＋零页稳定性＋
+/// 机器/工装/生产三方答话对照。板＝`p310_art_board(3, 3)`，980 格。
+#[test]
+#[ignore = "P316 probe: attribute the machine's own zero page during the sweep"]
+fn probe_p316_machine_scratch_attribution() {
+    let (mut m, frag, bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let gate = p316_gate(&m, &frag, &bits);
+    let wide = p315_widen(&bits);
+    println!(
+        "板 set 3 fine 3：frag.y {} 列 {} 像素 x8 {}｜门停在行地址 {:04X}",
+        frag.y, frag.x_column, frag.x_pixel_x8, gate
+    );
+    let mut copy_bad = 0usize;
+    let mut owner_bad: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut lit: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut values: [BTreeSet<u8>; P316_ZP_BYTES] = std::array::from_fn(|_| BTreeSet::new());
+    let mut gate_variants: BTreeSet<u16> = BTreeSet::new();
+    let mut ptr_variants: BTreeSet<u16> = BTreeSet::new();
+    let mut pc_bad = 0usize;
+    let mut drift = 0usize;
+    let mut beyond = 0usize;
+    let mut deepest = 0u8;
+    let mut answered = 0usize;
+    let mut answer_bad = 0usize;
+    let mut harness_bad = 0usize;
+    let mut reads_total = 0usize;
+    for (index, cell) in cells.iter().enumerate() {
+        let sweep = p316_sweep_walk(&mut m, &state, cell);
+        let zp = sweep.first_zp;
+        reads_total += sweep.reads.len();
+        gate_variants.insert(u16::from(zp[10]) | (u16::from(zp[11]) << 8));
+        ptr_variants.insert(u16::from(zp[19]) | (u16::from(zp[20]) << 8));
+        copy_bad += usize::from(zp[..10] != bits[..]);
+        drift += sweep.drift;
+        for (pc, x, _y) in &sweep.reads {
+            beyond += usize::from(*x >= 10);
+            deepest = deepest.max(*x);
+            let expect = if *pc == P316_READ_FIRST {
+                cell.offset >= 0
+            } else {
+                cell.offset != 3
+            };
+            pc_bad += usize::from(!expect);
+        }
+        for (slot, owner) in p316_zp_owner(cell, &frag, gate).iter().enumerate() {
+            if let Some(want) = owner.1 {
+                if zp[slot] != want {
+                    *owner_bad.entry(slot).or_default() += 1;
+                }
+            }
+        }
+        for (slot, byte) in zp.iter().enumerate() {
+            values[slot].insert(*byte);
+            if slot >= 10 && byte & 0x7f != 0 {
+                *lit.entry(slot).or_default() += 1;
+            }
+        }
+        let variant = p315_sweep_variant(cell, &wide, Some(40), Some(10), None).0;
+        harness_bad += usize::from(p315_prod(&frag, cell, &wide) != variant.map(|a| a.0));
+        match (sweep.answer, variant) {
+            (Some(read), Some(want)) => {
+                answered += 1;
+                if p316_answer(cell, read).as_ref() != Some(&want) {
+                    answer_bad += 1;
+                    if answer_bad <= 4 {
+                        println!(
+                            "  答话不符 姿态({},{}) dy {:+} xdiff {:+} off {}：机器 {:?} → {:?}｜工装 {:?}",
+                            cell.status, cell.pix, cell.dy, cell.xdiff, cell.offset, read,
+                            p316_answer(cell, read), want
+                        );
+                    }
+                }
+            }
+            (None, None) => {}
+            (Some(read), None) => {
+                answer_bad += 1;
+                println!(
+                    "  机器答话而工装沉默 姿态({},{}) dy {:+} xdiff {:+}：{:?}",
+                    cell.status, cell.pix, cell.dy, cell.xdiff, read
+                );
+            }
+            (None, Some(want)) => {
+                answer_bad += 1;
+                println!(
+                    "  工装答话而机器沉默 姿态({},{}) dy {:+} xdiff {:+}：{:?}",
+                    cell.status, cell.pix, cell.dy, cell.xdiff, want
+                );
+            }
+        }
+        if index < 2 {
+            println!(
+                "姿态({},{}) dy {:+} xdiff {:+} off {} xrow {} yrow {}｜首读 {:04X}｜读 {} 次｜走了 {} 条",
+                cell.status, cell.pix, cell.dy, cell.xdiff, cell.offset, cell.xrow, cell.yrow,
+                sweep.reads[0].0, sweep.reads.len(), sweep.steps
+            );
+            let owners = p316_zp_owner(cell, &frag, gate);
+            for (slot, byte) in zp.iter().enumerate() {
+                println!(
+                    "  {} 下标 {:>2} ${:02X} = {:02X}｜{}｜亮{}",
+                    if slot < 10 { "  " } else { "★" },
+                    slot,
+                    P316_ZP_BASE + u16::try_from(slot).expect("下标在 u16 内"),
+                    byte,
+                    match owners[slot].1 {
+                        Some(want) => format!("应 {:02X}", want),
+                        None => "无写入者".to_string(),
+                    },
+                    if byte & 0x7f != 0 { "是" } else { "否" },
+                );
+            }
+        }
+    }
+    println!(
+        "980 格：头十字节与域侧图形不符 {copy_bad}｜归因不符 {owner_bad:?}｜零页漂移 {drift}｜界外读次数 {beyond}｜最深片段字节 {deepest}｜总读次数 {reads_total}"
+    );
+    println!(
+        "答话：机器 {answered}｜机器≠工装 {answer_bad}｜工装≠生产 {harness_bad}｜首测 pc 与门不符 {pc_bad}"
+    );
+    println!("门行地址取值 {gate_variants:04X?}｜窗口指针取值 {ptr_variants:04X?}");
+    println!("界外各下标亮位格数：{lit:?}");
+    for (slot, set) in values.iter().enumerate().skip(10) {
+        println!(
+            "  下标 {slot:>2} ${:02X} 取值 {set:02X?}",
+            P316_ZP_BASE + u16::try_from(slot).expect("下标在 u16 内")
+        );
+    }
+}
+
+/// P316 探针 2：拿**真 scratch** 重问 P315 的第 (2) 问——980 格 × 四张片段图形，片段界
+/// 撤掉之后界外读的是机器自己的 scratch（不是填暗），各多答几格。
+#[test]
+#[ignore = "P316 probe: re-ask the fragment-bound relaxation with the machine's real scratch"]
+fn probe_p316_real_scratch_extra_answers() {
+    for &(set, fine) in &[(3u8, 3u8), (3u8, 5u8), (3u8, 0u8), (6u8, 6u8)] {
+        let (mut m, frag, bits) = p310_art_board(set, fine);
+        let cells = p315_cells(&frag);
+        let state = p316_state(&m);
+        let dark = p315_widen(&bits);
+        let mut prod = 0usize;
+        let mut extra_dark = 0usize;
+        let mut extra_real = 0usize;
+        let mut differ = 0usize;
+        let mut lit_outside = 0usize;
+        let mut by_byte: BTreeMap<usize, usize> = BTreeMap::new();
+        let mut by_cell: BTreeMap<(i16, i8), usize> = BTreeMap::new();
+        let mut rows: Vec<String> = Vec::new();
+        for cell in &cells {
+            let sweep = p316_sweep_walk(&mut m, &state, cell);
+            let real = p316_scratch_bits(&sweep.first_zp);
+            lit_outside += usize::from((10..P316_ZP_BYTES).any(|k| real[k] & 0x7f != 0));
+            let plain = p315_sweep_variant(cell, &dark, Some(40), Some(10), None).0;
+            let relaxed_dark = p315_sweep_variant(cell, &dark, Some(40), None, None).0;
+            let relaxed_real = p315_sweep_variant(cell, &real, Some(40), None, None).0;
+            prod += usize::from(plain.is_some());
+            extra_dark += usize::from(plain.is_none() && relaxed_dark.is_some());
+            let extra = usize::from(plain.is_none() && relaxed_real.is_some());
+            extra_real += extra;
+            differ += usize::from(relaxed_dark != relaxed_real);
+            if extra != 0 {
+                if let Some((_slot, _step, _test, frag_byte, _index)) = relaxed_real {
+                    *by_byte.entry(frag_byte).or_default() += 1;
+                    *by_cell.entry((cell.dy, cell.xdiff)).or_default() += 1;
+                }
+            }
+            if plain.is_none() && rows.len() < 8 {
+                if let Some((_slot, step, test, frag_byte, index)) = relaxed_real {
+                    rows.push(format!(
+                        "  姿态({},{}) dy {:+} xdiff {:+} off {} → 步{step}测{test}片{frag_byte}窗{index}｜片段字节 {:02X} 窗口 {:02X}",
+                        cell.status, cell.pix, cell.dy, cell.xdiff, cell.offset,
+                        real[frag_byte],
+                        cell.window[usize::try_from(index).unwrap_or(0)]
+                    ));
+                }
+            }
+        }
+        println!(
+            "set {set} fine {fine}：生产答 {prod}｜填暗撤片段界多答 {extra_dark}｜真 scratch 撤片段界多答 {extra_real}｜两者答话不同的格 {differ}｜界外有亮位的格 {lit_outside}"
+        );
+        println!("  多答的片段字节：{by_byte:?}");
+        println!("  多答的格子（dy,xdiff）：{by_cell:?}");
+        for row in rows {
+            println!("{row}");
+        }
+    }
+}
+
+/// P316 探针 3：`40` 这枚上界与 flier 美术几何的关系（P315 排队 (5)）。
+/// 读 ROM 自己的两张表＋`$688A test_flier_shot` 的指令字节，并核真机 `$89`/`$8A` 是不是
+/// **ROM 美术里的直接指针**（域侧那份 95 字节窗口是拷贝）。
+#[test]
+#[ignore = "P316 probe: the ROM geometry behind the 40-byte window bound"]
+fn probe_p316_rom_art_geometry() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let bases: Vec<(u8, u16)> = (0..8u8)
+        .map(|status| {
+            let lo = u16::from(m.peek(P316_FLIER_ADDRS_LO + u16::from(status)));
+            let hi = u16::from(m.peek(P316_FLIER_ADDRS_HI + u16::from(status)));
+            (status, lo | (hi << 8))
+        })
+        .collect();
+    println!("flier_addrs（ROM 按 old_status 取的那对字节）：{bases:04X?}");
+    let distinct: Vec<(u8, u16)> = bases
+        .iter()
+        .step_by(2)
+        .map(|(status, base)| (*status, *base))
+        .collect();
+    let deltas: Vec<i32> = distinct
+        .windows(2)
+        .map(|w| i32::from(w[1].1) - i32::from(w[0].1))
+        .collect();
+    println!("偶 status 的基址 {distinct:04X?}｜相邻差 {deltas:?}");
+    let steps: Vec<u16> = (0..7u8)
+        .map(|k| u16::from(m.peek(P316_FLIER_BMP_OFF + u16::from(k))))
+        .collect();
+    let step_deltas: Vec<u16> = steps.windows(2).map(|w| w[1] - w[0]).collect();
+    println!("flier_bmp_off（按 old_x_pixel 槽号）{steps:02X?}｜步长 {step_deltas:?}");
+    let shrp: Vec<u16> = (0..7u8)
+        .map(|k| {
+            let lo = u16::from(m.peek(0x5658 + 2 * u16::from(k)));
+            let hi = u16::from(m.peek(0x5659 + 2 * u16::from(k)));
+            lo | (hi << 8)
+        })
+        .collect();
+    let shrp_deltas: Vec<i32> = shrp
+        .windows(2)
+        .map(|w| i32::from(w[1]) - i32::from(w[0]))
+        .collect();
+    println!("shrapnel_addrs（按 set）{shrp:04X?}｜相邻差 {shrp_deltas:?}");
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut pointer_bad = 0usize;
+    let mut inside_art = 0usize;
+    let mut ptr_set: BTreeSet<u16> = BTreeSet::new();
+    for cell in &cells {
+        let sweep = p316_sweep_walk(&mut m, &state, cell);
+        let zp = sweep.first_zp;
+        let ptr = u16::from(zp[19]) | (u16::from(zp[20]) << 8);
+        pointer_bad += usize::from(
+            ptr != p316_rom_window_ptr(&m, cell.fliers[0].old_status, cell.fliers[0].old_x_pixel),
+        );
+        inside_art += usize::from((0x642A_u16..=0x6772 + 0xF0).contains(&ptr));
+        ptr_set.insert(ptr);
+    }
+    println!(
+        "980 格：窗口指针≠ROM 表算出的指针 {pointer_bad}｜指针落在美术段内 {inside_art}｜指针取值 {ptr_set:04X?}"
+    );
+    println!(
+        "相邻指针差：{:?}",
+        ptr_set
+            .iter()
+            .zip(ptr_set.iter().skip(1))
+            .map(|(a, b)| i16::try_from(i32::from(*b) - i32::from(*a)).unwrap_or(i16::MAX))
+            .collect::<Vec<i16>>()
+    );
+    let erased: Vec<u8> = (0x688au16..0x688au16 + 4).map(|a| m.peek(a)).collect();
+    println!("$688A test_flier_shot 头四字节 {erased:02X?}（代码段被擦成 $FF，指令字节问不出来）");
+}
+
+/// P316 证人一：**片段界外那二十来个字节是谁的**——机器自己在扫掠那一刻的零页台账。
+///
+/// 板＝`p310_art_board(3, 3)`（弹片行 18、列 5、像素 x8 24），格集＝980 格。每格先把**整块板**
+/// 复位（★拆熔走查会真跑 `$52EE` 的第一趟：移动＋擦＋画，弹片记录被挪走；不复位则第 2 格起
+/// 屏幕门 `$5460` 关，`$5552` 根本不被调用），再摆上这格唯一的那枚 flier、拆熔，让 RAM 里的
+/// 指令从 `$52EE` 自己走到 `$5552` 的扫掠（实测走到第一次读片段字节约 3155 条指令），在第一次
+/// 读那一刻抄下 `$0076..$0095` 整段。钉七件事（全部 980 格实测）：
+///
+/// * `$80`/`$81` ＝ **`$5460` 停在的那一行 hires 屏幕地址**，980 格恒 `$2D00`（＝ `line(19)`，
+///   本板唯一亮字节在第 1 行）。★不是 P315 记的"窗口指针"——窗口指针是 `$89`/`$8A`；
+/// * `$89`/`$8A` 是 **ROM 美术里的直接指针**：与按 `$55B8`/`$55BD` 那两条指令（`$641F`/`$6420`
+///   基址＋`$6418` 偏移）算出的指针 **980 格零例外相同**，取值只有 14 个且正是 `$642A + 40k`。
+///   域侧那份 95 字节窗口是**拷贝**——机器没有"窗口"这个东西；
+/// * `40` 这枚窗口上界与 `FLIER_SUB_IMAGE` 相等**不是巧合**（P315 排队 (5) 的答复）：`$6418`
+///   那七字节按精灵槽号给 `[00,28,50,78,A0,C8,F0]`，相邻差**恒 40**；`$641F` 的偶 status 基址
+///   相邻差**恒 280 = 7 × 40**；整段美术 `FLIER_ART_BYTES = 1120 = 4 块 × 7 槽 × 40 字节`。
+///   片段那枚同理：`$5658` 的弹片子图基址相邻差**恒 70 = 7 × 10**，10 就是片段图形的字节宽度
+///   ⇒ 两枚上界各等于**自己那张子图的字节数**，扫掠"到界"就是"走完这张子图"；
+/// * 头十字节 ≡ 域侧那张片段图形（0 例不符）；
+/// * `$82..$8C` 的归因表 980 格零例外（`$82` = 2·yrow、`$83` = fine、`$84` = 弹片行、
+///   `$85` = 弹片槽、`$86` = set、`$87` = 弹片列、`$88` = flier 槽、`$89`/`$8A` = 美术指针、
+///   `$8B` = 窗口偏移、`$8C` = 2·xrow），且扫掠途中零页**不漂移**（0 次）；
+/// * 机器自己**从不**越片段上界：3,231 次读里下标 ≥ 10 的 0 次，最深 9；
+/// * `$8D`/`$8E` 恒 `$FF` 且这段里没有本例程的写入者（照登，归属留白）。
+#[test]
+fn what_lies_past_the_fragment_bound_is_this_routines_own_scratch() {
+    let (mut m, frag, bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let gate = p316_gate(&m, &frag, &bits);
+    assert_eq!(
+        gate,
+        line(&m, frag.y + 1),
+        "本板唯一的亮字节在片段第 1 行，门必须停在 frag.y + 1 那一行"
+    );
+    assert_eq!(gate, 0x2d00, "门行地址实测 $2D00");
+
+    // ---- ROM 侧几何：三张表既是 ROM 字节，也与域侧常量逐字节相同 ----
+    let rom_off: Vec<u8> = (0..7u8)
+        .map(|slot| m.peek(P316_FLIER_BMP_OFF + u16::from(slot)))
+        .collect();
+    assert_eq!(
+        rom_off,
+        sabotage_domain::FLIER_BMP_OFF_TABLE.to_vec(),
+        "$6418 那七字节就是域侧 FLIER_BMP_OFF_TABLE"
+    );
+    let off_diffs: Vec<u16> = rom_off
+        .windows(2)
+        .map(|pair| u16::from(pair[1]) - u16::from(pair[0]))
+        .collect();
+    assert_eq!(
+        off_diffs,
+        vec![40; 6],
+        "相邻精灵槽的子图偏移差恒 40 == FLIER_SUB_IMAGE ⇒ 窗口上界就是子图宽度"
+    );
+    let rom_addrs: Vec<u8> = (0..10u8)
+        .map(|k| m.peek(P316_FLIER_ADDRS_LO + u16::from(k)))
+        .collect();
+    assert_eq!(
+        rom_addrs,
+        sabotage_domain::FLIER_ADDRS_TABLE.to_vec(),
+        "$641F 那十字节（重叠字节对）就是域侧 FLIER_ADDRS_TABLE"
+    );
+    let mut blocks: Vec<u16> = Vec::new();
+    for status in [0u8, 2, 4, 6, 8] {
+        blocks.push(p316_rom_window_ptr(&m, status, 0));
+    }
+    assert_eq!(
+        blocks,
+        vec![0x642a, 0x642a, 0x6542, 0x665a, 0x6772],
+        "姿态块基址：status 0 与 2 共用第一块"
+    );
+    let block_diffs: Vec<i32> = blocks
+        .windows(2)
+        .map(|pair| i32::from(pair[1]) - i32::from(pair[0]))
+        .collect();
+    assert_eq!(
+        block_diffs,
+        vec![0, 280, 280, 280],
+        "相邻姿态块差 280 = 7 槽 × 40 字节"
+    );
+    assert_eq!(
+        sabotage_domain::FLIER_ART_BYTES,
+        4 * 7 * sabotage_domain::FLIER_SUB_IMAGE,
+        "整段美术 1120 = 4 块 × 7 槽 × 40 字节"
+    );
+    let rom_shrp: Vec<u16> = (0..7u8)
+        .map(|set| {
+            let lo = u16::from(m.peek(0x5658 + 2 * u16::from(set)));
+            let hi = u16::from(m.peek(0x5659 + 2 * u16::from(set)));
+            lo | (hi << 8)
+        })
+        .collect();
+    assert_eq!(
+        rom_shrp,
+        sabotage_domain::rules::SHRAPNEL_SET_BASES.to_vec(),
+        "$5658 那七对字节就是域侧 SHRAPNEL_SET_BASES"
+    );
+    let shrp_diffs: Vec<i32> = rom_shrp
+        .windows(2)
+        .map(|pair| i32::from(pair[1]) - i32::from(pair[0]))
+        .collect();
+    assert_eq!(
+        shrp_diffs,
+        vec![70; 6],
+        "弹片侧子图基址相邻差恒 70 = 7 行 × 10 字节 ⇒ 片段上界就是那张子图的字节数"
+    );
+    assert_eq!(
+        70,
+        7 * bits.len(),
+        "10 = 片段图形的字节宽度（生产件签名收的 `&[u8; 10]`）"
+    );
+
+    // ---- 980 格走查：机器自己的零页 ----
+    let mut copy_bad = 0usize;
+    let mut owner_bad = 0usize;
+    let mut gate_bad = 0usize;
+    let mut ptr_bad = 0usize;
+    let mut drift = 0usize;
+    let mut beyond = 0usize;
+    let mut deepest = 0u8;
+    let mut reads_total = 0usize;
+    let mut ptr_set: BTreeSet<u16> = BTreeSet::new();
+    let mut values: [BTreeSet<u8>; P316_ZP_BYTES] = std::array::from_fn(|_| BTreeSet::new());
+    for cell in &cells {
+        let sweep = p316_sweep_walk(&mut m, &state, cell);
+        let zp = sweep.first_zp;
+        copy_bad += usize::from(zp[..10] != bits[..]);
+        let row_addr = u16::from(zp[10]) | (u16::from(zp[11]) << 8);
+        let window_ptr = u16::from(zp[19]) | (u16::from(zp[20]) << 8);
+        gate_bad += usize::from(row_addr != gate);
+        ptr_bad += usize::from(
+            window_ptr
+                != p316_rom_window_ptr(&m, cell.fliers[0].old_status, cell.fliers[0].old_x_pixel),
+        );
+        ptr_set.insert(window_ptr);
+        drift += sweep.drift;
+        for (_pc, x, _y) in &sweep.reads {
+            beyond += usize::from(*x >= 10);
+            deepest = deepest.max(*x);
+        }
+        reads_total += sweep.reads.len();
+        for (slot, owner) in p316_zp_owner(cell, &frag, gate).iter().enumerate() {
+            if let Some(want) = owner.1 {
+                owner_bad += usize::from(zp[slot] != want);
+            }
+        }
+        for (slot, byte) in zp.iter().enumerate() {
+            values[slot].insert(*byte);
+        }
+    }
+    assert_eq!(copy_bad, 0, "头十字节 980 格全等于域侧那张片段图形");
+    assert_eq!(owner_bad, 0, "$82..$8C 的写入者归因 980 格零例外");
+    assert_eq!(
+        gate_bad, 0,
+        "$80/$81 恒等于门 $5460 停在的那一行屏幕地址，不是窗口指针"
+    );
+    assert_eq!(
+        ptr_bad, 0,
+        "$89/$8A 恒等于 ROM 两张表算出的直接指针，也等于域侧 flier_sprite_ptr"
+    );
+    assert_eq!(drift, 0, "这条扫掠不写 $0076..$0095：零页在扫掠途中不漂移");
+    assert_eq!(beyond, 0, "机器自己从不读片段第 11 个字节之后");
+    assert_eq!(deepest, 9, "最深只到第 10 个字节");
+    assert_eq!(reads_total, 3231, "980 格总读次数");
+
+    let ptrs: Vec<u16> = ptr_set.iter().copied().collect();
+    assert_eq!(ptrs.len(), 14, "窗口指针只有 14 个取值");
+    assert_eq!(
+        ptrs[0],
+        sabotage_domain::FLIER_ART_BASE,
+        "最小取值是美术段头"
+    );
+    let ptr_diffs: Vec<i16> = ptrs
+        .windows(2)
+        .map(|pair| i16::try_from(i32::from(pair[1]) - i32::from(pair[0])).unwrap_or(i16::MAX))
+        .collect();
+    assert_eq!(
+        ptr_diffs,
+        vec![40; 13],
+        "14 个指针＝同一张子图上按槽号步进 40 的直接指针"
+    );
+
+    let single = |byte: u8| -> BTreeSet<u8> { [byte].into_iter().collect() };
+    assert_eq!(values[10], single(0x00), "$80 ＝ 门行地址 lo");
+    assert_eq!(values[11], single(0x2d), "$81 ＝ 门行地址 hi");
+    assert_eq!(values[13], single(3), "$83 ＝ 片段图的 fine 档");
+    assert_eq!(values[14], single(18), "$84 ＝ 弹片行 frag.y");
+    assert_eq!(values[16], single(3), "$86 ＝ 片段图的 set 档");
+    assert_eq!(values[17], single(5), "$87 ＝ 弹片列 frag.x_column");
+    assert_eq!(
+        values[18],
+        single(0),
+        "$88 ＝ flier 槽（本板只有槽 0 有精灵）"
+    );
+    assert_eq!(
+        values[20],
+        [0x64, 0x65, 0x66].into_iter().collect::<BTreeSet<u8>>(),
+        "$8A ＝ 美术指针 hi 的三个取值"
+    );
+    assert_eq!(
+        values[22],
+        [0u8, 2, 4, 6, 8].into_iter().collect::<BTreeSet<u8>>(),
+        "$8C ＝ 2·xrow"
+    );
+    assert_eq!(
+        values[23],
+        single(0xff),
+        "$8D 恒 $FF：这段里没有本例程的写入者"
+    );
+    assert_eq!(
+        values[24],
+        single(0xff),
+        "$8E 恒 $FF：这段里没有本例程的写入者"
+    );
+    assert_eq!(
+        values[12],
+        (0..10u8).map(|k| k * 2).collect::<BTreeSet<u8>>(),
+        "$82 ＝ 2·yrow，走满 0..9 十档"
+    );
+}
+
+/// P316 证人二：**答话那一次读的归因不再单源**——机器自己的 `pc`/`X`/`Y` 就是台账。
+///
+/// P314 排队 (5) 说"遮挡的测归因仍是镜像单源"：`(第几测, 片段字节, 窗口下标)` 此前只有
+/// 工装克隆一家说话。本证人让 **ROM 自己**报：`pc` 落在 `$55D9` 还是 `$55E9` 决定第几测，
+/// `X` 就是它读的片段字节下标，`Y` 就是它读的窗口下标——ROM 自己的变址寄存器，不经过任何
+/// 工装换算。板＝`p310_art_board(3, 3)`，980 格：
+/// * 机器答话 **231** 格，与工装台账、生产件 [`shrapnel_hits_flier`] **三方 0 不符**；
+/// * 两道门在 `pc` 上的形状 0 不符：首读出现在 `$55D9` ⇒ `offset >= 0`（否则 `$55D7 BMI`
+///   跳过首测），出现在 `$55E9` ⇒ `offset != 3`（`$55E5 CMP #$03`／`$55E7 BEQ` 跳过第二测）；
+/// * ★**首读落在第二测 ⇔ 窗口偏移为负**，两个计数各 **70** 且相等——负偏移只出自
+///   `xdiff -1` 那一列（列差 `-1`）且 `yrow == 0` 的档：`dy -4/-3/-2/-1` 走 `xrow` 分支把
+///   `yrow` 归零，`dy == 0` 本来就 `yrow == 0`；5 档 dy × 2 姿态 × 7 槽 ＝ 70 格；
+/// * 答话的 231 格里 **197** 格出自首测那条读指令、**34** 格出自第二测；
+/// * 两枚具名格的读台账逐条钉死（各只读 1 次，拆熔后从 `$52EE` 走到收尾 3155 条指令）：
+///   (2,0)/dy -4/xdiff -1 读 `X=9, Y=0` 后被片段上界 `CPX #$0A` 收住，机器与工装**同哑**；
+///   表内第一枚答话的格 (4,0)/dy -3/xdiff -1 读 `X=7, Y=0` → 槽 0、步 0、第二测、窗口第 0 字节。
+#[test]
+fn the_sweeps_own_index_registers_are_the_ledger_everyone_agrees_on() {
+    let (mut m, frag, bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let wide = p315_widen(&bits);
+    let mut answered = 0usize;
+    let mut answer_bad = 0usize;
+    let mut harness_bad = 0usize;
+    let mut pc_bad = 0usize;
+    let mut first_second = 0usize;
+    let mut offset_negative = 0usize;
+    let mut answer_first = 0usize;
+    let mut answer_second = 0usize;
+    for cell in &cells {
+        let sweep = p316_sweep_walk(&mut m, &state, cell);
+        let variant = p315_sweep_variant(cell, &wide, Some(40), Some(10), None).0;
+        harness_bad += usize::from(p315_prod(&frag, cell, &wide) != variant.map(|answer| answer.0));
+        offset_negative += usize::from(cell.offset < 0);
+        first_second += usize::from(sweep.reads[0].0 == P316_READ_SECOND);
+        for (pc, _x, _y) in &sweep.reads {
+            let expect = if *pc == P316_READ_FIRST {
+                cell.offset >= 0
+            } else {
+                cell.offset != 3
+            };
+            pc_bad += usize::from(!expect);
+        }
+        match (sweep.answer, variant) {
+            (Some(read), Some(want)) => {
+                answered += 1;
+                answer_bad += usize::from(p316_answer(cell, read).as_ref() != Some(&want));
+                answer_first += usize::from(read.0 == P316_READ_FIRST);
+                answer_second += usize::from(read.0 == P316_READ_SECOND);
+            }
+            (None, None) => {}
+            (Some(_), None) | (None, Some(_)) => answer_bad += 1,
+        }
+    }
+    assert_eq!(answered, 231, "机器自己答话 231 格");
+    assert_eq!(answer_bad, 0, "机器自报的答话坐标 ≡ 工装台账：980 格零不符");
+    assert_eq!(harness_bad, 0, "工装台账 ≡ 生产件本体：980 格零不符");
+    assert_eq!(pc_bad, 0, "两次读的 pc 与 ROM 那两道门的条件式完全一致");
+    assert_eq!(
+        offset_negative, 70,
+        "窗口偏移为负的格：xdiff -1 列 × dy -4..0 五档 × 2 姿态 × 7 槽"
+    );
+    assert_eq!(first_second, 70, "首读落在 $55E9（第二测）的格");
+    assert_eq!(
+        first_second, offset_negative,
+        "★首读落在第二测 ⇔ 窗口偏移为负（$55D7 BMI 跳过首测）"
+    );
+    assert_eq!(
+        answer_first + answer_second,
+        231,
+        "答话必出自这两条读指令之一"
+    );
+
+    let named = cells
+        .iter()
+        .find(|cell| cell.status == 2 && cell.pix == 0 && cell.dy == -4 && cell.xdiff == -1)
+        .expect("dy -4 xdiff -1 姿态 (2,0) 必须在表内");
+    assert!(named.offset < 0, "这格的窗口偏移为负");
+    let sweep = p316_sweep_walk(&mut m, &state, named);
+    assert_eq!(sweep.reads.len(), 1, "这格整趟扫掠只读一次片段字节");
+    assert_eq!(
+        sweep.reads[0].0, P316_READ_SECOND,
+        "首读就是第二测那条读指令——首测被 $55D7 BMI 跳过"
+    );
+    assert_eq!(
+        sweep.steps, 3155,
+        "拆熔后从 $52EE 走到扫掠收尾共 3155 条指令"
+    );
+    let variant = p315_sweep_variant(named, &wide, Some(40), Some(10), None).0;
+    let machine = sweep.answer.and_then(|read| p316_answer(named, read));
+    assert_eq!(machine, variant, "这格机器自报的答话坐标与工装台账同值");
+    assert_eq!(
+        p315_prod(&frag, named, &wide),
+        variant.map(|answer| answer.0),
+        "生产件本体的答话槽号与工装一致"
+    );
+    assert_eq!(
+        (answer_first, answer_second),
+        (197, 34),
+        "231 格答话里 197 格出自首测那条读指令、34 格出自第二测"
+    );
+    assert_eq!(
+        sweep.reads[0],
+        (P316_READ_SECOND, 9, 0),
+        "具名格的读台账：X = 2·xrow + 2·步 0 + 第二测 = 9，Y = 窗口第 0 字节"
+    );
+    assert_eq!(
+        p316_answer(named, sweep.reads[0]),
+        Some((0, 0, 1, 9, 0)),
+        "把机器实录折成工装口径：槽 0、步 0、第二测、片段字节 9、窗口下标 0"
+    );
+    assert_eq!(
+        machine, None,
+        "这格机器与工装同哑：读完第 10 个字节（X=9）后 X 进位到 10，片段上界 CPX #$0A 收住"
+    );
+    let hitter = cells
+        .iter()
+        .find(|cell| cell.status == 4 && cell.pix == 0 && cell.dy == -3 && cell.xdiff == -1)
+        .expect("dy -3 xdiff -1 姿态 (4,0) 必须在表内");
+    let hit = p316_sweep_walk(&mut m, &state, hitter);
+    assert_eq!(
+        hit.reads,
+        vec![(P316_READ_SECOND, 7, 0)],
+        "这格也只读一次片段字节"
+    );
+    assert_eq!(
+        hit.answer.and_then(|read| p316_answer(hitter, read)),
+        Some((0, 0, 1, 7, 0)),
+        "机器自报：槽 0、步 0、第二测、片段字节 7、窗口下标 0"
+    );
+    assert_eq!(
+        p315_prod(&frag, hitter, &wide),
+        Some(0),
+        "生产件本体对这格答槽 0——三方在具名格上同值"
+    );
+}
+
+/// P316 证人三：**撤掉片段界，只有拿机器自己的 scratch 才多答**。
+///
+/// P315 证人二只证到反事实的一半："**若**界外有亮位，撤掉片段界就多答 110/111/132/132 格"。
+/// 界外到底有没有亮位，P315 没读。本证人读完了——四块板 × 980 格，每格用**它自己**那趟
+/// 扫掠抄下来的 `$0076..$0095` 当片段缓冲：
+///
+/// * 界外**处处有亮位**：980/980 格的 `$0080..$0095` 里都有 `& $7f != 0` 的字节；
+/// * 填暗（P315 的工装口径）撤片段界多答 **0** 格；换成真 scratch 多答 **214/211/213/143**
+///   格 ⇒ P315 那句"若"要改成"机器在那里读到的就是亮位"；
+/// * 多答用的界外字节**全部有名有姓**：`(set,fine) = (3,3)` 那 214 格里 210 格的字节值等于
+///   本例程自己的归因值——`$87` 弹片列、`$89` 窗口指针 lo、`$8B` 窗口偏移…⇒
+///   **"撤掉片段界"= 让 ROM 拿自己的零页指针当片段图形来答话**；
+/// * 剩 4 格用的是 `$8D`/`$8E`（恒 `$FF`，这段里没有本例程的写入者），照登为归属留白；
+/// * ★同一片刻机器**自己**的界外读次数是 **0**——"多答"是改 ROM 才有的反事实，不是机器现状。
+#[test]
+fn relaxing_the_fragment_bound_extra_answers_only_with_the_machines_own_scratch() {
+    // 每行＝[生产答, 填暗撤片段界多答, 真 scratch 撤片段界多答, 两者答话不同, 界外有亮位格数]
+    const CENSUS: [[usize; 5]; 4] = [
+        [231, 0, 214, 214, 980], // set 3 fine 3
+        [233, 0, 211, 211, 980], // set 3 fine 5
+        [233, 0, 213, 213, 980], // set 3 fine 0
+        [467, 0, 143, 143, 980], // set 6 fine 6
+    ];
+    let mut rows: Vec<[usize; 5]> = Vec::new();
+    let mut expect_bytes: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut expect_cells: BTreeMap<(i16, i8), usize> = BTreeMap::new();
+    let mut owner_named = 0usize;
+    let mut owner_none = 0usize;
+    let mut value_bad = 0usize;
+    let mut stale_pair = 0usize;
+    let mut beyond = 0usize;
+    for &(set, fine) in &[(3u8, 3u8), (3u8, 5u8), (3u8, 0u8), (6u8, 6u8)] {
+        let (mut m, frag, bits) = p310_art_board(set, fine);
+        let cells = p315_cells(&frag);
+        let state = p316_state(&m);
+        let gate = p316_gate(&m, &frag, &bits);
+        let dark = p315_widen(&bits);
+        let detail = set == 3 && fine == 3;
+        let mut by_byte: BTreeMap<usize, usize> = BTreeMap::new();
+        let mut by_cell: BTreeMap<(i16, i8), usize> = BTreeMap::new();
+        let mut prod = 0usize;
+        let mut extra_dark = 0usize;
+        let mut extra_real = 0usize;
+        let mut differ = 0usize;
+        let mut lit_outside = 0usize;
+        for cell in &cells {
+            let sweep = p316_sweep_walk(&mut m, &state, cell);
+            let real = p316_scratch_bits(&sweep.first_zp);
+            lit_outside += usize::from((10..P316_ZP_BYTES).any(|k| real[k] & 0x7f != 0));
+            beyond += usize::from(sweep.reads.iter().any(|(_pc, x, _y)| *x >= 10));
+            let plain = p315_sweep_variant(cell, &dark, Some(40), Some(10), None).0;
+            let relaxed_dark = p315_sweep_variant(cell, &dark, Some(40), None, None).0;
+            let relaxed_real = p315_sweep_variant(cell, &real, Some(40), None, None).0;
+            prod += usize::from(plain.is_some());
+            extra_dark += usize::from(plain.is_none() && relaxed_dark.is_some());
+            let extra = usize::from(plain.is_none() && relaxed_real.is_some());
+            extra_real += extra;
+            differ += usize::from(relaxed_dark != relaxed_real);
+            let used = if extra != 0 && detail {
+                relaxed_real
+            } else {
+                None
+            };
+            if let Some((_slot, _step, _test, frag_byte, _index)) = used {
+                *by_byte.entry(frag_byte).or_default() += 1;
+                *by_cell.entry((cell.dy, cell.xdiff)).or_default() += 1;
+                stale_pair += usize::from(sweep.first_zp[23] == 0xff && sweep.first_zp[24] == 0xff);
+                match p316_zp_owner(cell, &frag, gate)[frag_byte].1 {
+                    Some(want) => {
+                        owner_named += 1;
+                        value_bad += usize::from(real[frag_byte] != want);
+                    }
+                    None => owner_none += 1,
+                }
+            }
+        }
+        rows.push([prod, extra_dark, extra_real, differ, lit_outside]);
+        if detail {
+            expect_bytes = by_byte;
+            expect_cells = by_cell;
+        }
+    }
+    assert_eq!(rows, CENSUS.to_vec(), "四块板的分账表必须逐行复现");
+    assert_eq!(
+        CENSUS.iter().map(|row| row[1]).sum::<usize>(),
+        0,
+        "填暗口径下撤片段界一格也不多答——那读的是工装填出来的虚无"
+    );
+    assert_eq!(
+        CENSUS.iter().map(|row| row[4]).sum::<usize>(),
+        3_920,
+        "四块板 3,920 格界外全都有亮位"
+    );
+    assert_eq!(
+        beyond, 0,
+        "机器自己的 3,920 次走查里界外读次数 0 ⇒ 撤界是改 ROM 的反事实"
+    );
+    assert_eq!(
+        expect_bytes,
+        [
+            (11usize, 91usize),
+            (12, 1),
+            (13, 18),
+            (14, 60),
+            (16, 12),
+            (17, 10),
+            (19, 10),
+            (20, 1),
+            (21, 7),
+            (23, 3),
+            (24, 1)
+        ]
+        .into_iter()
+        .collect::<BTreeMap<usize, usize>>(),
+        "set 3 fine 3 的 214 格多答用的界外字节普查"
+    );
+    assert_eq!(owner_named + owner_none, 214, "多答的 214 格每一格都归过因");
+    assert_eq!(owner_named, 210, "210 格用的是本例程自己写下的字节");
+    assert_eq!(
+        value_bad, 0,
+        "这些字节的值与归因写入者逐格相同：机器答的是自己的指针/偏移"
+    );
+    assert_eq!(
+        owner_none, 4,
+        "4 格用的是 $8D/$8E——这段里没有本例程写入者的 $FF"
+    );
+    assert_eq!(stale_pair, 214, "这 214 格里 $8D/$8E 恒 $FF");
+    assert_eq!(
+        expect_cells.values().sum::<usize>(),
+        214,
+        "多答的格子按 (dy, xdiff) 汇总仍是 214"
+    );
+    assert_eq!(expect_cells.len(), 27, "多答铺在 27 个 (dy, xdiff) 上");
+    assert_eq!(
+        expect_cells[&(-4, 2)],
+        14,
+        "最密的一档 dy -4 xdiff +2 有 14 格"
+    );
+    assert_eq!(
+        expect_cells[&(2, -1)],
+        4,
+        "最疏的角落 dy +2 xdiff -1 有 4 格"
+    );
+}
