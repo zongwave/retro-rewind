@@ -14394,3 +14394,579 @@ fn relaxing_the_fragment_bound_extra_answers_only_with_the_machines_own_scratch(
         "最疏的角落 dy +2 xdiff -1 有 4 格"
     );
 }
+
+// ---------------------------------------------------------------------------
+// P317：`$008D`/`$008E` 到底是谁写的——P316 那 4 格"没有写入者的 $FF"要收口。
+//
+// P316 只看了 `$5552` 那一段，于是把这对零页记成"本段里没有写入者"。反汇编里
+// 全 ROM 有**两枚**写入者，而且**含义不同**：
+//   * `$5420 draw_shrap_frag`：`$542C STA $8D`／`$5431 STA $8E` 取的是
+//     `colors_even $5646,X`／`colors_odd $5647,X`——**弹片的偶列／奇列颜色掩码**；
+//     `$5449 AND $8D`／`$5453 AND $8E` 拿它去遮弹片位。
+//   * `$6368 erase_draw_flier`：`$63A3 STA $8E`／`$63A8 STA $8D` 取的是
+//     `hires_addr_hi $4D5E,X`／`hires_addr_lo $4E1E,X`——**第二枚屏幕行指针**。
+// 同一个零页地址被两条例程按两种意思复用 ⇒ "值相等"根本不足以定归因，必须问
+// **最后一次写入者是谁**。本批的工装就把这件事做成机器自报：逐条指令比对
+// `$0076..$0095`，每一次变化归到刚执行的那条指令的 pc 上。
+//
+// ★拆熔的理由同 P316（`lib.rs` 的 `defused` 字段要求写明）：`$52EE`／`$5552`／`$5420`
+// 都在融合层里，`step()` 平时一口吞掉整条例程，pc 从不在这些地址上出现；要问
+// "哪条指令写的"只能关掉融合层，让 RAM 里的指令一条条走。同一个语义，抄近路不是改语义。
+// ---------------------------------------------------------------------------
+
+/// P317 工装：一次零页变化的实录——写它的那条指令的 pc、`$0076..$0095` 里的下标、前后值。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct P317Write {
+    pc: u16,
+    index: usize,
+    from: u8,
+    to: u8,
+}
+
+/// P317 工装：要盯着"到底有没有执行"的六条指令——两枚 `$8D`/`$8E` 写入者的入口
+/// （`$5420 draw_shrap_frag`／`$6368 erase_draw_flier`）和它们手里那四条 `STA`。
+/// ★`STA` 写进去的值与原值相同时 RAM 一点没变，光比对零页变化**看不见它**；
+/// "从没被写"与"写了个同值"只有 pc 到访次数能把两者分开。
+const P317_WATCH: [u16; 6] = [0x5420, 0x542C, 0x5431, 0x6368, 0x63A3, 0x63A8];
+
+/// P317 工装：一格（`$52EE` → `$5552` 出口）的实录。
+struct P317Trace {
+    /// 整帧里 `$0076..$0095` 每一次**值变了**的实录，按发生顺序。
+    writes: Vec<P317Write>,
+    /// ★归因窗口的截止线：`writes` 的前多少条发生在扫掠第一次读片段字节**之前**。
+    /// 只有这一段里的"末写值"才谈得上等于机器读到的值。
+    until_first_read: usize,
+    /// [`P317_WATCH`] 里每条指令整帧被执行了几次——与"零页有没有因此变化"无关。
+    visits: BTreeMap<u16, usize>,
+    /// P316 那套扫掠实录；`first_zp` 就是首次读那一刻的 `$0076..$0095`。
+    sweep: P316Sweep,
+}
+
+impl P317Trace {
+    /// 扫掠首次读之前的那些写入——只有这一段能和"读到的值"对账。
+    fn before_first_read(&self) -> &[P317Write] {
+        &self.writes[..self.until_first_read]
+    }
+
+    /// 某条指令整帧被执行的次数。
+    fn executions(&self, pc: u16) -> usize {
+        self.visits.get(&pc).copied().unwrap_or_default()
+    }
+}
+
+/// P317 工装：把一段写入实录折成"每个下标最后一次被写的 pc 与末写值"，没写过是 `None`。
+fn p317_last_writers(writes: &[P317Write]) -> [Option<(u16, u8)>; P316_ZP_BYTES] {
+    let mut last = [None; P316_ZP_BYTES];
+    for write in writes {
+        last[write.index] = Some((write.pc, write.to));
+    }
+    last
+}
+
+/// P317 工装：走一格（`$52EE` → `$5552` 出口），逐条指令比对 `$0076..$0095`，
+/// 把每一次变化归到刚执行的那条指令上；同时记下 [`P317_WATCH`] 的执行次数，
+/// 并带回 P316 那套扫掠实录与"首次读之前"这条截止线。
+fn p317_zp_trace(m: &mut SemanticMachine, state: &P316State, cell: &P315Cell) -> P317Trace {
+    p316_restore(m, state);
+    p307_write_fliers(m, &cell.fliers);
+    let was_fused = m.defuse_routines(true);
+    arm_call(m, FRAME_ENTRY);
+    let mut sweep = P316Sweep {
+        reads: Vec::new(),
+        answer: None,
+        first_zp: [0; P316_ZP_BYTES],
+        last_zp: [0; P316_ZP_BYTES],
+        drift: 0,
+        steps: 0,
+    };
+    let mut writes: Vec<P317Write> = Vec::new();
+    let mut visits: BTreeMap<u16, usize> = P317_WATCH
+        .iter()
+        .map(|pc| (*pc, 0usize))
+        .collect::<BTreeMap<u16, usize>>();
+    let mut until_first_read = 0usize;
+    let mut before = p316_zeropage(m);
+    for steps in 0..400_000u32 {
+        let pc = m.cpu.pc;
+        if let Some(count) = visits.get_mut(&pc) {
+            *count += 1;
+        }
+        if pc == P316_READ_FIRST || pc == P316_READ_SECOND {
+            let zp = p316_zeropage(m);
+            if sweep.reads.is_empty() {
+                sweep.first_zp = zp;
+                until_first_read = writes.len();
+            } else if zp != sweep.first_zp {
+                sweep.drift += 1;
+            }
+            sweep.reads.push((pc, m.cpu.x, m.cpu.y));
+        } else if pc == P316_FLYER_CLASH {
+            sweep.answer = sweep.reads.last().copied();
+            sweep.steps = steps;
+            sweep.last_zp = p316_zeropage(m);
+            break;
+        } else if pc == P316_FLYER_RETURN {
+            sweep.steps = steps;
+            sweep.last_zp = p316_zeropage(m);
+            break;
+        } else if pc == RETURN_STUB {
+            panic!("从 $52EE 走到 RTS 也没进 $5552 的扫掠：屏幕门或 parity 门没开");
+        }
+        m.step();
+        let after = p316_zeropage(m);
+        for (index, (old, now)) in before.into_iter().zip(after).enumerate() {
+            if old != now {
+                writes.push(P317Write {
+                    pc,
+                    index,
+                    from: old,
+                    to: now,
+                });
+            }
+        }
+        before = after;
+    }
+    m.defuse_routines(was_fused);
+    assert!(
+        !sweep.reads.is_empty(),
+        "400,000 条指令内没走到扫掠的第一次读（pc {:04X}）",
+        m.cpu.pc
+    );
+    P317Trace {
+        writes,
+        until_first_read,
+        visits,
+        sweep,
+    }
+}
+
+/// P317 探针 1：一格（板 (3,3) 的第一枚答话格）的整帧实录——`$8D`/`$8E`/`$8F`
+/// 的写入序列、六条被盯指令的执行次数、两张 ROM 颜色/行表的真值。
+#[test]
+#[ignore = "P317 probe: who writes $8D/$8E during the frame, instruction by instruction"]
+fn probe_p317_pair_8d_8e_writer_trace() {
+    let (mut m, frag, bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let cell = cells
+        .iter()
+        .find(|c| p315_prod(&frag, c, &p315_widen(&bits)).is_some() && c.dy == -3 && c.xdiff == -1)
+        .expect("表内第一枚答话格");
+    let trace = p317_zp_trace(&mut m, &state, cell);
+    println!(
+        "姿态({},{}) dy {:+} xdiff {:+}：整帧零页写入 {} 次｜其中首读之前 {} 次｜扫掠读 {} 次｜steps {}",
+        cell.status,
+        cell.pix,
+        cell.dy,
+        cell.xdiff,
+        trace.writes.len(),
+        trace.until_first_read,
+        trace.sweep.reads.len(),
+        trace.sweep.steps
+    );
+    for pc in P317_WATCH {
+        println!("  pc {:04X} 整帧执行 {} 次", pc, trace.executions(pc));
+    }
+    for (label, index) in [("$8D", 23usize), ("$8E", 24usize), ("$8F", 25usize)] {
+        let seq: Vec<String> = trace
+            .writes
+            .iter()
+            .filter(|w| w.index == index)
+            .map(|w| format!("{:04X}:{:02X}->{:02X}", w.pc, w.from, w.to))
+            .collect();
+        println!(
+            "  {label}（下标 {index}）写入序列：{seq:?}｜首读 {:02X} 出口 {:02X}",
+            trace.sweep.first_zp[index], trace.sweep.last_zp[index]
+        );
+    }
+    println!(
+        "  $5646..$564A={:02X?}｜$4D5E/$4E1E 头两字节={:02X?}/{:02X?}",
+        (0u16..5).map(|k| m.peek(0x5646 + k)).collect::<Vec<u8>>(),
+        (0u16..2).map(|k| m.peek(0x4d5e + k)).collect::<Vec<u8>>(),
+        (0u16..2).map(|k| m.peek(0x4e1e + k)).collect::<Vec<u8>>(),
+    );
+}
+
+/// P317 探针 2：980 格上"最后一个写入者"普查，两个窗口对拍——
+/// 截到扫掠首次读之前 vs 整帧；顺带看两枚 `$8D`/`$8E` 写入者的执行次数。
+#[test]
+#[ignore = "P317 probe: last-writer census over 980 cells, first-read window vs whole frame"]
+fn probe_p317_writer_census_over_cells() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut window_last: BTreeMap<(usize, u16), usize> = BTreeMap::new();
+    let mut frame_last: BTreeMap<(usize, u16), usize> = BTreeMap::new();
+    let mut window_bad = [0usize; P316_ZP_BYTES];
+    let mut frame_bad = [0usize; P316_ZP_BYTES];
+    let mut moved = [0usize; P316_ZP_BYTES];
+    let mut per_index = [0usize; P316_ZP_BYTES];
+    let mut after_first_read = [0usize; P316_ZP_BYTES];
+    let mut hist88: BTreeMap<(u16, bool), usize> = BTreeMap::new();
+    let mut value_hist: BTreeMap<(usize, u8), usize> = BTreeMap::new();
+    let mut draw_hist: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut after_hist: BTreeMap<(bool, usize), usize> = BTreeMap::new();
+    let mut total_writes = 0usize;
+    let mut total_before = 0usize;
+    let mut exec: BTreeMap<u16, usize> = P317_WATCH
+        .iter()
+        .map(|pc| (*pc, 0usize))
+        .collect::<BTreeMap<u16, usize>>();
+    for cell in &cells {
+        let trace = p317_zp_trace(&mut m, &state, cell);
+        total_writes += trace.writes.len();
+        total_before += trace.until_first_read;
+        for pc in P317_WATCH {
+            if let Some(count) = exec.get_mut(&pc) {
+                *count += trace.executions(pc);
+            }
+        }
+        let window = p317_last_writers(trace.before_first_read());
+        let frame = p317_last_writers(&trace.writes);
+        for (index, ((last, whole), read_value)) in window
+            .into_iter()
+            .zip(frame)
+            .zip(trace.sweep.first_zp)
+            .enumerate()
+        {
+            let key = |who: Option<(u16, u8)>| who.map_or(0, |(pc, _)| pc);
+            *window_last.entry((index, key(last))).or_default() += 1;
+            *frame_last.entry((index, key(whole))).or_default() += 1;
+            window_bad[index] += usize::from(last.is_some_and(|(_, value)| value != read_value));
+            frame_bad[index] += usize::from(whole.is_some_and(|(_, value)| value != read_value));
+            moved[index] += usize::from(last != whole);
+        }
+        for (rank, write) in trace.writes.iter().enumerate() {
+            per_index[write.index] += 1;
+            let before = rank < trace.until_first_read;
+            if !before {
+                after_first_read[write.index] += 1;
+            }
+            if write.index == 18 {
+                *hist88.entry((write.pc, before)).or_default() += 1;
+            }
+        }
+        for index in [23usize, 24, 25] {
+            *value_hist
+                .entry((index, trace.sweep.first_zp[index]))
+                .or_default() += 1;
+        }
+        *draw_hist.entry(trace.executions(0x542C)).or_default() += 1;
+        let after = trace.writes.len() - trace.until_first_read;
+        *after_hist
+            .entry((trace.sweep.answer.is_some(), after))
+            .or_default() += 1;
+    }
+    println!(
+        "980 格：整帧零页写入 {total_writes} 次｜其中首读之前 {total_before} 次｜末写值≠首读值：截窗 {:?}｜整帧 {:?}",
+        window_bad.iter().sum::<usize>(),
+        frame_bad.iter().sum::<usize>()
+    );
+    println!("  两枚写入者整帧执行次数：{exec:04X?}");
+    println!("  逐下标写入次数：{per_index:?}");
+    println!("  逐下标首读之后的写入次数：{after_first_read:?}");
+    println!("  $88 的写入者（pc × 首读之前?）：{hist88:04X?}");
+    println!("  $8D/$8E/$8F 首次读到的值分布：{value_hist:?}");
+    println!("  $542C 每格执行次数分布（次数→格数）：{draw_hist:?}");
+    println!("  首读之后的写入次数（答话?→次数→格数）：{after_hist:?}");
+    for index in 0..P316_ZP_BYTES {
+        let row = |hist: &BTreeMap<(usize, u16), usize>| -> Vec<(String, usize)> {
+            hist.range((index, u16::MIN)..=(index, u16::MAX))
+                .map(|((_, pc), n)| (format!("{pc:04X}"), *n))
+                .collect()
+        };
+        println!(
+            "  下标 {index:02}（${:02X}）截窗 {:?}｜整帧 {:?}｜两窗末写者不同 {} 格｜末写值≠首读值 截窗 {} 整帧 {}",
+            0x76 + index,
+            row(&window_last),
+            row(&frame_last),
+            moved[index],
+            window_bad[index],
+            frame_bad[index]
+        );
+    }
+}
+
+/// P317 证人一：**"`$8D`/`$8E` 从没被写过"只是工装的口径，不是机器的口径**。
+///
+/// P316 把扫掠读窗里那 4 格用到的 `$8D`/`$8E`（恒 `$FF`）记成"本段里没有写入者的
+/// `$FF`"，并留了归属空白，还把收口留给排队 (5)："写入者要到全 ROM 里问"。现在问完了——
+/// 全 ROM 只有两枚 `$8D`/`$8E` 写入者，而**其中一枚每一格都在跑**：
+///
+/// * `$5420 draw_shrap_frag` 的 `STA` 对 `$542C`/`$5431` 在 980 格里**每格执行 14 次**
+///   （与入口 `$5420` 逐格同数——中间没有分支），980 格合计 **13,720** 次；
+/// * 可这 13,720 次里 `$8D`/`$8E` 的**值一次都没变过**：它俩写的是
+///   `colors_even $5646`／`colors_odd $5647`，而这张颜色掩码表在 ROM 里就是 `$FF,$FF,$FF`
+///   （rig 实读 `$5646..$564A = [FF,FF,FF,2A,55]`，与 listing 逐字节相同），
+///   `$8D`/`$8E` 的初值也正好是 `$FF` ⇒ 每次写入都是**同值覆写**，RAM 不留痕迹；
+/// * 第二枚 `$6368 erase_draw_flier`（把 `$8D`/`$8E` 当第二枚屏幕行指针用）
+///   在这 980 格里**一次都没跑**（`$63A3`/`$63A8` 执行 0 次）。
+///
+/// ★所以 P316 那句要改成：那 4 格用的 `$FF` **不是"没有写入者的 `$FF`"**，而是
+/// "跑满每格的第一枚写入者每次都写 `$FF`、第二枚本帧压根没跑"。答话本身不变
+/// （值仍是 `$FF`），但**归因的话说反了**：不是没有写入者，是写入者不留痕。
+/// ★这也给整条线立了一条工装纪律：**零页 diff 看不见同值覆写**，凡要说"没被写过"，
+/// 必须同时报 pc 到访次数——本证人的 `writes == 0` 与 `executions == 14` 就是同一件事的两面。
+#[test]
+fn a_writer_that_ran_every_cell_can_still_leave_no_trace_in_ram() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut ran_together = 0usize;
+    let mut silent_cells = 0usize;
+    let mut other_writer_runs = 0usize;
+    let mut pair_changed = 0usize;
+    let mut value_bad = 0usize;
+    for cell in &cells {
+        let trace = p317_zp_trace(&mut m, &state, cell);
+        let entry = trace.executions(0x5420);
+        let even = trace.executions(0x542C);
+        let odd = trace.executions(0x5431);
+        assert_eq!(
+            (entry, even, odd),
+            (14, 14, 14),
+            "每格 draw_shrap_frag 的入口与两条 STA 都执行 14 次：入口 {:04X} 写偶列 {:04X} 写奇列 {:04X}",
+            entry,
+            even,
+            odd
+        );
+        ran_together += even;
+        for pc in [0x6368u16, 0x63A3, 0x63A8] {
+            other_writer_runs += trace.executions(pc);
+        }
+        let changed = trace
+            .writes
+            .iter()
+            .filter(|write| write.index == 23 || write.index == 24)
+            .count();
+        pair_changed += changed;
+        silent_cells += usize::from(even > 0 && changed == 0);
+        value_bad += usize::from(
+            trace.sweep.first_zp[23] != 0xff
+                || trace.sweep.first_zp[24] != 0xff
+                || trace.sweep.first_zp[25] != 0x00,
+        );
+    }
+    assert_eq!(
+        ran_together, 13_720,
+        "980 格 × 14 次：STA $8D 一共执行 13,720 次（14 × 980）"
+    );
+    assert_eq!(
+        other_writer_runs, 0,
+        "第二枚写入者 $6368 一族在这 980 格里一次没跑"
+    );
+    assert_eq!(pair_changed, 0, "可 $8D/$8E 的值整帧一次都没变过");
+    assert_eq!(
+        silent_cells, 980,
+        "★逐格都是「跑了写入者、零痕迹」：980 格无一例外"
+    );
+    assert_eq!(
+        value_bad, 0,
+        "980 格里首次读到的 $8D/$8E 恒 $FF、$8F 恒 $00"
+    );
+    let table: Vec<u8> = (0u16..5).map(|k| m.peek(0x5646 + k)).collect();
+    assert_eq!(
+        table,
+        vec![0xff, 0xff, 0xff, 0x2a, 0x55],
+        "★同值覆写的来源：colors_even/colors_odd 就是 $FF,$FF,$FF（后两字节是 ground_color，顺带核对表没读错位）"
+    );
+}
+
+/// P317 证人二的硬码表：`$0076..$0095` 每个下标**在扫掠首次读之前**的最后一个写入者，
+/// `pc = 0000` 表示"首读之前从没被写过"；每行 `(pc, 格数)` 之和 ≡ 980。
+/// 名字取自反汇编：`$5419 STA $76,X`（十字节弹片副本）、`$546B/$5470`（门 `$5460` 循环体里的
+/// 行指针）、`$5464 STX $82`、`$531D/$5337/$533C`（第二趟碎片循环）、`$5496/$549B`
+/// （`test_shrp_hit_para` 取 `shrp_y`/`shrp_xhi`）、`$5560 STX $88`（flier 槽计数器）、
+/// `$5580/$55A4/$55A8/$55B0/$55BB/$55CB/$55C0/$55CF`（窗口指针与窗口偏移）。
+const P317_LAST_WRITERS: [&[(u16, usize)]; P316_ZP_BYTES] = [
+    &[(0x5419, 980)],                // $76 弹片副本循环
+    &[(0x5419, 980)],                // $77
+    &[(0x5419, 980)],                // $78
+    &[(0x5419, 980)],                // $79
+    &[(0x5419, 980)],                // $7A
+    &[(0x5419, 980)],                // $7B
+    &[(0x5419, 980)],                // $7C
+    &[(0x5419, 980)],                // $7D
+    &[(0x5419, 980)],                // $7E
+    &[(0x5419, 980)],                // $7F
+    &[(0x5470, 980)],                // $80 hires 行指针 lo
+    &[(0x546B, 980)],                // $81 hires 行指针 hi
+    &[(0x5464, 70), (0x55A8, 910)],  // $82 步长暂存
+    &[(0x5337, 980)],                // $83 shrp_xlo_x8 >> 3
+    &[(0x5496, 980)],                // $84 shrp_y
+    &[(0x531D, 980)],                // $85 碎片槽计数器
+    &[(0x533C, 980)],                // $86 shrp_status
+    &[(0x549B, 980)],                // $87 shrp_xhi
+    &[(0x5560, 980)],                // $88 ★flier 槽计数器（证人三）
+    &[(0x55BB, 140), (0x55CB, 840)], // $89 窗口指针 lo
+    &[(0x55C0, 770), (0x55CF, 210)], // $8A 窗口指针 hi
+    &[(0x5580, 350), (0x55B0, 630)], // $8B 窗口偏移
+    &[(0x0000, 700), (0x55A4, 280)], // $8C 行内偏移（700 格没写过）
+    &[(0x0000, 980)],                // $8D ★证人一
+    &[(0x0000, 980)],                // $8E ★证人一
+    &[(0x0000, 980)],                // $8F draw_shrap_frag 的 ADC 数
+    &[(0x0000, 980)],                // $90
+    &[(0x0000, 980)],                // $91
+    &[(0x0000, 980)],                // $92
+    &[(0x0000, 980)],                // $93
+    &[(0x0000, 980)],                // $94
+    &[(0x0000, 980)],                // $95
+];
+
+/// P317 证人二：**每个 scratch 字节的归因要落到"首读之前最后一个写入者"这一条指令上**。
+///
+/// P316 的归因是"值相等即归因"——把机器读到的字节值和工装算出的期望值对上就算数。本证人
+/// 换成逐条指令的问法：980 格 × 32 字节，每一次零页变化都归到**刚执行的那条指令**的 pc 上，
+/// 再把窗口截在扫掠第一次读片段字节那一刻，取每个下标的最后一个写入者。结果是一张
+/// [`P317_LAST_WRITERS`] 硬码表，并且**末写值 ≡ 机器读到的值，31,360 个位置零不符**。
+///
+/// ★两处自纠：
+/// 1. P316 说"`$80`/`$81` 由门 `$5460` 写"——不准。`$5460` 只是入口，真正最后落笔的是它
+///    循环体里的 `$546B STA $81`／`$5470 STA $80`（980 格全是这两条）。
+/// 2. P316 那张"应该归谁"的表只覆盖了 `$80..$8C`，`$8D` 往上算不出来。现在算完了：
+///    `$8D..$95` 首读之前**从没被写过**（`$8D`/`$8E` 为何恒 `$FF` 见证人一，`$8F` 恒 `$00`），
+///    所以扫掠撤掉片段界之后读到它们，读的是**开机遗留值**，不是本帧任何指令的产物。
+#[test]
+fn the_last_writer_of_each_scratch_byte_is_named_before_the_first_read() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut hist: BTreeMap<(usize, u16), usize> = BTreeMap::new();
+    let mut value_bad = 0usize;
+    for cell in &cells {
+        let trace = p317_zp_trace(&mut m, &state, cell);
+        for (index, (last, read_value)) in p317_last_writers(trace.before_first_read())
+            .into_iter()
+            .zip(trace.sweep.first_zp)
+            .enumerate()
+        {
+            *hist
+                .entry((index, last.map_or(0, |(pc, _)| pc)))
+                .or_default() += 1;
+            value_bad += usize::from(last.is_some_and(|(_, value)| value != read_value));
+        }
+    }
+    for (index, expect) in P317_LAST_WRITERS.into_iter().enumerate() {
+        let got: Vec<(u16, usize)> = hist
+            .range((index, u16::MIN)..=(index, u16::MAX))
+            .map(|((_, pc), count)| (*pc, *count))
+            .collect();
+        assert_eq!(
+            got,
+            expect,
+            "下标 {index:02}（$00{:02X}）首读之前的最后一个写入者",
+            0x76 + index
+        );
+    }
+    assert_eq!(
+        value_bad, 0,
+        "窗口截在首次读那一刻：末写值 ≡ 机器读到的值，32 × 980 = 31,360 个位置零不符"
+    );
+}
+
+/// P317 证人三：**"整帧最后一个写入者"只在自家循环计数器这一格上说谎**。
+///
+/// 证人二把窗口截在扫掠首次读那一刻，于是末写值与读到的值零冲突。本证人是那枚反证：
+/// 同一个工装、同 980 格，把窗口退回整帧（P316 的原始口径），就有 **749** 个位置的
+/// "末写值"不等于机器首次读到的值——而且**全部集中在一个下标** `$88`，全部出自一条指令：
+///
+/// * `$5560 STX $88` 是 `test_shrp_hit_flier` 自己的 **flier 槽计数器**；扫掠 `$55D5..$55FB`
+///   就嵌在这条循环的体内，读完之后 `$55FD LDA $88` 把槽号取回来加一，继续下一槽；
+/// * 所以**哑格**（四槽跑完都没命中，一路走到 `$560A` 出口）在首次读之后还会写 `$88`
+///   **三次**（槽 1/2/3），749 格 × 3 = **2,247** 次；★而**答话格**在 `$560B` 命中支当场退出，
+///   231 格在首读之后**一次都没写**；
+/// * `$88` 整帧共写 10,087 次：`$549F STX $88`（`test_shrp_hit_para` 的槽计数器）6,860 次
+///   ＋ `$5560` 首读之前 980 次 ＋ `$5560` 首读之后 2,247 次。首读之前 `$88` 恒为槽 0，
+///   整帧末写值却是最后一槽的槽号 ⇒ 差值正好是那 749 格。
+///
+/// ★结论要写进整条线的口径里：**"值相等"和"最后一个写入者"都不是免费的**——归因窗口
+/// 必须截在机器真正去读的那一刻，否则报出来的 pc 属于后面那一轮循环，答的是另一件事。
+#[test]
+fn the_frame_last_writer_lies_only_about_its_own_loop_counter() {
+    // 顺序按 `BTreeMap<(pc, 首读之前?)>` 的键序：`(5560, false)` 排在 `(5560, true)` 前。
+    const WRITERS_88: [((u16, bool), usize); 3] = [
+        ((0x549F, true), 6_860),
+        ((0x5560, false), 2_247),
+        ((0x5560, true), 980),
+    ];
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut window_bad = [0usize; P316_ZP_BYTES];
+    let mut frame_bad = [0usize; P316_ZP_BYTES];
+    let mut after_read = [0usize; P316_ZP_BYTES];
+    let mut writers_88: BTreeMap<(u16, bool), usize> = BTreeMap::new();
+    let mut answered = 0usize;
+    let mut answered_after = 0usize;
+    let mut silent_after = 0usize;
+    for cell in &cells {
+        let trace = p317_zp_trace(&mut m, &state, cell);
+        let window = p317_last_writers(trace.before_first_read());
+        let whole = p317_last_writers(&trace.writes);
+        for (index, ((short, full), read_value)) in window
+            .into_iter()
+            .zip(whole)
+            .zip(trace.sweep.first_zp)
+            .enumerate()
+        {
+            window_bad[index] += usize::from(short.is_some_and(|(_, v)| v != read_value));
+            frame_bad[index] += usize::from(full.is_some_and(|(_, v)| v != read_value));
+        }
+        for (rank, write) in trace.writes.iter().enumerate() {
+            let before = rank < trace.until_first_read;
+            if !before {
+                after_read[write.index] += 1;
+            }
+            if write.index == 18 {
+                *writers_88.entry((write.pc, before)).or_default() += 1;
+            }
+        }
+        let late = trace.writes.len() - trace.until_first_read;
+        if trace.sweep.answer.is_some() {
+            answered += 1;
+            answered_after += late;
+        } else {
+            silent_after += late;
+        }
+    }
+    assert_eq!(
+        window_bad.iter().sum::<usize>(),
+        0,
+        "截窗口径：31,360 个位置末写值全部等于读到的值"
+    );
+    assert_eq!(
+        frame_bad.iter().sum::<usize>(),
+        749,
+        "整帧口径：749 个位置的「末写值」不是机器读到的值"
+    );
+    assert_eq!(
+        frame_bad[18], 749,
+        "★这 749 处全在下标 18（$0088）——其余 31 个下标整帧口径也与截窗同值"
+    );
+    assert_eq!(
+        after_read.iter().sum::<usize>(),
+        2_247,
+        "首读之后的零页写入共 2,247 次"
+    );
+    assert_eq!(
+        after_read[18], 2_247,
+        "★首读之后的写入 2,247 次也全在 $0088——别处一次都没有"
+    );
+    let got: Vec<((u16, bool), usize)> = writers_88
+        .iter()
+        .map(|(key, count)| (*key, *count))
+        .collect();
+    assert_eq!(
+        got, WRITERS_88,
+        "$88 的写入者只有两条 STX $88：para 槽计数器 6,860 次、flier 槽计数器 980 + 2,247 次"
+    );
+    assert_eq!(
+        answered, 231,
+        "答话格 231 格——与 P316 在板 (3,3) 上的普查同数"
+    );
+    assert_eq!(
+        (answered_after, silent_after),
+        (0, 2_247),
+        "★答话格从 $560B 当场退出，首读之后一次不写；749 格哑格各写 3 次（槽 1/2/3）"
+    );
+}
