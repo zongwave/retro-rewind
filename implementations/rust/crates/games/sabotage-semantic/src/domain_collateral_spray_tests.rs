@@ -12515,3 +12515,893 @@ fn one_call_retires_one_flier_but_a_frame_can_retire_two() {
         "整板多发：帧 0 两尾、分 14——每发弹片各吃一枚"
     );
 }
+
+// ---------------------------------------------------------------------------
+// P315：扫掠的两枚**终止上界**。P312/P313 把"谁先到"在两支上各穷尽过一次，P314 排队 (2)
+// 要的是**分账**——只撤窗口界与只撤片段界各多答几格、交集几格。这一批把两枚上界当对象看：
+// `$55F5 CPY #$28`（窗口下标 ≥ 40 就停）与 `$55F9 CPX #$0A`（片段字节 ≥ 10 就停）。
+// 它们**不是一回事**：窗口那枚的"界外"仍是图形（`$641F`/`$6418` 造出的指针后面就是下一张
+// 子图，域侧用 `FLIER_BMP_WINDOW = 95` 供得上），片段那枚的"界外"是 `$0076..$007F` 这块
+// 零页暂存区的尽头——`$5402` 只搬十字节，第 11 个字节起是本例程自己的 scratch（`$80`/`$81`
+// 窗口指针、`$82` 行距、`$85` 弹片槽、`$8B` 窗口偏移…），域侧**根本无法表达**：
+// `shrapnel_hits_flier` 收的是定长 `&[u8; 10]`。
+// 更要紧的是：**这两枚上界是那条循环的全部终止条件**。只撤一枚，尽头换成另一枚；
+// 两枚都撤，ROM 里 `INY` 在 `$FF → $00` 绕回、`BCS` 再也不会置位——循环不再终止。
+// ---------------------------------------------------------------------------
+
+/// P315 工装：工装侧的窗口宽度。两枚上界只撤窗口界时最深要读到
+/// `offset 93 + 4 * 10 + 1 = 134`；两枚都撤到步天花板 16 时是 `93 + 4 * 15 + 1 = 154`。
+/// 取 176 兜住，越出 `FLIER_ART` 的部分照 `fill_window` 填 `$FF`（＝机器的已擦码填充）。
+const P315_WINDOW: usize = 176;
+
+/// P315 工装：工装侧的片段缓冲宽度。步天花板 16 下最深读到 `8 + 2 * 15 + 1 = 39`。
+const P315_FRAG: usize = 64;
+
+/// P315 工装：**两枚都撤**时工装自设的步天花板。它不是 ROM 的东西——ROM 在那个改动下
+/// 根本不终止，本常量只是让探针能活着走出循环并数出"天花板到了还没停"的格数。
+const P315_STEP_CEILING: i16 = 16;
+
+/// P315 工装：一次答话的坐标 `(槽, 步, 第几测, 片段字节, 窗口下标)`。
+type P315Answer = (u8, i16, u8, usize, i16);
+
+/// P315 工装：一格的准备件——摆好的四枚精灵、解析出的宽窗口，外加这格的
+/// `(offset, xrow, yrow)`。窗口与精灵都只由 `(姿态, dy, xdiff)` 决定，与片段图形无关，
+/// 所以 980 格只算一次，49 张图形 × 11 种掩码都在这份准备件上跑。
+#[derive(Clone)]
+struct P315Cell {
+    status: u8,
+    pix: u8,
+    dy: i16,
+    xdiff: i8,
+    fliers: [Flier; FLIER_SLOTS],
+    window: [u8; P315_WINDOW],
+    offset: i16,
+    xrow: u8,
+    yrow: u8,
+}
+
+/// P315 工装：宽窗口供应——照 `flier_art::fill_window` 的规矩把 art 拷进 176 字节，
+/// 越出 `FLIER_ART` 的尾部填 `$FF`（机器读到的是已擦码填充），空槽整窗填暗。
+fn p315_wide_window(record: &Flier) -> [u8; P315_WINDOW] {
+    use sabotage_domain::flier_art::{
+        flier_sprite_ptr, FLIER_ART, FLIER_ART_BASE, FLIER_ART_BYTES,
+    };
+    if record.status == 0 || record.old_status == 0 {
+        return [0; P315_WINDOW];
+    }
+    let mut window = [0xFF; P315_WINDOW];
+    let Some(ptr) = flier_sprite_ptr(record.old_status, record.old_x_pixel) else {
+        return window;
+    };
+    let start = usize::from(ptr)
+        .checked_sub(usize::from(FLIER_ART_BASE))
+        .map_or(0, |start| start.min(FLIER_ART_BYTES));
+    let n = (FLIER_ART_BYTES - start).min(P315_WINDOW);
+    window[..n].copy_from_slice(&FLIER_ART[start..start + n]);
+    window
+}
+
+/// P315 工装：造 980 格的准备件（14 行 `dy -4..=+9` × 5 列 `xdiff -1..=+3` × 14 枚姿态），
+/// 顺序与 `p314_order_census` 逐格一致。
+fn p315_cells(frag: &Shrapnel) -> Vec<P315Cell> {
+    let mut out = Vec::with_capacity(980);
+    for dy in -4i16..=9 {
+        for xdiff in [-1i8, 0, 1, 2, 3] {
+            for status in [2u8, 4] {
+                for pix in 0u8..=6 {
+                    let mut fliers = [Flier::default(); FLIER_SLOTS];
+                    fliers[0] = p309_at(frag, status, status, pix, dy, xdiff, 0x20);
+                    let window = p315_wide_window(&fliers[0]);
+                    let xdiff_byte = frag.x_column.wrapping_sub(fliers[0].old_x_column);
+                    let dy_byte = frag.y.wrapping_sub(fliers[0].old_y);
+                    let (xrow, yrow) = if dy_byte >= 0xfc {
+                        (dy_byte.wrapping_neg(), 0)
+                    } else {
+                        (0, dy_byte)
+                    };
+                    out.push(P315Cell {
+                        status,
+                        pix,
+                        dy,
+                        xdiff,
+                        window,
+                        offset: i16::from(yrow) * 10 + i16::from(xdiff_byte as i8),
+                        xrow,
+                        yrow,
+                        fliers,
+                    });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// P315 工装：[`shrapnel_hits_flier`] 的逐行克隆，两枚上界各做成一个**可挪动的数值**
+/// （`None`＝撤掉这枚上界；生产是 `Some(40)`／`Some(10)`）；`ceiling` 是工装自设的步
+/// 天花板（`Some` 时到了就停，只给"两枚都撤"的跑法兜底）。返回 `(答话, 实际走了几步)`。
+fn p315_sweep_variant(
+    cell: &P315Cell,
+    bits: &[u8; P315_FRAG],
+    window_cap: Option<i16>,
+    frag_cap: Option<usize>,
+    ceiling: Option<i16>,
+) -> (Option<P315Answer>, i16) {
+    let mut step = 0i16;
+    let mut frag_byte = usize::from(cell.xrow) * 2;
+    loop {
+        if cell.offset >= 0 {
+            let index = cell.offset + 4 * step;
+            if bits[frag_byte] & 0x7f & cell.window[usize::from(index as u16)] != 0 {
+                return (Some((0, step, 0, frag_byte, index)), step);
+            }
+        }
+        frag_byte += 1;
+        if cell.offset != 3 {
+            let index = cell.offset + 4 * step + 1;
+            if bits[frag_byte] & 0x7f & cell.window[usize::from(index as u16)] != 0 {
+                return (Some((0, step, 1, frag_byte, index)), step);
+            }
+        }
+        frag_byte += 1;
+        let next_offset = cell.offset + 4 * (step + 1);
+        if window_cap.is_some_and(|limit| next_offset >= limit) {
+            return (None, step);
+        }
+        if frag_cap.is_some_and(|limit| frag_byte >= limit) {
+            return (None, step);
+        }
+        if ceiling.is_some_and(|limit| step + 1 >= limit) {
+            return (None, step + 1);
+        }
+        step += 1;
+    }
+}
+
+/// P315 工装：把工装宽窗口的头 95 字节交回生产件本身跑一遍（工装自核用）。
+///
+/// 准备件里的宽窗口只比生产件的 `FLIER_BMP_WINDOW = 95` 长，头 95 字节逐字节相同；
+/// 片段图形取工装宽缓冲的头 10 字节。两枚上界都开着时两者必须逐格同值。
+fn p315_prod(frag: &Shrapnel, cell: &P315Cell, bits: &[u8; P315_FRAG]) -> Option<u8> {
+    let mut narrow = [[0u8; sabotage_domain::FLIER_BMP_WINDOW]; FLIER_SLOTS];
+    narrow[0].copy_from_slice(&cell.window[..sabotage_domain::FLIER_BMP_WINDOW]);
+    let mut ten = [0u8; 10];
+    ten.copy_from_slice(&bits[..10]);
+    sabotage_domain::shrapnel_hits_flier(frag, &cell.fliers, &ten, &narrow)
+}
+
+/// P315 工装：把一张十字节片段图形铺进 64 字节的宽缓冲——**只有前 10 字节是图形**，
+/// 后面填 `$00`（暗）。第 (2) 问要的就是这个形状：撤掉片段界之后多问的那几个字节，
+/// 在 ROM 里是 `$0080` 往前的 scratch，域侧没有对应的东西可填，只能填暗并照登。
+fn p315_widen(bits: &[u8; 10]) -> [u8; P315_FRAG] {
+    let mut out = [0u8; P315_FRAG];
+    out[..10].copy_from_slice(bits);
+    out
+}
+
+/// P315 工装：把宽缓冲的第 `index` 个字节钉成 `value`（逐字节载荷位谱用）。
+fn p315_poke_frag(bits: &mut [u8; P315_FRAG], index: usize, value: u8) {
+    bits[index] = value;
+}
+
+/// P315 工装：一格的四种跑法——生产上界／只撤窗口界／只撤片段界／两枚都撤（带天花板）。
+#[derive(Clone, Copy, Debug)]
+struct P315Quartet {
+    /// 生产件本体（两枚上界都开着）的答话坐标。
+    prod: Option<P315Answer>,
+    /// 只撤窗口那枚（`next_offset >= 40` 不再停）。
+    no_window: Option<P315Answer>,
+    /// 只撤片段那枚（`frag_byte >= 10` 不再停）。
+    no_fragment: Option<P315Answer>,
+    /// 两枚都撤（工装步天花板 16 兜底）。
+    uncapped: Option<P315Answer>,
+    /// 两枚都撤时撞到了工装天花板——这条循环在真实 ROM 里**根本不会停**。
+    hit_ceiling: bool,
+    /// 工装克隆与生产件本体不符的格数标记（期望恒 false；本批 48,020 格逐格核）。
+    harness_mismatch: bool,
+}
+
+/// P315 工装：对一格跑四种上界组合，并顺手核一次"克隆 ≡ 生产件"。
+fn p315_quartet(frag: &Shrapnel, cell: &P315Cell, bits: &[u8; P315_FRAG]) -> P315Quartet {
+    let prod = p315_sweep_variant(cell, bits, Some(40), Some(10), None).0;
+    let no_window = p315_sweep_variant(cell, bits, None, Some(10), None).0;
+    let no_fragment = p315_sweep_variant(cell, bits, Some(40), None, None).0;
+    let (uncapped, steps) = p315_sweep_variant(cell, bits, None, None, Some(P315_STEP_CEILING));
+    P315Quartet {
+        prod,
+        no_window,
+        no_fragment,
+        uncapped,
+        hit_ceiling: uncapped.is_none() && steps >= P315_STEP_CEILING,
+        harness_mismatch: p315_prod(frag, cell, bits) != prod.map(|answer| answer.0),
+    }
+}
+
+/// P315 探针 1：**只撤窗口界**与**只撤片段界**的分账——49 张片段图形 × 980 格，
+/// 四种上界组合各问一遍，数"生产哑、撤掉某枚才答"的格数，外加两枚都撤时撞到工装
+/// 天花板（＝ROM 里那条循环不再终止）的格数。
+#[test]
+#[ignore = "P315 probe: how many cells does each of the two loop bounds alone account for"]
+fn probe_p315_bound_split() {
+    let (_probe, frag, _base) = p307_base();
+    let cells = p315_cells(&frag);
+    let mut prod = [0usize; 2];
+    let mut only_window = 0usize;
+    let mut only_frag = 0usize;
+    let mut both_only = 0usize;
+    let mut ceiling = 0usize;
+    let mut mismatch = 0usize;
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let bits = p315_widen(&shrapnel_bitmap(set, fine));
+            let mut answered = 0usize;
+            for cell in &cells {
+                let q = p315_quartet(&frag, cell, &bits);
+                mismatch += usize::from(q.harness_mismatch);
+                if q.prod.is_some() {
+                    answered += 1;
+                    continue;
+                }
+                match (q.no_window.is_some(), q.no_fragment.is_some()) {
+                    (true, true) => both_only += 1,
+                    (true, false) => only_window += 1,
+                    (false, true) => only_frag += 1,
+                    (false, false) => {}
+                }
+                ceiling += usize::from(q.hit_ceiling);
+            }
+            prod[0] += answered;
+            prod[1] += cells.len() - answered;
+            println!(
+                "set {set} fine {fine}：生产答 {:>3}／哑 {:>3}｜只撤窗口界多答 {:>3}／只撤片段界多答 {:>3}／两枚都撤才多答 {:>3}｜撞天花板 {:>3}",
+                answered,
+                cells.len() - answered,
+                only_window,
+                only_frag,
+                both_only,
+                ceiling,
+            );
+            only_window = 0;
+            only_frag = 0;
+            both_only = 0;
+            ceiling = 0;
+        }
+    }
+    println!(
+        "总计 48,020 格：生产答 {}／哑 {}｜工装≢生产 {mismatch}",
+        prod[0], prod[1]
+    );
+}
+
+/// P315 探针 2：**逐条多答格的证据**。对每张图形把"生产哑、只撤某一枚上界才答"的格
+/// 打成 `(步, 测, 片段字节是否 ≥ 10, 窗口下标是否 ≥ 40)` 四元组，按上界归属分堆列出。
+#[test]
+#[ignore = "P315 probe: per-cell evidence for each bound-relaxed extra answer"]
+fn probe_p315_extra_answer_evidence() {
+    let (_probe, frag, _base) = p307_base();
+    let cells = p315_cells(&frag);
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let bits = p315_widen(&shrapnel_bitmap(set, fine));
+            let mut rows: Vec<String> = Vec::new();
+            for cell in &cells {
+                let q = p315_quartet(&frag, cell, &bits);
+                if q.prod.is_some() {
+                    continue;
+                }
+                let note = |answer: Option<P315Answer>| {
+                    answer.map(|(_, step, test, frag_byte, index)| {
+                        format!(
+                            "步{step}测{test}片{frag_byte}{}",
+                            if frag_byte >= 10 { "★片越界" } else { "" }
+                        ) + if index >= 40 { "★窗越界" } else { "" }
+                    })
+                };
+                let (Some(w), Some(f)) = (note(q.no_window), note(q.no_fragment)) else {
+                    continue;
+                };
+                if q.no_window.is_none() && q.no_fragment.is_none() {
+                    continue;
+                }
+                rows.push(format!(
+                    "  姿态({},{}) dy {:+} xdiff {:+} off {} xrow {}：撤窗口→{w}｜撤片段→{f}｜都撤→{}",
+                    cell.status,
+                    cell.pix,
+                    cell.dy,
+                    cell.xdiff,
+                    cell.offset,
+                    cell.xrow,
+                    note(q.uncapped).unwrap_or_else(|| "仍哑".to_string()),
+                ));
+            }
+            if !rows.is_empty() {
+                println!("set {set} fine {fine}：{} 格多答", rows.len());
+                for row in rows {
+                    println!("{row}");
+                }
+            }
+        }
+    }
+}
+
+/// P315 探针 3：**逐字节载荷位谱**。把宽片段缓冲的第 `i` 个字节钉成 `$7f`（亮），
+/// 其余保持图形原样，数 980 格里多答几格——`i = 0..=9` 是图形本来的十个字节，
+/// `i = 10..=13` 是**只有撤掉片段界才问得到**的位置（ROM 在那里读到的是 `$0080..$0083`
+/// 的 scratch，域侧只能填暗，所以这几行读出的"0"含义是**域侧无法表达**，不是"机器读空"）。
+#[test]
+#[ignore = "P315 probe: per-fragment-byte payload census, in-bound versus past-the-bound"]
+fn probe_p315_fragment_byte_census() {
+    let (_probe, frag, _base) = p307_base();
+    let cells = p315_cells(&frag);
+    for &(set, fine) in &[(3u8, 3u8), (5u8, 5u8), (6u8, 3u8)] {
+        let base_bits = shrapnel_bitmap(set, fine);
+        println!("=== set {set} fine {fine} 片段 [{base_bits:02x?}] ===");
+        for index in 0..14usize {
+            let mut bits = p315_widen(&base_bits);
+            let mut prod_bits = p315_widen(&base_bits);
+            for b in bits.iter_mut().skip(10) {
+                *b = 0x00;
+            }
+            p315_poke_frag(&mut bits, index, 0x7f);
+            p315_poke_frag(&mut prod_bits, index, 0x7f);
+            let mut gained = 0usize;
+            let mut lost = 0usize;
+            for cell in &cells {
+                let plain =
+                    p315_sweep_variant(cell, &p315_widen(&base_bits), Some(40), Some(10), None).0;
+                let poked = p315_sweep_variant(cell, &prod_bits, Some(40), Some(10), None).0;
+                let past = p315_sweep_variant(cell, &bits, Some(40), None, None).0;
+                if plain.is_none() && poked.is_some() {
+                    gained += 1;
+                }
+                if plain.is_some() && poked.is_none() {
+                    lost += 1;
+                }
+                if index >= 10 && plain.is_none() && past.is_some() {
+                    gained += 1;
+                }
+            }
+            let in_bound = index < 10;
+            println!(
+                "  字节 {index:>2}{}：钉亮多答 {:>4}／少答 {:>4}",
+                if in_bound { "  " } else { " ★界外" },
+                gained,
+                lost,
+            );
+        }
+    }
+}
+
+/// P315 探针 4：**窗口那枚上界挪到 95**（域侧供得起的宽度）与**挪到 40**（生产）的差——
+/// 首条新答的 `(offset, 步)` 谱，看"多答"集中在哪一段 offset。
+#[test]
+#[ignore = "P315 probe: what does raising the window bound from 40 to 95 buy"]
+#[allow(clippy::type_complexity)]
+fn probe_p315_window_bound_ninety_five() {
+    let (_probe, frag, _base) = p307_base();
+    let cells = p315_cells(&frag);
+    let mut hist: BTreeMap<i16, usize> = BTreeMap::new();
+    let mut firsts: Vec<(u8, u8, String)> = Vec::new();
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let bits = p315_widen(&shrapnel_bitmap(set, fine));
+            for cell in &cells {
+                let prod = p315_sweep_variant(cell, &bits, Some(40), Some(10), None).0;
+                let wide = p315_sweep_variant(cell, &bits, Some(95), Some(10), None).0;
+                if prod.is_some() || wide.is_none() {
+                    continue;
+                }
+                *hist.entry(cell.offset).or_default() += 1;
+                if firsts.len() < 6 {
+                    let (_, step, test, frag_byte, index) = wide.expect("上面判过 Some");
+                    firsts.push((set, fine, format!(
+                        "set {set} fine {fine} 姿态({},{}) dy {:+} xdiff {:+} off {} → 步{step}测{test}片{frag_byte}窗{index}",
+                        cell.status, cell.pix, cell.dy, cell.xdiff, cell.offset
+                    )));
+                }
+            }
+        }
+    }
+    println!("窗口界 40 → 95 的新答按 offset 分布：");
+    for (offset, count) in &hist {
+        println!("  offset {offset:>2}：{count} 格");
+    }
+    println!("总计 {} 格", hist.values().sum::<usize>());
+    for (_, _, row) in firsts {
+        println!("  首例 {row}");
+    }
+}
+
+/// P315 探针 5：**两枚上界谁先到**的逐格分账——把每一格（生产哑的那些）走到终止时
+/// 那一步的 `(下一窗口下标, 下一片段字节)` 打出来，按"窗口先到／片段先到／同时到"分堆。
+#[test]
+#[ignore = "P315 probe: which bound fires first on every silent cell"]
+fn probe_p315_which_bound_fires_first() {
+    let (_probe, frag, _base) = p307_base();
+    let cells = p315_cells(&frag);
+    let mut only_window = 0usize;
+    let mut only_frag = 0usize;
+    let mut both = 0usize;
+    let mut firsts: BTreeMap<u8, String> = BTreeMap::new();
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let bits = p315_widen(&shrapnel_bitmap(set, fine));
+            for cell in &cells {
+                let (answer, steps) = p315_sweep_variant(cell, &bits, Some(40), Some(10), None);
+                if answer.is_some() {
+                    continue;
+                }
+                let stepped = usize::try_from(steps + 1).unwrap_or_default();
+                let next_offset = cell.offset + 4 * (steps + 1);
+                let next_frag = usize::from(cell.xrow) * 2 + 2 * stepped;
+                let (key, counter) = match (next_offset >= 40, next_frag >= 10) {
+                    (true, true) => (2u8, &mut both),
+                    (true, false) => (1, &mut only_window),
+                    (false, true) => (0, &mut only_frag),
+                    (false, false) => continue,
+                };
+                *counter += 1;
+                firsts.entry(key).or_insert_with(|| {
+                    format!(
+                        "set {set} fine {fine} dy {:+} xdiff {:+}（xrow {} yrow {} offset {:>2}，走了 {steps} 步）",
+                        cell.dy,
+                        cell.xdiff,
+                        cell.xrow,
+                        cell.yrow,
+                        cell.offset
+                    )
+                });
+            }
+        }
+    }
+    println!(
+        "生产哑格（49 × 980 累计）的终止归因：只片段到界 {only_frag}／只窗口到界 {only_window}／同时到界 {both}"
+    );
+    for (key, row) in &firsts {
+        let label = match key {
+            0 => "只片段到界",
+            1 => "只窗口到界",
+            _ => "同时到界",
+        };
+        println!("  {label} 首例：{row}");
+    }
+}
+
+/// P315 探针 6：**两枚都撤**时那条循环还停不停——数撞工装步天花板（16 步）的格数，
+/// 并按 `offset` 列出，验证"窗口那枚是唯一的终止条件"这句话的**反面**：撤掉窗口界后
+/// 片段界仍然终止一切；只撤片段界时窗口界也终止一切；两枚同时撤才出现不终止。
+#[test]
+#[ignore = "P315 probe: with both bounds gone the loop never terminates"]
+fn probe_p315_both_gone_never_terminates() {
+    let (_probe, frag, _base) = p307_base();
+    let cells = p315_cells(&frag);
+    let mut hung: BTreeMap<i16, usize> = BTreeMap::new();
+    let mut answered: BTreeMap<i16, usize> = BTreeMap::new();
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let bits = p315_widen(&shrapnel_bitmap(set, fine));
+            for cell in &cells {
+                let (answer, steps) =
+                    p315_sweep_variant(cell, &bits, None, None, Some(P315_STEP_CEILING));
+                match answer {
+                    Some(_) => {
+                        *answered.entry(cell.offset).or_default() += 1;
+                    }
+                    None => {
+                        if steps >= P315_STEP_CEILING {
+                            *hung.entry(cell.offset).or_default() += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    println!("两枚都撤：16 步天花板内答话的格按 offset 分布");
+    for (offset, count) in &answered {
+        println!(
+            "  off {offset:>2}：答 {count:>4} 格／不终止 {:>4} 格",
+            hung.get(offset).copied().unwrap_or(0)
+        );
+    }
+    println!(
+        "合计：答 {} 格／撞到天花板（不终止）{} 格",
+        answered.values().sum::<usize>(),
+        hung.values().sum::<usize>()
+    );
+}
+
+/// P315 探针 7：**界外的东西域侧到底供不起供得起**——把"只撤窗口界"多答的格按答话用的
+/// 窗口下标是否还在 `FLIER_BMP_WINDOW = 95` 里分堆，再按片段字节是否还在十字节图形里分堆；
+/// 反过来把"只撤片段界"多答的格做同样的两堆。两侧的可表达性由此不再靠嘴说。
+#[test]
+#[ignore = "P315 probe: is what lies past each bound expressible on the domain side"]
+fn probe_p315_domain_side_expressibility() {
+    let (_probe, frag, _base) = p307_base();
+    let cells = p315_cells(&frag);
+    let mut w_in_window = 0usize;
+    let mut w_past_window = 0usize;
+    let mut w_in_fragment = 0usize;
+    let mut w_past_fragment = 0usize;
+    let mut w_total = 0usize;
+    let mut f_total = 0usize;
+    let mut f_in_window = 0usize;
+    let mut f_past_window = 0usize;
+    let mut f_in_fragment = 0usize;
+    let mut f_past_fragment = 0usize;
+    let mut ceiling_single = 0usize;
+    let mut ceiling_both = 0usize;
+    let mut answered_both = 0usize;
+    let mut total = 0usize;
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let bits = p315_widen(&shrapnel_bitmap(set, fine));
+            for cell in &cells {
+                total += 1;
+                let q = p315_quartet(&frag, cell, &bits);
+                ceiling_both += usize::from(q.hit_ceiling);
+                answered_both += usize::from(q.uncapped.is_some());
+                for variant in [
+                    p315_sweep_variant(cell, &bits, None, Some(10), Some(P315_STEP_CEILING)),
+                    p315_sweep_variant(cell, &bits, Some(40), None, Some(P315_STEP_CEILING)),
+                ] {
+                    ceiling_single +=
+                        usize::from(variant.0.is_none() && variant.1 >= P315_STEP_CEILING);
+                }
+                if q.prod.is_some() {
+                    continue;
+                }
+                if let Some((_, _, _, frag_byte, index)) = q.no_window {
+                    w_total += 1;
+                    if usize::try_from(index).unwrap_or(usize::MAX)
+                        < sabotage_domain::FLIER_BMP_WINDOW
+                    {
+                        w_in_window += 1;
+                    } else {
+                        w_past_window += 1;
+                    }
+                    if frag_byte < 10 {
+                        w_in_fragment += 1;
+                    } else {
+                        w_past_fragment += 1;
+                    }
+                }
+                if let Some((_, _, _, frag_byte, index)) = q.no_fragment {
+                    f_total += 1;
+                    if usize::try_from(index).unwrap_or(usize::MAX)
+                        < sabotage_domain::FLIER_BMP_WINDOW
+                    {
+                        f_in_window += 1;
+                    } else {
+                        f_past_window += 1;
+                    }
+                    if frag_byte < 10 {
+                        f_in_fragment += 1;
+                    } else {
+                        f_past_fragment += 1;
+                    }
+                }
+            }
+        }
+    }
+    println!("只撤窗口界多答 {w_total} 格：窗口下标 <95 {w_in_window}／≥95 {w_past_window}｜片段字节 <10 {w_in_fragment}／≥10 {w_past_fragment}");
+    println!("只撤片段界多答 {f_total} 格：窗口下标 <95 {f_in_window}／≥95 {f_past_window}｜片段字节 <10 {f_in_fragment}／≥10 {f_past_fragment}");
+    println!(
+        "单撤任一枚上界（各跑一遍，共 {} 次）撞工装天花板：{ceiling_single}",
+        total * 2
+    );
+    println!("两枚都撤：答 {answered_both}／撞天花板 {ceiling_both}／合计 {total}");
+}
+
+// ---------------------------------------------------------------------------
+// P315 证人
+// ---------------------------------------------------------------------------
+
+/// P315 证人一：**两枚上界的"多答"分账一边倒**。
+///
+/// 49 张片段图形 × 980 格（14 行 `dy -4..=+9` × 5 列 `xdiff -1..=+3` × 姿态
+/// `st ∈ {2,4}` × `pix 0..=6`）＝ 48,020 格，每格跑四种上界组合。表里逐行是
+/// `[fine, 生产答, 只撤窗口界多答, 两枚都撤撞天花板]`（实测）。三条同时成立：
+/// ① 只撤**窗口**那枚（`$55F5 CPY #$28`）多答 **8,911** 格；
+/// ② 只撤**片段**那枚（`$55F9 CPX #$0A`）多答 **0** 格——不是那枚上界没用，而是它的
+///    界外域侧供不出东西（见证人二），工装的宽缓冲只能填暗；
+/// ③ "两枚都撤才多答"也 **0** 格 ⇒ 撤窗口一枚就已经拿到全部可拿的多答，**两枚不叠加**。
+/// 另外每格都用生产件本体复核过（`harness_mismatch`），48,020 格零例外。
+#[test]
+fn the_two_sweep_bounds_split_their_extra_answers_one_sided() {
+    // [fine, 生产答, 只撤窗口界多答, 两枚都撤撞天花板]
+    const CENSUS: [[usize; 4]; 49] = [
+        [0, 0, 0, 980],     // set 0 fine 0
+        [1, 0, 0, 980],     // set 0 fine 1
+        [2, 0, 0, 980],     // set 0 fine 2
+        [3, 0, 0, 980],     // set 0 fine 3
+        [4, 0, 0, 980],     // set 0 fine 4
+        [5, 0, 0, 980],     // set 0 fine 5
+        [6, 0, 0, 980],     // set 0 fine 6
+        [0, 101, 142, 737], // set 1 fine 0
+        [1, 101, 142, 737], // set 1 fine 1
+        [2, 103, 142, 735], // set 1 fine 2
+        [3, 101, 143, 736], // set 1 fine 3
+        [4, 107, 158, 715], // set 1 fine 4
+        [5, 105, 158, 717], // set 1 fine 5
+        [6, 104, 164, 712], // set 1 fine 6
+        [0, 162, 191, 627], // set 2 fine 0
+        [1, 170, 236, 574], // set 2 fine 1
+        [2, 133, 187, 660], // set 2 fine 2
+        [3, 168, 226, 586], // set 2 fine 3
+        [4, 208, 239, 533], // set 2 fine 4
+        [5, 170, 233, 577], // set 2 fine 5
+        [6, 164, 210, 606], // set 2 fine 6
+        [0, 233, 275, 472], // set 3 fine 0
+        [1, 225, 255, 500], // set 3 fine 1
+        [2, 226, 263, 491], // set 3 fine 2
+        [3, 231, 259, 490], // set 3 fine 3
+        [4, 232, 270, 478], // set 3 fine 4
+        [5, 233, 280, 467], // set 3 fine 5
+        [6, 229, 279, 472], // set 3 fine 6
+        [0, 382, 151, 447], // set 4 fine 0
+        [1, 382, 155, 443], // set 4 fine 1
+        [2, 259, 291, 430], // set 4 fine 2
+        [3, 246, 281, 453], // set 4 fine 3
+        [4, 271, 285, 424], // set 4 fine 4
+        [5, 254, 307, 419], // set 4 fine 5
+        [6, 236, 279, 465], // set 4 fine 6
+        [0, 510, 145, 325], // set 5 fine 0
+        [1, 488, 158, 334], // set 5 fine 1
+        [2, 455, 182, 343], // set 5 fine 2
+        [3, 334, 339, 307], // set 5 fine 3
+        [4, 453, 155, 372], // set 5 fine 4
+        [5, 308, 330, 342], // set 5 fine 5
+        [6, 320, 345, 315], // set 5 fine 6
+        [0, 520, 150, 310], // set 6 fine 0
+        [1, 504, 112, 364], // set 6 fine 1
+        [2, 506, 114, 360], // set 6 fine 2
+        [3, 551, 163, 266], // set 6 fine 3
+        [4, 517, 137, 326], // set 6 fine 4
+        [5, 509, 167, 304], // set 6 fine 5
+        [6, 467, 213, 300], // set 6 fine 6
+    ];
+    let (_probe, frag, _base) = p307_base();
+    let cells = p315_cells(&frag);
+    let mut rows: Vec<[usize; 4]> = Vec::with_capacity(49);
+    let mut frag_only = 0usize;
+    let mut both_only = 0usize;
+    let mut mismatch = 0usize;
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let bits = p315_widen(&shrapnel_bitmap(set, fine));
+            let (mut answered, mut window_only, mut hung) = (0usize, 0usize, 0usize);
+            for cell in &cells {
+                let q = p315_quartet(&frag, cell, &bits);
+                mismatch += usize::from(q.harness_mismatch);
+                hung += usize::from(q.hit_ceiling);
+                if q.prod.is_some() {
+                    answered += 1;
+                    continue;
+                }
+                window_only += usize::from(q.no_window.is_some());
+                frag_only += usize::from(q.no_fragment.is_some());
+                both_only += usize::from(q.no_window.is_some() && q.no_fragment.is_some());
+            }
+            rows.push([usize::from(fine), answered, window_only, hung]);
+        }
+    }
+    assert_eq!(rows, CENSUS.to_vec(), "49 张图形的分账表必须逐行复现");
+    assert_eq!(frag_only, 0, "只撤片段界在 48,020 格里一格也不多答");
+    assert_eq!(
+        both_only, 0,
+        "两枚都撤并不比只撤窗口界多答——两枚上界的多答不叠加"
+    );
+    assert_eq!(mismatch, 0, "工装克隆与生产件本体必须逐格同值");
+    assert_eq!(
+        rows.iter().map(|row| row[1]).sum::<usize>(),
+        11_978,
+        "生产件在这 48,020 格上答 11,978 格"
+    );
+    assert_eq!(
+        rows.iter().map(|row| row[2]).sum::<usize>(),
+        8_911,
+        "只撤窗口界累计多答 8,911 格"
+    );
+}
+
+/// P315 证人二：**两枚上界的界外不是一回事**。
+///
+/// * 窗口那枚的界外仍是**图形**：`FLIER_BMP_WINDOW = 95` 装得下。只撤窗口界多答的
+///   8,911 格里，答话用的窗口下标 **7,089 格 < 95**（域侧缓冲里就是真图形字节）、
+///   **1,822 格 ≥ 95**（越出域侧缓冲，工装照 `fill_window` 填 `$FF`）；而这些格的
+///   片段字节**全部 < 10**——窗口侧多答的没有一格需要界外片段。
+/// * 片段那枚的界外**域侧根本无法表达**：生产件的签名收 `&[u8; 10]`，第 11 个字节起
+///   在 ROM 里是 `$0080..` 的本例程 scratch。工装只能填暗，于是"只撤片段界多答 0 格"
+///   读作**无法表达**而不是"界外读空"。反证：把界外字节钉成 `$7f`（＝假设 scratch 有亮位），
+///   撤掉片段界后 set 3 fine 3 的字节 10／11／12／13 各能多答 110／111／132／132 格，
+///   而**同样这四处钉亮在生产上界下多答 0 格**——被吃掉的是能答的格，不是空读。
+#[test]
+fn what_lies_past_the_window_bound_is_still_art_while_the_fragment_bound_is_not() {
+    let (_probe, frag, _base) = p307_base();
+    let cells = p315_cells(&frag);
+    // (1) 只撤窗口界的多答：窗口下标在/不在域侧 95 字节里，片段字节是否越界。
+    let mut window_in = 0usize;
+    let mut window_out = 0usize;
+    let mut fragment_past_ten = 0usize;
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let bits = p315_widen(&shrapnel_bitmap(set, fine));
+            for cell in &cells {
+                let q = p315_quartet(&frag, cell, &bits);
+                if q.prod.is_some() {
+                    continue;
+                }
+                let Some((_, _, _, frag_byte, index)) = q.no_window else {
+                    continue;
+                };
+                if usize::try_from(index).unwrap_or(usize::MAX) < sabotage_domain::FLIER_BMP_WINDOW
+                {
+                    window_in += 1;
+                } else {
+                    window_out += 1;
+                }
+                fragment_past_ten += usize::from(frag_byte >= 10);
+            }
+        }
+    }
+    assert_eq!(
+        window_in, 7_089,
+        "窗口界外仍是域侧 95 字节窗口里的真图形：7,089 格"
+    );
+    assert_eq!(
+        window_out, 1_822,
+        "越出 95 字节的那部分是工装填充，不是域侧图形：1,822 格"
+    );
+    assert_eq!(fragment_past_ten, 0, "窗口侧多答的格不需要任何界外片段字节");
+    // (2) 具名格：窗口下标 40 落在真图形里，且这格确实是工装与生产件同源的哑格。
+    let bits = p315_widen(&shrapnel_bitmap(1, 0));
+    let named = cells
+        .iter()
+        .find(|cell| cell.status == 2 && cell.pix == 6 && cell.dy == 3 && cell.xdiff == 2)
+        .expect("dy +3 xdiff +2 姿态 (2,6) 必须在表内");
+    let q = p315_quartet(&frag, named, &bits);
+    assert_eq!(q.prod, None, "这格生产件答不出来");
+    assert_eq!(
+        q.no_window,
+        Some((0, 2, 0, 4, 40)),
+        "只撤窗口界后它答在步 2 首测、片段字节 4、窗口下标 40"
+    );
+    use sabotage_domain::flier_art::{
+        flier_sprite_ptr, FLIER_ART, FLIER_ART_BASE, FLIER_ART_BYTES,
+    };
+    let ptr = flier_sprite_ptr(named.fliers[0].old_status, named.fliers[0].old_x_pixel)
+        .expect("姿态 (2,6) 该有精灵指针");
+    let start = usize::from(ptr)
+        .checked_sub(usize::from(FLIER_ART_BASE))
+        .expect("指针应落在图形区里");
+    assert!(
+        40 < FLIER_ART_BYTES - start,
+        "窗口下标 40 仍在拷进来的精灵图形里，不是填充字节"
+    );
+    assert_eq!(
+        named.window[40],
+        FLIER_ART[start + 40],
+        "生产件的 95 字节窗口在第 40 格读到的就是这段真图形"
+    );
+    assert_eq!(
+        p315_sweep_variant(named, &bits, Some(95), Some(10), None).0,
+        q.no_window,
+        "窗口界挪到域侧宽度 95 就已经能拿到这格——界外不是虚无，是图形"
+    );
+    // (3) 片段界外：钉亮界外字节后，只有撤掉片段界才问得到。
+    let base_bits = shrapnel_bitmap(3, 3);
+    let mut extra_with_bound = 0usize;
+    let mut extra_without_bound = [0usize; 4];
+    for (slot, index) in (10usize..14).enumerate() {
+        let mut bits = p315_widen(&base_bits);
+        p315_poke_frag(&mut bits, index, 0x7f);
+        for cell in &cells {
+            let plain =
+                p315_sweep_variant(cell, &p315_widen(&base_bits), Some(40), Some(10), None).0;
+            let bounded = p315_sweep_variant(cell, &bits, Some(40), Some(10), None).0;
+            let relaxed = p315_sweep_variant(cell, &bits, Some(40), None, None).0;
+            extra_with_bound += usize::from(plain.is_none() && bounded.is_some());
+            extra_without_bound[slot] += usize::from(plain.is_none() && relaxed.is_some());
+        }
+    }
+    assert_eq!(
+        extra_with_bound, 0,
+        "界外字节再亮，生产上界（片段界 10）也从不问第 11 个字节"
+    );
+    assert_eq!(
+        extra_without_bound,
+        [110, 111, 132, 132],
+        "撤掉片段界才问得到：字节 10/11/12/13 各多答这么多格"
+    );
+}
+
+/// P315 证人三：**这两枚上界是那条扫掠的全部终止条件**。
+///
+/// 48,020 格 × 三种跑法：
+/// ① 只撤窗口界（片段界 10 还在）与只撤片段界（窗口界 40 还在）**各跑一遍，共 96,040 次，
+///    撞工装步天花板 16 的次数是 0** —— 剩下那枚独自就把循环收住了；
+/// ② 两枚都撤：**27,131 格**在 16 步里根本没停过（ROM 里 `INY` 从 `$FF` 绕回 `$00`，
+///    `CPY #$28` 的 `BCS` 再也置不起来），20,889 格靠运气在天花板内撞上亮位。
+///    不终止的格子铺满全部 50 个 `offset`，最密的 `offset 3` 有 3,258 格；
+/// ③ 生产哑的 36,042 格里，终止那一步的归因是**只片段到界 14,436／只窗口到界 20,357／
+///    同时到界 1,249** —— 两枚上界各自都是相当一部分格的唯一刹车。
+#[test]
+fn taking_both_sweep_bounds_away_leaves_the_sweep_with_no_stopping_condition() {
+    let (_probe, frag, _base) = p307_base();
+    let cells = p315_cells(&frag);
+    let mut single_ceiling = 0usize;
+    let mut hung = 0usize;
+    let mut answered = 0usize;
+    let mut worst_offset = (-1i16, 0usize);
+    let mut hung_by_offset: BTreeMap<i16, usize> = BTreeMap::new();
+    let mut only_window = 0usize;
+    let mut only_frag = 0usize;
+    let mut both = 0usize;
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let bits = p315_widen(&shrapnel_bitmap(set, fine));
+            for cell in &cells {
+                for variant in [
+                    p315_sweep_variant(cell, &bits, None, Some(10), Some(P315_STEP_CEILING)),
+                    p315_sweep_variant(cell, &bits, Some(40), None, Some(P315_STEP_CEILING)),
+                ] {
+                    single_ceiling +=
+                        usize::from(variant.0.is_none() && variant.1 >= P315_STEP_CEILING);
+                }
+                let uncapped =
+                    p315_sweep_variant(cell, &bits, None, None, Some(P315_STEP_CEILING)).0;
+                match uncapped {
+                    Some(_) => answered += 1,
+                    None => {
+                        hung += 1;
+                        let row = hung_by_offset.entry(cell.offset).or_default();
+                        *row += 1;
+                        if *row > worst_offset.1 {
+                            worst_offset = (cell.offset, *row);
+                        }
+                    }
+                }
+                let (prod, prod_steps) = p315_sweep_variant(cell, &bits, Some(40), Some(10), None);
+                if prod.is_some() {
+                    continue;
+                }
+                let stepped = usize::try_from(prod_steps + 1).unwrap_or_default();
+                match (
+                    cell.offset + 4 * (prod_steps + 1) >= 40,
+                    usize::from(cell.xrow) * 2 + 2 * stepped >= 10,
+                ) {
+                    (true, true) => both += 1,
+                    (true, false) => only_window += 1,
+                    (false, true) => only_frag += 1,
+                    (false, false) => {}
+                }
+            }
+        }
+    }
+    assert_eq!(
+        single_ceiling, 0,
+        "只撤一枚上界时另一枚独自终止一切：96,040 次跑法零次撞天花板"
+    );
+    assert_eq!(answered + hung, 48_020, "两种结局铺满全部格");
+    assert_eq!(
+        answered, 20_889,
+        "两枚都撤也只有 20,889 格侥幸在天花板内撞上亮位"
+    );
+    assert_eq!(hung, 27_131, "两枚都撤：27,131 格在 16 步里根本没停过");
+    assert_eq!(hung_by_offset.len(), 50, "不终止的格铺满全部 50 个 offset");
+    assert_eq!(
+        hung_by_offset[&3], 3_258,
+        "最密的 offset 3 有 3,258 格不终止"
+    );
+    assert_eq!(worst_offset, (3, 3_258), "不终止最密的是 offset 3");
+    assert_eq!(
+        (only_frag, only_window, both),
+        (14_436, 20_357, 1_249),
+        "生产哑格的终止归因：只片段到界／只窗口到界／同时到界"
+    );
+    assert_eq!(
+        only_frag + only_window + both,
+        48_020 - 11_978,
+        "归因三堆合起来 == 生产哑格 36,042"
+    );
+}
