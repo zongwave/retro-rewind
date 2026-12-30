@@ -15486,3 +15486,698 @@ fn the_same_scratch_addresses_speak_two_languages_in_the_two_routines() {
         "★飞艇那一路里弹片那两条 STA 一条也没进来"
     );
 }
+
+// ════════════════════════════════════════════════════════════════════════════
+// P319：合帧口径——P318 排队 (10)「`update_fliers` 与弹片扫掠同帧的先后次序，以及
+// `$8D/$8E` 末写者的合帧账」。
+//
+// listing（只读 `docs/DISASSEMBLY.md` 的 `$427A do_updates`）把一帧的扇出钉成：
+//   `$427A JSR $628A`（`update_fliers`）→ `$427D JSR $423F`（`check_button`）→
+//   `$4280 JSR $6C5C`（`make_sounds`）→ `$4283 JSR $52EE`（`update_shrapnel`）→
+//   `$4286 INC $42BB`（拷贝保护计数器）＋`BNE` 立刻返回——每 256 帧才查一次洞。
+// ⇒ 次序是**飞艇先、弹片后**。P318 只把两路分开跑过，这句话当时没有板级读数。
+// ════════════════════════════════════════════════════════════════════════════
+
+/// P319 工装：`do_updates` 的入口。
+const P319_UPDATES_ENTRY: u16 = 0x427A;
+
+/// P319 工装：`$4286 INC $42BB` 那个拷贝保护计数器——用它判"洞检那一截有没有跑"。
+const P319_CP_CTR: u16 = 0x42BB;
+
+/// P319 工装：一帧里要盯的十五个点——`do_updates` 的四条 `JSR`、两条例程入口、
+/// `$8D`/`$8E` 的四枚写入者（`$542C`/`$5431` 与 `$63A3`/`$63A8`）、`$8F` 的两枚写入者
+/// （`$530A` 与 `$536A`）、`$5552` 的扫掠入口与它的两条出口（[`P316_FLYER_RETURN`]／
+/// [`P316_FLYER_CLASH`]）。★第九到十一这六枚是 P318 的盲点所在：两条出口正是分帧工装
+/// 的停表点，把它们的首次时刻量出来，才知道"$536A 读成 0 次"是谁给的口径。
+const P319_WATCH: [u16; 15] = [
+    0x427A, 0x427D, 0x4280, 0x4283, 0x628A, 0x52EE, 0x542C, 0x5431, 0x63A3, 0x63A8, 0x530A, 0x536A,
+    0x5552, 0x560A, 0x560B,
+];
+
+/// P319 工装：一次 `do_updates`（`$427A`→返回桩）的实录。零页口径同 [`P317Trace`]／
+/// [`P318FlierRun`]：★只记**值真的变了**的那次，同值覆写靠 [`P319Frame::visits`]。
+struct P319Frame {
+    writes: Vec<P317Write>,
+    visits: BTreeMap<u16, usize>,
+    /// [`P319_WATCH`] 里每条 pc **第一次**出现在哪条指令上——合帧的先后次序就钉在这里。
+    first_at: BTreeMap<u16, u32>,
+    steps: u32,
+    entry_zp: [u8; P316_ZP_BYTES],
+    exit_zp: [u8; P316_ZP_BYTES],
+    cp_ctr_before: u8,
+    cp_ctr_after: u8,
+}
+
+impl P319Frame {
+    /// 某条指令在这次走查里被执行的次数。
+    fn executions(&self, pc: u16) -> usize {
+        self.visits.get(&pc).copied().unwrap_or_default()
+    }
+
+    /// 某条被盯 pc 第一次出现于第几条指令（没到访是 `None`）。
+    fn first(&self, pc: u16) -> Option<u32> {
+        self.first_at.get(&pc).copied()
+    }
+}
+
+/// P319 工装：把一块板复位、摆好 flier，拆熔后从 `$427A` **一帧扇出**走到返回桩，
+/// 一路把 `$0076..$0095` 的变化归到刚执行的那条 pc 上，并记下被盯 pc 的首次出现时刻。
+fn p319_frame_run(
+    m: &mut SemanticMachine,
+    state: &P316State,
+    fliers: &[Flier; FLIER_SLOTS],
+) -> P319Frame {
+    p316_restore(m, state);
+    p307_write_fliers(m, fliers);
+    let was_fused = m.defuse_routines(true);
+    let cp_ctr_before = m.peek(P319_CP_CTR);
+    arm_call(m, P319_UPDATES_ENTRY);
+    let mut visits: BTreeMap<u16, usize> = P317_WATCH
+        .iter()
+        .chain(P318_WATCH.iter())
+        .chain(P319_WATCH.iter())
+        .map(|pc| (*pc, 0usize))
+        .collect::<BTreeMap<u16, usize>>();
+    let mut first_at: BTreeMap<u16, u32> = BTreeMap::new();
+    let mut writes: Vec<P317Write> = Vec::new();
+    let entry_zp = p316_zeropage(m);
+    let mut before = entry_zp;
+    let mut exit_zp = entry_zp;
+    let mut reached = false;
+    let mut steps = 0u32;
+    for step_index in 0..1_200_000u32 {
+        let pc = m.cpu.pc;
+        if let Some(count) = visits.get_mut(&pc) {
+            *count += 1;
+            first_at.entry(pc).or_insert(step_index);
+        }
+        if pc == RETURN_STUB {
+            reached = true;
+            steps = step_index;
+            exit_zp = p316_zeropage(m);
+            break;
+        }
+        m.step();
+        if m.cpu.crashed {
+            panic!(
+                "合帧走查把机器跑崩在 pc {:#06X}（第 {} 条指令）",
+                m.cpu.pc, step_index
+            );
+        }
+        let after = p316_zeropage(m);
+        for (index, (old, now)) in before.into_iter().zip(after).enumerate() {
+            if old != now {
+                writes.push(P317Write {
+                    pc,
+                    index,
+                    from: old,
+                    to: now,
+                });
+            }
+        }
+        before = after;
+    }
+    let cp_ctr_after = m.peek(P319_CP_CTR);
+    m.defuse_routines(was_fused);
+    assert!(
+        reached,
+        "从 $427A 走 1,200,000 条指令也没回到返回桩（pc {:#06X}）",
+        m.cpu.pc
+    );
+    P319Frame {
+        writes,
+        visits,
+        first_at,
+        steps,
+        entry_zp,
+        exit_zp,
+        cp_ctr_before,
+        cp_ctr_after,
+    }
+}
+
+/// P319 工装：某个零页下标的写入者按 pc 折成 `(执行到的写入次数, 写入者 pc)`。
+fn p319_writers_by_pc(writes: &[P317Write], index: usize) -> Vec<(u16, usize)> {
+    let mut tally: BTreeMap<u16, usize> = BTreeMap::new();
+    for write in writes.iter().filter(|write| write.index == index) {
+        *tally.entry(write.pc).or_default() += 1;
+    }
+    tally.into_iter().collect()
+}
+
+/// P319 探针 1：一次 `do_updates` 的合帧读数——次序、两路各自的到访、`$8D`/`$8E`/`$8F`
+/// 的写入者与值变次数、拷贝保护计数器有没有挪。
+#[test]
+#[ignore = "P319 probe: one do_updates pass — fliers before shrapnel, and the frame-level $8D/$8E/$8F ledger"]
+fn probe_p319_one_frame_runs_fliers_then_shrapnel() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    for (label, cell) in [
+        ("cells[0]", &cells[0]),
+        ("cells[1]", &cells[1]),
+        ("cells[490]", &cells[490]),
+    ] {
+        let frame = p319_frame_run(&mut m, &state, &cell.fliers);
+        println!(
+            "=== {label}（status {}、pix {}、dy {}、xdiff {}）：steps {}、零页值变 {} 次、cp_ctr {:02X}->{:02X}",
+            cell.status, cell.pix, cell.dy, cell.xdiff, frame.steps, frame.writes.len(),
+            frame.cp_ctr_before, frame.cp_ctr_after
+        );
+        let seen: Vec<String> = P319_WATCH
+            .iter()
+            .map(|pc| format!("{pc:04X}:{}@{:?}", frame.executions(*pc), frame.first(*pc)))
+            .collect();
+        println!("  到访（次数@首次指令）{}", seen.join("  "));
+        for (tag, index) in [("$8D", 23usize), ("$8E", 24), ("$8F", 25)] {
+            println!(
+                "  {tag}（下标 {index}）：入口 {:02X} 出口 {:02X}，值变 {:?}（按写入者）",
+                frame.entry_zp[index],
+                frame.exit_zp[index],
+                p319_writers_by_pc(&frame.writes, index)
+            );
+        }
+        println!(
+            "  弹片那两条 STA 的首次时刻 {:?} / {:?}；擦画那两条 {:?} / {:?}",
+            frame.first(0x542C),
+            frame.first(0x5431),
+            frame.first(0x63A8),
+            frame.first(0x63A3)
+        );
+    }
+}
+
+/// P319 探针 2：把合帧那一趟里 `$8D`/`$8E`/`$8F` 的**逐笔**写入按发生顺序打出来
+/// （第几笔、第几条指令、哪条 pc、从什么值改成什么值），看清两趟之间的分界。
+#[test]
+#[ignore = "P319 probe: the per-write sequence for $8D/$8E/$8F inside one do_updates pass"]
+fn probe_p319_frame_pair_write_sequence() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let frame = p319_frame_run(&mut m, &state, &cells[0].fliers);
+    let mut order = frame
+        .writes
+        .iter()
+        .enumerate()
+        .filter(|(_, write)| (23..=25).contains(&write.index))
+        .peekable();
+    let mut nth = 0usize;
+    for (position, write) in order.by_ref() {
+        nth += 1;
+        println!(
+            "  第 {nth:02} 笔（第 {position:04} 次值变、pc {:#06X}）下标 {}：{:02X} -> {:02X}",
+            write.pc, write.index, write.from, write.to
+        );
+    }
+    println!(
+        "  合计 {nth} 笔；入口 {:02X?} 出口 {:02X?}",
+        &frame.entry_zp[23..26],
+        &frame.exit_zp[23..26]
+    );
+    println!(
+        "  两趟的分界：$530A 首次 {:?}、$542C 首次 {:?}、$536A 首次 {:?}、返回桩在第 {} 条",
+        frame.first(0x530A),
+        frame.first(0x542C),
+        frame.first(0x536A),
+        frame.steps
+    );
+    for (label, cell) in [
+        ("cells[0]", &cells[0]),
+        ("cells[1]", &cells[1]),
+        ("cells[490]", &cells[490]),
+    ] {
+        let frame = p319_frame_run(&mut m, &state, &cell.fliers);
+        for (tag, index, shrapnel_pc, flier_pc) in [
+            ("$8D", 23usize, 0x542Cu16, 0x63A8u16),
+            ("$8E", 24, 0x5431, 0x63A3),
+            ("$8F", 25, 0x536A, 0x530A),
+        ] {
+            let mine: Vec<&P317Write> = frame
+                .writes
+                .iter()
+                .filter(|write| write.index == index)
+                .collect();
+            let first_shrapnel = mine.iter().position(|write| write.pc == shrapnel_pc);
+            println!(
+                "  {label} {tag}：值变 {} 笔；弹片写入者 {shrapnel_pc:04X} 首次在第 {:?} 笔（其前有 {:?} 笔别家：{:04X}）；末笔 {:?}；入口 {:02X} 出口 {:02X}",
+                mine.len(),
+                first_shrapnel.map(|p| p + 1),
+                first_shrapnel,
+                flier_pc,
+                mine.last().map(|write| (write.pc, write.from, write.to)),
+                frame.entry_zp[index],
+                frame.exit_zp[index]
+            );
+            println!(
+                "    弹片写入者逐笔：{:?}",
+                mine.iter()
+                    .filter(|write| write.pc == shrapnel_pc)
+                    .map(|write| format!("{:02X}->{:02X}", write.from, write.to))
+                    .collect::<Vec<String>>()
+            );
+        }
+        println!(
+            "  {label} 停表点：5552 {}次@{:?}｜560A {}次@{:?}｜560B {}次@{:?}｜536A 首次 {:?}｜530A 首次 {:?}",
+            frame.executions(0x5552),
+            frame.first(0x5552),
+            frame.executions(0x560A),
+            frame.first(0x560A),
+            frame.executions(0x560B),
+            frame.first(0x560B),
+            frame.first(0x536A),
+            frame.first(0x530A)
+        );
+    }
+}
+
+/// P319 探针 3：把合帧口径铺到 980 格——四条 `JSR` 的到访、`cp_ctr` 的增量、
+/// 两路各自的写入次数、`$536A` 的到访与改值、停表点与 `$536A` 的先后，全部分布打印。
+#[test]
+#[ignore = "P319 probe: the whole-frame census over all 980 cells"]
+fn probe_p319_whole_frame_census_over_cells() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut jsr_hist: BTreeMap<(usize, usize, usize, usize), usize> = BTreeMap::new();
+    let mut cp_hist: BTreeMap<(u8, u8), usize> = BTreeMap::new();
+    let mut flier_pair_hist: BTreeMap<(usize, usize), usize> = BTreeMap::new();
+    let mut shrap_pair_hist: BTreeMap<(usize, usize), usize> = BTreeMap::new();
+    let mut second_writer_hist: BTreeMap<(usize, usize), usize> = BTreeMap::new();
+    let mut stop_after_second_writer = 0usize;
+    let mut no_stop = 0usize;
+    let mut order_bad = 0usize;
+    let mut first_shrapnel_erase_not_ff = 0usize;
+    let mut ff_first = 0usize;
+    for cell in &cells {
+        let frame = p319_frame_run(&mut m, &state, &cell.fliers);
+        *jsr_hist
+            .entry((
+                frame.executions(0x427A),
+                frame.executions(0x427D),
+                frame.executions(0x4280),
+                frame.executions(0x4283),
+            ))
+            .or_default() += 1;
+        *cp_hist
+            .entry((frame.cp_ctr_before, frame.cp_ctr_after))
+            .or_default() += 1;
+        *flier_pair_hist
+            .entry((frame.executions(0x63A3), frame.executions(0x63A8)))
+            .or_default() += 1;
+        *shrap_pair_hist
+            .entry((frame.executions(0x542C), frame.executions(0x5431)))
+            .or_default() += 1;
+        *second_writer_hist
+            .entry((
+                frame.executions(0x536A),
+                frame
+                    .writes
+                    .iter()
+                    .filter(|write| write.index == 25 && write.pc == 0x536A)
+                    .count(),
+            ))
+            .or_default() += 1;
+        let stop = [frame.first(0x560A), frame.first(0x560B)]
+            .into_iter()
+            .flatten()
+            .min();
+        match (stop, frame.first(0x536A)) {
+            (Some(stop), Some(second)) if stop < second => {}
+            (Some(_), _) => stop_after_second_writer += 1,
+            (None, _) => no_stop += 1,
+        }
+        let mut ordered: Vec<u32> = Vec::new();
+        for pc in [0x628Au16, 0x427D, 0x4280, 0x4283] {
+            if let Some(at) = frame.first(pc) {
+                ordered.push(at);
+            }
+        }
+        if ordered.windows(2).any(|pair| pair[0] >= pair[1]) {
+            order_bad += 1;
+        }
+        match frame
+            .writes
+            .iter()
+            .find(|write| write.index == 23 && write.pc == 0x542C)
+        {
+            Some(write) if write.to == 0xFF => ff_first += 1,
+            Some(_) => first_shrapnel_erase_not_ff += 1,
+            None => {}
+        }
+    }
+    println!("四条 JSR 到访分布：{jsr_hist:?}");
+    println!("cp_ctr 前后分布：{cp_hist:?}");
+    println!("擦画那两条 ($63A3,$63A8) 分布：{flier_pair_hist:?}");
+    println!("弹片那两条 ($542C,$5431) 分布：{shrap_pair_hist:?}");
+    println!("($536A 到访, $536A 改值) 分布：{second_writer_hist:?}");
+    println!(
+        "停表点晚于 $536A 首次的格数 {stop_after_second_writer}｜没有停表点的格数 {no_stop}｜次序乱掉的格数 {order_bad}"
+    );
+    println!(
+        "弹片那一路首笔写 $8D 就写 $FF 的格数 {ff_first}｜首笔不写 $FF 的格数 {first_shrapnel_erase_not_ff}"
+    );
+}
+
+/// P319 证人一：★一帧的扇出把两路钉成**飞艇先、弹片后**——980 格无一例外。
+///
+/// listing（只读 `docs/DISASSEMBLY.md` 的 `$427A do_updates`）把一帧写成五条动作：
+/// `$427A JSR $628A`（`update_fliers`）→ `$427D JSR $423F`（`check_button`）→
+/// `$4280 JSR $6C5C`（`make_sounds`）→ `$4283 JSR $52EE`（`update_shrapnel`）→
+/// `$4286 INC $42BB`＋`BNE $42BA`（拷贝保护计数器，每 256 帧才回头查一次洞）。
+/// P318 只把两路**分开**跑过，"谁先落笔"当时没有板级读数。本证人把工装的门搬到 `$427A`，
+/// 从入口一帧扇出走到返回桩，在 P315 那 980 格上逐格量：
+/// * ★四条 `JSR` **各执行一次**、首次时刻严格递增 `$628A < $427D < $4280 < $4283`
+///   （`cells[0]`：`1 < 2524 < 2528 < 3629`）⇒ 弹片那一路（`$52EE@3630`）第一次落笔时，
+///   擦画那两条早已各写过 40 次（`$63A3@80`／`$63A8@82`）；★乱序的格数 **0**；
+/// * ★`$42BB` 一帧只 `+1`（`01->02`，980 格全同）⇒ 这帧没跑洞检那一截，读数面就是这五条；
+/// * ★两路的执行次数与分帧口径**一字不差**：擦画 `$63A3/$63A8` 各 **40**（四枚飞艇槽 × 十行）、
+///   弹片 `$542C/$5431` 各 **28** ＝ 两趟各 14、`$8F` 的两枚写入者 `$530A`/`$536A` 各 **14**
+///   ⇒ ★合帧不改变任何一条的执行次数，只改变"谁在它前面落过笔"——那正是 P317/P318 的
+///   分帧读数看不到的东西（下面两枚证人结账）；
+/// * ★`$536A`（P318 读成 0 次的那枚）在 980 格里**全部**晚于分帧工装的停表点
+///   （`$560A`/`$560B`）首次露面，且每格都真的改值；★`$530A` 的首次时刻又全部早于
+///   `$5552` 的扫掠入口——两枚写入者一前一后夹着扫掠，这帧的节奏没有第三种读法；
+/// * ★弹片那一路对 `$8D` 落的**第一笔**在 980 格里全是擦除值 `$FF`（980/980）——
+///   分帧里那句"13,720 次写入零痕迹"的口径由 [`P319Frame`] 的合帧读数当场反证。
+#[test]
+fn one_frame_runs_the_flier_routine_before_the_shrapnel_routine() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut second_speaks = 0usize;
+    let mut erase_ff = 0usize;
+    let mut frames = 0usize;
+    for cell in &cells {
+        let frame = p319_frame_run(&mut m, &state, &cell.fliers);
+        frames += 1;
+        assert_eq!(
+            (
+                frame.executions(0x427A),
+                frame.executions(0x427D),
+                frame.executions(0x4280),
+                frame.executions(0x4283)
+            ),
+            (1, 1, 1, 1),
+            "一帧只扇出一次：do_updates 的四条 JSR 各执行一次"
+        );
+        assert_eq!(
+            frame.cp_ctr_after.wrapping_sub(frame.cp_ctr_before),
+            1,
+            "★$42BB 这一帧只 +1 ⇒ 每 256 帧一次的洞检那一截没跑"
+        );
+        let mut marks: Vec<(u16, u32)> = Vec::new();
+        for pc in [0x628Au16, 0x427D, 0x4280, 0x4283] {
+            let at = frame.first(pc).expect("四条 JSR 的落点这一帧都到过");
+            marks.push((pc, at));
+        }
+        for pair in marks.windows(2) {
+            assert!(
+                pair[0].1 < pair[1].1,
+                "★一帧的扇出次序乱序：{:?} 不在 {:?} 之前",
+                pair[0],
+                pair[1]
+            );
+        }
+        assert_eq!(
+            (
+                frame.executions(0x63A3),
+                frame.executions(0x63A8),
+                frame.executions(0x542C),
+                frame.executions(0x5431)
+            ),
+            (40, 40, 28, 28),
+            "★擦画那两条各 40 次、弹片那两条各 28 次＝两趟各 14；合帧不增减任何一条"
+        );
+        assert_eq!(
+            (
+                frame.executions(0x530A),
+                frame.executions(0x536A),
+                frame.executions(0x5552) > 0
+            ),
+            (14, 14, true),
+            "★$8F 的两枚写入者各满十四次，$5552 的扫掠这一帧也真跑"
+        );
+        let stop = [frame.first(0x560A), frame.first(0x560B)]
+            .into_iter()
+            .flatten()
+            .min()
+            .expect("合帧里分帧的停表点一定被路过");
+        assert!(
+            stop < frame.first(0x536A).expect("第二枚写入者这一帧跑过"),
+            "★停表点第 {stop} 条早于第二枚写入者的首次"
+        );
+        assert!(
+            frame.first(0x530A).expect("第一枚写入者跑过")
+                < frame.first(0x5552).expect("扫掠入口跑过"),
+            "★第一枚写入者早于 $5552 的扫掠入口"
+        );
+        let opener = frame
+            .writes
+            .iter()
+            .find(|write| write.index == 23 && write.pc == 0x542C)
+            .expect("弹片那一路这一帧对 $8D 落过笔");
+        erase_ff += usize::from(opener.to == 0xFF);
+        second_speaks += usize::from(
+            frame
+                .writes
+                .iter()
+                .any(|write| write.index == 25 && write.pc == 0x536A),
+        );
+    }
+    assert_eq!(frames, 980, "P315 的板 (3,3) 有 980 格");
+    assert_eq!(
+        erase_ff, 980,
+        "★980 格里弹片那一路对 $8D 的第一笔全是擦除值 $FF"
+    );
+    assert_eq!(second_speaks, 980, "★980 格里 $536A 每格都真的改值一次以上");
+    let frame = p319_frame_run(&mut m, &state, &cells[0].fliers);
+    assert_eq!(
+        (
+            frame.first(0x628A),
+            frame.first(0x427D),
+            frame.first(0x4280),
+            frame.first(0x4283),
+            frame.first(0x52EE)
+        ),
+        (Some(1), Some(2524), Some(2528), Some(3629), Some(3630)),
+        "★cells[0] 一帧扇出的首次时刻——弹片那一路比擦画那两条晚了三千多条指令"
+    );
+    assert_eq!(
+        (
+            frame.first(0x63A3),
+            frame.first(0x63A8),
+            frame.first(0x542C),
+            frame.first(0x530A)
+        ),
+        (Some(80), Some(82), Some(3715), Some(3704)),
+        "★cells[0]：擦画第 80 条就落笔，弹片那两条要到第 3715 条"
+    );
+}
+
+/// P319 证人二：★合帧那一帧里 `$8D`/`$8E` 的账本——擦画那一家先写满，弹片那一路
+/// 第一笔就把它改回擦除值 `$FF`，末笔仍是弹片那一路，但**出口不是 `$FF`**。
+///
+/// P317 在分帧窗口里把 `$8D`/`$8E` 钉成"恒 `$FF`、13,720 次写入零痕迹"；P318 证人二
+/// 找到第二枚主人（擦画那族）并说"同一帧里 `update_fliers` 跑过一次就出界"。本证人把
+/// 两路放进**同一帧**按真实次序跑，逐笔对账（三块板实测）：
+/// * `$8D`（下标 23）的值变笔数＝`cells[0]`/`cells[1]` **14** 笔（擦画 8 ＋ 弹片 6）、
+///   `cells[490]` **17** 笔（擦画 9 ＋ 弹片 8）；★擦画那几笔**全部**排在弹片首笔之前
+///   （首笔分别在第 9／9／10 笔）；`$8E`（下标 24）＝**46**／**46**／**48** 笔，
+///   擦画的 40 笔全排在弹片首笔（第 41 笔）之前；
+/// * ★弹片那一路的第一笔把擦画留下的行地址低字节改回 `$FF`（`$8D 80->FF`、`$8E 24->FF`）
+///   ⇒ 分帧里那 13,720 次"同值覆写"是**冷启 `$FF` 遇上 `$FF`**，合帧里同一笔 STA 第一次真的落痕；
+/// * ★末笔还是弹片那一路（`$542C`/`$5431`），但出口值是**颜色字节**不是地址：
+///   `cells[0]`/`cells[1]` 出口 `($8D,$8E) = AA/D5`、`cells[490]` 出口 `55/2A`，
+///   而且擦除之后的每一笔都落在那四枚 hires 颜色字节 `{AA,D5,55,2A}` 里两两交替；
+/// * ★同一次擦画在合帧里仍写满 40 次（`$63A3` 40 笔全改值、`$63A8` 改值 8／8／9 笔）
+///   ⇒ P318 证人二那两条"40 次／8 次"不是分帧摆位造成的。
+#[test]
+fn the_frame_level_ledger_of_the_pair_ends_on_a_shrapnel_color() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    for (label, cell, steps, changes, exit_8d, exit_8e, by_542c, by_63a8, by_5431) in [
+        (
+            "cells[0]", &cells[0], 11_764u32, 1_299usize, 0xAAu8, 0xD5u8, 6usize, 8usize, 6usize,
+        ),
+        ("cells[1]", &cells[1], 11_764, 1_313, 0xAA, 0xD5, 6, 8, 6),
+        (
+            "cells[490]",
+            &cells[490],
+            13_565,
+            1_365,
+            0x55,
+            0x2A,
+            8,
+            9,
+            8,
+        ),
+    ] {
+        let frame = p319_frame_run(&mut m, &state, &cell.fliers);
+        assert_eq!(
+            (frame.steps, frame.writes.len()),
+            (steps, changes),
+            "{label}：一帧扇出走的指令条数与零页值变笔数"
+        );
+        assert_eq!(
+            (frame.entry_zp[23], frame.entry_zp[24]),
+            (0xFF, 0xFF),
+            "{label}：入口那对仍是弹片那一路的擦除值——本板历史，不是冷启值"
+        );
+        assert_eq!(
+            p319_writers_by_pc(&frame.writes, 23),
+            vec![(0x542Cu16, by_542c), (0x63A8u16, by_63a8)],
+            "{label}：$8D 的值变只有两枚写入者，弹片那一路的笔数在合帧里不为零"
+        );
+        assert_eq!(
+            p319_writers_by_pc(&frame.writes, 24),
+            vec![(0x5431, by_5431), (0x63A3, 40)],
+            "{label}：$8E 的 40 笔擦画一笔不少，弹片那一路另写 {by_5431} 笔"
+        );
+        let pair: Vec<Vec<&P317Write>> = [23usize, 24]
+            .into_iter()
+            .map(|index| {
+                frame
+                    .writes
+                    .iter()
+                    .filter(move |write| write.index == index)
+                    .collect()
+            })
+            .collect();
+        for (index, mine) in [23usize, 24].into_iter().zip(pair.iter()) {
+            let shrapnel_pc = if index == 23 { 0x542C } else { 0x5431 };
+            let flier_first = mine
+                .iter()
+                .position(|write| write.pc == shrapnel_pc)
+                .unwrap_or_else(|| {
+                    panic!("{label}：弹片写入者 {:04X} 这一帧一次没落笔", shrapnel_pc)
+                });
+            assert_eq!(
+                flier_first,
+                if index == 23 { by_63a8 } else { 40 },
+                "★{label}：弹片首笔之前恰好排着擦画那一路的全部 {flier_first} 笔"
+            );
+            let opener = mine[flier_first];
+            assert_eq!(
+                (opener.pc, opener.from, opener.to),
+                (shrapnel_pc, if index == 23 { 0x80 } else { 0x24 }, 0xFF),
+                "★{label}：弹片那一路的第一笔把擦画留下的行地址换回擦除值 $FF"
+            );
+            let last = mine.last().expect("这一帧这对零页至少落过一笔");
+            assert_eq!(
+                (last.pc, last.to),
+                (shrapnel_pc, if index == 23 { exit_8d } else { exit_8e }),
+                "★{label}：末笔仍是弹片那一路，且写的是一枚颜色字节"
+            );
+            assert!(
+                mine.iter()
+                    .skip(flier_first + 1)
+                    .all(|write| matches!(write.to, 0xAA | 0xD5 | 0x55 | 0x2A)),
+                "{label}：擦除之后那几笔只写 hires 的四枚颜色字节：{:?}",
+                mine.iter()
+                    .skip(flier_first)
+                    .map(|w| w.to)
+                    .collect::<Vec<u8>>()
+            );
+        }
+        assert_ne!(
+            (frame.exit_zp[23], frame.exit_zp[24]),
+            (0xFF, 0xFF),
+            "★{label}：整帧跑完这对不是 $FF/$FF ⇒ P317 那句恒 $FF 只在分帧窗口里成立"
+        );
+    }
+}
+
+/// P319 证人三：★`$8F` 的第二枚写入者只在**整帧**里说话——它比合帧工装自己的停表点晚到。
+///
+/// P318 证人一在分帧窗口里量到"`$530A` 逐格 14 次、`$536A` 一次不跑"，并留下一句"第二枚
+/// 在 `$5552` 出口之后的路径上"。本证人在同一条板上把两种口径各跑一遍，把那句话变成读数：
+/// * ★分帧（门在 `$52EE`、停在 `$560A`/`$560B`）：`$530A` 14 次、`$536A` **0** 次、
+///   `$8F` 值变 **0** 次、出口仍 `$00`——P318 的数原样复现；
+/// * ★合帧（门在 `$427A`、走到返回桩）：`$530A` 仍是 14 次、`$536A` 也跑满 **14** 次，
+///   而 `$8F` 的值变**全部**出自 `$536A`：`cells[0]`/`cells[1]` 一笔 `00->08`、
+///   `cells[490]` 两笔 `00->08`、`08->04`；`$530A` 那 14 次照样一笔不改值（`shrp_old_color` 全 `$00`）；
+/// * ★口径的物证：合帧里分帧停表点（`$560A`/`$560B`）的首次时刻**早于** `$536A` 的首次时刻
+///   （`cells[0]`：`$560A@6785` 早于 `$536A@6790`，只差五条指令；`cells[490]`：`$560B@6775`
+///   早于 `$536A@8311`）⇒ 分帧读到 0 次是停表规矩给的，不是这枚写入者不存在；
+/// * ★两枚写入者的分工也一并钉住：`$530A` 的首次时刻在 `$5552` 的扫掠**之前**，
+///   `$536A` 在扫掠出口**之后**。
+#[test]
+fn the_second_writer_of_the_zero_byte_only_speaks_when_the_frame_runs_whole() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    for (label, cell, second_runs, exit_8f) in [
+        ("cells[0]", &cells[0], 1usize, 0x08u8),
+        ("cells[1]", &cells[1], 1, 0x08),
+        ("cells[490]", &cells[490], 2, 0x04),
+    ] {
+        let split = p317_zp_trace(&mut m, &state, cell);
+        assert_eq!(
+            (split.executions(0x530A), split.executions(0x536A)),
+            (14, 0),
+            "{label}：分帧窗口里第一枚跑满十四槽、第二枚一次不跑（P318 证人一的数）"
+        );
+        assert_eq!(
+            split
+                .writes
+                .iter()
+                .filter(|write| write.index == 25)
+                .count(),
+            0,
+            "{label}：分帧窗口里 $8F 一次值都没变"
+        );
+        assert_eq!(
+            split.sweep.last_zp[25], 0x00,
+            "{label}：分帧出口 $8F 仍是 $00"
+        );
+        let frame = p319_frame_run(&mut m, &state, &cell.fliers);
+        assert_eq!(
+            (frame.executions(0x530A), frame.executions(0x536A)),
+            (14, 14),
+            "★{label}：整帧跑起来两枚写入者各满十四次——分帧那个 0 是停表规矩给的"
+        );
+        let by_first = frame
+            .writes
+            .iter()
+            .filter(|write| write.index == 25 && write.pc == 0x530A)
+            .count();
+        let by_second: Vec<(u8, u8)> = frame
+            .writes
+            .iter()
+            .filter(|write| write.index == 25 && write.pc == 0x536A)
+            .map(|write| (write.from, write.to))
+            .collect();
+        assert_eq!(by_first, 0, "{label}：$530A 那十四次依旧一笔不改值");
+        assert_eq!(
+            by_second.len(),
+            second_runs,
+            "★{label}：$8F 的值变全部出自第二枚 $536A"
+        );
+        assert_eq!(by_second[0].0, 0x00, "{label}：第二枚的第一笔从 $00 起步");
+        assert_eq!(
+            (
+                frame.exit_zp[25],
+                by_second.last().expect("有值变就有末笔").1
+            ),
+            (exit_8f, exit_8f),
+            "★{label}：出口 $8F = {exit_8f:02X} 出自 $536A，不是分帧里那个恒 $00"
+        );
+        let stop = [frame.first(0x560A), frame.first(0x560B)]
+            .into_iter()
+            .flatten()
+            .min()
+            .expect("合帧里分帧的停表点一定被路过");
+        let second = frame.first(0x536A).expect("第二枚写入者这一帧跑过");
+        assert!(
+            stop < second,
+            "★{label}：分帧停表点在第 {stop} 条指令，第二枚写入者第 {second} 条才第一次露面",
+        );
+        assert!(
+            frame.first(0x530A).expect("第一枚写入者跑过")
+                < frame.first(0x5552).expect("扫掠入口跑过"),
+            "{label}：第一枚在 $5552 的扫掠之前，第二枚在它的出口之后"
+        );
+    }
+}
