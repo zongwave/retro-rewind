@@ -14429,6 +14429,17 @@ struct P317Write {
 /// "从没被写"与"写了个同值"只有 pc 到访次数能把两者分开。
 const P317_WATCH: [u16; 6] = [0x5420, 0x542C, 0x5431, 0x6368, 0x63A3, 0x63A8];
 
+/// P318 工装：再盯八条——`$8F` 的两枚写入者（`$530A` 在 `update_shrapnel` 第一趟里取
+/// `shrp_old_color $58EA,X`、`$536A` 在第二趟的 `UpdateShrapnel_NoColl` 里取 `shrp_color
+/// $58A4,X`），以及飞艇擦画一族（`$6301` 是 `$6368` 全 ROM 唯一的调用点，`$6368` 是入口，
+/// `$63A3`/`$63A8` 是那两条把屏幕行地址写进 `$8E`/`$8D` 的 `STA`）。★再加两条用**别的
+/// 意义**碰这段零页的：`$636C STA $85`（弹片路上 `$85` 是槽号，在擦画里是 sprite 字节 0）
+/// 与 `$6387 STA $88`（弹片路上 `$88` 是 flier 槽计数器，在擦画里也是 sprite 字节）。
+/// ★并入 [`p317_zp_trace`] 的到访表：同一条走查同时回答 P317 与 P318 的问题，不重跑。
+const P318_WATCH: [u16; 8] = [
+    0x530A, 0x536A, 0x6301, 0x6368, 0x63A3, 0x63A8, 0x636C, 0x6387,
+];
+
 /// P317 工装：一格（`$52EE` → `$5552` 出口）的实录。
 struct P317Trace {
     /// 整帧里 `$0076..$0095` 每一次**值变了**的实录，按发生顺序。
@@ -14482,6 +14493,7 @@ fn p317_zp_trace(m: &mut SemanticMachine, state: &P316State, cell: &P315Cell) ->
     let mut writes: Vec<P317Write> = Vec::new();
     let mut visits: BTreeMap<u16, usize> = P317_WATCH
         .iter()
+        .chain(P318_WATCH.iter())
         .map(|pc| (*pc, 0usize))
         .collect::<BTreeMap<u16, usize>>();
     let mut until_first_read = 0usize;
@@ -14968,5 +14980,509 @@ fn the_frame_last_writer_lies_only_about_its_own_loop_counter() {
         (answered_after, silent_after),
         (0, 2_247),
         "★答话格从 $560B 当场退出，首读之后一次不写；749 格哑格各写 3 次（槽 1/2/3）"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// P318：P317 排队 (7) 与 (8) 的账——`$8F` 那个 `$00` 也有主，`$8D`/`$8E` 的第二枚主人在
+// 它自己的帧里真落笔。
+//
+// P317 留了两笔在下批：(7) "`$8F` 恒 `$00` 只到 rig 口径——`$008F` 在稀疏表 `data::DATA`
+// 里没有条目，rig 分不开"ROM 里真是 0"与"表里没这条""；(8) "`$6368 erase_draw_flier` 在
+// 哪些帧里真跑——它一跑就把 `$8D`/`$8E` 改成屏幕行地址，那时"恒 `$FF`"就出界了"。这一批
+// 两笔都问到板上，各翻出一条机理：
+//   ① ★**`$8F` 在 listing 里有两枚写入者**：`$530A STA $8F`（`update_shrapnel` 第一趟，
+//      取 `shrp_old_color $58EA,X`）与 `$536A STA $8F`（第二趟的 `UpdateShrapnel_NoColl`，
+//      取 `shrp_color $58A4,X`）。★第一枚所在的那个循环是 `$52EE..$5319` 的 `CPX #$0E`
+//      十四槽循环 ⇒ 它和 `$5420` 一族一样**逐格跑满 14 次**；第二枚在 `$5552` 出口**之后**
+//      的路径上，而 P316/P317 的窗口恰在出口停表 ⇒ 窗口内 0 次。于是 `$8F` 的 `$00` 与
+//      `$8D`/`$8E` 的 `$FF` 是**同一件东西**：写入者跑满每格、写下去的值与原值相同，
+//      零页 diff 看不见——"表里没这条"只是它的第一层掩护。
+//   ② ★**`$6368` 全 ROM 唯一的调用点是 `$6301 JSR $6368`**（`update_fliers $628A` 的槽
+//      循环体内；`docs/DISASSEMBLY.md` 除区间表头外只命中这一条 `JSR`）⇒ "哪些帧真跑"的
+//      listing 答案是"每帧每枚在场飞艇一次"。本工装把门从 `$52EE` 挪到 `$628A`，在同一条
+//      P310 板上摆好 flier 后逐条指令走一遍：★`$8D`/`$8E` 立刻被 `$63A8`/`$63A3` 写成
+//      `hires_addr_lo $4E1E,X`／`hires_addr_hi $4D5E,X` 给的**屏幕行地址** ⇒ P317 那句
+//      "恒 `$FF`"的出界条件今天有了板级读数。★顺带一条更狠的：同一个擦画循环还把 `$82`/`$83`
+//      改写成另一枚行指针（`$6397`/`$6392`，取 `[$007E]` 那一行）、把 `$85`/`$86`/`$88`/`$8C`
+//      拿去当 sprite 字节——★同一批零页地址在两条路上是**两套 vocabulary**，P317 那张逐下标
+//      末写表只在弹片那一路里成立。
+//
+// ★拆熔的理由同 P316/P317（`lib.rs` 的 `defused` 字段要求写明）：`$628A` 与 `$6368` 在
+// 融合层 `semantic_routines` 里都有手臂，`step()` 平时一口吞掉整条例程，pc 从不在
+// `$6368..$6417` 内部出现；本工装要的恰恰是"`$8D`/`$8E` 被哪条指令改的"，只能关掉融合层，
+// 让同一份 RAM 上的 generated 指令流一条条走。融合层是抄近路不是改语义，抄下来的零页
+// 就是真机那一刻的值。
+// ---------------------------------------------------------------------------
+
+/// P318 工装：`$628A update_fliers` 的入口（`$628A..$6367`；槽循环头在 `$6292`，
+/// `$6301` 调擦画，`$6367 RTS`）。
+const P318_FLIERS_ENTRY: u16 = 0x628A;
+
+/// P318 工装：擦画那两条 `STA` 手里的两张 hires 行地址表（lo／hi），按精灵行号索引。
+const P318_HIRES_LO: u16 = 0x4E1E;
+const P318_HIRES_HI: u16 = 0x4D5E;
+
+/// P318 工装：`update_shrapnel` 第一趟给 `$8F` 喂的那张表——`shrp_old_color $58EA`，十四槽。
+const P318_SHRP_OLD_COLOR: u16 = 0x58EA;
+const P318_SHRP_SLOTS: usize = 14;
+
+/// P318 工装：冷启稀疏表 `data::DATA` 里某个地址的条目。`None`＝表里没这条 ⇒ rig 的
+/// RAM 停在 `Apple2Bus::new()` 的默认 0，rig 侧问不出真 ROM 的 boot 值。
+fn p318_data_entry(addr: u16) -> Option<u8> {
+    crate::data::DATA
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .find(|triple| u16::from_le_bytes([triple[0], triple[1]]) == addr)
+        .map(|triple| triple[2])
+}
+
+/// P318 工装：一次 `update_fliers`（`$628A`）的零页实录。口径与 [`P317Trace`] 相同——
+/// ★只记**值真的变了**的那次，同值覆写要靠 [`P318FlierRun::visits`] 才看得见。
+struct P318FlierRun {
+    writes: Vec<P317Write>,
+    visits: BTreeMap<u16, usize>,
+    steps: u32,
+    entry_zp: [u8; P316_ZP_BYTES],
+    exit_zp: [u8; P316_ZP_BYTES],
+}
+
+impl P318FlierRun {
+    /// 某条指令在这次走查里被执行的次数。
+    fn executions(&self, pc: u16) -> usize {
+        self.visits.get(&pc).copied().unwrap_or_default()
+    }
+
+    /// 某个零页下标这次有没有真的变过值。
+    fn changed(&self, index: usize) -> bool {
+        self.writes.iter().any(|write| write.index == index)
+    }
+}
+
+/// P318 工装：把一块板复位、摆好 flier，拆熔后从 `$628A` 逐条指令走到返回桩，
+/// 一路把 `$0076..$0095` 的变化归到刚执行的那条 pc 上。
+fn p318_flier_run(
+    m: &mut SemanticMachine,
+    state: &P316State,
+    fliers: &[Flier; FLIER_SLOTS],
+) -> P318FlierRun {
+    p316_restore(m, state);
+    p307_write_fliers(m, fliers);
+    let was_fused = m.defuse_routines(true);
+    arm_call(m, P318_FLIERS_ENTRY);
+    let mut visits: BTreeMap<u16, usize> = P317_WATCH
+        .iter()
+        .chain(P318_WATCH.iter())
+        .map(|pc| (*pc, 0usize))
+        .collect::<BTreeMap<u16, usize>>();
+    let mut writes: Vec<P317Write> = Vec::new();
+    let entry_zp = p316_zeropage(m);
+    let mut before = entry_zp;
+    let mut exit_zp = entry_zp;
+    let mut reached = false;
+    let mut steps = 0u32;
+    for step_index in 0..400_000u32 {
+        let pc = m.cpu.pc;
+        if let Some(count) = visits.get_mut(&pc) {
+            *count += 1;
+        }
+        if pc == RETURN_STUB {
+            reached = true;
+            steps = step_index;
+            exit_zp = p316_zeropage(m);
+            break;
+        }
+        m.step();
+        let after = p316_zeropage(m);
+        for (index, (old, now)) in before.into_iter().zip(after).enumerate() {
+            if old != now {
+                writes.push(P317Write {
+                    pc,
+                    index,
+                    from: old,
+                    to: now,
+                });
+            }
+        }
+        before = after;
+    }
+    m.defuse_routines(was_fused);
+    assert!(
+        reached,
+        "从 $628A 走 400,000 条指令也没回到返回桩（pc {:04X}）",
+        m.cpu.pc
+    );
+    P318FlierRun {
+        writes,
+        visits,
+        steps,
+        entry_zp,
+        exit_zp,
+    }
+}
+
+/// P318 探针 1：`$8F` 的两枚写入者在 980 格窗口里的到访次数，加上它们喂的那张表和
+/// `data::DATA` 里 `$8D`/`$8E`/`$8F` 三条的有无。
+#[test]
+#[ignore = "P318 probe: who writes $8F inside the P316/P317 window, and what value"]
+fn probe_p318_8f_writer_census() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut first_hist: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut second_hist: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut writes_8f = 0usize;
+    for cell in &cells {
+        let trace = p317_zp_trace(&mut m, &state, cell);
+        *first_hist.entry(trace.executions(0x530A)).or_default() += 1;
+        *second_hist.entry(trace.executions(0x536A)).or_default() += 1;
+        writes_8f += trace
+            .writes
+            .iter()
+            .filter(|write| write.index == 25)
+            .count();
+    }
+    let old_colors: Vec<u8> = (0..P318_SHRP_SLOTS)
+        .map(|k| m.peek(P318_SHRP_OLD_COLOR + u16::try_from(k).expect("槽位在 u16 内")))
+        .collect();
+    println!(
+        "980 格：$530A 每格执行次数分布 {first_hist:?}｜$536A 每格执行次数分布 {second_hist:?}"
+    );
+    println!("  窗口内 $8F（下标 25）值变次数：{writes_8f}");
+    println!("  shrp_old_color $58EA..$58F7 = {old_colors:02X?}");
+    for addr in [0x008Du16, 0x008E, 0x008F] {
+        println!(
+            "  data::DATA 里 {:04X}：{:02X?}",
+            addr,
+            p318_data_entry(addr).map(|v| vec![v]).unwrap_or_default()
+        );
+    }
+}
+
+/// P318 探针 2：把门挪到 `$628A`，看擦画那一族在同一条板上怎么写 `$8D`/`$8E`（以及
+/// `$82`/`$83`、`$85`/`$86`/`$88`/`$8C` 那套完全不同的用法）。
+#[test]
+#[ignore = "P318 probe: $6368 erases/draws fliers and repurposes $8D/$8E as a screen row pointer"]
+fn probe_p318_update_fliers_moves_the_pair() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let run = p318_flier_run(&mut m, &state, &cells[0].fliers);
+    println!(
+        "摆 cells[0] 的 flier（st {} pix {}）后跑 $628A：steps {}｜零页写入 {} 次",
+        cells[0].status,
+        cells[0].pix,
+        run.steps,
+        run.writes.len()
+    );
+    let seen: Vec<String> = P318_WATCH
+        .iter()
+        .chain(P317_WATCH.iter())
+        .map(|pc| format!("{pc:04X}:{}", run.executions(*pc)))
+        .collect();
+    println!("  到访：{}", seen.join(" "));
+    for index in [12usize, 13, 15, 16, 18, 28, 23, 24] {
+        let trail: Vec<String> = run
+            .writes
+            .iter()
+            .filter(|write| write.index == index)
+            .map(|write| format!("{:04X}:{:02X}->{:02X}", write.pc, write.from, write.to))
+            .collect();
+        println!(
+            "  下标 {index:02}（${:02X}）入口 {:02X} 出口 {:02X}｜写入 {} 次：{}",
+            P316_ZP_BASE + u16::try_from(index).expect("下标在 u16 内"),
+            run.entry_zp[index],
+            run.exit_zp[index],
+            trail.len(),
+            trail.join(" ")
+        );
+    }
+    let lo: Vec<u8> = (0..12u16).map(|k| m.peek(P318_HIRES_LO + k)).collect();
+    let hi: Vec<u8> = (0..12u16).map(|k| m.peek(P318_HIRES_HI + k)).collect();
+    println!("  hires_addr_lo $4E1E..$4E29 = {lo:02X?}");
+    println!("  hires_addr_hi $4D5E..$4D69 = {hi:02X?}");
+}
+
+/// P318 证人一：★窗口里那个"从没人写"的 `$8F` **也有主人，而且逐格跑满 14 次**。
+///
+/// P317 把 `$8D`/`$8E` 的"零痕迹"钉成了一条工装纪律，但对 `$8F` 只留下一句"恒 `$00`、
+/// 只到 rig 口径（`data::DATA` 里没条目）"。listing 说 `$8F` 有**两枚**写入者：
+/// `$530A STA $8F`（`update_shrapnel` 第一趟，取 `shrp_old_color $58EA,X`）与 `$536A STA $8F`
+/// （第二趟 `UpdateShrapnel_NoColl`，取 `shrp_color $58A4,X`）。本证人在 P317 那 980 格的同一条
+/// 窗口里量出来：
+/// * ★第一枚**逐格 14 次**（`{14: 980}`，和 `$5420`/`$542C`/`$5431` 同数——它就在 `$52EE..$5319`
+///   那个 `CPX #$0E` 的十四槽循环里），980 格合计 **13,720** 次；
+/// * ★窗口内 `$8F` 值变 **0** 次，且本板 14 槽的 `shrp_old_color` 实测**全 `$00`** ⇒ 每一次都是
+///   **同值覆写**，与 `$8D`/`$8E` 的 `$FF` 完全同一种东西；
+/// * ★第二枚在窗口内 **0** 次——它在 `$5552` 出口**之后**的路径上，而工装的停表规矩就在出口；
+/// * ★`data::DATA` 里 `$008D`/`$008E`/`$008F` **三条都没有条目**（rig 冷启全 0）⇒ P317 那句
+///   "`$8D`/`$8E` 的初值也恰是 `$FF`"要说清是**板上抄本那一刻**的初值（此前那帧写入者留下的），
+///   不是冷启值；真 ROM 的 boot 值仍然问不到（★排队照登）。
+#[test]
+fn the_zero_byte_in_the_window_has_a_writer_in_every_cell_too() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let mut first_runs = 0usize;
+    let mut second_runs = 0usize;
+    let mut touched = 0usize;
+    let mut silent_cells = 0usize;
+    let mut exit_bad = 0usize;
+    for cell in &cells {
+        let trace = p317_zp_trace(&mut m, &state, cell);
+        let first = trace.executions(0x530A);
+        let second = trace.executions(0x536A);
+        assert_eq!(
+            (first, second),
+            (14, 0),
+            "每格第一枚 $8F 写入者跑满十四槽、第二枚一次不跑：第一枚 {first} 次，第二枚 {second} 次"
+        );
+        first_runs += first;
+        second_runs += second;
+        let changed = trace
+            .writes
+            .iter()
+            .filter(|write| write.index == 25)
+            .count();
+        touched += changed;
+        silent_cells += usize::from(first > 0 && changed == 0);
+        exit_bad += usize::from(trace.sweep.last_zp[25] != 0x00);
+    }
+    assert_eq!(
+        first_runs, 13_720,
+        "980 格 × 14 次：STA $8F（第一枚）一共执行 13,720 次"
+    );
+    assert_eq!(
+        second_runs, 0,
+        "第二枚 $536A 在窗口内一次没跑——它在 $5552 出口之后"
+    );
+    assert_eq!(touched, 0, "可 $8F 的值整帧一次都没变过");
+    assert_eq!(
+        silent_cells, 980,
+        "★逐格都是「跑了写入者、零痕迹」：980 格无一例外（与 $8D/$8E 同一种东西）"
+    );
+    assert_eq!(
+        exit_bad, 0,
+        "出口那一刻 $8F 仍是 $00——同值覆写没有把窗口内改成别的值"
+    );
+    let old_colors: Vec<u8> = (0..P318_SHRP_SLOTS)
+        .map(|k| m.peek(P318_SHRP_OLD_COLOR + u16::try_from(k).expect("槽位在 u16 内")))
+        .collect();
+    assert_eq!(
+        old_colors,
+        vec![0u8; P318_SHRP_SLOTS],
+        "★写入者喂进去的值本来就是 $00：十四槽的 shrp_old_color 实测全 $00"
+    );
+    assert_eq!(
+        [
+            p318_data_entry(0x008D),
+            p318_data_entry(0x008E),
+            p318_data_entry(0x008F)
+        ],
+        [None, None, None],
+        "★rig 的冷启稀疏表里 $8D/$8E/$8F 三条都没有条目 ⇒ 冷启全 0；板上读到的 $FF 是本板历史"
+    );
+}
+
+/// P318 证人二：★`$8D`/`$8E` 的第二枚主人在它自己的帧里真落笔，写进去的是**屏幕行地址**。
+///
+/// 把工装的门从 `$52EE` 挪到 `$628A update_fliers`（同一条 P310 板、摆 `cells[0]` 那枚 flier），
+/// 逐条指令走到返回桩，量到的是：
+/// * `$6301`（★全 ROM 唯一的调用点）到访 **4** 次、`$6368` 入口 **4** 次、`$63A3`/`$63A8` 各
+///   **40** 次 ⇒ 四个飞艇槽、每槽十行，每行把 `$8E`/`$8D` 重写一次；
+/// * ★`$8E`（下标 24）**40 次全部改了值**，写入者只有 `$63A3`；★`$8D`（下标 23）40 次执行只有
+///   **8 次**真的改值 ⇒ **32 次同值覆写**——P317 那条纪律在第二枚主人手里同样成立（行地址的低
+///   字节八行一轮，连续八行的 lo 相同）；
+/// * 出口那一对 `(hi << 8) | lo` 落在 hires 页里且是**行首**（页内偏移是 `$80` 的整数倍）——
+///   实测 `$2480`，正是 hires 第 9 行的行首；每一次写入的值都取自 `hires_addr_hi $4D5E`／
+///   `hires_addr_lo $4E1E` 这两张表；
+/// * ★同一段零页在这里被换了一套用法：`$82`/`$83` 是**另一枚**行指针（旧 y，`$6395`/`$639A`）、
+///   `$85`/`$86` 是 sprite 字节 0／1（`$636C` 40 次执行只改值 21 次、`$6375` 改 32 次）、
+///   ★`$88` 被 `$6387` 执行 **40** 次却**一次值都没变**——它在弹片那一路里是 flier 槽计数器，
+///   在这里是 sprite 字节，本板这张图的字节 0 恒 `$00`。
+///
+/// ⇒ ★P317 那句"`$8D`/`$8E` 恒 `$FF`"的**出界条件**今天有板级读数：**同一帧里 `update_fliers`
+/// 跑过一次就出界**；P317 那张逐下标末写表只在那一帧的弹片那一路里成立。
+#[test]
+fn the_second_owner_of_the_pair_writes_screen_row_addresses() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let run = p318_flier_run(&mut m, &state, &cells[0].fliers);
+    assert_eq!(
+        (
+            run.executions(0x6301),
+            run.executions(0x6368),
+            run.executions(0x63A3),
+            run.executions(0x63A8)
+        ),
+        (4, 4, 40, 40),
+        "★$6301 是 $6368 唯一的调用点：四枚飞艇槽各调一次，每枚十行各写一次 $8E/$8D"
+    );
+    let hi_rows: Vec<u8> = (0..64u16).map(|k| m.peek(P318_HIRES_HI + k)).collect();
+    let lo_rows: Vec<u8> = (0..64u16).map(|k| m.peek(P318_HIRES_LO + k)).collect();
+    let pair_writes: Vec<&P317Write> = run
+        .writes
+        .iter()
+        .filter(|write| write.index == 23 || write.index == 24)
+        .collect();
+    assert_eq!(
+        pair_writes.iter().filter(|w| w.index == 24).count(),
+        40,
+        "$8E 的 40 次执行全部改了值"
+    );
+    assert!(
+        pair_writes
+            .iter()
+            .all(|write| write.pc == if write.index == 24 { 0x63A3 } else { 0x63A8 }),
+        "$8E 只由 $63A3 写、$8D 只由 $63A8 写"
+    );
+    assert!(
+        pair_writes
+            .iter()
+            .filter(|write| write.index == 24)
+            .all(|write| hi_rows.contains(&write.to)),
+        "每一次 $8E 的取值都取自 hires_addr_hi $4D5E 那张表"
+    );
+    assert!(
+        pair_writes
+            .iter()
+            .filter(|write| write.index == 23)
+            .all(|write| lo_rows.contains(&write.to)),
+        "每一次 $8D 的取值都取自 hires_addr_lo $4E1E 那张表"
+    );
+    assert_eq!(
+        run.writes.iter().filter(|write| write.index == 23).count(),
+        8,
+        "★$8D 执行 40 次只改值 8 次：其余 32 次是同值覆写（lo 八行一轮）"
+    );
+    let base = (u16::from(run.exit_zp[24]) << 8) | u16::from(run.exit_zp[23]);
+    assert!(
+        (0x2000..0x4000).contains(&base) && (base - 0x2000) % 0x80 == 0,
+        "★出口那对 ($8E,$8D) = {base:#06X} 是 hires 页里的一枚**行首**，不是弹片路的那个 $FF",
+    );
+    assert_ne!(
+        (run.exit_zp[23], run.exit_zp[24]),
+        (run.entry_zp[23], run.entry_zp[24]),
+        "★入口那对是弹片路留下的 $FF/$FF；跑一次 update_fliers 就把它换掉 ⇒ P317 那句的出界条件"
+    );
+    assert_eq!(
+        run.executions(0x6387),
+        40,
+        "$88 在这里被 $6387 执行 40 次——它在弹片那一路里是 flier 槽计数器"
+    );
+    assert!(
+        !run.changed(18),
+        "★可 40 次里一次值都没变（本板这张图的 sprite 字节 0 恒 $00）⇒ 同值覆写第三例"
+    );
+    assert_eq!(
+        run.writes.iter().filter(|write| write.index == 15).count(),
+        21,
+        "$85 在这里是 sprite 字节 0（$636C 执行 40 次、改值 21 次）"
+    );
+    assert_eq!(
+        run.writes.iter().filter(|write| write.index == 16).count(),
+        32,
+        "$86 在这里是 sprite 字节 1（$6375 改值 32 次）"
+    );
+    assert!(
+        run.writes
+            .iter()
+            .filter(|write| write.index == 15 || write.index == 16)
+            .all(|write| matches!(write.pc, 0x636C | 0x6375)),
+        "$85/$86 的写入者只有擦画那两条 STA"
+    );
+}
+
+/// P318 证人三：★同一批零页地址在两条路里是**两套 vocabulary**——把两路的主人并起来才叫全部。
+///
+/// 同一块板上把两条路各跑一遍：弹片那一路（`$52EE` → `$5552` 出口，一格）与飞艇那一路
+/// （`$628A` → 返回桩）。比三件事：
+/// * ★`$8D`/`$8E` 的主人**互不相交**——弹片路只执行 `$542C`/`$5431`（各 14 次、写 `$FF`），
+///   飞艇路只执行 `$63A8`/`$63A3`（各 40 次、写行地址）；任一路单独报"末写者"都漏掉另一路；
+/// * ★`$88` 的主人也不相交——弹片路是两条 `STX $88` 槽计数器（`$549F`/`$5560`，P317 数到
+///   10,087 次），飞艇路是 `$6387`（40 次、值全同）；
+/// * 两路各自的"零痕迹"位点不同：弹片路零痕迹在 `$8D`/`$8E`/`$8F`，飞艇路零痕迹在 `$88`。
+#[test]
+fn the_same_scratch_addresses_speak_two_languages_in_the_two_routines() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let cell = cells
+        .iter()
+        .find(|cell| cell.status % 2 == 0)
+        .expect("板 (3,3) 上有偶 status 的格");
+    let shrapnel = p317_zp_trace(&mut m, &state, cell);
+    let fliers = p318_flier_run(&mut m, &state, &cells[0].fliers);
+    let mut shrapnel_owners: BTreeSet<u16> = BTreeSet::new();
+    let mut flier_owners: BTreeSet<u16> = BTreeSet::new();
+    for pc in [0x542Cu16, 0x5431, 0x63A8, 0x63A3] {
+        if shrapnel.executions(pc) > 0 {
+            shrapnel_owners.insert(pc);
+        }
+        if fliers.executions(pc) > 0 {
+            flier_owners.insert(pc);
+        }
+    }
+    assert_eq!(
+        (shrapnel_owners.len(), flier_owners.len()),
+        (2, 2),
+        "两路各自只有一枚主人：弹片路 $542C/$5431，飞艇路 $63A8/$63A3"
+    );
+    assert!(
+        shrapnel_owners.is_disjoint(&flier_owners),
+        "★$8D/$8E 的主人两路互不相交：{:?} vs {:?}",
+        shrapnel_owners,
+        flier_owners
+    );
+    assert_eq!(
+        (shrapnel.executions(0x542C), shrapnel.executions(0x63A3)),
+        (14, 0),
+        "弹片那一路里第二枚一次不跑"
+    );
+    assert_eq!(
+        (fliers.executions(0x63A3), fliers.executions(0x542C)),
+        (40, 0),
+        "飞艇那一路里第一枚一次不跑"
+    );
+    let shrapnel_88: BTreeSet<u16> = shrapnel
+        .writes
+        .iter()
+        .filter(|write| write.index == 18)
+        .map(|write| write.pc)
+        .collect();
+    assert!(
+        !shrapnel_88.is_empty() && shrapnel_88.iter().all(|pc| *pc == 0x549F || *pc == 0x5560),
+        "弹片那一路对 $88 的写入者只有那两条 `STX $88` 槽计数器，且至少跑过一条：{:?}",
+        shrapnel_88
+    );
+    let fliers_88: BTreeSet<u16> = [0x6387u16]
+        .into_iter()
+        .filter(|pc| fliers.executions(*pc) > 0)
+        .collect();
+    assert_eq!(
+        fliers_88.len(),
+        1,
+        "飞艇那一路对 $88 有到访的写入者只有 $6387（40 次）"
+    );
+    assert!(
+        shrapnel_88.is_disjoint(&fliers_88),
+        "★$88 的主人两路也互不相交：弹片路 {:?} 里没有 $6387",
+        shrapnel_88
+    );
+    assert!(
+        shrapnel
+            .writes
+            .iter()
+            .all(|write| write.pc != 0x6387 && write.pc != 0x63A3 && write.pc != 0x63A8),
+        "★弹片那一路里擦画一族一条指令都没进来 ⇒ 同一块板上两路各说各话"
+    );
+    assert!(
+        fliers
+            .writes
+            .iter()
+            .all(|write| write.pc != 0x542C && write.pc != 0x5431),
+        "★飞艇那一路里弹片那两条 STA 一条也没进来"
     );
 }
