@@ -10107,3 +10107,1028 @@ fn the_positive_rows_fire_on_the_board_in_no_monotonic_order() {
         );
     }
 }
+
+// ---------------------------------------------------------------------------
+// P313：**第二测（奇数字节）那条阶梯**——在"偶数列空、奇数列亮"的那类片段图形
+// （fine 5 一族）上，答话只可能出自第二测，于是 `offset != 3` 那道右边缘门第一次
+// 成了沉默的**唯一**因由；顺带把两枚循环上界在**负窗支**上谁先到问干净
+// （P311 排队 (2)(3) 与 P312 排队 (5) 的负窗支那一半）。
+// ---------------------------------------------------------------------------
+
+/// P313 探针：49 张片段图形按"偶数列亮／奇数列亮"分四类，各列出名单。
+#[test]
+#[ignore = "P313 probe: which fragment art can answer on which of the two tests"]
+fn probe_p313_parity_census() {
+    let mut only_first = Vec::new();
+    let mut only_second = Vec::new();
+    let mut both = Vec::new();
+    let mut neither = Vec::new();
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let bits = shrapnel_bitmap(set, fine);
+            let ev: Vec<u8> = (0..5).map(|k| bits[2 * k] & 0x7f).collect();
+            let od: Vec<u8> = (0..5).map(|k| bits[2 * k + 1] & 0x7f).collect();
+            let cls = match (ev.iter().any(|&b| b != 0), od.iter().any(|&b| b != 0)) {
+                (true, false) => {
+                    only_first.push((set, fine));
+                    "只首测能答"
+                }
+                (false, true) => {
+                    only_second.push((set, fine));
+                    "只第二测能答"
+                }
+                (true, true) => {
+                    both.push((set, fine));
+                    "两测都能答"
+                }
+                (false, false) => {
+                    neither.push((set, fine));
+                    "全哑"
+                }
+            };
+            println!(
+                "set {set} fine {fine}：偶 {:02x?} 奇 {:02x?} ⇒ {cls}",
+                ev, od
+            );
+        }
+    }
+    println!("只首测 {} 张：{:?}", only_first.len(), only_first);
+    println!("只第二测 {} 张：{:?}", only_second.len(), only_second);
+    println!("两测都能 {} 张：{:?}", both.len(), both);
+    println!("全哑 {} 张：{:?}", neither.len(), neither);
+}
+
+/// P313 探针：fine 5 上两支（`dy -4..=+9`）的答话谱，按"第几测"归因；外加暗片段下
+/// 每一步两次读落在哪个片段字节／哪个窗口下标。
+#[test]
+#[ignore = "P313 probe: the odd-byte ladder and which test answers on fine 5"]
+fn probe_p313_odd_ladder() {
+    let (_probe, frag, _bits) = p307_base();
+    let art = shrapnel_bitmap(3, 5);
+    let ev: Vec<u8> = (0..5).map(|k| art[2 * k] & 0x7f).collect();
+    let od: Vec<u8> = (0..5).map(|k| art[2 * k + 1] & 0x7f).collect();
+    println!("set 3 fine 5 片段 [{art:02x?}]｜偶 {ev:02x?} 奇 {od:02x?}");
+    let mut by_test = [0usize; 2];
+    for dy in -4i16..=9 {
+        let mut line = format!("dy {dy:+}：");
+        for xdiff in [-1i8, 0, 1, 2, 3] {
+            let w = p312_sweep_cell(&frag, &art, 2, 3, dy, xdiff);
+            match &w.answered {
+                Some(h) => {
+                    by_test[usize::from(h.test)] += 1;
+                    line.push_str(&format!(
+                        " off{}→t{}步{}片{}窗{} ｜",
+                        w.offset, h.test, h.step, h.frag, h.index
+                    ));
+                }
+                None => line.push_str(&format!(" off{}哑 ｜", w.offset)),
+            }
+        }
+        println!("{line}");
+    }
+    println!("答话按测计数：首测 {} 第二测 {}", by_test[0], by_test[1]);
+    println!("---- 暗片段下每一步两次读的坐标 ----");
+    for dy in [-4i16, -2, -1, 0, 2, 5] {
+        let w = p312_sweep_cell(&frag, &[0x80u8; 10], 2, 3, dy, 0);
+        println!(
+            "dy {dy:+}：xrow {} yrow {} offset {} 步数 {} 片段界 {:?} 窗口界 {:?}",
+            w.xrow,
+            w.yrow,
+            w.offset,
+            w.asks.len(),
+            w.stopped_by_fragment,
+            w.stopped_by_window
+        );
+        for a in &w.asks {
+            println!(
+                "   步 {}：首测 片{:>2} 窗{:>2} 门{:?} ｜ 第二测 片{:>2} 窗{:>2} 门{:?}",
+                a.step,
+                a.first_frag,
+                a.first_index,
+                a.first_ran,
+                a.second_frag,
+                a.second_index,
+                a.second_ran
+            );
+        }
+    }
+}
+
+/// P313 探针：**负窗支**上两枚上界谁先到（暗片段，`dy -4..-1` × `xdiff -1..=+3`）。
+#[test]
+#[ignore = "P313 probe: which sweep ceiling bites first on the negative branch"]
+fn probe_p313_negative_ceilings() {
+    let (_probe, frag, _bits) = p307_base();
+    let dark = [0x80u8; 10];
+    let mut table = Vec::new();
+    for dy in -4i16..=-1 {
+        for xdiff in [-1i8, 0, 1, 2, 3] {
+            let w = p312_sweep_cell(&frag, &dark, 2, 3, dy, xdiff);
+            let ender = match (w.stopped_by_fragment, w.stopped_by_window) {
+                (true, true) => 'B',
+                (true, false) => 'F',
+                (false, true) => 'W',
+                (false, false) => panic!("循环必然结束在某一枚上界上"),
+            };
+            for a in &w.asks {
+                assert_eq!(a.first_ran, w.offset >= 0, "首测的门");
+                assert_eq!(a.second_ran, w.offset != 3, "第二测的门");
+            }
+            table.push((
+                i16::from(w.xrow),
+                i16::from(w.yrow),
+                w.offset,
+                i16::try_from(w.asks.len()).expect("步数在 i16 内"),
+                ender,
+            ));
+        }
+    }
+    for row in &table {
+        println!(
+            "xrow {} yrow {} offset {:>2} 步 {} 止于 '{}'（公式 5 - xrow = {}）",
+            row.0,
+            row.1,
+            row.2,
+            row.3,
+            row.4,
+            5 - row.0
+        );
+    }
+    println!(
+        "负窗支 20 格：止于片段界 {}／窗口界 {}／两界同至 {}",
+        table.iter().filter(|r| r.4 == 'F').count(),
+        table.iter().filter(|r| r.4 == 'W').count(),
+        table.iter().filter(|r| r.4 == 'B').count()
+    );
+    println!(
+        "负窗支 offset 谱：{:?}",
+        table.iter().map(|r| r.2).collect::<Vec<_>>()
+    );
+}
+
+/// P313 探针：三类图形（只第二测／只首测／两测）上，`offset == 3` 那一列与邻列的
+/// 答话格数（每格 14 枚姿态）。
+#[test]
+#[ignore = "P313 probe: the right-edge gate as the only cause of silence"]
+fn probe_p313_gate_three_silence() {
+    let (_probe, frag, _bits) = p307_base();
+    for &(set, fine) in &[(3u8, 5u8), (3u8, 0u8), (5u8, 5u8)] {
+        let art = shrapnel_bitmap(set, fine);
+        let ev: Vec<u8> = (0..5).map(|k| art[2 * k] & 0x7f).collect();
+        let od: Vec<u8> = (0..5).map(|k| art[2 * k + 1] & 0x7f).collect();
+        println!("=== set {set} fine {fine} [{art:02x?}]｜偶 {ev:02x?} 奇 {od:02x?}");
+        for dy in -4i16..=9 {
+            let mut line = format!("dy {dy:+}：");
+            for xdiff in [-1i8, 0, 1, 2, 3] {
+                let mut answering = 0usize;
+                let mut offset = 0i16;
+                let mut tests = [0usize; 2];
+                for status in [2u8, 4] {
+                    for pix in 0u8..=6 {
+                        let w = p312_sweep_cell(&frag, &art, status, pix, dy, xdiff);
+                        offset = w.offset;
+                        if let Some(h) = &w.answered {
+                            answering += 1;
+                            tests[usize::from(h.test)] += 1;
+                        }
+                    }
+                }
+                line.push_str(&format!(
+                    " off{offset:+}:{answering:2}(首{}/二{}) ｜",
+                    tests[0], tests[1]
+                ));
+            }
+            println!("{line}");
+        }
+    }
+}
+
+/// P313 探针：每一步两次读的**奇偶配对**——片段字节奇偶 × 窗口下标奇偶，随
+/// `offset` 的奇偶怎么换。
+#[test]
+#[ignore = "P313 probe: parity pairing between fragment byte and window index"]
+fn probe_p313_parity_pairing() {
+    let (_probe, frag, _bits) = p307_base();
+    let dark = [0x80u8; 10];
+    let mut seen: BTreeSet<(i16, usize, i16, usize, i16)> = BTreeSet::new();
+    for dy in -4i16..=9 {
+        for xdiff in [-1i8, 0, 1, 2, 3] {
+            let w = p312_sweep_cell(&frag, &dark, 2, 3, dy, xdiff);
+            for a in &w.asks {
+                seen.insert((
+                    w.offset.rem_euclid(2),
+                    a.first_frag % 2,
+                    a.first_index.rem_euclid(2),
+                    a.second_frag % 2,
+                    a.second_index.rem_euclid(2),
+                ));
+            }
+        }
+    }
+    for row in &seen {
+        println!(
+            "offset 奇偶 {}：首测（片段奇偶 {}，窗口奇偶 {}）第二测（片段奇偶 {}，窗口奇偶 {}）",
+            row.0, row.1, row.2, row.3, row.4
+        );
+    }
+    println!("不同的奇偶配对共 {} 种", seen.len());
+}
+
+/// P313 探针：fine 5 板上的机器级——第二测答话的那几格当帧发生什么，`offset == 3`
+/// 那一列是否等于没摆。
+#[test]
+#[ignore = "P313 probe: machine-level reads on the odd-byte-only art"]
+fn probe_p313_odd_machine() {
+    let empty = p310_frames(3, 5, None, 3);
+    let show = |tag: String, rows: &[P310Frame]| {
+        let mut line = format!("{tag}：");
+        for r in rows {
+            line.push_str(&format!(
+                "尾{}/试{}/片{} 前{}自{}后{}覆{}｜分 {} 游标 {:#04x} rng {:#06x} 墨{:>3}｜枚 st {:#04x} 镜(y {}, col {}, pix {:#04x}) ｜",
+                r.report.hit_tails,
+                r.report.frag_attempts,
+                r.report.frags,
+                r.report.frags_ahead,
+                r.report.frags_self,
+                r.report.frags_behind,
+                r.report.frags_overwritten,
+                r.score.lo,
+                r.cursor,
+                r.rng,
+                r.ink.len(),
+                r.fliers[0].status,
+                r.fliers[0].old_y,
+                r.fliers[0].old_x_column,
+                r.fliers[0].old_x_pixel,
+            ));
+        }
+        println!("{line}");
+    };
+    show("空板 set 3 fine 5".to_string(), &empty);
+    for (st, pix, dy, xdiff) in [
+        (2u8, 3u8, 0i16, 2i8),
+        (2, 3, 0, 3),
+        (2, 3, -1, 0),
+        (2, 3, -1, 3),
+        (2, 3, 1, 3),
+        (2, 3, -4, 0),
+        (4, 4, -2, 1),
+    ] {
+        let rows = p310_frames(3, 5, Some((st, pix, dy, xdiff, 0x20)), 3);
+        show(
+            format!("st {st} pix {pix} dy {dy:+} xdiff {xdiff:+}"),
+            &rows,
+        );
+    }
+}
+
+/// P313 工装：一张片段图形在 14 行（`dy -4..=+9`）× 5 列（`xdiff -1..=+3`）上，
+/// 每格 14 枚姿态（`st ∈ {2,4}` × 槽 `0..=6`）里有多少格会答，按**第几测**分开数。
+type P313Cell = (usize, usize);
+
+fn p313_test_census(frag: &Shrapnel, bits: &[u8; 10]) -> [[P313Cell; 5]; 14] {
+    let mut grid = [[(0usize, 0usize); 5]; 14];
+    for (row, dy) in (-4i16..=9).enumerate() {
+        for (col, xdiff) in [-1i8, 0, 1, 2, 3].iter().enumerate() {
+            for status in [2u8, 4] {
+                for pix in 0u8..=6 {
+                    if let Some(hit) = p312_sweep_cell(frag, bits, status, pix, dy, *xdiff).answered
+                    {
+                        let cell = &mut grid[row][col];
+                        cell.0 += usize::from(hit.test == 0);
+                        cell.1 += usize::from(hit.test == 1);
+                    }
+                }
+            }
+        }
+    }
+    grid
+}
+
+/// P313 证人一：**第二测走的是奇数那条阶梯**，而"哪一列亮"决定了哪一测有声。
+///
+/// 每一步的两次读落在**相邻**的两个片段字节上（`2 * (xrow + step)` 与它 `+ 1`），
+/// 窗口那一侧同一步只差一格（`offset + 4 * step` 与 `+ 1`）⇒ 片段那侧的奇偶由**测**
+/// 决定，窗口那侧的奇偶由**测与 offset** 一起决定：`offset` 偶 ⇒（偶片段×偶窗，奇片段×奇窗），
+/// `offset` 奇 ⇒ 两者互换，全场只有这两种配对。
+///
+/// 图形自己按奇偶分成四类（49 张：全哑 7／只首测 16／只第二测 11／两测都能 15），
+/// 于是在 set 3 fine 5 这种"偶数列全空"的图上**答话只出自第二测**（14 行 × 5 列 × 14 枚
+/// 姿态＝980 格里首测 0 格、第二测 233 格）；P311 那条阶梯律（行距把阶梯往前推 `2 * xrow`
+/// 字节）在这里换到奇数列上复现：`dy -1/-2/-3` 的 `xdiff 0` 那一列答在片段 **3/5/7**，
+/// 窗口下标恒 1。
+#[test]
+fn the_second_test_walks_the_odd_ladder_and_only_odd_columns_can_answer() {
+    let (_probe, frag, _bits) = p307_base();
+    let dark = [0x80u8; 10];
+
+    // ---- 49 张图形按"偶数列／奇数列"分四类。 ----
+    let mut only_first: Vec<(u8, u8)> = Vec::new();
+    let mut only_second: Vec<(u8, u8)> = Vec::new();
+    let mut both: Vec<(u8, u8)> = Vec::new();
+    let mut neither: Vec<(u8, u8)> = Vec::new();
+    for set in 0u8..7 {
+        for fine in 0u8..7 {
+            let art = shrapnel_bitmap(set, fine);
+            let even_lit = (0..5).any(|k| art[2 * k] & 0x7f != 0);
+            let odd_lit = (0..5).any(|k| art[2 * k + 1] & 0x7f != 0);
+            match (even_lit, odd_lit) {
+                (true, false) => only_first.push((set, fine)),
+                (false, true) => only_second.push((set, fine)),
+                (true, true) => both.push((set, fine)),
+                (false, false) => neither.push((set, fine)),
+            }
+        }
+    }
+    assert_eq!(
+        neither,
+        vec![(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (0, 6)],
+        "全哑的七张恰是 set 0（第一个片段集十个字节全 `$80`）"
+    );
+    assert_eq!(
+        only_first,
+        vec![
+            (1, 0),
+            (1, 1),
+            (1, 2),
+            (1, 3),
+            (2, 0),
+            (2, 1),
+            (2, 2),
+            (2, 3),
+            (3, 0),
+            (3, 1),
+            (4, 0),
+            (4, 1),
+            (5, 0),
+            (5, 1),
+            (6, 0),
+            (6, 1)
+        ],
+        "只有偶数列亮着的 16 张：这些图形上第二测永远读空列"
+    );
+    assert_eq!(
+        only_second,
+        vec![
+            (1, 4),
+            (1, 5),
+            (1, 6),
+            (2, 4),
+            (2, 5),
+            (2, 6),
+            (3, 5),
+            (3, 6),
+            (4, 6),
+            (5, 6),
+            (6, 6)
+        ],
+        "只有奇数列亮着的 11 张：这些图形上首测永远读空列"
+    );
+    assert_eq!(both.len(), 15, "两测都能答的 15 张");
+
+    // ---- 恒等式：两次读在相邻片段字节与相邻窗口字节上，起点是 `2 * xrow`。 ----
+    let mut pairings: BTreeSet<(i16, usize, i16, usize, i16)> = BTreeSet::new();
+    for dy in -4i16..=9 {
+        for xdiff in [-1i8, 0, 1, 2, 3] {
+            let w = p312_sweep_cell(&frag, &dark, 2, 3, dy, xdiff);
+            let xrow = i16::from(w.xrow);
+            for ask in &w.asks {
+                assert_eq!(
+                    (ask.first_frag, ask.second_frag),
+                    (
+                        usize::try_from(2 * (xrow + ask.step)).expect("片段字节下标非负"),
+                        usize::try_from(2 * (xrow + ask.step) + 1).expect("片段字节下标非负")
+                    ),
+                    "dy {dy:+} xdiff {xdiff:+} 步 {}：阶梯是 `2 * (xrow + step)` 与它 +1",
+                    ask.step
+                );
+                assert_eq!(
+                    (ask.first_index, ask.second_index),
+                    (w.offset + 4 * ask.step, w.offset + 4 * ask.step + 1),
+                    "dy {dy:+} xdiff {xdiff:+} 步 {}：窗口那一侧同一步只差一格",
+                    ask.step
+                );
+                pairings.insert((
+                    w.offset.rem_euclid(2),
+                    ask.first_frag % 2,
+                    ask.first_index.rem_euclid(2),
+                    ask.second_frag % 2,
+                    ask.second_index.rem_euclid(2),
+                ));
+            }
+        }
+    }
+    assert_eq!(
+        pairings.into_iter().collect::<Vec<_>>(),
+        vec![(0, 0, 0, 1, 1), (1, 0, 1, 1, 0)],
+        "全场只有两种奇偶配对：`offset` 偶 ⇒（偶片段×偶窗）（奇片段×奇窗）；`offset` 奇 ⇒ 窗口侧互换"
+    );
+
+    // ---- fine 5（只第二测能答）：14 行 × 5 列的答话谱，首测恒 0。 ----
+    let census = p313_test_census(&frag, &shrapnel_bitmap(3, 5));
+    let zero = (0usize, 0usize);
+    let expect: [[P313Cell; 5]; 14] = [
+        [zero, zero, zero, zero, zero],
+        [(0, 2), (0, 8), (0, 8), (0, 3), zero],
+        [(0, 2), (0, 8), (0, 9), (0, 4), zero],
+        [(0, 2), (0, 8), (0, 9), (0, 4), zero],
+        [(0, 4), (0, 11), (0, 11), (0, 7), zero],
+        [(0, 14), (0, 9), (0, 6), (0, 14), (0, 14)],
+        [(0, 3), (0, 12), (0, 14), (0, 7), (0, 4)],
+        [(0, 11), (0, 5), (0, 3), (0, 7), (0, 10)],
+        [zero, zero, zero, zero, zero],
+        [zero, zero, zero, zero, zero],
+        [zero, zero, zero, zero, zero],
+        [zero, zero, zero, zero, zero],
+        [zero, zero, zero, zero, zero],
+        [zero, zero, zero, zero, zero],
+    ];
+    assert_eq!(
+        census, expect,
+        "set 3 fine 5 的 14 × 5 答话网格（每格 14 枚姿态，写成（首测／第二测））"
+    );
+    for cell in census.iter().flatten() {
+        assert_eq!(cell.0, 0, "偶数列全空的图形上首测一格也不答");
+    }
+    assert_eq!(
+        census
+            .iter()
+            .flatten()
+            .map(|cell| cell.0 + cell.1)
+            .sum::<usize>(),
+        233,
+        "980 格里会答的 233 格，全在第二测"
+    );
+
+    // ---- 三方对照：记录式扫掠 ≡ 生产结论 ≡ P311 工装的归因。 ----
+    let art = shrapnel_bitmap(3, 5);
+    let mut answered = 0usize;
+    for dy in -4i16..=9 {
+        for xdiff in [-1i8, 0, 1, 2, 3] {
+            for status in [2u8, 4] {
+                for pix in 0u8..=6 {
+                    let mut fliers = [Flier::default(); FLIER_SLOTS];
+                    fliers[0] = p309_at(&frag, status, status, pix, dy, xdiff, 0x20);
+                    let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+                    let sweep = p312_sweep(&frag, &fliers, &art, &windows);
+                    let prod = sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &art, &windows);
+                    let traced = p311_sweep_trace(&frag, &fliers, &art, &windows, false);
+                    assert_eq!(
+                        sweep.answered.as_ref().map(|h| (h.slot, h.step, h.frag, h.index)),
+                        traced,
+                        "st {status} pix {pix} dy {dy:+} xdiff {xdiff:+}：记录式与 P311 工装归因不同"
+                    );
+                    assert_eq!(
+                        sweep.answered.as_ref().map(|h| h.slot),
+                        prod,
+                        "st {status} pix {pix} dy {dy:+} xdiff {xdiff:+}：记录式与生产结论不同"
+                    );
+                    if let Some(hit) = &sweep.answered {
+                        answered += 1;
+                        assert_eq!(hit.test, 1, "fine 5 上答话只能出自第二测");
+                        assert_eq!(hit.frag % 2, 1, "答话的片段字节恒为奇数");
+                        assert_eq!(usize::from(hit.slot), 0, "本板只摆一枚，命中的就是槽 0");
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(answered, 233, "fine 5 上 980 格里会答的格数（全在第二测）");
+
+    // ---- 阶梯的具体读数（`st 2 pix 3`）：负窗支的奇数阶梯由行距推 `2 * xrow`。 ----
+    let read = |dy: i16, xdiff: i8| -> Option<(i16, usize, i16)> {
+        p312_sweep_cell(&frag, &art, 2, 3, dy, xdiff)
+            .answered
+            .map(|h| (h.step, h.frag, h.index))
+    };
+    assert_eq!(
+        (read(-1, 0), read(-2, 0), read(-3, 0)),
+        (Some((0, 3, 1)), Some((0, 5, 1)), Some((0, 7, 1))),
+        "`xdiff 0` 那一列上 `dy -1/-2/-3` 全在**步 0** 答，片段字节 3/5/7、窗口下标恒 1：\
+         行距把阶梯往前推 `2 * xrow`，第二测走的是 `2 * xrow + 1`"
+    );
+    assert_eq!(
+        (read(-1, 1), read(-2, 1), read(-3, 1)),
+        (Some((0, 3, 2)), Some((0, 5, 2)), Some((0, 7, 2))),
+        "`xdiff +1` 那一列同一个阶梯，窗口下标整体 +1（就是 `xdiff` 那一格）"
+    );
+    assert_eq!(
+        read(-4, 0),
+        None,
+        "`dy -4`（`xrow 4`）只剩一步，第二测只能读片段字节 9——fine 5 那一位是 `$80` ⇒ 哑"
+    );
+    assert_eq!(
+        (read(0, 0), read(0, 1)),
+        (Some((2, 5, 9)), Some((1, 3, 6))),
+        "正窗支 `dy 0`：首测一路读空偶数列，直到步 2／步 1 才在奇数列上撞上"
+    );
+    assert_eq!(
+        (read(1, -1), read(1, 0), read(1, 2), read(1, 3)),
+        (
+            Some((1, 3, 14)),
+            Some((2, 5, 19)),
+            Some((2, 5, 21)),
+            Some((1, 3, 18))
+        ),
+        "`dy +1` 那一行四格答话的归因（`xdiff +1` 那一格本图不答）"
+    );
+    assert_eq!(
+        (read(2, 0), read(2, 1), read(2, 2)),
+        (Some((1, 3, 25)), Some((1, 3, 26)), Some((1, 3, 27))),
+        "`dy +2`：同一枚精灵在相邻三列上都走在步 1 的片段字节 3 上，只是窗口下标挪一格"
+    );
+}
+
+/// P313 证人二：**右边缘门 `offset != 3` 在"偶数列全空"的图形上是沉默的唯一因由**。
+///
+/// 两道门各关一次读：`offset >= 0` 关首测，`offset != 3` 关第二测。P310 在 fine 0（只
+/// 首测有声）上量过前一道——那里 `xdiff -1` 在 `offset == -1` 的四行上整列哑；本批换到
+/// fine 5（只第二测有声）量后一道——`xdiff +3` 那一列在 `offset == 3` 的四行
+/// （`dy -4..=0`）上 **56 格全哑**，而**同一列**在 `offset ∈ {13, 23, 33}` 的行上句句有声
+/// ⇒ 门认的是那个**偏移值**，不是最右一列。
+/// 对偶的一面也钉死：fine 0 上 `offset == 3` 那列照样答（门关的是不相干的那次读），
+/// fine 5 上 `xdiff -1` 那一列照样答（首测被跳过与它无关）。机器级：`dy -1 xdiff +3`
+/// 三帧逐字节等于没摆，`dy +1 xdiff +3`（`offset 13`）当帧退役。
+#[test]
+fn the_right_edge_gate_is_the_only_cause_of_silence_when_even_columns_are_empty() {
+    let (_probe, frag, _bits) = p307_base();
+    let zero = (0usize, 0usize);
+
+    // ---- fine 5：`offset == 3` 的四行整列哑；同列在 off 13/23/33 上有声。 ----
+    let odd_only = p313_test_census(&frag, &shrapnel_bitmap(3, 5));
+    for (row, gate) in odd_only[..=4].iter().map(|cells| cells[4]).enumerate() {
+        let dy = i16::try_from(row).expect("行号在 i16 内") - 4;
+        assert_eq!(
+            gate, zero,
+            "fine 5 第 {row} 行（dy {dy:+}）：`xdiff +3` ⇒ `offset == 3`，14 枚姿态全哑"
+        );
+    }
+    assert_eq!(
+        (odd_only[5][4], odd_only[6][4], odd_only[7][4]),
+        ((0, 14), (0, 4), (0, 10)),
+        "同一列在 `offset 13/23/33` 上分别答 14/4/10 格——门认的是偏移值，不是列"
+    );
+    // `offset == -1` 只关首测：fine 5 上 `xdiff -1` 那一列（仅存在于 `dy -4..=0`）全靠第二测出声。
+    assert_eq!(
+        odd_only[1..=4]
+            .iter()
+            .map(|cells| cells[0])
+            .collect::<Vec<_>>(),
+        vec![(0, 2), (0, 2), (0, 2), (0, 4)],
+        "`offset == -1` 的另四格（dy -3..=0）在 fine 5 上照样有声——首测那道门与第二测无关"
+    );
+    // 再往下三行的同一列已经是 `offset 9/19/29`，本就不受首测门管辖。
+    assert_eq!(
+        odd_only[5..8]
+            .iter()
+            .map(|cells| cells[0])
+            .collect::<Vec<_>>(),
+        vec![(0, 14), (0, 3), (0, 11)],
+        "`xdiff -1` 那一列在 `dy +1/+2/+3` 上是 `offset 9/19/29`，答 14/3/11 格"
+    );
+
+    // ---- fine 0（只首测有声）：同两道门的对偶面。 ----
+    let even_only = p313_test_census(&frag, &shrapnel_bitmap(3, 0));
+    for cell in even_only.iter().flatten() {
+        assert_eq!(cell.1, 0, "偶数列亮、奇数列全空的图形上第二测一格也不答");
+    }
+    for (row, gate) in even_only[..=4].iter().map(|cells| cells[0]).enumerate() {
+        let dy = i16::try_from(row).expect("行号在 i16 内") - 4;
+        assert_eq!(
+            gate, zero,
+            "fine 0 第 {row} 行（dy {dy:+}）：`xdiff -1` ⇒ `offset < 0` ⇒ 首测被跳过，奇数列本来就空 ⇒ 整列哑"
+        );
+    }
+    assert_eq!(
+        (even_only[5][0], even_only[6][0], even_only[7][0]),
+        ((14, 0), (4, 0), (11, 0)),
+        "同一列在 `offset 9/19/29` 上答 14/4/11 格——首测门认的也只是那个负值"
+    );
+    assert_eq!(
+        (
+            even_only[1][4],
+            even_only[2][4],
+            even_only[3][4],
+            even_only[4][4]
+        ),
+        ((2, 0), (2, 0), (2, 0), (4, 0)),
+        "fine 0 上 `offset == 3` 那列照样答——`offset != 3` 关的是第二测，这里没人靠它"
+    );
+
+    // ---- 两测都能答的图（set 5 fine 5）：两列门各自只吃掉一半。 ----
+    let mixed = p313_test_census(&frag, &shrapnel_bitmap(5, 5));
+    assert_eq!(
+        mixed,
+        [
+            [(0, 2), (0, 8), (0, 9), (0, 4), zero],
+            [(0, 2), (5, 3), (8, 2), (5, 0), zero],
+            [(0, 4), (0, 9), (1, 10), (0, 5), zero],
+            [(0, 5), (0, 12), (2, 10), (0, 9), zero],
+            [(0, 5), (2, 11), (4, 10), (6, 5), zero],
+            [(2, 12), (2, 10), (0, 7), (0, 14), (0, 14)],
+            [(0, 5), (0, 14), (0, 14), (1, 9), (0, 6)],
+            [(0, 11), (0, 5), (0, 5), (0, 9), (0, 10)],
+            [zero; 5],
+            [zero; 5],
+            [zero; 5],
+            [zero; 5],
+            [zero; 5],
+            [zero; 5],
+        ],
+        "set 5 fine 5：两道门只吃掉各自那一半（`off -1` 四行的首测计数为 0，`off 3` 四行的第二测计数为 0）"
+    );
+    for (row, gate) in mixed[..=4].iter().map(|cells| cells[4]).enumerate() {
+        let dy = i16::try_from(row).expect("行号在 i16 内") - 4;
+        assert_eq!(
+            gate.1, 0,
+            "两测都能答的图上 dy {dy:+}：`offset == 3` 也只吃掉第二测"
+        );
+    }
+    for (row, gate) in mixed[..=4].iter().map(|cells| cells[0]).enumerate() {
+        let dy = i16::try_from(row).expect("行号在 i16 内") - 4;
+        assert_eq!(
+            gate.0, 0,
+            "两测都能答的图上 dy {dy:+}：`offset == -1` 也只吃掉首测"
+        );
+    }
+
+    // ---- 机器级：门的生死在真板上可见。 ----
+    let empty = p310_frames(3, 5, None, 3);
+    assert_eq!(
+        empty.iter().map(|row| row.rng).collect::<Vec<_>>(),
+        vec![0xcc5f, 0xf57a, 0x1e95],
+        "空板 set 3 fine 5 三帧 RNG"
+    );
+    assert_eq!(
+        empty.iter().map(|row| row.ink.len()).collect::<Vec<_>>(),
+        vec![18, 29, 42],
+        "空板三帧墨数"
+    );
+    let quiet = |dy: i16, xdiff: i8, mirror: (u8, u8, u8)| {
+        let rows = p310_frames(3, 5, Some((2, 3, dy, xdiff, 0x20)), 3);
+        for (frame, row) in rows.iter().enumerate() {
+            assert_eq!(
+                (
+                    row.report.hit_tails,
+                    row.report.frag_attempts,
+                    row.report.frags
+                ),
+                (0, 0, 0),
+                "dy {dy:+} xdiff {xdiff:+} 帧 {frame}：开不了尾"
+            );
+            assert_eq!(
+                row.rng, empty[frame].rng,
+                "dy {dy:+} xdiff {xdiff:+} 帧 {frame}：RNG 与空板同"
+            );
+            assert_eq!(
+                row.ink, empty[frame].ink,
+                "dy {dy:+} xdiff {xdiff:+} 帧 {frame}：墨账逐字节同"
+            );
+            assert_eq!(
+                row.slots, empty[frame].slots,
+                "dy {dy:+} xdiff {xdiff:+} 帧 {frame}：十四槽同"
+            );
+            assert_eq!(
+                row.score, empty[frame].score,
+                "dy {dy:+} xdiff {xdiff:+} 帧 {frame}：分恒 4"
+            );
+            assert_eq!(
+                row.cursor, empty[frame].cursor,
+                "dy {dy:+} xdiff {xdiff:+} 帧 {frame}：游标恒 `$01`"
+            );
+            assert_eq!(
+                row.fliers[0].status, 2,
+                "dy {dy:+} xdiff {xdiff:+}：那一枚三帧都活着"
+            );
+        }
+        assert_eq!(
+            (
+                rows[0].fliers[0].old_y,
+                rows[0].fliers[0].old_x_column,
+                rows[0].fliers[0].old_x_pixel,
+            ),
+            mirror,
+            "dy {dy:+} xdiff {xdiff:+}：镜像格"
+        );
+    };
+    // `offset == 3` 的门；`offset == -1` 的首测门；`xrow 4` 的阶梯天花板。
+    quiet(-1, 3, (19, 2, 3));
+    quiet(0, 3, (18, 2, 3));
+    quiet(0, 2, (18, 3, 3));
+    quiet(-4, 0, (22, 5, 3));
+    let offspec = p310_frames(3, 5, Some((4, 4, -2, 1, 0x20)), 3);
+    for (frame, row) in offspec.iter().enumerate() {
+        assert_eq!(
+            row.rng, empty[frame].rng,
+            "st 4 pix 4 dy -2 xdiff +1 帧 {frame}：这一枚姿态不在谱上"
+        );
+        assert_eq!(row.fliers[0].status, 4, "那一枚三帧都活着");
+    }
+
+    // 生死对照：同一列，`offset 3` 哑／`offset 13` 当帧退役。
+    let fired = p310_frames(3, 5, Some((2, 3, 1, 3, 0x20)), 3);
+    assert_eq!(
+        (
+            fired[0].report.hit_tails,
+            fired[0].report.frag_attempts,
+            fired[0].report.frags,
+            fired[0].report.frags_ahead,
+            fired[0].report.frags_self,
+            fired[0].report.frags_behind,
+            fired[0].report.frags_overwritten,
+        ),
+        (1, 12, 12, 12, 0, 0, 12),
+        "`dy +1 xdiff +3`（`offset 13`）：当帧一尾十二发全 ahead"
+    );
+    assert_eq!(fired[0].score.lo, 9, "分 4 → 9");
+    assert_eq!(fired[0].cursor, 0x0d, "游标 `$0D`");
+    assert_eq!(
+        fired.iter().map(|row| row.rng).collect::<Vec<_>>(),
+        vec![0x8620, 0xaf3b, 0xd856],
+        "三帧 RNG 走花过钱的那条链"
+    );
+    assert_eq!(
+        fired.iter().map(|row| row.ink.len()).collect::<Vec<_>>(),
+        vec![45, 31, 35],
+        "三帧墨数"
+    );
+    assert_eq!(fired[0].fliers[0].status, 0, "那一枚当帧退役");
+    assert_eq!(
+        (
+            fired[0].fliers[0].old_y,
+            fired[0].fliers[0].old_x_column,
+            fired[0].fliers[0].old_x_pixel,
+        ),
+        (17, 2, 3),
+        "退役在自己的镜像格"
+    );
+    assert_ne!(
+        fired[0].ink, empty[0].ink,
+        "同一列的门格（`dy -1 xdiff +3`）等于没摆，这一格当帧花钱——门认的是偏移值"
+    );
+
+    // 第二测答话在机器级同样兑现（`dy -1 xdiff 0`：步 0 片段字节 3、窗口下标 1）。
+    let second = p310_frames(3, 5, Some((2, 3, -1, 0, 0x20)), 3);
+    assert_eq!(
+        (
+            second[0].report.hit_tails,
+            second[0].report.frags,
+            second[0].report.frags_ahead,
+        ),
+        (1, 12, 12),
+        "`dy -1 xdiff 0`：答话出自**第二测**，机器级照样当帧退役"
+    );
+    assert_eq!(second[0].score.lo, 9, "分 4 → 9");
+    assert_eq!(
+        second.iter().map(|row| row.ink.len()).collect::<Vec<_>>(),
+        vec![39, 29, 32],
+        "三帧墨数"
+    );
+    assert_eq!(second[0].fliers[0].status, 0, "当帧退役");
+}
+
+/// P313 证人三：**负窗支上窗口那枚上界永远轮不到先到**。
+///
+/// 负窗支（`dy -4..-1`）的 `(xrow, yrow)` 是 `(|dy|, 0)` ⇒ `offset = xdiff ∈ {-1..=3}`，
+/// 于是下一步的 `next_offset = offset + 4 * (step + 1)` 最多走到 `3 + 4 * 4 = 19`，离 `40`
+/// 还差二十一格；而片段那一侧从 `2 * xrow` 起走，只剩 `5 - xrow` 步 ⇒ **暗片段下 20 格全部
+/// 止于片段界**，步数恰是 `5 - |dy|`（1/2/3/4）。P312 在正窗支上证的"两枚上界换人"在这里
+/// 根本不存在：那里窗口界先到 35 格、两界同至 4 格，这里 0/0。
+/// 天花板落在片段行号上——`dy -4` 只剩一步，只能读片段最后一列（字节 8/9）：fine 5 那两位
+/// 都是 `$80` ⇒ 整行 70 格全哑，换 set 5 fine 5（片段字节 9 = `$87`）同一行立刻有 23 格答话，
+/// 而其中 `xdiff +3`（`offset == 3`）那一列仍被门整列吃掉。
+#[test]
+fn the_window_ceiling_never_bites_first_where_rows_come_from_the_fragment_start() {
+    let (_probe, frag, _bits) = p307_base();
+    let dark = [0x80u8; 10];
+
+    // ---- 暗片段 + 负窗支：20 格的（offset, 步数, 谁止）全表。 ----
+    let mut table: Vec<(i16, i16, i16, char)> = Vec::new();
+    for dy in -4i16..=-1 {
+        for xdiff in [-1i8, 0, 1, 2, 3] {
+            let w = p312_sweep_cell(&frag, &dark, 2, 3, dy, xdiff);
+            let ender = match (w.stopped_by_fragment, w.stopped_by_window) {
+                (true, true) => 'B',
+                (true, false) => 'F',
+                (false, true) => 'W',
+                (false, false) => panic!("循环必然结束在某一枚上界上"),
+            };
+            assert_eq!(
+                (w.xrow, w.yrow),
+                (u8::try_from(dy.unsigned_abs()).expect("行距在 u8 内"), 0),
+                "dy {dy:+}：负窗支给的行距是 |dy|，列距恒 0"
+            );
+            for ask in &w.asks {
+                assert!(
+                    ask.first_index >= -1 && ask.second_index >= 0,
+                    "dy {dy:+} xdiff {xdiff:+}：负窗支最负的读数 {}/{}",
+                    ask.first_index,
+                    ask.second_index
+                );
+            }
+            table.push((
+                i16::from(w.xrow),
+                w.offset,
+                i16::try_from(w.asks.len()).expect("步数在 i16 内"),
+                ender,
+            ));
+        }
+    }
+    assert_eq!(
+        table,
+        vec![
+            (4, -1, 1, 'F'),
+            (4, 0, 1, 'F'),
+            (4, 1, 1, 'F'),
+            (4, 2, 1, 'F'),
+            (4, 3, 1, 'F'),
+            (3, -1, 2, 'F'),
+            (3, 0, 2, 'F'),
+            (3, 1, 2, 'F'),
+            (3, 2, 2, 'F'),
+            (3, 3, 2, 'F'),
+            (2, -1, 3, 'F'),
+            (2, 0, 3, 'F'),
+            (2, 1, 3, 'F'),
+            (2, 2, 3, 'F'),
+            (2, 3, 3, 'F'),
+            (1, -1, 4, 'F'),
+            (1, 0, 4, 'F'),
+            (1, 1, 4, 'F'),
+            (1, 2, 4, 'F'),
+            (1, 3, 4, 'F'),
+        ],
+        "负窗支 20 格：（xrow, offset, 步数, 谁止）——**全部止于片段界**"
+    );
+    assert_eq!(
+        table.iter().filter(|row| row.3 == 'F').count(),
+        20,
+        "止于片段界 20 格"
+    );
+    assert_eq!(
+        table.iter().filter(|row| row.3 == 'W').count(),
+        0,
+        "窗口界一次也没先到（P312 正窗支上它是 35 格）"
+    );
+    for (xrow, offset, steps, _) in &table {
+        assert_eq!(*steps, 5 - xrow, "xrow {xrow}：步数 = 5 - xrow");
+        assert!(
+            (-1..=3).contains(offset),
+            "负窗支的 offset 只有 -1..=3：{offset}"
+        );
+        let next = offset + 4 * steps;
+        assert!(
+            next < 40,
+            "就算再走一步，next_offset 也只有 {next}——窗口上界从未先到"
+        );
+    }
+
+    // ---- 最深的一次读数（`xdiff 0`，暗片段 ⇒ 走满步数）离 40 还差得远。 ----
+    let deepest = |dy: i16| -> i16 {
+        p312_sweep_cell(&frag, &dark, 2, 3, dy, 0)
+            .asks
+            .iter()
+            .map(|ask| ask.second_index)
+            .max()
+            .expect("至少一步")
+    };
+    assert_eq!(
+        (deepest(-4), deepest(-3), deepest(-2), deepest(-1)),
+        (1, 5, 9, 13),
+        "`xdiff 0` 那一列走满步数也只读到窗口第 1/5/9/13 格"
+    );
+
+    // ---- 每一步两次读的坐标：`dy -1`（四步）与 `dy -4`（一步）。 ----
+    let w = p312_sweep_cell(&frag, &dark, 2, 3, -1, 0);
+    assert_eq!(
+        w.asks
+            .iter()
+            .map(|ask| (
+                ask.step,
+                ask.first_frag,
+                ask.first_index,
+                ask.second_frag,
+                ask.second_index
+            ))
+            .collect::<Vec<_>>(),
+        vec![
+            (0, 2, 0, 3, 1),
+            (1, 4, 4, 5, 5),
+            (2, 6, 8, 7, 9),
+            (3, 8, 12, 9, 13),
+        ],
+        "`dy -1 xdiff 0`：起点 2、每步片段 +2 窗口 +4，最后一步读满片段 8/9"
+    );
+    let w4 = p312_sweep_cell(&frag, &dark, 2, 3, -4, 0);
+    assert_eq!(
+        w4.asks
+            .iter()
+            .map(|ask| (
+                ask.step,
+                ask.first_frag,
+                ask.first_index,
+                ask.second_frag,
+                ask.second_index
+            ))
+            .collect::<Vec<_>>(),
+        vec![(0, 8, 0, 9, 1)],
+        "`dy -4`：只剩一步，只读片段最后一列"
+    );
+    // 两道门在负窗支上的形状：`offset >= 0` 关首测，`offset != 3` 关第二测。
+    for xdiff in [-1i8, 0, 1, 2, 3] {
+        let cell = p312_sweep_cell(&frag, &dark, 2, 3, -2, xdiff);
+        for ask in &cell.asks {
+            assert_eq!(ask.first_ran, cell.offset >= 0, "xdiff {xdiff:+}：首测的门");
+            assert_eq!(
+                ask.second_ran,
+                cell.offset != 3,
+                "xdiff {xdiff:+}：第二测的门"
+            );
+        }
+    }
+
+    // ---- 天花板落在片段行号上：换一张最后一列亮着的图，同一列立刻有答。 ----
+    assert_eq!(
+        shrapnel_bitmap(3, 5)[8] & 0x7f,
+        0,
+        "fine 5 的片段字节 8 掩码后为空"
+    );
+    assert_eq!(
+        shrapnel_bitmap(3, 5)[9] & 0x7f,
+        0,
+        "fine 5 的片段字节 9 也是 `$80` ⇒ `dy -4` 整行哑"
+    );
+    let swap = shrapnel_bitmap(5, 5);
+    assert_eq!(swap[9] & 0x7f, 0x07, "set 5 fine 5 的片段字节 9 亮着");
+    let mut swapped = [0usize; 5];
+    for (col, xdiff) in [-1i8, 0, 1, 2, 3].iter().enumerate() {
+        for status in [2u8, 4] {
+            for pix in 0u8..=6 {
+                let cell = p312_sweep_cell(&frag, &swap, status, pix, -4, *xdiff);
+                if let Some(hit) = &cell.answered {
+                    swapped[col] += 1;
+                    assert_eq!(hit.step, 0, "`dy -4` 只有一步");
+                    assert_eq!(hit.frag, 9, "只能答在片段最后一列的奇数那一半");
+                    assert_eq!(hit.test, 1, "字节 8 空 ⇒ 只能是第二测");
+                }
+            }
+        }
+    }
+    assert_eq!(
+        swapped,
+        [2, 8, 9, 4, 0],
+        "set 5 fine 5 上 `dy -4` 那一行按列的答话格数（每列 14 枚姿态）——最右一列被门整列吃掉"
+    );
+    assert_eq!(
+        swapped.iter().sum::<usize>(),
+        23,
+        "fine 5 上整行 70 格全哑，换成字节 9 亮着的图就有 23 格答话"
+    );
+    // ---- 生产件对照：负窗支上记录式 ≡ `shrapnel_hits_flier`（本证人也要直接咬得到生产）。 ----
+    let mut answering = 0usize;
+    for dy in -4i16..=-1 {
+        for xdiff in [-1i8, 0, 1, 2, 3] {
+            for status in [2u8, 4] {
+                for pix in 0u8..=6 {
+                    let mut fliers = [Flier::default(); FLIER_SLOTS];
+                    fliers[0] = p309_at(&frag, status, status, pix, dy, xdiff, 0x20);
+                    let windows = sabotage_domain::flier_art::flier_bitmaps(&fliers);
+                    let sweep = p312_sweep(&frag, &fliers, &swap, &windows);
+                    let prod =
+                        sabotage_domain::shrapnel_hits_flier(&frag, &fliers, &swap, &windows);
+                    assert_eq!(
+                        sweep.answered.as_ref().map(|hit| hit.slot),
+                        prod,
+                        "负窗支 dy {dy:+} xdiff {xdiff:+} st {status} pix {pix}：记录式与生产结论不同"
+                    );
+                    if let Some(hit) = &sweep.answered {
+                        answering += 1;
+                        assert!(
+                            hit.index < 40,
+                            "答话的窗口下标 {index} 仍在这一张子图内",
+                            index = hit.index
+                        );
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(
+        answering, 115,
+        "负窗支（dy -4..=-1）280 格里会答的格数，全在 `offset -1..=2` 的四列上"
+    );
+
+    let same_column: Vec<Option<(i16, usize, i16)>> = [-1i8, 0, 1, 2, 3]
+        .iter()
+        .map(|&xdiff| {
+            p312_sweep_cell(&frag, &swap, 2, 3, -4, xdiff)
+                .answered
+                .map(|hit| (hit.step, hit.frag, hit.index))
+        })
+        .collect();
+    assert_eq!(
+        same_column,
+        vec![None, Some((0, 9, 1)), Some((0, 9, 2)), None, None],
+        "同一行同一姿态（`st 2 pix 3`）：窗口最前四字节里只有第 1/2 格亮着，于是 `xdiff 0/+1`          两格答在片段字节 9，`xdiff -1/+2` 两格读空，`offset == 3` 那一格连读都不给读"
+    );
+}
