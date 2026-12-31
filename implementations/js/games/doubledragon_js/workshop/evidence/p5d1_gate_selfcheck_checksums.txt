@@ -1,0 +1,18 @@
+# P5d1 校验和（闸门日志与电池复算件不入库 ⇒ 靠 run: 行钉住；重放＝node tools/run_gates.js 与 node tools/gate_selfcheck.js）
+# 电池三跑逐字节相同（cmp）：evidence/p5d1_gate_selfcheck.json == /tmp/sc_b.json == /tmp/sc_r2.json ⇒ 一条 run: 行覆盖三跑
+# md 为手抄件（doc: 行标明）：由 /tmp/gen_p5d1_md.py（sha256=da75f0dd0a2b5f860acf5328d1d3a5dd1b33af8bf0b6257997685d45f1d22a38）从 json＋两份 run_gates 日志转录，判读段是文字
+10c156237cf685c90ce6d9b5d3b60885ece111d5fe1ee583bd1e1b7dcf763e33  evidence/p5d1_gate_selfcheck.json
+8227b2792816dea5a05212864cb5d00ea35846d42ce3986a81c762ca200cbbc5  evidence/p5d1_gate_selfcheck.md
+doc: 8227b2792816dea5a05212864cb5d00ea35846d42ce3986a81c762ca200cbbc5  evidence/p5d1_gate_selfcheck.md   # 手抄件：数字全部由脚本从 json＋下列日志转录，非仪器直接产物
+run: b80f40325c60c3b53fe63adbb9079fb2c150f993929ad9f52f47eaac94709606  /tmp/rungates2.log   # 强化口径 13 条（`GATES: 13/13 OK`，逐帧像素 every 1f）⇒ md 第四节
+run: d57c55cbc7962f57d6b59049bfce83ddb5b252509f600455bfc4c79ff54a2ee2  /tmp/rungates_tr.log   # `--translated --skip-long` 9 条（`GATES: 9/9 OK`）⇒ md 第五节
+run: 79f42cc6b68651cbb390fb0415dbd133bd364709c3d4b4cb3b97674dc92b19ab  /tmp/sc_a.log   # 电池首跑 stdout（18 格 BAD=0；其 --json 即入库的 p5d1_gate_selfcheck.json）
+run: c8f69687d8edac91ec3fcf791c02373c091b4b304a0bcc2182b7fc45a68dd03a  /tmp/sc_b.log   # 电池第二跑 stdout（--json /tmp/sc_b.json 与入库件 cmp 逐字节同）
+run: 10c156237cf685c90ce6d9b5d3b60885ece111d5fe1ee583bd1e1b7dcf763e33  /tmp/sc_r2.json   # 电池第三跑的 --json（与入库件 cmp 逐字节同）
+run: f383a84fd3bd5873c85b502a701ee783e8d1e2d1fb7118df1ba88ec92fdfb9f1  /tmp/sc_r2.log   # 电池第三跑 stdout
+run: 105ee78cb4acd0db9444501d3c2ac0a9b763878da1126f09e2f032eef5876e8e  /tmp/rungates_buggydriver.log   # 仪器自纠⑤(v)/⑥ 的坏驱动版日志（klaus/apu/compile_diff 三条假红）
+tool: eacae86f0c7270795d613b6cb471110b0ac970b1aea34d4635d597444a3330ff  tools/machine_xcheck.js
+tool: a8c1aa358b1baee98add7951cfe135370d89656c53a95bddc0379f328d2d1a70  tools/apu_xcheck.js
+tool: e863ce98bb06d0f38b70139c2008e854bbf2463d1f2ba7d3860722e2fe6e2714  tools/compile_diff.js
+tool: 434efe483d156737b63f8ddd44fbeb4f25fb19f2eb3f9a2c0efc397cc1b0f46a  tools/run_gates.js
+tool: fb3046e6e424a2aeebcaea907f5e1cdf21b585c2a51f9b445a60ae2853eb92b1  tools/gate_selfcheck.js

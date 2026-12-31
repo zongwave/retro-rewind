@@ -1,0 +1,336 @@
+{
+ "generatedBy": "tools/gate_selfcheck.js",
+ "toolSha": {
+  "mx": "eacae86f0c727079",
+  "apu": "a8c1aa358b1baee9",
+  "cd": "e863ce98bb06d0f3"
+ },
+ "frames": {
+  "mx": 604,
+  "apu": 600,
+  "cd": 150
+ },
+ "injectionFrame": 600,
+ "tally": {
+  "cells": 18,
+  "基线": 3,
+  "catch": 8,
+  "blindRegistered": 7,
+  "bad": 0
+ },
+ "cells": [
+  {
+   "name": "BASE",
+   "cls": "基线",
+   "tool": "mx",
+   "mut": [],
+   "inject": "none",
+   "frames": 604,
+   "args": [
+    "--buf",
+    "--buf-every",
+    "1"
+   ],
+   "expectRc": 0,
+   "expectText": "MACHINE XCHECK PASS",
+   "gotRc": 0,
+   "ok": true,
+   "keyLine": "frame buffer diff px: 0 max packed delta: 0 | MACHINE XCHECK PASS (level: state + framebuffer 逐像素 every 1f + 终检, buf checks=605)"
+  },
+  {
+   "name": "S1",
+   "cls": "catch",
+   "tool": "mx",
+   "mut": [],
+   "inject": "ram",
+   "frames": 604,
+   "args": [
+    "--buf",
+    "--buf-every",
+    "1"
+   ],
+   "expectRc": 1,
+   "expectText": null,
+   "gotRc": 1,
+   "ok": true,
+   "keyLine": "MACHINE XCHECK FAIL"
+  },
+  {
+   "name": "S2",
+   "cls": "catch",
+   "tool": "mx",
+   "mut": [
+    "crashOurs"
+   ],
+   "inject": "none",
+   "frames": 604,
+   "args": [
+    "--buf",
+    "--buf-every",
+    "1"
+   ],
+   "expectRc": 1,
+   "expectText": null,
+   "gotRc": 1,
+   "ok": true,
+   "keyLine": "MACHINE XCHECK FAIL"
+  },
+  {
+   "name": "S3",
+   "cls": "blind",
+   "tool": "mx",
+   "mut": [
+    "crashOurs",
+    "nocrashcount"
+   ],
+   "inject": "none",
+   "frames": 604,
+   "args": [
+    "--buf",
+    "--buf-every",
+    "1"
+   ],
+   "expectRc": 0,
+   "expectText": "XCHECK PASS",
+   "gotRc": 0,
+   "ok": true,
+   "keyLine": "frame buffer diff px: 0 max packed delta: 0 | MACHINE XCHECK PASS (level: state + framebuffer 逐像素 every 1f + 终检, buf checks=601)"
+  },
+  {
+   "name": "P1",
+   "cls": "catch",
+   "tool": "mx",
+   "mut": [],
+   "inject": "ppuTransient",
+   "frames": 604,
+   "args": [
+    "--buf",
+    "--buf-every",
+    "1"
+   ],
+   "expectRc": 1,
+   "expectText": null,
+   "gotRc": 1,
+   "ok": true,
+   "keyLine": "frame 600: FRAMEBUFFER diff px 8099 (max packed delta 16742785) —— 状态同帧相等 ⇒ 纯像素分叉 | MACHINE XCHECK FAIL"
+  },
+  {
+   "name": "P2",
+   "cls": "blind",
+   "tool": "mx",
+   "mut": [],
+   "inject": "ppuTransient",
+   "frames": 604,
+   "args": [
+    "--buf"
+   ],
+   "expectRc": 0,
+   "expectText": "MACHINE XCHECK PASS",
+   "gotRc": 0,
+   "ok": true,
+   "keyLine": "frame buffer diff px: 0 max packed delta: 0 | MACHINE XCHECK PASS (level: state + 终检, buf checks=1)"
+  },
+  {
+   "name": "P3",
+   "cls": "catch",
+   "tool": "mx",
+   "mut": [],
+   "inject": "ppuPersist",
+   "frames": 604,
+   "args": [
+    "--buf"
+   ],
+   "expectRc": 1,
+   "expectText": null,
+   "gotRc": 1,
+   "ok": true,
+   "keyLine": "frame buffer MISMATCH ⇒ 判红（旧版只打印不判：画面分叉照样 PASS，已修） | MACHINE XCHECK FAIL"
+  },
+  {
+   "name": "P4",
+   "cls": "blind",
+   "tool": "mx",
+   "mut": [
+    "nojudge"
+   ],
+   "inject": "ppuPersist",
+   "frames": 604,
+   "args": [
+    "--buf"
+   ],
+   "expectRc": 0,
+   "expectText": "MACHINE XCHECK PASS",
+   "gotRc": 0,
+   "ok": true,
+   "keyLine": "frame buffer MISMATCH ⇒ 判红（旧版只打印不判：画面分叉照样 PASS，已修） | MACHINE XCHECK PASS (level: state + 终检, buf checks=1)"
+  },
+  {
+   "name": "X1",
+   "cls": "blind",
+   "tool": "mx",
+   "mut": [
+    "noexit"
+   ],
+   "inject": "ram",
+   "frames": 604,
+   "args": [
+    "--buf",
+    "--buf-every",
+    "1"
+   ],
+   "expectRc": 0,
+   "expectText": "MACHINE XCHECK FAIL",
+   "gotRc": 0,
+   "ok": true,
+   "keyLine": "MACHINE XCHECK FAIL"
+  },
+  {
+   "name": "X2",
+   "cls": "blind",
+   "tool": "mx",
+   "mut": [
+    "nojudge",
+    "noexit"
+   ],
+   "inject": "ppuPersist",
+   "frames": 604,
+   "args": [
+    "--buf"
+   ],
+   "expectRc": 0,
+   "expectText": "XCHECK PASS",
+   "gotRc": 0,
+   "ok": true,
+   "keyLine": "frame buffer MISMATCH ⇒ 判红（旧版只打印不判：画面分叉照样 PASS，已修） | MACHINE XCHECK PASS (level: state + 终检, buf checks=1)"
+  },
+  {
+   "name": "C1",
+   "cls": "catch",
+   "tool": "mx",
+   "mut": [],
+   "inject": "ppuTransient",
+   "frames": 604,
+   "args": [
+    "--compiled",
+    "--buf",
+    "--buf-every",
+    "1"
+   ],
+   "expectRc": 1,
+   "expectText": null,
+   "gotRc": 1,
+   "ok": true,
+   "keyLine": "frame 600: FRAMEBUFFER diff px 8099 (max packed delta 16742785) —— 状态同帧相等 ⇒ 纯像素分叉 | MACHINE XCHECK FAIL"
+  },
+  {
+   "name": "A1",
+   "cls": "catch",
+   "tool": "apu",
+   "mut": [
+    "apu_perturb"
+   ],
+   "inject": "none",
+   "frames": 600,
+   "args": [],
+   "expectRc": 1,
+   "expectText": "XCHECK FAIL",
+   "gotRc": 1,
+   "ok": true,
+   "keyLine": "XCHECK FAIL"
+  },
+  {
+   "name": "A2",
+   "cls": "blind",
+   "tool": "apu",
+   "mut": [
+    "apu_perturb",
+    "apu_norc"
+   ],
+   "inject": "none",
+   "frames": 600,
+   "args": [],
+   "expectRc": 0,
+   "expectText": "XCHECK FAIL",
+   "gotRc": 0,
+   "ok": true,
+   "keyLine": "XCHECK FAIL"
+  },
+  {
+   "name": "A0",
+   "cls": "基线",
+   "tool": "apu",
+   "mut": [],
+   "inject": "none",
+   "frames": 600,
+   "args": [],
+   "expectRc": 0,
+   "expectText": "XCHECK PASS",
+   "gotRc": 0,
+   "ok": true,
+   "keyLine": "XCHECK PASS"
+  },
+  {
+   "name": "D1",
+   "cls": "catch",
+   "tool": "cd",
+   "mut": [
+    "cd_forcediv"
+   ],
+   "inject": "none",
+   "frames": 150,
+   "args": [],
+   "expectRc": 1,
+   "expectText": "条指令起分歧",
+   "gotRc": 1,
+   "ok": true,
+   "keyLine": "frame 0: 第 -1 条指令起分歧（A 累计 8510 条 / B 累计 8510 条）"
+  },
+  {
+   "name": "D2",
+   "cls": "catch",
+   "tool": "cd",
+   "mut": [
+    "cd_forcecrash"
+   ],
+   "inject": "none",
+   "frames": 150,
+   "args": [],
+   "expectRc": 1,
+   "expectText": "抛错",
+   "gotRc": 1,
+   "ok": true,
+   "keyLine": "B frame100 抛错: gate_selfcheck: 强制抛错"
+  },
+  {
+   "name": "D3",
+   "cls": "blind",
+   "tool": "cd",
+   "mut": [
+    "cd_forcediv",
+    "cd_norc"
+   ],
+   "inject": "none",
+   "frames": 150,
+   "args": [],
+   "expectRc": 0,
+   "expectText": "条指令起分歧",
+   "gotRc": 0,
+   "ok": true,
+   "keyLine": "frame 0: 第 -1 条指令起分歧（A 累计 8510 条 / B 累计 8510 条）"
+  },
+  {
+   "name": "D0",
+   "cls": "基线",
+   "tool": "cd",
+   "mut": [],
+   "inject": "none",
+   "frames": 150,
+   "args": [],
+   "expectRc": 0,
+   "expectText": "无分歧",
+   "gotRc": 0,
+   "ok": true,
+   "keyLine": "frames=150 无分歧（对齐指令数一致）"
+  }
+ ]
+}
