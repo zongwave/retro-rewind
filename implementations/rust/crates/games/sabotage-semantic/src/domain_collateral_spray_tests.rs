@@ -34511,3 +34511,1148 @@ fn the_ff_gate_is_closed_form_and_the_blame_survives_a_second_reading() {
     assert_eq!(gates, 48, "P334 证人三：八局 × 六枚调用应当交出 48 枚门");
     assert_eq!(ff, 14, "P334 证人三：第二口径数到的 `$FF` 站与证人二不一致");
 }
+
+// ═══════════════════════════ P335：★七枚调用现场的代表现场（review §8 第 2 条）═══════════════════════════
+//
+// ★欠账是什么★：issue #1 那条 `2026-12-31T11:26:28Z` 的 P331 review 的 §8 第 2 条要的是
+// `$510E` 另外五枚 caller（`$4D46`/`$553B`/`$5628`/`$6089`/`$690F`）的★代表现场★与★进场 `C`★。
+// P333/P334 那本跨调用账只交得出 `$6B45`（波）与 `$6C2D`（枪）两枚 caller ⇒ 那本账的覆盖面只有两枚。
+// 本批把开车口径换成 P328 那块★会开枪的 ride★（★场景×带子×种子沿用 P328 探针实测能走到七枚现场的三格★），
+// 在★同一本走查★里同时记 P328 那本现场账（栈上六枚／交代 C）与 P333/P334 那本跨调用账（`$52E1`／`$52E0`）。
+//
+// ★栈上六枚怎么读★：★在 `JSR` 那一刻读★——`JSR` 还没压返回地址，`[$0101+SP..$0106+SP]`
+// 浅→深＝压栈顺序的反序（★口径同 P327/P329★）。
+// ★出处怎么钉★：凡是从记录表取的，本批★按 ROM 自己那枚 `LDA addr,X` 的地址再读一遍★，
+// 栈上那枚必须与它一字不差——出处是机器里的记录，不是工装抄来的常量。
+
+/// P335 工装：★栈上某一枚的出处规格★。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum P335Param {
+    /// ★这一枚应当等于现场那刻的 `[addr + X]`★（★ROM 自己的记录表★）。
+    Record(u16),
+    /// ★这一枚应当等于现场那刻的 `[addr + X] + 3`★（★`$6B39 CLC` + `$6B3A ADC #$03` 那一档★）。
+    RecordPlus3(u16),
+    /// ★这一枚应当等于★最近一次路过 `pc`（★调用者那枚 `PHA`★）时现读的 `A`★
+    /// （★不是 `JSR` 那刻的 `A`★——`JSR` 之前调用者又 `LDA` 过好几回★）。
+    PushedAt(u16),
+    /// ★这一枚是 ROM 写死的常量★。
+    Fixed(u8),
+}
+
+/// P335 工装：七枚现场★栈上六枚（浅→深）★的出处（★逐枚现抄 `sabotage_js/docs/DISASSEMBLY.md`★）。
+/// 顺序与 [`P328_SITES`] 同序。
+const P335_RECIPES: [[P335Param; 6]; 7] = [
+    // `$4D46 explode_para`：`PHA`（★自己那枚 `PHA` 前攥着的 `A`★） / `$436F,X` / `#00` / `$4370,X` / `#00` / `#00`
+    [
+        P335Param::Fixed(0x00),
+        P335Param::Fixed(0x00),
+        P335Param::Record(0x4370),
+        P335Param::Fixed(0x00),
+        P335Param::Record(0x436F),
+        P335Param::PushedAt(0x4D36),
+    ],
+    // `$553B TestShrpHitPara_Explode`：`PHA`（★自己那枚 `PHA` 前攥着的 `A`★） / `$436F,X` / `#00` / `$4371,X` / `#00` / `#$01`
+    [
+        P335Param::Fixed(0x01),
+        P335Param::Fixed(0x00),
+        P335Param::Record(0x4371),
+        P335Param::Fixed(0x00),
+        P335Param::Record(0x436F),
+        P335Param::PushedAt(0x5529),
+    ],
+    // `$5628 TestShrpHitPara_Clash`：`#$02` / `$4347,X` / `$4348,X` / `$4346,X` / `$434D,X` / `#00`
+    [
+        P335Param::Fixed(0x00),
+        P335Param::Record(0x434D),
+        P335Param::Record(0x4346),
+        P335Param::Record(0x4348),
+        P335Param::Record(0x4347),
+        P335Param::Fixed(0x02),
+    ],
+    // `$6089 TestParaShot_HitBody`：`PHA`（★自己那枚 `PHA` 前攥着的 `A`★） / `$436F,X` / `#00` / `$4371,X` / `#00` / `#$02`
+    [
+        P335Param::Fixed(0x02),
+        P335Param::Fixed(0x00),
+        P335Param::Record(0x4371),
+        P335Param::Fixed(0x00),
+        P335Param::Record(0x436F),
+        P335Param::PushedAt(0x6065),
+    ],
+    // `$690F TestFlierShot_FlierHit`：`#$02` / `$4347,X` / `$4348,X` / `$4346,X` / `$434D,X` / `$434E,X`
+    [
+        P335Param::Record(0x434E),
+        P335Param::Record(0x434D),
+        P335Param::Record(0x4346),
+        P335Param::Record(0x4348),
+        P335Param::Record(0x4347),
+        P335Param::Fixed(0x02),
+    ],
+    // `$6B45 add_bomb_shrapnel` 的下一枚：`#00` / `#00` / `$6B57,X` / `$6B53,X+3` / `$6B55,X` / `#$03`
+    [
+        P335Param::Fixed(0x00),
+        P335Param::Fixed(0x00),
+        P335Param::Record(0x6B57),
+        P335Param::RecordPlus3(0x6B53),
+        P335Param::Record(0x6B55),
+        P335Param::Fixed(0x03),
+    ],
+    // `$6C2D explode_gun`：`#$FC` / `#$00` / `#$A4` / `#$02` / `#$12` / `#$04`（★六枚全常量★）
+    [
+        P335Param::Fixed(0xFC),
+        P335Param::Fixed(0x00),
+        P335Param::Fixed(0xA4),
+        P335Param::Fixed(0x02),
+        P335Param::Fixed(0x12),
+        P335Param::Fixed(0x04),
+    ],
+];
+
+/// P335 工装：★`PushedAt` 那三枚的 `PHA` 现场→现场序号★（★证人一逐枚与 `P335_RECIPES` 对账★）。
+///
+/// `$4D36`／`$5529`／`$6065` 是★调用者压上自己那枚参数★的 `PHA`；这三枚的★栈位最深★，
+/// 压完又 `LDA` 过好几回才 `JSR` ⇒ ★只有「路过那枚 `PHA` 那刻的 `A`」才是它的出处★。
+const P335_PUSH_SITES: [(u16, usize); 3] = [(0x4D36, 0), (0x5529, 1), (0x6065, 3)];
+
+/// P335 工装：七枚现场的★名目★（★只给探针与冻表用★）。
+const P335_NAMES: [&str; 7] = [
+    "explode_para",
+    "shrp_hits_para",
+    "shrp_clash_flier",
+    "para_shot",
+    "flier_shot",
+    "bomb_wave",
+    "explode_gun",
+];
+
+/// P335 现场：★一枚 `JSR $510E`★的整本账（★现场六枚＋跨调用两本★）。
+#[derive(Debug, Clone)]
+struct P335Field {
+    /// ★`JSR $510E` 那条指令自己的地址★。
+    caller: u16,
+    /// 第几帧。
+    frame: u32,
+    /// ★现场那刻的 `X`★（★记录表的下标★）。
+    x: u8,
+    /// ★现场那刻的 `A`★。
+    a: u8,
+    /// ★`JSR` 那刻的 C★（★`JSR` 不动标志 ⇒ 这枚就是调用者交下来的 C★）。
+    c_handed: bool,
+    /// ★栈上六枚（浅→深）★。
+    stack: [u8; 6],
+    /// ★`P335_RECIPES` 里 `Record`/`RecordPlus3` 那几枚的现场现读★（★非记录档填 0★）。
+    record: [u8; 6],
+    /// ★本次调用之前最近一次路过该现场的 `PHA` 时现读的 `A`★（★`PushedAt` 那枚的出处★）。
+    a_at_push: Option<u8>,
+    /// 进门那刻的 `[$52E1]`。
+    tmp_at_entry: u8,
+    /// 走到 `$526B RTS` 那刻的 `[$52E1]`。
+    tmp_at_rts: u8,
+    /// 下一次进 `$510E` 那刻再读的 `[$52E1]`。
+    tmp_at_next_entry: Option<u8>,
+    /// ★本次调用头一枚 `$5164` 那刻的 C★（★没走到＝`None`★）。
+    first_carry_in: Option<bool>,
+    /// ★`$51A4` 的到访枚数＝真造出的弹片数★。
+    frags: usize,
+    /// ★`$5198` 的放弃枚数★。
+    gave_up: usize,
+    /// ★`$523A` 那刻 C=1 的枚数★。
+    carry_out: usize,
+    /// 走过 `$5141`（★摆 1★）。
+    pos75_one: bool,
+    /// 走过 `$514E`（★摆 `$FF`★）。
+    pos75_ff: bool,
+    /// ★`$523D` 读到 0 的枚数★（★非 0 ⇒ 这一枚真走了复用支★）。
+    read_at_zero: usize,
+    /// ★路过 `$5242` 的枚数★。
+    dec_passed: usize,
+    /// ★路过 `$5242` 时 `[$52E0]` 的旧值＝ 0 的枚数★（★`$FF` 回卷档唯一可能的来路★）。
+    dec_from_zero: usize,
+    /// 本次调用里 `$5251` 写掉的（槽号，色）。
+    writes: Vec<(u8, u8)>,
+    /// 本次调用里 `$5254` 读到的（槽号，色）。
+    reads: Vec<(u8, u8)>,
+    /// ★头一枚写之前就读过 `$52E1` 的次数★。
+    stale_reads: usize,
+    /// 走完这枚调用花掉的指令条数。
+    steps: u64,
+}
+
+/// P335 工装：一局 ride 的整本现场账。
+#[derive(Debug)]
+struct P335Ride {
+    /// 场景名目。
+    label: &'static str,
+    seed: u32,
+    /// ★`boot_quiet_game` 之后、开车之前现读的 `[$52E1]`★（★「头一枚进门的色＝开机值」的基准★）。
+    boot_tmp: u8,
+    /// 实际跑掉的帧数。
+    frames: u32,
+    /// 收车时的 pc。
+    end_pc: u16,
+    /// 走过的指令条数。
+    steps: u64,
+    calls: Vec<P335Field>,
+    /// ★进了 `$510E` 却没回到该现场返回点的调用数★（★必须为零★）。
+    unclosed: usize,
+    /// ★进门时上一枚调用还没收摊★（★嵌套＝现场账不可信★）。
+    reentered_inside: usize,
+    /// `$52E1` 的别名写探针。
+    alias_hits: Vec<(u64, u16, u8, u8)>,
+}
+
+/// P335 工装：★会开枪的 ride + 跨调用走查★——开车口径与 [`p328_ride_sites`] 一字不差
+/// （★同一套 `P328Scene`/`Tape`，一帧上限四十万条，离开 `MAIN` 即收车★），
+/// 但每枚 `JSR $510E` 交回一枚 [`P335Field`]：★栈上六枚＋出处现读＋交代 C＋`$52E1` 进出口＋
+/// `$52E0` 的读零/路过 `DEC`/旧值零★。
+fn p335_ride_fields(
+    seed: u32,
+    frames: u32,
+    scene: P328Scene,
+    tape: Tape,
+    label: &'static str,
+) -> P335Ride {
+    let mut m = boot_quiet_game(seed);
+    let boot_tmp = m.peek(P333_TMP);
+    seed_rng(&mut m, seed);
+    match scene {
+        P328Scene::Bare => {}
+        P328Scene::Bomber => seed_bomber_wave(&mut m),
+        P328Scene::Para => p328_seed_para_wave(&mut m),
+    }
+    let was_fused = m.defuse_routines(true);
+    let mut ride = P335Ride {
+        label,
+        seed,
+        boot_tmp,
+        frames: 0,
+        end_pc: m.cpu.pc,
+        steps: 0,
+        calls: Vec::new(),
+        unclosed: 0,
+        reentered_inside: 0,
+        alias_hits: Vec::new(),
+    };
+    let mut model = m.peek(P333_TMP);
+    let mut written: Option<u8> = None;
+    let mut push_a: [Option<u8>; 7] = [None; 7];
+    let mut pending: Option<(usize, P335Field)> = None;
+    let mut open: Option<(usize, P335Field)> = None;
+    let mut left_the_routine = true;
+    let mut inside = false;
+    for frame in 0..frames {
+        match tape {
+            Tape::Quiet => {}
+            Tape::Fire { aim, on, period } => {
+                m.set_paddle(0, aim);
+                m.button_down(0, frame % period < on);
+            }
+            Tape::Sweep { on, period, sweep } => {
+                let phase = std::f64::consts::TAU * f64::from(frame) / sweep;
+                m.set_paddle(0, 0.5 + 0.45 * phase.sin());
+                m.button_down(0, frame % period < on);
+            }
+        }
+        let mut steps_in_frame = 0u64;
+        loop {
+            let pc = m.cpu.pc;
+            if let Some(index) = P328_SITES.iter().position(|&site| site == pc) {
+                let sp = m.cpu.sp;
+                let stack: [u8; 6] =
+                    std::array::from_fn(|k| m.peek(0x0100 + u16::from(sp) + 1 + k as u16));
+                let x = m.cpu.x;
+                let record: [u8; 6] = std::array::from_fn(|k| match P335_RECIPES[index][k] {
+                    P335Param::Record(addr) | P335Param::RecordPlus3(addr) => {
+                        m.peek(addr + u16::from(x))
+                    }
+                    _ => 0,
+                });
+                pending = Some((
+                    index,
+                    P335Field {
+                        caller: pc,
+                        frame,
+                        x,
+                        a: m.cpu.a,
+                        c_handed: m.cpu.c,
+                        stack,
+                        record,
+                        a_at_push: push_a[index].take(),
+                        tmp_at_entry: 0,
+                        tmp_at_rts: 0,
+                        tmp_at_next_entry: None,
+                        first_carry_in: None,
+                        frags: 0,
+                        gave_up: 0,
+                        carry_out: 0,
+                        pos75_one: false,
+                        pos75_ff: false,
+                        read_at_zero: 0,
+                        dec_passed: 0,
+                        dec_from_zero: 0,
+                        writes: Vec::new(),
+                        reads: Vec::new(),
+                        stale_reads: 0,
+                        steps: ride.steps,
+                    },
+                ));
+            }
+            if !inside {
+                if let Some((_, index)) = P335_PUSH_SITES.iter().find(|(site, _)| *site == pc) {
+                    push_a[*index] = Some(m.cpu.a);
+                }
+            }
+            if pc == P333_ROUTINE_ENTRY {
+                if !left_the_routine && open.is_some() {
+                    ride.reentered_inside += 1;
+                }
+                left_the_routine = false;
+                inside = true;
+                if let Some((index, mut field)) = pending.take() {
+                    field.tmp_at_entry = m.peek(P333_TMP);
+                    open = Some((index, field));
+                }
+            }
+            if !(P333_ROUTINE_ENTRY..=P333_ROUTINE_RTS).contains(&pc) {
+                left_the_routine = true;
+            }
+            if inside {
+                match pc {
+                    P334_LDA_ONE => {
+                        if let Some((_, field)) = open.as_mut() {
+                            field.pos75_one = true;
+                        }
+                    }
+                    P334_LDA_FF => {
+                        if let Some((_, field)) = open.as_mut() {
+                            field.pos75_ff = true;
+                        }
+                    }
+                    P334_POS75_READ => {
+                        if let Some((_, field)) = open.as_mut() {
+                            if m.peek(P334_POS75) == 0 {
+                                field.read_at_zero += 1;
+                            }
+                        }
+                    }
+                    P334_POS75_DEC => {
+                        if let Some((_, field)) = open.as_mut() {
+                            field.dec_passed += 1;
+                            if m.peek(P334_POS75) == 0 {
+                                field.dec_from_zero += 1;
+                            }
+                        }
+                    }
+                    P327_RNG_IN => {
+                        if let Some((_, field)) = open.as_mut() {
+                            if field.first_carry_in.is_none() {
+                                field.first_carry_in = Some(m.cpu.c);
+                            }
+                        }
+                    }
+                    P327_USE_SLOT => {
+                        if let Some((_, field)) = open.as_mut() {
+                            field.frags += 1;
+                        }
+                    }
+                    P327_GIVE_UP_GATE => {
+                        if let Some((_, field)) = open.as_mut() {
+                            if m.cpu.y < 3 {
+                                field.gave_up += 1;
+                            }
+                        }
+                    }
+                    P327_Y_FINAL => {
+                        if let Some((_, field)) = open.as_mut() {
+                            if m.cpu.c {
+                                field.carry_out += 1;
+                            }
+                        }
+                    }
+                    P333_TMP_WRITE => {
+                        if let Some((_, field)) = open.as_mut() {
+                            field.writes.push((m.cpu.x, m.cpu.a));
+                        }
+                        written = Some(m.cpu.a);
+                    }
+                    P333_TMP_READ => {
+                        if let Some((_, field)) = open.as_mut() {
+                            field.reads.push((m.cpu.x, m.peek(P333_TMP)));
+                            if field.writes.is_empty() {
+                                field.stale_reads += 1;
+                            }
+                        }
+                    }
+                    P333_ROUTINE_RTS => {
+                        if let Some((_, field)) = open.as_mut() {
+                            field.tmp_at_rts = m.peek(P333_TMP);
+                        }
+                        inside = false;
+                    }
+                    _ => {}
+                }
+            }
+            if let Some((index, _)) = open.as_ref() {
+                if pc == P328_RETURNS[*index] {
+                    let (_, mut done) = open.take().unwrap_or_else(|| unreachable!());
+                    done.steps = ride.steps - done.steps;
+                    if let Some(previous) = ride.calls.last_mut() {
+                        previous.tmp_at_next_entry = Some(done.tmp_at_entry);
+                    }
+                    ride.calls.push(done);
+                    inside = false;
+                }
+            }
+            m.step();
+            ride.steps += 1;
+            steps_in_frame += 1;
+            assert!(
+                !m.cpu.crashed,
+                "P335 种子 {seed} 第 {frame} 帧：走查把机器跑崩在 pc {:#06X}（帧内第 {steps_in_frame} 条）",
+                m.cpu.pc
+            );
+            let got = m.peek(P333_TMP);
+            let expected = written.take().unwrap_or(model);
+            if got != expected {
+                ride.alias_hits.push((ride.steps, pc, expected, got));
+            }
+            model = got;
+            if m.cpu.pc == MAIN || m.cpu.pc == KEYLOOP || steps_in_frame >= 400_000 {
+                break;
+            }
+        }
+        ride.frames = frame + 1;
+        if open.take().is_some() {
+            ride.unclosed += 1;
+        }
+        pending = None;
+        if m.cpu.pc != MAIN {
+            ride.end_pc = m.cpu.pc;
+            break;
+        }
+    }
+    m.defuse_routines(was_fused);
+    ride.end_pc = m.cpu.pc;
+    ride
+}
+
+/// P335 探针（★`#[ignore]`★）：三块 P328 实测能走到七枚现场的板，逐枚现场交出什么？
+#[test]
+#[ignore]
+fn p335_probe_the_fields_of_the_seven_call_sites() {
+    let rides: [(&'static str, P328Scene, Tape, u32); 3] = [
+        (
+            "bare-fire",
+            P328Scene::Bare,
+            Tape::Fire {
+                aim: 0.5,
+                on: 3,
+                period: 4,
+            },
+            6,
+        ),
+        (
+            "bare-sweep",
+            P328Scene::Bare,
+            Tape::Sweep {
+                on: 3,
+                period: 4,
+                sweep: 96.0,
+            },
+            3,
+        ),
+        ("bomber-quiet", P328Scene::Bomber, Tape::Quiet, 0),
+    ];
+    for (label, scene, tape, seed) in rides {
+        let started = std::time::Instant::now();
+        let ride = p335_ride_fields(seed, 900, scene, tape, label);
+        println!(
+            "=== ride {label} seed {seed}：{} 帧／{} 条／{:.1}s／收车 {:#06X}／调用 {} 枚／未收尾 {}／嵌套 {}／别名写 {}",
+            ride.frames,
+            ride.steps,
+            started.elapsed().as_secs_f64(),
+            ride.end_pc,
+            ride.calls.len(),
+            ride.unclosed,
+            ride.reentered_inside,
+            ride.alias_hits.len(),
+        );
+        for (index, name) in P335_NAMES.iter().enumerate() {
+            let site = P328_SITES[index];
+            let mine: Vec<&P335Field> = ride.calls.iter().filter(|c| c.caller == site).collect();
+            if mine.is_empty() {
+                println!("  - {name} {site:#06X}：★0 枚★");
+                continue;
+            }
+            let first = mine.first().unwrap_or_else(|| unreachable!());
+            println!(
+                "  - {name} {site:#06X}：{} 枚／交代C {}/{}／弹片 {}／放弃 {}／出进位 {}／首枚进场C {:?}／pos75 one/ff {}/{}",
+                mine.len(),
+                mine.iter().filter(|c| !c.c_handed).count(),
+                mine.iter().filter(|c| c.c_handed).count(),
+                mine.iter().map(|c| c.frags).sum::<usize>(),
+                mine.iter().map(|c| c.gave_up).sum::<usize>(),
+                mine.iter().map(|c| c.carry_out).sum::<usize>(),
+                mine.iter().map(|c| c.first_carry_in).collect::<Vec<_>>(),
+                usize::from(first.pos75_one),
+                usize::from(first.pos75_ff),
+            );
+            println!(
+                "      首枚现场：f{} X={:#04X} A={:#04X} 栈[{:02X},{:02X},{:02X},{:02X},{:02X},{:02X}] 记录[{:02X},{:02X},{:02X},{:02X},{:02X},{:02X}]",
+                first.frame, first.x, first.a, first.stack[0], first.stack[1], first.stack[2],
+                first.stack[3], first.stack[4], first.stack[5], first.record[0], first.record[1],
+                first.record[2], first.record[3], first.record[4], first.record[5],
+            );
+            println!(
+                "      首枚跨调用账：进 {:#04X} 出 {:#04X} 下次进 {:?}／写 {:?}／读 {:?}／陈旧 {}／步 {}／读零 {}／路过DEC {}／DEC旧值零 {}",
+                first.tmp_at_entry,
+                first.tmp_at_rts,
+                first.tmp_at_next_entry,
+                first.writes,
+                first.reads,
+                first.stale_reads,
+                first.steps,
+                first.read_at_zero,
+                first.dec_passed,
+                first.dec_from_zero,
+            );
+        }
+    }
+}
+
+/// P335 工装：★现场地址 → `P328_SITES` 里的序号★（★认不出的现场直接响，绝不悄悄落到 0★）。
+fn p335_site_index(caller: u16) -> usize {
+    P328_SITES
+        .iter()
+        .position(|&site| site == caller)
+        .unwrap_or_else(|| panic!("P335 工装：认出不存在的调用现场 {caller:#06X}"))
+}
+
+/// P335 工装：★现场名目★（★ROM 自己的名字取自 `DISASSEMBLY.md`★）。
+fn p335_site_name(caller: u16) -> &'static str {
+    P335_NAMES[p335_site_index(caller)]
+}
+
+/// P335 工装：★把一枚现场压成一行字面串★（★冻表口径★）——
+/// ★走过的指令条数随走查口径漂移，不进串★。
+fn p335_field_row(label: &str, field: &P335Field) -> String {
+    let stack: Vec<String> = field
+        .stack
+        .iter()
+        .map(|byte| format!("{byte:02X}"))
+        .collect();
+    format!(
+        "{label} {} f{} X={:02X} A={:02X} 交代C={} 栈[{}] 弹{} 放{} 出位{} 首C={:?} pos75={} 色进{:02X} 色出{:02X} DEC{}/旧零{} 读零{} 陈旧{}",
+        p335_site_name(field.caller),
+        field.frame,
+        field.x,
+        field.a,
+        u8::from(field.c_handed),
+        stack.join(","),
+        field.frags,
+        field.gave_up,
+        field.carry_out,
+        field.first_carry_in,
+        if field.pos75_ff {
+            "ff"
+        } else {
+            "one"
+        },
+        field.tmp_at_entry,
+        field.tmp_at_rts,
+        field.dec_passed,
+        field.dec_from_zero,
+        field.read_at_zero,
+        field.stale_reads,
+    )
+}
+
+/// P335 工装：三块板的★开车口径★（★沿用 P328 探针实测「七枚现场一枚不漏」的那三格★）。
+const P335_RIDES: [(&str, P328Scene, Tape, u32); 3] = [
+    (
+        "bare-fire",
+        P328Scene::Bare,
+        Tape::Fire {
+            aim: 0.5,
+            on: 3,
+            period: 4,
+        },
+        6,
+    ),
+    (
+        "bare-sweep",
+        P328Scene::Bare,
+        Tape::Sweep {
+            on: 3,
+            period: 4,
+            sweep: 96.0,
+        },
+        3,
+    ),
+    ("bomber-quiet", P328Scene::Bomber, Tape::Quiet, 0),
+];
+
+/// P335 工装：★一条 ride 的 caller 序列★（★字符＝`P328_SITES` 里的序号★）。
+fn p335_caller_sequence(ride: &P335Ride) -> String {
+    ride.calls
+        .iter()
+        .map(|field| {
+            let index =
+                u8::try_from(p335_site_index(field.caller)).unwrap_or_else(|_| unreachable!());
+            char::from(b'0' + index)
+        })
+        .collect()
+}
+
+/// P335 工装：★一条 ride 的跨 caller 色交接账★压成一行（★冻表口径★）。
+fn p335_handover_row(ride: &P335Ride) -> String {
+    let mut handed = 0_usize;
+    let mut cross = 0_usize;
+    for pair in ride.calls.windows(2) {
+        if pair[0].tmp_at_next_entry == Some(pair[0].tmp_at_rts) {
+            handed += 1;
+        }
+        if pair[0].caller != pair[1].caller {
+            cross += 1;
+        }
+    }
+    let first = ride.calls.first().unwrap_or_else(|| unreachable!());
+    let stale: usize = ride.calls.iter().map(|field| field.stale_reads).sum();
+    format!(
+        "{} 调用{} 序列{} 交接成立{} 跨caller交接{} 色进首枚={:02X} 开机={:02X} 陈旧{}",
+        ride.label,
+        ride.calls.len(),
+        p335_caller_sequence(ride),
+        handed,
+        cross,
+        first.tmp_at_entry,
+        ride.boot_tmp,
+        stale,
+    )
+}
+
+/// P335 探针（★`#[ignore]`★）：★逐字打印三张冻表★——证人里的字面串一律取自这里，
+/// 另附★候选判据的违例枚数★（★违例非零的判据不得写进证人★）。
+#[test]
+#[ignore]
+fn p335_probe_the_frozen_rows() {
+    let mut field_rows: Vec<String> = Vec::new();
+    let mut handover_rows: Vec<String> = Vec::new();
+    let mut calls = 0_usize;
+    let mut dec_total = 0_usize;
+    let mut dec_from_zero_total = 0_usize;
+    let mut frags_total = 0_usize;
+    let mut read_zero_total = 0_usize;
+    let mut bad_first_c = 0_usize;
+    let mut bad_pos75 = 0_usize;
+    let mut bad_stale = 0_usize;
+    let mut bad_ledger = 0_usize;
+    let mut bad_ff_ledger = 0_usize;
+    let mut bad_one_ledger = 0_usize;
+    let mut bad_handover = 0_usize;
+    for (label, scene, tape, seed) in P335_RIDES {
+        let ride = p335_ride_fields(seed, 900, scene, tape, label);
+        println!(
+            "── ride {label} seed {seed}：帧{} 条{} 收车{:#06X} 调用{} 未收尾{} 嵌套{} 别名{} 开机色{:02X}",
+            ride.frames,
+            ride.steps,
+            ride.end_pc,
+            ride.calls.len(),
+            ride.unclosed,
+            ride.reentered_inside,
+            ride.alias_hits.len(),
+            ride.boot_tmp,
+        );
+        handover_rows.push(p335_handover_row(&ride));
+        let mut by_site: BTreeMap<u16, Vec<&P335Field>> = BTreeMap::new();
+        for field in &ride.calls {
+            by_site.entry(field.caller).or_default().push(field);
+        }
+        for site in P328_SITES {
+            if let Some(fields) = by_site.get(&site) {
+                let first = fields.first().unwrap_or_else(|| unreachable!());
+                field_rows.push(p335_field_row(label, first));
+            }
+        }
+        for field in &ride.calls {
+            if field.first_carry_in != Some(false) {
+                bad_first_c += 1;
+                println!(
+                    "   违例·首C {label} {:#06X} f{} → {:?}",
+                    field.caller, field.frame, field.first_carry_in
+                );
+            }
+            if field.pos75_one == field.pos75_ff {
+                bad_pos75 += 1;
+                println!(
+                    "   违例·pos75 {label} {:#06X} f{}",
+                    field.caller, field.frame
+                );
+            }
+            if field.stale_reads != 0 {
+                bad_stale += 1;
+            }
+            if field.dec_passed != field.frags.saturating_sub(field.read_at_zero) {
+                bad_ledger += 1;
+                println!(
+                    "   违例·弹片账 {label} {:#06X} f{} 弹{} DEC{} 读零{}",
+                    field.caller, field.frame, field.frags, field.dec_passed, field.read_at_zero
+                );
+            }
+            if field.pos75_ff && field.dec_passed != field.frags {
+                bad_ff_ledger += 1;
+            }
+            if !field.pos75_ff && field.frags > 0 && field.read_at_zero + 1 != field.frags {
+                bad_one_ledger += 1;
+                println!(
+                    "   违例·摆1 {label} {:#06X} f{} 弹{} 读零{}",
+                    field.caller, field.frame, field.frags, field.read_at_zero
+                );
+            }
+            calls += 1;
+            dec_total += field.dec_passed;
+            dec_from_zero_total += field.dec_from_zero;
+            frags_total += field.frags;
+            read_zero_total += field.read_at_zero;
+        }
+        for pair in ride.calls.windows(2) {
+            if pair[0].tmp_at_next_entry != Some(pair[0].tmp_at_rts) {
+                bad_handover += 1;
+            }
+        }
+    }
+    println!("=== P335_FIELD_ROWS（{} 行）===", field_rows.len());
+    for row in &field_rows {
+        println!("    \"{row}\",");
+    }
+    println!("=== P335_HANDOVER_ROWS（{} 行）===", handover_rows.len());
+    for row in &handover_rows {
+        println!("    \"{row}\",");
+    }
+    println!("=== 总账 ===");
+    println!(
+        "    ({calls}, {dec_total}, {frags_total}, {read_zero_total}) // 调用／路过DEC／弹片／读零"
+    );
+    println!("    dec_from_zero 总 = {dec_from_zero_total}");
+    println!(
+        "    违例·首C {bad_first_c}／pos75 {bad_pos75}／陈旧 {bad_stale}／弹片账 {bad_ledger}"
+    );
+    println!("    违例·FF账 {bad_ff_ledger}／摆1账 {bad_one_ledger}／交接 {bad_handover}");
+}
+
+/// P335 冻表：★每块板 × 该板到访过的每枚现场，头一枚调用的代表现场★
+/// （★出处＝`#[ignore]` 探针 `p335_probe_the_frozen_rows`，逐字照抄★）。
+///
+/// 逐枚读法：`弹`＝`$51A4` 的到访枚数＝真造出的弹片数；`放`＝`$5198` 的放弃枚数；
+/// `出位`＝`$523A` 那刻 C=1 的枚数；`首C`＝头一枚 `$5164` 那刻的进场 C；
+/// `pos75`＝`ff`＝这枚调用走过 `$514E` 摆 `$FF` 那一支（★走过它必然也路过 `$5141` 摆 1★）、
+/// `one`＝只走了摆 1 的直落；`色进`／`色出`＝进门与走到 `$526B` 时的 `[$52E1]`；
+/// `DEC`＝路过 `$5242` 的枚数、`旧零`＝其中旧值为 0 的枚数（★回卷档，★恒 0★）；
+/// `读零`＝`$523D` 读到 0 的枚数（★非 0 ⇒ 那枚弹片真走了复用支★）。
+const P335_FIELD_ROWS: [&str; 9] = [
+    // bare-fire（种子 6）：`$4D46`／`$553B`／`$690F` 三枚现场
+    "bare-fire explode_para f708 X=00 A=00 交代C=0 栈[00,00,B6,00,22,00] 弹7 放0 出位0 首C=Some(false) pos75=one 色进07 色出07 DEC1/旧零0 读零6 陈旧0",
+    "bare-fire shrp_hits_para f697 X=00 A=01 交代C=0 栈[01,00,94,00,22,01] 弹3 放0 出位1 首C=Some(false) pos75=ff 色进07 色出07 DEC3/旧零0 读零0 陈旧0",
+    "bare-fire flier_shot f71 X=00 A=00 交代C=0 栈[00,03,04,04,0F,02] 弹13 放0 出位0 首C=Some(false) pos75=ff 色进00 色出08 DEC13/旧零0 读零0 陈旧0",
+    // bare-sweep（种子 3）：`$4D46`／`$5628`／`$6089`／`$690F` 四枚现场
+    "bare-sweep explode_para f613 X=00 A=00 交代C=0 栈[00,00,B5,00,1F,00] 弹9 放0 出位0 首C=Some(false) pos75=one 色进08 色出07 DEC1/旧零0 读零8 陈旧0",
+    "bare-sweep shrp_clash_flier f126 X=00 A=00 交代C=1 栈[00,FD,04,05,1E,02] 弹13 放1 出位0 首C=Some(false) pos75=one 色进08 色出07 DEC1/旧零0 读零12 陈旧0",
+    "bare-sweep para_shot f244 X=00 A=02 交代C=1 栈[02,00,49,00,17,00] 弹9 放0 出位4 首C=Some(false) pos75=one 色进07 色出07 DEC1/旧零0 读零8 陈旧0",
+    "bare-sweep flier_shot f108 X=00 A=00 交代C=1 栈[00,FD,04,06,08,02] 弹14 放0 出位0 首C=Some(false) pos75=one 色进00 色出03 DEC1/旧零0 读零13 陈旧0",
+    // bomber-quiet（种子 0）：P333/P334 唯一见过的两枚现场，留作与前批同口径的接缝
+    "bomber-quiet bomb_wave f38 X=01 A=00 交代C=0 栈[00,00,9E,03,13,03] 弹15 放0 出位0 首C=Some(false) pos75=one 色进00 色出04 DEC1/旧零0 读零14 陈旧0",
+    "bomber-quiet explode_gun f38 X=A8 A=FC 交代C=0 栈[FC,00,A4,02,12,04] 弹17 放0 出位17 首C=Some(false) pos75=one 色进04 色出07 DEC1/旧零0 读零16 陈旧0",
+];
+
+/// P335 证人一（★review §8 第 2 条的正面交账★）：★`$510E` 的七枚 caller 每一枚都交出代表现场，
+/// 而且栈上六枚逐枚对上 ROM 自己的出处★。
+///
+/// * ①★七枚现场全到访★：三块板的★到访并集＝`P328_SITES` 全七枚★（★P333/P334 那两本账只有
+///   `$6B45`/`$6C2D` 两枚★），其中★五枚安静现场各至少一枚★：`$4D46`/`$553B`/`$690F` 出自
+///   `bare-fire 种子 6`，`$4D46`/`$5628`/`$6089`/`$690F` 出自 `bare-sweep 种子 3`；
+/// * ②★栈上六枚逐枚有出处★：`Record(addr)` ⟺ 栈上那枚 == ★现场那刻的 `[addr + X]`★、
+///   `RecordPlus3` 多一枚 `+3`（★`$6B39 CLC`/`$6B3A ADC #$03`★）、`Fixed` ⟺ ROM 写死的常量、
+///   `PushedAt(pc)` ⟺ ★调用者自己那枚 `PHA` 之前攥着的 `A`★（★不是 `JSR` 那刻的 `A`★）——
+///   ★出处是机器里的记录表字节与走查里现读的 `A`，不是工装抄的常量★；
+/// * ③★首枚进场 C 恒 0★：★三块板全部 36 枚调用★的头一枚 `$5164` 那刻 C 清（★P328 的闭式
+///   `3 + 15 + 1 = 19 < $100` 从此★覆盖七枚现场★，不再只覆盖波与枪）；
+/// * ④★摆 `pos75` 的次序★：★每枚调用都路过 `$5141` 摆 1★（★P334 证人一那条「`$510E→$5143`
+///   一条直落」的真机版★），摆 `$FF` 的那些枚是它的★真子集★——实测 36 枚里 11 枚走 `$514E`
+///   （★不是「两档二选一」，是「必过摆 1，再看门槛要不要补一刀」）；
+/// * ⑤★交代 C 的两枚闭式★：`$6089` ★恒 1★、`$6B45` ★恒 0★（★P328 的闭式★）；
+/// * ⑥★现场账可信★：★未收尾 0★、★进门时上一枚没收摊 0★、★`$52E1` 的别名写 0★、★陈旧读 0★。
+#[test]
+fn the_five_quiet_call_sites_each_hand_a_field_laid_out_by_the_rom_itself() {
+    // ★表与配方对账★（★先对表再开车★）：`PushedAt` 的出处必须落在工装走查认得的 `P335_PUSH_SITES`
+    // 里，而且那枚 `PHA` 记账的现场序号必须就是配方挂着的这枚现场——否则「路过 `PHA` 那刻的 `A`」
+    // 会记到别的现场头上，栈上最深那枚的出处就断了。
+    let mut push_entries = 0_usize;
+    for (index, recipe) in P335_RECIPES.iter().enumerate() {
+        let pushed: Vec<u16> = recipe
+            .iter()
+            .filter_map(|param| match param {
+                P335Param::PushedAt(site_pc) => Some(*site_pc),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            pushed.len() <= 1,
+            "P335 证人一：现场 {:#06X} 的配方里有 {} 枚 `PushedAt`——工装每枚现场只按 pc 记一份 `A`",
+            P328_SITES[index],
+            pushed.len()
+        );
+        if let Some(site_pc) = pushed.first() {
+            let entry = match P335_PUSH_SITES.iter().find(|(pc, _)| *pc == *site_pc) {
+                Some((_, entry)) => *entry,
+                None => panic!(
+                    "P335 证人一：现场 {:#06X} 的出处 {site_pc:#06X} 不在 P335_PUSH_SITES 里——走查根本不会在那儿读 `A`",
+                    P328_SITES[index]
+                ),
+            };
+            assert_eq!(
+                entry, index,
+                "P335 证人一：`{site_pc:#06X}` 那枚 `PHA` 的 `A` 记在现场 {:#06X} 头上，配方却挂在 {:#06X}",
+                P328_SITES[entry],
+                P328_SITES[index]
+            );
+            push_entries += 1;
+        }
+    }
+    assert_eq!(
+        push_entries,
+        P335_PUSH_SITES.len(),
+        "P335 证人一：配方里的 `PushedAt` 数到 {push_entries} 枚，工装的 P335_PUSH_SITES 有 {} 枚——两本名单必须同枚",
+        P335_PUSH_SITES.len()
+    );
+    let mut seen: BTreeSet<u16> = BTreeSet::new();
+    let mut rows: Vec<String> = Vec::new();
+    let mut total_calls = 0_usize;
+    let mut ff_calls = 0_usize;
+    for (label, scene, tape, seed) in P335_RIDES {
+        let ride = p335_ride_fields(seed, 900, scene, tape, label);
+        // ★工装自纠★：账本上的名目与种子必须就是开车用的那两枚，否则冻表会挂错板。
+        assert_eq!(
+            ride.label, label,
+            "P335 证人一：{label} 的账本上写着 {}",
+            ride.label
+        );
+        assert_eq!(
+            ride.seed, seed,
+            "P335 证人一：{label} 的账本种子是 {}，开车用的是 {seed}",
+            ride.seed
+        );
+        assert_eq!(
+            ride.unclosed, 0,
+            "P335 证人一：{label} 种子 {seed} 有 {} 枚调用没回到返回点——现场账不可信",
+            ride.unclosed
+        );
+        assert_eq!(
+            ride.reentered_inside, 0,
+            "P335 证人一：{label} 种子 {seed} 有 {} 枚进门时上一枚没收摊——嵌套会把两本账搅在一起",
+            ride.reentered_inside
+        );
+        assert!(
+            ride.alias_hits.is_empty(),
+            "P335 证人一：{label} 种子 {seed} 出现 `$52E1` 别名写 {:?}",
+            ride.alias_hits.first()
+        );
+        let mut by_site: BTreeMap<u16, Vec<&P335Field>> = BTreeMap::new();
+        for field in &ride.calls {
+            by_site.entry(field.caller).or_default().push(field);
+            seen.insert(field.caller);
+        }
+        for (number, field) in ride.calls.iter().enumerate() {
+            let index = p335_site_index(field.caller);
+            for (slot, want) in P335_RECIPES[index].iter().enumerate() {
+                let got = field.stack[slot];
+                match *want {
+                    P335Param::Record(addr) => assert_eq!(
+                        got,
+                        field.record[slot],
+                        "P335 证人一：{label} 第 {number} 枚调用（{:#06X} 现场）栈上第 {slot} 枚 {got:02X} 与现读的 [{addr:#06X}+{:02X}] 不等",
+                        field.caller,
+                        field.x,
+                    ),
+                    P335Param::RecordPlus3(addr) => assert_eq!(
+                        got,
+                        field.record[slot].wrapping_add(3),
+                        "P335 证人一：{label} 第 {number} 枚调用（{:#06X} 现场）栈上第 {slot} 枚不是 [{addr:#06X}+X]+3",
+                        field.caller
+                    ),
+                    P335Param::PushedAt(site_pc) => assert_eq!(
+                        Some(got),
+                        field.a_at_push,
+                        "P335 证人一：{label} 第 {number} 枚调用（{:#06X} 现场）栈上第 {slot} 枚不是路过 {site_pc:#06X} 那枚 `PHA` 时的 `A`（走查记到的是 {:?}）",
+                        field.caller,
+                        field.a_at_push
+                    ),
+                    P335Param::Fixed(want) => assert_eq!(
+                        got,
+                        want,
+                        "P335 证人一：{label} 第 {number} 枚调用（{:#06X} 现场）栈上第 {slot} 枚不是常量 {want:02X}",
+                        field.caller
+                    ),
+                }
+            }
+            assert_eq!(
+                field.first_carry_in,
+                Some(false),
+                "P335 证人一：{label} 现场 {:#06X} 第 {} 帧的头一枚进场 C 不是 0——P328 那条闭式不再覆盖七枚现场",
+                field.caller,
+                field.frame
+            );
+            assert!(
+                field.pos75_one,
+                "P335 证人一：{label} 现场 {:#06X} 第 {} 帧没路过 `$5141` 摆 1——P334 的「一条直落」被推翻",
+                field.caller,
+                field.frame
+            );
+            assert_eq!(
+                field.stale_reads, 0,
+                "P335 证人一：{label} 现场 {:#06X} 第 {} 帧在头一枚写之前就读过色——本批口径下的陈旧读",
+                field.caller, field.frame
+            );
+            ff_calls += usize::from(field.pos75_ff);
+        }
+        // ★④ 交代 C 的两枚闭式★
+        if let Some(fields) = by_site.get(&0x6089) {
+            assert!(
+                fields.iter().all(|field| field.c_handed),
+                "P335 证人一：`$6089` 交下来的 C 应当恒 1（P328 证人一的闭式）"
+            );
+        }
+        if let Some(fields) = by_site.get(&0x6B45) {
+            assert!(
+                fields.iter().all(|field| !field.c_handed),
+                "P335 证人一：`$6B45` 交下来的 C 应当恒 0（`[$6B53,X] + 3 < $100`）"
+            );
+        }
+        for (index, site) in P328_SITES.iter().enumerate() {
+            if let Some(fields) = by_site.get(site) {
+                let first = fields.first().unwrap_or_else(|| unreachable!());
+                rows.push(p335_field_row(label, first));
+                println!(
+                    "P335 证人一：{label} 现场 {site:#06X}（{}）到访 {} 枚，弹片 {} 枚",
+                    P335_NAMES[index],
+                    fields.len(),
+                    fields.iter().map(|field| field.frags).sum::<usize>()
+                );
+            }
+        }
+        total_calls += ride.calls.len();
+    }
+    assert_eq!(
+        seen.iter().copied().collect::<Vec<u16>>(),
+        P328_SITES.to_vec(),
+        "P335 证人一：三块板的★到访并集★必须恰是七枚现场（★缺谁＝review §8 第 2 条没交清★）"
+    );
+    let quiet_seen = [0x4D46_u16, 0x553B, 0x5628, 0x6089, 0x690F]
+        .iter()
+        .filter(|site| seen.contains(site))
+        .count();
+    assert_eq!(quiet_seen, 5, "P335 证人一：五枚安静现场应当全部到访");
+    assert!(
+        total_calls >= 30,
+        "P335 证人一：三块板只交出 {total_calls} 枚调用，样本太薄不足以谈「代表现场」"
+    );
+    assert_eq!(
+        ff_calls, 11,
+        "P335 证人一：走 `$514E` 摆 `$FF` 的调用枚数变了（★36 枚里 11 枚★）——门槛那一档的实测账要重读"
+    );
+    assert_eq!(
+        rows.iter().map(String::as_str).collect::<Vec<_>>(),
+        P335_FIELD_ROWS,
+        "P335 证人一：★代表现场冻表漂移★——每一行都是一枚真现场，漂了就要照实改表"
+    );
+}
+
+/// P335 冻表：★每块板的跨 caller 色交接账★（★出处同上证人★）。
+///
+/// 逐枚读法：`序列`＝按时间序排开的 caller 序号（★`0..6` 对应 `$4D46`/`$553B`/`$5628`/`$6089`
+/// /`$690F`/`$6B45`/`$6C2D`★）；`交接成立`＝「上一次出门的色 == 下一次进门的色」成立的相邻对数
+/// （★满员＝枚数减一★）；`跨caller交接`＝其中★相邻两枚来自不同现场★的对数（★§8 第 4 条真正
+/// 的「跨现场」部分★）；`色进首枚`／`开机`＝头一枚进门的 `[$52E1]` 与开机现读值。
+const P335_HANDOVER_ROWS: [&str; 3] = [
+    "bare-fire 调用18 序列444444444444104444 交接成立17 跨caller交接3 色进首枚=00 开机=00 陈旧0",
+    "bare-sweep 调用16 序列4423444344430444 交接成立15 跨caller交接8 色进首枚=00 开机=00 陈旧0",
+    "bomber-quiet 调用2 序列56 交接成立1 跨caller交接1 色进首枚=00 开机=00 陈旧0",
+];
+
+/// P335 证人二：★跨调用那本色账（P333 的结论）在七枚 caller 之间照样成立★——
+/// ★上一次调用交下的色跨过 `RTS` 活着交给下一枚调用，不管下一枚来自哪枚现场★。
+///
+/// P333 只见过 `$6B45`/`$6C2D` 两枚 caller，那本账因此只是★同一枚 caller 自己跟自己★交替；
+/// 本批在三块板上按★真实顺序★逐枚对账，★12 枚相邻交接点来自不同现场★
+/// （★`bare-fire` 3 ＋ `bare-sweep` 8 ＋ `bomber-quiet` 1★）——§8 第 4 条那句
+/// 「状态生命周期」这才算★跨过现场★验过。
+#[test]
+fn a_quiet_caller_hands_the_color_across_the_rts_exactly_like_the_gun_sites_do() {
+    let mut rows: Vec<String> = Vec::new();
+    let mut cross_total = 0_usize;
+    for (label, scene, tape, seed) in P335_RIDES {
+        let ride = p335_ride_fields(seed, 900, scene, tape, label);
+        let first = ride.calls.first().unwrap_or_else(|| {
+            panic!("P335 证人二：{label} 种子 {seed} 一枚调用都没交出来——开车口径断了")
+        });
+        // ★头一枚进门的色＝开机值★：不是工装摆的，是 ROM 数据行交出来的 0。
+        assert_eq!(
+            first.tmp_at_entry, ride.boot_tmp,
+            "P335 证人二：{label} 头一枚进门的色 {:02X} 不是开机值 {:02X}",
+            first.tmp_at_entry, ride.boot_tmp
+        );
+        assert_eq!(
+            ride.boot_tmp, 0x00,
+            "P335 证人二：{label} 开机 `[$52E1]` 不是 `$00`——P333 的镜像值判据要重定"
+        );
+        for pair in ride.calls.windows(2) {
+            let (here, next) = (&pair[0], &pair[1]);
+            assert_eq!(
+                here.tmp_at_next_entry,
+                Some(here.tmp_at_rts),
+                "P335 证人二：{label} 现场 {:#06X} 第 {} 帧——出门之后、下一次进门之前有人动了 `$52E1`",
+                here.caller,
+                here.frame
+            );
+            assert_eq!(
+                next.tmp_at_entry, here.tmp_at_rts,
+                "P335 证人二：{label} 现场 {:#06X} 交给现场 {:#06X} 的色对不上",
+                here.caller, next.caller
+            );
+            if here.caller != next.caller {
+                cross_total += 1;
+            }
+        }
+        rows.push(p335_handover_row(&ride));
+    }
+    assert_eq!(
+        rows.iter().map(String::as_str).collect::<Vec<_>>(),
+        P335_HANDOVER_ROWS,
+        "P335 证人二：★跨 caller 交接账漂移★"
+    );
+    assert!(
+        rows.iter().all(|row| row.contains("陈旧0")),
+        "P335 证人二：出现陈旧读＝有调用在头一枚写之前吃了上一次交下的色"
+    );
+    assert_eq!(
+        cross_total, 12,
+        "P335 证人二：★跨现场交接★只有 {cross_total} 枚（★冻表应为 12★）——§8 第 4 条的跨现场部分变薄了"
+    );
+}
+
+/// P335 证人三（★P334 排队第①条就此闭合★）：★`$5242 DEC $52E0` 从 `00` 回卷摆 `$FF` 那一档★
+/// ——★本批把它从「没跑过」判成「跑不到」★。
+///
+/// ★静态那一半★：`$523D LDA $52E0`（★3 枚字节★）→ `$5240 BEQ $5254`（★2 枚★）→ `$5242 DEC $52E0`
+/// 之间★一条指令都没有★，而★全 ROM 里指名 `$52E0` 的写者只有 `$5143`/`$5150`/`$5242` 三枚★
+/// （★P334 证人一逐枚对过机器码★）⇒ ★走到 `DEC` 时它的旧值就是刚刚 `LDA` 读走的那一枚★；
+/// 要让它从 `00` 回卷，那枚读数必须是 0，可 0 又会让紧随的 `BEQ` 跳去 `$5254`、★根本走不到 `DEC`★
+/// ⇒ ★矛盾★。⇒ ★真机读到的 `$FF` 只可能出自 `$5150`（P334 的归因因此是唯一来路）★。
+///
+/// ★真机那一半★：★七枚 caller 的全部 36 枚调用★逐枚交回 `DEC` 的旧值账，★旧值＝0 的枚数恒 0★；
+/// 另加一枚★逐枚弹片账★：★`路过DEC == 弹片数 - 读到0的枚数`★（★每枚弹片必经 `$523D`，
+/// 读到 0 走复用支、非 0 才路过 `DEC`★），它把「读」与「写」两本账钉在同一枚分岔上——
+/// ★总账 36 枚调用／路过 DEC 160／弹片 437／读到 0 的 277★。
+#[test]
+fn the_wrap_arm_of_the_pos75_dec_is_unreachable_and_no_call_ever_took_it() {
+    let l = listing();
+    for (pc, (mnem, operand)) in [
+        (P334_POS75_READ, ("LDA", "$52E0")),
+        (P334_BEQ_REUSE, ("BEQ", "$5254")),
+        (P333_FRESH_TOP, ("DEC", "$52E0")),
+    ] {
+        let line = l.at(pc, "P335 证人三：回卷档算术");
+        assert!(
+            line.is(mnem, operand),
+            "P335 证人三：{pc:#06X} 站的不是 {mnem} {operand}，回卷档的算术前提塌了"
+        );
+    }
+    let read = l.at(P334_POS75_READ, "P335 证人三：读的长度").bytes;
+    let branch = l.at(P334_BEQ_REUSE, "P335 证人三：分支的长度").bytes;
+    assert_eq!(read.len(), 3, "P335 证人三：`LDA $52E0` 不是三枚字节");
+    assert_eq!(branch.len(), 2, "P335 证人三：`BEQ` 不是两枚字节");
+    assert_eq!(
+        P334_POS75_READ + read.len() as u16,
+        P334_BEQ_REUSE,
+        "P335 证人三：`$523D` 与 `$5240` 之间还站着东西"
+    );
+    assert_eq!(
+        P334_BEQ_REUSE + branch.len() as u16,
+        P333_FRESH_TOP,
+        "P335 证人三：`$5240` 与 `$5242` 之间还站着东西——回卷档就不是矛盾"
+    );
+    assert_eq!(
+        0u8.wrapping_sub(1),
+        0xFF,
+        "P335 证人三：连回卷本身都不成立，这条证人失去对象"
+    );
+    let named = l.mentions.get(&P334_POS75).cloned().unwrap_or_default();
+    let mut writers: Vec<u16> = named
+        .iter()
+        .filter(|(_, row)| P333_STORE_MNEMONICS.contains(&row.mnemonic.as_str()))
+        .map(|(pc, _)| *pc)
+        .collect();
+    writers.sort_unstable();
+    assert_eq!(
+        writers,
+        vec![P334_STORE_ONE, P334_STORE_FF, P333_FRESH_TOP],
+        "P335 证人三：`$52E0` 的指名写者名单变了——回卷档的矛盾论证要重来"
+    );
+    let mut calls = 0_usize;
+    let mut dec_total = 0_usize;
+    let mut dec_from_zero = 0_usize;
+    let mut frags_total = 0_usize;
+    let mut read_zero_total = 0_usize;
+    for (label, scene, tape, seed) in P335_RIDES {
+        let ride = p335_ride_fields(seed, 900, scene, tape, label);
+        for field in &ride.calls {
+            assert_eq!(
+                field.dec_passed,
+                field.frags - field.read_at_zero,
+                "P335 证人三：{label} 现场 {:#06X} 第 {} 帧的弹片账不平：弹 {} 枚、路过 DEC {} 枚、读到 0 {} 枚",
+                field.caller,
+                field.frame,
+                field.frags,
+                field.dec_passed,
+                field.read_at_zero
+            );
+            assert_eq!(
+                field.dec_from_zero,
+                0,
+                "P335 证人三：{label} 现场 {:#06X} 第 {} 帧真跑出了「旧值＝0 的 DEC」——静态矛盾得重查",
+                field.caller, field.frame
+            );
+            if field.pos75_ff {
+                assert_eq!(
+                    field.dec_passed, field.frags,
+                    "P335 证人三：{label} 现场 {:#06X} 第 {} 帧摆了 `$FF` 却有弹片读到 0——`$FF` 那一档的行为与账不符",
+                    field.caller, field.frame
+                );
+            } else if field.frags > 0 {
+                assert_eq!(
+                    field.read_at_zero + 1,
+                    field.frags,
+                    "P335 证人三：{label} 现场 {:#06X} 第 {} 帧摆了 1 却不是「头一枚现算、其余复用」",
+                    field.caller, field.frame
+                );
+            }
+            calls += 1;
+            dec_total += field.dec_passed;
+            dec_from_zero += field.dec_from_zero;
+            frags_total += field.frags;
+            read_zero_total += field.read_at_zero;
+        }
+    }
+    assert_eq!(
+        dec_from_zero, 0,
+        "P335 证人三：{calls} 枚调用里出现 {dec_from_zero} 枚「旧值＝0 的 DEC」"
+    );
+    assert_eq!(
+        (calls, dec_total, frags_total, read_zero_total),
+        (36, 160, 437, 277),
+        "P335 证人三：★三块板的回卷档总账漂移★（★调用／路过 DEC／弹片／读到 0★）——\
+         「旧值零恒 0」这条判据的分母变了，要照实重读探针"
+    );
+    assert!(
+        frags_total >= 100,
+        "P335 证人三：弹片总数只有 {frags_total} 枚，不足以说「七枚 caller 全跑过」"
+    );
+}
