@@ -32668,3 +32668,1018 @@ fn p332_probe_the_bracket_and_both_rng_steps() {
         );
     }
 }
+
+// ═══════════════════════════ P333：跨调用 `shrp_color_tmp($52E1)` 生命周期 ═══════════════════════════
+//
+// ★这枚色为什么必须跨调用对账★：`add_shrapnel($510E)` 的一条创建链里★通常只有头一枚弹片走现算支★
+// （`$5240 BEQ $5254` 的 `shrp_pos75($52E0)` 没归零 ⇒ 进 `$5242` 现算并 `$5251` 写 `$52E1`），
+// ★其余弹片全走复用支★，直接 `$5254 LDA $52E1` 吃★上一次★现算留下的那枚色——而那次现算
+// 可能在★同一次调用的前一枚弹片★，也可能在★更早的一次调用★里。只在本批 ride 的
+// 「调用内」对账等于没对账：★进门值就来自上一次调用★。
+//
+// ★caller 怎么认★：`$510E` 的进门三枚是 `$5114/$5116/$5118` 的 `PLA`——★参数从栈上收★
+// （`explode_gun` 在 `$6C1B..=$6C2C` 压了六枚），所以★栈顶那对字节根本不是返回地址★，
+// 按 `[$0100,SP]` 认 caller 会认到参数值（首批探针实测到 `$46FE`/`$2F69` 两枚不存在的现场）。
+// 本批改按★上一条执行过的指令★认：七个 caller 清一色 `JSR $510E`，没有跳板。
+const P333_TMP: u16 = 0x52E1;
+/// `$5251 STA $52E1`＝★全 ROM 唯一的指名写者★（现算支里，A＝色表那枚色；机器码 `8D E1 52`）。
+const P333_TMP_WRITE: u16 = 0x5251;
+/// `$5254 LDA $52E1`＝★全 ROM 唯一的指名读者★（两支取色路的汇合处，机器码 `AD E1 52`）。
+const P333_TMP_READ: u16 = 0x5254;
+/// `$5242 DEC $52E0`＝现算支头一枚（★路过它＝这一枚弹片要现算色★）。
+const P333_FRESH_TOP: u16 = 0x5242;
+/// `$525A DEC $52E6`＝每枚弹片创建段的必经关口（★跨过它，上一枚的现算旗就该熄灭★）。
+const P333_FRAGMENT_GATE: u16 = 0x525A;
+/// `$510E add_shrapnel` 入口＝★唯一能给 `$52E1` 上色的例程的入口★，★七个 caller 全捕获★。
+const P333_ROUTINE_ENTRY: u16 = 0x510E;
+/// `$526B RTS`＝这段例程唯一的收摊处（★P332 已证 `$525D BEQ $5262` 是唯一出口★）。
+const P333_ROUTINE_RTS: u16 = 0x526B;
+/// `$52DC shrp_color_sets`＝现算支取色的表（★下标 `Y = (rng_lo ^ rng_hi) & 3`★）。
+const P333_COLOR_TAB: u16 = 0x52DC;
+/// `$58A4 shrp_color`＝弹片色槽（★`$5257 STA $58A4,X` 把 `$52E1` 的值交给它★）。
+const P333_COLOR_SLOT: u16 = 0x58A4;
+/// `$523D LDA $52E0`＝★读 `shrp_pos75` 的那枚★——证人三把 poke 摆在它★之前★，
+/// 因为进门段的 `$5143`/``$5150` 会自己把 `$52E0` 摆成非 0，摆早了等于没摆。
+const P333_POS75_READ: u16 = 0x523D;
+/// `$5257 STA $58A4,X`＝★把 `$52E1` 里那枚色交给弹片色槽的那一枚★。
+const P333_SLOT_STORE: u16 = 0x5257;
+/// 会改内存的助记符——★`$52E1` 的别名写只可能出自它们★。
+const P333_STORE_MNEMONICS: [&str; 9] = [
+    "STA", "STX", "STY", "DEC", "INC", "ASL", "LSR", "ROL", "ROR",
+];
+/// 全 ROM 里★指名★`$510E` 的 caller 名单（★七个，清一色 `JSR $510E`，无跳板★）——
+/// 走查认出的 caller 必须落在这张表里，否则就是走了跳板或把参数当成了返回地址。
+const P333_KNOWN_CALLERS: [u16; 7] = [0x4D46, 0x553B, 0x5628, 0x6089, 0x690F, 0x6B45, 0x6C2D];
+/// 收摊后等键的第二枚 pc——★`$4044 LDA $C000` / `$4047 BPL $4044` 是同一枚键循环★。
+const P333_KEYLOOP_POLL: u16 = 0x4047;
+/// ★开局后站稳多少条指令再摆波★（P330 实测：帧头 `$40C9` 会把早摆的波抹回去）。
+const P333_STEADY_STEPS: u64 = 30_000;
+/// ★维持波形的间隔★：每这么多条指令重摆一次 `seed_bomber_wave`（★工装干预，照登★，
+/// 为的是让一局里能出现★多次★ `JSR $510E`——自然走法一局只交得出两三枚）。
+const P333_REARM_EVERY: u64 = 60_000;
+
+/// P333 现场：★一次 `$5251 STA $52E1`★（★执行那枚写之前★从机器现读，不做任何推导）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct P333Write {
+    /// 第几枚调用（0 基）。
+    call: usize,
+    /// `X`＝弹片槽号。
+    slot: u8,
+    /// 写进 `$52E1` 的那枚色＝★写之前那刻的 `A`★。
+    value: u8,
+    /// `Y`＝色表下标（现算支在 `$524D TAY` 里落进 `Y` 的那枚）。
+    index: u8,
+    /// ★同刻从 `$52DC,Y` 现读★的表色——与 `value` 必须一字不差。
+    table_color: u8,
+    /// ★同刻现读的 RNG 对★ `(lo, hi)`——下标闭式的另一口径。
+    rng_pair: (u8, u8),
+}
+
+/// P333 现场：★一次 `$5254 LDA $52E1`★。
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct P333Read {
+    /// 第几枚调用（0 基）。
+    call: usize,
+    /// `X`＝弹片槽号。
+    slot: u8,
+    /// 读到的那枚色。
+    value: u8,
+    /// ★同刻的模型值★——只由「最近一次 `$5251` 写进去的那枚 `A`」推进，开机值打底。
+    /// `value` 是从内存现读的，`model` 是从写账推的，★两者相等才算这枚色真只有那一个来源★。
+    model: u8,
+    /// ★这一枚走现算支还是复用支★（`$5242` 置真、`$525A` 清零）。
+    fresh: bool,
+    /// ★同刻现读的 `$58A4,X`★——`$5257` 紧接着就要把读到的色写到这里。
+    slot_color: u8,
+}
+
+/// P333 现场：★一次 `$510E add_shrapnel` 调用★。
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct P333Call {
+    /// ★`JSR $510E` 那条指令自己的地址★（＝进门时上一条执行过的指令）。
+    caller: u16,
+    /// 进门那刻的 `[$52E1]`。
+    tmp_at_entry: u8,
+    /// 走到 `$526B RTS` 那刻的 `[$52E1]`＝★这次调用交出去的色★。
+    tmp_at_rts: u8,
+    /// 下一次进 `$510E` 那刻读到的 `[$52E1]`＝★这次调用出门之后没人动过它的凭据★。
+    tmp_at_next_entry: Option<u8>,
+    /// 这次调用走过的指令条数。
+    steps: u64,
+    /// 这次调用里 `$5251` 写掉的（槽号，色）（按时间序）。
+    writes: Vec<(u8, u8)>,
+    /// 这次调用里 `$5254` 读到的（槽号，色）（按时间序）。
+    reads: Vec<(u8, u8)>,
+    /// ★本次调用的头一枚写之前就读过 `$52E1` 的次数★——非 0 才是★真吃了上一次调用留下的色★。
+    /// 静态上它必为 0（`$5141 LDA #$01`／`$514E LDA #$FF` 把 `$52E0` 摆成非 0，`$5240 BEQ`
+    /// 头一枚必不落），★证人二逐枚钉住这个 0，证人三把 `$52E0` 摆成 0 反证这条通道是活的★。
+    stale_reads: usize,
+}
+
+/// P333 现场：★一局 ride 的整本 `$52E1` 账★。
+#[derive(Debug)]
+struct P333Ride {
+    seed: u32,
+    /// 走查走过的指令条数。
+    steps: u64,
+    /// ★开机（还没走过任何一条指令）时的 `[$52E1]`★。
+    boot_tmp: u8,
+    calls: Vec<P333Call>,
+    writes: Vec<P333Write>,
+    reads: Vec<P333Read>,
+    /// ★别名写探针★：`(第几条, 走到哪枚 pc, 模型值, 实读值)`——模型只在 `$5251` 之后换值，
+    /// 任何别的 pc 执行后 `[$52E1]` 变了就是别处偷偷写了它。
+    alias_hits: Vec<(u64, u16, u8, u8)>,
+    /// 走过的 `(zp),Y` 写型指令条数。
+    indirect_steps: u64,
+    /// 其中落点★正好等于 `$52E1`★的条数。
+    indirect_on_tmp: u64,
+    /// 走过的 `(zp),Y` 用过的★指针格对★ `(lo, hi)`。
+    pointer_pairs: BTreeSet<(u16, u16)>,
+    /// 进门时★还没离开过这段例程★的次数（★非 0 ⇒ 途中嵌套，进门/出门账不可信★）。
+    reentered_inside: usize,
+    /// ★按 `Y` 重开的次数★（一局自然走不到四枚调用，照登工装干预）。
+    games_restarted: usize,
+    /// ★重摆 `seed_bomber_wave` 的次数★（同上，照登）。
+    waves_rearmed: usize,
+    /// 走到额度或上限为止的最后一条 pc（★只为探针可读，判据不看它★）。
+    last_pc: u16,
+}
+
+/// P333 工装：★`(zp),Y` 一族的写型指令名单★ `(写指令 pc, 指针格 lo)`。
+/// 零页助记符操作数在 listing 里印成★两位★（`STA ($74),Y`），别拿四位正则去套。
+fn p333_indirect_stores(l: &Listing) -> Vec<(u16, u16)> {
+    let mut hits: Vec<(u16, u16)> = Vec::new();
+    for (pc, line) in &l.rows {
+        if line.data || !P333_STORE_MNEMONICS.contains(&line.mnemonic.as_str()) {
+            continue;
+        }
+        let Some(body) = line.operand.strip_prefix("($") else {
+            continue;
+        };
+        let Some(body) = body.strip_suffix("),Y") else {
+            continue;
+        };
+        if let Ok(lo) = u16::from_str_radix(body, 16) {
+            hits.push((*pc, lo));
+        }
+    }
+    hits.sort_unstable();
+    hits
+}
+
+/// P333 工装：★跨调用走查★。开机后逐条指令走，★捕获每一次进 `$510E`（七个 caller 全收）★，
+/// 每枚调用记「caller／进门值／`$526B` 出门值／下一次进门时再读的值／每次写／每次读」，
+/// 全程开两条探针：
+/// ①★别名写模型★（模型只在 `$5251` 执行后换值，其余任何 pc 之后 `[$52E1]` 变了就记账）；
+/// ②★`(zp),Y` 落点★（路过 `(zp),Y` 写时算 `[ptr]+Y`，等于 `$52E1` 则计数）。
+/// 走到★第 `calls_wanted` 枚调用收摊★为止（★每枚都拿得到出门值★），或走到 `step_cap` 条。
+fn p333_ride(seed: u32, calls_wanted: usize, step_cap: u64) -> P333Ride {
+    let stores: BTreeMap<u16, u16> = p333_indirect_stores(&listing()).into_iter().collect();
+    let mut m = boot_quiet_game(seed);
+    seed_rng(&mut m, seed);
+    seed_bomber_wave(&mut m);
+    let was_fused = m.defuse_routines(true);
+    let mut ride = P333Ride {
+        seed,
+        steps: 0,
+        boot_tmp: m.peek(P333_TMP),
+        calls: Vec::new(),
+        writes: Vec::new(),
+        reads: Vec::new(),
+        alias_hits: Vec::new(),
+        indirect_steps: 0,
+        indirect_on_tmp: 0,
+        pointer_pairs: BTreeSet::new(),
+        reentered_inside: 0,
+        games_restarted: 0,
+        waves_rearmed: 0,
+        last_pc: m.cpu.pc,
+    };
+    let mut model = ride.boot_tmp;
+    let mut written: Option<u8> = None;
+    let mut fresh = false;
+    let mut pending: Option<P333Call> = None;
+    let mut left_the_routine = true;
+    let mut previous_pc = m.cpu.pc;
+    let mut waiting_start = false;
+    let mut rearm_at = P333_REARM_EVERY;
+    while ride.steps < step_cap {
+        let pc = m.cpu.pc;
+        ride.last_pc = pc;
+        // ★工装干预（照登）★：一局自然只交得出两三枚调用，所以收摊时按 `Y` 重开、
+        // 并按节拍重摆波形——★调用本身仍由 ROM 自己走★，本批对账的是★调用之间★的色。
+        let at_keyloop = pc == KEYLOOP || pc == P333_KEYLOOP_POLL;
+        if at_keyloop && !waiting_start {
+            m.key_down(b'Y');
+            waiting_start = true;
+        } else if !at_keyloop && waiting_start {
+            m.key_up();
+            waiting_start = false;
+            ride.games_restarted += 1;
+            rearm_at = ride.steps + P333_STEADY_STEPS;
+        }
+        if !waiting_start && ride.steps >= rearm_at {
+            seed_bomber_wave(&mut m);
+            ride.waves_rearmed += 1;
+            rearm_at = ride.steps + P333_REARM_EVERY;
+        }
+        if !(P333_ROUTINE_ENTRY..=P333_ROUTINE_RTS).contains(&pc) {
+            left_the_routine = true;
+        }
+        if pc == P333_ROUTINE_ENTRY {
+            if !left_the_routine {
+                ride.reentered_inside += 1;
+            }
+            left_the_routine = false;
+            if let Some(mut done) = pending.take() {
+                done.tmp_at_next_entry = Some(m.peek(P333_TMP));
+                done.steps = ride.steps - done.steps;
+                ride.calls.push(done);
+            }
+            if ride.calls.len() >= calls_wanted {
+                break;
+            }
+            pending = Some(P333Call {
+                caller: previous_pc,
+                tmp_at_entry: m.peek(P333_TMP),
+                tmp_at_rts: 0,
+                tmp_at_next_entry: None,
+                steps: ride.steps,
+                writes: Vec::new(),
+                reads: Vec::new(),
+                stale_reads: 0,
+            });
+        }
+        let call_index = ride.calls.len();
+        match pc {
+            P333_FRESH_TOP => fresh = true,
+            P333_FRAGMENT_GATE => fresh = false,
+            P333_ROUTINE_RTS => {
+                if let Some(open) = pending.as_mut() {
+                    open.tmp_at_rts = m.peek(P333_TMP);
+                }
+            }
+            P333_TMP_WRITE => {
+                let index = m.cpu.y;
+                let write = P333Write {
+                    call: call_index,
+                    slot: m.cpu.x,
+                    value: m.cpu.a,
+                    index,
+                    table_color: m.peek(P333_COLOR_TAB + u16::from(index)),
+                    rng_pair: (m.peek(RNG_LO), m.peek(RNG_HI)),
+                };
+                if let Some(open) = pending.as_mut() {
+                    open.writes.push((write.slot, write.value));
+                }
+                // ★模型下一步该换成写进去的那枚 `A`★（不是事后读内存＝★STA 没把 A 落下去也照样抓到★）。
+                written = Some(write.value);
+                ride.writes.push(write);
+            }
+            P333_TMP_READ => {
+                let read = P333Read {
+                    call: call_index,
+                    slot: m.cpu.x,
+                    value: m.peek(P333_TMP),
+                    model,
+                    fresh,
+                    slot_color: m.peek(P333_COLOR_SLOT + u16::from(m.cpu.x)),
+                };
+                if let Some(open) = pending.as_mut() {
+                    open.reads.push((read.slot, read.value));
+                    if open.writes.is_empty() {
+                        open.stale_reads += 1;
+                    }
+                }
+                ride.reads.push(read);
+            }
+            _ => {}
+        }
+        if let Some(&lo) = stores.get(&pc) {
+            let base = u16::from(m.peek(lo)) | (u16::from(m.peek(lo + 1)) << 8);
+            let target = base.wrapping_add(u16::from(m.cpu.y));
+            ride.indirect_steps += 1;
+            ride.pointer_pairs.insert((lo, lo + 1));
+            if target == P333_TMP {
+                ride.indirect_on_tmp += 1;
+            }
+        }
+        m.step();
+        previous_pc = pc;
+        ride.steps += 1;
+        let got = m.peek(P333_TMP);
+        let expected = written.take().unwrap_or(model);
+        if got != expected {
+            ride.alias_hits.push((ride.steps, pc, expected, got));
+        }
+        model = got;
+        assert!(
+            !m.cpu.crashed,
+            "P333 种子 {seed}：跨调用走查把机器跑崩在 pc {:#06X}（第 {} 条）",
+            m.cpu.pc, ride.steps
+        );
+    }
+    m.defuse_routines(was_fused);
+    ride
+}
+
+/// P333 工装：★把一局 ride 压成一行字面串★——★证人二的冻表口径★。
+/// 行程条数／指针格／重摆次数这些随工装参数漂移的量★不进串★，改由证人里的不变式断言。
+fn p333_ride_row(ride: &P333Ride) -> String {
+    let callers: Vec<String> = ride
+        .calls
+        .iter()
+        .map(|call| format!("{:04X}", call.caller))
+        .collect();
+    let chain: Vec<String> = ride
+        .calls
+        .iter()
+        .map(|call| format!("{:02X}/{:02X}", call.tmp_at_entry, call.tmp_at_rts))
+        .collect();
+    let reuse = ride.reads.iter().filter(|read| !read.fresh).count();
+    let stale: usize = ride.calls.iter().map(|call| call.stale_reads).sum();
+    format!(
+        "boot {:02X} calls {} callers [{}] chain [{}] 写 {} 读 {} 复用 {} 陈旧读 {} 别名 {} 间接落 $52E1 {}",
+        ride.boot_tmp,
+        ride.calls.len(),
+        callers.join(" "),
+        chain.join(" "),
+        ride.writes.len(),
+        ride.reads.len(),
+        reuse,
+        stale,
+        ride.alias_hits.len(),
+        ride.indirect_on_tmp,
+    )
+}
+
+/// P333 探针（★`#[ignore]`★）：跨调用 `$52E1` 生命周期＋行程耗时＋别名写探针——本批冻表的出处。
+#[test]
+#[ignore = "P333 probe: cross-call $52E1 ledger, travel cost and the alias-write watch"]
+fn p333_probe_the_color_tmp_lives_across_calls() {
+    for seed in 0..8_u32 {
+        let started = std::time::Instant::now();
+        let ride = p333_ride(seed, 6, 4_000_000);
+        println!(
+            "SEED {} 开机 [$52E1]={:02X} 走过 {} 条 别名写 {} 次 间接写 {} 条 落 $52E1 {} 次 \
+             指针格 {:?} 未离开即重入 {} 次 重开 {} 次 重摆 {} 次 末 pc {:#06X} 耗时 {:?}",
+            ride.seed,
+            ride.boot_tmp,
+            ride.steps,
+            ride.alias_hits.len(),
+            ride.indirect_steps,
+            ride.indirect_on_tmp,
+            ride.pointer_pairs,
+            ride.reentered_inside,
+            ride.games_restarted,
+            ride.waves_rearmed,
+            ride.last_pc,
+            started.elapsed(),
+        );
+        println!("  ROW {}", p333_ride_row(&ride));
+        for (index, call) in ride.calls.iter().enumerate() {
+            println!(
+                "  CALL {index} caller {:#06X} 进门 {:02X} 出门 {:02X} 下次进门 {:?} 走 {} 条 陈旧读 {} 写 {:?} 读 {:?}",
+                call.caller,
+                call.tmp_at_entry,
+                call.tmp_at_rts,
+                call.tmp_at_next_entry,
+                call.steps,
+                call.stale_reads,
+                call.writes,
+                call.reads
+            );
+        }
+        for write in ride.writes.iter().take(6) {
+            println!(
+                "  WRITE call {} slot {:02X} value {:02X} index {} 表色 {:02X} rng {:02X}{:02X}",
+                write.call,
+                write.slot,
+                write.value,
+                write.index,
+                write.table_color,
+                write.rng_pair.1,
+                write.rng_pair.0
+            );
+        }
+        for hit in ride.alias_hits.iter().take(8) {
+            println!(
+                "  ALIAS step {} pc {:#06X} 模型 {:02X} 实读 {:02X}",
+                hit.0, hit.1, hit.2, hit.3
+            );
+        }
+    }
+}
+
+/// P333 现场：★证人三的一次反证★——把某枚调用★头一枚弹片★的 `$52E0` 在 `$523D` 之前摆成 0，
+/// 看这一枚是不是真的回头去吃★上一次调用★留下的 `$52E1`。
+#[derive(Debug)]
+struct P333StaleProbe {
+    seed: u32,
+    /// 这一趟★有没有★摆 `$52E0 = 0`（★`false`＝同一现场的控制组★）。
+    poke: bool,
+    /// 第几枚调用（0 基）。
+    call: usize,
+    /// 摆之前 `$523D` 那刻现读的 `$52E0`（★自然值必非 0，这是「头一枚必走现算支」的现场凭据★）。
+    pos75_at_gate: u8,
+    /// 摆之前现读的 `$52E1`＝★上一次调用交下来的那枚色★。
+    carried: u8,
+    /// 从摆点到走到 `$5254` 走过的指令条数。
+    steps_to_read: u64,
+    /// 途中有没有路过 `$5242`（★现算支的头一枚★）。
+    took_fresh_branch: bool,
+    /// 途中有没有路过 `$5251`（★全 ROM 唯一的指名写者★）。
+    passed_write: bool,
+    /// 途中写进 `$52E1` 的那枚 `A`（★只有路过写者才有★）。
+    written: Option<u8>,
+    /// `$5254` 现读到的色。
+    read_value: u8,
+    /// `$5257` 落完之后现读的 `$58A4,X`＝★这枚弹片真正带走的色★。
+    slot_color: u8,
+}
+
+/// P333 工装：★反证通道★。开车口径与 [`p333_ride`] 一字不差（★同一套工装干预★：收摊按 `Y`
+/// 重开、每 `P333_REARM_EVERY` 条重摆波、开局先站稳 `P333_STEADY_STEPS` 条），走到★第
+/// `calls_before` 枚（0 基）调用★进门，在它★头一枚★ `$523D` 前记下 `[$52E1]`，按需把
+/// `$52E0` 摆成 0，再逐条走到 `$5254`／`$5257`。
+/// ★poke 必须摆在 `$523D` 之前而不是进门之前★：进门段的 `$5143 STA #$01`／`$5150 STA #$FF`
+/// 是 ROM 自己给 `$52E0` 摆值的，摆早了会被它们覆写。
+fn p333_stale_read(seed: u32, calls_before: usize, poke: bool, step_cap: u64) -> P333StaleProbe {
+    let mut m = boot_quiet_game(seed);
+    seed_rng(&mut m, seed);
+    seed_bomber_wave(&mut m);
+    let was_fused = m.defuse_routines(true);
+    let mut probe = P333StaleProbe {
+        seed,
+        poke,
+        call: calls_before,
+        pos75_at_gate: 0,
+        carried: 0,
+        steps_to_read: u64::MAX,
+        took_fresh_branch: false,
+        passed_write: false,
+        written: None,
+        read_value: 0,
+        slot_color: 0,
+    };
+    let mut steps = 0_u64;
+    let mut entries = 0_usize;
+    let mut armed = false;
+    let mut poked = false;
+    let mut poked_at = 0_u64;
+    let mut saw_read = false;
+    let mut waiting_start = false;
+    let mut rearm_at = P333_STEADY_STEPS;
+    while steps < step_cap {
+        let pc = m.cpu.pc;
+        let at_keyloop = pc == KEYLOOP || pc == P333_KEYLOOP_POLL;
+        if at_keyloop && !waiting_start {
+            m.key_down(b'Y');
+            waiting_start = true;
+        } else if !at_keyloop && waiting_start {
+            m.key_up();
+            waiting_start = false;
+            rearm_at = steps + P333_STEADY_STEPS;
+        }
+        if !waiting_start && steps >= rearm_at {
+            seed_bomber_wave(&mut m);
+            rearm_at = steps + P333_REARM_EVERY;
+        }
+        if pc == P333_ROUTINE_ENTRY {
+            if entries == calls_before {
+                armed = true;
+            }
+            entries += 1;
+        }
+        if armed && !saw_read {
+            if pc == P333_POS75_READ && !poked {
+                probe.pos75_at_gate = m.peek(0x52E0);
+                probe.carried = m.peek(P333_TMP);
+                if poke {
+                    m.poke(0x52E0, 0);
+                }
+                poked = true;
+                poked_at = steps;
+            } else if poked {
+                if pc == P333_FRESH_TOP {
+                    probe.took_fresh_branch = true;
+                }
+                if pc == P333_TMP_WRITE {
+                    probe.passed_write = true;
+                    probe.written = Some(m.cpu.a);
+                }
+                if pc == P333_TMP_READ {
+                    probe.read_value = m.peek(P333_TMP);
+                    probe.steps_to_read = steps - poked_at;
+                    saw_read = true;
+                }
+            }
+        } else if saw_read && pc == P333_SLOT_STORE {
+            probe.slot_color = m.peek(P333_COLOR_SLOT + u16::from(m.cpu.x));
+            break;
+        }
+        m.step();
+        steps += 1;
+        assert!(
+            !m.cpu.crashed,
+            "P333 种子 {seed} 第 {calls_before} 枚调用（poke={poke}）：反证走查把机器跑崩在 \
+             pc {:#06X}（第 {steps} 条）",
+            m.cpu.pc
+        );
+    }
+    m.defuse_routines(was_fused);
+    assert!(
+        probe.steps_to_read != u64::MAX,
+        "P333 种子 {seed} 第 {calls_before} 枚调用（poke={poke}）：{steps} 条之内没走到 `$5254`",
+    );
+    probe
+}
+
+/// P333 冻表：★八枚种子的跨调用 `$52E1` 整本账★（★`p333_ride(seed, 6, 4_000_000)`★，
+/// 出处＝`p333_probe_the_color_tmp_lives_across_calls`）。
+/// ★行程条数／指针格／重摆次数随工装参数漂移，不进串★，那些改由下面的不变式断言。
+const P333_RIDE_ROWS: [&str; 8] = [
+    // 种子 0
+    "boot 00 calls 6 callers [6B45 6C2D 6B45 6C2D 6B45 6C2D] chain [00/04 04/07 07/04 04/08 08/03 03/04] 写 34 读 88 复用 54 陈旧读 0 别名 0 间接落 $52E1 0",
+    // 种子 1
+    "boot 00 calls 6 callers [6B45 6C2D 6B45 6C2D 6B45 6C2D] chain [00/04 04/08 08/04 04/03 03/03 03/08] 写 6 读 89 复用 83 陈旧读 0 别名 0 间接落 $52E1 0",
+    // 种子 2
+    "boot 00 calls 6 callers [6B45 6C2D 6B45 6C2D 6B45 6C2D] chain [00/08 08/03 03/03 03/07 07/07 07/08] 写 21 读 88 复用 67 陈旧读 0 别名 0 间接落 $52E1 0",
+    // 种子 3
+    "boot 00 calls 6 callers [6B45 6C2D 6B45 6C2D 6B45 6C2D] chain [00/07 07/03 03/04 04/08 08/04 04/07] 写 18 读 91 复用 73 陈旧读 0 别名 0 间接落 $52E1 0",
+    // 种子 4
+    "boot 00 calls 6 callers [6B45 6C2D 6B45 6C2D 6B45 6C2D] chain [00/04 04/07 07/04 04/08 08/03 03/04] 写 49 读 90 复用 41 陈旧读 0 别名 0 间接落 $52E1 0",
+    // 种子 5
+    "boot 00 calls 6 callers [6B45 6C2D 6B45 6C2D 6B45 6C2D] chain [00/04 04/03 03/04 04/07 07/03 03/04] 写 32 读 87 复用 55 陈旧读 0 别名 0 间接落 $52E1 0",
+    // 种子 6
+    "boot 00 calls 6 callers [6B45 6C2D 6B45 6C2D 6B45 6C2D] chain [00/03 03/08 08/04 04/08 08/04 04/03] 写 48 读 92 复用 44 陈旧读 0 别名 0 间接落 $52E1 0",
+    // 种子 7
+    "boot 00 calls 6 callers [6B45 6C2D 6B45 6C2D 6B45 6C2D] chain [00/07 07/07 07/04 04/08 08/03 03/03] 写 35 读 92 复用 57 陈旧读 0 别名 0 间接落 $52E1 0",
+];
+
+/// ★证人一（静态）★：★`shrp_color_tmp($52E1)` 在整个 ROM 里只有一枚指名写者、一枚指名读者，
+/// 而且★没有任何一条写型指令的落点可能碰到它★——所以「上一次调用交下来的色还在那儿」
+/// 不是「我没看见别人写它」，是★全 ROM 根本没有别处能写它★。
+#[test]
+fn the_color_tmp_has_one_writer_one_reader_and_no_alias_in_the_whole_rom() {
+    let l = listing();
+    // ── 口径先自采自证：非数据行＝会执行的指令行──
+    let mut code = 0_usize;
+    let mut stores: Vec<(u16, Line)> = Vec::new();
+    for (pc, row) in &l.rows {
+        if row.data {
+            continue;
+        }
+        code += 1;
+        if P333_STORE_MNEMONICS.contains(&row.mnemonic.as_str()) {
+            stores.push((*pc, row.clone()));
+        }
+    }
+    assert_eq!(code, 3218, "P333 口径：listing 里的非数据行数");
+    assert_eq!(
+        stores.len(),
+        779,
+        "P333 口径：写型指令（{:?}）总数",
+        P333_STORE_MNEMONICS
+    );
+    // ── 七七八八的写型指令按寻址方式分档──
+    let mut abs_direct: Vec<(u16, String)> = Vec::new();
+    let mut abs_indexed: Vec<(u16, u16)> = Vec::new();
+    let mut zp_direct: Vec<u16> = Vec::new();
+    let mut zp_indexed: Vec<u16> = Vec::new();
+    let mut cells: BTreeMap<String, usize> = BTreeMap::new();
+    let mut accumulator = 0_usize;
+    for (pc, row) in &stores {
+        let op = row.operand.as_str();
+        if let Some(body) = op.strip_prefix("($") {
+            let Some(body) = body.strip_suffix("),Y") else {
+                continue;
+            };
+            *cells.entry(body.to_string()).or_insert(0) += 1;
+            continue;
+        }
+        let Some(hex) = op.strip_prefix('$') else {
+            accumulator += 1;
+            continue;
+        };
+        let head = hex.split(',').next().unwrap_or(hex);
+        let Ok(base) = u16::from_str_radix(head, 16) else {
+            accumulator += 1;
+            continue;
+        };
+        match (head.len(), head.len() != hex.len()) {
+            (4, false) => abs_direct.push((*pc, op.to_string())),
+            (4, true) => abs_indexed.push((*pc, base)),
+            (2, false) => zp_direct.push(base),
+            (2, true) => zp_indexed.push(base),
+            _ => accumulator += 1,
+        }
+    }
+    assert_eq!(
+        abs_direct.len() + abs_indexed.len(),
+        338,
+        "P333：绝对寻址写型两档合计"
+    );
+    assert_eq!(
+        zp_direct.len() + zp_indexed.len(),
+        291,
+        "P333：零页写型两档合计"
+    );
+    assert_eq!(
+        accumulator, 89,
+        "P333：`A` 上就地改的写型（ASL/LSR/ROL/ROR A）"
+    );
+    // ①★零页直接写★：落点只可能 `$00..=$FF`，物理上够不到 `$52E1`。
+    assert_eq!(zp_direct.len(), 290, "P333：零页直接写枚数");
+    assert!(
+        zp_direct.iter().all(|base| *base < 0x0100),
+        "P333：零页直接写里出现了四位地址"
+    );
+    // ②★绝对直接写★：196 枚里★指名 `$52E1` 的恰有一枚★，就是 `$5251`。
+    assert_eq!(abs_direct.len(), 196, "P333：绝对直接写枚数");
+    let naming: Vec<u16> = abs_direct
+        .iter()
+        .filter(|(_, op)| op == "$52E1")
+        .map(|(pc, _)| *pc)
+        .collect();
+    assert_eq!(
+        naming,
+        vec![P333_TMP_WRITE],
+        "P333：★绝对直接写里指名 `$52E1` 的必须恰是那一枚 `$5251`★"
+    );
+    // ③★绝对变址写★：`base ..= base+$FF` 覆盖到 `$52E1` 的★一枚都没有★。
+    assert_eq!(abs_indexed.len(), 142, "P333：绝对变址写枚数");
+    let covering: Vec<(u16, u16)> = abs_indexed
+        .iter()
+        .filter(|(_, base)| {
+            let lo = u32::from(*base);
+            (lo..=lo + 0xFF).contains(&u32::from(P333_TMP))
+        })
+        .cloned()
+        .collect();
+    assert!(
+        covering.is_empty(),
+        "P333：绝对变址写里有落点覆盖 `$52E1` 的：{covering:?}",
+    );
+    // ④★`(zp),Y` 写★：61 枚，全部走那八枚指针格，★静态上落点由运行时指针决定★
+    // （所以这一档只能靠证人二的别名写探针与落点计数实测）。
+    let indirect = p333_indirect_stores(&l);
+    assert_eq!(indirect.len(), 61, "P333：`(zp),Y` 写型枚数");
+    let want: BTreeMap<String, usize> = [
+        ("00".to_string(), 1_usize),
+        ("74".to_string(), 5),
+        ("76".to_string(), 42),
+        ("7A".to_string(), 1),
+        ("7D".to_string(), 2),
+        ("80".to_string(), 2),
+        ("82".to_string(), 4),
+        ("8D".to_string(), 4),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(cells, want, "P333：`(zp),Y` 写型用到的指针格直方图");
+    // ── `$52E1` 的全 ROM 指名者：恰两枚，一读一写──
+    let mentions = l.mentions.get(&P333_TMP).cloned().unwrap_or_default();
+    assert_eq!(mentions.len(), 2, "P333：`$52E1` 的指名者枚数");
+    let writer = l.at(P333_TMP_WRITE, "证人一");
+    let reader = l.at(P333_TMP_READ, "证人一");
+    assert!(
+        writer.is("STA", "$52E1"),
+        "P333：`$5251` 必须是 `STA $52E1`"
+    );
+    assert_eq!(writer.bytes, vec![0x8D, 0xE1, 0x52], "P333：`$5251` 机器码");
+    assert!(
+        reader.is("LDA", "$52E1"),
+        "P333：`$5254` 必须是 `LDA $52E1`"
+    );
+    assert_eq!(reader.bytes, vec![0xAD, 0xE1, 0x52], "P333：`$5254` 机器码");
+    let named: Vec<u16> = mentions.iter().map(|(pc, _)| *pc).collect();
+    let mut named = named;
+    named.sort_unstable();
+    assert_eq!(
+        named,
+        vec![P333_TMP_WRITE, P333_TMP_READ],
+        "P333：`$52E1` 的指名者必须恰是写者与读者两枚"
+    );
+    // ── ROM 镜像里它是★数据行★ `.byte $00`：开机值 0 有出处──
+    for addr in [0x52E0_u16, P333_TMP] {
+        let row = l.at(addr, "证人一");
+        assert!(row.data, "P333：`${addr:04X}` 在 ROM 镜像里必须是数据行");
+        assert_eq!(row.bytes, vec![0x00], "P333：`${addr:04X}` 的初值");
+    }
+    // ──★`$52E0`（pos75）＝决定「这一枚现算还是复用」的那枚旗★：三枚写者＋一枚读者──
+    let pos75 = l.mentions.get(&0x52E0_u16).cloned().unwrap_or_default();
+    let pos75_writers: Vec<u16> = pos75
+        .iter()
+        .filter(|(_, row)| P333_STORE_MNEMONICS.contains(&row.mnemonic.as_str()))
+        .map(|(pc, _)| *pc)
+        .collect();
+    let mut pos75_writers = pos75_writers;
+    pos75_writers.sort_unstable();
+    assert_eq!(
+        pos75_writers,
+        vec![0x5143, 0x5150, P333_FRESH_TOP],
+        "P333：`$52E0` 的写者名单（★进门摆 1／摆 `$FF`／现算支 `DEC`★）"
+    );
+    let pos75_readers: Vec<u16> = pos75
+        .iter()
+        .filter(|(_, row)| row.mnemonic == "LDA")
+        .map(|(pc, _)| *pc)
+        .collect();
+    assert_eq!(
+        pos75_readers,
+        vec![P333_POS75_READ],
+        "P333：`$52E0` 的读者名单"
+    );
+    // 进门两档摆值：`$5141 LDA #$01` → `$5143 STA`，或 `$514E LDA #$FF` → `$5150 STA`。
+    assert!(l.at(0x5141, "证人一").is("LDA", "#$01"), "P333：`$5141`");
+    assert!(l.at(0x5143, "证人一").is("STA", "$52E0"), "P333：`$5143`");
+    assert!(l.at(0x514E, "证人一").is("LDA", "#$FF"), "P333：`$514E`");
+    assert!(l.at(0x5150, "证人一").is("STA", "$52E0"), "P333：`$5150`");
+    assert!(
+        l.at(0x5146, "证人一").is("LDA", "$42E5")
+            && l.at(0x5149, "证人一").is("LSR", "A")
+            && l.at(0x514A, "证人一").is("AND", "#$03"),
+        "P333：`$FF` 那档的条件是 `(rng_hi >> 1) & 3 == 0`"
+    );
+    let gate = l.at(0x514C, "证人一");
+    assert!(gate.is("BNE", "$5153"), "P333：`$514C` 必须是 `BNE $5153`");
+    assert_eq!(
+        0x514C_u32 + 2 + u32::from(gate.bytes[1]),
+        0x5153,
+        "P333：`$514C` 的目标算术"
+    );
+    // ──★关键一步★：`$523D` 读 `$52E0`，`$5240 BEQ $5254`——★进门值 1 或 `$FF`，两档都非 0★
+    // ⇒ 头一枚弹片★必不落★这道门 ⇒ 必走现算支 ⇒ ★调用交进来的色在被读走之前先被覆盖★。
+    assert!(
+        l.at(P333_POS75_READ, "证人一").is("LDA", "$52E0"),
+        "P333：`$523D`"
+    );
+    let reuse_gate = l.at(0x5240, "证人一");
+    assert!(
+        reuse_gate.is("BEQ", "$5254"),
+        "P333：`$5240` 必须是 `BEQ $5254`"
+    );
+    assert_eq!(reuse_gate.bytes, vec![0xF0, 0x12], "P333：`$5240` 机器码");
+    assert_eq!(
+        0x5240_u32 + 2 + u32::from(reuse_gate.bytes[1]),
+        u32::from(P333_TMP_READ),
+        "P333：`$5240` 的目标算术＝复用支入口 `$5254`"
+    );
+    assert!(
+        l.at(P333_FRESH_TOP, "证人一").is("DEC", "$52E0"),
+        "P333：现算支头一枚 `$5242`"
+    );
+    assert!(
+        l.at(P333_FRAGMENT_GATE, "证人一").is("DEC", "$52E6"),
+        "P333：每枚弹片的关口 `$525A`"
+    );
+    // ──色表与色槽：★值域只有四枚★，且 `$52E1` 的值紧接着交给 `$58A4,X`──
+    let tab = l.at(P333_COLOR_TAB, "证人一");
+    assert!(tab.data, "P333：`$52DC` 是数据行");
+    assert_eq!(tab.bytes, vec![0x07, 0x03, 0x08, 0x04], "P333：色表四枚色");
+    let slot = l.at(P333_SLOT_STORE, "证人一");
+    assert!(
+        slot.is("STA", &format!("${P333_COLOR_SLOT:04X},X")),
+        "P333：`$5257` 必须是 `STA $58A4,X`"
+    );
+    assert_eq!(slot.bytes, vec![0x9D, 0xA4, 0x58], "P333：`$5257` 机器码");
+    // ──★`$510E` 的 caller 名单★：恰七枚，清一色 `JSR $510E`，没有跳板──
+    let callers = l
+        .mentions
+        .get(&P333_ROUTINE_ENTRY)
+        .cloned()
+        .unwrap_or_default();
+    let mut listed: Vec<u16> = callers.iter().map(|(pc, _)| *pc).collect();
+    listed.sort_unstable();
+    assert_eq!(
+        listed, P333_KNOWN_CALLERS,
+        "P333：★全 ROM 指名 `$510E` 的 caller 名单★"
+    );
+    for (pc, row) in &callers {
+        assert!(
+            row.is("JSR", "$510E"),
+            "P333：caller `{pc:#06X}` 必须是 JSR"
+        );
+        assert_eq!(
+            row.bytes,
+            vec![0x20, 0x0E, 0x51],
+            "P333：caller `{pc:#06X}` 机器码"
+        );
+    }
+}
+
+/// ★证人二（真机·跨调用）★：★每一次 `$510E` 交出去的色，下一次进门一定原样读回来★——
+/// `$52E1` 的生命周期★跨过 `RTS`★，八枚种子各六枚调用逐枚对账＋整本账对冻表。
+/// 顺带钉住：★别名写 0 枚★／★`(zp),Y` 落点 0 次★／★未离开即重入 0 次★／
+/// ★头一枚写之前读到的是上一次交下来的色＝0 枚★（静态理由见证人一）。
+#[test]
+fn every_call_reads_back_the_color_the_previous_call_handed_over() {
+    let l = listing();
+    let static_cells: BTreeSet<(u16, u16)> = p333_indirect_stores(&l)
+        .into_iter()
+        .map(|(_, lo)| (lo, lo + 1))
+        .collect();
+    assert_eq!(static_cells.len(), 8, "P333：静态指针格应有八枚");
+    let colors = l.at(P333_COLOR_TAB, "证人二").bytes;
+    for seed in 0..8_u32 {
+        let ride = p333_ride(seed, 6, 4_000_000);
+        assert_eq!(
+            p333_ride_row(&ride),
+            P333_RIDE_ROWS[seed as usize],
+            "P333 种子 {seed}：跨调用整本账与冻表不一致",
+        );
+        assert_eq!(ride.calls.len(), 6, "P333 种子 {seed}：调用枚数");
+        assert_eq!(
+            ride.boot_tmp, 0,
+            "P333 种子 {seed}：★开机时 `$52E1` 必是 ROM 镜像里的 `.byte $00`——init 根本不碰它★"
+        );
+        assert_eq!(
+            ride.reentered_inside, 0,
+            "P333 种子 {seed}：进门账里混进了嵌套调用"
+        );
+        assert!(
+            ride.alias_hits.is_empty(),
+            "P333 种子 {seed}：★别名写★抓到了：{:?}",
+            ride.alias_hits
+        );
+        assert_eq!(
+            ride.indirect_on_tmp, 0,
+            "P333 种子 {seed}：`(zp),Y` 落到了 `$52E1` 上"
+        );
+        assert!(
+            ride.indirect_steps > 20_000,
+            "P333 种子 {seed}：`(zp),Y` 只走了 {} 条，别名探针几乎是空的",
+            ride.indirect_steps
+        );
+        for pair in &ride.pointer_pairs {
+            assert!(
+                static_cells.contains(pair),
+                "P333 种子 {seed}：用到了静态名单外的指针格 {pair:?}"
+            );
+        }
+        for (index, call) in ride.calls.iter().enumerate() {
+            assert!(
+                P333_KNOWN_CALLERS.contains(&call.caller),
+                "P333 种子 {seed} 第 {index} 枚：caller {:#06X} 不在静态七枚名单里",
+                call.caller
+            );
+            assert_eq!(
+                call.stale_reads, 0,
+                "P333 种子 {seed} 第 {index} 枚：★头一枚写之前就读过 `$52E1`★——证人一的\
+                 「进门值必非 0」被现场推翻",
+            );
+            assert!(
+                !call.writes.is_empty(),
+                "P333 种子 {seed} 第 {index} 枚：这次调用一次都没给 `$52E1` 上色，交出去的\
+                 色没出处"
+            );
+            assert_eq!(
+                call.tmp_at_next_entry,
+                Some(call.tmp_at_rts),
+                "P333 种子 {seed} 第 {index} 枚：★交出去之后被人动过★",
+            );
+            if index == 0 {
+                assert_eq!(
+                    call.tmp_at_entry, ride.boot_tmp,
+                    "P333 种子 {seed}：头一枚调用的进门值应当还是开机值"
+                );
+            } else {
+                assert_eq!(
+                    call.tmp_at_entry,
+                    ride.calls[index - 1].tmp_at_rts,
+                    "P333 种子 {seed} 第 {index} 枚：★进门值 ≠ 上一次交出去的色★",
+                );
+            }
+            assert_eq!(
+                call.reads.first().map(|(_, value)| *value),
+                call.writes.first().map(|(_, value)| *value),
+                "P333 种子 {seed} 第 {index} 枚：头一次读到的色 ≠ 本枚调用头一次写进去的色"
+            );
+            assert!(
+                colors.contains(&call.tmp_at_rts),
+                "P333 种子 {seed} 第 {index} 枚：交出去的色 {:02X} 不在色表四枚里",
+                call.tmp_at_rts
+            );
+        }
+        // ★每枚弹片走现算支只现算一次★：走现算支的读＝写账枚数，一枚不多一枚不少。
+        assert_eq!(
+            ride.reads.iter().filter(|read| read.fresh).count(),
+            ride.writes.len(),
+            "P333 种子 {seed}：现算支的读次与本批写次不齐"
+        );
+        // ★两本账必须对得上★：调用内记的写/读逐枚相加＝全程那两本总账。
+        assert_eq!(
+            ride.calls
+                .iter()
+                .map(|call| call.writes.len())
+                .sum::<usize>(),
+            ride.writes.len(),
+            "P333 种子 {seed}：调用内写账与全程写账不齐"
+        );
+        assert_eq!(
+            ride.calls
+                .iter()
+                .map(|call| call.reads.len())
+                .sum::<usize>(),
+            ride.reads.len(),
+            "P333 种子 {seed}：调用内读账与全程读账不齐"
+        );
+        for read in &ride.reads {
+            assert_eq!(
+                read.value, read.model,
+                "P333 种子 {seed}：读到的色与写账推出来的模型值不符（槽 {:02X}）",
+                read.slot
+            );
+            assert!(
+                colors.contains(&read.value),
+                "P333 种子 {seed}：读到的色 {:02X} 不在色表四枚里",
+                read.value
+            );
+        }
+        for write in &ride.writes {
+            assert_eq!(
+                write.value, write.table_color,
+                "P333 种子 {seed}：写进 `$52E1` 的 A ≠ 色表 `{:02X},{}` 那枚",
+                P333_COLOR_TAB, write.index
+            );
+            let (lo, hi) = write.rng_pair;
+            assert_eq!(
+                write.index,
+                (lo ^ hi) & 3,
+                "P333 种子 {seed}：色表下标闭式 `Y == (rng_lo ^ rng_hi) & 3` 破了"
+            );
+        }
+    }
+}
+
+/// ★证人三（反证：这条「回头吃上一次」的通道是活的）★：证人二只证了「★自然走法★每次进门读回
+/// 上一次交下的色」，但自然走法下★头一枚弹片必走现算支★（证人一），所以★读回来的那枚色本身
+/// 从没被指望有用★。本证人把 `$52E0` 摆成 0 逼它走复用支：★同一次调用、同一枚弹片、同一枚槽★，
+/// 只是不让它现算——★读回来的正是上一次调用交下来的那枚色，而且途中一枚写者都没路过★。
+/// 控制组（★不摆★）在同一现场走现算支：路过 `$5251`、读到的是刚写进去的那枚。
+/// ★两组的差别只能来自 `$52E0`★——这就是 §8-4 要的杀手证据。
+#[test]
+fn handing_the_reuse_branch_a_zeroed_pos75_makes_the_call_read_back_the_previous_color() {
+    for seed in 0..4_u32 {
+        for calls_before in [1_usize, 2] {
+            let poked = p333_stale_read(seed, calls_before, true, 1_000_000);
+            let control = p333_stale_read(seed, calls_before, false, 1_000_000);
+            assert_eq!(
+                (poked.seed, poked.poke, poked.call),
+                (seed, true, calls_before)
+            );
+            assert_eq!(
+                (control.seed, control.poke, control.call),
+                (seed, false, calls_before)
+            );
+            assert_ne!(
+                poked.pos75_at_gate, 0,
+                "P333 种子 {seed} 第 {calls_before} 枚：自然进门值竟是 0，证人一的前提没了"
+            );
+            assert_eq!(
+                poked.pos75_at_gate, control.pos75_at_gate,
+                "P333 种子 {seed} 第 {calls_before} 枚：两组不是同一现场"
+            );
+            assert_eq!(
+                poked.carried, control.carried,
+                "P333 种子 {seed} 第 {calls_before} 枚：两组进门带的色不同，反证不成立"
+            );
+            assert!(
+                !poked.passed_write,
+                "P333 种子 {seed} 第 {calls_before} 枚：摆 0 之后仍路过了 `$5251`——★复用支\
+                 根本没走到★，这条通道是死的",
+            );
+            assert!(
+                !poked.took_fresh_branch,
+                "P333 种子 {seed} 第 {calls_before} 枚：摆 0 之后仍路过了 `$5242`"
+            );
+            assert_eq!(
+                poked.read_value, poked.carried,
+                "P333 种子 {seed} 第 {calls_before} 枚：★复用支读回来的不是上一次交下的色★\
+                 （上一次 {:02X}，这次 {:02X}）",
+                poked.carried, poked.read_value
+            );
+            assert_eq!(
+                poked.slot_color, poked.carried,
+                "P333 种子 {seed} 第 {calls_before} 枚：色没交给 `$58A4,X`",
+            );
+            assert!(
+                control.passed_write,
+                "P333 种子 {seed} 第 {calls_before} 枚：控制组没走现算支，现场选歪了"
+            );
+            assert_eq!(
+                control.written,
+                Some(control.read_value),
+                "P333 种子 {seed} 第 {calls_before} 枚：控制组读到的 ≠ 刚写进去的"
+            );
+            assert!(
+                poked.steps_to_read < control.steps_to_read,
+                "P333 种子 {seed} 第 {calls_before} 枚：摆 0 之后反而走得更远（{} vs {}）",
+                poked.steps_to_read,
+                control.steps_to_read
+            );
+        }
+    }
+}
