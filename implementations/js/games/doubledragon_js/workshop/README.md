@@ -80,23 +80,36 @@ oracle 拿到的仍是原 ROM 的每一比特。
   ④（P5d6b 加）"校验和绿"必须等于"每一条都被真校"：凡 `sha256sum -c` 做门一律带 `--strict`，
   且把清单条目数本身写成期望值（`EXP_MANIFEST_N`），stderr 必须零行——否则 rc=0 可以只是根本没校到。
   门数账（P5d6c 纠口径：`full` 此前写作 24 门，那是**非 git 副本**口径，漏了 `repo_clean`）：
-  `smoke` 12 门（git 检出）／11 门（非 git 检出）；`full` **25** 门（git 检出）／**24** 门（非 git 检出）——非 git 一律少一枚 `repo_clean`。
+  `smoke` **13** 门（git 检出）／**12** 门（非 git 检出）；`full` **26** 门（git 检出）／**25** 门（非 git 检出）——非 git 一律少一枚 `repo_clean`。
+  （P5d8b 加第 **7b** 门 `ledger_battery`＝子调 `tools/p5d8_verify.sh` 的 9 道子门，产物只落 `$OUT/p5d8`，不写仓内文件。）
   实测（远端 main 的字节＝不含作者本机状态；P5d6 走免鉴权 tarball，P5d6c 起改走 `git fetch`＋`git archive`，同口径不同通路）
   逐门读数与用时见 `evidence/p5d6_ci_battery.md`；P5d6b 三道门的改前复现、三例反证与空行口径见 `evidence/p5d6b_manifest.md`；
   `full` 在当前脚本字节下的两发重跑账（含 `repo_clean` 真抓到作者一次）见 `evidence/p5d6c_full_rerun.md`。
+  P5d8b 改了本脚本字节（现 `6ad6dff87fbd…`；旧 `a195434f2574…`）⇒ 钉在旧字节上的 `full rc=0 gates=25` **自此只是历史读数**，
+  不得再引为当前字节的证据；当前字节下 `smoke`＝**13 门 rc=0／wall 14 s**（**本地**读数，非 CI）。
 - `tools/p5d6c_duipai.sh` — **重跑件 ⇄ p5d5 归档件的字节对拍**（一条命令＋退出码）。口径：p5d3 的 20 份期望**未归一即**逐字节相同；
   p5d2 的 20 份期望**归一 `installerSha` 后**逐字节相同，且未归一时**每份差异恰 2 行、两行都命中该字段**（多一行或命中别处＝红）。
   用法 `R2=<重跑p5d2目录> R3=<重跑p5d3目录> bash tools/p5d6c_duipai.sh`（缺省 `/tmp/p5d2`／`/tmp/p5d3`）；只读仓内归档件＋外部重跑目录，不写仓内。
 - `evidence/p5d7_proposed_ci_workflow.yml` — **CI workflow 提案件（未生效）**：issue #2 复审 §7 第 4 条要的那条 YAML 全文已备好并通过
   `yaml.safe_load`＋run 步实测，但 `.github/**` 越本线写权限 ⇒ **暂放 `evidence/`**，待维护者点头再 `git mv` 到 `.github/workflows/dd2-js-battery.yml`。
-- `tools/p5d8_ledger_audit.js` / `tools/p5d8_verify.sh` — **全部 150 份校验单台账的普查与严格化**（issue #2 复审 2026-12-31 那条
+- `tools/p5d8_ledger_audit.js` / `tools/p5d8_verify.sh` / `tools/p5d8b_repin.js` — **全部 151 份校验单台账的普查与严格化**（issue #2 复审 2026-12-31 那条
   「其余三十多份 checksums 没有严格清单」的正面交账）。普查只认非注释行上"恰一枚 64hex＋恰一枚路径样 token"的机器条目
   （旧台账排版有六种，注释里还留着按设计不对现值的"修前 sha"），绝对路径一律不看盘（作者本机残留 ⇒ 不可复现）；
   产出 `evidence/p5d8_current.sha256`＝**1277 条裸格式现钉清单**（仓内相对＋现值相符＋跨台账单值三条件齐才收），
-  `--strict --quiet -c` ⇒ rc=0／stdout 0 行／stderr 0 行。闸门 6 道门：入库件＝重跑件、清单被真校、每条有出处、
-  冲突路径不入册、11 项读数钉值、六份旧台账 `--strict` 必须仍红（负对照）。取不到的部分**登记不洗绿**：
-  202 条绝对路径／227 条从未入库的 run 产物／176 行多义／108 行只声明路径不带 sha。逐条归因（14 条现值不符＋9 条跨台账冲突，
-  结论＝历史台账是过去那一刻的指纹、不是现值钉）与七例反证见 `evidence/p5d8_ledger_audit.md`。
+  `--strict --quiet -c` ⇒ rc=0／stdout 0 行／stderr 0 行。`tools/p5d8_verify.sh` 现 **9 道门**（P5d8a 六道＋P5d8b 三道）：
+  `artifacts_stale` 入库件＝重跑件、`current_manifest_strict` 清单被真校、`manifest_no_invention` 每条有出处、
+  `conflicts_excluded` 冲突路径不入册、`tally_expectations` 11 项读数钉值、`legacy_ledgers_not_strict` 六份旧台账 `--strict` 必须仍红（负对照）、
+  `repin_derived` 冲突现值钉＝现场复算的派生件、`repin_strict` 那 9 条被真校、`repin_set_eq` 现值钉 ⇄ 冲突账集合相等且与 1277 条清单互斥。
+  台账份数本身是活数（新增一份 checksums 它就 +1，本批 `evidence/p5d8b_checksums.txt` 落库即把 150 抬成 151）⇒ 它钉在门 5 的期望值里，改必留痕。
+  取不到的部分**登记不洗绿**：
+  202 条绝对路径／227 条从未入库的 run 产物／176 行多义／108 行只声明路径不带 sha。逐条归因（**16** 条现值不符——比 P5d8a 多 2 条，
+  那 2 条是本批改 `tools/ci_js_battery.sh` 字节所致，不是新缺陷＋ 9 条跨台账冲突，
+  结论＝历史台账是过去那一刻的指纹、不是现值钉）、反证七例（N-A..N-G）与 P5d8b 四例（N-H..N-K，含两例端到端被上游门遮蔽的照登）
+  见 `evidence/p5d8_ledger_audit.md`。
+- `tools/p5d8b_repin.js` / `evidence/p5d8b_checksums.txt` — **9 条跨台账冲突路径的现值钉**（P5d8b＝issue #2 第 2 条的收尾）。
+  关键是它**不是人抄的清单**：派生器只从 `evidence/p5d8_tally.json` 的 `cross_ledger_conflicts` 取名单、sha 现读盘、只写裸格式；
+  路径取不到文件或越出仓 ⇒ rc=3 拒绝产出。这 9 条一旦入册，**此后每次改它的字节都必须同步改钉**（门 `repin_strict` 会真校到）。
+  用法（cwd 必须是 **workshop 根**，清单内是仓内相对路径）：`node tools/p5d8b_repin.js > /tmp/repin.txt` 再与入库件 `cmp`。
 - `tools/tr_gen.js` — 从 da65 反汇编取"代码/数据边界+入口标签"，用真 ROM 字节自解码
   生成 `translated/blocks.json`（按物理 PRG 偏移键控的预解码指令块，当前 10151 块/21931 条）；
   运行时证明执行过、但被 da65 误判成 `.byte` 的入口也建块。顺带做上面的 da65 静态对照。

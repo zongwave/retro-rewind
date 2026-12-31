@@ -129,6 +129,17 @@ else
   say archive_src_strict_red "ok  (负对照：源文件 --strict 仍 rc≠0 ⇒ 清单不是空转)"
 fi
 
+# ---------- 门 7b：台账严格化闸门（P5d8a＋P5d8b＝issue #2 复审"重要限制"第 2 条） ----------
+# 与门 6/7 的分工：那两道只管 p5d5 pack 那一份归档的 4 条裸格式；本道把**其余全部台账**纳进来：
+# 151 份台账普查＋1277 条现钉清单 strict 真校＋9 条跨台账冲突路径的现值钉＋取不到部分的登记账。
+# 它自己带九道子门（含负对照），跑批产物只落 $OUT/p5d8，不写仓 ⇒ 门 10 的仓干净判据不受影响。
+mkdir -p "$OUT/p5d8"
+if OUT="$OUT/p5d8" bash "$W/tools/p5d8_verify.sh" >"$OUT/p5d8_verify.log" 2>&1; then
+  say ledger_battery "ok  ($(grep -c '^GATE ' "$OUT/p5d8_verify.log") 道子门全绿；现钉清单 $(grep -o '条目数 [0-9]*' "$OUT/p5d8_verify.log" | head -1 | cut -d" " -f2) 条 strict 真校)"
+else
+  red ledger_battery "p5d8_verify rc≠0（$OUT/p5d8_verify.log）" "$OUT/p5d8_verify.log"
+fi
+
 # ---------- 门 8：P5d2 跑批＋汇总＋突变电池 ----------
 if [ "$TIER" = p5d2 ] || [ "$TIER" = full ]; then
   clean_or_absent p5d2_clean_home "$D2"

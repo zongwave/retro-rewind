@@ -1,6 +1,6 @@
 {
  "tally": {
-  "ledger_files": 150,
+  "ledger_files": 151,
   "line_kinds": {
    "comment_lines": 1074,
    "prose_sha_lines": 27,
@@ -9,31 +9,31 @@
    "ambiguous": 176
   },
   "machine_formats": {
-   "hex__path": 1322,
+   "hex__path": 1331,
    "sha256_kw__hex__path": 54,
    "hex__size__path": 68,
    "hex__path__size": 81,
    "label__hex__path": 17,
    "key__hex__path": 235
   },
-  "entries_machine": 1777,
+  "entries_machine": 1786,
   "entry_verdicts": {
-   "match": 1334,
-   "mismatch": 14,
+   "match": 1341,
+   "mismatch": 16,
    "not_a_path": 0,
    "missing_abs_local_tmp": 202,
    "missing_uncommitted": 227,
    "outside_repo": 0,
-   "verdict_sum": 1777
+   "verdict_sum": 1786
   },
   "manifest_paths": 1277,
   "cross_ledger_conflicts": 9,
   "ledgers_by_class": {
-   "A1_canon_verifiable": 61,
-   "A2_noncanon_verifiable": 17,
+   "A1_canon_verifiable": 62,
+   "A2_noncanon_verifiable": 15,
    "B_partial": 48,
    "C_no_machine_entry": 11,
-   "D_mismatch": 13
+   "D_mismatch": 15
   }
  },
  "cross_ledger_conflicts": [
@@ -44,7 +44,7 @@
     "f34e144efe0da6a7e9cac3abf28ef0b13467c27ca11abd4d7903ac82a544bd0a"
    ],
    "counts": [
-    1,
+    2,
     1
    ]
   },
@@ -52,20 +52,24 @@
    "path": "evidence/p5b83_checksums.txt",
    "shas": [
     "89bec24a5102036745cc9f31d402740aace9e817bc787272949f81e7059d18e6",
+    "a2f80327b5486e261598a4005155c8db79de0e05f235a643e925c1904e4c75b0",
     "e990005377d02f5c827f6e8f78613617a469c422555c1b61a4aa5e407b898f87"
    ],
    "counts": [
     2,
+    1,
     1
    ]
   },
   {
    "path": "tools/ci_js_battery.sh",
    "shas": [
+    "6ad6dff87fbd0c24b4b22f912ae6dba97ee09c55048fd87295b55173cac452f4",
     "a195434f25748cf841137ae1fcdb7a2b5bad329fc8baf548f90ca036c44ab570",
     "b032415e195fbe9b9437b79edfb8c05c1586b6dbca48a07505164fa235bdfa6a"
    ],
    "counts": [
+    1,
     2,
     1
    ]
@@ -77,7 +81,7 @@
     "8fae40e71d4b53797ccc33d6c8ad7980953087c8707127fa89146b49421d0c6a"
    ],
    "counts": [
-    1,
+    2,
     1
    ]
   },
@@ -89,7 +93,7 @@
    ],
    "counts": [
     1,
-    1
+    2
    ]
   },
   {
@@ -100,7 +104,7 @@
    ],
    "counts": [
     1,
-    1
+    2
    ]
   },
   {
@@ -110,7 +114,7 @@
     "e902cb2b75cae8c7ea91d369e15af1826d435937aac9cc5d1089e809fca6987a"
    ],
    "counts": [
-    1,
+    2,
     1
    ]
   },
@@ -121,7 +125,7 @@
     "e31cfd7dba9fa2b8af2a106863f4ac0afa235c2b66fd7e102d4468255793a59f"
    ],
    "counts": [
-    1,
+    2,
     1
    ]
   },
@@ -132,7 +136,7 @@
     "927ac832da3ac591fa17efe03542e0cfc76df5185d9890e4a90d5aa3a1ae2f95"
    ],
    "counts": [
-    1,
+    2,
     1
    ]
   }
