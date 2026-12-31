@@ -36,6 +36,19 @@ oracle 拿到的仍是原 ROM 的每一比特。
   **并把这一层计入 `layers`**（否则 `scanTable` 的 `if(!c.layers) continue` 会把正该报警的表项放过）。
   `--battery` 的 M1 直接把原缺陷回植一遍，证明这套断言真能咬住它。
   读数：`evidence/gate_installer_selftest.json`；`node tools/gate_installer_selftest.js`（无参）＝只跑断言。
+- `tools/p5d3_res_pin.js` + `tools/p5d3_run_all.sh` + `tools/p5d3_summarize.js` — **RES 引脚级硬复位**
+  生命周期取证（issue #2 的 P1-b：`boot()`＝换实例的 POWER 语义已由 p5d2 覆盖，本档走真机 RESET 按钮
+  那条**不换实例**的路）。四档同一份仪器字节：control（不挂钩，事件帧置 `cpu.resetPending`）／
+  teardown（installer 一次装钩**贯穿跨 RES 不重装**，收尾 uninstall）／inert（负对照：事件帧写
+  `bus.requestReset()`——该 API 在本 board 无消费者＝死 API，grep 全仓 0 调用方）／
+  quiet（同带无事件的行为对照）。复位消费的确证＝`mos6502` 复位序现场签名 `sp=fd ∧ pc=$FFFC 向量 ∧ i=1`
+  （开机复位同律 ⇒ `sigCount＝1＋注入数`）。5 带 × 4 件＋control/teardown 复跑＝30 份。
+  判据 11 腿（J4 来路／B 复位事实／D 逐段逐门 depth／A2 复位后 table·mem·ppu 同一枚／K 审计钩数／
+  R 拆钩／T 守恒／P 指纹 ctrl⇄td ∧ quiet⇄inert／E r1⇄r2 复算／X 跨仪器同帧快照⇄p5d2／PIN 实测钉）；
+  判据真响性：`evidence/p5d3_mutate.json`（40 格）；读数与重放：`evidence/p5d3_res_pin.{json,md}`、
+  `evidence/p5d3_res_pin_checksums.txt`。**盲区**：oracle（jsnes）无同粒度"只拉 RES 线"的原语 ⇒
+  RES 路未与 oracle 对拍；RAM 内容跨 RES 只证同一块对象，不裁哪些字节被游戏 init 改写；APU 通道状态
+  未取证；mapper 的 prg 迁移只登记（S 腿）。
 - `tools/tr_gen.js` — 从 da65 反汇编取"代码/数据边界+入口标签"，用真 ROM 字节自解码
   生成 `translated/blocks.json`（按物理 PRG 偏移键控的预解码指令块，当前 10151 块/21931 条）；
   运行时证明执行过、但被 da65 误判成 `.byte` 的入口也建块。顺带做上面的 da65 静态对照。
