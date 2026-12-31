@@ -33683,3 +33683,831 @@ fn handing_the_reuse_branch_a_zeroed_pos75_makes_the_call_read_back_the_previous
         }
     }
 }
+
+// ═══════════════════════════ P334：`shrp_pos75($52E0)` 的 `$FF` 档 witness 与写者归因 ═══════════════════════════
+//
+// ★要还的账★（issue #1 §8 第 1 条欠下的那半条）：`$5240 BEQ $5254` 这道复用门只在★现读的
+// `$52E0 == 0`★时才落，而 `$52E0` 的进门摆值★有两档★——`$5141/$5143` 是★恒执行★的摆 1，
+// `$514E/$5150` 只有 `([$42E5] >> 1) & 3 == 0` 才落得下去摆 `$FF`。P333 对 `$FF` 那档
+// 只交得出★静态理由★，欠的是★真机 witness★：这一档究竟有没有出现过、出现时★是谁★摆的。
+//
+// ★为什么「现读到 `$FF`」本身不构成交货★：`$52E0` 的写者★恰三枚★——两枚 `STA` 之外还有
+// `$5242 DEC $52E0`（`CE E0 52`），★从 `00` 减一同样回卷成 `$FF`★。所以本批把★写者账★
+// 一路随身带：每枚 `$523D` 现读时同时记下★最后一次写它的那枚 pc 与写进去的值★（★全部 pre-step
+// 现读，不做推导★），归因不到 `$5150` 的 `$FF` 一律不算 witness。
+//
+// ```text
+// $5141 A9 01  LDA #$01        $5143 8D E0 52  STA $52E0     ; 恒执行的摆 1
+// $5146 AD E5 42  LDA $42E5    $5149 4A LSR A  $514A 29 03 AND #$03
+// $514C D0 05  BNE $5153       $514E A9 FF LDA #$FF  $5150 8D E0 52 STA $52E0
+// $523D AD E0 52  LDA $52E0    $5240 F0 12 BEQ $5254   $5242 CE E0 52 DEC $52E0
+// $52E0  00  .byte $00                                       ; ROM 镜像里是数据行 ⇒ 开机值 0 有出处
+// ```
+const P334_POS75: u16 = 0x52E0;
+/// `$523D LDA $52E0`＝★全 ROM 唯一的指名读者★（机器码 `AD E0 52`）。
+const P334_POS75_READ: u16 = 0x523D;
+/// `$5240 BEQ $5254`＝★只看 Z 的那道复用门★（`F0 12`：目标＝`$5242 + 0x12 == $5254`）。
+const P334_BEQ_REUSE: u16 = 0x5240;
+/// `$5242 DEC $52E0`＝★第三枚写者★（`CE E0 52`）——★从 `00` 减一也交得出 `$FF`★，
+/// 这正是「现读到 `$FF`」必须先归因的原因。
+const P334_POS75_DEC: u16 = 0x5242;
+/// `$5141 LDA #$01`＝摆 1 档的 `A` 来源。
+const P334_LDA_ONE: u16 = 0x5141;
+/// `$5143 STA $52E0`＝★恒执行的摆 1★（`8D E0 52`）。
+const P334_STORE_ONE: u16 = 0x5143;
+/// `$5146 LDA $42E5`＝★门槛读进去的那枚 RNG 高字节★。
+const P334_LDA_RNG: u16 = 0x5146;
+/// `$5149 LSR A`＝`>> 1`。
+const P334_LSR: u16 = 0x5149;
+/// `$514A AND #$03`＝只留两位。
+const P334_AND3: u16 = 0x514A;
+/// `$514C BNE $5153`＝★门本身★（`D0 05`：目标＝`$514F + 5 == $5153`；非 0 跳过 `$FF` 档）。
+const P334_BNE: u16 = 0x514C;
+/// `$514E LDA #$FF`＝摆 `$FF` 档的 `A` 来源。
+const P334_LDA_FF: u16 = 0x514E;
+/// `$5150 STA $52E0`＝★门落下去才执行的摆 `$FF`★（`8D E0 52`）。
+const P334_STORE_FF: u16 = 0x5150;
+
+/// P334 现场：★一次写 `$52E0`★（★执行那枚写之前★从机器现读，不做任何推导）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct P334Write {
+    /// 第几枚调用（0 基）。
+    call: usize,
+    /// 走到那枚写者时★已经走过的指令条数★。
+    steps: u64,
+    /// 写者的 pc＝★三枚名单里的一枚★（`$5143`／`$5150`／`$5242`）。
+    pc: u16,
+    /// 写之前现读的 `$52E0`（★`$5242` 遇到 `00` ⇒ 这一枚回卷成 `$FF`★）。
+    before: u8,
+    /// ★这一步将要写进去的值★：`STA` 取现读的 `A`，`DEC` 取旧值减一。
+    incoming: u8,
+}
+
+/// P334 现场：★一次 `$514C` 门的评估★——`$FF` 那档的★可达性判据★就在这里。
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct P334Gate {
+    /// 第几枚调用（0 基）。
+    call: usize,
+    steps: u64,
+    /// ★门读进去的字节★＝`[$42E5]`（`$5146` 交下来的 `A`）。
+    raw: u8,
+    /// ★门槛★＝`(raw >> 1) & 3`（★`$514C` 前现读的 `A`，实测值不是算出来的★）。
+    masked: u8,
+    /// ★这一枚有没有真的走到 `$5150`★（实测路过，不看推导）。
+    took_ff: bool,
+}
+
+/// P334 现场：★一次 `$523D LDA $52E0`★——★写者归因就挂在读者身上★。
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct P334Site {
+    /// 第几枚调用（0 基）。
+    call: usize,
+    steps: u64,
+    /// `$523D` 那刻★现读★的 `$52E0`。
+    read_value: u8,
+    /// 开机至今★最后一次★写 `$52E0` 的 pc（没人写过 ⇒ `None`）。
+    writer_pc: Option<u16>,
+    /// ★那次写★写进去的值（★与 `read_value` 相等才是归因自洽★）。
+    writer_value: Option<u8>,
+    /// 紧随其后的 `$5240` 那刻现读的 `Z`（★`true` ＝复用门落下★）。
+    beq_taken: bool,
+}
+
+/// P334 现场：★一局走查的整本 `$52E0` 账★。
+#[derive(Debug)]
+struct P334Trace {
+    seed: u32,
+    /// 走查走过的指令条数。
+    steps: u64,
+    /// ★开机（还没走过任何一条指令）时的 `[$52E0]`★（ROM 数据行的出处）。
+    boot_pos75: u8,
+    writers: Vec<P334Write>,
+    gates: Vec<P334Gate>,
+    sites: Vec<P334Site>,
+    /// ★别名写探针★：`(第几条, 走到哪枚 pc, 模型值, 实读值)`——模型只在三枚写者之后换值，
+    /// 任何别的 pc 之后 `[$52E0]` 变了就是别处偷偷写了它（★把「写者恰三枚」升级为真机凭据★）。
+    alias_hits: Vec<(u64, u16, u8, u8)>,
+    /// `$5242 DEC` 里★从 `00` 回卷★的次数（★这条与 `$5150` 是两回事，必须分开数★）。
+    dec_from_zero: u64,
+    /// ★按 `Y` 重开的次数★（照登工装干预）。
+    games_restarted: usize,
+    /// ★重摆 `seed_bomber_wave` 的次数★（同上）。
+    waves_rearmed: usize,
+    /// 走到额度或上限为止的最后一条 pc（★只为探针可读，判据不看它★）。
+    last_pc: u16,
+}
+
+/// P334 工装：★`$52E0` 的写者归因走查★。开车口径与 [`p333_ride`] 一字不差（★同一套工装干预★：
+/// 收摊按 `Y` 重开、每 `P333_REARM_EVERY` 条重摆波、开局先站稳 `P333_STEADY_STEPS` 条，
+/// ★调用本身仍由 ROM 自己走★），账本换成本批的三本：
+/// ①★写者账★（每枚写之前的旧值与★将要写入的值★，全部 pre-step 现读）；
+/// ②★门槛账★（每枚 `$514C` 的 `raw` 与 `(raw >> 1) & 3`，以及这一枚有没有真的落到 `$5150`）；
+/// ③★读者账★（每枚 `$523D` 现读值 ＋ ★最后一次写它的那枚 pc 与值★ ＋ 紧随其后的 `$5240` 的 `Z`）。
+/// 另开★别名写探针★：模型只在三枚写者之后换值，其余任何 pc 之后 `[$52E0]` 变了就记账。
+fn p334_pos75_trace(seed: u32, calls_wanted: usize, step_cap: u64) -> P334Trace {
+    let mut m = boot_quiet_game(seed);
+    seed_rng(&mut m, seed);
+    seed_bomber_wave(&mut m);
+    let was_fused = m.defuse_routines(true);
+    let boot_pos75 = m.peek(P334_POS75);
+    let mut trace = P334Trace {
+        seed,
+        steps: 0,
+        boot_pos75,
+        writers: Vec::new(),
+        gates: Vec::new(),
+        sites: Vec::new(),
+        alias_hits: Vec::new(),
+        dec_from_zero: 0,
+        games_restarted: 0,
+        waves_rearmed: 0,
+        last_pc: m.cpu.pc,
+    };
+    let mut model = boot_pos75;
+    let mut last_writer: Option<(u16, u8)> = None;
+    let mut expected: Option<u8> = None;
+    let mut wrote: Option<(u16, u8)> = None;
+    let mut call_index = 0_usize;
+    let mut entries = 0_usize;
+    let mut raw_at_gate = 0_u8;
+    let mut previous_pc = m.cpu.pc;
+    let mut waiting_start = false;
+    let mut rearm_at = P333_REARM_EVERY;
+    while trace.steps < step_cap {
+        let pc = m.cpu.pc;
+        trace.last_pc = pc;
+        let at_keyloop = pc == KEYLOOP || pc == P333_KEYLOOP_POLL;
+        if at_keyloop && !waiting_start {
+            m.key_down(b'Y');
+            waiting_start = true;
+        } else if !at_keyloop && waiting_start {
+            m.key_up();
+            waiting_start = false;
+            trace.games_restarted += 1;
+            rearm_at = trace.steps + P333_STEADY_STEPS;
+        }
+        if !waiting_start && trace.steps >= rearm_at {
+            seed_bomber_wave(&mut m);
+            trace.waves_rearmed += 1;
+            rearm_at = trace.steps + P333_REARM_EVERY;
+        }
+        if pc == P333_ROUTINE_ENTRY {
+            if entries >= calls_wanted {
+                break;
+            }
+            call_index = entries;
+            entries += 1;
+        }
+        match pc {
+            P334_LSR => {
+                assert_eq!(
+                    previous_pc, P334_LDA_RNG,
+                    "P334 种子 {seed}：`$5149 LSR A` 前一条不是 `$5146 LDA $42E5` \
+                    （实测 {previous_pc:#06X}）⇒ 门槛的 `A` 来路换了，本批判据的口径要重定"
+                );
+                raw_at_gate = m.cpu.a;
+            }
+            P334_BNE => {
+                assert_eq!(
+                    previous_pc, P334_AND3,
+                    "P334 种子 {seed}：`$514C BNE $5153` 前一条不是 `$514A AND #$03` \
+                    （实测 {previous_pc:#06X}）⇒ 门槛不是直落，`raw` 与 `masked` 配不上对"
+                );
+                trace.gates.push(P334Gate {
+                    call: call_index,
+                    steps: trace.steps,
+                    raw: raw_at_gate,
+                    masked: m.cpu.a,
+                    took_ff: false,
+                });
+            }
+            P334_STORE_ONE => {
+                assert_eq!(
+                    previous_pc, P334_LDA_ONE,
+                    "P334 种子 {seed}：`$5143 STA $52E0` 前一条不是 `$5141 LDA #$01` \
+                    （实测 {previous_pc:#06X}）⇒ 摆 1 档的 `A` 另有来路"
+                );
+                let before = m.peek(P334_POS75);
+                let incoming = m.cpu.a;
+                trace.writers.push(P334Write {
+                    call: call_index,
+                    steps: trace.steps,
+                    pc,
+                    before,
+                    incoming,
+                });
+                expected = Some(incoming);
+                wrote = Some((pc, incoming));
+            }
+            P334_STORE_FF => {
+                assert_eq!(
+                    previous_pc, P334_LDA_FF,
+                    "P334 种子 {seed}：`$5150 STA $52E0` 前一条不是 `$514E LDA #$FF` \
+                    （实测 {previous_pc:#06X}）⇒ 摆 `$FF` 档的 `A` 另有来路"
+                );
+                let before = m.peek(P334_POS75);
+                let incoming = m.cpu.a;
+                trace.writers.push(P334Write {
+                    call: call_index,
+                    steps: trace.steps,
+                    pc,
+                    before,
+                    incoming,
+                });
+                // ★门槛落下＝实测走到了这里★（一枚门只配一枚 `$5150`，取最后一枚即可）。
+                if let Some(gate) = trace.gates.last_mut() {
+                    gate.took_ff = true;
+                }
+                expected = Some(incoming);
+                wrote = Some((pc, incoming));
+            }
+            P334_POS75_DEC => {
+                let before = m.peek(P334_POS75);
+                let incoming = before.wrapping_sub(1);
+                trace.writers.push(P334Write {
+                    call: call_index,
+                    steps: trace.steps,
+                    pc,
+                    before,
+                    incoming,
+                });
+                if before == 0 {
+                    trace.dec_from_zero += 1;
+                }
+                expected = Some(incoming);
+                wrote = Some((pc, incoming));
+            }
+            P334_POS75_READ => {
+                trace.sites.push(P334Site {
+                    call: call_index,
+                    steps: trace.steps,
+                    read_value: m.peek(P334_POS75),
+                    writer_pc: last_writer.map(|(writer_pc, _)| writer_pc),
+                    writer_value: last_writer.map(|(_, writer_value)| writer_value),
+                    beq_taken: false,
+                });
+            }
+            P334_BEQ_REUSE => {
+                if let Some(site) = trace.sites.last_mut() {
+                    site.beq_taken = m.cpu.z;
+                }
+            }
+            _ => {}
+        }
+        m.step();
+        previous_pc = pc;
+        trace.steps += 1;
+        if let Some((writer_pc, incoming)) = wrote.take() {
+            last_writer = Some((writer_pc, incoming));
+        }
+        let got = m.peek(P334_POS75);
+        let want = expected.take().unwrap_or(model);
+        if got != want {
+            trace.alias_hits.push((trace.steps, pc, want, got));
+        }
+        model = got;
+        assert!(
+            !m.cpu.crashed,
+            "P334 种子 {seed}：写者归因走查把机器跑崩在 pc {:#06X}（第 {} 条）",
+            m.cpu.pc, trace.steps
+        );
+    }
+    m.defuse_routines(was_fused);
+    trace
+}
+
+/// P334 工装：★把一局走查压成一行字面串★——★证人二的冻表口径★。
+/// ★走查条数／重摆次数随工装参数漂移，不进串★；进串的是★门数、`$FF` 档的落点图、
+/// 三枚写者各自的次数、读者次数、`$FF` 站的次数、`DEC` 回卷次数、别名写次数★。
+fn p334_trace_row(trace: &P334Trace) -> String {
+    let mut one = 0_usize;
+    let mut ff = 0_usize;
+    let mut dec = 0_usize;
+    for write in &trace.writers {
+        match write.pc {
+            P334_STORE_ONE => one += 1,
+            P334_STORE_FF => ff += 1,
+            _ => dec += 1,
+        }
+    }
+    let pattern: String = trace
+        .gates
+        .iter()
+        .map(|gate| if gate.took_ff { '1' } else { '0' })
+        .collect();
+    let ff_sites = trace
+        .sites
+        .iter()
+        .filter(|site| site.read_value == 0xFF)
+        .count();
+    format!(
+        "boot {:02X} 门 {} ff门 [{}] 摆1 {} 摆FF {} DEC {} 读 {} FF站 {} 回卷 {} 别名 {}",
+        trace.boot_pos75,
+        trace.gates.len(),
+        pattern,
+        one,
+        ff,
+        dec,
+        trace.sites.len(),
+        ff_sites,
+        trace.dec_from_zero,
+        trace.alias_hits.len(),
+    )
+}
+
+#[test]
+#[ignore = "P334 probe: who parked $FF into $52E0 — writer attribution, the $FF gate, alias watch"]
+fn p334_probe_who_parked_ff_in_pos75() {
+    for seed in 0..8_u32 {
+        let started = std::time::Instant::now();
+        let trace = p334_pos75_trace(seed, 6, 4_000_000);
+        let mut per_pc: BTreeMap<u16, (u64, BTreeSet<u8>)> = BTreeMap::new();
+        for write in &trace.writers {
+            let entry = per_pc.entry(write.pc).or_default();
+            entry.0 += 1;
+            entry.1.insert(write.incoming);
+        }
+        println!(
+            "SEED {} 开机 [$52E0]={:02X} 走过 {} 条 写 {} 门 {} 读 {} 别名 {} 回卷 {} \
+             重开 {} 重摆 {} 末 pc {:#06X} 耗时 {:?}",
+            trace.seed,
+            trace.boot_pos75,
+            trace.steps,
+            trace.writers.len(),
+            trace.gates.len(),
+            trace.sites.len(),
+            trace.alias_hits.len(),
+            trace.dec_from_zero,
+            trace.games_restarted,
+            trace.waves_rearmed,
+            trace.last_pc,
+            started.elapsed(),
+        );
+        println!("  ROW {}", p334_trace_row(&trace));
+        for (pc, (count, values)) in &per_pc {
+            println!("  WRITER {pc:#06X} {count} 次 写入值 {values:?}");
+        }
+        for gate in trace.gates.iter().take(8) {
+            println!(
+                "  GATE call {} step {} raw {:02X} 门槛 {} 落 $FF {}",
+                gate.call, gate.steps, gate.raw, gate.masked, gate.took_ff
+            );
+        }
+        let mut attrib: BTreeMap<String, u64> = BTreeMap::new();
+        for site in &trace.sites {
+            *attrib
+                .entry(format!(
+                    "{:02X} <- {:?}/{:?}",
+                    site.read_value, site.writer_pc, site.writer_value
+                ))
+                .or_default() += 1;
+        }
+        println!("  ATTRIB {attrib:?}");
+        for site in trace
+            .sites
+            .iter()
+            .filter(|site| site.read_value == 0xFF)
+            .take(8)
+        {
+            println!(
+                "  FF-SITE call {} step {} 现读 {:02X} 写者 {:?} 值 {:?} 门 Z={}",
+                site.call,
+                site.steps,
+                site.read_value,
+                site.writer_pc,
+                site.writer_value,
+                site.beq_taken
+            );
+        }
+    }
+}
+
+/// P334 冻表：★八枚种子的 `$52E0` 整本账★（口径＝★`p334_pos75_trace(seed, 6, 4_000_000)`★，
+/// 出处＝`p334_probe_who_parked_ff_in_pos75`）。★走查条数／重摆次数随工装参数漂移，不进串★。
+/// 逐枚读法：`ff门 [000011]` ＝六枚调用里★第 5、6 枚★的 `$514C` 落到了 `$FF` 档；
+/// `摆FF` ＝实测走过 `$5150` 的次数；`FF站` ＝`$523D` 现读到 `$FF` 的次数；
+/// `回卷` ＝`$5242 DEC` 从 `00` 减一的次数（★另一条 `$FF` 来路，本批八局一次都没跑过★）；
+/// `别名` ＝三枚写者之外改写 `$52E0` 的次数。★种子 1 整局零枚★是这档的自然反例。
+const P334_TRACE_ROWS: [&str; 8] = [
+    // 种子 0
+    "boot 00 门 6 ff门 [000011] 摆1 6 摆FF 2 DEC 34 读 88 FF站 2 回卷 0 别名 0",
+    // 种子 1
+    "boot 00 门 6 ff门 [000000] 摆1 6 摆FF 0 DEC 6 读 89 FF站 0 回卷 0 别名 0",
+    // 种子 2
+    "boot 00 门 6 ff门 [000010] 摆1 6 摆FF 1 DEC 21 读 88 FF站 1 回卷 0 别名 0",
+    // 种子 3
+    "boot 00 门 6 ff门 [000100] 摆1 6 摆FF 1 DEC 18 读 91 FF站 1 回卷 0 别名 0",
+    // 种子 4
+    "boot 00 门 6 ff门 [100011] 摆1 6 摆FF 3 DEC 49 读 90 FF站 3 回卷 0 别名 0",
+    // 种子 5
+    "boot 00 门 6 ff门 [100100] 摆1 6 摆FF 2 DEC 32 读 87 FF站 2 回卷 0 别名 0",
+    // 种子 6
+    "boot 00 门 6 ff门 [110001] 摆1 6 摆FF 3 DEC 48 读 92 FF站 3 回卷 0 别名 0",
+    // 种子 7
+    "boot 00 门 6 ff门 [000011] 摆1 6 摆FF 2 DEC 35 读 92 FF站 2 回卷 0 别名 0",
+];
+
+/// ★证人一（静态）★：`$52E0` 的指名者★恰三写一读★、`$FF` 那一档★只有 `$5150` 一处能摆★、
+/// 摆 1 那一档★恒执行★（进门直落）、两枚分支的目标算术与★ROM 数据行的开机值★逐枚对上。
+#[test]
+fn pos75_has_three_writers_one_reader_and_the_ff_arm_is_parked_only_at_5150() {
+    let l = listing();
+    // ── ①★指名者名单★：整个 listing 里能★指名★`$52E0` 的指令★恰四枚★。
+    let mut named: Vec<(u16, String, String)> = l
+        .mentions
+        .get(&P334_POS75)
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(pc, row)| (pc, row.mnemonic, row.operand))
+        .collect();
+    named.sort_unstable();
+    assert_eq!(
+        named,
+        vec![
+            (P334_STORE_ONE, "STA".to_string(), "$52E0".to_string()),
+            (P334_STORE_FF, "STA".to_string(), "$52E0".to_string()),
+            (P334_POS75_READ, "LDA".to_string(), "$52E0".to_string()),
+            (P334_POS75_DEC, "DEC".to_string(), "$52E0".to_string()),
+        ],
+        "P334 证人一：`$52E0` 的指名者必须是 `$5143`/`$5150` 两摆、`$523D` 一读、`$5242` 一减，★且只有这四枚★"
+    );
+    // ── ②★机器码逐枚★：两枚 `STA` 的字节串★一模一样★（`8D E0 52`）⇒ 谁摆的★只能靠 pc 分★，
+    // 而 pc 的来路靠下面③的直落与④的分支算术。
+    let codes: Vec<(u16, Vec<u8>)> = vec![
+        (P334_LDA_ONE, vec![0xA9, 0x01]),
+        (P334_STORE_ONE, vec![0x8D, 0xE0, 0x52]),
+        (P334_LDA_RNG, vec![0xAD, 0xE5, 0x42]),
+        (P334_LSR, vec![0x4A]),
+        (P334_AND3, vec![0x29, 0x03]),
+        (P334_BNE, vec![0xD0, 0x05]),
+        (P334_LDA_FF, vec![0xA9, 0xFF]),
+        (P334_STORE_FF, vec![0x8D, 0xE0, 0x52]),
+        (P334_POS75_READ, vec![0xAD, 0xE0, 0x52]),
+        (P334_BEQ_REUSE, vec![0xF0, 0x12]),
+        (P334_POS75_DEC, vec![0xCE, 0xE0, 0x52]),
+    ];
+    for (addr, want) in &codes {
+        let row = l.at(*addr, "P334 证人一");
+        assert_eq!(
+            &row.bytes, want,
+            "P334 证人一：{addr:#06X} 的机器码与判据不符"
+        );
+    }
+    // ★两枚 `STA` 的字节串一模一样★ ⇒ 「谁摆的」只能由 pc 定，而 pc 的来路由③④钉住。
+    assert_eq!(
+        l.at(P334_STORE_ONE, "P334 证人一").bytes,
+        l.at(P334_STORE_FF, "P334 证人一").bytes,
+        "P334 证人一：两枚摆值的 `STA $52E0` 字节串应当相同"
+    );
+    // ── ③★摆 1 恒执行★：`$510E` 进门到 `$5143` 是★一条直落★——中间既没有分支/跳转/`RTS`，
+    // 每条的长度也正好把下一条接上，所以★只要进了 `$510E` 就一定路过 `$5143`★。
+    const BRANCHY: [&str; 12] = [
+        "BCC", "BCS", "BEQ", "BMI", "BNE", "BPL", "BVC", "BVS", "JMP", "JSR", "RTS", "RTI",
+    ];
+    let chain: Vec<u16> = (0x510E_u16..=P334_STORE_ONE)
+        .filter(|addr| l.rows.contains_key(addr))
+        .collect();
+    assert_eq!(
+        chain.first().copied(),
+        Some(P333_ROUTINE_ENTRY),
+        "P334 证人一：直落段的头一枚应当是入口 `$510E`"
+    );
+    for pair in chain.windows(2) {
+        let row = l.at(pair[0], "P334 证人一");
+        assert!(
+            !row.data && !BRANCHY.contains(&row.mnemonic.as_str()),
+            "P334 证人一：直落段 {:#06X} 出现了分支/跳转/数据行（{} {}）⇒ 摆 1 不再恒执行",
+            pair[0],
+            row.mnemonic,
+            row.operand
+        );
+        let width = u16::try_from(row.bytes.len()).unwrap_or(1);
+        assert_eq!(
+            pair[0] + width,
+            pair[1],
+            "P334 证人一：直落段 {:#06X} 与下一条 {:#06X} 之间有空洞 ⇒ 直落口径不成立",
+            pair[0],
+            pair[1]
+        );
+    }
+    // ── ④★两枚分支的目标算术★：`$514C BNE $5153` 的偏移量恰好吃掉 `$514E/$5150` 那五枚字节；
+    // `$5240 BEQ $5254` 的偏移量恰好吃掉现算支 `$5242..=$5253` 那十八枚字节。
+    let bne = l.at(P334_BNE, "P334 证人一");
+    assert!(
+        bne.is("BNE", "$5153"),
+        "P334 证人一：门的两支必须跳到 `$5153`"
+    );
+    const P334_POS_LABEL: u16 = 0x5153;
+    assert_eq!(
+        P334_BNE + 2 + u16::from(bne.bytes[1]),
+        P334_POS_LABEL,
+        "P334 证人一：`$514C` 的偏移量算出来的目标不是 `$5153`"
+    );
+    assert_eq!(
+        P334_POS_LABEL,
+        P334_LDA_FF + 5,
+        "P334 证人一：门的偏移量应当正好跨过 `$514E`/`$5150` 那五枚字节"
+    );
+    let beq = l.at(P334_BEQ_REUSE, "P334 证人一");
+    assert!(
+        beq.is("BEQ", "$5254"),
+        "P334 证人一：复用门必须跳到 `$5254`"
+    );
+    assert_eq!(
+        P334_BEQ_REUSE + 2 + u16::from(beq.bytes[1]),
+        P333_TMP_READ,
+        "P334 证人一：`$5240` 的偏移量算出来的目标不是 `$5254`（复用支落点＝`$52E1` 的读者）"
+    );
+    // ★现算支占多少字节★：偏移量 `0x12` 正好等于 `$5242..=$5253` 这十八枚字节，
+    // 末端就是 `$5251 STA $52E1`（`+3` 收尾）⇒ 跳过它＝跳过整段现算取色。
+    assert_eq!(
+        u16::from(beq.bytes[1]),
+        P333_TMP_READ - P334_POS75_DEC,
+        "P334 证人一：`$5240` 跳过的区段不是 `$5242..=$5253`"
+    );
+    assert_eq!(
+        P333_TMP_WRITE + 3,
+        P333_TMP_READ,
+        "P334 证人一：现算支的末端 `$5251` 与复用支落点 `$5254` 不挨着"
+    );
+    // ── ⑤★开机值有出处★：ROM 镜像里 `$52E0` 是★数据行 `.byte $00`★，不是指令。
+    let home = l.at(P334_POS75, "P334 证人一");
+    assert!(
+        home.data,
+        "P334 证人一：`$52E0` 在 listing 里必须是数据行（★开机值 0 的出处★）"
+    );
+    assert_eq!(
+        home.bytes,
+        vec![0x00],
+        "P334 证人一：`$52E0` 的镜像值必须是 `$00`"
+    );
+    assert!(
+        home.expands("shrp_pos75", P334_POS75) || home.note.contains("shrp_pos75"),
+        "P334 证人一：`$52E0` 的标注应当是 ROM 自己的名字 `shrp_pos75`，实测 {:?}",
+        home.note
+    );
+    // ── ⑥★门槛的闭式★：只吃 `[$42E5]` 的 bit1..bit2；★bit0 与高三位一概无关★，
+    // 256 档里★恰好 64 档★落 `$FF`。
+    let passing: Vec<u16> = (0_u16..=0xFF).filter(|raw| ((raw >> 1) & 3) == 0).collect();
+    assert_eq!(
+        passing.len(),
+        64,
+        "P334 证人一：`$FF` 档在 256 档里应当恰好占 64 档"
+    );
+    for raw in 0_u16..=0xFF {
+        let masked = (raw >> 1) & 3;
+        assert_eq!(
+            masked,
+            ((raw ^ 0x01) >> 1) & 3,
+            "P334 证人一：门槛吃到了 bit0"
+        );
+        assert_eq!(
+            masked,
+            ((raw ^ 0xF8) >> 1) & 3,
+            "P334 证人一：门槛吃到了高三位"
+        );
+        assert_eq!(
+            masked == 0,
+            (raw & 0x06) == 0,
+            "P334 证人一：门槛的判据写法不等价"
+        );
+    }
+}
+
+/// ★证人二（真机归因）★：★`$FF` 那一档不是纸面可能★——八枚种子×六枚调用里★实测摆下 14 枚 `$FF`★，
+/// 每一枚现读到 `$FF` 的 `$523D` 都★归因到同一枚 `$5150`★，且★同一调用内的门槛确实落了下去★；
+/// ★另一条 `$FF` 来路（`$5242 DEC` 从 `00` 回卷）八局之内一枚都没跑过★；别名写 0 ⇒
+/// ★「写者恰三枚」从静态升级为真机凭据★；整本账冻进 `P334_TRACE_ROWS`。
+#[test]
+fn every_ff_read_of_pos75_traces_back_to_the_store_at_5150() {
+    let mut rows: Vec<String> = Vec::new();
+    let mut ff_sites = 0_usize;
+    let mut ff_stores = 0_usize;
+    for seed in 0..8_u32 {
+        let trace = p334_pos75_trace(seed, 6, 4_000_000);
+        // ★开机值★＝ROM 数据行交出来的 0（★不是工装摆的★）。
+        assert_eq!(
+            trace.boot_pos75, 0x00,
+            "P334 种子 {seed}：开机 `[$52E0]` 不是 `$00` ⇒ 证人一的镜像值判据要重定"
+        );
+        // ★别名写 0★：三枚名单之外的 pc★一次都没改过★ `$52E0`。
+        assert!(
+            trace.alias_hits.is_empty(),
+            "P334 种子 {seed}：`$52E0` 被★名单外★的 pc 改写过：{:?}",
+            trace.alias_hits
+        );
+        // ★写者账自洽★：pc 必在三枚名单里；两枚 `STA` 写入的是★现读的 `A`★（`$01`／`$FF`），
+        // `$5242` 写入的是★旧值减一★。
+        for write in &trace.writers {
+            match write.pc {
+                P334_STORE_ONE => assert_eq!(
+                    write.incoming, 0x01,
+                    "P334 种子 {seed}：摆 1 档写入了 {:02X}",
+                    write.incoming
+                ),
+                P334_STORE_FF => assert_eq!(
+                    write.incoming, 0xFF,
+                    "P334 种子 {seed}：摆 `$FF` 档写入了 {:02X}",
+                    write.incoming
+                ),
+                P334_POS75_DEC => assert_eq!(
+                    write.incoming,
+                    write.before.wrapping_sub(1),
+                    "P334 种子 {seed}：`$5242 DEC` 旧值 {:02X} 却写入 {:02X}",
+                    write.before,
+                    write.incoming
+                ),
+                other => panic!("P334 种子 {seed}：出现了名单外的写者 {other:#06X}"),
+            }
+        }
+        // ★恒执行的摆 1★：六枚调用 ⇒ `$5143` 恰六次（证人一③的直落在真机上兑现）。
+        let one = trace
+            .writers
+            .iter()
+            .filter(|write| write.pc == P334_STORE_ONE)
+            .count();
+        assert_eq!(
+            one, 6,
+            "P334 种子 {seed}：`$5143 STA #$01` 的次数应当等于调用数"
+        );
+        // ★归因自洽★：每枚读者的现读值★等于★最后一次写进去的值，写者★必在名单里★；
+        // 且★`$5240 BEQ` 落下 ⟺ 现读值为 0★（闭式咬合，不允许「值为 0 却没走复用支」）。
+        for site in &trace.sites {
+            assert_eq!(
+                site.writer_value,
+                Some(site.read_value),
+                "P334 种子 {seed}：`$523D` 现读 {:02X} 却归因到 {:#06X} 写 {:02X?}",
+                site.read_value,
+                site.writer_pc.unwrap_or(0),
+                site.writer_value
+            );
+            assert!(
+                matches!(
+                    site.writer_pc,
+                    Some(P334_STORE_ONE) | Some(P334_STORE_FF) | Some(P334_POS75_DEC)
+                ),
+                "P334 种子 {seed}：读者归因到名单外的 {:#06X?}",
+                site.writer_pc.unwrap_or(0)
+            );
+            assert_eq!(
+                site.beq_taken,
+                site.read_value == 0,
+                "P334 种子 {seed}：现读 {:02X} 时 `$5240 BEQ` 的 Z 竟然是 {}",
+                site.read_value,
+                site.beq_taken
+            );
+        }
+        // ★witness★：每一枚现读到的 `$FF` 都归因到 `$5150`，且★那枚门槛就在同一次调用里落了下去★。
+        for site in trace.sites.iter().filter(|site| site.read_value == 0xFF) {
+            assert_eq!(
+                site.writer_pc,
+                Some(P334_STORE_FF),
+                "P334 种子 {seed}：现读到 `$FF` 却没有归因到 `$5150`（实测 {:#06X?}）⇒ 本批判据要重算",
+                site.writer_pc.unwrap_or(0)
+            );
+            let gate = trace
+                .gates
+                .iter()
+                .find(|gate| gate.call == site.call)
+                .unwrap_or_else(|| {
+                    panic!(
+                        "P334 种子 {seed}：第 {} 枚调用没有 `$514C` 门的记录",
+                        site.call
+                    )
+                });
+            assert!(
+                gate.took_ff,
+                "P334 种子 {seed}：第 {} 枚调用读到 `$FF` 但门槛记的是没落下去（raw {:02X} 门槛 {}）",
+                site.call,
+                gate.raw,
+                gate.masked
+            );
+            assert_eq!(
+                gate.masked, 0,
+                "P334 种子 {seed}：门槛非 0 却落到了 `$FF` 档"
+            );
+            assert!(
+                gate.steps < site.steps,
+                "P334 种子 {seed}：门槛（第 {} 条）不在读到 `$FF` 的读者（第 {} 条）之前",
+                gate.steps,
+                site.steps
+            );
+            ff_sites += 1;
+        }
+        ff_stores += trace
+            .writers
+            .iter()
+            .filter(|write| write.pc == P334_STORE_FF)
+            .count();
+        // ★另一条 `$FF` 来路必须归因掉★：本批八局之内 `$5242 DEC`★一次都没有从 `00` 出发★，
+        // 所以「读到 `$FF`」才排他地指向 `$5150`。★这是实测排他，不是推理★。
+        for write in trace
+            .writers
+            .iter()
+            .filter(|write| write.pc == P334_POS75_DEC)
+        {
+            assert_ne!(
+                write.before, 0x00,
+                "P334 种子 {seed}：`$5242 DEC` 从 `00` 回卷 ⇒ 这一枚也交得出 `$FF`，冻表与归因都要重算"
+            );
+        }
+        assert_eq!(
+            trace.dec_from_zero, 0,
+            "P334 种子 {seed}：回卷计数与写者账对不上"
+        );
+        rows.push(p334_trace_row(&trace));
+    }
+    assert_eq!(
+        rows.iter().map(String::as_str).collect::<Vec<_>>(),
+        P334_TRACE_ROWS,
+        "P334 冻表：八枚种子的 `$52E0` 整本账漂移了"
+    );
+    // ★存在性★：八局合交 14 枚 `$FF`，★每枚 `$5150` 之后恰好一枚读者吃到它★（随即被 `$5242` 减掉）。
+    assert_eq!(ff_stores, 14, "P334：八局合起来的 `$5150` 摆值次数");
+    assert_eq!(
+        ff_sites, ff_stores,
+        "P334：读到 `$FF` 的次数（{ff_sites}）应当等于摆下它的次数（{ff_stores}）"
+    );
+}
+
+/// ★证人三（闭式 + 第二口径）★：①门槛闭式只吃 bit1..bit2；②★真机每一枚门★与闭式逐枚对账
+/// （实测 `masked` 与 `raw` 的闭式一致、★落不落 `$5150` 与门槛是否为 0 一致★）；
+/// ③★换一条路重新归因★——不看走查随身带的 `last_writer`，★只按写者账的时间序★再认一次；
+/// ④★为什么必须归因★：`$5242 DEC` 从 `00` 减一★同样★交得出 `$FF`。
+#[test]
+fn the_ff_gate_is_closed_form_and_the_blame_survives_a_second_reading() {
+    // ④★为什么「现读到 `$FF`」不构成交货★：回卷这一档在算术上完全成立。
+    assert_eq!(
+        0_u8.wrapping_sub(1),
+        0xFF,
+        "P334 证人三：`$5242 DEC` 从 `00` 减一交不出 `$FF` ⇒ 本证人的前提变了"
+    );
+    let mut gates = 0_usize;
+    let mut ff = 0_usize;
+    for seed in 0..8_u32 {
+        let trace = p334_pos75_trace(seed, 6, 4_000_000);
+        // ②★真机对账★。
+        for gate in &trace.gates {
+            let closed = (u16::from(gate.raw) >> 1) & 3;
+            assert_eq!(
+                u16::from(gate.masked),
+                closed,
+                "P334 种子 {seed}：门槛实测 {:#04X} 与闭式 {closed:#04X} 不符（raw {:#04X}）",
+                u16::from(gate.masked),
+                u16::from(gate.raw)
+            );
+            assert_eq!(
+                gate.took_ff,
+                gate.masked == 0,
+                "P334 种子 {seed}：门槛 {} 却「落 `$FF`」＝ {}",
+                gate.masked,
+                gate.took_ff
+            );
+            gates += 1;
+        }
+        // ③★第二口径归因★：只按写者账的时间序重新认一次归因。
+        let mut cursor = 0_usize;
+        let mut blame: Option<(u16, u8)> = None;
+        let mut site_cursor = 0_usize;
+        while cursor < trace.writers.len() || site_cursor < trace.sites.len() {
+            let writer_step = trace
+                .writers
+                .get(cursor)
+                .map_or(u64::MAX, |write| write.steps);
+            let site_step = trace
+                .sites
+                .get(site_cursor)
+                .map_or(u64::MAX, |site| site.steps);
+            if writer_step < site_step {
+                let write = &trace.writers[cursor];
+                blame = Some((write.pc, write.incoming));
+                cursor += 1;
+            } else {
+                let site = &trace.sites[site_cursor];
+                assert_eq!(
+                    blame,
+                    Some((site.writer_pc.unwrap_or(0), site.writer_value.unwrap_or(0))),
+                    "P334 种子 {seed}：第 {} 枚读者的第二口径归因与随身账不符（{blame:?}）",
+                    site.call
+                );
+                if site.read_value == 0xFF {
+                    assert_eq!(
+                        blame.map(|(pc, _)| pc),
+                        Some(P334_STORE_FF),
+                        "P334 种子 {seed}：第二口径把读到 `$FF` 归给了别人"
+                    );
+                    ff += 1;
+                }
+                site_cursor += 1;
+            }
+        }
+        assert_eq!(
+            site_cursor,
+            trace.sites.len(),
+            "P334 种子 {seed}：读者没扫完"
+        );
+    }
+    assert_eq!(gates, 48, "P334 证人三：八局 × 六枚调用应当交出 48 枚门");
+    assert_eq!(ff, 14, "P334 证人三：第二口径数到的 `$FF` 站与证人二不一致");
+}
