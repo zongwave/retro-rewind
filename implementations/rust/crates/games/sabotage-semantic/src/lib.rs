@@ -572,3 +572,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod domain_front_door_d4_d5_tests;
