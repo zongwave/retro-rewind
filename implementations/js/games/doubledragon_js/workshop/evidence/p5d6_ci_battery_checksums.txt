@@ -1,0 +1,16 @@
+# P5d6 校验和（CI 就绪的 workshop 跑批闸门＝issue #2 复审 §7 第 4 条的可执行内核）
+# 口径三条：① 本批**不加** .github/workflows/**（越本线写权限，待维护者点头）⇒ 交付物是"一条命令＋退出码＋期望值表"，
+#   将来那条 YAML 只剩 checkout／setup-node／bash tools/ci_js_battery.sh 三行；
+#   ② 本批**不新增任何游戏侧读数**，也不跑复刻本体：脚本只保证"仪器没坏＋p5d5 归档件没坏"；
+#   ③ 期望值集中在脚本头部 EXP_* 一处 ⇒ 改那里＝改判据＝必须在 HANDOFF 记账，脚本自身不提供摘腿后门（不给 P5D*_SKIP、不取带子子集）。
+tool: b032415e195fbe9b9437b79edfb8c05c1586b6dbca48a07505164fa235bdfa6a  tools/ci_js_battery.sh
+doc: 37b2614724b7ae5a4da0fe20e69e829353bdcf6d6269140635047c78e0644329  evidence/p5d6_ci_battery.md   # 首轮实测逐门转录＋两条对拍事实＋用时口径
+gates: smoke=11 门（缺省，不跑 long-run）／full=23 门（smoke＋p5d2 全 5 带＋p5d3 全 5 带＋两件突变电池）
+runhome-口径: p5d2/p5d3 档要求 /tmp/p5d2 与 /tmp/p5d3 干净（两件 *_mutate.py 的 SRC1/SRC2 写死该路径＝已钉 sha 的仪器，本批不动）⇒ 目录非空直接红，不静默复用别次运行流
+reading-smoke: node v22.23.2／364 件 node --check 全过／真对象 15 断言全绿＋16 格 BASE 1 CAUGHT 12 BLIND 3 BAD 0／归档件 archived_ok=66/66 lost_registered=168 extra=0／wall≈15s
+reading-full: gates=23 rc=0 wall=3203s（JOBS=8）／p5d2 与 p5d3 各 runs: r1=20 r2=10 pass=30＋SUMMARIZE ok 5 带／两件电池 TALLY p5d2 {BASE 1,CAUGHT 72,REGISTER 7,BLIND 5,GREEN 5} p5d3 {BASE 1,CAUGHT 29,REGISTER 1,BLIND 5,GREEN 4}＝与各自发表过的读数逐格相同
+repro-对拍: p5d3 重跑的 20 份运行流与 p5d5 归档件 cmp **20/20 逐字节相同**；p5d2 的 20/20 归一 installerSha 后逐字节相同，唯一差异＝该字段 8fae40e7…（归档＝修复前）⇄ 15641079…（本轮＝修复后）＝把 p5d5 的 rerun-caveat 从声明变成实测
+# --- 第三方复核（不需要作者本机 /tmp） ---
+verify: bash tools/ci_js_battery.sh                 # 缺省 smoke；末行 CI BATTERY ok tier=smoke gates=11
+verify-full: OUT=/tmp/p5d6_full JOBS=8 bash tools/ci_js_battery.sh full   # 需干净 /tmp/p5d2 与 /tmp/p5d3；约 53 min（JOBS=8）
+blind: 不证明复刻本体正确（合成机断言＋语法门而已）；不证明 CI 已绿（仓内仍无这条 workflow）；不覆盖 _tests/ 三件（它们 require 作者本机绝对路径的 puppeteer 与 chromium，并要 127.0.0.1:8080）

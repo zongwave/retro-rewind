@@ -57,6 +57,19 @@ oracle 拿到的仍是原 ROM 的每一比特。
   包内附 `MANIFEST.sha256`（`sha256sum -c` 直接可用）＋`PROVENANCE.json`（含 lost 清单与逐条来路）＋`README.md`。
   复核两条口径：解包后 `sha256sum -c MANIFEST.sha256`；或在 workshop 里 `node tools/p5d5_pack.js --verify`
   （解包 + 逐条对钉值 + 查包内多余条目）。归档件：`evidence/p5d5_run_streams.tar.gz`，报告：`evidence/p5d5_pack.json`。
+- `tools/ci_js_battery.sh` — **CI 就绪的 workshop 跑批闸门**（issue #2 复审 §7 第 4 条的"可执行内核"）。
+  本线**没有**新增 `.github/workflows/**`——那越出本线写权限（本线只可写 workshop 三处＋`HANDOFF.md`）；
+  该脚本把那条 workflow 需要的东西全收敛成"一条命令＋退出码＋一张期望值表"，将来 YAML 只剩 checkout／setup-node／跑这一句。
+  四档：`smoke`（缺省＝node 版本口径＋workshop 全部 `tools/*.js` 的 `node --check`＋`gate_installer` 的 15 条真对象断言
+  与 16 格突变电池＋p5d5 归档件的 `--verify`／`--selfcheck`／裸格式与前缀两路 sha 校验，不跑 long-run）／
+  `p5d2`／`p5d3`（X 腿缺对照件时自动补跑那 5 份 control）／`full`。
+  期望值集中在脚本头部 `EXP_*` 一处：仪器改了读数就要改那里，**改那里＝改判据＝必须在 HANDOFF 记账**。
+  三条硬口径：① 只跑仪器、不跑复刻本体，且不写仓内文件（汇总件与电池 json 全落 `$OUT`）⇒ 末了一道"仓仍干净"门；
+  ② 不提供摘腿后门：全程不给 `P5D2_SKIP`／`P5D3_SKIP`，也不取带子子集（`p5d3_summarize` 的 PIN 是逐带全表，摘带必红）；
+  ③ 跑批目录必须是**干净**的 `/tmp/p5d2`／`/tmp/p5d3`——两件 `*_mutate.py` 的 `SRC1`／`SRC2` 写死这两个路径
+  （那是已钉 sha 的仪器，本批不动）⇒ 目录非空直接红，绝不静默复用别次的运行流（CI runner 的干净 /tmp 天然满足；
+  要挪位得先给 mutate 加 `--src`，那是另一批的活）。
+  实测（远端 main 的免鉴权下载副本＝不含作者本机状态）逐门读数与用时见 `evidence/p5d6_ci_battery.md`。
 - `tools/tr_gen.js` — 从 da65 反汇编取"代码/数据边界+入口标签"，用真 ROM 字节自解码
   生成 `translated/blocks.json`（按物理 PRG 偏移键控的预解码指令块，当前 10151 块/21931 条）；
   运行时证明执行过、但被 da65 误判成 `.byte` 的入口也建块。顺带做上面的 da65 静态对照。
