@@ -30987,3 +30987,820 @@ fn a_second_game_clears_the_base_erase_flag_and_the_handed_carry_resets_with_it(
     );
     m.defuse_routines(was_fused);
 }
+
+// ══════════════════════════════════════════════════════════════════════════════
+// P331（issue #1 的 P326 P0 收口）：★`$5237 ADC $5888,X` 那枚进位★——真板可达、两支配色
+// 分开实测、指令级 Carry 轨迹与 RNG 那行（`$CF7B`／`$CF7C`）一起冻住。
+//
+// listing（`sabotage_js/docs/DISASSEMBLY.md`）：
+//   $5233 AD EC 52  LDA $52EC      ; A <- [y 速度底]
+//   $5236 18        CLC            ; 清 C
+//   $5237 7D 88 58  ADC $5888,X    ; A <- A + [shrp_yvel] + C   <- ★进位在这儿出生
+//   $523A 9D 88 58  STA $5888,X
+//   $523D AD E0 52  LDA $52E0      ; shrp_pos75
+//   $5240 F0 12     BEQ $5254      ; Z=1 -> 复用支配色
+//   $5242 CE E0 52  DEC $52E0      ; 现算支：pos75--
+//   $5245 AD E4 42  LDA $42E4      ; 现算支：吃 RNG 两枚
+//   $5248 4D E5 42  EOR $42E5
+//   $524B 29 03     AND #$03
+//   $524E B9 DC 52  LDA $52DC,Y    ; shrp_color_sets[..]
+//   $5251 8D E1 52  STA $52E1      ; shrp_color_tmp
+//   $5254 AD E1 52  LDA $52E1      ; 两支汇合
+//   $5257 9D A4 58  STA $58A4,X    ; shrp_color
+//   $525A CE E6 52  DEC $52E6
+//   $525D F0 03     BEQ $5262      ; 枚数走完 -> 收摊（★没有 RNG 那行★）
+//   $525F 4C 64 51  JMP $5164      ; ★不是 JSR★ -> 下一枚的 RNG 那行
+//   $5164 AD E4 42  LDA $42E4      ; ★这里读到的 C＝上一枚 `$5237` 交下来的★
+//   $5167 69 7B     ADC #$7B       ; A <- A + $7B + C  <- ★$CF7B / $CF7C 的分岔★
+//   $5169 8D E4 42  STA $42E4
+//   $516F 69 CF     ADC #$CF
+//   $5171 8D E5 42  STA $42E5
+// ══════════════════════════════════════════════════════════════════════════════
+
+/// P331 锚：`$5233 LDA $52EC`＝★这一枚弹片速度加法的起点★（★窗口的左界★）。
+const P331_VEL_START: u16 = 0x5233;
+/// P331 锚：`$5237 ADC $5888,X`＝★进位出生的那一枚★。
+const P331_VEL_ADD: u16 = 0x5237;
+/// P331 锚：`$5240 BEQ $5254`＝★配色的门★。
+const P331_COLOR_GATE: u16 = 0x5240;
+/// P331 锚：`$5242 DEC $52E0`＝★只有现算支配色才走★。
+const P331_FRESH_TOP: u16 = 0x5242;
+/// P331 锚：`$5254 LDA $52E1`＝★两支汇合处★（复用支跳到这里）。
+const P331_REUSE_TOP: u16 = 0x5254;
+/// P331 锚：`$5257 STA $58A4,X`＝★两支都要写的落色★。
+const P331_COLOR_WRITE: u16 = 0x5257;
+/// P331 锚：`$5164 LDA $42E4`＝★下一枚进场读 C 的那一枚★。
+const P331_RNG_LO: u16 = 0x5164;
+/// P331 锚：`$5171 STA $42E5`＝★RNG 那行的收尾★（★窗口的右界★）。
+const P331_RNG_HI_WRITE: u16 = 0x5171;
+
+/// P331 工装：★一枚弹片★从 `$5233` 走到下一枚的 `$5171`（★枚数走完那一枚走不到＝`reached_rng`
+/// 假★）之间的整条★指令级 C 轨迹★与两支配色的现场。
+#[derive(Default)]
+struct P331Window {
+    /// 这一枚用的槽号（`$5237` 的 `X`）。
+    slot: u8,
+    /// `$5237` 之前的 A＝★被加数★（`$5233` 从 `$52EC` 抄来的★ y 速度底★）。
+    base: u8,
+    /// `$5237` 的加数＝★带符号 y 速度★（`[$5888,X]`，★`ADC` 之前★）。
+    addend: u8,
+    /// `$5237` 之后的 A＝★终值 y 速度★（溢出时＝低八位）。
+    sum_lo: u8,
+    /// `$5237` 之前的 C＝★`$5236 CLC` 刚清过，必须假★。
+    c_before_add: bool,
+    /// `$523A` 之前的 C＝★`$5237` 交出的那枚进位★。
+    c_after_add: bool,
+    /// 走过 `$5242`＝★现算支配色★。
+    fresh: bool,
+    /// 到访 `$5254` 时★没走过 `$5242`★＝★复用支配色★。
+    reuse: bool,
+    /// `$523D` 之前读到的 `shrp_pos75($52E0)`。
+    pos75_in: u8,
+    /// `$5257` 的 A＝★写进 `shrp_color` 的那枚色★。
+    color: u8,
+    /// `$5164` 之前读到的 C＝★这一枚交出去、下一枚吃进去的那枚位★。
+    c_at_rng: bool,
+    /// `$5164` 之前的 RNG 两枚。
+    rng_in: (u8, u8),
+    /// `$5171` 之前的 RNG 低字节＋此刻的 A（★高字节还没写★）＝★走出来的那一步★。
+    rng_out: (u8, u8),
+    /// 这一枚之后★还有下一枚★（`$525F JMP`）才算走到了 RNG 那行。
+    reached_rng: bool,
+    /// ★指令级轨迹★：窗口内每条指令执行★之前★的 `(pc, C)`。
+    trace: Vec<(u16, bool)>,
+}
+
+impl P331Window {
+    /// 窗口里的 C★翻脸处★：`(pc, 之前的 C)` 里 C 发生变化的那些枚（★含 `$5237` 之后那枚★）。
+    fn flips(&self) -> Vec<(u16, bool)> {
+        let mut out = Vec::new();
+        let mut prev: Option<bool> = None;
+        for (pc, c) in &self.trace {
+            if prev.is_some_and(|p| p != *c) {
+                out.push((*pc, *c));
+            }
+            prev = Some(*c);
+        }
+        out
+    }
+
+    /// 整本账压成一行字面串（★证人拿它与冻结串逐字节对拍★）。
+    fn row(&self) -> String {
+        let trace = self
+            .trace
+            .iter()
+            .map(|(pc, c)| format!("{:04X}/{}", pc, u8::from(*c)))
+            .collect::<Vec<_>>()
+            .join(" ");
+        format!(
+            "槽 {:02X}｜底 {:02X} 加数 {:02X} 和 {:02X}｜C {:?}->{:?}｜{}支 pos75 {:02X} 色 {:02X}｜\
+             RNG {:02X}{:02X}->{:02X}{:02X} 进场 C={:?}｜轨迹 {}",
+            self.slot,
+            self.base,
+            self.addend,
+            self.sum_lo,
+            self.c_before_add,
+            self.c_after_add,
+            if self.fresh { "现算" } else { "复用" },
+            self.pos75_in,
+            self.color,
+            self.rng_in.1,
+            self.rng_in.0,
+            self.rng_out.1,
+            self.rng_out.0,
+            self.c_at_rng,
+            trace,
+        )
+    }
+}
+
+/// P331 工装：把一块板推到★枪炸★（★P327 同一口径：`seed_bomber_wave`＋`$6C06` 边★），
+/// 然后★逐指令★走完 `$6C2D` 那枚 `JSR $510E`，交回★每一次 `$5233 -> 下一枚 $5171`★的窗口。
+fn p331_gun_windows(seed: u32) -> Vec<P331Window> {
+    let mut m = boot_quiet_game(seed);
+    m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+    m.poke(RNG_HI, seed.wrapping_mul(0x5F).wrapping_add(0x7B) as u8);
+    seed_bomber_wave(&mut m);
+    let was_fused = m.defuse_routines(true);
+    assert!(
+        m.run_until(|pc| pc == P327_EXPLODE_GUN, 40_000_000).is_ok(),
+        "P331 种子 {seed}：走不到枪炸边 `$6C06`"
+    );
+    assert!(
+        m.run_until(|pc| pc == P327_GUN_CALL, 400_000)
+            .is_ok_and(|_| m.cpu.pc == P327_GUN_CALL),
+        "P331 种子 {seed}：`explode_gun` 没走到 `$6C2D`"
+    );
+    let mut windows: Vec<P331Window> = Vec::new();
+    let mut open = false;
+    let mut reached_return = false;
+    for step_index in 0..2_000_000u64 {
+        let pc = m.cpu.pc;
+        if pc == P327_GUN_RETURN {
+            reached_return = true;
+            break;
+        }
+        if pc == P331_VEL_START {
+            windows.push(P331Window::default());
+            open = true;
+        }
+        if open {
+            let cur = windows
+                .last_mut()
+                .expect("P331：窗口开着却找不到当前那一枚");
+            cur.trace.push((pc, m.cpu.c));
+            match pc {
+                P331_VEL_ADD => {
+                    cur.base = m.cpu.a;
+                    cur.slot = m.cpu.x;
+                    cur.addend = m.peek(0x5888 + u16::from(m.cpu.x));
+                    cur.c_before_add = m.cpu.c;
+                }
+                0x523A => {
+                    cur.c_after_add = m.cpu.c;
+                    cur.sum_lo = m.cpu.a;
+                }
+                P331_COLOR_GATE => cur.pos75_in = m.peek(0x52E0),
+                P331_FRESH_TOP => cur.fresh = true,
+                P331_REUSE_TOP => cur.reuse = !cur.fresh,
+                P331_COLOR_WRITE => cur.color = m.cpu.a,
+                P331_RNG_LO => {
+                    cur.c_at_rng = m.cpu.c;
+                    cur.rng_in = (m.peek(RNG_LO), m.peek(RNG_HI));
+                    cur.reached_rng = true;
+                }
+                P331_RNG_HI_WRITE => {
+                    cur.rng_out = (m.peek(RNG_LO), m.cpu.a);
+                    open = false;
+                }
+                _ => {}
+            }
+        }
+        m.step();
+        assert!(
+            !m.cpu.crashed,
+            "P331 种子 {seed}：走查把机器跑崩在 pc {:#06X}（第 {step_index} 条）",
+            m.cpu.pc
+        );
+    }
+    assert!(
+        reached_return,
+        "P331 种子 {seed}：两百万条指令也没回到 `$6C30`"
+    );
+    m.defuse_routines(was_fused);
+    windows
+}
+
+/// P331 冻表：★一枚种子★在★走到了下一枚 RNG 那行★的窗口上留下的十一项账。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct P331SeedTally {
+    /// 开出的窗口总数（★含最后一枚走不到 `$5171` 的★）。
+    windows: usize,
+    /// ★走到下一枚的 `$5171`★的窗口数。
+    reached: usize,
+    /// 走★现算支配色★（踩过 `$5242`）的枚数（★只数 `reached` 之内★）。
+    fresh: usize,
+    /// 走★复用支配色★（没踩 `$5242` 却到访 `$5254`）的枚数。
+    reuse: usize,
+    /// 现算支里★交出进位★的枚数。
+    fresh_carry: usize,
+    /// 复用支里★交出进位★的枚数。
+    reuse_carry: usize,
+    /// 现算支里★交出不进位★的枚数。
+    fresh_flat: usize,
+    /// 复用支里★交出不进位★的枚数。
+    reuse_flat: usize,
+    /// ★进场带 C★的枚数＝RNG 那行迈出 `$CF7C` 的枚数。
+    cf7c: usize,
+    /// ★进场不带 C★的枚数＝RNG 那行迈出 `$CF7B` 的枚数。
+    cf7b: usize,
+    /// 现算支里★真的走到汇合处 `$5254`★的枚数。
+    took_merge: usize,
+}
+
+/// P331 冻表：八枚种子逐枚的十一项账（★合计 127 枚窗口／120 枚走到 RNG／现算支出进位 16／
+/// 复用支出进位 89／现算支不出 5／复用支不出 10／`$CF7C` 105 步／`$CF7B` 15 步★）。
+/// ★种子 6 特殊★：十四枚全走现算支（★`shrp_pos75` 一路没归零★）；★种子 5★有★一枚★
+/// 现算支却没出进位——两支各档都有反例，谁也别想拿“支”当进位的替身。
+const P331_SEED_TALLIES: [P331SeedTally; 8] = [
+    P331SeedTally {
+        windows: 17,
+        reached: 16,
+        fresh: 1,
+        reuse: 15,
+        fresh_carry: 1,
+        reuse_carry: 15,
+        fresh_flat: 0,
+        reuse_flat: 0,
+        cf7c: 16,
+        cf7b: 0,
+        took_merge: 1,
+    },
+    P331SeedTally {
+        windows: 14,
+        reached: 13,
+        fresh: 1,
+        reuse: 12,
+        fresh_carry: 1,
+        reuse_carry: 11,
+        fresh_flat: 0,
+        reuse_flat: 1,
+        cf7c: 12,
+        cf7b: 1,
+        took_merge: 1,
+    },
+    P331SeedTally {
+        windows: 17,
+        reached: 16,
+        fresh: 1,
+        reuse: 15,
+        fresh_carry: 1,
+        reuse_carry: 12,
+        fresh_flat: 0,
+        reuse_flat: 3,
+        cf7c: 13,
+        cf7b: 3,
+        took_merge: 1,
+    },
+    P331SeedTally {
+        windows: 15,
+        reached: 14,
+        fresh: 1,
+        reuse: 13,
+        fresh_carry: 1,
+        reuse_carry: 11,
+        fresh_flat: 0,
+        reuse_flat: 2,
+        cf7c: 12,
+        cf7b: 2,
+        took_merge: 1,
+    },
+    P331SeedTally {
+        windows: 18,
+        reached: 17,
+        fresh: 1,
+        reuse: 16,
+        fresh_carry: 1,
+        reuse_carry: 16,
+        fresh_flat: 0,
+        reuse_flat: 0,
+        cf7c: 17,
+        cf7b: 0,
+        took_merge: 1,
+    },
+    P331SeedTally {
+        windows: 14,
+        reached: 13,
+        fresh: 1,
+        reuse: 12,
+        fresh_carry: 0,
+        reuse_carry: 11,
+        fresh_flat: 1,
+        reuse_flat: 1,
+        cf7c: 11,
+        cf7b: 2,
+        took_merge: 1,
+    },
+    P331SeedTally {
+        windows: 15,
+        reached: 14,
+        fresh: 14,
+        reuse: 0,
+        fresh_carry: 10,
+        reuse_carry: 0,
+        fresh_flat: 4,
+        reuse_flat: 0,
+        cf7c: 10,
+        cf7b: 4,
+        took_merge: 14,
+    },
+    P331SeedTally {
+        windows: 17,
+        reached: 17,
+        fresh: 1,
+        reuse: 16,
+        fresh_carry: 1,
+        reuse_carry: 13,
+        fresh_flat: 0,
+        reuse_flat: 3,
+        cf7c: 14,
+        cf7b: 3,
+        took_merge: 1,
+    },
+];
+
+/// P331 冻表：★现算支★且★交出进位★的一枚真实现场（★种子 6★）——整行逐字节对拍：
+/// 底／加数／和、`$5237` 前后的 C、`shrp_pos75`、落色、RNG 那行迈出的那一步，
+/// 以及★窗口内每条指令执行之前的 C★（串成 `pc/C`）。
+const P331_FRESH_CARRY_ROW: &str =
+    "槽 03｜底 E0 加数 ED 和 CD｜C false->true｜现算支 pos75 FF 色 04｜RNG C0A7->9023 进场 C=true｜轨迹 5233/0 5236/0 5237/0 523A/1 523D/1 5240/1 5242/1 5245/1 5248/1 524B/1 524D/1 524E/1 5251/1 5254/1 5257/1 525A/1 525D/1 525F/1 5164/1 5167/1 5169/1 516C/1 516F/1 5171/1";
+
+/// P331 冻表：★现算支★且★交出不进位★的一枚真实现场（★种子 6★）——整行逐字节对拍：
+/// 底／加数／和、`$5237` 前后的 C、`shrp_pos75`、落色、RNG 那行迈出的那一步，
+/// 以及★窗口内每条指令执行之前的 C★（串成 `pc/C`）。
+const P331_FRESH_FLAT_ROW: &str =
+    "槽 09｜底 E0 加数 01 和 E1｜C false->false｜现算支 pos75 F9 色 08｜RNG 9D8F->6D0A 进场 C=false｜轨迹 5233/0 5236/0 5237/0 523A/0 523D/0 5240/0 5242/0 5245/0 5248/0 524B/0 524D/0 524E/0 5251/0 5254/0 5257/0 525A/0 525D/0 525F/0 5164/0 5167/0 5169/1 516C/1 516F/1 5171/1";
+
+/// P331 冻表：★复用支★且★交出进位★的一枚真实现场（★种子 0★）——整行逐字节对拍：
+/// 底／加数／和、`$5237` 前后的 C、`shrp_pos75`、落色、RNG 那行迈出的那一步，
+/// 以及★窗口内每条指令执行之前的 C★（串成 `pc/C`）。
+const P331_REUSE_CARRY_ROW: &str =
+    "槽 03｜底 E0 加数 F5 和 D5｜C false->true｜复用支 pos75 00 色 07｜RNG 85E2->555E 进场 C=true｜轨迹 5233/0 5236/0 5237/0 523A/1 523D/1 5240/1 5254/1 5257/1 525A/1 525D/1 525F/1 5164/1 5167/1 5169/1 516C/1 516F/1 5171/1";
+
+/// P331 冻表：★复用支★且★交出不进位★的一枚真实现场（★种子 1★）——整行逐字节对拍：
+/// 底／加数／和、`$5237` 前后的 C、`shrp_pos75`、落色、RNG 那行迈出的那一步，
+/// 以及★窗口内每条指令执行之前的 C★（串成 `pc/C`）。
+const P331_REUSE_FLAT_ROW: &str =
+    "槽 03｜底 E0 加数 01 和 E1｜C false->false｜复用支 pos75 00 色 08｜RNG E503->B47E 进场 C=false｜轨迹 5233/0 5236/0 5237/0 523A/0 523D/0 5240/0 5254/0 5257/0 525A/0 525D/0 525F/0 5164/0 5167/0 5169/0 516C/0 516F/0 5171/1";
+
+/// P331 冻表：★整个窗口里 C 会翻脸的 pc★只有这三枚——`$523A`（`$5237` 那枚 `ADC` 交出的位
+/// 落地）＋`$5169`/`$5171`（RNG 那行两枚 `ADC` 自己的进位）⇒ ★配色的两截一枚都不动 C★。
+const P331_FLIP_PC_COUNTS: [(u16, usize); 3] = [(0x5169, 56), (0x5171, 58), (0x523A, 105)];
+
+/// P331 冻表：四类代表现场（★现算/复用 × 出进位/不出★）各一枚，整行冻住。
+const P331_FROZEN_ROWS: [(u32, bool, bool, &str); 4] = [
+    (6, true, true, P331_FRESH_CARRY_ROW),
+    (6, true, false, P331_FRESH_FLAT_ROW),
+    (0, false, true, P331_REUSE_CARRY_ROW),
+    (1, false, false, P331_REUSE_FLAT_ROW),
+];
+
+/// 证人一（★真上板★）：★`$5237 ADC $5888,X` 的进位在真板上出得来★，而且★现算支配色与复用支配色
+/// 两支都出得来★（★16 枚／89 枚★）；这支进位★一路活到下一枚弹片的 RNG 那行★，把步长从
+/// `$CF7B` 顶成 `$CF7C`（★105 枚／15 枚★）。
+///
+/// 三条闭式（★逐枚实测，破口全空★）：
+/// 1. ★进场 C 恒 0★——`$5236 CLC` 就贴在加法之前；
+/// 2. ★出不出进位＝“底 + 加数”的无符号溢出★（底 `$52EC` 在这批真板上恒 `$E0`）⇒
+///    实测★出进位的 105 枚加数全在 `$E3..$FF`（负 y 速度）、不出的 15 枚加数清一色 `$01`★；
+/// 3. ★下一枚 RNG 那行迈出的那一步＝`$CF7B + 这一枚交出的 C`★。
+#[test]
+fn both_color_paths_at_the_velocity_add_pay_the_carry_and_the_rng_row_tells_them_apart() {
+    let mut sums = P331SeedTally {
+        windows: 0,
+        reached: 0,
+        fresh: 0,
+        reuse: 0,
+        fresh_carry: 0,
+        reuse_carry: 0,
+        fresh_flat: 0,
+        reuse_flat: 0,
+        cf7c: 0,
+        cf7b: 0,
+        took_merge: 0,
+    };
+    let mut flips: BTreeMap<u16, usize> = BTreeMap::new();
+    let mut frozen_hits = [0usize; 4];
+    for seed in 0..8u32 {
+        let all = p331_gun_windows(seed);
+        let hit: Vec<&P331Window> = all.iter().filter(|w| w.reached_rng).collect();
+        let got = P331SeedTally {
+            windows: all.len(),
+            reached: hit.len(),
+            fresh: hit.iter().filter(|w| w.fresh).count(),
+            reuse: hit.iter().filter(|w| !w.fresh && w.reuse).count(),
+            fresh_carry: hit.iter().filter(|w| w.fresh && w.c_after_add).count(),
+            reuse_carry: hit.iter().filter(|w| !w.fresh && w.c_after_add).count(),
+            fresh_flat: hit.iter().filter(|w| w.fresh && !w.c_after_add).count(),
+            reuse_flat: hit.iter().filter(|w| !w.fresh && !w.c_after_add).count(),
+            cf7c: hit.iter().filter(|w| w.c_at_rng).count(),
+            cf7b: hit.iter().filter(|w| !w.c_at_rng).count(),
+            took_merge: hit.iter().filter(|w| w.fresh && !w.reuse).count(),
+        };
+        assert_eq!(
+            got, P331_SEED_TALLIES[seed as usize],
+            "★★种子 {seed}：十一项账"
+        );
+        sums.windows += got.windows;
+        sums.reached += got.reached;
+        sums.fresh += got.fresh;
+        sums.reuse += got.reuse;
+        sums.fresh_carry += got.fresh_carry;
+        sums.reuse_carry += got.reuse_carry;
+        sums.fresh_flat += got.fresh_flat;
+        sums.reuse_flat += got.reuse_flat;
+        sums.cf7c += got.cf7c;
+        sums.cf7b += got.cf7b;
+        sums.took_merge += got.took_merge;
+        // ── 走不到 RNG 那行的窗口至多一枚 ──
+        // ★差 1★＝最后一枚弹片画完色就撞上 `$525D BEQ $5262` 收摊，没有下一枚来跑 RNG 那行；
+        // ★差 0★（种子 7 正是这一档）＝收摊前还★追加★跑了一枚★放弃★的弹片——P329 钉过的
+        // `$5198 CPY #$03` ⇒ `$519C JMP $525A` 那一支★不碰速度与配色★，所以 RNG 那行迈了步、
+        // 却没有新窗口开出来。
+        assert!(
+            got.windows - got.reached <= 1,
+            "★★种子 {seed}：★走不到 RNG 那行的窗口至多一枚★（实测 {}/{}）",
+            got.reached,
+            got.windows
+        );
+        for w in &hit {
+            // ① 进场 C 被 `$5236 CLC` 钉死
+            assert!(
+                !w.c_before_add,
+                "★★种子 {seed} 槽 {:02X}：`$5236 CLC` 之后、`$5237` 之前那枚 C 必须是 0",
+                w.slot
+            );
+            // ② 加法的闭式：底 + 加数（★本批真板的底恒 $E0★）
+            assert_eq!(
+                w.base, 0xE0,
+                "★★种子 {seed} 槽 {:02X}：`$52EC` 交下来的 y 速度底",
+                w.slot
+            );
+            let sum = u16::from(w.base) + u16::from(w.addend);
+            assert_eq!(
+                w.c_after_add,
+                sum >= 0x100,
+                "★★种子 {seed} 槽 {:02X}：出进位应当就是底 {:02X} + 加数 {:02X} 的无符号溢出",
+                w.slot,
+                w.base,
+                w.addend
+            );
+            assert_eq!(
+                w.sum_lo, sum as u8,
+                "★★种子 {seed} 槽 {:02X}：写回 shrp_yvel 的应当是加法低八位",
+                w.slot
+            );
+            assert_eq!(
+                w.c_after_add,
+                w.addend >= 0x20,
+                "★★种子 {seed} 槽 {:02X}：底 $E0 ⇒ ★出进位 ⟺ 加数 >= $20★（实测负速度出、$01 不出）",
+                w.slot
+            );
+            // ③ 两支配色互斥且必占一支，判据就是 `$523D LDA`＋`$5240 BEQ`
+            assert!(
+                w.fresh ^ w.reuse,
+                "★★种子 {seed} 槽 {:02X}：★现算支与复用支必占且只占一支★",
+                w.slot
+            );
+            assert_eq!(
+                w.pos75_in == 0,
+                w.reuse,
+                "★★种子 {seed} 槽 {:02X}：走复用支 ⟺ 门上的 shrp_pos75 恰为 0（实测门上进门值 {}）",
+                w.slot,
+                w.pos75_in
+            );
+            // ④ 交出去的位活到下一枚进场（★配色两截不动 C★，逐枚看 C 翻脸处）
+            assert_eq!(
+                w.c_at_rng, w.c_after_add,
+                "★★种子 {seed} 槽 {:02X}：`$5237` 交出的 C 应当★原样★被下一枚 RNG 那行吃进去",
+                w.slot
+            );
+            for (pc, _before) in w.flips() {
+                *flips.entry(pc).or_default() += 1;
+            }
+            // ⑤ RNG 那行迈出的那一步＝$CF7B + 进场 C
+            let opened = u16::from(w.rng_in.1) * 256 + u16::from(w.rng_in.0);
+            let walked = u16::from(w.rng_out.1) * 256 + u16::from(w.rng_out.0);
+            assert_eq!(
+                walked.wrapping_sub(opened),
+                0xCF7B + u16::from(w.c_at_rng),
+                "★★种子 {seed} 槽 {:02X}：RNG {:04X}->{:04X} 那一步应当是 $CF7B + 进场 C（{}）",
+                w.slot,
+                opened,
+                walked,
+                u8::from(w.c_at_rng)
+            );
+        }
+        // ⑥ 复用支交出的色＝上一枚写进 shrp_color_tmp($52E1) 的那枚（★同一次调用内★）
+        for pair in all.windows(2) {
+            if pair[1].reuse {
+                assert_eq!(
+                    pair[1].color,
+                    pair[0].color,
+                    "★★种子 {seed} 槽 {:02X}：复用支没现算，交出的色应当还是上一枚写进 `$52E1` 的那枚",
+                    pair[1].slot
+                );
+            }
+        }
+        // ⑦ 四类代表现场的整行冻表
+        for (idx, (row_seed, fresh_want, carry_want, text)) in P331_FROZEN_ROWS.iter().enumerate() {
+            if *row_seed != seed {
+                continue;
+            }
+            if let Some(w) = hit
+                .iter()
+                .find(|w| w.fresh == *fresh_want && w.c_after_add == *carry_want)
+            {
+                assert_eq!(w.row(), *text, "★★种子 {seed}：四类现场之一的整行账");
+                frozen_hits[idx] += 1;
+            }
+        }
+    }
+    // ── 合计：两支都出得来，且两支也都有不出的反例 ──
+    assert_eq!(sums.windows, 127, "★★八枚种子开出的窗口总数");
+    assert_eq!(sums.reached, 120, "★★走到下一枚 RNG 那行的窗口总数");
+    assert_eq!(sums.fresh_carry, 16, "★★★现算支配色交出进位的枚数★");
+    assert_eq!(sums.reuse_carry, 89, "★★★复用支配色交出进位的枚数★");
+    assert_eq!(sums.fresh_flat, 5, "★★现算支配色交出不进位的枚数");
+    assert_eq!(sums.reuse_flat, 10, "★★复用支配色交出不进位的枚数");
+    assert_eq!(sums.cf7c, 105, "★★RNG 那行迈出 $CF7C 的枚数");
+    assert_eq!(sums.cf7b, 15, "★★RNG 那行迈出 $CF7B 的枚数");
+    assert_eq!(
+        sums.cf7c + sums.cf7b,
+        sums.reached,
+        "★★每枚窗口要么带 C 要么不带★"
+    );
+    assert!(
+        sums.fresh_carry > 0 && sums.reuse_carry > 0 && sums.fresh_flat > 0 && sums.reuse_flat > 0,
+        "★★两支配色★各自都得有“出进位”和“不出进位”两档，否则两支配色没被分开测过"
+    );
+    // ── C 翻脸的 pc 名单：配色的两截一枚都不在其中 ──
+    let want: BTreeMap<u16, usize> = P331_FLIP_PC_COUNTS.iter().copied().collect();
+    assert_eq!(
+        flips, want,
+        "★★窗口内 C 翻脸的 pc 分布（★只该有 $523A/$5169/$5171★）"
+    );
+    let mut color_window = 0usize;
+    for (pc, n) in &flips {
+        if (0x523A..0x525A).contains(pc) && *pc != 0x523A {
+            color_window += n;
+        }
+    }
+    assert_eq!(
+        color_window, 0,
+        "★★配色两截（`$523D..=$5257`）里 C 翻脸的枚数"
+    );
+    for (idx, count) in frozen_hits.iter().enumerate() {
+        assert_eq!(
+            *count, 1,
+            "★★四类代表现场第 {idx} 枚：整行冻表应当恰对上一次"
+        );
+    }
+}
+
+/// 证人二（★只吃 listing★）：★从速度加法走到 RNG 那行的路上，两支配色各自那一截一枚动 C 的都
+/// 没有★——★分支级★逐支钉（★P327 证人一钉的是 `$523A..=$525F` 整条走廊，本枚钉的是两支各自
+/// 的窗口、门与跳转的目标算术、以及 RNG 那行步长的闭式★）。
+#[test]
+fn the_two_color_paths_between_the_velocity_add_and_the_rng_row_touch_no_flag() {
+    let l = listing();
+    let none: Vec<(u16, String)> = Vec::new();
+    // ── ① 加法本身：`$5233..=$523A` 里动 C 的恰是“清”与“加”两枚 ──
+    assert_eq!(
+        p326_carry_writers(&l, 0x5233, 0x523A),
+        vec![(0x5236u16, "CLC".to_string()), (0x5237, "ADC".to_string())],
+        "★★`$5233..=$523A` 里动 C 的恰是 `$5236 CLC` 与 `$5237 ADC` ⇒ ★进场 C 恒 0★、\
+         ★出不出进位只由底与加数决定★"
+    );
+    let add = l.at(0x5237, "P331 证人二：那枚加法");
+    assert!(
+        add.is("ADC", "$5888,X") && add.bytes == vec![0x7D, 0x88, 0x58],
+        "★★$5237 应当是 7D 88 58 `ADC $5888,X`，实际 {:02X?} {} {}",
+        add.bytes,
+        add.mnemonic,
+        add.operand
+    );
+    // ── ② 配色的门：BEQ 的位移自己算出汇合处 $5254 ──
+    let gate = l.at(0x5240, "P331 证人二：配色的门");
+    assert!(
+        gate.is("BEQ", "$5254") && gate.bytes == vec![0xF0, 0x12],
+        "★★$5240 应当是 F0 12 `BEQ $5254`，实际 {:02X?} {} {}",
+        gate.bytes,
+        gate.mnemonic,
+        gate.operand
+    );
+    assert_eq!(
+        0x5240u16 + 2 + u16::from(0x12u8),
+        P331_REUSE_TOP,
+        "★★BEQ 的目标＝本机 + 2 + 位移 ⇒ 必须正好落在汇合处 $5254"
+    );
+    let gate_read = l.at(0x523D, "P331 证人二：门上的进门值");
+    assert!(
+        gate_read.is("LDA", "$52E0") && gate_read.expands("shrp_pos75", 0x52E0),
+        "★★$523D 应当是 LDA $52E0（★读 shrp_pos75★），实际 {} {}",
+        gate_read.mnemonic,
+        gate_read.operand
+    );
+    // ── ③ 现算支：逐行钉死＋窗口内零枚动 C ──
+    let fresh: [P325LineWant; 7] = [
+        (0x5242, "DEC", "$52E0"),
+        (0x5245, "LDA", "$42E4"),
+        (0x5248, "EOR", "$42E5"),
+        (0x524B, "AND", "#$03"),
+        (0x524D, "TAY", ""),
+        (0x524E, "LDA", "$52DC,Y"),
+        (0x5251, "STA", "$52E1"),
+    ];
+    for (pc, mnemonic, operand) in fresh {
+        let line = l.at(pc, "P331 证人二：现算支配色");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    assert_eq!(
+        p326_carry_writers(&l, 0x5242, 0x5251),
+        none,
+        "★★★现算支★`$5242..=$5251` 一枚动 C 的都没有（DEC/LDA/EOR/AND/TAY/STA 全不碰 C）⇒ \
+         ★现算支重画颜色，却把 `$5237` 交出的那枚位原样带出去★"
+    );
+    // ── ④ 复用支：从门上到落色，走过的整截（含现算支那七枚）也零枚动 C ──
+    assert_eq!(
+        p326_carry_writers(&l, 0x5240, 0x5257),
+        none,
+        "★★★复用支★走过的 `$5240..=$5257` 一枚动 C 的都没有（★BEQ 不写 C，跳过去之后只剩 \
+         `$5254 LDA`/`$5257 STA`★）"
+    );
+    // ── ⑤ 汇合与收尾 ──
+    let merge: [P325LineWant; 3] = [
+        (0x5254, "LDA", "$52E1"),
+        (0x5257, "STA", "$58A4,X"),
+        (0x525A, "DEC", "$52E6"),
+    ];
+    for (pc, mnemonic, operand) in merge {
+        let line = l.at(pc, "P331 证人二：汇合与收尾");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    let done = l.at(0x525D, "P331 证人二：枚数走完收摊");
+    assert!(
+        done.is("BEQ", "$5262") && done.bytes == vec![0xF0, 0x03],
+        "★★$525D 应当是 F0 03 `BEQ $5262`（★收摊那一支根本走不到 RNG 那行★），实际 {:02X?} {} {}",
+        done.bytes,
+        done.mnemonic,
+        done.operand
+    );
+    let back = l.at(0x525F, "P331 证人二：跳回 create-loop");
+    assert!(
+        back.is("JMP", "$5164") && back.bytes == vec![0x4C, 0x64, 0x51],
+        "★★$525F 应当是 4C 64 51 `JMP $5164`（★是 JMP 不是 JSR ⇒ 不碰标志★），实际 {:02X?} {} {}",
+        back.bytes,
+        back.mnemonic,
+        back.operand
+    );
+    assert_eq!(
+        0x5164u16 | (u16::from(back.bytes[2]) << 8),
+        P331_RNG_LO,
+        "★★JMP 的绝对目标（★小端★）必须正是 RNG 那行的头一枚 $5164"
+    );
+    assert_eq!(
+        p326_carry_writers(&l, 0x5254, 0x525F),
+        none,
+        "★★两支汇合之后到跳回 create-loop★一枚动 C 的都没有"
+    );
+    // ── ⑥ 现算支只★读★RNG 那对值，一枚都不写 ⇒ 两枚弹片之间唯一的推进者是 RNG 那行 ──
+    let named = |addr: u16, from: u16, to: u16| -> Vec<(u16, String)> {
+        let mut rows: Vec<(u16, String)> = l
+            .mentions
+            .get(&addr)
+            .map(|rows| {
+                rows.iter()
+                    .filter(|(pc, _line)| (from..=to).contains(pc))
+                    .map(|(pc, line)| (*pc, line.mnemonic.clone()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        rows.sort_unstable();
+        rows
+    };
+    assert_eq!(
+        named(0x42E4, 0x5242, 0x5251),
+        vec![(0x5245u16, "LDA".to_string())],
+        "★★现算支在 `$5242..=$5251` 里点名叫 `rng_state($52E4)` 的只有 `$5245 LDA`（★只读不写★）"
+    );
+    assert_eq!(
+        named(0x42E5, 0x5242, 0x5251),
+        vec![(0x5248u16, "EOR".to_string())],
+        "★★现算支点名叫 `$42E5` 的只有 `$5248 EOR`（★EOR 不写 C 也不写 RNG★）"
+    );
+    // ── ⑦ RNG 那行：动 C 的恰是两枚 ADC ⇒ 步长闭式 ──
+    assert_eq!(
+        p326_carry_writers(&l, 0x5164, 0x5171),
+        vec![(0x5167u16, "ADC".to_string()), (0x516F, "ADC".to_string())],
+        "★★RNG 那行里动 C 的恰是 `$5167 ADC #$7B` 与 `$516F ADC #$CF`（★头一枚 LDA 不动 C ⇒ \
+         ★上一枚 $5237 交下来的位还活着★）"
+    );
+    for carry in 0..=1u16 {
+        for (lo, hi) in [
+            (0x0000u16, 0x00u16),
+            (0x8Fu16, 0x9D),
+            (0xFF, 0xFF),
+            (0x03, 0xE5),
+        ] {
+            let low = lo + 0x7B + carry;
+            let high = hi + 0xCF + (low >> 8);
+            let step = ((high << 8) | (low & 0xFF)).wrapping_sub((hi << 8) | lo);
+            assert_eq!(
+                step,
+                0xCF7B + carry,
+                "★★RNG={lo:02X}{hi:02X}、进场 C={carry}：步长闭式应当给出 $CF7B/$CF7C"
+            );
+        }
+    }
+}
+
+/// P331 探针（★`#[ignore]`★）：★种子普查——两支配色各自有没有★真出进位、`$CF7C` 的枚数、
+/// ★以及每枚窗口里 C★到底翻了几次脸★（★按 pc 汇总★）。
+#[test]
+#[ignore = "P331 probe: instruction-level carry trace at $5237 across both color paths"]
+fn p331_probe_the_carry_windows_across_both_color_paths() {
+    let mut fresh_carry = 0usize;
+    let mut reuse_carry = 0usize;
+    let mut fresh_other = 0usize;
+    let mut reuse_other = 0usize;
+    let mut cf7c = 0usize;
+    let mut cf7b = 0usize;
+    let mut flip_hist: std::collections::BTreeMap<u16, usize> = std::collections::BTreeMap::new();
+    let mut mismatch = Vec::new();
+    for seed in 0..8u32 {
+        let windows = p331_gun_windows(seed);
+        for w in &windows {
+            if !w.reached_rng {
+                continue;
+            }
+            let out = u16::from(w.rng_out.1) * 256 + u16::from(w.rng_out.0);
+            let base = u16::from(w.rng_in.1) * 256 + u16::from(w.rng_in.0);
+            let step = out.wrapping_sub(base);
+            if step == 0xCF7C {
+                cf7c += 1;
+            } else if step == 0xCF7B {
+                cf7b += 1;
+            }
+            if w.c_after_add {
+                if w.fresh {
+                    fresh_carry += 1;
+                } else {
+                    reuse_carry += 1;
+                }
+            } else if w.fresh {
+                fresh_other += 1;
+            } else {
+                reuse_other += 1;
+            }
+            if w.c_at_rng != w.c_after_add {
+                mismatch.push(format!("种子 {seed} 槽 {:02X}", w.slot));
+            }
+            for (pc, _) in w.flips() {
+                *flip_hist.entry(pc).or_default() += 1;
+            }
+        }
+        let paths: Vec<&str> = windows
+            .iter()
+            .map(|w| if w.fresh { "F" } else { "R" })
+            .collect();
+        println!(
+            "种子 {seed}：窗口 {} 枚｜现算 {} 复用 {}｜$CF7C {}｜步长合计 {}",
+            windows.len(),
+            windows.iter().filter(|w| w.fresh).count(),
+            windows.iter().filter(|w| !w.fresh).count(),
+            windows.iter().filter(|w| w.c_at_rng).count(),
+            paths.join("")
+        );
+    }
+    println!(
+        "★合计：现算支出进位 {fresh_carry}／复用支出进位 {reuse_carry}｜\
+         现算支不出 {fresh_other}／复用支不出 {reuse_other}"
+    );
+    println!("★步长实测：$CF7C {cf7c} 步／$CF7B {cf7b} 步");
+    println!("★C 翻脸的 pc 分布：{flip_hist:?}");
+    println!(
+        "★交出去的位与进场位不符的枚数：{} {mismatch:?}",
+        mismatch.len()
+    );
+}
