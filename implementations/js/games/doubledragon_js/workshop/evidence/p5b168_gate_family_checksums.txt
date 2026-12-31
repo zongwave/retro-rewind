@@ -1,0 +1,17 @@
+# P5b168 校验和（三带×两档运行流 jsonl 不入库 ⇒ 靠 run: 行钉住；重放需同 producer/tape sha）
+# 每带每档两跑逐字节相同（cmp）：r1==r2、legacy1==legacy2 ⇒ 一条 run: 行覆盖两跑
+9b66189841707ef6453636822a171b3209bd4f210d9aeac0c7dc6a851361c98a  evidence/p5b168_gate_family.json
+6279869451d5a15dbe2d57c1c4a89614c0cf1790f976cffc4adb85921a3b38ad  evidence/p5b168_gate_family.md
+e7fa2aa3a69b4ba16c02143e27cd2826d87d2796080faa231303b96165e754bf  evidence/p5b168_mutate.json
+run: 2683a9d14d560966a0d6b616e2ee7f31da2065f9ac330d65c19281b15fc38476  /tmp/p168_v2/r1/p168_pause.jsonl      # fixed 档（r2 同 sha）
+run: 85723ef0a39cc3497417e3f606cbaeabd26fa177e18e3c7157c3e285ef7ddc02  /tmp/p168_v2/r1/p168_over.jsonl      # fixed 档（r2 同 sha）
+run: b85d92662e1165a05e5efccffd97a1976769fa58cb70a5c3f45e35e663ccc797  /tmp/p168_v2/r1/p168_bossinj.jsonl      # fixed 档（r2 同 sha）
+run: dd4ce967328d902ad56c9eaa51a8e025aa089c7ff4dcad3121a8c79754bdb946  /tmp/p168_v2/legacy1/p168_pause.jsonl  # legacy-doublewrap 档（legacy2 同 sha）
+run: d576de8bfea198f31b4dfe36b31511638ffab28d14414634c965684b18452b12  /tmp/p168_v2/legacy1/p168_over.jsonl  # legacy-doublewrap 档（legacy2 同 sha）
+run: 448ee2a716e9012fd82640d6c8fe8353294b6d359b0d85da05c13cd756bb9556  /tmp/p168_v2/legacy1/p168_bossinj.jsonl  # legacy-doublewrap 档（legacy2 同 sha）
+probe: 53a974fd550a4d8cc8c0fc3cdda0cb9e0d7f79e87914e7d7c5717aece495af83  /tmp/p168_v2/probe_v2.txt   # 两份探针输出 sha 亦在 json 的 probe.v2/v3.fileSha
+probe: a4b379c118e12f88bb01d9118c893712aa1da7dfa7dae2fb8e1a529bfed083f5  /tmp/p168_v2/probe_v3.txt
+tool: 7029369708a27848fbf0b1e4dbce6bebbe2a531cf484a769dd1a79b6ff5c07ef  tools/p168_gate_family.js
+tool: e1ebb7b4d1dd65321376c949b9756cec6bb434e6a2a0027d8c5b734aa96d51c4  tools/p168_probe_hookchain.js
+tool: 904d91aff1d001a1ddb120e09e9be0f8ca122af329f2aa8939bf4e4ebd88d7bc  tools/p168_summarize.js
+tool: d81aea0b304f83d4b9a0152fc2d703378d5a45acc4f0358121232b7d85b65793  tools/p168_mutate.py

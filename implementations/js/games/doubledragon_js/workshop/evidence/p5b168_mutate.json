@@ -1,0 +1,762 @@
+{
+ "schema": "dd2-p168-mutate/v1",
+ "meta": {
+  "measuredFirst": true,
+  "note": "期望红集合先 --measure 实测后钉；REGISTER=该腿被别的判据先抓住（如实登记红点归属，不冒充本腿有牙）",
+  "inputs": {
+   "fixed": {
+    "pause": "2683a9d14d560966a0d6b616e2ee7f31da2065f9ac330d65c19281b15fc38476",
+    "over": "85723ef0a39cc3497417e3f606cbaeabd26fa177e18e3c7157c3e285ef7ddc02",
+    "bossinj": "b85d92662e1165a05e5efccffd97a1976769fa58cb70a5c3f45e35e663ccc797"
+   },
+   "legacy": {
+    "pause": "dd4ce967328d902ad56c9eaa51a8e025aa089c7ff4dcad3121a8c79754bdb946",
+    "over": "d576de8bfea198f31b4dfe36b31511638ffab28d14414634c965684b18452b12",
+    "bossinj": "448ee2a716e9012fd82640d6c8fe8353294b6d359b0d85da05c13cd756bb9556"
+   },
+   "probe2": "53a974fd550a4d8cc8c0fc3cdda0cb9e0d7f79e87914e7d7c5717aece495af83",
+   "probe3": "a4b379c118e12f88bb01d9118c893712aa1da7dfa7dae2fb8e1a529bfed083f5"
+  },
+  "summarizeSha": "904d91aff1d001a1ddb120e09e9be0f8ca122af329f2aa8939bf4e4ebd88d7bc",
+  "instrumentSha": "7029369708a27848fbf0b1e4dbce6bebbe2a531cf484a769dd1a79b6ff5c07ef",
+  "probeToolSha": "e1ebb7b4d1dd65321376c949b9756cec6bb434e6a2a0027d8c5b734aa96d51c4"
+ },
+ "cells": [
+  {
+   "cell": "base",
+   "role": "BASE",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "BASE",
+   "head": ""
+  },
+  {
+   "cell": "j4_tape_sha",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 tapeSha 失配 pause /tmp/p168mv_kft0ynk2/fixed"
+  },
+  {
+   "cell": "j4_producer_sha",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 producerSha 失配 pause /tmp/p168mv_1qd927_q/fixed"
+  },
+  {
+   "cell": "j4_static_sha",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 staticSha 失配 pause /tmp/p168mv_8fir23hd/fixed"
+  },
+  {
+   "cell": "j4_p166_sha",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 p5b166Sha 失配 pause /tmp/p168mv_osgdtijn/fixed"
+  },
+  {
+   "cell": "j4_p167_sha",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 p5b167Sha 失配 pause /tmp/p168mv_7ro_pgjz/fixed"
+  },
+  {
+   "cell": "j4_frames",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 帧数错位 pause"
+  },
+  {
+   "cell": "j4_boots",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 boots≠resets+1 pause"
+  },
+  {
+   "cell": "j4_band_label",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 带标签错位 pause"
+  },
+  {
+   "cell": "j4_mode_meta",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 mode=legacy-doublewrap≠fixed pause /tmp/p168mv_gc6zeibu/fixed"
+  },
+  {
+   "cell": "j4_mode_tail",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 tail.mode 错位 pause /tmp/p168mv_9a9ffw60/fixed"
+  },
+  {
+   "cell": "j4_legacy_producer",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 producerSha 失配 pause /tmp/p168mv_w8isz594/legacy"
+  },
+  {
+   "cell": "j4_missing_stream",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 缺运行流 /tmp/p168mv_lxdxhpkf/legacy/p168_bossinj.jsonl"
+  },
+  {
+   "cell": "j4_depmiss_site",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 depmiss 站点越白名单 pause /tmp/p168mv_g4b0fc56/legacy ph$1abcde"
+  },
+  {
+   "cell": "s1_gateclass_flip",
+   "role": "RED",
+   "expect": "S1",
+   "skip": null,
+   "rc": 1,
+   "actual": "S1",
+   "verdict": "CAUGHT",
+   "head": "Error: S1 仪器 gateClass 读数失配 g110 ph$14110=idiom-entry 名册 native"
+  },
+  {
+   "cell": "s1_gate_routine",
+   "role": "RED",
+   "expect": "S1",
+   "skip": null,
+   "rc": 1,
+   "actual": "S1",
+   "verdict": "CAUGHT",
+   "head": "Error: S1 仪器 gateRoutine 读数失配 g245 ph$14245=bogus_routine"
+  },
+  {
+   "cell": "s1_roster_missing",
+   "role": "RED",
+   "expect": "S1",
+   "skip": null,
+   "rc": 1,
+   "actual": "S1",
+   "verdict": "CAUGHT",
+   "head": "Error: S1 仪器 gateClass 读数失配 gnmi ph$1ec26=undefined 名册 native"
+  },
+  {
+   "cell": "l1_evs",
+   "role": "RED",
+   "expect": "L1",
+   "skip": null,
+   "rc": 1,
+   "actual": "L1",
+   "verdict": "CAUGHT",
+   "head": "Error: L1 events 和≠evs pause /tmp/p168mv_x2lotyx3/legacy"
+  },
+  {
+   "cell": "l1_persite_n",
+   "role": "RED",
+   "expect": "L1",
+   "skip": null,
+   "rc": 1,
+   "actual": "L1",
+   "verdict": "CAUGHT",
+   "head": "Error: L1 预聚合 n 失配 pause /tmp/p168mv_nosx4pm4/legacy ph$14164"
+  },
+  {
+   "cell": "l1_persite_fr",
+   "role": "RED",
+   "expect": "L1",
+   "skip": null,
+   "rc": 1,
+   "actual": "L1",
+   "verdict": "CAUGHT",
+   "head": "Error: L1 预聚合 fr 失配 pause /tmp/p168mv_zg_1f9nr/legacy ph$14164"
+  },
+  {
+   "cell": "l1_persite_site",
+   "role": "RED",
+   "expect": "L1",
+   "skip": null,
+   "rc": 1,
+   "actual": "L1",
+   "verdict": "CAUGHT",
+   "head": "Error: L1 预聚合 n 失配 pause /tmp/p168mv_i26i4gg0/legacy ph$14164"
+  },
+  {
+   "cell": "l1_dep_cnt",
+   "role": "RED",
+   "expect": "L1",
+   "skip": null,
+   "rc": 1,
+   "actual": "L1",
+   "verdict": "CAUGHT",
+   "head": "Error: L1 depCnt⇄p5b166 失配 over"
+  },
+  {
+   "cell": "l1_dep_miss",
+   "role": "RED",
+   "expect": "L1",
+   "skip": null,
+   "rc": 1,
+   "actual": "L1",
+   "verdict": "CAUGHT",
+   "head": "Error: L1 depMiss⇄p5b166 失配 over"
+  },
+  {
+   "cell": "l1_d317",
+   "role": "RED",
+   "expect": "L1",
+   "skip": null,
+   "rc": 1,
+   "actual": "L1",
+   "verdict": "CAUGHT",
+   "head": "Error: L1 d317⇄p5b166 失配 over"
+  },
+  {
+   "cell": "l1_depmiss_rows",
+   "role": "RED",
+   "expect": "L1",
+   "skip": null,
+   "rc": 1,
+   "actual": "L1",
+   "verdict": "CAUGHT",
+   "head": "Error: L1 depmiss 行数≠p5b166 depMiss 之和 pause 0≠1"
+  },
+  {
+   "cell": "l2_legacy_g110",
+   "role": "RED",
+   "expect": "L2",
+   "skip": null,
+   "rc": 1,
+   "actual": "L2",
+   "verdict": "CAUGHT",
+   "head": "Error: L2 legacy.gates.g110⇄p5b166 失配 bossinj 1350≠1349"
+  },
+  {
+   "cell": "l2_legacy_g503",
+   "role": "RED",
+   "expect": "L2",
+   "skip": null,
+   "rc": 1,
+   "actual": "L2",
+   "verdict": "CAUGHT",
+   "head": "Error: L2 legacy.gates.g503⇄p5b166 失配 bossinj 1435≠1434"
+  },
+  {
+   "cell": "l2_legacy_g245",
+   "role": "RED",
+   "expect": "L2",
+   "skip": null,
+   "rc": 1,
+   "actual": "L2",
+   "verdict": "CAUGHT",
+   "head": "Error: L2 legacy.gates.g245⇄p5b166 失配 over 26496≠26495"
+  },
+  {
+   "cell": "c_byboot_sum",
+   "role": "RED",
+   "expect": "C",
+   "skip": null,
+   "rc": 1,
+   "actual": "C",
+   "verdict": "CAUGHT",
+   "head": "Error: C ΣgatesByBoot≠gates bossinj /tmp/p168mv_r4ip2tmo/fixed g110 907≠906"
+  },
+  {
+   "cell": "c_rawdepth_sum",
+   "role": "RED",
+   "expect": "C",
+   "skip": null,
+   "rc": 1,
+   "actual": "C",
+   "verdict": "CAUGHT",
+   "head": "Error: C ΣrawDepth≠gates bossinj /tmp/p168mv_ko20qcuj/fixed g110 907≠906"
+  },
+  {
+   "cell": "c_byboot_row",
+   "role": "RED",
+   "expect": "C",
+   "skip": null,
+   "rc": 1,
+   "actual": "C",
+   "verdict": "CAUGHT",
+   "head": "Error: C gatesByBoot 行数≠boots bossinj /tmp/p168mv_91zn27jm/fixed 1≠2"
+  },
+  {
+   "cell": "f_fixed_chain",
+   "role": "RED",
+   "expect": "F",
+   "skip": null,
+   "rc": 1,
+   "actual": "F",
+   "verdict": "CAUGHT",
+   "head": "Error: F 装后我的层数不符 bossinj /tmp/p168mv_i235yk83/fixed boot2 ph$14110=2 预期 1"
+  },
+  {
+   "cell": "f_fixed_depth",
+   "role": "RED",
+   "expect": "F",
+   "skip": null,
+   "rc": 1,
+   "actual": "F",
+   "verdict": "CAUGHT",
+   "head": "Error: F 装前遗留层数不符 bossinj /tmp/p168mv_wrd23swl/fixed boot2 ph$14110=0 预期 1"
+  },
+  {
+   "cell": "f_legacy_depth",
+   "role": "RED",
+   "expect": "F",
+   "skip": null,
+   "rc": 1,
+   "actual": "F",
+   "verdict": "CAUGHT",
+   "head": "Error: F 装前遗留层数不符 bossinj /tmp/p168mv_xp9x3m13/legacy boot2 ph$14110=0 预期 1"
+  },
+  {
+   "cell": "f_legacy_chain",
+   "role": "RED",
+   "expect": "F",
+   "skip": null,
+   "rc": 1,
+   "actual": "F",
+   "verdict": "CAUGHT",
+   "head": "Error: F 装后我的层数不符 bossinj /tmp/p168mv_p4svh_1b/legacy boot2 ph$14110=1 预期 2"
+  },
+  {
+   "cell": "f_fixed_nested",
+   "role": "RED",
+   "expect": "F",
+   "skip": null,
+   "rc": 1,
+   "actual": "F",
+   "verdict": "CAUGHT",
+   "head": "Error: F fixed 档 nested 非空 bossinj {\"g110\":1}"
+  },
+  {
+   "cell": "f_fixed_rawdep_l2",
+   "role": "RED",
+   "expect": "F",
+   "skip": null,
+   "rc": 1,
+   "actual": "F",
+   "verdict": "CAUGHT",
+   "head": "Error: F fixed 档 rawDepth 出现第二层 bossinj g110 [[\"1\",905],[\"2\",1]]≠{1:906}"
+  },
+  {
+   "cell": "f_fixed_orig_hooked",
+   "role": "RED",
+   "expect": "F",
+   "skip": null,
+   "rc": 1,
+   "actual": "F",
+   "verdict": "CAUGHT",
+   "head": "Error: F fixed 档 origKind 非全 pristine bossinj g110 [[\"hooked\",1],[\"pristine\",905]]≠{pristine:906}"
+  },
+  {
+   "cell": "d_fixed_g110_sync",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D 非 idiom 门膨胀≠fixed boot≥2 到站数 bossinj g110 442≠444"
+  },
+  {
+   "cell": "d_boot1_shift",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D boot1 增量两档不等 bossinj g110 fixed 464≠legacy 463"
+  },
+  {
+   "cell": "d_legacy_gate_plus",
+   "role": "RED",
+   "expect": "D",
+   "skip": "L2",
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D 非 idiom 门膨胀≠fixed boot≥2 到站数 bossinj g110 444≠443"
+  },
+  {
+   "cell": "d_idiom_inflate",
+   "role": "RED",
+   "expect": "D",
+   "skip": "L2",
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D idiom 门出现膨胀 bossinj g503=1"
+  },
+  {
+   "cell": "d_nested",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D legacy nested≠膨胀 bossinj g110 999999≠443"
+  },
+  {
+   "cell": "d_rawdep_witness",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D legacy rawDepth 第二层≠膨胀 bossinj g110 442≠443"
+  },
+  {
+   "cell": "d_rawdep_l2_zero",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D legacy rawDepth 第二层≠膨胀 bossinj gnmi 48852≠48853"
+  },
+  {
+   "cell": "d_orig_hooked_minus",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D legacy origKind.hooked≠膨胀 bossinj g110 442≠443"
+  },
+  {
+   "cell": "d_orig_pristine_minus",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D legacy origKind.pristine≠fixed 到站数 bossinj gnmi 111262≠111263"
+  },
+  {
+   "cell": "d_orig_idiom_hooked",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D idiom 门 legacy origKind 出现双包装 bossinj g503 {\"pristine\":1433,\"hooked\":1}"
+  },
+  {
+   "cell": "x_g263_both",
+   "role": "RED",
+   "expect": "X",
+   "skip": "L2",
+   "rc": 1,
+   "actual": "X",
+   "verdict": "CAUGHT",
+   "head": "Error: X fixed.gates.g263⇄p5b167 corrected 失配 pause 2664≠2663"
+  },
+  {
+   "cell": "x_gnmi_both",
+   "role": "RED",
+   "expect": "X",
+   "skip": "L2",
+   "rc": 1,
+   "actual": "X",
+   "verdict": "CAUGHT",
+   "head": "Error: X fixed.gates.gnmi⇄p5b167 corrected 失配 pause 5696≠5695"
+  },
+  {
+   "cell": "i_fixed_d317",
+   "role": "RED",
+   "expect": "I",
+   "skip": null,
+   "rc": 1,
+   "actual": "I",
+   "verdict": "CAUGHT",
+   "head": "Error: I d317⇄两档失配 over"
+  },
+  {
+   "cell": "i_events_pair",
+   "role": "RED",
+   "expect": "I",
+   "skip": null,
+   "rc": 1,
+   "actual": "I",
+   "verdict": "CAUGHT",
+   "head": "Error: I perSite⇄两档失配 pause"
+  },
+  {
+   "cell": "i_boots1_gates",
+   "role": "RED",
+   "expect": "I",
+   "skip": null,
+   "rc": 1,
+   "actual": "I",
+   "verdict": "CAUGHT",
+   "head": "Error: I boots=1 带两档 gates 不等 pause"
+  },
+  {
+   "cell": "p1_fires",
+   "role": "RED",
+   "expect": "P1",
+   "skip": null,
+   "rc": 1,
+   "actual": "P1",
+   "verdict": "CAUGHT",
+   "head": "Error: P1 一次派发读数不符 style=v2 门=g110 {\"fires\":1,\"nested\":1,\"chain\":2,\"threw\":null} 预期 {\"fires\":2,\"nested\":1}"
+  },
+  {
+   "cell": "p1_chain_v3",
+   "role": "RED",
+   "expect": "P1",
+   "skip": null,
+   "rc": 1,
+   "actual": "P1",
+   "verdict": "CAUGHT",
+   "head": "Error: P1 装后层数不符 ph$14110=2 预期 1 style=v3"
+  },
+  {
+   "cell": "p1_leftover",
+   "role": "RED",
+   "expect": "P1",
+   "skip": null,
+   "rc": 1,
+   "actual": "P1",
+   "verdict": "CAUGHT",
+   "head": "Error: P1 遗留钩件身份不符 ph$14110 {\"idiomEntry\":false,\"routine\":null,\"leftoverHook\":false,\"layers\":1,\"isShell\":false,\"isThisShell\":false}"
+  },
+  {
+   "cell": "p1_control",
+   "role": "RED",
+   "expect": "P1",
+   "skip": null,
+   "rc": 1,
+   "actual": "P1",
+   "verdict": "CAUGHT",
+   "head": "Error: P1 单层对照读数不符 g110 {\"fires\":2,\"nested\":0}"
+  },
+  {
+   "cell": "p1_drop_dispatch_leg",
+   "role": "RED",
+   "expect": "P1",
+   "skip": null,
+   "rc": 1,
+   "actual": "P1",
+   "verdict": "CAUGHT",
+   "head": "Error: P1 探针缺一次派发腿 g110"
+  },
+  {
+   "cell": "p1_style",
+   "role": "RED",
+   "expect": "P1",
+   "skip": null,
+   "rc": 1,
+   "actual": "P1",
+   "verdict": "CAUGHT",
+   "head": "Error: P1 style=v2≠v3"
+  },
+  {
+   "cell": "p1_idiom_class",
+   "role": "RED",
+   "expect": "P1",
+   "skip": null,
+   "rc": 1,
+   "actual": "P1",
+   "verdict": "CAUGHT",
+   "head": "Error: P1 idiom 归类⇄冻结名册不符 ph$14245 探针 false 名册 true"
+  },
+  {
+   "cell": "p1_missing_probe",
+   "role": "RED",
+   "expect": "P1",
+   "skip": null,
+   "rc": 1,
+   "actual": "P1",
+   "verdict": "CAUGHT",
+   "head": "Error: P1 缺探针输出 /tmp/p168mv_0hx38g1t/pb3.txt"
+  },
+  {
+   "cell": "reg_legacy_byboot",
+   "role": "REG",
+   "expect": "C",
+   "skip": null,
+   "rc": 1,
+   "actual": "C",
+   "verdict": "REGISTER",
+   "head": "Error: C ΣgatesByBoot≠gates bossinj /tmp/p168mv_ebdppjsb/legacy g110 1350≠1349"
+  },
+  {
+   "cell": "reg_fixed_gate_only",
+   "role": "REG",
+   "expect": "C",
+   "skip": null,
+   "rc": 1,
+   "actual": "C",
+   "verdict": "REGISTER",
+   "head": "Error: C ΣgatesByBoot≠gates bossinj /tmp/p168mv_9nujf0c0/fixed g110 906≠907"
+  },
+  {
+   "cell": "reg_nest_leg_removed",
+   "role": "REG",
+   "expect": "PIN",
+   "skip": "NEST",
+   "rc": 1,
+   "actual": "PIN",
+   "verdict": "REGISTER",
+   "head": "Error: PIN 失配 bossinj.legacyNested 实测 [[\"g110\",999999],[\"g26d\",10106],[\"gnmi\",48853]]≠钉 [[\"g110\",443],[\"g26d\",10106],[\"gnmi\",48853]]"
+  },
+  {
+   "cell": "reg_orig_leg_removed",
+   "role": "REG",
+   "expect": "PIN",
+   "skip": "ORIG",
+   "rc": 1,
+   "actual": "PIN",
+   "verdict": "REGISTER",
+   "head": "Error: PIN 失配 bossinj.legacyOrigKind 实测 [[\"g110\",\"[[\\\"hooked\\\",442],[\\\"pristine\\\",907]]\"],[\"g116\",\"[[\\\"pristine\\\",928]]\"],[\"g245\",\"[[\\\"pristine\\\",49822]]\"],[\"g263\",\"[[\\\"pristine\\\",49822]]\"],[\"g26d\",\"["
+  },
+  {
+   "cell": "reg_orig_prist_removed",
+   "role": "REG",
+   "expect": "PIN",
+   "skip": "ORIG",
+   "rc": 1,
+   "actual": "PIN",
+   "verdict": "REGISTER",
+   "head": "Error: PIN 失配 bossinj.legacyOrigKind 实测 [[\"g110\",\"[[\\\"hooked\\\",443],[\\\"pristine\\\",906]]\"],[\"g116\",\"[[\\\"pristine\\\",928]]\"],[\"g245\",\"[[\\\"pristine\\\",49822]]\"],[\"g263\",\"[[\\\"pristine\\\",49822]]\"],[\"g26d\",\"["
+  },
+  {
+   "cell": "reg_x_removed",
+   "role": "REG",
+   "expect": "D",
+   "skip": "X",
+   "rc": 1,
+   "actual": "D",
+   "verdict": "REGISTER",
+   "head": "Error: D legacy<fixed（不可能方向）bossinj g263"
+  },
+  {
+   "cell": "reg_i_after_d",
+   "role": "REG",
+   "expect": "C",
+   "skip": null,
+   "rc": 1,
+   "actual": "C",
+   "verdict": "REGISTER",
+   "head": "Error: C ΣgatesByBoot≠gates pause /tmp/p168mv_6n2dr3ez/fixed g245 2663≠2664"
+  },
+  {
+   "cell": "green_depmiss_ctx",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN",
+   "head": ""
+  },
+  {
+   "cell": "green_events_ctx_g",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN",
+   "head": ""
+  },
+  {
+   "cell": "green_meta_pokes",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN",
+   "head": ""
+  },
+  {
+   "cell": "green_probe_taint",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN",
+   "head": ""
+  },
+  {
+   "cell": "green_probe_boot1",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN",
+   "head": ""
+  }
+ ],
+ "tally": {
+  "BASE": 1,
+  "CAUGHT": 60,
+  "REGISTER": 7,
+  "GREEN": 5
+ }
+}
