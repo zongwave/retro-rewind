@@ -31462,7 +31462,7 @@ fn both_color_paths_at_the_velocity_add_pay_the_carry_and_the_rng_row_tells_them
             );
             assert_eq!(
                 w.c_after_add,
-                w.addend >= 0x20,
+                w.addend >= P332_CARRY_THRESHOLD,
                 "★★种子 {seed} 槽 {:02X}：底 $E0 ⇒ ★出进位 ⟺ 加数 >= $20★（实测负速度出、$01 不出）",
                 w.slot
             );
@@ -31631,14 +31631,14 @@ fn the_two_color_paths_between_the_velocity_add_and_the_rng_row_touch_no_flag() 
         );
     }
     assert_eq!(
-        p326_carry_writers(&l, 0x5242, 0x5251),
+        p326_carry_writers(&l, P331_FRESH_TOP, P332_FRESH_WINDOW_END),
         none,
         "★★★现算支★`$5242..=$5251` 一枚动 C 的都没有（DEC/LDA/EOR/AND/TAY/STA 全不碰 C）⇒ \
          ★现算支重画颜色，却把 `$5237` 交出的那枚位原样带出去★"
     );
     // ── ④ 复用支：从门上到落色，走过的整截（含现算支那七枚）也零枚动 C ──
     assert_eq!(
-        p326_carry_writers(&l, 0x5240, 0x5257),
+        p326_carry_writers(&l, P332_REUSE_WINDOW_START, P331_COLOR_WRITE),
         none,
         "★★★复用支★走过的 `$5240..=$5257` 一枚动 C 的都没有（★BEQ 不写 C，跳过去之后只剩 \
          `$5254 LDA`/`$5257 STA`★）"
@@ -31709,6 +31709,44 @@ fn the_two_color_paths_between_the_velocity_add_and_the_rng_row_touch_no_flag() 
         vec![(0x5248u16, "EOR".to_string())],
         "★★现算支点名叫 `$42E5` 的只有 `$5248 EOR`（★EOR 不写 C 也不写 RNG★）"
     );
+    // ── ★P332★：两条配色支的★窗口边界不许是字面量★——全部由 ROM 反推（★盲 4／盲 5 的补牙★）──
+    let tmp_writers: Vec<u16> = {
+        let mut rows: Vec<u16> = l
+            .mentions
+            .get(&P332_COLOR_TMP)
+            .expect("$52E1 总有指名它的指令")
+            .iter()
+            .filter(|(pc, _line)| {
+                (P331_FRESH_TOP..=P331_COLOR_WRITE).contains(pc) && _line.mnemonic == "STA"
+            })
+            .map(|(pc, _line)| *pc)
+            .collect();
+        rows.sort_unstable();
+        rows
+    };
+    assert_eq!(
+        tmp_writers,
+        vec![P332_FRESH_WINDOW_END],
+        "★★现算支里写 `shrp_color_tmp($52E1)` 的只有 `$5251 STA` 一枚⇒ 现算支窗口的右界必须由\
+         这枚指令给出（★挪一字节就没跟住落色★）；实际反推出 {tmp_writers:?}★"
+    );
+    let gate_found: Option<u16> = (P331_VEL_START..=P331_REUSE_TOP).find(|pc| {
+        l.rows.get(pc).is_some_and(|line| {
+            line.mnemonic == "BEQ"
+                && line.bytes.len() == 2
+                && pc
+                    .wrapping_add(2)
+                    .wrapping_add((line.bytes[1] as i8) as u16)
+                    == P331_REUSE_TOP
+        })
+    });
+    assert_eq!(
+        gate_found,
+        Some(P332_REUSE_WINDOW_START),
+        "★★`$5233..=$5254` 里唯一目标正是汇合处 `$5254` 的 `BEQ` 就是 `$5240`⇒ 复用支窗口的\
+         左界必须由这枚分支给出（★挪一字节就把门本身漏在窗口外★）；实际反推出 {gate_found:?}★"
+    );
+
     // ── ⑦ RNG 那行：动 C 的恰是两枚 ADC ⇒ 步长闭式 ──
     assert_eq!(
         p326_carry_writers(&l, 0x5164, 0x5171),
@@ -31803,4 +31841,830 @@ fn p331_probe_the_carry_windows_across_both_color_paths() {
         "★交出去的位与进场位不符的枚数：{} {mismatch:?}",
         mismatch.len()
     );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// P332：★把 P331 照登的七处盲点里能钉死的全部钉死★（★reviewer 那句「存活盲点须保留为可见
+// 局限」照办：钉不死的本批仍照登，见两本台账的 P332 块★）——
+//   盲 2（出进位的加数阈值 `$20` 没被自然加数夹住）＝★真机 256 档加数 × 八枚底★当场夹住；
+//   盲 4／盲 5（两条配色支的窗口边界是字面量）＝★边界由 ROM 反推★：右界＝现算支最后一枚写
+//     `shrp_color_tmp($52E1)` 的 `STA`，左界＝把那一支跳到汇合处的那枚 `BEQ`；
+//   盲 6（步长闭式只跑 `carry = 0` 也绿）＝★RNG 那行的两档改由真机走出来★，闭式退成复述；
+//   盲 3（四类现场「恰对上一次」改成自我对拍也绿）＝★第二口径★：底、色、落色全部改从★内存★
+//     取（`$52EC`／`[[$52DC],Y]`／`$52E1`／`$58A4,X`），不再只跟自己的行串比；
+//   盲 7（收摊差值放宽成 ≤4 也绿）＝差值背后的★机理★钉死：走不到下一枚 RNG ⟺ 从
+//     `$5262 AddShrapnel_Done` 离场，且那一枚把槽号留在 `shrp_prev_slot($52E5)`。
+// ★摆值口径（reviewer 要求的证据强度分级）★：证人三的 256 档加数与八枚底、证人四的两档进场 C
+// 都是★停在真 pc 上摆出来的寄存器／表值★，★不是自然板走出来的★；自然板那本账仍由 P331 的两枚
+// 证人＋八枚种子冻表顶着，本批对 P331 的判据一字未改（只把阈值与两处窗口边界换成命名常量）。
+// 机器码备查：
+//   $5233 AD EC 52  LDA $52EC      $5236 18        CLC
+//   $5237 7D 88 58  ADC $5888,X    $523D AD E0 52  LDA $52E0
+//   $5240 F0 12     BEQ $5254      $5251 8D E1 52  STA $52E1
+//   $525D F0 03     BEQ $5262      $525F 4C 64 51  JMP $5164
+//   $5262 8E E5 52  STX $52E5      ; AddShrapnel_Done（★收摊出口★）
+//   $5164 AD E4 42  LDA $42E4      $5167 69 7B     ADC #$7B
+//   $5169 8D E4 42  STA $42E4      $516C AD E5 42  LDA $42E5
+//   $516F 69 CF     ADC #$CF       $5171 8D E5 42  STA $42E5（★下一枚＝$5174★）
+// ══════════════════════════════════════════════════════════════════════════════
+
+/// P332 锚：★`$5237 ADC $5888,X` 的加数所在＝`shrp_yvel($5888)`★。
+const P332_YVEL_TAB: u16 = 0x5888;
+/// P332 锚：★自然底 `$E0` 那一档上，出进位的最小加数★。★证人三拿真机 256 档把它两侧夹住★，
+/// ★证人一里那句阈值闭式也换成吃这枚常量⇒ 挪一字节两处一起翻脸★。
+const P332_CARRY_THRESHOLD: u8 = 0x20;
+/// P332 锚：★现算支窗口的右界★＝★由 listing 反推★的「现算支最后一枚写 `$52E1` 的 `STA`」。
+const P332_FRESH_WINDOW_END: u16 = 0x5251;
+/// P332 锚：★复用支窗口的左界★＝★由 listing 反推★的「把那一支跳到汇合处 `$5254` 的 `BEQ`」。
+const P332_REUSE_WINDOW_START: u16 = 0x5240;
+/// P332 锚：`$524D TAY`＝★现算支把色索引换进 Y 的那一枚★（★RNG 那对值此刻还是它俩的原料★）。
+const P332_COLOR_TAY: u16 = 0x524D;
+/// P332 锚：`$525A DEC $52E6`＝★落色刚写完的第一枚★（★`$58A4,X` 的第二口径在这枚上读★）。
+const P332_AFTER_WRITE: u16 = 0x525A;
+/// P332 锚：★`$5262 AddShrapnel_Done`★＝★走不到下一枚 RNG 的唯一出口★。
+const P332_WIND_DOWN: u16 = 0x5262;
+/// P332 锚：★RNG 那行的下一枚 `$5174`★＝★真机走两档步长的停表点★。
+const P332_RNG_NEXT: u16 = 0x5174;
+/// P332 锚：★色表 `$52DC`★（★现算支的色从这枚表里按 Y 取★）。
+const P332_COLOR_TAB: u16 = 0x52DC;
+/// P332 锚：★`shrp_color_tmp($52E1)`★（★复用支的色从这枚字节里取★）。
+const P332_COLOR_TMP: u16 = 0x52E1;
+/// P332 锚：★`shrp_color($58A4)`★（★两支共同写的落色★）。
+const P332_COLOR_SLOT: u16 = 0x58A4;
+/// P332 锚：★`y_shrp_base($52EC)`★（★那枚底的出身★）。
+const P332_BASE_SRC: u16 = 0x52EC;
+/// P332 锚：★`shrp_prev_slot($52E5)`★（★收摊出口 `STX $52E5` 留下的槽号★）。
+const P332_PREV_SLOT: u16 = 0x52E5;
+/// `$519C JMP $525A`＝★放弃支★（★只有预算 `$0074` 归零且种类 `< 3` 才走得到★）。
+const P332_GIVE_UP: u16 = 0x519C;
+/// `[$52E6]`＝★本枚进门时还剩几枚★（★`$515E` 装弹、`$525A` 每枚减一★）。
+const P332_COUNT_LEFT: u16 = 0x52E6;
+/// `[$0074]`＝★槽位预算★（★`$5182` 装 15、撞上活槽才减，★归零才可能走放弃支★）。
+const P332_BUDGET: u16 = 0x0074;
+/// `shrp_status($5896)`＝★十四枚槽的占用字节★（★`>= 3` 才算占着★）。
+const P332_STATUS_TAB: u16 = 0x5896;
+/// 槽环宽度（★`$5187 CPX #$0E` → `$518B LDX #$00`★）。
+const P332_SLOTS: u16 = 14;
+/// `$5194 DEC $74`＝★试到一枚活槽★（★每撞一枚，`X` 就多走一格★）。
+const P332_OCCUPY_DEC: u16 = 0x5194;
+
+/// P332 冻表：★真机夹逼用的八枚「底」★——`$E0`＝★自然板唯一出现过的那枚★（P331 的冻表），
+/// 其余七枚＝★摆出来把阈值两侧的曲尺撑开★（`$00` 那枚底★永远出不了进位★，正是一个反例）。
+const P332_SWEEP_BASES: [u8; 8] = [0x00, 0x01, 0x20, 0x7F, 0xE0, 0xE1, 0xFE, 0xFF];
+
+/// P332 冻表：★真机 RNG 那行两档步长★要试的进门值（★低字节相加会出进位的那几枚特意摆在里面★）。
+const P332_RNG_PAIRS: [(u8, u8); 5] = [
+    (0x00, 0x00),
+    (0x84, 0x30),
+    (0x85, 0x00),
+    (0xFF, 0xFF),
+    (0xE5, 0x03),
+];
+
+/// P332 工装：★真机那一枚 `ADC $5888,X` 的一档★（★底 × 加数 → 进位与低八位★）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct P332AddCell {
+    /// `$5237` 之前的 `A`＝★被加数★。
+    base: u8,
+    /// `[$5888,X]`＝★加数（带符号 y 速度）★。
+    addend: u8,
+    /// `$5237` 之后的 C＝★真机交出的那枚进位★。
+    carry: bool,
+    /// `$5237` 之后的 `A`＝★低八位★。
+    sum_lo: u8,
+    /// `$5237` 之后的 Z＝★和为零那枚位★。
+    zero: bool,
+}
+
+/// P332 工装：★真机 RNG 那行的一档★（★进场 C × 进门 RNG → 走出来的那一步★）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct P332RngCell {
+    /// 进门的那枚 C＝★上一枚 `$5237` 交下来的位★。
+    carry: bool,
+    /// 进门的 RNG 两枚（★低、高★）。
+    rng_in: (u8, u8),
+    /// ★真机走出来的那一步★（十六位回绕）。
+    step: u16,
+}
+
+/// P332 冻表：★真机两档步长十格★（★零抄写：`/tmp/p332_gen_frozen.py` 把
+/// `p332_probe_the_bracket_and_both_rng_steps` 的输出转成这段常量★）。
+const P332_RNG_CELLS: [P332RngCell; 10] = [
+    P332RngCell {
+        carry: false,
+        rng_in: (0x00, 0x00),
+        step: 0xCF7B,
+    },
+    P332RngCell {
+        carry: false,
+        rng_in: (0x84, 0x30),
+        step: 0xCF7B,
+    },
+    P332RngCell {
+        carry: false,
+        rng_in: (0x85, 0x00),
+        step: 0xCF7B,
+    },
+    P332RngCell {
+        carry: false,
+        rng_in: (0xFF, 0xFF),
+        step: 0xCF7B,
+    },
+    P332RngCell {
+        carry: false,
+        rng_in: (0xE5, 0x03),
+        step: 0xCF7B,
+    },
+    P332RngCell {
+        carry: true,
+        rng_in: (0x00, 0x00),
+        step: 0xCF7C,
+    },
+    P332RngCell {
+        carry: true,
+        rng_in: (0x84, 0x30),
+        step: 0xCF7C,
+    },
+    P332RngCell {
+        carry: true,
+        rng_in: (0x85, 0x00),
+        step: 0xCF7C,
+    },
+    P332RngCell {
+        carry: true,
+        rng_in: (0xFF, 0xFF),
+        step: 0xCF7C,
+    },
+    P332RngCell {
+        carry: true,
+        rng_in: (0xE5, 0x03),
+        step: 0xCF7C,
+    },
+];
+
+/// P332 工装：★把机器推到枪炸里 `add_shrapnel` 的某一枚指令之前停住★（★P331 同一口径：
+/// `boot_quiet_game` → 摆 RNG → `seed_bomber_wave` → `$6C06` 边 → `$6C2D` 那枚 `JSR $510E` →
+/// ★逐指令★走到 `pc_wanted`★）。★`defuse_routines(true)` 必须开★，否则融合层把这些 pc 吞掉。
+fn p332_park_inside_gun_call(pc_wanted: u16, seed: u32) -> SemanticMachine {
+    let mut m = boot_quiet_game(seed);
+    m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+    m.poke(RNG_HI, seed.wrapping_mul(0x5F).wrapping_add(0x7B) as u8);
+    seed_bomber_wave(&mut m);
+    m.defuse_routines(true);
+    assert!(
+        m.run_until(|pc| pc == P327_EXPLODE_GUN, 40_000_000).is_ok(),
+        "P332 种子 {seed}：走不到枪炸边 `$6C06`"
+    );
+    assert!(
+        m.run_until(|pc| pc == P327_GUN_CALL, 400_000).is_ok(),
+        "P332 种子 {seed}：`explode_gun` 没走到 `$6C2D`"
+    );
+    assert!(
+        m.run_until(|pc| pc == pc_wanted, 2_000_000).is_ok(),
+        "P332 种子 {seed}：`$6C2D` 之后两百万条指令也走不到 {pc_wanted:#06X}"
+    );
+    assert!(
+        !m.cpu.crashed,
+        "P332 种子 {seed}：摆到 {pc_wanted:#06X} 之前已经把机器跑崩"
+    );
+    m
+}
+
+/// P332 工装：★真机夹逼★——停在★真 pc `$5237`★之前，把同一枚 `ADC $5888,X` 按★八枚底 ×
+/// 256 档加数★逐档真跑（★`ADC` 只写 `A` 与标志、不写内存 ⇒ 原地退回 `$5237` 就能换档重跑★）。
+/// 交回 2,048 格真机账；★出厂前把那格加数还原成自然值★。
+fn p332_add_bracket(seed: u32) -> Vec<P332AddCell> {
+    let mut m = p332_park_inside_gun_call(P331_VEL_ADD, seed);
+    let yvel = P332_YVEL_TAB + u16::from(m.cpu.x);
+    let natural = m.peek(yvel);
+    let mut cells: Vec<P332AddCell> = Vec::new();
+    for base in P332_SWEEP_BASES {
+        for addend in 0..=0xFF_u8 {
+            m.poke(yvel, addend);
+            m.cpu.a = base;
+            m.cpu.c = false;
+            m.step();
+            cells.push(P332AddCell {
+                base,
+                addend,
+                carry: m.cpu.c,
+                sum_lo: m.cpu.a,
+                zero: m.cpu.z,
+            });
+            m.cpu.pc = P331_VEL_ADD;
+        }
+    }
+    m.poke(yvel, natural);
+    assert!(
+        !m.cpu.crashed,
+        "P332 种子 {seed}：夹逼把机器跑崩在 {:04X}",
+        m.cpu.pc
+    );
+    cells
+}
+
+/// P332 工装：★真机两档步长★——停在★真 pc `$5164`★之前，把 RNG 那行按★进场 C 两档 ×
+/// 五组进门值★逐格真跑到 `$5174` 停表，交回每格走出来的那一步。
+fn p332_rng_steps(seed: u32) -> Vec<P332RngCell> {
+    let mut m = p332_park_inside_gun_call(P331_RNG_LO, seed);
+    let mut seen: Vec<P332RngCell> = Vec::new();
+    for carry in [false, true] {
+        for (lo, hi) in P332_RNG_PAIRS {
+            m.poke(RNG_LO, lo);
+            m.poke(RNG_HI, hi);
+            m.cpu.c = carry;
+            assert!(
+                m.run_until(|pc| pc == P332_RNG_NEXT, 64).is_ok(),
+                "P332 种子 {seed}：RNG 那行没走到停表点 `$5174`"
+            );
+            let out = (m.peek(RNG_LO), m.peek(RNG_HI));
+            let step =
+                u16::from_le_bytes([out.0, out.1]).wrapping_sub(u16::from_le_bytes([lo, hi]));
+            seen.push(P332RngCell {
+                carry,
+                rng_in: (lo, hi),
+                step,
+            });
+            m.cpu.pc = P331_RNG_LO;
+        }
+    }
+    assert!(
+        !m.cpu.crashed,
+        "P332 种子 {seed}：两档步长把机器跑崩在 {:04X}",
+        m.cpu.pc
+    );
+    seen
+}
+
+/// P332 工装：★第二口径★——同一条枪炸里的每一枚弹片，记的★全是内存／寄存器里读到的字节★，
+/// 不跟走查自己攒的行串比（★盲 3 的靠山由此从「自我对拍」换成「机器里的字节」★）。
+#[derive(Debug, Default)]
+struct P332Sight {
+    /// `$5237` 的 `X`＝★槽号★。
+    slot: u8,
+    /// `$5237` 之前的 `A`＝★寄存器口径的底★。
+    base_reg: u8,
+    /// 在 `$5233` 那一刻读到的 `[$52EC]`＝★内存口径的底★。
+    base_src: u8,
+    /// 在 `$5237` 那一刻读到的 `[$5888,X]`＝★加数（带符号 y 速度）★。
+    addend_src: u8,
+    /// 踩过 `$5242`＝★现算支配色★。
+    visited_fresh: bool,
+    /// 到访 `$5254` 时没踩 `$5242`＝★复用支配色★。
+    reuse: bool,
+    /// 在 `$524D` 那一刻读到的 RNG 两枚＝★现算支配色的索引原料★。
+    rng_pair: (u8, u8),
+    /// 在 `$5251` 那一刻的 `Y`＝★色表下标★（★只有现算支才走到★）。
+    table_index: u8,
+    /// 在 `$5251` 那一刻读到的 `[[$52DC],Y]`＝★色表里的那枚色★。
+    table_color: u8,
+    /// 在 `$5254` 那一刻读到的 `[$52E1]`＝★复用支的色来源★。
+    tmp_at_gate: u8,
+    /// `$5257` 的 `A`＝★写进 `shrp_color` 的那枚色★。
+    color: u8,
+    /// 在 `$525A` 那一刻读到的 `[$58A4,X]`＝★落进内存的那枚色★。
+    landed: u8,
+    /// 到访过 `$5262`＝★从收摊出口离场★。
+    wound_down: bool,
+    /// 走到过下一枚的 `$5164`。
+    reached_rng: bool,
+}
+
+/// P332 工装：★第二口径的逐枚账＋段外三本账★，外加★停在 `$5233` 之前★与★回到 `$6C30` 那一刻★
+/// 两次的 `shrp_prev_slot`。★段外那三本账必须段外也记★——★收摊那一枚可以整枚不踩 `$5233`★：
+/// 预算归零且种类 `< 3` 的那枚走 `$519C JMP $525A`，跳过速度与配色，直接从 `$5262` 收摊离场
+/// （★仪器自纠：早先只在窗口开着时记 `$5262`，种子 7 就是这样漏掉了收摊那一枚★）。
+#[derive(Debug, Default)]
+struct P332SightRun {
+    /// 逐枚账（★只有落到槽上的弹片才开窗★）。
+    sights: Vec<P332Sight>,
+    /// ★停在 `$5233` 之前★读到的 `[$52E5]`（＝`$5161 LDX $52E5` 吃进去的那枚起扫槽）。
+    prev_before: u8,
+    /// ★回到 `$6C30` 那一刻★的 `[$52E5]`（★全 ROM 只有 `$5262 STX $52E5` 一位写者★）。
+    prev_after: u8,
+    /// 每次到访 `$5262` 时的 `X`＝★收摊那一刻的槽号★（段外也记）。
+    wind_downs: Vec<u8>,
+    /// 到访 `$519C`＝★放弃★的枚数（段外也记）。
+    giveups: usize,
+    /// 每次放弃时的 `[$0074]`＝★槽位预算★（★只有归零才走得到放弃支★）。
+    budget_at_give_up: Vec<u8>,
+    /// 每次放弃那一刻★十四枚槽里占着的枚数★（★读 `[$5896..]`，★`>= 3` 算占着★）。
+    occupied_at_give_up: Vec<u8>,
+    /// 到访 `$5194`＝★试到活槽★的次数（★每枚弹片试到空槽之前撞几枚，`X` 就走几格★）。
+    occupied_probes: usize,
+    /// 每次到访 `$525A` 时读到的 `[$52E6]`＝★减一之前还剩几枚★。
+    counts: Vec<u8>,
+}
+
+/// P332 工装：★第二口径走查★——从★第一枚弹片的 `$5233`★一路走到★回到 `$6C30`★。
+fn p332_second_sight(seed: u32) -> P332SightRun {
+    let mut m = p332_park_inside_gun_call(P331_VEL_START, seed);
+    let prev_before = m.peek(P332_PREV_SLOT);
+    let mut out: Vec<P332Sight> = Vec::new();
+    let mut run = P332SightRun::default();
+    let mut open = false;
+    for step_index in 0..2_000_000_u64 {
+        let pc = m.cpu.pc;
+        if pc == P327_GUN_RETURN {
+            break;
+        }
+        // ── ★段外三本账★（★窗口关着也得记★）──
+        match pc {
+            P332_WIND_DOWN => {
+                run.wind_downs.push(m.cpu.x);
+                if open {
+                    out.last_mut()
+                        .expect("P332：收摊时窗口开着却找不到当前那一枚")
+                        .wound_down = true;
+                }
+            }
+            P332_GIVE_UP => {
+                run.giveups += 1;
+                run.budget_at_give_up.push(m.peek(P332_BUDGET));
+                let occupied = (0..P332_SLOTS)
+                    .filter(|offset| m.peek(P332_STATUS_TAB + offset) >= 3)
+                    .count();
+                run.occupied_at_give_up.push(occupied as u8);
+            }
+            // ★`$525A` 是每枚弹片的必经关口★——减一之前先抄走还剩几枚
+            P332_OCCUPY_DEC => run.occupied_probes += 1,
+            P332_AFTER_WRITE => run.counts.push(m.peek(P332_COUNT_LEFT)),
+            _ => {}
+        }
+        if pc == P331_VEL_START {
+            out.push(P332Sight::default());
+            open = true;
+        }
+        if open {
+            let cur = out
+                .last_mut()
+                .expect("P332：第二口径的窗口开着却找不到当前那一枚");
+            let x = m.cpu.x;
+            match pc {
+                P331_VEL_START => cur.base_src = m.peek(P332_BASE_SRC),
+                P331_VEL_ADD => {
+                    cur.slot = x;
+                    cur.base_reg = m.cpu.a;
+                    cur.addend_src = m.peek(P332_YVEL_TAB + u16::from(x));
+                }
+                P331_FRESH_TOP => cur.visited_fresh = true,
+                P331_REUSE_TOP => {
+                    cur.tmp_at_gate = m.peek(P332_COLOR_TMP);
+                    cur.reuse = !cur.visited_fresh;
+                }
+                P332_COLOR_TAY => cur.rng_pair = (m.peek(RNG_LO), m.peek(RNG_HI)),
+                P332_FRESH_WINDOW_END => {
+                    cur.table_index = m.cpu.y;
+                    cur.table_color = m.peek(P332_COLOR_TAB + u16::from(m.cpu.y));
+                }
+                P331_COLOR_WRITE => cur.color = m.cpu.a,
+                P332_AFTER_WRITE => cur.landed = m.peek(P332_COLOR_SLOT + u16::from(cur.slot)),
+                P331_RNG_LO => {
+                    cur.reached_rng = true;
+                    open = false;
+                }
+                _ => {}
+            }
+        }
+        m.step();
+        assert!(
+            !m.cpu.crashed,
+            "P332 种子 {seed}：第二口径把机器跑崩在 pc {:#06X}（第 {step_index} 条）",
+            m.cpu.pc
+        );
+    }
+    assert!(
+        !out.is_empty(),
+        "P332 种子 {seed}：第二口径一枚弹片也没走到"
+    );
+    run.sights = out;
+    run.prev_before = prev_before;
+    run.prev_after = m.peek(P332_PREV_SLOT);
+    run
+}
+
+/// P332 证人三（★真上板，摆值夹逼★）：★`$5237` 那枚加法的进位阈值由机器自己两侧夹住★——
+/// 八枚底 × 256 档加数＝2,048 格，每格的 C／低八位／Z 都跟闭式对账；★底 `$E0` 那一档上
+/// `$1F` 不出、`$20` 出★ ⇒ P331 的盲 2（阈值挪到 `$A0` 也看不出来）就此闭合。
+#[test]
+fn the_real_machine_brackets_the_carry_threshold_of_the_velocity_add() {
+    let cells = p332_add_bracket(0);
+    assert_eq!(
+        cells.len(),
+        P332_SWEEP_BASES.len() * 256,
+        "★★八枚底 × 256 档加数的格数不对⇒ 夹逼没跑满★"
+    );
+    for cell in &cells {
+        let total = u16::from(cell.base) + u16::from(cell.addend);
+        assert_eq!(
+            cell.carry,
+            total >= 0x100,
+            "★★真机 `$5237`：底 {:02X} 加数 {:02X} ⇒ 真机 C={:?}，闭式说 {:?}★",
+            cell.base,
+            cell.addend,
+            cell.carry,
+            total >= 0x100
+        );
+        assert_eq!(
+            cell.sum_lo, total as u8,
+            "★★底 {:02X} 加数 {:02X}：溢出只留低八位，真机给出 {:02X}★",
+            cell.base, cell.addend, cell.sum_lo
+        );
+        assert_eq!(
+            cell.zero,
+            cell.sum_lo == 0,
+            "★★底 {:02X} 加数 {:02X}：和 {:02X} 的 Z 与真机不一致★",
+            cell.base,
+            cell.addend,
+            cell.sum_lo
+        );
+    }
+    // ── ★每枚底的阈值＝机器交出的第一个出进位的加数★ ──
+    for base in P332_SWEEP_BASES {
+        let first = cells
+            .iter()
+            .find(|cell| cell.base == base && cell.carry)
+            .map(|cell| cell.addend);
+        let want = if base == 0 {
+            None
+        } else {
+            Some((0x100 - u16::from(base)) as u8)
+        };
+        assert_eq!(
+            first, want,
+            "★★底 {base:02X}：真机第一个出进位的加数应当是 {want:?}（★回绕的边★），实际 {first:?}★"
+        );
+        // ★出进位的档数＝`0xFF - (0x100 - base) + 1 == base`（底 0 ⇒ 0 档，与上面 `first == None` 同调）
+        let carrying = usize::from(base);
+        let seen = cells
+            .iter()
+            .filter(|cell| cell.base == base && cell.carry)
+            .count();
+        assert_eq!(
+            seen, carrying,
+            "★★底 {base:02X}：出进位的加数应当恰有 {carrying} 档★"
+        );
+    }
+    // ── ★自然底 `$E0` 那一档的曲尺两侧＝阈值常量本身★ ──
+    let carry_at = |addend: u8| -> bool {
+        cells
+            .iter()
+            .find(|cell| cell.base == 0xE0 && cell.addend == addend)
+            .unwrap_or_else(|| panic!("P332 证人三：底 E0 加数 {addend:02X} 那一格没跑过"))
+            .carry
+    };
+    assert!(
+        !carry_at(P332_CARRY_THRESHOLD - 1),
+        "★★底 `$E0`、加数 {:02X}：真机★不出★进位⇒ 阈值左侧被机器钉住★",
+        P332_CARRY_THRESHOLD - 1
+    );
+    assert!(
+        carry_at(P332_CARRY_THRESHOLD),
+        "★★底 `$E0`、加数 {P332_CARRY_THRESHOLD:02X}：真机★出★进位⇒ 阈值右侧被机器钉住★"
+    );
+    assert_eq!(
+        0x100u16 - u16::from(0xE0_u8),
+        u16::from(P332_CARRY_THRESHOLD),
+        "★★自然底 `$E0` 的回绕边必须正好等于阈值常量⇒ 证人一那句阈值闭式吃的是同一枚数★"
+    );
+    // ── ★P331 自然账里出现过的两堆加数，逐档复述★（★$01＝正速度不出、$E3..$FF＝负速度出★）
+    for addend in [0x01_u8, 0xE3, 0xF0, 0xFF] {
+        assert_eq!(
+            carry_at(addend),
+            addend >= P332_CARRY_THRESHOLD,
+            "★★自然加数 {addend:02X}：真机与阈值闭式对不上★"
+        );
+    }
+    // ── `$00` 那枚底＝★永远出不了进位★的反例（★阈值不是「加数非零」的替身★）──
+    assert!(
+        !cells.iter().any(|cell| cell.base == 0 && cell.carry),
+        "★★底 `$00` 那一枚底★任何★加数都不该出进位（★闭式 `>= $100` 在此恒假）★"
+    );
+}
+
+/// P332 证人四（★真上板，摆值两档★）：★RNG 那行的步长改由机器走出来★——同一行、同一停表点，
+/// 只把进场的 C 换成两档 ⇒ ★不带那枚位走 `$CF7B`、带着走 `$CF7C`，两档之差恰是一★。
+#[test]
+fn the_rng_row_walks_cf7b_without_the_handed_carry_and_cf7c_with_it() {
+    let seen = p332_rng_steps(0);
+    assert_eq!(
+        seen, P332_RNG_CELLS,
+        "★★真机两档步长逐格对冻表：对不上就是那行改了口径★"
+    );
+    for cell in &seen {
+        assert_eq!(
+            cell.step,
+            0xCF7B + u16::from(cell.carry),
+            "★★进场 C={:?}、RNG {:02X}{:02X}：真机走出的步长 {:04X} 应当是 $CF7B/$CF7C★",
+            cell.carry,
+            cell.rng_in.1,
+            cell.rng_in.0,
+            cell.step
+        );
+    }
+    // ── ★两档之差恰是那一枚位★（★同组进门值配成一对★）──
+    for pair in P332_RNG_PAIRS {
+        let flat = seen
+            .iter()
+            .find(|cell| !cell.carry && cell.rng_in == pair)
+            .unwrap_or_else(|| {
+                panic!(
+                    "P332 证人四：不带 C 的那格缺失 {:02X}{:02X}",
+                    pair.1, pair.0
+                )
+            });
+        let carried = seen
+            .iter()
+            .find(|cell| cell.carry && cell.rng_in == pair)
+            .unwrap_or_else(|| panic!("P332 证人四：带 C 的那格缺失 {:02X}{:02X}", pair.1, pair.0));
+        assert_eq!(
+            carried.step.wrapping_sub(flat.step),
+            1,
+            "★★进门值 {:02X}{:02X}：带着那枚位走的那档必须比不带的多★一★步★",
+            pair.1,
+            pair.0
+        );
+    }
+}
+
+/// P332 证人四之二（★真上板★）：★RNG 那行只碰 RNG 那对值★——真机上跑完那六枚，弹片那几页
+/// 账面（★pos75／色临时／枚数／上一枚槽号／底／落色★）一枚字节都不许动。
+#[test]
+fn the_rng_row_advances_nothing_but_the_rng_pair_itself() {
+    let mut m = p332_park_inside_gun_call(P331_RNG_LO, 0);
+    let slot = m.cpu.x;
+    let watched: [(u16, &str); 6] = [
+        (0x52E0, "shrp_pos75"),
+        (P332_COLOR_TMP, "shrp_color_tmp"),
+        (0x52E6, "枚数"),
+        (P332_PREV_SLOT, "shrp_prev_slot"),
+        (P332_BASE_SRC, "y_shrp_base"),
+        (P332_COLOR_SLOT + u16::from(slot), "shrp_color[X]"),
+    ];
+    let before: Vec<u8> = watched.iter().map(|(addr, _)| m.peek(*addr)).collect();
+    m.poke(RNG_LO, 0x85);
+    m.poke(RNG_HI, 0x00);
+    m.cpu.c = true;
+    assert!(
+        m.run_until(|pc| pc == P332_RNG_NEXT, 64).is_ok(),
+        "★RNG 那行没走到停表点 `$5174`★"
+    );
+    let after: Vec<u8> = watched.iter().map(|(addr, _)| m.peek(*addr)).collect();
+    for index in 0..watched.len() {
+        let (addr, name) = watched[index];
+        assert_eq!(
+            before[index], after[index],
+            "★★{name}（{addr:#06X}）被 RNG 那行改掉了：{:02X} -> {:02X}★",
+            before[index], after[index]
+        );
+    }
+    assert_eq!(m.peek(RNG_LO), 0x01, "★低字节应当走出 85 + 7B + 1 的回绕★");
+    assert_eq!(
+        m.peek(RNG_HI),
+        0xD0,
+        "★高字节带着低字节的进位走出 00 + CF + 1★"
+    );
+}
+
+/// P332 证人五（★真上板，第二口径★）：★配色那条链不再跟自己的行串比，全部改从机器里的字节读★
+/// ——底＝`[$52EC]`、现算支的色＝`[[$52DC],Y]` 且 `Y == (rng低 ^ rng高) & 3`、复用支的色
+/// ＝`[$52E1]`、落色＝`[$58A4,X]`；★外加收摊的机理★：走不到下一枚 RNG ⟺ 从 `$5262` 离场。
+#[test]
+fn the_second_sight_reads_the_color_chain_straight_out_of_memory() {
+    for seed in 0..8_u32 {
+        let run = p332_second_sight(seed);
+        let sights = &run.sights;
+        let (prev_before, prev_after) = (run.prev_before, run.prev_after);
+        assert!(!sights.is_empty(), "P332 种子 {seed}：一枚弹片也没走到");
+        let mut unreached = 0usize;
+        let mut wound_windows: Vec<u8> = Vec::new();
+        for (index, sight) in sights.iter().enumerate() {
+            assert_eq!(
+                sight.base_reg, sight.base_src,
+                "★★种子 {seed} 第 {index} 枚：寄存器口径的底 {:02X} 与内存口径的 [$52EC] {:02X} \
+                 不一致⇒ ★那枚底的出身就是 $52EC★",
+                sight.base_reg, sight.base_src
+            );
+            assert_eq!(
+                sight.addend_src >= P332_CARRY_THRESHOLD,
+                u16::from(sight.base_reg) + u16::from(sight.addend_src) >= 0x100,
+                "★★种子 {seed} 第 {index} 枚：加数 {:02X} 与底 {:02X} 在阈值闭式两边说反了★",
+                sight.addend_src,
+                sight.base_reg
+            );
+            assert!(
+                !(sight.visited_fresh && sight.reuse),
+                "★★种子 {seed} 第 {index} 枚：两支配色的判据不该同时成立★"
+            );
+            assert_eq!(
+                sight.landed, sight.color,
+                "★★种子 {seed} 第 {index} 枚：`$5257` 写的色 {:02X} 没落到 `[$58A4,{:02X}]`\
+                 （内存给出 {:02X}）★",
+                sight.color, sight.slot, sight.landed
+            );
+            assert_eq!(
+                sight.reached_rng, !sight.wound_down,
+                "★★种子 {seed} 第 {index} 枚：走没走到下一枚 RNG 与有没有从 `$5262` 收摊说了两样\
+                 话（reached={:?} wound_down={:?}）★",
+                sight.reached_rng, sight.wound_down
+            );
+            if !sight.reached_rng {
+                unreached += 1;
+            }
+            if sight.wound_down {
+                wound_windows.push(sight.slot);
+            }
+            if sight.visited_fresh {
+                assert_eq!(
+                    sight.color, sight.table_color,
+                    "★★种子 {seed} 第 {index} 枚走现算支：落色 {:02X} 与色表 [[$52DC],{:02X}] \
+                     {:02X} 不一致★",
+                    sight.color, sight.table_index, sight.table_color
+                );
+                assert_eq!(
+                    sight.table_index,
+                    (sight.rng_pair.0 ^ sight.rng_pair.1) & 0x03,
+                    "★★种子 {seed} 第 {index} 枚：色表下标 {:02X} 不是 RNG 两枚异或的低两位\
+                     （异或 {:02X}）★",
+                    sight.table_index,
+                    sight.rng_pair.0 ^ sight.rng_pair.1
+                );
+            } else {
+                assert!(
+                    sight.reuse,
+                    "★种子 {seed} 第 {index} 枚：没踩 `$5242` 却没记成复用支★"
+                );
+                assert_eq!(
+                    sight.color, sight.tmp_at_gate,
+                    "★★种子 {seed} 第 {index} 枚走复用支：落色 {:02X} 与 [$52E1] {:02X} 不一致★",
+                    sight.color, sight.tmp_at_gate
+                );
+                if index > 0 {
+                    assert_eq!(
+                        sight.tmp_at_gate, sights[index - 1].color,
+                        "★★种子 {seed} 第 {index} 枚：复用支吃的那枚临时色 {:02X} 不是上一枚留下的 \
+                         {:02X}★",
+                        sight.tmp_at_gate,
+                        sights[index - 1].color
+                    );
+                }
+            }
+        }
+        // ── ★起扫槽★：`$5161 LDX $52E5` 把上一枚调用留下的槽号当起点，`$5186 INX` 才试头一格
+        // ⇒ 头一枚落槽＝`(上一枚槽号 + 1) mod 14`（★本批八枚种子的头一格都是空的★）
+        assert_eq!(
+            usize::from(sights[0].slot),
+            (usize::from(prev_before) + 1) % usize::from(P332_SLOTS),
+            "★★种子 {seed}：`$5161 LDX $52E5` 从 {prev_before:02X} 起扫，头一枚却落在 {:02X}（★环宽 \
+             {}★）★",
+            sights[0].slot,
+            P332_SLOTS
+        );
+        // ── ★槽环的算术账★：`$5161 LDX $52E5` 把上一次留下的槽号装进 `X`，此后★每试一格走一格★
+        // （`$5186 INX`，`>= 14` 由 `$518B LDX #$00` 绕回），试到空槽才落脚 ⇒
+        // ★`$52E5` 的两端之差 mod 14 ＝（落槽枚数＋撞活槽次数）mod 14★
+        let ring = usize::from(P332_SLOTS);
+        assert_eq!(
+            (usize::from(prev_after) + ring - usize::from(prev_before)) % ring,
+            (sights.len() + run.occupied_probes) % ring,
+            "★★种子 {seed}：`$52E5` 从 {prev_before:02X} 走到 {prev_after:02X}，与「落槽 {} 枚＋\
+             撞活槽 {} 次」在环宽 {ring} 上对不上★",
+            sights.len(),
+            run.occupied_probes
+        );
+        // ── ★收摊的机理账★（★全部现读内存，不看走查自己的行串★）──
+        // `$525D BEQ $5262` 是创建环★唯一★的出口，`$52E5` 全 ROM 只有 `$5262 STX $52E5` 一位写者
+        // ⇒ 一次调用恰收摊一次，且 `shrp_prev_slot` 的新值★就是★收摊那一刻的 `X`。
+        assert_eq!(
+            run.wind_downs.len(),
+            1,
+            "★★种子 {seed}：`$5262` 走过了 {} 次⇒ 创建环唯一的出口应当恰走一次★",
+            run.wind_downs.len()
+        );
+        assert_eq!(
+            prev_after, run.wind_downs[0],
+            "★★种子 {seed}：`shrp_prev_slot($52E5)` 留下的 {prev_after:02X} 不是收摊那一刻的槽号\
+             {:02X}★",
+            run.wind_downs[0]
+        );
+        assert!(
+            run.wind_downs[0] < 14,
+            "★★种子 {seed}：收摊那枚的槽号 {:02X} 跳出 0..=13 的槽环★",
+            run.wind_downs[0]
+        );
+        // ── ★枚数账★：`$525A` 是每枚弹片的必经关口，`$52E6` 每枚减一 ⇒ 第 n 次到访时剩下的
+        // 枚数＝总枚数 - n，而总枚数＝落槽枚数＋放弃枚数（★两条口径互不引用★）。
+        assert_eq!(
+            run.counts.len(),
+            sights.len() + run.giveups,
+            "★★种子 {seed}：`$525A` 走过 {} 次，但落槽 {} 枚＋放弃 {} 枚＝{} 枚★",
+            run.counts.len(),
+            sights.len(),
+            run.giveups,
+            sights.len() + run.giveups
+        );
+        for (index, left) in run.counts.iter().enumerate() {
+            assert_eq!(
+                usize::from(*left),
+                run.counts.len() - index,
+                "★★种子 {seed}：第 {index} 次到 `$525A` 时还剩 {left} 枚，与总枚数 {} 排不上★",
+                run.counts.len()
+            );
+        }
+        // ── ★走不到 RNG 的机理★：只有从 `$5262` 离场才走不到，而离场要么发生在窗口内，
+        // 要么那一枚压根没开窗（★`$519C JMP $525A` 的放弃支★）。
+        assert_eq!(
+            unreached,
+            wound_windows.len(),
+            "★★种子 {seed}：走不到 RNG 的 {unreached} 枚与窗口内收摊的 {} 枚不是一回事★",
+            wound_windows.len()
+        );
+        assert!(
+            unreached <= 1,
+            "★★种子 {seed}：走不到 RNG 的枚数 {unreached} 超过一枚★"
+        );
+        if let Some(slot) = wound_windows.last() {
+            assert_eq!(
+                prev_after, *slot,
+                "★★种子 {seed}：窗口内收摊那一枚的槽号 {slot:02X} 与 `$52E5` 留下的 {prev_after:02X} 不同★"
+            );
+        }
+        if run.giveups > 0 {
+            assert_eq!(
+                run.giveups, 1,
+                "★★种子 {seed}：放弃了 {} 枚——预算归零只有最后一次★",
+                run.giveups
+            );
+            assert_eq!(
+                run.budget_at_give_up,
+                vec![0],
+                "★★种子 {seed}：走到 `$519C` 时预算不是零（{:?}）⇒ `$5196 BNE` 的账破了★",
+                run.budget_at_give_up
+            );
+            assert_eq!(
+                run.occupied_at_give_up,
+                vec![14],
+                "★★种子 {seed}：放弃那一刻占着的槽数是 {:?} 而不是 14⇒ 试不满 15 次根本归不了零★",
+                run.occupied_at_give_up
+            );
+            assert_eq!(
+                wound_windows.len(),
+                0,
+                "★★种子 {seed}：既有放弃又有窗口内收摊⇒ 离场的机理说了两样话★"
+            );
+        } else {
+            assert_eq!(
+                unreached, 1,
+                "★★种子 {seed}：一枚都没放弃⇒ 收摊那枚必然落在最后一枚窗口里★"
+            );
+        }
+    }
+}
+
+/// P332 探针（★`#[ignore]`★）：★夹逼的曲尺＋真机两档步长＋第二口径的逐种子账★，两本冻表的出处。
+#[test]
+#[ignore = "P332 probe: real-machine carry bracket and the two RNG steps behind the frozen table"]
+fn p332_probe_the_bracket_and_both_rng_steps() {
+    let cells = p332_add_bracket(0);
+    for base in P332_SWEEP_BASES {
+        let first = cells.iter().find(|cell| cell.base == base && cell.carry);
+        println!(
+            "QUAD base {base:02X} 首枚出进位 {:02X} 出进位档数 {}",
+            first.map_or(0, |cell| cell.addend),
+            cells
+                .iter()
+                .filter(|cell| cell.base == base && cell.carry)
+                .count(),
+        );
+    }
+    for cell in p332_rng_steps(0) {
+        println!(
+            "CELL carry {} rng {:02X}{:02X} step {:#06X}",
+            u8::from(cell.carry),
+            cell.rng_in.1,
+            cell.rng_in.0,
+            cell.step
+        );
+    }
+    for seed in 0..8_u32 {
+        let run = p332_second_sight(seed);
+        println!(
+            "SEED {seed} 落槽 {} 复用支 {} 窗口内收摊 {} 走不到 {} 放弃 {} 放弃时预算 {:?} 放弃时占槽 {:?} \
+             撞活槽 {} 收摊 {:?} 枚数账 {:?} 上一枚槽号 {:02X}->{:02X} 首枚复用 {} 首枚槽 {:?}",
+            run.sights.len(),
+            run.sights.iter().filter(|sight| sight.reuse).count(),
+            run.sights.iter().filter(|sight| sight.wound_down).count(),
+            run.sights.iter().filter(|sight| !sight.reached_rng).count(),
+            run.giveups,
+            run.budget_at_give_up,
+            run.occupied_at_give_up,
+            run.occupied_probes,
+            run.wind_downs,
+            run.counts,
+            run.prev_before,
+            run.prev_after,
+            u8::from(run.sights.first().is_some_and(|sight| sight.reuse)),
+            run.sights.first().map(|sight| sight.slot),
+        );
+    }
 }
