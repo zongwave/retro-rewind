@@ -37,7 +37,13 @@ function chainOf(fn){
     let nxt;
     if(hasOwn(cur,HOOK)){ ours++; const t="ours:"+String(cur[HOOK]); tags[t]=(tags[t]||0)+1; nxt=cur[BASE]; }
     else { const m=ms.find(x=>x.baseProp);
-      if(!m){ opaque++; foreign++; tags["opaque:"+m.mark]=(tags["opaque:"+m.mark]||0)+1; break; }
+      /* 有 …Hook 标记但缺同名 …Base＝解不动的第三方/损坏 wrapper：如实登记 opaque 后停链。
+       * 2026-12-31 issue #2 复审抓到本分支原写法读的是 `m.mark`（此时 m 必为 undefined）
+       * ⇒ 一进这条分支就 TypeError，"报告无法解链"的审计自己先崩。修：用 ms[0].mark
+       *   （此处 ms 必非空，上面 `if(!ms.length) break` 已挡）。同时把这一层计入 layers——
+       *   否则 scanTable 的 `if(!c.layers) continue` 会把正需要报警的 wrapper 静默放过。 */
+      if(!m){ const mk=String(ms[0].mark); opaque++; foreign++; layers++;
+        tags["opaque:"+mk]=(tags["opaque:"+mk]||0)+1; break; }
       foreign++; const t="foreign:"+m.mark; tags[t]=(tags[t]||0)+1; nxt=cur[m.baseProp]; }
     layers++; if(++guard>64) throw new Error("解链圈数>64：疑似自引用包装链"); cur=nxt;
   }

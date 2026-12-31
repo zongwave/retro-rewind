@@ -29,6 +29,13 @@ oracle 拿到的仍是原 ROM 的每一比特。
   control／teardown／no-teardown／doublewrap；5 带 1/1/2/3/4 次连续 boot × 20 枚门逐门 depth）。
   读数与判据：`evidence/p5d2_boot_lifecycle.{json,md}`；判据真响性：`evidence/p5d2_mutate.json`
   （90 格＝BASE 1／CAUGHT 72／REGISTER 7／BLIND 5／GREEN 5）；重放：`evidence/p5d2_boot_lifecycle_checksums.txt`。
+- `tools/gate_installer_selftest.js` — gate_installer 的**真函数对象**单测＋突变电池（15 断言＋16 格：
+  BASE 1／CAUGHT 12／BLIND 3）。缘起 issue #2 2026-12-31 复审：`chainOf` 的 opaque 分支读的是
+  `m.mark`（此时 m 必为 undefined）⇒ 遇到"有 `…Hook` 标记、缺配对 `…Base`"的第三方/损坏 wrapper
+  会 TypeError，"报告无法解链"的审计自己先崩。现修法：用 `ms[0].mark` 记 `opaque:<mark>`
+  **并把这一层计入 `layers`**（否则 `scanTable` 的 `if(!c.layers) continue` 会把正该报警的表项放过）。
+  `--battery` 的 M1 直接把原缺陷回植一遍，证明这套断言真能咬住它。
+  读数：`evidence/gate_installer_selftest.json`；`node tools/gate_installer_selftest.js`（无参）＝只跑断言。
 - `tools/tr_gen.js` — 从 da65 反汇编取"代码/数据边界+入口标签"，用真 ROM 字节自解码
   生成 `translated/blocks.json`（按物理 PRG 偏移键控的预解码指令块，当前 10151 块/21931 条）；
   运行时证明执行过、但被 da65 误判成 `.byte` 的入口也建块。顺带做上面的 da65 静态对照。
