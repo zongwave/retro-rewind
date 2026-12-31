@@ -2070,8 +2070,10 @@ fn the_default_front_end_graph_walks_no_machine_but_the_oracle_graph_walks_all_f
 ///
 /// 口径（★与旧账不同，故全部重测★）：只看 `sabotage-semantic` 里 `domain_*_tests.rs`
 /// 这 ★90★ 个文件（含本批新文件，故 995 已含本批的 5 枚证人与 5 枚挂起探针）。
-/// ★【P337a】995 ⇒ 996★：唯一的变动是本文件多出证人④b（依赖图走查），件数仍是 90、
-/// 挂起探针仍是 37、下面四列一个都没动——这条自指本身就是"只加了一枚证人"的证据。列的
+/// ★【P337a】995 ⇒ 996／【P339】996 ⇒ 998★：两批的变动都只有"本文件多出证人"——
+/// 【P337a】多出证人④b（依赖图走查），【P339】多出证人⑥⑦（CI 步骤的工作目录账与它的对照）。
+/// 件数仍是 90、挂起探针仍是 37、下面四列一个都没动——这条自指本身就是"只加了证人、
+/// 没动差分"的证据。列的
 /// 定义是★字面串★口径而不是语义口径：`page` ＝文本出现 `hires_page`/`page_of(`/
 /// `.page().page()`/`framebuffer`；`snap` ＝出现 `snapshot()`；`death` ＝出现
 /// `awaits_key` 或 `KEYLOOP`；`restart` ＝出现 `restart`。
@@ -2090,7 +2092,7 @@ fn the_double_backend_battery_census_lists_what_the_differential_compares() {
     let (rows, totals) = p336_battery_rows();
     assert_eq!(rows.len(), totals.files);
     assert_eq!(totals.files, 90, "the battery gained or lost a file");
-    assert_eq!(totals.tests, 996, "the battery's test count moved");
+    assert_eq!(totals.tests, 998, "the battery's test count moved");
     assert_eq!(
         totals.ignored, 37,
         "the battery's ignored-probe count moved"
@@ -2240,5 +2242,516 @@ fn the_shooting_host_rides_three_lives_through_the_front_door() {
         ride.lives.len(),
         3,
         "the ride no longer reaches three deaths"
+    );
+}
+
+// ─────────────────────── 【P339】CI 步的★工作目录★账 ───────────────────────
+//
+// 【P338】把实机工装挂上 CI 的那三步（`Install pinned wasm-bindgen CLI` 与两枚
+// `Web host witness`）在本地过不了"能不能跑"这一关：本工作区是 aarch64，CI 取的那枚
+// `x86_64-unknown-linux-musl` 预编译包在这里根本执行不了（`可执行文件格式错误`）。于是
+// 那三步只验到"URL／解包名／版本串形状"就发了出去，`bf935085` 的 CI 当场红在
+// `grep … implementations/rust/Cargo.lock`＝rc=2：本 job 已经写了
+// `defaults.run.working-directory: implementations/rust`，步骤里再带一次这个前缀，
+// 在 CI 里等于找 `implementations/rust/implementations/rust/Cargo.lock`；`set -euo pipefail`
+// 让一次赋值的退出码来自命令替换 ⇒ 下载都还没开始就红，后面四步全被 skip。
+// 同一条错还有两处（两枚 witness 各带一枚 `cd implementations/rust`）排在它后面没来得及红。
+//
+// ★这条盲区里真正漏掉的不是那枚二进制，是路径★。二进制在 aarch64 上验不了是事实，但
+// "这一步在它当前该在的目录里能不能读到它点名的文件"★完全可以在本地算★——【P338】没人算。
+// 下面两枚证人就是把"算一遍"变成常驻账：读★仓库里真实的 workflow 文本★，按缩进层次还原
+// 每一枚步骤的★有效工作目录★（步骤级 `working-directory` 覆盖 job 级
+// `defaults.run.working-directory`，再按顺序跟随 `cd`），要求每枚步骤点名的相对路径
+// ★在它真正运行的那个目录里存在★（或哪儿都不存在，见口径）。
+//
+// ★口径照登★：这是★行读者★，不是 YAML 解析器（与 [`p337_manifest`] 同族）——只认本仓库
+// 这两本 workflow 用到的那几种形状，认不出来时★报错而不是当成通过★（[`p339_audit`] 的
+// `Err` 支，证人⑦(c) 钉住）。它也★看不见打错的路径★：哪儿都不存在的路径（`Cargo.lck`）
+// 在这里两问皆否 ⇒ 不报——那是编译器与 `cargo test` 的活。这枚仪器钉的是★"路径存在、
+// 但相对的不是本步的工作目录"★这一族，【P338】三次踩的全是它。
+// 绝对路径（`/tmp/…`）与带 `$`／引号／glob 的记号一律跳过：那要等★运行时★才知道答案。
+
+/// 每次 push 都会跑的两本 workflow。★两本一起审★：写错的相对路径跟哪本在跑没关系。
+const P339_WORKFLOWS: [&str; 2] = [".github/workflows/rust.yml", ".github/workflows/pages.yml"];
+
+/// 两本 workflow 必须解析成的形状：（步骤枚数, 带 `run` 的步骤枚数）。
+/// ★冻住★就是这枚仪器自己的牙：一个悄悄看不懂格式的读者会读出"零枚步骤⇒零条发现"，
+/// 于是把★自己的失效★报成绿灯（【P337a】`p337_reachable` 的 SELF-CHECK 是同一条理由）。
+const P339_STEP_COUNTS: [(&str, usize, usize); 2] = [
+    (".github/workflows/rust.yml", 15, 13),
+    (".github/workflows/pages.yml", 9, 3),
+];
+
+/// 同一个事实的两种写法都得见到：`rust.yml` 把它写在★job 级★ `defaults.run` 上，
+/// `pages.yml` 把它写在★单枚步骤★上。两半各冻一处，读者才不会只认一种形状就以为都认得。
+const P339_RUST_JOB_DEFAULT_CWD: &str = "implementations/rust";
+const P339_PAGES_STEP_OVERRIDES: [(&str, &str); 1] =
+    [("Build Rust/WASM demo", "implementations/rust")];
+
+/// 一枚步骤：属于哪个 job、叫什么、自己有没有覆盖工作目录、`run` 的正文行。
+#[derive(Debug, Clone)]
+struct P339Step {
+    job: String,
+    name: String,
+    cwd: Option<String>,
+    run: Vec<String>,
+}
+
+/// 一条"这一步读的路径不在它的工作目录里"的发现。
+#[derive(Debug)]
+struct P339Finding {
+    file: &'static str,
+    job: String,
+    kind: &'static str,
+    step: String,
+    token: String,
+    cwd: String,
+}
+
+impl P339Finding {
+    fn describe(&self) -> String {
+        format!(
+            "{}: job `{}` step `{}` — {} `{}` (that step runs in `{}`)",
+            self.file, self.job, self.step, self.kind, self.token, self.cwd
+        )
+    }
+}
+
+/// 仓库根：本 crate 住在 `implementations/rust/crates/games/sabotage-semantic`。
+fn p339_repo_root() -> PathBuf {
+    p336_crates_root()
+        .parent()
+        .and_then(Path::parent)
+        .and_then(Path::parent)
+        .expect("crates/ lives three levels below the repository root")
+        .to_path_buf()
+}
+
+/// 在 `eff` 里 `cd arg` 之后的目录，规整掉空段与 `.`。
+fn p339_cd(eff: &str, arg: &str) -> String {
+    let parts: Vec<&str> = eff
+        .split('/')
+        .chain(arg.split('/'))
+        .filter(|part| !part.is_empty() && *part != ".")
+        .collect();
+    // `..` 只在本仓库的 workflow 里出现过一次（`../_site`，正是 Pages 那次把产物落到
+    // 仓库外的事故）。这里保守地停在它前面，让★路径两问★去说话，而不是造一个仓库外的假路径。
+    let mut clean: Vec<&str> = Vec::new();
+    for part in parts {
+        if part == ".." {
+            break;
+        }
+        clean.push(part);
+    }
+    clean.join("/")
+}
+
+/// 一行 shell 里"看起来是仓库相对路径"的记号。跳过：注释行、绝对路径、`-` 开头的选项、
+/// URL，以及任何带 `$ * ? " ' { } | = \` ! ; ,` 的记号（那些要等运行时才知道是什么）。
+fn p339_path_tokens(line: &str) -> Vec<String> {
+    let trimmed = line.trim_start();
+    if trimmed.starts_with('#') {
+        return Vec::new();
+    }
+    trimmed
+        .split(|c: char| c.is_whitespace() || ";|&()<>".contains(c))
+        .map(|token| token.trim_matches(','))
+        .filter(|token| {
+            !token.is_empty()
+                && token.contains('/')
+                && !token.starts_with('-')
+                && !token.starts_with('/')
+                && !token.contains("://")
+                && !token.ends_with(':')
+                && !token.chars().any(|c| "$*?\"'{}|=\\`!;,".contains(c))
+        })
+        .map(str::to_string)
+        .collect()
+}
+
+/// 行读者：`(job 级默认工作目录, 步骤名册)`。只认本仓库用到的形状，认不全的部分留给
+/// [`p339_audit`] 的数量账与证人⑥的冻数抓，而不是在这里静悄悄少读。
+fn p339_parse_workflow(text: &str) -> (BTreeMap<String, String>, Vec<P339Step>) {
+    let mut job_defaults: BTreeMap<String, String> = BTreeMap::new();
+    let mut steps: Vec<P339Step> = Vec::new();
+    let mut in_jobs = false;
+    let mut in_defaults = false;
+    let mut in_steps = false;
+    let mut job = String::new();
+    let mut current: Option<P339Step> = None;
+    let mut run_indent: Option<usize> = None;
+
+    for raw in text.lines() {
+        if raw.trim().is_empty() {
+            continue;
+        }
+        let indent = raw.len() - raw.trim_start().len();
+        let line = raw.trim();
+
+        if indent == 0 {
+            if let Some(step) = current.take() {
+                steps.push(step);
+            }
+            in_jobs = line == "jobs:";
+            in_defaults = false;
+            in_steps = false;
+            run_indent = None;
+            continue;
+        }
+        if !in_jobs {
+            continue;
+        }
+        if indent == 2 && line.ends_with(':') && !line.contains(' ') {
+            if let Some(step) = current.take() {
+                steps.push(step);
+            }
+            job = line[..line.len() - 1].to_string();
+            in_defaults = false;
+            in_steps = false;
+            run_indent = None;
+            continue;
+        }
+        if indent == 4 {
+            if let Some(step) = current.take() {
+                steps.push(step);
+            }
+            run_indent = None;
+            in_defaults = line == "defaults:";
+            in_steps = line == "steps:";
+            continue;
+        }
+        if in_defaults && line.starts_with("working-directory:") {
+            if let Some((_, value)) = line.split_once(':') {
+                job_defaults.insert(job.clone(), value.trim().to_string());
+            }
+            continue;
+        }
+        if !in_steps {
+            continue;
+        }
+        if indent < 6 {
+            if let Some(step) = current.take() {
+                steps.push(step);
+            }
+            in_steps = false;
+            continue;
+        }
+        if let Some(head) = line.strip_prefix("- ") {
+            if let Some(step) = current.take() {
+                steps.push(step);
+            }
+            run_indent = None;
+            let head = head.trim();
+            let mut step = P339Step {
+                job: job.clone(),
+                name: String::new(),
+                cwd: None,
+                run: Vec::new(),
+            };
+            if let Some(rest) = head.strip_prefix("name:") {
+                step.name = rest.trim().to_string();
+            } else if let Some(rest) = head.strip_prefix("uses:") {
+                step.name = format!("uses {}", rest.trim());
+            }
+            current = Some(step);
+            continue;
+        }
+        let Some(step) = current.as_mut() else {
+            continue;
+        };
+        if let Some(rest) = line.strip_prefix("name:") {
+            run_indent = None;
+            step.name = rest.trim().to_string();
+        } else if let Some(rest) = line.strip_prefix("working-directory:") {
+            step.cwd = Some(rest.trim().to_string());
+        } else if let Some(rest) = line.strip_prefix("uses:") {
+            run_indent = None;
+            if step.name.is_empty() {
+                step.name = format!("uses {}", rest.trim());
+            }
+        } else if let Some(rest) = line.strip_prefix("run:") {
+            let value = rest.trim();
+            if value.starts_with('|') || value.starts_with('>') {
+                run_indent = Some(indent);
+            } else {
+                run_indent = None;
+                if !value.is_empty() {
+                    step.run.push(value.to_string());
+                }
+            }
+        } else if let Some(block_indent) = run_indent {
+            if indent > block_indent {
+                step.run.push(line.to_string());
+            } else {
+                run_indent = None;
+            }
+        }
+    }
+    if let Some(step) = current {
+        steps.push(step);
+    }
+    (job_defaults, steps)
+}
+
+/// ★规则本体★：给定已解析的 job 级默认目录与步骤名册，逐枚步骤跟随工作目录并找账。
+/// 单独成枚是为了让证人⑦的对照能★复用同一条规则★，而不是抄一份规则去测抄的那一份。
+fn p339_audit_steps(
+    file: &'static str,
+    defaults: &BTreeMap<String, String>,
+    steps: &[P339Step],
+) -> Vec<P339Finding> {
+    let root = p339_repo_root();
+    let mut findings = Vec::new();
+    for step in steps.iter().filter(|step| !step.run.is_empty()) {
+        let base = step
+            .cwd
+            .clone()
+            .or_else(|| defaults.get(&step.job).cloned())
+            .unwrap_or_default();
+        if !base.is_empty() && !root.join(&base).is_dir() {
+            findings.push(P339Finding {
+                file,
+                job: step.job.clone(),
+                kind: "working-directory-does-not-exist",
+                step: step.name.clone(),
+                token: base.clone(),
+                cwd: base.clone(),
+            });
+        }
+        let mut eff = base.clone();
+        for raw_line in &step.run {
+            let line = raw_line.trim_start();
+            if let Some(arg) = line.strip_prefix("cd ") {
+                let arg = arg.trim();
+                if arg.is_empty()
+                    || arg.contains('$')
+                    || arg.contains('"')
+                    || arg.contains('\'')
+                    || arg.starts_with('~')
+                {
+                    findings.push(P339Finding {
+                        file,
+                        job: step.job.clone(),
+                        kind: "cd-the-reader-cannot-follow",
+                        step: step.name.clone(),
+                        token: arg.to_string(),
+                        cwd: eff.clone(),
+                    });
+                    continue;
+                }
+                if !root.join(&eff).join(arg).is_dir() {
+                    findings.push(P339Finding {
+                        file,
+                        job: step.job.clone(),
+                        kind: "cd-target-missing",
+                        step: step.name.clone(),
+                        token: arg.to_string(),
+                        cwd: eff.clone(),
+                    });
+                    continue;
+                }
+                eff = p339_cd(&eff, arg);
+                continue;
+            }
+            for token in p339_path_tokens(line) {
+                let under = root.join(&eff).join(&token).exists();
+                let at_root = root.join(&token).exists();
+                if at_root && !under {
+                    findings.push(P339Finding {
+                        file,
+                        job: step.job.clone(),
+                        kind: "path-not-under-step-cwd",
+                        step: step.name.clone(),
+                        token,
+                        cwd: eff.clone(),
+                    });
+                }
+            }
+        }
+    }
+    findings
+}
+
+/// 审一本 workflow 的文本：解析 → ★读不懂就 `Err`★ → 交给 [`p339_audit_steps`]。
+fn p339_audit(file: &'static str, text: &str) -> Result<Vec<P339Finding>, String> {
+    let (defaults, steps) = p339_parse_workflow(text);
+    if steps.is_empty() {
+        return Err(format!(
+            "{file}: parsed zero steps — the reader stopped understanding the format"
+        ));
+    }
+    if steps.iter().all(|step| step.run.is_empty()) {
+        return Err(format!(
+            "{file}: parsed {} steps but not one `run` block",
+            steps.len()
+        ));
+    }
+    Ok(p339_audit_steps(file, &defaults, &steps))
+}
+
+/// 读一本 workflow，返回（步骤枚数, 带 `run` 的步骤枚数, 发现明细）。
+fn p339_audit_file(file: &'static str) -> (usize, usize, Vec<P339Finding>) {
+    let path = p339_repo_root().join(file);
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|error| {
+        panic!(
+            "cannot read the workflow the repository runs on: {}: {error}",
+            path.display()
+        )
+    });
+    let (defaults, steps) = p339_parse_workflow(&text);
+    let run_steps = steps.iter().filter(|step| !step.run.is_empty()).count();
+    (
+        steps.len(),
+        run_steps,
+        p339_audit_steps(file, &defaults, &steps),
+    )
+}
+
+/// 【P339·证人⑥】**每一枚 CI 步骤都从它★真正运行的那个目录★里读它点名的路径**。
+///
+/// 三件事一起钉，缺一不可：①★形状★——两本 workflow 分别解析成 15/9 枚步骤、13/3 枚带
+/// `run`，且★job 级★默认目录（`rust.yml`）与★步骤级★覆盖（`pages.yml`）各见到一次；
+/// 读不到这些就说明读者自己瞎了，后面的"零条发现"不能算数。②★账★——发现清单必须为空。
+/// ③★时机★：本步跑在 CI 的 `Test` 那一步里，排在【P338a】那三步★之前★，所以
+/// `bf935085` 那种红下一批会在 `cargo test` 就响，不必等到下载 wasm-bindgen 才发现。
+///
+/// ★它测不到的★：打错的路径（哪儿都不存在）／`$VAR` 拼出来的路径／运行时才生成的产物
+/// （`target/wasm32-…/sabotage_wasm.wasm` 在 `cargo test` 那一步还不存在 ⇒ 两问皆否 ⇒ 不报）。
+#[test]
+fn every_ci_step_reads_its_paths_from_the_directory_it_runs_in() {
+    let mut audited = 0;
+    for (file, steps_expected, run_steps_expected) in P339_STEP_COUNTS {
+        let (steps, run_steps, findings) = p339_audit_file(file);
+        assert_eq!(
+            steps, steps_expected,
+            "{file}: the step count moved (or the reader lost the shape)"
+        );
+        assert_eq!(
+            run_steps, run_steps_expected,
+            "{file}: the number of `run` steps moved"
+        );
+        assert!(
+            findings.is_empty(),
+            "{file}: CI steps reading paths outside their working directory:\n{}",
+            findings
+                .iter()
+                .map(P339Finding::describe)
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+        audited += 1;
+    }
+    assert_eq!(
+        audited,
+        P339_WORKFLOWS.len(),
+        "both workflows must be audited"
+    );
+
+    // 同一个事实的两种写法：★job 级★与★步骤级★。只认一种形状的读者会把另一本读成
+    // "所有步骤都在仓库根跑"，于是【P338】那一族错有一半听得见、一半听不见。
+    let rust_path = p339_repo_root().join(P339_WORKFLOWS[0]);
+    let rust_text = std::fs::read_to_string(&rust_path)
+        .expect("rust.yml is the workflow this crate's own CI runs in");
+    let (rust_defaults, rust_steps) = p339_parse_workflow(&rust_text);
+    assert_eq!(
+        rust_defaults.get("test").map(String::as_str),
+        Some(P339_RUST_JOB_DEFAULT_CWD),
+        "rust.yml's job-level default working directory moved; every relative path the witnesses \
+         above read is measured against it"
+    );
+    let rust_overrides: Vec<(&str, String)> = rust_steps
+        .iter()
+        .filter(|step| step.cwd.is_some())
+        .map(|step| (step.name.as_str(), step.cwd.clone().unwrap_or_default()))
+        .collect();
+    assert!(
+        rust_overrides.is_empty(),
+        "rust.yml grew a step-level working-directory; check the audit still follows it: {rust_overrides:?}"
+    );
+
+    let pages_path = p339_repo_root().join(P339_WORKFLOWS[1]);
+    let pages_text = std::fs::read_to_string(&pages_path).expect("pages.yml ships the hosted page");
+    let (pages_defaults, pages_steps) = p339_parse_workflow(&pages_text);
+    assert!(
+        pages_defaults.is_empty(),
+        "pages.yml gained a job-level default working-directory; 【P339】 froze it as step-level only: {pages_defaults:?}"
+    );
+    let seen: Vec<(&str, &str)> = pages_steps
+        .iter()
+        .filter(|step| step.cwd.is_some())
+        .map(|step| (step.name.as_str(), step.cwd.as_deref().unwrap_or_default()))
+        .collect();
+    assert_eq!(
+        seen,
+        P339_PAGES_STEP_OVERRIDES.to_vec(),
+        "pages.yml's step-level working-directory moved"
+    );
+}
+
+/// 【P339·证人⑦】**这枚审计自己听得见【P338】那一族错**——对照的那一半。
+///
+/// 只有证人⑥不够：一条★永远返回空清单★的审计在它面前和好审计一模一样。所以把【P338】
+/// 真踩过的两处错按回去，各要求★恰好一条★对应类型的发现：(a) 重复前缀按回★真实文本★
+/// （走完整条链：行读者→工作目录→路径两问）；(b) 多余的 `cd` 按回★解析后的步骤★
+/// （走 [`p339_audit_steps`]，与真跑同一条规则）；每一次拼接都要求★真的改动过★，
+/// 否则对照自己失效也算绿。(c) 管住"读不懂当成通过"：解析不出步骤的文本必须 `Err`。
+#[test]
+fn the_ci_step_auditor_itself_hears_the_p338_shape() {
+    let file = P339_WORKFLOWS[0];
+    let path = p339_repo_root().join(file);
+    let real = std::fs::read_to_string(&path).expect("rust.yml is readable");
+
+    // (a) 把【P338】那一枚重复前缀按回★真实★文本：同一枚步骤、同一个 job 级工作目录。
+    let anchor = "          V=$(grep -A1 '^name = \"wasm-bindgen\"$' Cargo.lock \\\n";
+    assert!(
+        real.contains(anchor),
+        "the 【P338】 anchor line moved inside `Install pinned wasm-bindgen CLI`; the control \
+         below would splice nothing and pass for free"
+    );
+    let broken = anchor.replace(" Cargo.lock ", " implementations/rust/Cargo.lock ");
+    assert_ne!(broken, anchor, "the mutation itself became a no-op");
+    let spliced = real.replacen(anchor, &broken, 1);
+    assert_ne!(spliced, real, "the control mutated nothing");
+    let findings = p339_audit(file, &spliced).expect("the spliced text still parses");
+    let kinds: Vec<&str> = findings.iter().map(|finding| finding.kind).collect();
+    assert_eq!(
+        kinds,
+        vec!["path-not-under-step-cwd"],
+        "a duplicated `implementations/rust/` prefix in a step that already runs there must be \
+         heard, once and only once: {findings:?}"
+    );
+    assert!(
+        findings[0].token.ends_with("Cargo.lock"),
+        "the finding must name the path the step cannot read: {:?}",
+        findings[0]
+    );
+    assert_eq!(
+        findings[0].cwd, P339_RUST_JOB_DEFAULT_CWD,
+        "the finding must say which directory the step really runs in"
+    );
+
+    // (b) 把两枚 witness 里那枚多余的 `cd` 按回★解析后的步骤★：复用同一条规则。
+    let (defaults, mut steps) = p339_parse_workflow(&real);
+    let witness = steps
+        .iter_mut()
+        .find(|step| step.name == "Web host witness (default graph, node)")
+        .expect("the default-graph witness step is in rust.yml");
+    witness.run.insert(0, "cd implementations/rust".to_string());
+    let heard: Vec<&str> = p339_audit_steps(file, &defaults, &steps)
+        .iter()
+        .map(|finding| finding.kind)
+        .collect();
+    assert_eq!(
+        heard,
+        vec!["cd-target-missing"],
+        "the bogus `cd implementations/rust` must be heard exactly once — 【P338】's other two \
+         sites were this same mistake hidden behind the first one: {heard:?}"
+    );
+
+    // (c) 读不懂★必须★是 `Err`：空名册不得读成"没有发现"。
+    let blind = p339_audit(file, "name: nothing\njobs:\n  test:\n    steps: []\n");
+    assert!(
+        blind.is_err(),
+        "a workflow that parses to zero steps must never read as clean: {blind:?}"
     );
 }

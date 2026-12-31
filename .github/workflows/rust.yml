@@ -116,10 +116,15 @@ jobs:
       # wasm-bindgen CLI 与 wasm-bindgen crate 版本不一致会直接拒绝生成，两处各写一份
       # 迟早对不上（pages.yml 那边至今仍写死 0.2.130，已记为欠账）。取 musl 预编译包
       # 解压即用：这条流水线每次 Rust push 都跑，下载 2 MB 比 `cargo install` 划算。
+      # ★【P339】路径一律以★本 job 的工作目录★为基准（见上面 defaults.run.working-directory）：
+      # P338 这里写成 `implementations/rust/Cargo.lock`，在 CI 里等于找
+      # `implementations/rust/implementations/rust/Cargo.lock` ⇒ grep rc=2、`set -e` 当场红，
+      # 后面四步全被 skip（bf935085 那次 CI failing 的唯一原因）。常驻反证：
+      # `cargo test -p sabotage-semantic --lib ci_step`（证人⑥⑦，跑在本步之前）。
       - name: Install pinned wasm-bindgen CLI
         run: |
           set -euo pipefail
-          V=$(grep -A1 '^name = "wasm-bindgen"$' implementations/rust/Cargo.lock \
+          V=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock \
             | awk -F'"' '/^version/ {print $2}')
           test -n "$V" || { echo "::error::no wasm-bindgen version in Cargo.lock"; exit 1; }
           echo "wasm-bindgen $V (read from Cargo.lock, not hardcoded here)"
@@ -139,7 +144,8 @@ jobs:
       - name: Web host witness (default graph, node)
         run: |
           set -euo pipefail
-          cd implementations/rust
+          # ★【P339】不再 `cd implementations/rust`：本 job 的工作目录★就是★那里，
+          # 再 cd 一次会 cd 进不存在的目录 ⇒ set -e 当场红（P338 的第三处同类错）。
           wasm-bindgen target/wasm32-unknown-unknown/release/sabotage_wasm.wasm \
             --target web --out-dir /tmp/sabweb_default/pkg
           node web/_tests/host_engine_test.mjs /tmp/sabweb_default/pkg
@@ -155,7 +161,8 @@ jobs:
       - name: Web host witness (oracle graph, node)
         run: |
           set -euo pipefail
-          cd implementations/rust
+          # ★【P339】不再 `cd implementations/rust`：本 job 的工作目录★就是★那里，
+          # 再 cd 一次会 cd 进不存在的目录 ⇒ set -e 当场红（P338 的第三处同类错）。
           wasm-bindgen target/wasm32-unknown-unknown/release/sabotage_wasm.wasm \
             --target web --out-dir /tmp/sabweb_oracle/pkg
           node web/_tests/host_engine_test.mjs /tmp/sabweb_oracle/pkg
