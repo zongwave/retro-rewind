@@ -1,0 +1,955 @@
+{
+ "schema": "dd2-p5d2-mutate/v1",
+ "meta": {
+  "measuredFirst": true,
+  "note": "期望红集合先 --measure 实测后钉；REGISTER＝该腿被别的判据先抓住（如实登记红点归属，不冒充本腿有牙）；BLIND＝摘掉声明的判据后本格转绿＝交底盲区",
+  "inputs": {
+   "r1": {
+    "control_pause": "b1dd7208a8719c94b030d899ff8e11b398495da9c9ebe535df730cea28344179",
+    "control_over": "0c0848b391e3aa053e8af5d7ec4e29c2e22c52ee6de640de9207a18fdd5fc619",
+    "control_bossinj": "f553d60bd9f01f611f4ece69b03164cbe291599b83d49471bb17fd0986e38915",
+    "control_play_l4": "f3280669d8e362a99a2ab68a137b6a4029e16d90074ffaf6cabac0735a6eb94c",
+    "control_play_l6": "ace1ec32b64860a768c46681fee36d6ab013fb87e5762aaa6e8a690f3e0515fa",
+    "teardown_pause": "4d197a0f0f342e553c1abba63c12b415c45e5470907a9dcf1979a49dd43bc4f8",
+    "teardown_over": "e547c9241c275fb58d7828dba73074e606ad5eefb4310226a0639cd7e628edbe",
+    "teardown_bossinj": "de3b2bfb54b5ce46bab48924ab9dd2a9ce4509c4b38af82e5dfb40e53bf0ce36",
+    "teardown_play_l4": "2f5c9963a20ec945c6201cb149e770deffa61fba5ab8c59e3dc70833f6457c88",
+    "teardown_play_l6": "408832e78f0715c41b07c412915b8527c0393f685205ee41e3209bada9da9513",
+    "no-teardown_pause": "af6aa39ab39206cdd98c3431ea7ea55d2341f22173b95e2180c8b5faf62213c9",
+    "no-teardown_over": "9e74fe41bc4c15be042789f1cf76e5701aa7bc78556dd73fe9a654c4cb5c376e",
+    "no-teardown_bossinj": "78fed6a56bff870f1b6ae4f228ce2d6fe99579b23d86784f4393d7e535e973a7",
+    "no-teardown_play_l4": "58455717557f06cf7a7ce42e46a23f43f2fbb75f2129ad9436bcc74a99003937",
+    "no-teardown_play_l6": "040f2d134f6daa4b9b1a13d9bc02191e906a223a4be965d0fa2258d6b6f1538e",
+    "doublewrap_pause": "a975faebc7a920ba18b491ada5e504f3b66606209b4fe0403b3ef922471b0a4c",
+    "doublewrap_over": "d5bf9b7eae040a5ede3cf254ba970b4ec0ff621fde8147bafcd798d528095e49",
+    "doublewrap_bossinj": "611829edac9f321e4fc1229ced50a712d001ba4da8843f3fdfbc2ccf98f099fe",
+    "doublewrap_play_l4": "c25e16a1ffa703f8b854739ccbda79cb313d44bbf18a61bafea0c07258ef1fbe",
+    "doublewrap_play_l6": "5698b2aa704255b79696dac6324987ea33d05e55219f6bf9186257a9087360dc"
+   },
+   "r2": {
+    "control_pause": "b1dd7208a8719c94b030d899ff8e11b398495da9c9ebe535df730cea28344179",
+    "control_over": "0c0848b391e3aa053e8af5d7ec4e29c2e22c52ee6de640de9207a18fdd5fc619",
+    "control_bossinj": "f553d60bd9f01f611f4ece69b03164cbe291599b83d49471bb17fd0986e38915",
+    "control_play_l4": "f3280669d8e362a99a2ab68a137b6a4029e16d90074ffaf6cabac0735a6eb94c",
+    "control_play_l6": "ace1ec32b64860a768c46681fee36d6ab013fb87e5762aaa6e8a690f3e0515fa",
+    "teardown_pause": "4d197a0f0f342e553c1abba63c12b415c45e5470907a9dcf1979a49dd43bc4f8",
+    "teardown_over": "e547c9241c275fb58d7828dba73074e606ad5eefb4310226a0639cd7e628edbe",
+    "teardown_bossinj": "de3b2bfb54b5ce46bab48924ab9dd2a9ce4509c4b38af82e5dfb40e53bf0ce36",
+    "teardown_play_l4": "2f5c9963a20ec945c6201cb149e770deffa61fba5ab8c59e3dc70833f6457c88",
+    "teardown_play_l6": "408832e78f0715c41b07c412915b8527c0393f685205ee41e3209bada9da9513"
+   }
+  },
+  "summarizeSha": "897a843ca0f0a8a056e6256cda55dbb0495205923beb77ae4265d958818b4d8a",
+  "instrumentSha": "caad12e34f78ca9306767b028b64a36e3b80a6f7d137dd64260e8333425a7538",
+  "installerSha": "8fae40e71d4b53797ccc33d6c8ad7980953087c8707127fa89146b49421d0c6a"
+ },
+ "cells": [
+  {
+   "cell": "base",
+   "role": "BASE",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "BASE",
+   "head": "MUT_OUT ok"
+  },
+  {
+   "cell": "j4_producer_sha",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 producer sha ⇄ 盘上仪器不符 pause/teardown"
+  },
+  {
+   "cell": "j4_installer_sha",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 installer sha ⇄ 盘上 gate_installer 不符 pause/teardown"
+  },
+  {
+   "cell": "j4_static_sha",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 static sha ⇄ 盘上不符 pause/teardown"
+  },
+  {
+   "cell": "j4_tape_sha",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 tape sha ⇄ 盘上带不符 pause"
+  },
+  {
+   "cell": "j4_frames",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 帧数不符 pause 3601≠3600"
+  },
+  {
+   "cell": "j4_band_label",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 档／带标签不符 /tmp/p5d2mv_9i7hnqgf/r1/teardown_pause.jsonl teardown/bogus"
+  },
+  {
+   "cell": "j4_mode_label",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 档／带标签不符 /tmp/p5d2mv_29awaqp5/r1/no-teardown_pause.jsonl teardown/pause"
+  },
+  {
+   "cell": "j4_gate_family",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 门族不是 wide：pause"
+  },
+  {
+   "cell": "j4_boots_minus",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 boots⇄resets 不符 bossinj 1/1"
+  },
+  {
+   "cell": "j4_gate_rename",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 门名册⇉本件冻结名册不符 pause g110,g116,g263,g26d,g317,g503,g999,gnmi,i1077b,i145a6,i1ea7b,i1eb19,i1ff2d,ib394,n148e8,n1d842,n1eddb,n1ee25,n1fb41,n1fe72"
+  },
+  {
+   "cell": "j4_gate_ph",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 门入口不符 g245 ph$14244≠ph$14245"
+  },
+  {
+   "cell": "j4_drop_bootend",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 boot/bootend 行数⇉boots bossinj/teardown"
+  },
+  {
+   "cell": "j4_boot_seq",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 boot.b 序列断 bossinj/teardown 第1行 b=1"
+  },
+  {
+   "cell": "j4_tape_swap",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 带路径不符 pause tapes/tape_gameover.json"
+  },
+  {
+   "cell": "s1_membership_flip",
+   "role": "RED",
+   "expect": "S1",
+   "skip": null,
+   "rc": 1,
+   "actual": "S1",
+   "verdict": "CAUGHT",
+   "head": "Error: S1 门在册性⇉冻结字面不符 g26d"
+  },
+  {
+   "cell": "s1_checked_shrink",
+   "role": "RED",
+   "expect": "S1",
+   "skip": null,
+   "rc": 1,
+   "actual": "S1",
+   "verdict": "CAUGHT",
+   "head": "Error: S1 名册审计条数少于门数 pause/teardown b=1 checked=15"
+  },
+  {
+   "cell": "s1_checked_variance",
+   "role": "RED",
+   "expect": "S1",
+   "skip": null,
+   "rc": 1,
+   "actual": "S1",
+   "verdict": "CAUGHT",
+   "head": "Error: S1 各档各 boot 的名册审计条数不全等：919,999"
+  },
+  {
+   "cell": "a_sametable_false",
+   "role": "RED",
+   "expect": "A",
+   "skip": null,
+   "rc": 1,
+   "actual": "A",
+   "verdict": "CAUGHT",
+   "head": "Error: A boot≥2 的 cpu.compiled 不是同一张对象 bossinj/teardown b=2"
+  },
+  {
+   "cell": "a_sametable_boot1",
+   "role": "RED",
+   "expect": "A",
+   "skip": null,
+   "rc": 1,
+   "actual": "A",
+   "verdict": "CAUGHT",
+   "head": "Error: A boot1 的 sameTable 应为 null pause/teardown"
+  },
+  {
+   "cell": "b_resets_seen",
+   "role": "RED",
+   "expect": "B",
+   "skip": null,
+   "rc": 1,
+   "actual": "B",
+   "verdict": "CAUGHT",
+   "head": "Error: B resetsSeen⇉boot 序号 bossinj/teardown b=2"
+  },
+  {
+   "cell": "b_boots_expect",
+   "role": "RED",
+   "expect": "B",
+   "skip": null,
+   "rc": 1,
+   "actual": "B",
+   "verdict": "CAUGHT",
+   "head": "Error: B boots 与预期不符 pause 2≠1"
+  },
+  {
+   "cell": "d_postlayers_2",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D 装完链长≠1 pause/teardown b=1 g245 layers=2"
+  },
+  {
+   "cell": "d_entrynotmine",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D 装完表项不是自家钩 pause/teardown b=1 g245"
+  },
+  {
+   "cell": "d_verify_layers",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D 跑完一整 boot 后链长≠1 pause/teardown b=1 gnmi layers=2"
+  },
+  {
+   "cell": "d_verify_notmine",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D 跑完后表项不是自家钩 pause/teardown b=1 gnmi"
+  },
+  {
+   "cell": "d_rawdepth_level2",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D 到站层数出现非 1 pause/teardown b=1 g245 {\"2\":2663}"
+  },
+  {
+   "cell": "d_nested_seen",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D 出现自嵌套 pause/teardown b=1 g245 nested=3"
+  },
+  {
+   "cell": "d_origkind_hooked",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D 下一层出现钩件 pause/teardown b=1 g245 {\"hooked\":2663}"
+  },
+  {
+   "cell": "d_control_arrivals",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D control 档没装钩却有到站 pause b=1 g245"
+  },
+  {
+   "cell": "k_teardown_pre1",
+   "role": "RED",
+   "expect": "K",
+   "skip": null,
+   "rc": 1,
+   "actual": "K",
+   "verdict": "CAUGHT",
+   "head": "Error: K teardown 档装前层数≠0 bossinj b=2 g245 pre=1"
+  },
+  {
+   "cell": "k_nt_boot1_pre1",
+   "role": "RED",
+   "expect": "K",
+   "skip": null,
+   "rc": 1,
+   "actual": "K",
+   "verdict": "CAUGHT",
+   "head": "Error: K no-teardown 装前层数不符 bossinj b=1 n1ee25 pre=1 期望 0"
+  },
+  {
+   "cell": "k_nt_boot2_pre0",
+   "role": "RED",
+   "expect": "K",
+   "skip": null,
+   "rc": 1,
+   "actual": "K",
+   "verdict": "CAUGHT",
+   "head": "Error: K no-teardown 装前层数不符 bossinj b=2 n1ee25 pre=0 期望 1"
+  },
+  {
+   "cell": "k_leftover_owner",
+   "role": "RED",
+   "expect": "K",
+   "skip": null,
+   "rc": 1,
+   "actual": "K",
+   "verdict": "CAUGHT",
+   "head": "Error: K 遗留钩归属判定不符 bossinj b=2 n1ee25"
+  },
+  {
+   "cell": "k_foreign_hook",
+   "role": "RED",
+   "expect": "K",
+   "skip": null,
+   "rc": 1,
+   "actual": "K",
+   "verdict": "CAUGHT",
+   "head": "Error: K 装前表项上有别家仪器的钩 pause/teardown b=1 g245 {}"
+  },
+  {
+   "cell": "r_start_hooked",
+   "role": "RED",
+   "expect": "R",
+   "skip": null,
+   "rc": 1,
+   "actual": "R",
+   "verdict": "CAUGHT",
+   "head": "Error: R teardown 档 boot 起手仍有钩 pause b=1 hooked=1"
+  },
+  {
+   "cell": "r_install_hooked",
+   "role": "RED",
+   "expect": "R",
+   "skip": null,
+   "rc": 1,
+   "actual": "R",
+   "verdict": "CAUGHT",
+   "head": "Error: R teardown 装钩后全表钩数≠门数 pause b=1 19"
+  },
+  {
+   "cell": "r_afterrun_hooked",
+   "role": "RED",
+   "expect": "R",
+   "skip": null,
+   "rc": 1,
+   "actual": "R",
+   "verdict": "CAUGHT",
+   "head": "Error: R 跑完一整 boot 全表钩数≠门数 pause/teardown b=1 19"
+  },
+  {
+   "cell": "r_uninstall_left",
+   "role": "RED",
+   "expect": "R",
+   "skip": null,
+   "rc": 1,
+   "actual": "R",
+   "verdict": "CAUGHT",
+   "head": "Error: R 拆钩后全表仍有钩 pause b=1 hooked=1"
+  },
+  {
+   "cell": "r_uninstall_layer",
+   "role": "RED",
+   "expect": "R",
+   "skip": null,
+   "rc": 1,
+   "actual": "R",
+   "verdict": "CAUGHT",
+   "head": "Error: R 拆钩后门表项层数≠0 pause g245"
+  },
+  {
+   "cell": "r_nt_count_20",
+   "role": "RED",
+   "expect": "R",
+   "skip": null,
+   "rc": 1,
+   "actual": "R",
+   "verdict": "CAUGHT",
+   "head": "Error: R no-teardown 起表残留数不符 bossinj b=2 hooked=20 期望 9"
+  },
+  {
+   "cell": "r_nt_tags_foreign",
+   "role": "RED",
+   "expect": "R",
+   "skip": null,
+   "rc": 1,
+   "actual": "R",
+   "verdict": "CAUGHT",
+   "head": "Error: R no-teardown 遗留钩归属非自家 bossinj b=2 {\"foreign:x\":9}"
+  },
+  {
+   "cell": "r_dw_install",
+   "role": "RED",
+   "expect": "R",
+   "skip": null,
+   "rc": 1,
+   "actual": "R",
+   "verdict": "CAUGHT",
+   "head": "Error: R doublewrap 装完全表钩数≠门数 pause b=1"
+  },
+  {
+   "cell": "g_td_taint_gen",
+   "role": "RED",
+   "expect": "G",
+   "skip": null,
+   "rc": 1,
+   "actual": "G",
+   "verdict": "CAUGHT",
+   "head": "Error: G teardown 档 idiom 侧出现污染 bossinj b=1 gen=1 orig=0"
+  },
+  {
+   "cell": "g_td_repair",
+   "role": "RED",
+   "expect": "G",
+   "skip": null,
+   "rc": 1,
+   "actual": "G",
+   "verdict": "CAUGHT",
+   "head": "Error: G teardown 档 repair 动作不为 0 bossinj b=1 n=1"
+  },
+  {
+   "cell": "g_nt_boot1_taint",
+   "role": "RED",
+   "expect": "G",
+   "skip": null,
+   "rc": 1,
+   "actual": "G",
+   "verdict": "CAUGHT",
+   "head": "Error: G no-teardown boot1 不该有污染 bossinj"
+  },
+  {
+   "cell": "g_nt_boot2_clean",
+   "role": "RED",
+   "expect": "G",
+   "skip": null,
+   "rc": 1,
+   "actual": "G",
+   "verdict": "CAUGHT",
+   "head": "Error: G no-teardown boot≥2 竟看不见 mod.gen 污染 bossinj b=2"
+  },
+  {
+   "cell": "g_nt_site_native",
+   "role": "RED",
+   "expect": "G",
+   "skip": null,
+   "rc": 1,
+   "actual": "G",
+   "verdict": "CAUGHT",
+   "head": "Error: G 污染站点不在自家 idiom 门内 bossinj b=2 ph$1ee25"
+  },
+  {
+   "cell": "g_nt_orig_clean",
+   "role": "RED",
+   "expect": "G",
+   "skip": null,
+   "rc": 1,
+   "actual": "G",
+   "verdict": "CAUGHT",
+   "head": "Error: G no-teardown boot≥2 竟看不见 __idioOrig 污染 bossinj b=2"
+  },
+  {
+   "cell": "g_nt_repair_left",
+   "role": "RED",
+   "expect": "G",
+   "skip": null,
+   "rc": 1,
+   "actual": "G",
+   "verdict": "CAUGHT",
+   "head": "Error: G no-teardown 修完仍有污染 bossinj b=2"
+  },
+  {
+   "cell": "g_nt_repair_count",
+   "role": "RED",
+   "expect": "G",
+   "skip": null,
+   "rc": 1,
+   "actual": "G",
+   "verdict": "CAUGHT",
+   "head": "Error: G repair 次数⇉污染枚数不符 bossinj b=2 repaired=1"
+  },
+  {
+   "cell": "g_afterrun_taint",
+   "role": "RED",
+   "expect": "G",
+   "skip": null,
+   "rc": 1,
+   "actual": "G",
+   "verdict": "CAUGHT",
+   "head": "Error: G 跑完一整 boot 后 idiom 侧有污染 bossinj/teardown b=1 gen=1"
+  },
+  {
+   "cell": "g_uninstall_taint",
+   "role": "RED",
+   "expect": "G",
+   "skip": null,
+   "rc": 1,
+   "actual": "G",
+   "verdict": "CAUGHT",
+   "head": "Error: G teardown 拆钩后 idiom 侧有污染 bossinj b=1"
+  },
+  {
+   "cell": "g_dw_taint_layers1",
+   "role": "RED",
+   "expect": "G",
+   "skip": null,
+   "rc": 1,
+   "actual": "G",
+   "verdict": "CAUGHT",
+   "head": "Error: G doublewrap boot≥2 污染枚数≠idiom 门数 bossinj b=2 gen=1 orig=11"
+  },
+  {
+   "cell": "g_dw_persist_gone",
+   "role": "RED",
+   "expect": "G",
+   "skip": null,
+   "rc": 1,
+   "actual": "G",
+   "verdict": "CAUGHT",
+   "head": "Error: G doublewrap 跑完 boot 污染没留在 idiom 侧 bossinj b=2 gen=0"
+  },
+  {
+   "cell": "t_sum_vs_tail",
+   "role": "RED",
+   "expect": "T",
+   "skip": null,
+   "rc": 1,
+   "actual": "T",
+   "verdict": "CAUGHT",
+   "head": "Error: T Σboot 到站≠tail 合计 bossinj/teardown g245 49822≠49823"
+  },
+  {
+   "cell": "t_nt_vs_td",
+   "role": "RED",
+   "expect": "T",
+   "skip": null,
+   "rc": 1,
+   "actual": "T",
+   "verdict": "CAUGHT",
+   "head": "Error: T no-teardown 与 teardown 到站不符 bossinj b=1 g245"
+  },
+  {
+   "cell": "t_dw_not_double",
+   "role": "RED",
+   "expect": "T",
+   "skip": null,
+   "rc": 1,
+   "actual": "T",
+   "verdict": "CAUGHT",
+   "head": "Error: T doublewrap 到站≠2×teardown bossinj b=1 g245 55033/27516"
+  },
+  {
+   "cell": "t_rawdepth_sum",
+   "role": "RED",
+   "expect": "T",
+   "skip": null,
+   "rc": 1,
+   "actual": "T",
+   "verdict": "CAUGHT",
+   "head": "Error: T ΣrawDepth≠到站 pause/teardown b=1 g245"
+  },
+  {
+   "cell": "p_fp_cyc",
+   "role": "RED",
+   "expect": "P",
+   "skip": null,
+   "rc": 1,
+   "actual": "P",
+   "verdict": "CAUGHT",
+   "head": "Error: P 行为指纹与 control 档不符 bossinj/teardown b=2 字段 cyc 1≠767919983"
+  },
+  {
+   "cell": "p_fp_pc",
+   "role": "RED",
+   "expect": "P",
+   "skip": null,
+   "rc": 1,
+   "actual": "P",
+   "verdict": "CAUGHT",
+   "head": "Error: P 行为指纹与 control 档不符 pause/no-teardown b=1 字段 pc ph$0000≠ph$ff60"
+  },
+  {
+   "cell": "p_fp_ramfb",
+   "role": "RED",
+   "expect": "P",
+   "skip": null,
+   "rc": 1,
+   "actual": "P",
+   "verdict": "CAUGHT",
+   "head": "Error: P 行为指纹与 control 档不符 over/doublewrap b=1 字段 ramFbSha 0000000000000000000000000000000000000000000000000000000000000000≠084464210c402266510abb6c1e33677f8adc2efd55f00644b76477e56aa2096b"
+  },
+  {
+   "cell": "e_r2_drift",
+   "role": "RED",
+   "expect": "E",
+   "skip": null,
+   "rc": 1,
+   "actual": "E",
+   "verdict": "CAUGHT",
+   "head": "Error: E r1⇄r2 运行流不逐字等 pause/teardown"
+  },
+  {
+   "cell": "e_r2_missing",
+   "role": "RED",
+   "expect": "E",
+   "skip": null,
+   "rc": 1,
+   "actual": "E",
+   "verdict": "CAUGHT",
+   "head": "Error: E 缺 r2 复跑 /tmp/p5d2mv_rsf_w42z/r2/teardown_pause.jsonl"
+  },
+  {
+   "cell": "x_std_g245",
+   "role": "RED",
+   "expect": "X",
+   "skip": null,
+   "rc": 1,
+   "actual": "X",
+   "verdict": "CAUGHT",
+   "head": "Error: X std 门到站⇉p5b168 fixed.gates 不符 bossinj g245 49823≠49822"
+  },
+  {
+   "cell": "x_std_gnmi",
+   "role": "RED",
+   "expect": "X",
+   "skip": null,
+   "rc": 1,
+   "actual": "X",
+   "verdict": "CAUGHT",
+   "head": "Error: X std 门到站⇉p5b168 fixed.gates 不符 bossinj gnmi 111264≠111263"
+  },
+  {
+   "cell": "dw_layers1",
+   "role": "RED",
+   "expect": "DW",
+   "skip": null,
+   "rc": 1,
+   "actual": "DW",
+   "verdict": "CAUGHT",
+   "head": "Error: DW doublewrap 档没造出第二层 pause b=1 g245 layers=1"
+  },
+  {
+   "cell": "dw_no_level2",
+   "role": "RED",
+   "expect": "DW",
+   "skip": null,
+   "rc": 1,
+   "actual": "DW",
+   "verdict": "CAUGHT",
+   "head": "Error: DW doublewrap 档看不见 2 层到站 pause b=1 g245"
+  },
+  {
+   "cell": "dw_nested0",
+   "role": "RED",
+   "expect": "DW",
+   "skip": null,
+   "rc": 1,
+   "actual": "DW",
+   "verdict": "CAUGHT",
+   "head": "Error: DW doublewrap 档看不见自嵌套 pause b=1 g245"
+  },
+  {
+   "cell": "dw_origkind_clean",
+   "role": "RED",
+   "expect": "DW",
+   "skip": null,
+   "rc": 1,
+   "actual": "DW",
+   "verdict": "CAUGHT",
+   "head": "Error: DW doublewrap 档看不见 hooked 下一层 pause b=1 g245"
+  },
+  {
+   "cell": "dw_pre_layers",
+   "role": "RED",
+   "expect": "DW",
+   "skip": null,
+   "rc": 1,
+   "actual": "DW",
+   "verdict": "CAUGHT",
+   "head": "Error: DW doublewrap 装前层数不符 bossinj b=2 n1ee25 pre=0"
+  },
+  {
+   "cell": "pin_fp_lastboot",
+   "role": "RED",
+   "expect": "PIN",
+   "skip": null,
+   "rc": 1,
+   "actual": "PIN",
+   "verdict": "CAUGHT",
+   "head": "Error: PIN PIN⇉实测不符 pause fpLastBoot \"378a80d3b5a4f6f4\"≠\"ffffffffffffffff\""
+  },
+  {
+   "cell": "pin_dw_depthkey",
+   "role": "RED",
+   "expect": "PIN",
+   "skip": null,
+   "rc": 1,
+   "actual": "PIN",
+   "verdict": "CAUGHT",
+   "head": "Error: PIN PIN⇉实测不符 pause depthKeysDW {\"g245\":[\"1\",\"2\"],\"gnmi\":[\"1\",\"2\"],\"n1ee25\":[\"1\",\"2\"],\"i1ff2d\":[\"1\",\"2\"]}≠{\"g245\":[\"1\",\"2\"],\"gnmi\":[\"1\",\"2\",\"9\"],\"n1ee25\":[\"1\",\"2\"],\"i1ff2d\":[\"1\",\"2\"]}"
+  },
+  {
+   "cell": "pin_boots_play_l6",
+   "role": "REG",
+   "expect": "B",
+   "skip": null,
+   "rc": 1,
+   "actual": "B",
+   "verdict": "REGISTER",
+   "head": "Error: B boots 与预期不符 play_l6 3≠4"
+  },
+  {
+   "cell": "reg_cross_vs_k",
+   "role": "REG",
+   "expect": "K",
+   "skip": null,
+   "rc": 1,
+   "actual": "K",
+   "verdict": "REGISTER",
+   "head": "Error: K no-teardown 装前层数不符 bossinj b=2 n1ee25 pre=0 期望 1"
+  },
+  {
+   "cell": "reg_pin_count_vs_r",
+   "role": "REG",
+   "expect": "R",
+   "skip": null,
+   "rc": 1,
+   "actual": "R",
+   "verdict": "REGISTER",
+   "head": "Error: R no-teardown 起表残留数不符 bossinj b=2 hooked=10 期望 9"
+  },
+  {
+   "cell": "reg_pin_dw_vs_t",
+   "role": "REG",
+   "expect": "T",
+   "skip": null,
+   "rc": 1,
+   "actual": "T",
+   "verdict": "REGISTER",
+   "head": "Error: T Σboot 到站≠tail 合计 bossinj/doublewrap g245 99644≠99645"
+  },
+  {
+   "cell": "reg_pin_taint_vs_g",
+   "role": "REG",
+   "expect": "G",
+   "skip": null,
+   "rc": 1,
+   "actual": "G",
+   "verdict": "REGISTER",
+   "head": "Error: G repair 次数⇉污染枚数不符 bossinj b=2 repaired=22"
+  },
+  {
+   "cell": "reg_p_vs_pin",
+   "role": "REG",
+   "expect": "P",
+   "skip": null,
+   "rc": 1,
+   "actual": "P",
+   "verdict": "REGISTER",
+   "head": "Error: P 行为指纹与 control 档不符 pause/teardown b=1 字段 odd false≠1"
+  },
+  {
+   "cell": "reg_d_vs_t",
+   "role": "REG",
+   "expect": "T",
+   "skip": null,
+   "rc": 1,
+   "actual": "T",
+   "verdict": "REGISTER",
+   "head": "Error: T ΣrawDepth≠到站 pause/teardown b=1 g245"
+  },
+  {
+   "cell": "blind_dw_depth_pin",
+   "role": "BLIND",
+   "expect": null,
+   "skip": "PIN",
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "BLIND",
+   "head": "MUT_OUT ok"
+  },
+  {
+   "cell": "blind_a_only",
+   "role": "BLIND",
+   "expect": null,
+   "skip": "A",
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "BLIND",
+   "head": "MUT_OUT ok"
+  },
+  {
+   "cell": "blind_s1_only",
+   "role": "BLIND",
+   "expect": null,
+   "skip": "S1",
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "BLIND",
+   "head": "MUT_OUT ok"
+  },
+  {
+   "cell": "blind_k_owner_only",
+   "role": "BLIND",
+   "expect": null,
+   "skip": "K",
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "BLIND",
+   "head": "MUT_OUT ok"
+  },
+  {
+   "cell": "blind_e_r2_only",
+   "role": "BLIND",
+   "expect": null,
+   "skip": "E",
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "BLIND",
+   "head": "MUT_OUT ok"
+  },
+  {
+   "cell": "green_extra_field",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN",
+   "head": "MUT_OUT ok"
+  },
+  {
+   "cell": "green_gate_kind",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN",
+   "head": "MUT_OUT ok"
+  },
+  {
+   "cell": "green_taint_tags",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN",
+   "head": "MUT_OUT ok"
+  },
+  {
+   "cell": "green_dw_origkind_extra",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN",
+   "head": "MUT_OUT ok"
+  },
+  {
+   "cell": "green_first_hooked_key",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN",
+   "head": "MUT_OUT ok"
+  }
+ ],
+ "tally": {
+  "BASE": 1,
+  "CAUGHT": 72,
+  "REGISTER": 7,
+  "BLIND": 5,
+  "GREEN": 5
+ }
+}

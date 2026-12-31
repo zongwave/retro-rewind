@@ -1,0 +1,37 @@
+# P5d2 校验和（30 份运行流 jsonl 不入库 ⇒ 靠 run: 行钉住；重放需同仪器/带子/node）
+# 环境：node v22.23.2（linux x86_64）；带子 sha 已内嵌在每份运行流的 tail.tapeSha 里，J4 腿逐份复核
+# control／teardown 两档各带 r2 复跑，r1⇄r2 逐字节相同（E 复算腿逐行核）⇒ 一条 run: 行覆盖两跑
+b5e02769966e2f9a99cea31fb06c6a7da83315b8269b07d68f9f40a923e93199  evidence/p5d2_boot_lifecycle.json
+fcd785c20bdb9a37ccf317ad4afff3d57040e331db1b2b4c10fa48db3420393d  evidence/p5d2_boot_lifecycle.md
+ad588725999296862ceb8026a92f128833c8fa115b112e958ebcf535b7dbb4b4  evidence/p5d2_mutate.json
+run: b1dd7208a8719c94b030d899ff8e11b398495da9c9ebe535df730cea28344179  /tmp/p5d2/r1/control_pause.jsonl  # r2 复跑同 sha
+run: 4d197a0f0f342e553c1abba63c12b415c45e5470907a9dcf1979a49dd43bc4f8  /tmp/p5d2/r1/teardown_pause.jsonl  # r2 复跑同 sha
+run: af6aa39ab39206cdd98c3431ea7ea55d2341f22173b95e2180c8b5faf62213c9  /tmp/p5d2/r1/no-teardown_pause.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+run: a975faebc7a920ba18b491ada5e504f3b66606209b4fe0403b3ef922471b0a4c  /tmp/p5d2/r1/doublewrap_pause.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+run: 0c0848b391e3aa053e8af5d7ec4e29c2e22c52ee6de640de9207a18fdd5fc619  /tmp/p5d2/r1/control_over.jsonl  # r2 复跑同 sha
+run: e547c9241c275fb58d7828dba73074e606ad5eefb4310226a0639cd7e628edbe  /tmp/p5d2/r1/teardown_over.jsonl  # r2 复跑同 sha
+run: 9e74fe41bc4c15be042789f1cf76e5701aa7bc78556dd73fe9a654c4cb5c376e  /tmp/p5d2/r1/no-teardown_over.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+run: d5bf9b7eae040a5ede3cf254ba970b4ec0ff621fde8147bafcd798d528095e49  /tmp/p5d2/r1/doublewrap_over.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+run: f553d60bd9f01f611f4ece69b03164cbe291599b83d49471bb17fd0986e38915  /tmp/p5d2/r1/control_bossinj.jsonl  # r2 复跑同 sha
+run: de3b2bfb54b5ce46bab48924ab9dd2a9ce4509c4b38af82e5dfb40e53bf0ce36  /tmp/p5d2/r1/teardown_bossinj.jsonl  # r2 复跑同 sha
+run: 78fed6a56bff870f1b6ae4f228ce2d6fe99579b23d86784f4393d7e535e973a7  /tmp/p5d2/r1/no-teardown_bossinj.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+run: 611829edac9f321e4fc1229ced50a712d001ba4da8843f3fdfbc2ccf98f099fe  /tmp/p5d2/r1/doublewrap_bossinj.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+run: f3280669d8e362a99a2ab68a137b6a4029e16d90074ffaf6cabac0735a6eb94c  /tmp/p5d2/r1/control_play_l4.jsonl  # r2 复跑同 sha
+run: 2f5c9963a20ec945c6201cb149e770deffa61fba5ab8c59e3dc70833f6457c88  /tmp/p5d2/r1/teardown_play_l4.jsonl  # r2 复跑同 sha
+run: 58455717557f06cf7a7ce42e46a23f43f2fbb75f2129ad9436bcc74a99003937  /tmp/p5d2/r1/no-teardown_play_l4.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+run: c25e16a1ffa703f8b854739ccbda79cb313d44bbf18a61bafea0c07258ef1fbe  /tmp/p5d2/r1/doublewrap_play_l4.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+run: ace1ec32b64860a768c46681fee36d6ab013fb87e5762aaa6e8a690f3e0515fa  /tmp/p5d2/r1/control_play_l6.jsonl  # r2 复跑同 sha
+run: 408832e78f0715c41b07c412915b8527c0393f685205ee41e3209bada9da9513  /tmp/p5d2/r1/teardown_play_l6.jsonl  # r2 复跑同 sha
+run: 040f2d134f6daa4b9b1a13d9bc02191e906a223a4be965d0fa2258d6b6f1538e  /tmp/p5d2/r1/no-teardown_play_l6.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+run: 5698b2aa704255b79696dac6324987ea33d05e55219f6bf9186257a9087360dc  /tmp/p5d2/r1/doublewrap_play_l6.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+tool: caad12e34f78ca9306767b028b64a36e3b80a6f7d137dd64260e8333425a7538  tools/p5d2_boot_lifecycle.js
+tool: 8fae40e71d4b53797ccc33d6c8ad7980953087c8707127fa89146b49421d0c6a  tools/gate_installer.js
+tool: 897a843ca0f0a8a056e6256cda55dbb0495205923beb77ae4265d958818b4d8a  tools/p5d2_summarize.js
+tool: 52dc550b77a6fa3e4e996e5e2e413610412f7de1a7c1996d3d66fbc6284a448a  tools/p5d2_mutate.py
+tool: 1338e8e978f02c51304738e46fca7fde857dab98e7d4c9d0b74456caf70207d1  tools/p5d2_run_all.sh
+tool: 43548d526c7bff45413a2e47b8cfd35cfef234eea04ea9a871557e00452c2063  tools/paramlife_static.js
+rerun: cd implementations/js/games/doubledragon_js/workshop
+rerun: OUT=/tmp/p5d2 JOBS=30 bash tools/p5d2_run_all.sh                     # 5 带 × 4 档＋control/teardown 复跑＝30 份
+rerun: node tools/p5d2_summarize.js --in /tmp/p5d2/r1 --r2 /tmp/p5d2/r2 --out evidence/p5d2_boot_lifecycle
+rerun: python3 tools/p5d2_mutate.py --out evidence/p5d2_mutate.json           # 期望红集先 --measure 实测后钉
+rerun-verify: OUT=/tmp/p5d2v JOBS=8 BANDS="pause over" bash tools/p5d2_run_all.sh ⇒ 12/12 份与上列 run: 行逐字节相同（cmp，四档全覆盖；并发从 30 降到 8 不影响读数）
