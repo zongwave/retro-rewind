@@ -1,0 +1,108 @@
+evidence/p100_checksums.txt:10  input: evidence/p100_tx_y_channel_tape_advL4.jsonl
+evidence/p100_checksums.txt:11  input: tapes/tape_play1.json
+evidence/p100_checksums.txt:12  input: evidence/p99_dist7_val_channel_tape_play1.jsonl
+evidence/p100_checksums.txt:13  input: /tmp/p100_run/A_tape_play1_f6000.jsonl
+evidence/p100_checksums.txt:14  input: evidence/p100_tx_y_channel_tape_play1.jsonl
+evidence/p100_checksums.txt:3  input: tapes/tape_fuzz_long.json
+evidence/p100_checksums.txt:4  input: evidence/p99_dist7_val_channel_tape_fuzz_long.jsonl
+evidence/p100_checksums.txt:5  input: /tmp/p100_run/A_tape_fuzz_long_f2600.jsonl
+evidence/p100_checksums.txt:6  input: evidence/p100_tx_y_channel_tape_fuzz_long.jsonl
+evidence/p100_checksums.txt:7  input: tapes/tape_advL4.json
+evidence/p100_checksums.txt:8  input: evidence/p99_dist7_val_channel_tape_advL4.jsonl
+evidence/p100_checksums.txt:9  input: /tmp/p100_run/A_tape_advL4_f4200.jsonl
+evidence/p101_checksums.txt:10  input: evidence/p99_dist7_val_channel_tape_advL4.jsonl
+evidence/p101_checksums.txt:11  input: evidence/p100_tx_y_channel_tape_advL4.jsonl
+evidence/p101_checksums.txt:12  input: /tmp/p101_run/A_bfstream_tape_advL4_f4200.jsonl
+evidence/p101_checksums.txt:13  input: /tmp/p101_run/A_tape_advL4_f4200.jsonl
+evidence/p101_checksums.txt:14  input: evidence/p101_bf_channel_tape_advL4.jsonl
+evidence/p101_checksums.txt:15  input: tapes/tape_play1.json
+evidence/p101_checksums.txt:16  input: evidence/p99_dist7_val_channel_tape_play1.jsonl
+evidence/p101_checksums.txt:17  input: evidence/p100_tx_y_channel_tape_play1.jsonl
+evidence/p101_checksums.txt:18  input: /tmp/p101_run/A_bfstream_tape_play1_f6000.jsonl
+evidence/p101_checksums.txt:19  input: /tmp/p101_run/A_tape_play1_f6000.jsonl
+evidence/p101_checksums.txt:20  input: evidence/p101_bf_channel_tape_play1.jsonl
+evidence/p101_checksums.txt:3  input: tapes/tape_fuzz_long.json
+evidence/p101_checksums.txt:4  input: evidence/p99_dist7_val_channel_tape_fuzz_long.jsonl
+evidence/p101_checksums.txt:5  input: evidence/p100_tx_y_channel_tape_fuzz_long.jsonl
+evidence/p101_checksums.txt:6  input: /tmp/p101_run/A_bfstream_tape_fuzz_long_f2600.jsonl
+evidence/p101_checksums.txt:7  input: /tmp/p101_run/A_tape_fuzz_long_f2600.jsonl
+evidence/p101_checksums.txt:8  input: evidence/p101_bf_channel_tape_fuzz_long.jsonl
+evidence/p101_checksums.txt:9  input: tapes/tape_advL4.json
+evidence/p102_checksums.txt:10  input: evidence/p102_9b_channel_tape_advL4.jsonl
+evidence/p102_checksums.txt:11  input: tapes/tape_play1.json
+evidence/p102_checksums.txt:12  input: /tmp/p102_acc/A_9b_tape_play1.jsonl
+evidence/p102_checksums.txt:13  input: /tmp/p102_acc/B_9b_tape_play1.jsonl
+evidence/p102_checksums.txt:14  input: evidence/p102_9b_channel_tape_play1.jsonl
+evidence/p102_checksums.txt:3  input: tapes/tape_fuzz_long.json
+evidence/p102_checksums.txt:4  input: /tmp/p102_acc/A_9b_tape_fuzz_long.jsonl
+evidence/p102_checksums.txt:5  input: /tmp/p102_acc/B_9b_tape_fuzz_long.jsonl
+evidence/p102_checksums.txt:6  input: evidence/p102_9b_channel_tape_fuzz_long.jsonl
+evidence/p102_checksums.txt:7  input: tapes/tape_advL4.json
+evidence/p102_checksums.txt:8  input: /tmp/p102_acc/A_9b_tape_advL4.jsonl
+evidence/p102_checksums.txt:9  input: /tmp/p102_acc/B_9b_tape_advL4.jsonl
+evidence/p5d2_boot_lifecycle_checksums.txt:33  rerun: cd implementations/js/games/doubledragon_js/workshop
+evidence/p5d2_boot_lifecycle_checksums.txt:34  rerun: OUT=/tmp/p5d2 JOBS=30 bash tools/p5d2_run_all.sh # 5 带 × 4 档＋control/teardown 复跑＝30 份
+evidence/p5d2_boot_lifecycle_checksums.txt:35  rerun: node tools/p5d2_summarize.js --in /tmp/p5d2/r1 --r2 /tmp/p5d2/r2 --out evidence/p5d2_boot_lifecycle
+evidence/p5d2_boot_lifecycle_checksums.txt:36  rerun: python3 tools/p5d2_mutate.py --out evidence/p5d2_mutate.json # 期望红集先 --measure 实测后钉
+evidence/p5d2_boot_lifecycle_checksums.txt:37  rerun-verify: OUT=/tmp/p5d2v JOBS=8 BANDS="pause over" bash tools/p5d2_run_all.sh ⇒ 12/12 份与上列 run: 行逐字节相同（cmp，四档全覆盖；并发从 30 降到 8 不影响读数）
+evidence/p5d3_res_pin_checksums.txt:42  rerun: cd implementations/js/games/doubledragon_js/workshop
+evidence/p5d3_res_pin_checksums.txt:43  rerun: OUT=/tmp/p5d3 JOBS=30 bash tools/p5d3_run_all.sh # 5 带 × 4 档＋control/teardown 复跑＝30 份
+evidence/p5d3_res_pin_checksums.txt:44  rerun: node tools/p5d3_summarize.js --in /tmp/p5d3/r1 --r2 /tmp/p5d3/r2 --out evidence/p5d3_res_pin
+evidence/p5d3_res_pin_checksums.txt:45  rerun: python3 tools/p5d3_mutate.py --out evidence/p5d3_mutate.json # 期望红集先 --measure 实测后钉
+evidence/p5d3_res_pin_checksums.txt:46  rerun: node tools/gate_installer_selftest.js --battery --json evidence/gate_installer_selftest.json
+evidence/p5d3_res_pin_checksums.txt:47  rerun-verify: OUT=/tmp/p5d3v JOBS=10 BANDS="pause over" bash tools/p5d3_run_all.sh ⇒ 12/12 份（8 份 r1＝四档×2 带 ＋ 4 份 r2）与上列 run: 行的 sha256 逐条相同（sha256sum 逐条比对
+evidence/p5d5_pack_checksums.txt:14  counts: pinned=234 archived=66 lost=168 reproduced=11 repoObtainable=90（pinned＋repoObtainable＝324＝四种前缀在全部 checksums 里的出现次数，账要平）
+evidence/p5d5_pack_checksums.txt:15  counts: raw=16354566B → tgz=653427B；node=v22.23.2；6 批 long-run 100% 入档
+evidence/p5d5_pack_checksums.txt:16  coverage: 入档按前缀 {'run': 62, 'probe': 4}；未入档按前缀 {'input': 154, 'leg': 14}（全为 ABSENT，SHA-MISMATCH 0 条）
+evidence/p5d5_pack_checksums.txt:19  archived-from: p5b166_entry_paths 3/3 条 raw=226969B（重放件 3） # 逐条 sha 见 evidence/p5b166_entry_paths_checksums.txt
+evidence/p5d5_pack_checksums.txt:20  archived-from: p5b167_dispatch_ingress 8/8 条 raw=14898907B（重放件 8） # 逐条 sha 见 evidence/p5b167_dispatch_ingress_checksums.txt
+evidence/p5d5_pack_checksums.txt:21  archived-from: p5b168_gate_family 8/8 条 raw=466904B（重放件 0） # 逐条 sha 见 evidence/p5b168_gate_family_checksums.txt
+evidence/p5d5_pack_checksums.txt:22  archived-from: p5d1_gate_selfcheck 7/7 条 raw=23335B（重放件 0） # 逐条 sha 见 evidence/p5d1_gate_selfcheck_checksums.txt
+evidence/p5d5_pack_checksums.txt:23  archived-from: p5d2_boot_lifecycle 20/20 条 raw=491438B（重放件 0） # 逐条 sha 见 evidence/p5d2_boot_lifecycle_checksums.txt
+evidence/p5d5_pack_checksums.txt:24  archived-from: p5d3_res_pin 20/20 条 raw=247013B（重放件 0） # 逐条 sha 见 evidence/p5d3_res_pin_checksums.txt
+evidence/p5d5_pack_checksums.txt:26  verify: node tools/p5d5_pack.js --verify # 解包 + 逐条对 run:/probe: 钉值 + 查包内多余条目 ⇒ UNPACK VERIFY ok archived_ok=66/66 extra=0
+evidence/p5d5_pack_checksums.txt:27  verify: tar xzf evidence/p5d5_run_streams.tar.gz && cd p5d5_run_streams && sha256sum -c MANIFEST.sha256 # 66/66 OK（rc=0）
+evidence/p5d5_pack_checksums.txt:28  determinism: node tools/p5d5_pack.js --selfcheck # 同输入打两遍比字节 ⇒ SELFCHK ok（tar 头 mtime=0/uid=gid=0/uname=gname=""/ustar00，gzip MTIME=0，条目按名排序）
+evidence/p5d5_pack_checksums.txt:30  reproduced: 11 条（p5b166_entry_paths 3／p5b167_dispatch_ingress 8）原件在打包前已被 /tmp 回收 ⇒ 按 evidence/p5d5_reproduced.txt 逐条记录的重放命令、用**入库工具字节**重放（tools/p166_ent
+evidence/p5d5_pack_checksums.txt:31  lost: 168 条全为 ABSENT（26 批：p5b71..p5b82 的 leg:/input: ＋ p5b83..p98 里以相对名钉住、如今仓内解析不到的 input:；sha 仍在各自 checksums 里）——本批**未尝试**重放：那些批次的仪器与钉档带子历经改名/换 s
+evidence/p5d5_pack_checksums.txt:32  rerun-caveat: 归档里 p5d2_boot_lifecycle 的 20 份用 gate_installer@8fae40e71d4b5379 跑（其 tail.installerSha 内嵌该值）⇒ 重跑 p5d2 需先 `git checkout ea828b4b -- tools/gate
+evidence/p5d5_pack_checksums.txt:33  not-archived: 各批的 r2／legacy2 复跑副本不单独入档（同批 run: 行本来就注"r2 复跑同 sha"，字节相同的东西不占两份仓库存量）；未被上述四种前缀钉过的 /tmp 中间产物不在口径内
+evidence/p5d5_pack_checksums.txt:35  limit: --pack 只能在作者这台机器上跑（条目路径是本机路径）⇒ 第三方拿到的是"归档 + 两条 verify 命令"，不是"自己重跑打包器"；重跑各批仪器请按各自 checksums 的 rerun: 行
+evidence/p5d5_pack_checksums.txt:36  limit: 归档证明的是"这批 sha 有对应数据、且数据可逐字节验"，不证明当年那次运行的结论对真机成立（各批"本批不证明"清单照原处读）；归档也不给任何新读数——它只是把已有的 sha 钉变成可获取的数据
+evidence/p5d6_ci_battery_checksums.txt:10  reading-smoke: node v22.23.2／364 件 node --check 全过／真对象 15 断言全绿＋16 格 BASE 1 CAUGHT 12 BLIND 3 BAD 0／归档件 archived_ok=66/66 lost_registered=168 extra=0／wall≈1
+evidence/p5d6_ci_battery_checksums.txt:11  reading-full: gates=23 rc=0 wall=3203s（JOBS=8）／p5d2 与 p5d3 各 runs: r1=20 r2=10 pass=30＋SUMMARIZE ok 5 带／两件电池 TALLY p5d2 {BASE 1,CAUGHT 72,REGISTER 7,BLIND
+evidence/p5d6_ci_battery_checksums.txt:14  verify: bash tools/ci_js_battery.sh # 缺省 smoke；末行 CI BATTERY ok tier=smoke gates=11
+evidence/p5d6_ci_battery_checksums.txt:15  verify-full: OUT=/tmp/p5d6_full JOBS=8 bash tools/ci_js_battery.sh full # 需干净 /tmp/p5d2 与 /tmp/p5d3；约 53 min（JOBS=8）
+evidence/p5d6_ci_battery_checksums.txt:16  blind: 不证明复刻本体正确（合成机断言＋语法门而已）；不证明 CI 已绿（仓内仍无这条 workflow）；不覆盖 _tests/ 三件（它们 require 作者本机绝对路径的 puppeteer 与 chromium，并要 127.0.0.1:8080）
+evidence/p5d6_ci_battery_checksums.txt:8  gates: smoke=11 门（缺省，不跑 long-run）／full=23 门（smoke＋p5d2 全 5 带＋p5d3 全 5 带＋两件突变电池）
+evidence/p5d6b_manifest_checksums.txt:12  gates: smoke=12 门（git 检出）／11 门（非 git 检出：repo_clean 记 NA 不计门数）／full=24 门（＝p5d6 的 23＋净增 1）
+evidence/p5d6b_manifest_checksums.txt:13  reading-smoke: node v22.23.2／364 件 node --check 全过／installer 15 断言＋16 格 {BASE 1,CAUGHT 12,BLIND 3}／pack archived_ok=66/66 extra=0 lost_registered=168／manif
+evidence/p5d6b_manifest_checksums.txt:14  negative-tests: T-A 源加一行不清单⇒RED archive_manifest_stale rc=1／T-B 错 sha＋同步重导出⇒stale 仍 ok 而 RED archive_manifest_sha rc=1 条目=5/4 失败行=1／T-C 把源洗成 --strict rc=0⇒R
+evidence/p5d6b_manifest_checksums.txt:15  not-rerun: p5d2/p5d3/full 本批未重跑（要干净 /tmp/p5d2 与 /tmp/p5d3，约 53 min）⇒ p5d6_ci_battery.md 的 full=23 门读数出自脚本字节 b032415e…，现脚本 a195434f…；重跑时期望 gates=24
+evidence/p5d6b_manifest_checksums.txt:16  finding-coreutils: coreutils 8.32 sha256sum --strict 把**空行**算 improperly formatted（一枚合法 sha 行＋一个空行 ⇒ WARNING: 1 line，rc=1）⇒ 清单禁空行；将来洗源时删空行是必需一步
+evidence/p5d6b_manifest_checksums.txt:18  verify: LC_ALL=C sha256sum --strict --quiet -c evidence/p5d5_pack_manifest.sha256 # 期望零输出 rc=0（4 条全真校）
+evidence/p5d6b_manifest_checksums.txt:19  verify-gate: bash tools/ci_js_battery.sh # 缺省 smoke；末行 CI BATTERY ok tier=smoke gates=12（git 检出）
+evidence/p5d6b_manifest_checksums.txt:20  blind: 不证明复刻本体正确；不证明 CI 已绿（仓内仍无 JS 侧 workflow）；不覆盖 _tests/ 三件；只保证这 4 条 pin 指向的字节没坏，168 条 ABSENT 的账仍在 p5d5_pack.js --verify 与覆盖账里
+evidence/p5d6c_full_rerun_checksums.txt:14  reading-runA: 作者 worktree／OUT=/tmp/p5d6b_full／JOBS=8／14:48:14Z→15:40:13Z wall≈3118s ⇒ 前 24 门 ok＋RED repo_clean ⇒ rc=1（红因：提案件 p5d7_…yml 落盘 15:10:23Z 晚于 DIR
+evidence/p5d6c_full_rerun_checksums.txt:15  reading-runB: git worktree /tmp/p5d7_wt@7e94e3b1（起跑 status 0 行）／OUT=/tmp/p5d7_full／JOBS=8／15:42:52Z→16:34:34Z ⇒ CI BATTERY ok tier=full gates=25 wall=3102
+evidence/p5d6c_full_rerun_checksums.txt:16  reading-both: 两件跑批 runs: r1=20 r2=10 pass=30；SUMMARIZE ok bands=pause,over,bossinj,play_l4,play_l6；电池 p5d2 {BASE 1,CAUGHT 72,REGISTER 7,BLIND 5,GREEN 5}／p
+evidence/p5d6c_full_rerun_checksums.txt:17  duipai-runA: R2=/tmp/p5d6b_run_d2 R3=/tmp/p5d6b_run_d3 ⇒ p5d3 未归一 20/20 相同／p5d2 归一后 20/20 相同／差异形状异常:无 ⇒ rc=0（未归一时 20/20 全不同，每份恰 2 行全命中 installerSha：归档 8f
+evidence/p5d6c_full_rerun_checksums.txt:18  duipai-runB: R2=/tmp/p5d7_run_d2 R3=/tmp/p5d7_run_d3 ⇒ 同上三行全绿 ⇒ rc=0
+evidence/p5d6c_full_rerun_checksums.txt:19  negative-duipai: N-A 在 p5d3 重跑件中间翻一枚字节 ⇒ p5d3 19/20＋RED rc=1／N-B 在 p5d2 重跑件里挑一枚不含该字段的行翻字节 ⇒ 归一后 19/20＋"差异形状异常 teardown_pause.jsonl(diff行=4 非该字段行=2)" 两条红 rc=1
+evidence/p5d6c_full_rerun_checksums.txt:20  remote-bytes: 免鉴权 tarball 本轮截断在 4,516,546 B（-C - 续传 6 次同一处断）⇒ 改走 git fetch origin main＋git archive FETCH_HEAD | tar -x 到 mktemp（FETCH_HEAD=7e94e3b1，无 .git
+evidence/p5d6c_full_rerun_checksums.txt:21  gates: smoke=12（git）／11（非 git）；full=25（git）／24（非 git）
+evidence/p5d6c_full_rerun_checksums.txt:23  verify-gate: OUT=/tmp/x JOBS=8 bash tools/ci_js_battery.sh full # 需干净 /tmp/p5d2 与 /tmp/p5d3；git 检出末行 gates=25 rc=0（约 52 min @JOBS=8）
+evidence/p5d6c_full_rerun_checksums.txt:24  verify-duipai: R2=<重跑p5d2目录> R3=<重跑p5d3目录> bash tools/p5d6c_duipai.sh # 缺省 /tmp/p5d2／/tmp/p5d3；期望末行 DUIPAI rc=0
+evidence/p5d6c_full_rerun_checksums.txt:25  blind: 不证明复刻本体正确；不证明 JS 闸门进了 CI（.github/workflows/ 一字未动）；对拍只证明仪器产出字节可复现，不证明被测对象正确；不覆盖 _tests/ 三件
+evidence/p99_checksums.txt:10  input: evidence/p99_dist7_val_channel_tape_advL4.jsonl
+evidence/p99_checksums.txt:11  input: tapes/tape_play1.json
+evidence/p99_checksums.txt:12  input: evidence/p98_dist7_rp_channel_tape_play1.jsonl
+evidence/p99_checksums.txt:13  input: /tmp/p99_acc4/A_tape_play1_f6000.jsonl
+evidence/p99_checksums.txt:14  input: evidence/p99_dist7_val_channel_tape_play1.jsonl
+evidence/p99_checksums.txt:3  input: tapes/tape_fuzz_long.json
+evidence/p99_checksums.txt:4  input: evidence/p98_dist7_rp_channel_tape_fuzz_long.jsonl
+evidence/p99_checksums.txt:5  input: /tmp/p99_acc4/A_tape_fuzz_long_f2600.jsonl
+evidence/p99_checksums.txt:6  input: evidence/p99_dist7_val_channel_tape_fuzz_long.jsonl
+evidence/p99_checksums.txt:7  input: tapes/tape_advL4.json
+evidence/p99_checksums.txt:8  input: evidence/p98_dist7_rp_channel_tape_advL4.jsonl
+evidence/p99_checksums.txt:9  input: /tmp/p99_acc4/A_tape_advL4_f4200.jsonl

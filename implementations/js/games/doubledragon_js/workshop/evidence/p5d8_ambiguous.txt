@@ -1,0 +1,176 @@
+evidence/p5b167_dispatch_ingress_checksums.txt:12  probe: ed3de5cd285c641766758f0a7c844136b7993f0ddfbfad487a31fe6b5d9d2eb3  /tmp/p167_v3/probe_v2.txt   # 两份探针输出 sha 亦在 json 的 probe.v2/v3.fileSha
+evidence/p5b168_gate_family_checksums.txt:12  probe: 53a974fd550a4d8cc8c0fc3cdda0cb9e0d7f79e87914e7d7c5717aece495af83  /tmp/p168_v2/probe_v2.txt   # 两份探针输出 sha 亦在 json 的 probe.v2/v3.fileSha
+evidence/p5b38_checksums.txt:4  3baf6601ae1104ff34c73feba9679cfaa81aecbf018dec3a83d578f155a2c645    558844  lec_play1_3227-6000.jsonl（行数 2489）
+evidence/p5b39_checksums.txt:4  3015478c868c9b03db31ed46afdbfd0b020dc20152c2c1e704c924fcb158887d    565635  lec_play1_3227-6000.jsonl（行数 2489）
+evidence/p5b40_checksums.txt:10  190d1643782bcbba9a35ca8ed4ec474251bbf2eaad811d9d97e59a9425572ef8        5685  evidence/p5b40_mut.txt（行 41）
+evidence/p5b40_checksums.txt:11  7dad19da4bca01ff20f52e5ee591d69e655019632b216c0ccd33291812764fb2       13821  evidence/p5b40_bfvalue_lifecycle.md（行 186）
+evidence/p5b40_checksums.txt:14  3f3055ff9375c74b60a9e821bb8e32b49b75ba38ecd2d593e5b3724094703210       22889  主窗 jsonl（行 81＝W12＋L69，全部走完三连）
+evidence/p5b40_checksums.txt:6  a85727a7947aa1842e2f9d520c4d953924312df13132dc2ca8c834094adb4f23       35729  tools/bfvalue_chain.js（行 468）
+evidence/p5b40_checksums.txt:7  d2d08e77d0bb85982ed1d632b84056ebe5a46c28590c9e8e50d218874a4c2a86       12330  evidence/p5b40_play1.txt（行 49）
+evidence/p5b40_checksums.txt:8  cdd0c7e21af6bab2441f1b338b125eefa94a057eef65a9c4a36111ec8a0c156e       41413  evidence/p5b40_fullwin.txt（行 53）
+evidence/p5b40_checksums.txt:9  db6490bd0e5eb35f6e58a2848bd174f17f1c46d58574f5de4cc44f503bcf069d        6922  evidence/p5b40_smoke.txt（行 42）
+evidence/p5b41_checksums.txt:10  9c6d1d840adc71943fec19a2228f06eb6fad35a9938ce841fd441f4e8a6891fe        4285  evidence/p5b41_smoke.txt（行 26，1/7 PASS＋六条空判据）
+evidence/p5b41_checksums.txt:11  31259a72c22c954af05cd4384b0faa4943e5e64328bb3fe2921752fe0de82dad        4675  evidence/p5b41_mut.txt（行 45，15 条漏抓 0）
+evidence/p5b41_checksums.txt:12  2b61209b18e002e648f51297dcaf26fa3388cd3cb42d99a755a9b1f51c31dfad       20367  evidence/p5b41_recstream_chain.md（行 279）
+evidence/p5b41_checksums.txt:25  54e35c462f9a7b5946a4d557e0fda3b193c424c1272a159ef848d6d28ea78678       11017  主窗 jsonl（行 87＝W12＋G1＋E1＋R2＋S2＋L69）
+evidence/p5b41_checksums.txt:26  ba3e59dd210896ba4f7acd3ded688b98dfb7a2fe4eca2f1fa6d2663a226bf34c       90900  全带 jsonl（行 787＝W16＋G2＋E2＋R4＋S4＋L759）
+evidence/p5b41_checksums.txt:7  3819ebb58a65e5a5280ef7cdb17ea998f0bbac03e170edc02e2daf14bf366d91     32821  tools/recstream_chain.js（行 418）
+evidence/p5b41_checksums.txt:8  e7a5a7885326c2df6ee45a97f623508c1e1a50d207fc13b20d360ba72b97f198        4710  evidence/p5b41_play1.txt（行 33，7/7 PASS）
+evidence/p5b41_checksums.txt:9  2756484271795b9a2b70479c2107252023c9e3a45185a0ecad82c2b5fac5561e        5828  evidence/p5b41_fullwin.txt（行 39，9/9 PASS）
+evidence/p5b42_checksums.txt:10  fe6b9190c05c642d320470fa4fb9fc6e5c106345661d3a265fc250b935d3a13e      3999  evidence/p5b42_fullwin.txt（行 30）　全带读数（9/9 PASS）
+evidence/p5b42_checksums.txt:11  b17f226ed0072e291c9e1e064035781d0c693cd778e55b1af6fb6605f8e7be99      2944  evidence/p5b42_smoke.txt（行 22）　冒烟读数（5/7 PASS，两条 FAIL 全是「样本=0 ⇒ 空判据」）
+evidence/p5b42_checksums.txt:12  7f1d2c8332233db0a3498f93a36104de485eef55c39900f3944290957e80ed33      3455  evidence/p5b42_mut.txt（行 35）　变异电池 15 条（漏抓 0）
+evidence/p5b42_checksums.txt:13  599ba886b64fb60a4d2e46c81a56a2e30264c7794112c2ada30a79af60bea119     17528  evidence/p5b42_idxwriter_chain.md（行 242）　证据文
+evidence/p5b42_checksums.txt:26  b5118d51490bb62377a128b2a94b777ebf8674d51e576bc1c7a163989f049948      1696  /tmp/p5b42_main1.jsonl（行 8）　主窗 jsonl（不入库，只记 sha；行 8＝W6＋G2）
+evidence/p5b42_checksums.txt:27  1258085ad5f58772f7d4afdfe1e8de0c669e698094a5acfecadc5a10bac0e36a      2736  /tmp/p5b42_full1.jsonl（行 13）　全带 jsonl（不入库，只记 sha；行 13＝W9＋G4）
+evidence/p5b42_checksums.txt:8  77cf37b2a34049eacf85f51c0b1d19f30fcad6fec2755bbffdf2cc092bcf45bb     26076  tools/idxwriter_chain.js（行 335）　工具（本批新建，不动任何已发表工具）
+evidence/p5b42_checksums.txt:9  a8c5dc19c5ba75dde9bc0f0863a7b63b75f5554a653475c02bb76e2871f567a9      3752  evidence/p5b42_play1.txt（行 28）　主窗读数（9/9 PASS）
+evidence/p5b43_checksums.txt:28  a4051518689f071589a86ba08c97668f77b62c119791e60d563bd7f86874bf1e  jsonl  smoke_a (不入库)  bytes=412  —
+evidence/p5b43_checksums.txt:29  a4051518689f071589a86ba08c97668f77b62c119791e60d563bd7f86874bf1e  jsonl  smoke_b (不入库)  bytes=412  —
+evidence/p5b43_checksums.txt:30  6d6c014aa57715fcd5378cee66ffd77403777a50b85b9bddc7e568bed822787d  jsonl  main_a (不入库)  bytes=539  —
+evidence/p5b43_checksums.txt:31  6d6c014aa57715fcd5378cee66ffd77403777a50b85b9bddc7e568bed822787d  jsonl  main_b (不入库)  bytes=539  —
+evidence/p5b43_checksums.txt:32  b1d3e94331c8f56e1e7fe25fb0bda63fa950bf9ff249148c38bea40bdc888d04  jsonl  full_a (不入库)  bytes=541  —
+evidence/p5b43_checksums.txt:33  b1d3e94331c8f56e1e7fe25fb0bda63fa950bf9ff249148c38bea40bdc888d04  jsonl  full_b (不入库)  bytes=541  —
+evidence/p5b43_checksums.txt:34  b47d2b714703daef02c00421b1722415dde2834b19a730ec7ff18df5628a67e2  jsonl  poke_a_s1entry (不入库)  bytes=651  —
+evidence/p5b43_checksums.txt:35  b47d2b714703daef02c00421b1722415dde2834b19a730ec7ff18df5628a67e2  jsonl  poke_b_s1entry (不入库)  bytes=651  —
+evidence/p5b43_checksums.txt:36  965f53a47ab493a0156bac5b0c0b6a1088069d84d4b836238e87580474ab21e1  jsonl  poke_a_s1station (不入库)  bytes=770  —
+evidence/p5b43_checksums.txt:37  965f53a47ab493a0156bac5b0c0b6a1088069d84d4b836238e87580474ab21e1  jsonl  poke_b_s1station (不入库)  bytes=770  —
+evidence/p5b43_checksums.txt:38  9b08dda25aadb3e088fb5135950ff3baf836c2fb9d2150fb1d5bf379eac66ea8  jsonl  poke_a_s1station0 (不入库)  bytes=95729  —
+evidence/p5b43_checksums.txt:39  9b08dda25aadb3e088fb5135950ff3baf836c2fb9d2150fb1d5bf379eac66ea8  jsonl  poke_b_s1station0 (不入库)  bytes=95729  —
+evidence/p5b43_checksums.txt:40  79a6abe1a0f151c557535c2268ee5d9c8b15e6f9c3accf35e039d66063aa9079  jsonl  poke_a_s2 (不入库)  bytes=772  —
+evidence/p5b43_checksums.txt:41  79a6abe1a0f151c557535c2268ee5d9c8b15e6f9c3accf35e039d66063aa9079  jsonl  poke_b_s2 (不入库)  bytes=772  —
+evidence/p5b43_checksums.txt:42  31bfc7936ed961b5375292491dff37bd5d41755277e1e185325ca966e4351f83  jsonl  poke_a_s3hi (不入库)  bytes=773  —
+evidence/p5b43_checksums.txt:43  31bfc7936ed961b5375292491dff37bd5d41755277e1e185325ca966e4351f83  jsonl  poke_b_s3hi (不入库)  bytes=773  —
+evidence/p5b43_checksums.txt:44  7c0da40a59efc2c004a2ca31e742b4cc011d2e22011b46eddb32bb062deeff4a  jsonl  poke_a_s3lo (不入库)  bytes=679  —
+evidence/p5b43_checksums.txt:45  7c0da40a59efc2c004a2ca31e742b4cc011d2e22011b46eddb32bb062deeff4a  jsonl  poke_b_s3lo (不入库)  bytes=679  —
+evidence/p5b43_checksums.txt:46  fd5299b8af65633de9f51175de17d8e55af4738170584c99b28e1a16071d78e4  jsonl  poke_a_s3eq (不入库)  bytes=681  —
+evidence/p5b43_checksums.txt:47  fd5299b8af65633de9f51175de17d8e55af4738170584c99b28e1a16071d78e4  jsonl  poke_b_s3eq (不入库)  bytes=681  —
+evidence/p5b83_checksums.txt:11  input: e990005377d02f5c827f6e8f78613617a469c422555c1b61a4aa5e407b898f87  aw_tape_advL4.jsonl（tools/p83_anglewrites.js --tape tape_advL4 --frames 11200 现产的事件流；两跑
+evidence/p5b83_checksums.txt:12  input: 0f925431ec1d2db071e999f6b7f07bfec0170b8449b2d037f5bee17d7d9c8d96  aw_tape_play_l12.jsonl（tools/p83_anglewrites.js --tape tape_play_l12 --frames 13200 现产的
+evidence/p5b83_checksums.txt:13  input: f72ac5f994a58ad50a46541ffbadc193365d6bf503d20a1a93aa4930f8f3f892  aw_tape_2p.jsonl（tools/p83_anglewrites.js --tape tape_2p --frames 11000 现产的事件流；两跑逐字节同，故
+evidence/p5b83_checksums.txt:14  input: 2a97b1c7dca60b3271c15920993cc31434fc38ae066fe829d40a0b9d88b55dd6  tapes/dd2_rowhandler_live_v1.jsonl（领域线 P5c13 live golden，本批只读；变了必须单独说）
+evidence/p5b83_checksums.txt:15  input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（回放带本体）
+evidence/p5b83_checksums.txt:16  input: 691ef77ce56645fe7b559ea00f361f9c6fa3ba504ea0aeb476b9af8a10f2919a  tapes/tape_play_l12.json（回放带本体）
+evidence/p5b83_checksums.txt:17  input: 4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  tapes/tape_2p.json（回放带本体）
+evidence/p5b84_checksums.txt:11  input: 63a578323e0cacae808f282c481ac365d296c00c793ee3023c5374b79a0964b4  ylet_tape_advL4.jsonl（tools/p84_ylet_writes.js --tape tape_advL4 --frames 11200 现产；两跑逐字
+evidence/p5b84_checksums.txt:12  input: 6ef9402a2393192c4f739d1fd59a664fdd9a6ac632f02103107135674e5625e1  ylet_tape_play_l12.jsonl（同上，--frames 13200）
+evidence/p5b84_checksums.txt:13  input: 61a2ada783893384650ac9b1fe43287423ac184ff5e52bbd4e1207cefb3ac557  ylet_tape_2p.jsonl（同上，--frames 11000）
+evidence/p5b84_checksums.txt:14  input: e990005377d02f5c827f6e8f78613617a469c422555c1b61a4aa5e407b898f87  aw_tape_advL4.jsonl（跨工具证人档＝P5b83 采集器 tools/p83_anglewrites.js 本批现产；sha 与 evidence/p5b83
+evidence/p5b84_checksums.txt:15  input: 0f925431ec1d2db071e999f6b7f07bfec0170b8449b2d037f5bee17d7d9c8d96  aw_tape_play_l12.jsonl（同上，与 p5b83 钉值相同）
+evidence/p5b84_checksums.txt:16  input: f72ac5f994a58ad50a46541ffbadc193365d6bf503d20a1a93aa4930f8f3f892  aw_tape_2p.jsonl（同上，与 p5b83 钉值相同）
+evidence/p5b84_checksums.txt:17  input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（回放带本体；①步校验）
+evidence/p5b84_checksums.txt:18  input: 691ef77ce56645fe7b559ea00f361f9c6fa3ba504ea0aeb476b9af8a10f2919a  tapes/tape_play_l12.json（回放带本体；①步校验）
+evidence/p5b84_checksums.txt:19  input: 4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  tapes/tape_2p.json（回放带本体；①步校验）
+evidence/p5b85_checksums.txt:14  input: 05fc7bc070c6597100e7ed8abffaed67454334dd77118f17c4569bc92a55c86a  x_tape_advL4.jsonl（tools/p85_e2_writes.js --tape tape_advL4 --frames 11200 现产；两跑逐字节同＝确定
+evidence/p5b85_checksums.txt:15  input: aef2bf6feae2289444e39d852659e73dd000a45b802f45ae12f24571ee958a15  x_tape_play_l12.jsonl（同上，--frames 13200）
+evidence/p5b85_checksums.txt:16  input: edbd488def7ea6fdfe6771028ec89c2cad4aa83e688008a482e0b0d531120e9e  x_tape_2p.jsonl（同上，--frames 11000）
+evidence/p5b85_checksums.txt:18  input: 6ef9402a2393192c4f739d1fd59a664fdd9a6ac632f02103107135674e5625e1  ylet_tape_play_l12.jsonl（同上，--frames 13200）
+evidence/p5b85_checksums.txt:19  input: 61a2ada783893384650ac9b1fe43287423ac184ff5e52bbd4e1207cefb3ac557  ylet_tape_2p.jsonl（同上，--frames 11000）
+evidence/p5b85_checksums.txt:20  input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（录像带原件，①步按本行校验）
+evidence/p5b85_checksums.txt:21  input: 691ef77ce56645fe7b559ea00f361f9c6fa3ba504ea0aeb476b9af8a10f2919a  tapes/tape_play_l12.json（同上）
+evidence/p5b85_checksums.txt:22  input: 4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  tapes/tape_2p.json（同上）
+evidence/p5b86_checksums.txt:13  input: 6ef9402a2393192c4f739d1fd59a664fdd9a6ac632f02103107135674e5625e1  ylet_tape_play_l12.jsonl（同上，--frames 13200）
+evidence/p5b86_checksums.txt:14  input: 61a2ada783893384650ac9b1fe43287423ac184ff5e52bbd4e1207cefb3ac557  ylet_tape_2p.jsonl（同上，--frames 11000）
+evidence/p5b86_checksums.txt:15  input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（录像带原件，①步按本行校验存在与 sha）
+evidence/p5b86_checksums.txt:16  input: 691ef77ce56645fe7b559ea00f361f9c6fa3ba504ea0aeb476b9af8a10f2919a  tapes/tape_play_l12.json（同上）
+evidence/p5b86_checksums.txt:17  input: 4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  tapes/tape_2p.json（同上）
+evidence/p5b87_checksums.txt:13  input: 0f925431ec1d2db071e999f6b7f07bfec0170b8449b2d037f5bee17d7d9c8d96  aw_tape_play_l12.jsonl（同上，--frames 13200）
+evidence/p5b87_checksums.txt:14  input: f72ac5f994a58ad50a46541ffbadc193365d6bf503d20a1a93aa4930f8f3f892  aw_tape_2p.jsonl（同上，--frames 11000）
+evidence/p5b87_checksums.txt:16  input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（录像带原件）
+evidence/p5b87_checksums.txt:17  input: 691ef77ce56645fe7b559ea00f361f9c6fa3ba504ea0aeb476b9af8a10f2919a  tapes/tape_play_l12.json（同上）
+evidence/p5b87_checksums.txt:18  input: 4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  tapes/tape_2p.json（同上）
+evidence/p5b88_checksums.txt:12  input: e990005377d02f5c827f6e8f78613617a469c422555c1b61a4aa5e407b898f87  aw_tape_advL4.jsonl（裁剪输入＝tools/p83_anglewrites.js --tape tape_advL4 --frames 11200 现产，2
+evidence/p5b88_checksums.txt:13  input: 0f925431ec1d2db071e999f6b7f07bfec0170b8449b2d037f5bee17d7d9c8d96  aw_tape_play_l12.jsonl（同上，--frames 13200）
+evidence/p5b88_checksums.txt:14  input: f72ac5f994a58ad50a46541ffbadc193365d6bf503d20a1a93aa4930f8f3f892  aw_tape_2p.jsonl（同上，--frames 11000）
+evidence/p5b88_checksums.txt:16  input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（录像带原件）
+evidence/p5b88_checksums.txt:17  input: 691ef77ce56645fe7b559ea00f361f9c6fa3ba504ea0aeb476b9af8a10f2919a  tapes/tape_play_l12.json（同上）
+evidence/p5b88_checksums.txt:18  input: 4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  tapes/tape_2p.json（同上）
+evidence/p5b89_checksums.txt:13  input: 691ef77ce56645fe7b559ea00f361f9c6fa3ba504ea0aeb476b9af8a10f2919a  tapes/tape_play_l12.json（同上）
+evidence/p5b89_checksums.txt:14  input: 4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  tapes/tape_2p.json（同上）
+evidence/p5b89_checksums.txt:15  input: e37437f54ff75f1f5d9f1190256c725159b70e9a259d634f4d6815f412fc1820  evidence/p87_theta_channel_tape_advL4.jsonl（跨工具基线＝判据 L2 的外部证人（P5b87 入库件，本批零改动））
+evidence/p5b89_checksums.txt:16  input: 880973e48dee7ea6c96d674facf39bbbeff792990a1a07f580dd453b6c089e3b  evidence/p87_theta_channel_tape_play_l12.jsonl（同上）
+evidence/p5b89_checksums.txt:17  input: 48cd213f6e7b87cbbcf0c5c070e68d5cb82f902bdefa4eb2c94049ff1b5d738b  evidence/p87_theta_channel_tape_2p.jsonl（同上）
+evidence/p5b90_checksums.txt:10  input: 4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  tapes/tape_2p.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:11  input: 2ee11faf22c7222809fde6184d0ff0161cd1aca3ece065ee92e88591b99e96fc  tapes/tape_advance_p1.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:12  input: ad9f3242c366993605ae0cd05c96d03b2922b9c368b4bcbb6d7b532020a1a788  tapes/tape_advL2.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:13  input: 74213d58c0d9d32dfc4fa56b55db954eb4c6b0e6cc19fc64e0552c40854463b7  tapes/tape_advL3.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:14  input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:15  input: 8a22a5d83099528a9e68aa3a12cd0967b790933d78b3cc0938994a964d2e0bd2  tapes/tape_bot10.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:16  input: a5eeead90ad7d18064b2eeac5b6090039c1bc6a2940951be12627a8aef74e7ef  tapes/tape_bot6.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:17  input: a1e78388fd677efd722bd74e626575474e2f02e171f1c5fd36566728a6f8849b  tapes/tape_bot8_smoke.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:18  input: 17b67c161f5bc12acaa98b42fe5bff16651a5651c9dd6efc8a49f06fdc8c2e89  tapes/tape_bot9.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:19  input: a21c7f2700b5811c9117d4cf1bc10bcc8cb227d789bfa9090785a2cb05b5b105  tapes/tape_bot_l5c.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:20  input: ed9de517cb1b997d07ebec3e5aad74dcbf4550ee678ec455a41ce78069f405d9  tapes/tape_bot_l5c_short.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:21  input: 7990c9f44ebc048f2fbd89e2240132e4c3fd47c81e6b150dede38dc1247f5ebd  tapes/tape_bot_l5g.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:22  input: 6564ec0b1fe1e24619dca54ec65a7b5765918e9af7d01a592829e0d8b9175ad9  tapes/tape_bot_l5.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:23  input: 7a5c1619188195c64b5762478448b0de841e862203803a7a400ee663f9eba7f5  tapes/tape_fuzz.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:24  input: c8135e41fff8ec13d00572d2bd6643c6a22f2d1bbe153e322cffb81356386d96  tapes/tape_fuzz_long.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:25  input: 3dc337252a218a9017298331605d391d5c3e73a7561682dce093956febb8682b  tapes/tape_gameover.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:26  input: ffba1a7052eb6f9adfaa2568704f05f340c0457ce888080e4f5a625cbb468552  tapes/tape_L00.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:27  input: 2ee47126bd54513ce0ac4dd228990f93f67dc42f4b66266a99bf20d9c0e48b20  tapes/tape_L04.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:28  input: 9e569d8c8b5be4e66082d32b632b4475ef9f362f2f08190109e62453a874b98a  tapes/tape_L06.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:29  input: 9ac2f83ae3187132c132dd6966d0cb90c907c07aed3a571f387388eb0ac42071  tapes/tape_L08.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:30  input: 144b1ac6bd954f340e263a241251bb5d780d337f74e16245fc2bc7361c396fb6  tapes/tape_long.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:31  input: 0092c64ed92c76a88df3a020fdb53a49dc8a88f2509517559854555fa7c046aa  tapes/tape_menu.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:32  input: 1c0f9a3c4f19516edbdc1f0e3e5d5e891854fc8edc493b33441825dee1554cae  tapes/tape_pause.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:33  input: 6574a512c6a9735cf74bf7032eea6c22413e686502e047d4f6811c1712a7ffd9  tapes/tape_play1_12k.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:34  input: 6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e  tapes/tape_play1.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:35  input: 0890d6a3cb6dee65365be3b2c9bdda32cbeaee388bcb8ea03a90c4ff01673e53  tapes/tape_play2.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:36  input: 7b07e20263dcc1bee45ec910d37a0c3cb8e1f7f0b25f2ed9aa1cc25b2974277a  tapes/tape_play_l10.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:37  input: 691ef77ce56645fe7b559ea00f361f9c6fa3ba504ea0aeb476b9af8a10f2919a  tapes/tape_play_l12.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:38  input: 88f9de8264222003a326e22a1ecdecd048aa3c17ca295ece8b3be3cd127ece90  tapes/tape_play_l4.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:39  input: b7ec88cd069822e8c055bdc0deae5aeba340b54b53adfc912f1d6457c40697c3  tapes/tape_play_l6.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:40  input: 844a74d0b3713b648bcbeffa25d63551a775bbe26ba1c4a5ff2825bce8023f59  tapes/tape_play_l8.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:41  input: 0c49e87b805b103f04640ef2aa506b2722bbad25931c9d3dded3186f0a997ab9  tapes/tape_poke_lvl2.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:42  input: c798291ee3e76c490d4bcd8a9428ab90a88eea76eb6637faf6c0c2db8f6651d4  tapes/tape_script.json（观测带原件；33 条全钉，换任何一条带地图就该重跑）
+evidence/p5b90_checksums.txt:43  input: eafd9e8f7167eb747e58d477cfaec7708fa0636e11e15a570ac7c39235154fef  raw_A.jsonl（第一轮原始地图全量计数，现产流不入库；②步两跑逐字节相同可复算；行内不带输出目录路径，换目录复跑仍逐字节相同）
+evidence/p5d1_gate_selfcheck_checksums.txt:10  run: c8f69687d8edac91ec3fcf791c02373c091b4b304a0bcc2182b7fc45a68dd03a  /tmp/sc_b.log   # 电池第二跑 stdout（--json /tmp/sc_b.json 与入库件 cmp 逐字节同）
+evidence/p5d1_gate_selfcheck_checksums.txt:7  run: b80f40325c60c3b53fe63adbb9079fb2c150f993929ad9f52f47eaac94709606  /tmp/rungates2.log   # 强化口径 13 条（`GATES: 13/13 OK`，逐帧像素 every 1f）⇒ md 第四节
+evidence/p5d1_gate_selfcheck_checksums.txt:8  run: d57c55cbc7962f57d6b59049bfce83ddb5b252509f600455bfc4c79ff54a2ee2  /tmp/rungates_tr.log   # `--translated --skip-long` 9 条（`GATES: 9/9 OK`）⇒ md 第五节
+evidence/p5d2_boot_lifecycle_checksums.txt:10  run: a975faebc7a920ba18b491ada5e504f3b66606209b4fe0403b3ef922471b0a4c  /tmp/p5d2/r1/doublewrap_pause.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+evidence/p5d2_boot_lifecycle_checksums.txt:13  run: 9e74fe41bc4c15be042789f1cf76e5701aa7bc78556dd73fe9a654c4cb5c376e  /tmp/p5d2/r1/no-teardown_over.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+evidence/p5d2_boot_lifecycle_checksums.txt:14  run: d5bf9b7eae040a5ede3cf254ba970b4ec0ff621fde8147bafcd798d528095e49  /tmp/p5d2/r1/doublewrap_over.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+evidence/p5d2_boot_lifecycle_checksums.txt:17  run: 78fed6a56bff870f1b6ae4f228ce2d6fe99579b23d86784f4393d7e535e973a7  /tmp/p5d2/r1/no-teardown_bossinj.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+evidence/p5d2_boot_lifecycle_checksums.txt:18  run: 611829edac9f321e4fc1229ced50a712d001ba4da8843f3fdfbc2ccf98f099fe  /tmp/p5d2/r1/doublewrap_bossinj.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+evidence/p5d2_boot_lifecycle_checksums.txt:21  run: 58455717557f06cf7a7ce42e46a23f43f2fbb75f2129ad9436bcc74a99003937  /tmp/p5d2/r1/no-teardown_play_l4.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+evidence/p5d2_boot_lifecycle_checksums.txt:22  run: c25e16a1ffa703f8b854739ccbda79cb313d44bbf18a61bafea0c07258ef1fbe  /tmp/p5d2/r1/doublewrap_play_l4.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+evidence/p5d2_boot_lifecycle_checksums.txt:25  run: 040f2d134f6daa4b9b1a13d9bc02191e906a223a4be965d0fa2258d6b6f1538e  /tmp/p5d2/r1/no-teardown_play_l6.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+evidence/p5d2_boot_lifecycle_checksums.txt:26  run: 5698b2aa704255b79696dac6324987ea33d05e55219f6bf9186257a9087360dc  /tmp/p5d2/r1/doublewrap_play_l6.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+evidence/p5d2_boot_lifecycle_checksums.txt:9  run: af6aa39ab39206cdd98c3431ea7ea55d2341f22173b95e2180c8b5faf62213c9  /tmp/p5d2/r1/no-teardown_pause.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
+evidence/p5d6c_full_rerun_checksums.txt:12  doc:  fb13a29047a1a1018c8127a3dff6d6d8039a838db966dfefc9ed18279ed0f2dc  evidence/p5d7_proposed_ci_workflow.yml   # CI workflow 提案件（未生效，仍在 evidence/ 下）
+evidence/p91_checksums.txt:10  input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+evidence/p91_checksums.txt:11  input: 2ee11faf22c7222809fde6184d0ff0161cd1aca3ece065ee92e88591b99e96fc  tapes/tape_advance_p1.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+evidence/p91_checksums.txt:12  input: a5eeead90ad7d18064b2eeac5b6090039c1bc6a2940951be12627a8aef74e7ef  tapes/tape_bot6.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+evidence/p91_checksums.txt:13  input: 17b67c161f5bc12acaa98b42fe5bff16651a5651c9dd6efc8a49f06fdc8c2e89  tapes/tape_bot9.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+evidence/p91_checksums.txt:14  input: c8135e41fff8ec13d00572d2bd6643c6a22f2d1bbe153e322cffb81356386d96  tapes/tape_fuzz_long.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+evidence/p91_checksums.txt:15  input: 2ee47126bd54513ce0ac4dd228990f93f67dc42f4b66266a99bf20d9c0e48b20  tapes/tape_L04.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+evidence/p91_checksums.txt:16  input: 0c49e87b805b103f04640ef2aa506b2722bbad25931c9d3dded3186f0a997ab9  tapes/tape_poke_lvl2.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+evidence/p91_checksums.txt:17  input: 88f9de8264222003a326e22a1ecdecd048aa3c17ca295ece8b3be3cd127ece90  tapes/tape_play_l4.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+evidence/p91_checksums.txt:18  input: 691ef77ce56645fe7b559ea00f361f9c6fa3ba504ea0aeb476b9af8a10f2919a  tapes/tape_play_l12.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+evidence/p91_checksums.txt:19  input: 6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e  tapes/tape_play1.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+evidence/p91_checksums.txt:20  input: 0890d6a3cb6dee65365be3b2c9bdda32cbeaee388bcb8ea03a90c4ff01673e53  tapes/tape_play2.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+evidence/p91_checksums.txt:21  input: 4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  tapes/tape_2p.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+evidence/p91_checksums.txt:22  input: 6a2f4366c1fe8484145be9eaf1a577b91f67f14f4fe4848b367c6b834bef2528  raw_A.jsonl（第一轮原始计数全量，现产流不入库；②步两跑逐字节相同可复算；行内不带输出目录路径，换目录复跑仍逐字节相同）
+evidence/p92_checksums.txt:10  input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（观测带原件；换带＝换读数，判据 C9 逐条现算）
+evidence/p92_checksums.txt:11  input: c8135e41fff8ec13d00572d2bd6643c6a22f2d1bbe153e322cffb81356386d96  tapes/tape_fuzz_long.json（观测带原件；换带＝换读数，判据 C9 逐条现算）
+evidence/p93_checksums.txt:11  input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（观测带原件；换带＝换读数，判据 C9 逐条现算）
+evidence/p93_checksums.txt:12  input: c8135e41fff8ec13d00572d2bd6643c6a22f2d1bbe153e322cffb81356386d96  tapes/tape_fuzz_long.json（观测带原件；换带＝换读数，判据 C9 逐条现算）
+evidence/p94_checksums.txt:10  input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（观测带原件；换带＝换读数，判据 C10 逐条现算）
+evidence/p94_checksums.txt:11  input: c8135e41fff8ec13d00572d2bd6643c6a22f2d1bbe153e322cffb81356386d96  tapes/tape_fuzz_long.json（观测带原件；换带＝换读数，判据 C10 逐条现算）
+evidence/p94_checksums.txt:18  input: c5c68e5353917e82fec086737c7f50ae6c2a532b5483c5eff0147e4945e48f6c  A_base_tape_fuzz_long_f2600.jsonl（②b 现跑的 P5b93 base 流＝判据 C11 跨批证人；行内不带输出目录路径）
+evidence/p94_checksums.txt:19  input: 444874cb110ff67cd3f2c3d3b729caa3cff85211fbc103b26c46c5c3e41ea538  A_base_tape_advL4_f4200.jsonl（②b 现跑的 P5b93 base 流＝判据 C11 跨批证人；行内不带输出目录路径）
+evidence/p95_checksums.txt:10  input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（观测带原件；换带＝换读数，判据 C10 逐条现算）
+evidence/p95_checksums.txt:11  input: c8135e41fff8ec13d00572d2bd6643c6a22f2d1bbe153e322cffb81356386d96  tapes/tape_fuzz_long.json（观测带原件；换带＝换读数，判据 C10 逐条现算）
+evidence/p95_checksums.txt:22  input: c5c68e5353917e82fec086737c7f50ae6c2a532b5483c5eff0147e4945e48f6c  A_base_tape_fuzz_long_f2600.jsonl（②b 现跑的 P5b93 base 流＝判据 C7 跨批证人；行内不带输出目录路径）
+evidence/p95_checksums.txt:23  input: 444874cb110ff67cd3f2c3d3b729caa3cff85211fbc103b26c46c5c3e41ea538  A_base_tape_advL4_f4200.jsonl（②b 现跑的 P5b93 base 流＝判据 C7 跨批证人；行内不带输出目录路径）
+evidence/p96_checksums.txt:14  input: c8135e41fff8ec13d00572d2bd6643c6a22f2d1bbe153e322cffb81356386d96  tapes/tape_fuzz_long.json（观测带原件；换带或换预算＝换读数，判据每带常量全部要重算）
+evidence/p96_checksums.txt:16  input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（观测带原件；换带或换预算＝换读数，判据每带常量全部要重算）
+evidence/p96_checksums.txt:18  input: 6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e  tapes/tape_play1.json（观测带原件；换带或换预算＝换读数，判据每带常量全部要重算）
+evidence/p96_checksums.txt:20  input: 9f0b646dddac09b7203a15a61c23bd02c611ec558bcf9016f1b2ab6784bb0038  A_base_tape_fuzz_long_f2600.jsonl（②b 现跑的 P5b95 base 流＝判据 X95 跨工具证人；行内不带输出目录路径）
+evidence/p96_checksums.txt:21  input: 0d69cc8ea8a7657661408334685f9f76b115d925ec79791cf1bf3f7eed5f01dd  A_base_tape_advL4_f4200.jsonl（②b 现跑的 P5b95 base 流＝判据 X95 跨工具证人；行内不带输出目录路径）
+evidence/p97_checksums.txt:14  input: c8135e41fff8ec13d00572d2bd6643c6a22f2d1bbe153e322cffb81356386d96  tapes/tape_fuzz_long.json（观测带原件；换带或换预算＝换读数，判据每带常量全部要重算）
+evidence/p97_checksums.txt:16  input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（观测带原件；换带或换预算＝换读数，判据每带常量全部要重算）
+evidence/p97_checksums.txt:18  input: 6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e  tapes/tape_play1.json（观测带原件；换带或换预算＝换读数，判据每带常量全部要重算）
+evidence/p98_checksums.txt:14  input: c8135e41fff8ec13d00572d2bd6643c6a22f2d1bbe153e322cffb81356386d96  tapes/tape_fuzz_long.json（观测带原件；换带或换预算＝换读数，判据每带常量全部要重算）
+evidence/p98_checksums.txt:16  input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（观测带原件；换带或换预算＝换读数，判据每带常量全部要重算）
+evidence/p98_checksums.txt:18  input: 6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e  tapes/tape_play1.json（观测带原件；换带或换预算＝换读数，判据每带常量全部要重算）

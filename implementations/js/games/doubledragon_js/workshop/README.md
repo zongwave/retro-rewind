@@ -89,6 +89,14 @@ oracle 拿到的仍是原 ROM 的每一比特。
   用法 `R2=<重跑p5d2目录> R3=<重跑p5d3目录> bash tools/p5d6c_duipai.sh`（缺省 `/tmp/p5d2`／`/tmp/p5d3`）；只读仓内归档件＋外部重跑目录，不写仓内。
 - `evidence/p5d7_proposed_ci_workflow.yml` — **CI workflow 提案件（未生效）**：issue #2 复审 §7 第 4 条要的那条 YAML 全文已备好并通过
   `yaml.safe_load`＋run 步实测，但 `.github/**` 越本线写权限 ⇒ **暂放 `evidence/`**，待维护者点头再 `git mv` 到 `.github/workflows/dd2-js-battery.yml`。
+- `tools/p5d8_ledger_audit.js` / `tools/p5d8_verify.sh` — **全部 150 份校验单台账的普查与严格化**（issue #2 复审 2026-12-31 那条
+  「其余三十多份 checksums 没有严格清单」的正面交账）。普查只认非注释行上"恰一枚 64hex＋恰一枚路径样 token"的机器条目
+  （旧台账排版有六种，注释里还留着按设计不对现值的"修前 sha"），绝对路径一律不看盘（作者本机残留 ⇒ 不可复现）；
+  产出 `evidence/p5d8_current.sha256`＝**1277 条裸格式现钉清单**（仓内相对＋现值相符＋跨台账单值三条件齐才收），
+  `--strict --quiet -c` ⇒ rc=0／stdout 0 行／stderr 0 行。闸门 6 道门：入库件＝重跑件、清单被真校、每条有出处、
+  冲突路径不入册、11 项读数钉值、六份旧台账 `--strict` 必须仍红（负对照）。取不到的部分**登记不洗绿**：
+  202 条绝对路径／227 条从未入库的 run 产物／176 行多义／108 行只声明路径不带 sha。逐条归因（14 条现值不符＋9 条跨台账冲突，
+  结论＝历史台账是过去那一刻的指纹、不是现值钉）与七例反证见 `evidence/p5d8_ledger_audit.md`。
 - `tools/tr_gen.js` — 从 da65 反汇编取"代码/数据边界+入口标签"，用真 ROM 字节自解码
   生成 `translated/blocks.json`（按物理 PRG 偏移键控的预解码指令块，当前 10151 块/21931 条）；
   运行时证明执行过、但被 da65 误判成 `.byte` 的入口也建块。顺带做上面的 da65 静态对照。

@@ -1,0 +1,140 @@
+{
+ "tally": {
+  "ledger_files": 150,
+  "line_kinds": {
+   "comment_lines": 1074,
+   "prose_sha_lines": 27,
+   "prose_other_lines": 192,
+   "declare_only": 108,
+   "ambiguous": 176
+  },
+  "machine_formats": {
+   "hex__path": 1322,
+   "sha256_kw__hex__path": 54,
+   "hex__size__path": 68,
+   "hex__path__size": 81,
+   "label__hex__path": 17,
+   "key__hex__path": 235
+  },
+  "entries_machine": 1777,
+  "entry_verdicts": {
+   "match": 1334,
+   "mismatch": 14,
+   "not_a_path": 0,
+   "missing_abs_local_tmp": 202,
+   "missing_uncommitted": 227,
+   "outside_repo": 0,
+   "verdict_sum": 1777
+  },
+  "manifest_paths": 1277,
+  "cross_ledger_conflicts": 9,
+  "ledgers_by_class": {
+   "A1_canon_verifiable": 61,
+   "A2_noncanon_verifiable": 17,
+   "B_partial": 48,
+   "C_no_machine_entry": 11,
+   "D_mismatch": 13
+  }
+ },
+ "cross_ledger_conflicts": [
+  {
+   "path": "evidence/p5b155_family_y.md",
+   "shas": [
+    "a111218c8ab5ec913b7fb67581b342e06f6cdb830a2aee998a7c69f033a46255",
+    "f34e144efe0da6a7e9cac3abf28ef0b13467c27ca11abd4d7903ac82a544bd0a"
+   ],
+   "counts": [
+    1,
+    1
+   ]
+  },
+  {
+   "path": "evidence/p5b83_checksums.txt",
+   "shas": [
+    "89bec24a5102036745cc9f31d402740aace9e817bc787272949f81e7059d18e6",
+    "e990005377d02f5c827f6e8f78613617a469c422555c1b61a4aa5e407b898f87"
+   ],
+   "counts": [
+    2,
+    1
+   ]
+  },
+  {
+   "path": "tools/ci_js_battery.sh",
+   "shas": [
+    "a195434f25748cf841137ae1fcdb7a2b5bad329fc8baf548f90ca036c44ab570",
+    "b032415e195fbe9b9437b79edfb8c05c1586b6dbca48a07505164fa235bdfa6a"
+   ],
+   "counts": [
+    2,
+    1
+   ]
+  },
+  {
+   "path": "tools/gate_installer.js",
+   "shas": [
+    "1564107969017f430c94a931dab9448b8b635854b4e742ea03de5e7751b703d1",
+    "8fae40e71d4b53797ccc33d6c8ad7980953087c8707127fa89146b49421d0c6a"
+   ],
+   "counts": [
+    1,
+    1
+   ]
+  },
+  {
+   "path": "tools/idx434_forensics.js",
+   "shas": [
+    "868dd76afd6dd5ca377992dcf55fc27a11dd2fbc13bf5c0cf5a9399781e51f2d",
+    "f220de65466500699bacae1986cc6fb61b3679d4741854dc7f54ccc965e3cadf"
+   ],
+   "counts": [
+    1,
+    1
+   ]
+  },
+  {
+   "path": "tools/p128_mode_writer.js",
+   "shas": [
+    "04ffdbe6baa85bc766d34554b7bcd775524e668a9135d725d7c5792087236194",
+    "ab52bfc19d9432846b525cd44cff40e1e55a6a2c0018033b32c94571ac0ecb23"
+   ],
+   "counts": [
+    1,
+    1
+   ]
+  },
+  {
+   "path": "tools/p129_scenestream_writer.js",
+   "shas": [
+    "26d6f5d79c97320889b005665617bb29ef8ab6eb25b7402b6af8d888de5c9567",
+    "e902cb2b75cae8c7ea91d369e15af1826d435937aac9cc5d1089e809fca6987a"
+   ],
+   "counts": [
+    1,
+    1
+   ]
+  },
+  {
+   "path": "tools/p130_d1_writer.js",
+   "shas": [
+    "005872ab24148ca651a0eee923bdd6ea9db19947f188dc78df49966833132fc6",
+    "e31cfd7dba9fa2b8af2a106863f4ac0afa235c2b66fd7e102d4468255793a59f"
+   ],
+   "counts": [
+    1,
+    1
+   ]
+  },
+  {
+   "path": "tools/station_guard.js",
+   "shas": [
+    "05d130948c3b1ef3012d82aef7a2a1e52ba668604112baf231d3c7b68a10cfb8",
+    "927ac832da3ac591fa17efe03542e0cfc76df5185d9890e4a90d5aa3a1ae2f95"
+   ],
+   "counts": [
+    1,
+    1
+   ]
+  }
+ ]
+}
