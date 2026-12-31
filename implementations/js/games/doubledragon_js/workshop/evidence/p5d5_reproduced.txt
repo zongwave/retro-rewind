@@ -1,0 +1,19 @@
+# p5d5 归档里的**重放件**清单（不写成"原件还在"）：这些条目当年跑出来后没入库，
+# 到打包时原件已被 /tmp 回收 ⇒ 本批用**入库工具字节**（sha 见对应 _checksums.txt 的 tool: 行）
+# 按下列命令重放，逐条 sha256 与 `run:`／`probe:` 钉值**完全相同** ⇒ 归档件与当年钉住的运行流逐字节同一。
+# 重放环境：node v22.23.2（linux x86_64）；workshop 目录为 cwd；与其余带子并发跑不影响读数（无共享态）。
+# 校验：node tools/p5d5_pack.js --verify（逐条对钉值）；本清单也原样躺在归档包里（REPRODUCED.txt）。
+#
+# --- p5b166_entry_paths（tools/p166_entry_paths.js@030b2857…，与钉值同字节） ---
+/tmp/p163_out/run166c/p166_pause.jsonl    # node tools/p166_entry_paths.js --tape tapes/tape_pause.json --band pause --frames 3600 --json /tmp/p163_out/run166c/p166_pause.jsonl
+/tmp/p163_out/run166c/p166_over.jsonl     # node tools/p166_entry_paths.js --tape tapes/tape_gameover.json --band over --frames 20300 --json /tmp/p163_out/run166c/p166_over.jsonl
+/tmp/p163_out/run166c/p166_bossinj.jsonl  # node tools/p166_entry_paths.js --tape evidence/p5b113_tape_bossinj_s3.json --band bossinj --frames 60000 --json /tmp/p163_out/run166c/p166_bossinj.jsonl
+# --- p5b167_dispatch_ingress（tools/p167_dispatch_ingress.js@64123c96… ＋ tools/p167_probe_hookchain.js@3a1f8807…） ---
+/tmp/p167_v3/r1/p167_pause.jsonl          # node tools/p167_dispatch_ingress.js --tape tapes/tape_pause.json --band pause --frames 3600 --json /tmp/p167_v3/r1/p167_pause.jsonl
+/tmp/p167_v3/r1/p167_over.jsonl           # node tools/p167_dispatch_ingress.js --tape tapes/tape_gameover.json --band over --frames 20300 --json /tmp/p167_v3/r1/p167_over.jsonl
+/tmp/p167_v3/r1/p167_bossinj.jsonl        # node tools/p167_dispatch_ingress.js --tape evidence/p5b113_tape_bossinj_s3.json --band bossinj --frames 60000 --json /tmp/p167_v3/r1/p167_bossinj.jsonl
+/tmp/p167_v3/legacy1/p167_pause.jsonl     # 同上 ＋ --doublewrap-legacy，输出改 /tmp/p167_v3/legacy1/
+/tmp/p167_v3/legacy1/p167_over.jsonl      # 同上 ＋ --doublewrap-legacy
+/tmp/p167_v3/legacy1/p167_bossinj.jsonl   # 同上 ＋ --doublewrap-legacy
+/tmp/p167_v3/probe_v2.txt                 # node tools/p167_probe_hookchain.js --style v2 > /tmp/p167_v3/probe_v2.txt
+/tmp/p167_v3/probe_v3.txt                 # node tools/p167_probe_hookchain.js --style v3 > /tmp/p167_v3/probe_v3.txt

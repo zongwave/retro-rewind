@@ -49,6 +49,14 @@ oracle 拿到的仍是原 ROM 的每一比特。
   `evidence/p5d3_res_pin_checksums.txt`。**盲区**：oracle（jsnes）无同粒度"只拉 RES 线"的原语 ⇒
   RES 路未与 oracle 对拍；RAM 内容跨 RES 只证同一块对象，不裁哪些字节被游戏 init 改写；APU 通道状态
   未取证；mapper 的 prg 迁移只登记（S 腿）。
+- `tools/p5d5_pack.js` — **运行流的可获取归档**（issue #2 的 P2：把 long-run 运行流从"只钉 sha"变成"第三方 clone 就能验"）。
+  条目清单唯一来源＝`evidence/*_checksums.txt` 的 `run:`／`probe:` 行（不另立名册），逐条现场 sha256 与钉值比对；
+  在盘且相等 ⇒ 入档，缺失 ⇒ 记 `lost`（不写成"全部已归档"）。归档名＝`p5d5_run_streams/<批次>/<剥掉该批共有目录前缀的原路径>`
+  （前缀由清单自己算出 ⇒ 可复算，且不带 `/tmp` 绝对路径）。**确定性**：tar 头写死 mode/uid/gid/mtime=0/uname=gname=""、
+  条目按名排序，gzip level 9（node zlib 写 MTIME=0）⇒ 同输入两次打包逐字节相同（`--selfcheck` 自证）。
+  包内附 `MANIFEST.sha256`（`sha256sum -c` 直接可用）＋`PROVENANCE.json`（含 lost 清单与逐条来路）＋`README.md`。
+  复核两条口径：解包后 `sha256sum -c MANIFEST.sha256`；或在 workshop 里 `node tools/p5d5_pack.js --verify`
+  （解包 + 逐条对钉值 + 查包内多余条目）。归档件：`evidence/p5d5_run_streams.tar.gz`，报告：`evidence/p5d5_pack.json`。
 - `tools/tr_gen.js` — 从 da65 反汇编取"代码/数据边界+入口标签"，用真 ROM 字节自解码
   生成 `translated/blocks.json`（按物理 PRG 偏移键控的预解码指令块，当前 10151 块/21931 条）；
   运行时证明执行过、但被 da65 误判成 `.byte` 的入口也建块。顺带做上面的 da65 静态对照。

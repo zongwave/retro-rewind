@@ -1,0 +1,36 @@
+# P5d5 校验和（运行流的**可获取归档**＝issue #2 的 P2 交账；打包器 tools/p5d5_pack.js）
+# 口径四条：① 条目清单唯一来源＝本目录各 *_checksums.txt 里**指向作者本机**的钉值行（run:/probe:/input:/leg:
+#   四种前缀，不另立名册）；能解析到仓内文件的行（tapes/、evidence/ 的 input: 与全部 tool:/doc:）不进覆盖账
+#   —— 那些随 clone 本就可获取，条数由 counts 的 repoObtainable 作证（90 条），不是"被漏掉"；
+#   ② 打包时逐条现场 sha256 与钉值比对：不等＝拒入档并记 lost(SHA-MISMATCH)，取不到＝lost(ABSENT)，两种都如实登记；
+#   ③ 归档名不带 /tmp 绝对路径（按批次剥掉该批钉档共有的目录前缀，前缀由清单自己算出来 ⇒ 可复算）；
+#   ④ 重放件必须点名（见 doc: 行与包内 REPRODUCED.txt），不许读成"原件还在"。
+# 本批**不新增任何游戏侧读数**：tgz 里装的全是**别的批次**早已钉过 sha 的运行流（jsonl／探针／闸门日志），
+#   本文件只钉"归档件"与"打包器字节"；复刻本体与 implementations/rust/** 一字未动。
+b7b6f636af5bce9b955707d258416a287f30818895b3cff4f3b5b375857a2d05  evidence/p5d5_run_streams.tar.gz
+35610f859232ddd95659476b32d25b88dc1d31a1c2f84f44bf8cfc1123557aa3  evidence/p5d5_pack.json
+tool: 4ce6f6feee3e84b1fe2d0adcf7dda5150f96089dd2574f35d923b718ed818609  tools/p5d5_pack.js
+doc: 64754fe9ff9cca8ef60b6c8885341f195d3f8ddbee0e8627245541162f0e6c24  evidence/p5d5_reproduced.txt   # 重放件交底清单（原样躺进归档包＝REPRODUCED.txt）
+counts: pinned=234 archived=66 lost=168 reproduced=11 repoObtainable=90（pinned＋repoObtainable＝324＝四种前缀在全部 checksums 里的出现次数，账要平）
+counts: raw=16354566B → tgz=653427B；node=v22.23.2；6 批 long-run 100% 入档
+coverage: 入档按前缀 {'run': 62, 'probe': 4}；未入档按前缀 {'input': 154, 'leg': 14}（全为 ABSENT，SHA-MISMATCH 0 条）
+coverage-满档: p5b166_entry_paths 3/3 ／ p5b167_dispatch_ingress 8/8 ／ p5b168_gate_family 8/8 ／ p5d1_gate_selfcheck 7/7 ／ p5d2_boot_lifecycle 20/20 ／ p5d3_res_pin 20/20 ＝ 6 批 66/66（正是 issue #2 复审点名的 long-run 那几批）
+coverage-已不可获取: p5b71 0/8 ／ p5b72 0/8 ／ p5b73 0/8 ／ p5b74 0/8 ／ p5b75 0/8 ／ p5b76 0/7 ／ p5b77 0/15 ／ p5b78 0/8 ／ p5b79 0/4 ／ p5b81 0/9 ／ p5b82 0/4 ／ p5b83 0/3 ／ p5b84 0/6 ／ p5b85 0/6 ／ p5b86 0/3 ／ p5b87 0/3 ／ p5b88 0/3 ／ p5b90 0/1 ／ p91 0/1 ／ p92 0/10 ／ p93 0/14 ／ p94 0/8 ／ p95 0/12 ／ p96 0/5 ／ p97 0/3 ／ p98 0/3 ＝ 26 批 0/168（p5b71..p98 时代的 input:/leg:，早于本轮复审范围）
+archived-from: p5b166_entry_paths 3/3 条 raw=226969B（重放件 3）  # 逐条 sha 见 evidence/p5b166_entry_paths_checksums.txt
+archived-from: p5b167_dispatch_ingress 8/8 条 raw=14898907B（重放件 8）  # 逐条 sha 见 evidence/p5b167_dispatch_ingress_checksums.txt
+archived-from: p5b168_gate_family 8/8 条 raw=466904B（重放件 0）  # 逐条 sha 见 evidence/p5b168_gate_family_checksums.txt
+archived-from: p5d1_gate_selfcheck 7/7 条 raw=23335B（重放件 0）  # 逐条 sha 见 evidence/p5d1_gate_selfcheck_checksums.txt
+archived-from: p5d2_boot_lifecycle 20/20 条 raw=491438B（重放件 0）  # 逐条 sha 见 evidence/p5d2_boot_lifecycle_checksums.txt
+archived-from: p5d3_res_pin 20/20 条 raw=247013B（重放件 0）  # 逐条 sha 见 evidence/p5d3_res_pin_checksums.txt
+# --- 第三方复核（两条口径都通，都不需要作者本地的 /tmp） ---
+verify: node tools/p5d5_pack.js --verify        # 解包 + 逐条对 run:/probe: 钉值 + 查包内多余条目 ⇒ UNPACK VERIFY ok archived_ok=66/66 extra=0
+verify: tar xzf evidence/p5d5_run_streams.tar.gz && cd p5d5_run_streams && sha256sum -c MANIFEST.sha256   # 66/66 OK（rc=0）
+determinism: node tools/p5d5_pack.js --selfcheck   # 同输入打两遍比字节 ⇒ SELFCHK ok（tar 头 mtime=0/uid=gid=0/uname=gname=""/ustar00，gzip MTIME=0，条目按名排序）
+# --- 交底（三条，不许读成"全部原件还在"） ---
+reproduced: 11 条（p5b166_entry_paths 3／p5b167_dispatch_ingress 8）原件在打包前已被 /tmp 回收 ⇒ 按 evidence/p5d5_reproduced.txt 逐条记录的重放命令、用**入库工具字节**重放（tools/p166_entry_paths.js@030b2857…／tools/p167_dispatch_ingress.js@64123c96…／tools/p167_probe_hookchain.js@3a1f8807…，三件 sha 与各自 checksums 的 tool: 行相同）⇒ 逐条 sha256 与钉值**相同** ⇒ 归档内容与当年钉住的运行流逐字节同一，但文件本体是重放件（打包器对"点名却没进档"的条目直接抛 ⇒ 交底清单与实盘不许脱节）
+lost: 168 条全为 ABSENT（26 批：p5b71..p5b82 的 leg:/input: ＋ p5b83..p98 里以相对名钉住、如今仓内解析不到的 input:；sha 仍在各自 checksums 里）——本批**未尝试**重放：那些批次的仪器与钉档带子历经改名/换 sha，逐批复原是另一件事；这里只如实登记"这条钉值此刻在作者盘上也取不到，第三方不必再找"
+rerun-caveat: 归档里 p5d2_boot_lifecycle 的 20 份用 gate_installer@8fae40e71d4b5379 跑（其 tail.installerSha 内嵌该值）⇒ 重跑 p5d2 需先 `git checkout ea828b4b -- tools/gate_installer.js`；p5d3_res_pin 的 20 份用修复后 installer@1564107969017f43（见 evidence/p5d3_res_pin_checksums.txt 末段）
+not-archived: 各批的 r2／legacy2 复跑副本不单独入档（同批 run: 行本来就注"r2 复跑同 sha"，字节相同的东西不占两份仓库存量）；未被上述四种前缀钉过的 /tmp 中间产物不在口径内
+# --- 局限 ---
+limit: --pack 只能在作者这台机器上跑（条目路径是本机路径）⇒ 第三方拿到的是"归档 + 两条 verify 命令"，不是"自己重跑打包器"；重跑各批仪器请按各自 checksums 的 rerun: 行
+limit: 归档证明的是"这批 sha 有对应数据、且数据可逐字节验"，不证明当年那次运行的结论对真机成立（各批"本批不证明"清单照原处读）；归档也不给任何新读数——它只是把已有的 sha 钉变成可获取的数据
