@@ -13,11 +13,17 @@
 //! `sabotage_js/workshop/core/cpu/mos6502.js`, which is validated against
 //! jsnes and the Klaus Dormann 6502 test suite.
 
-pub mod audio;
 pub mod bus;
 pub mod machine;
 pub mod rom;
-pub mod video;
+
+// ★【P337】`video` and `audio` are the two *pure* halves of this crate — they read a
+// RAM image and a cycle-stamped toggle stream, and need no CPU, bus, or ROM. They
+// now live in `apple2-render` so a domain-only front end can reach them without
+// dragging `mos6502-core` along. Re-exported here because the machine itself
+// renders through them and because every existing `apple2_machine::video::` path
+// stays valid.
+pub use apple2_render::{audio, video};
 
 // The CPU component now lives in its own crate; re-export it so existing
 // paths (`apple2_machine::cpu::Cpu`, `::opcodes::OPS`, `::Bus`) keep working.

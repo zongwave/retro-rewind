@@ -11,7 +11,7 @@
 
 pub mod live;
 
-use apple2_machine::video::{H, W};
+use apple2_render::video::{H, W};
 use minifb::{Key, KeyRepeat, Window, WindowOptions};
 
 pub use minifb::Key as WindowKey;

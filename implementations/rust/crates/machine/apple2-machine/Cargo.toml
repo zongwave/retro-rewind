@@ -7,7 +7,9 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-font8x8 = "0.3"
+# ★【P337】The pure render/synthesis halves moved to `apple2-render`; this crate
+# re-exports them so `apple2_machine::video` / `::audio` keep resolving.
+apple2-render = { path = "../apple2-render" }
 mos6502-core = { path = "../../machine/mos6502-core" }
 
 [dev-dependencies]

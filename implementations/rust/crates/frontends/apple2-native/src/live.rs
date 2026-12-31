@@ -1,7 +1,7 @@
 //! ★【P287a】The live speaker pipeline: cycle-stamped `$C030` toggles in, PCM
 //! chunks out, on a clock both sides of the window agree on.
 //!
-//! [`apple2_machine::audio::synthesize`] already turns a sorted toggle stream
+//! [`apple2_render::audio::synthesize`] already turns a sorted toggle stream
 //! into square-wave samples — but it wants the whole window at once, and a
 //! windowed game produces its toggles a frame at a time while the audio
 //! callback consumes a buffer at a time. This module is the seam between the
@@ -23,7 +23,7 @@
 //! drops **oldest** samples — bounded latency, and the sound stays locked to
 //! the machine clock instead of trailing it.
 
-use apple2_machine::audio;
+use apple2_render::audio;
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
@@ -249,7 +249,7 @@ impl LiveSound {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use apple2_machine::audio::AMPLITUDE;
+    use apple2_render::audio::AMPLITUDE;
 
     const CPU_HZ: f64 = 1_023_000.0;
     const SAMPLE_RATE: u32 = 48_000;

@@ -37,7 +37,7 @@ dependencies = [
 name = "apple2-machine"
 version = "0.1.0"
 dependencies = [
- "font8x8",
+ "apple2-render",
  "mos6502-core",
  "serde_json",
 ]
@@ -46,8 +46,15 @@ dependencies = [
 name = "apple2-native"
 version = "0.1.0"
 dependencies = [
- "apple2-machine",
+ "apple2-render",
  "minifb",
+]
+
+[[package]]
+name = "apple2-render"
+version = "0.1.0"
+dependencies = [
+ "font8x8",
 ]
 
 [[package]]
@@ -791,6 +798,7 @@ version = "0.1.0"
 dependencies = [
  "apple2-machine",
  "apple2-native",
+ "apple2-render",
  "cpal",
  "sabotage",
  "sabotage-domain",
@@ -812,6 +820,7 @@ name = "sabotage-wasm"
 version = "0.1.0"
 dependencies = [
  "apple2-machine",
+ "apple2-render",
  "sabotage",
  "sabotage-domain",
  "sabotage-semantic",

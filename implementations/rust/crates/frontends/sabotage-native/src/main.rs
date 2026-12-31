@@ -14,6 +14,15 @@
 //! * archival ROM machine (`--rom <file>`) — executes the user-supplied image;
 //!   also an explicit ask.
 //!
+//! ★【P337a】Both machine backends sit behind the crate's `oracle` feature, which is
+//! **off by default**. A default build does not link `apple2-machine`,
+//! `mos6502-core`, `sabotage` or `sabotage-semantic` at all — "the default core runs no
+//! emulator" is now a property of the ★dependency graph★, not a choice made at runtime.
+//! What a domain-only build still needs from the Apple II side is pixels and samples,
+//! and those come from `apple2-render` (framebuffer + speaker synthesizer: no CPU, no
+//! bus, no ROM). Ask a machine of a build that cannot answer it and `--machine`/`--rom`
+//! stop with a message naming the feature to turn on.
+//!
 //! The game loop is paced by the Apple II CPU clock, not by the display
 //! refresh: the original `$40B4` loop takes ~47.7k cycles (about 21.4 fps at
 //! 1.023 MHz). We accumulate wall-clock cycles and run whole game-loop
@@ -37,10 +46,12 @@ use std::time::Instant;
 
 use apple2_native::live::{shared_ring, LiveSound, DEFAULT_RING_SAMPLES};
 use apple2_native::{Display, WindowKey as Key};
-use sabotage::{Sabotage, KEYLOOP};
+#[cfg(feature = "oracle")]
+use sabotage::Sabotage;
 use sabotage_domain::front_end::{Boundary, Session, RAM_IMAGE_SIZE};
 use sabotage_domain::screen::{HIRES_PAGE_BASE, HIRES_PAGE_SIZE};
 use sabotage_domain::text::{TEXT_PAGE_BASE, TEXT_PAGE_SIZE};
+#[cfg(feature = "oracle")]
 use sabotage_semantic::SemanticMachine;
 
 /// Pacing only: the board's game loop takes ~47.7k cycles (see the header), and a
@@ -49,6 +60,16 @@ use sabotage_semantic::SemanticMachine;
 /// this engine makes.
 const DOMAIN_FRAME_CYCLES: u64 = 47_700;
 
+/// ★【P337a】`$4044` — the board's key-loop entry, spelled ★by this host★. It used to
+/// arrive through `sabotage`, the ROM crate, which made the domain core import a ROM
+/// merely to learn the address of a loop it never executes. A board address is not a
+/// measurement: under the domain engine [`mark`] spends it to spell
+/// [`Boundary::Parked`], and nothing reads it out of anything.
+const KEYLOOP: u16 = 0x4044;
+
+/// ★【P337a】The board's nominal CPU clock: the host's own pacing figure, used to turn
+/// cycle counts into sample positions for `--wav` and into wall-clock pacing. Like
+/// `KEYLOOP`, it is stated here, never read out of a machine.
 const CPU_HZ: f64 = 1_023_000.0;
 const MAX_FRAME_MS: f64 = 100.0;
 const MAX_LAG_CYCLES: u64 = 120_000;
@@ -150,10 +171,12 @@ fn usage() -> &'static str {
      The default core is the domain engine: sabotage_domain alone plays the game,\n\
      with no 6502, bus, or cycle count at runtime, and no ROM file needed.\n\
      A machine backend is an explicit witness:\n\
-       --machine (alias --semantic)  zero-ROM semantic machine\n\
-       --rom <file>                  archival ROM machine (14,080-byte image)\n\
+       --machine (alias --semantic)  zero-ROM semantic machine (oracle build)\n\
+       --rom <file>                  archival ROM machine, 14,080-byte image (oracle build)\n\
        --domain                      compatibility no-op; domain is the default\n\
      \n\
+     A build without --features sabotage-native/oracle links no machine backend, so\n\
+     the two machine flags above stop with a note instead of running.\n\
      The ROM is the user-supplied 14,080-byte merged Sabotage image.\n\
      Controls: D/Left and F/Right aim, Space fires, R resets, Esc quits."
 }
@@ -188,7 +211,10 @@ fn save_high_score(path: &PathBuf, value: u32) -> std::io::Result<()> {
 }
 
 enum Game {
+    /// ★【P337a】the two machine backends exist only in an `oracle` build.
+    #[cfg(feature = "oracle")]
     Rom(Sabotage),
+    #[cfg(feature = "oracle")]
     Semantic(SemanticMachine),
     /// Boxed: the engine carries the framebuffer, the enum stays narrow.
     Domain(Box<DomainEngine>),
@@ -225,7 +251,7 @@ impl DomainEngine {
             spkr: Vec::new(),
             capture_spkr: false,
             ram: vec![0u8; RAM_IMAGE_SIZE],
-            fb: vec![0u8; apple2_machine::video::W * apple2_machine::video::H * 4],
+            fb: vec![0u8; apple2_render::video::W * apple2_render::video::H * 4],
         }
     }
 
@@ -271,11 +297,11 @@ impl DomainEngine {
                 let base = usize::from(TEXT_PAGE_BASE);
                 self.ram[base..base + TEXT_PAGE_SIZE].copy_from_slice(text);
             }
-            apple2_machine::video::render_text(&self.ram, &mut self.fb);
+            apple2_render::video::render_text(&self.ram, &mut self.fb);
         } else {
             let base = usize::from(HIRES_PAGE_BASE);
             self.ram[base..base + HIRES_PAGE_SIZE].copy_from_slice(self.session.hires_page());
-            apple2_machine::video::render_hires(&self.ram, &mut self.fb);
+            apple2_render::video::render_hires(&self.ram, &mut self.fb);
         }
         &self.fb
     }
@@ -296,81 +322,126 @@ impl Game {
     /// count at runtime. A machine backend is the user's explicit ask — a ROM image
     /// rides the archival machine, and with no image `machine` rides the zero-ROM
     /// semantic machine.
+    ///
+    /// ★【P337a】Those two machines exist only in an `oracle` build, and saying so is
+    /// the honest answer to an ask this build cannot meet — silently handing back the
+    /// domain core the user did not ask for is exactly what 【P275a】's "a machine is
+    /// asked for ★by name★" rule exists to prevent.
     fn new(rom: Option<&[u8]>, machine: bool) -> Result<Self, Box<dyn std::error::Error>> {
         if !machine {
             return Ok(Game::Domain(Box::new(DomainEngine::new())));
         }
+        Self::machine(rom)
+    }
+
+    /// ★【P337a】The machine the user asked for, in a build that linked one.
+    #[cfg(feature = "oracle")]
+    fn machine(rom: Option<&[u8]>) -> Result<Self, Box<dyn std::error::Error>> {
         match rom {
             Some(bytes) => Ok(Game::Rom(Sabotage::from_rom(bytes)?)),
             None => Ok(Game::Semantic(SemanticMachine::new())),
         }
     }
+
+    /// ★【P337a】The same ask in a build that did not: a named failure, never a
+    /// substitution.
+    #[cfg(not(feature = "oracle"))]
+    fn machine(rom: Option<&[u8]>) -> Result<Self, Box<dyn std::error::Error>> {
+        let _ = rom;
+        Err(ORACLE_NOT_BUILT.into())
+    }
     fn boot_to_title(&mut self, high: Option<u32>) -> u16 {
         match self {
+            #[cfg(feature = "oracle")]
             Game::Rom(g) => g.boot_to_title(high),
+            #[cfg(feature = "oracle")]
             Game::Semantic(g) => g.boot_to_title(high),
             Game::Domain(g) => g.boot_to_title(high),
         }
     }
     fn run_frame(&mut self, max_steps: u64) -> u16 {
+        // ★【P337a】`max_steps` bounds ★steps★, and steps are a machine idea: in a build
+        // without `oracle` only the domain arm is left, and a domain frame has none to
+        // bound. Named and set down rather than renamed, because the callers and the
+        // `oracle` build both still pass a real budget.
+        #[cfg(not(feature = "oracle"))]
+        let _ = max_steps;
         match self {
+            #[cfg(feature = "oracle")]
             Game::Rom(g) => g.run_frame(max_steps),
+            #[cfg(feature = "oracle")]
             Game::Semantic(g) => g.run_frame(max_steps),
             Game::Domain(g) => g.run_frame(),
         }
     }
     fn key_down(&mut self, ascii: u8) {
         match self {
+            #[cfg(feature = "oracle")]
             Game::Rom(g) => g.key_down(ascii),
+            #[cfg(feature = "oracle")]
             Game::Semantic(g) => g.key_down(ascii),
             Game::Domain(g) => g.key_down(ascii),
         }
     }
     fn key_up(&mut self) {
         match self {
+            #[cfg(feature = "oracle")]
             Game::Rom(g) => g.key_up(),
+            #[cfg(feature = "oracle")]
             Game::Semantic(g) => g.key_up(),
             Game::Domain(_) => {}
         }
     }
     fn set_paddle(&mut self, i: usize, v: f64) {
         match self {
+            #[cfg(feature = "oracle")]
             Game::Rom(g) => g.set_paddle(i, v),
+            #[cfg(feature = "oracle")]
             Game::Semantic(g) => g.set_paddle(i, v),
             Game::Domain(g) => g.set_paddle(i, v),
         }
     }
     fn set_fire(&mut self, pressed: bool) {
         match self {
+            #[cfg(feature = "oracle")]
             Game::Rom(g) => g.set_fire(pressed),
+            #[cfg(feature = "oracle")]
             Game::Semantic(g) => g.set_fire(pressed),
             Game::Domain(g) => g.set_fire(pressed),
         }
     }
     fn render(&mut self) -> &[u8] {
         match self {
+            #[cfg(feature = "oracle")]
             Game::Rom(g) => g.render(),
+            #[cfg(feature = "oracle")]
             Game::Semantic(g) => g.render(),
             Game::Domain(g) => g.render(),
         }
     }
     fn high_score(&self) -> u32 {
         match self {
+            #[cfg(feature = "oracle")]
             Game::Rom(g) => g.high_score(),
+            #[cfg(feature = "oracle")]
             Game::Semantic(g) => g.high_score(),
             Game::Domain(g) => g.session.high_score(),
         }
     }
     fn current_score(&self) -> u32 {
         match self {
+            #[cfg(feature = "oracle")]
             Game::Rom(g) => g.current_score(),
+            #[cfg(feature = "oracle")]
             Game::Semantic(g) => g.current_score(),
             Game::Domain(g) => g.session.score(),
         }
     }
     fn set_capture_spkr(&mut self, enabled: bool) {
         match self {
+            #[cfg(feature = "oracle")]
             Game::Rom(g) => g.machine.bus.capture_spkr = enabled,
+            #[cfg(feature = "oracle")]
             Game::Semantic(g) => g.bus.capture_spkr = enabled,
             // ★【P212a】The domain engine has a stream to hand over — each ridden
             // frame's strobe count — but no bus to tap, so the stamps are nominal
@@ -381,14 +452,18 @@ impl Game {
     }
     fn spkr_toggles(&self) -> &[u64] {
         match self {
+            #[cfg(feature = "oracle")]
             Game::Rom(g) => &g.machine.bus.spkr_toggles,
+            #[cfg(feature = "oracle")]
             Game::Semantic(g) => &g.bus.spkr_toggles,
             Game::Domain(g) => &g.spkr,
         }
     }
     fn pc(&self) -> u16 {
         match self {
+            #[cfg(feature = "oracle")]
             Game::Rom(g) => g.machine.cpu.pc,
+            #[cfg(feature = "oracle")]
             Game::Semantic(g) => g.cpu.pc,
             // The same answer `mark` gives, read as a status instead of as a boundary:
             // a running life is "in the frame loop", anything else is the key loop.
@@ -403,21 +478,29 @@ impl Game {
     }
     fn accesses(&self) -> u64 {
         match self {
+            #[cfg(feature = "oracle")]
             Game::Rom(g) => g.machine.bus.accesses,
+            #[cfg(feature = "oracle")]
             Game::Semantic(g) => g.bus.accesses,
             Game::Domain(g) => g.session.frames() * DOMAIN_FRAME_CYCLES,
         }
     }
 }
 
+/// ★【P337a】What a build without the `oracle` feature answers when asked for a
+/// machine by name.
+#[cfg(not(feature = "oracle"))]
+const ORACLE_NOT_BUILT: &str = "this build has no machine backend — rebuild with \
+`--features sabotage-native/oracle` to get --machine/--semantic and --rom";
+
 const AUDIO_HZ: u32 = 48_000;
 
 fn write_wav(path: &str, game: &Game) -> io::Result<()> {
     let end_cycle = game.accesses();
-    let samples = apple2_machine::audio::sample_count(0, end_cycle, CPU_HZ, AUDIO_HZ);
+    let samples = apple2_render::audio::sample_count(0, end_cycle, CPU_HZ, AUDIO_HZ);
     let mut pcm = vec![0.0f32; samples];
     let mut state = false;
-    apple2_machine::audio::synthesize(game.spkr_toggles(), 0, end_cycle, &mut state, &mut pcm);
+    apple2_render::audio::synthesize(game.spkr_toggles(), 0, end_cycle, &mut state, &mut pcm);
 
     let data_len = (samples * 2) as u32;
     let mut out = Vec::with_capacity(44 + data_len as usize);

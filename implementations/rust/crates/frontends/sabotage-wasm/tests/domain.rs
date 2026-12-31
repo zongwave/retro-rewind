@@ -21,6 +21,12 @@
 //!   compares it at every parked boundary) and never switched on, so the session's display
 //!   question (`shows_text`) is a different question from its boundary question
 //!   (`is_parked`) — a front end that conflates them runs a frame ahead of the board.
+//!
+//! ★【P337a】The emulator half of this file needs the emulator: with the crate's
+//! `oracle` feature off, `SabotageWasm::semantic` is not compiled, so `Pair` and the
+//! three canvas rides with it are `#[cfg(feature = "oracle")]`. What survives a default
+//! build is the domain-only witness, and that split is the point — an equality witness
+//! cannot be run against a core the module never linked.
 
 use sabotage_domain::front_end::{Boundary, Session};
 use sabotage_wasm::{SabotageWasm, DOMAIN_FRAME_CYCLES};
@@ -45,12 +51,15 @@ const FRAME_CAP: u32 = 3_000;
 /// "the screen stays hires" half of the claim lives.
 const PARKED_PASSES: u32 = 2;
 /// Frames to ride after a restart, so the comparison covers a restarted life, not just a death.
+#[cfg(feature = "oracle")]
 const TAIL_FRAMES: u32 = 300;
 /// Frames to ride after the death the cold-pots ride crosses. Short on purpose: this ride
 /// exists to hold one named fact, not to re-measure the life above.
+#[cfg(feature = "oracle")]
 const COLD_TAIL_FRAMES: u32 = 100;
 
 /// Lit pixels: the same count `sabotage-native`'s headless report prints.
+#[cfg(feature = "oracle")]
 fn lit(fb: &[u8]) -> usize {
     fb.as_chunks::<4>()
         .0
@@ -61,10 +70,15 @@ fn lit(fb: &[u8]) -> usize {
 
 /// The first pixel where two canvases differ, or `None` when they are identical. Reported as a
 /// pixel so a red run says *where* on the 280×192 screen the two engines parted.
+#[cfg(feature = "oracle")]
 fn first_diff(a: &[u8], b: &[u8]) -> Option<usize> {
     a.chunks(4).zip(b.chunks(4)).position(|(x, y)| x != y)
 }
 
+/// ★【P337a】A pair exists only where the emulator exists: in a build without `oracle`
+/// the second core is not linked, so this witness is not compiled (the domain-only
+/// strobe witness below still is).
+#[cfg(feature = "oracle")]
 struct Pair {
     /// The emulator backend: the thing the claim is checked against.
     held: SabotageWasm,
@@ -75,6 +89,7 @@ struct Pair {
     deaths: u32,
 }
 
+#[cfg(feature = "oracle")]
 impl Pair {
     /// Boot both to the title with the same high score. `pots_at_boot` is the regime:
     /// `true` parks both trimpots before the first press (what a mouse host that already moved
@@ -84,7 +99,8 @@ impl Pair {
     /// about which inputs are dangerous: see
     /// [`one_fire_key_holds_both_paddle_buttons_even_before_the_pots_move`].
     fn booted(pots_at_boot: bool) -> Self {
-        let mut held = SabotageWasm::semantic();
+        let mut held =
+            SabotageWasm::semantic().expect("an oracle build links the semantic machine");
         let mut desk = SabotageWasm::domain();
         held.boot_to_title(0);
         desk.boot_to_title(0);
@@ -180,15 +196,20 @@ impl Pair {
         self.ridden += 1;
         self.park();
     }
+}
 
-    /// Scripted fire for frame `f`.
-    fn fire(f: u32) -> bool {
-        f % FIRE_EVERY < FIRE_WINDOW
-    }
+/// Scripted fire for frame `f`.
+///
+/// ★【P337a】It used to live inside `impl Pair`, which is `oracle`-only — and the strobe
+/// witness below, which needs no machine, reached for it as `Pair::fire`. Out here both
+/// builds can script the same volley.
+fn fire(f: u32) -> bool {
+    f % FIRE_EVERY < FIRE_WINDOW
 }
 
 /// The browser API's own door, on the backend that has no emulator behind it: the title,
 /// then a life whose HIRES page reaches the canvas.
+#[cfg(feature = "oracle")]
 #[test]
 fn the_domain_backend_opens_a_life_and_draws_it() {
     let mut pair = Pair::booted(true);
@@ -199,7 +220,7 @@ fn the_domain_backend_opens_a_life_and_draws_it() {
     pair.steer();
     let mut hires_lit = 0;
     for _ in 0..120 {
-        if pair.frame(Pair::fire(pair.ridden)) {
+        if pair.frame(fire(pair.ridden)) {
             pair.steer();
             continue;
         }
@@ -217,13 +238,14 @@ fn the_domain_backend_opens_a_life_and_draws_it() {
 /// ★The claim of the batch: behind the browser API, a life the domain session plays itself
 /// and a life the emulator plays are the **same pixels**, every frame, through a death,
 /// through the parked passes that follow it, and into the restarted life.
+#[cfg(feature = "oracle")]
 #[test]
 fn a_domain_life_and_an_emulator_life_draw_the_same_pixels_across_a_death() {
     let mut pair = Pair::booted(true);
     pair.steer();
     let mut death_frame = None;
     while pair.ridden < FRAME_CAP {
-        if pair.frame(Pair::fire(pair.ridden)) {
+        if pair.frame(fire(pair.ridden)) {
             death_frame = Some(pair.ridden);
             break;
         }
@@ -252,7 +274,7 @@ fn a_domain_life_and_an_emulator_life_draw_the_same_pixels_across_a_death() {
 
     pair.steer();
     for _ in 0..TAIL_FRAMES {
-        if pair.frame(Pair::fire(pair.ridden)) {
+        if pair.frame(fire(pair.ridden)) {
             pair.steer();
         }
     }
@@ -277,13 +299,14 @@ fn a_domain_life_and_an_emulator_life_draw_the_same_pixels_across_a_death() {
 /// 1,200 frames sampled. So "hold both buttons" is not a coincidence some ride re-derives, it
 /// is the contract [`SabotageWasm::set_fire`] keeps — and this ride is where breaking it goes
 /// red.
+#[cfg(feature = "oracle")]
 #[test]
 fn one_fire_key_holds_both_paddle_buttons_even_before_the_pots_move() {
     let mut pair = Pair::booted(false);
     pair.steer();
     let mut death_frame = None;
     while pair.ridden < FRAME_CAP {
-        if pair.frame(Pair::fire(pair.ridden)) {
+        if pair.frame(fire(pair.ridden)) {
             death_frame = Some(pair.ridden);
             break;
         }
@@ -297,7 +320,7 @@ fn one_fire_key_holds_both_paddle_buttons_even_before_the_pots_move() {
     };
     pair.steer();
     for _ in 0..COLD_TAIL_FRAMES {
-        if pair.frame(Pair::fire(pair.ridden)) {
+        if pair.frame(fire(pair.ridden)) {
             pair.steer();
         }
     }
@@ -420,7 +443,7 @@ fn the_domain_backend_streams_the_strobes_the_session_accounted_for() {
     reference.key_down(STEER);
     step(&mut desk, &mut reference, &mut ledger, false);
     while ledger.ridden < FRAME_CAP && ledger.death_frames == 0 {
-        let fire = Pair::fire(ledger.ridden);
+        let fire = fire(ledger.ridden);
         step(&mut desk, &mut reference, &mut ledger, fire);
     }
     assert!(
@@ -445,7 +468,7 @@ fn the_domain_backend_streams_the_strobes_the_session_accounted_for() {
     reference.key_down(STEER);
     step(&mut desk, &mut reference, &mut ledger, false);
     while ledger.ridden < FRAME_CAP {
-        let fire = Pair::fire(ledger.ridden);
+        let fire = fire(ledger.ridden);
         if step(&mut desk, &mut reference, &mut ledger, fire) {
             break;
         }

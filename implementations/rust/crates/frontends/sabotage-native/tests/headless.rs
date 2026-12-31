@@ -17,7 +17,7 @@ use std::process::Command;
 ///
 /// This replaced a check that could not fail. The old one asked whether any sample byte was
 /// non-zero and called a "no" *silence*; but
-/// [`apple2_machine::audio::synthesize`] writes `-AMPLITUDE` while the speaker latch is low,
+/// [`apple2_render::audio::synthesize`] writes `-AMPLITUDE` while the speaker latch is low,
 /// so a file with **no toggles at all** is 100% non-zero bytes (`-AMPLITUDE` sampled at
 /// 48 kHz is `-32767`, not `0`) and the old assertion passed on a dead stream. What a stream
 /// actually is, is *transitions* — one every time the latch is read — so this counts those.
@@ -37,6 +37,8 @@ fn sign_flips(wav: &[u8]) -> usize {
     flips
 }
 
+/// ★【P337a】Needs the semantic machine, which a default build does not link.
+#[cfg(feature = "oracle")]
 #[test]
 fn headless_wav_capture() {
     let exe = env!("CARGO_BIN_EXE_sabotage-native");
@@ -104,6 +106,7 @@ fn headless_default_rides_the_domain_core() {
 /// `engine=semantic`. Together with the witness above this pins both ends of
 /// the flip — the default rides no machine, and the machine only rides when
 /// asked for.
+#[cfg(feature = "oracle")]
 #[test]
 fn headless_machine_flag_asks_for_the_machine_by_name() {
     let exe = env!("CARGO_BIN_EXE_sabotage-native");
@@ -253,6 +256,10 @@ fn headless_domain_wav_is_not_silent() {
 /// sound offline. The flag must explain itself on stderr and the run must not
 /// die — sound is never a crash reason, on any build, with or without the
 /// `audio` feature.
+/// ★【P337a】It rides the ★domain★ core, not a machine: the note it checks is the
+/// headless/`--audio` note, which fires before any engine is chosen, so the claim holds on
+/// every build — and this file keeps a live witness in a default graph that links no machine.
+///
 /// Tooth: drop the note (or make `--audio` fatal) and this goes red.
 #[test]
 fn headless_audio_flag_is_noted_and_not_fatal() {
@@ -262,7 +269,7 @@ fn headless_audio_flag_is_noted_and_not_fatal() {
     let high = dir.join(format!("sabotage-audio-{pid}.high"));
 
     let out = Command::new(exe)
-        .args(["--machine", "--headless", "--frames", "5", "--audio"])
+        .args(["--headless", "--frames", "5", "--audio"])
         .env("SABOTAGE_HIGH_SCORE", &high)
         .output()
         .expect("run sabotage-native --audio");
@@ -275,6 +282,40 @@ fn headless_audio_flag_is_noted_and_not_fatal() {
     assert!(
         stderr.contains("--audio"),
         "the run must explain what --audio does headless: {stderr}"
+    );
+
+    let _ = fs::remove_file(&high);
+}
+
+/// ★【P337a】The other half of 【P275a】's rule in a graph that links no emulator: a machine
+/// asked for by name must ★stop and name the feature★. The failure mode this pins is the
+/// quiet one — a build that cannot answer `--machine` handing back the domain core and
+/// printing `engine=domain` as if nothing had been refused.
+///
+/// Only compiled where it can be true: an `oracle` build has the machine, so there
+/// `headless_machine_flag_asks_for_the_machine_by_name` is the witness instead. The pair is
+/// what keeps `--machine` honest in both graphs: it either rides a machine or refuses.
+#[cfg(not(feature = "oracle"))]
+#[test]
+fn headless_machine_ask_names_the_feature_that_is_missing() {
+    let exe = env!("CARGO_BIN_EXE_sabotage-native");
+    let dir = std::env::temp_dir();
+    let high = dir.join(format!("sabotage-no-oracle-{}.high", std::process::id()));
+
+    let out = Command::new(exe)
+        .args(["--machine", "--headless", "--frames", "5"])
+        .env("SABOTAGE_HIGH_SCORE", &high)
+        .output()
+        .expect("run sabotage-native --machine");
+    assert!(
+        !out.status.success(),
+        "a build without `oracle` must refuse --machine, not substitute the domain core: {}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("sabotage-native/oracle"),
+        "the refusal must name the feature to turn on: {stderr}"
     );
 
     let _ = fs::remove_file(&high);

@@ -22,14 +22,22 @@
 //!   [`crate::domain_tick_frame_tests::diff_fields`]. Where that is thin is said in
 //!   the witness that measures it: the shooting policy never scores, so the score
 //!   axis is *compared* but never exercised with a non-zero value here.
-//! * **D5「依赖图核验 / 无 ROM 干净运行」** —
+//! * **D5「依赖图核验 / 无 ROM 干净运行」** — two witnesses, because 【P337a】 moved
+//!   the item instead of describing it:
 //!   [`the_dependency_ledger_keeps_the_domain_pure_and_names_the_rom_oracle`]
-//!   reads the five `Cargo.toml` files: `sabotage-domain`'s `[dependencies]` is
-//!   empty, which is the mechanical form of 「架构层脱离」, while both front ends
-//!   still carry the ROM/oracle crates as **non-optional** dependencies — that is
-//!   【D5】's open item, and the witness freezes it rather than explaining it away.
-//!   ★Not claimed★: the release artifacts' symbol tables. Nothing here proves the
-//!   oracle is absent from a shipped binary, only what the graph says.
+//!   reads the five `Cargo.toml` files and freezes 20 rows — `sabotage-domain`'s
+//!   [`std`] still carries no dependency at all (the mechanical form of
+//!   「架构层脱离」), and the ROM/oracle crates are now marked `optional = true` on
+//!   both front ends; and
+//!   [`the_default_front_end_graph_reaches_the_game_without_a_machine`] walks those
+//!   files ★the way cargo walks them for a default build★ — non-optional `[dependencies]`
+//!   plus whatever `default` features turn on, following `path = "..."` from crate to
+//!   crate — and finds no `apple2-machine`, no `mos6502-core`, no `sabotage` and no
+//!   `sabotage-semantic` anywhere the default build can reach, while the same walk
+//!   ★with★ `oracle` switched on finds all four. That second half is the walker's own
+//!   control: a graph walk that reaches nothing would pass the first half for free.
+//!   ★Not claimed★: the release artifacts' symbol tables (see that witness's own list
+//!   of what stays unverified).
 //! * **D4 §5.1「先盘点双后端到底覆盖了什么」** —
 //!   [`the_double_backend_battery_census_lists_what_the_differential_compares`]
 //!   counts the battery itself: which files compare the 8K page, which compare
@@ -835,6 +843,178 @@ fn p336_dependency_rows(toml: &str) -> Vec<(String, String, bool)> {
     rows
 }
 
+// ─────────────── the dependency-graph walk (【P337a】instrument) ───────────────
+
+/// One `[dependencies]` row of one `Cargo.toml`, with the one thing the row-shaped
+/// reader above drops: whether the row points at ★another crate of this workspace★
+/// (`path`), which is what makes the graph walkable at all.
+#[derive(Clone, Debug)]
+struct P337Dep {
+    name: String,
+    /// `crates/`-relative, normalised; `None` for a crates.io dependency.
+    path: Option<String>,
+    optional: bool,
+}
+
+/// What a dependency is turned on by.
+#[derive(Clone, Debug)]
+struct P337Manifest {
+    deps: Vec<P337Dep>,
+    /// `[features]` entries only — the ones that could switch an optional row on.
+    features: Vec<(String, Vec<String>)>,
+}
+
+/// Read one `Cargo.toml` well enough to walk it. Deliberately a line reader rather
+/// than a TOML parser: the same reason [`p336_dependency_rows`] is one — a witness
+/// that pulls in a parser brings in its version policy, and this file already
+/// carries enough surface to keep honest.
+fn p337_manifest(crate_dir: &str) -> P337Manifest {
+    let toml = p336_read(&p336_crates_root().join(crate_dir).join("Cargo.toml"));
+    let mut deps = Vec::new();
+    let mut features = Vec::new();
+    let mut section = String::new();
+    for raw in toml.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if line.starts_with('[') {
+            section = line.trim_matches(|c| c == '[' || c == ']').to_string();
+            continue;
+        }
+        let Some((name, value)) = line.split_once('=') else {
+            continue;
+        };
+        let name = name.trim().trim_matches('"').to_string();
+        let value = value.trim();
+        if section == "features" {
+            let mut turned_on = Vec::new();
+            for item in value.trim_matches(|c| c == '[' || c == ']').split(',') {
+                let item = item.trim().trim_matches('"').to_string();
+                if item.is_empty() {
+                    continue;
+                }
+                // An explicit stop, not a silent skip: `x/y` and `x?/y` would need the
+                // dependency's own manifest to resolve, and this workspace does not use
+                // them. If one appears, the walker must grow before the witness shrinks.
+                assert!(
+                    !item.contains('/'),
+                    "unhandled feature syntax {item:?} in {crate_dir}: the walker would read it \
+                     as a bare feature name and could understate what a default build links"
+                );
+                turned_on.push(item);
+            }
+            features.push((name, turned_on));
+        } else if section.ends_with("dependencies") && !section.ends_with("dev-dependencies") {
+            // ★`dev-dependencies` deliberately excluded★ (the suffix test above catches it
+            // too, which is why the check comes first): cargo never links a dependency's
+            // dev-deps, so `rr-testkit` is not in anyone's shipped graph. Counting it would
+            // not merely pad the frozen sets below — it would put a test harness inside a
+            // witness whose whole job is 「what the binary links」.
+            let path = value
+                .split_once("path = \"")
+                .map(|(_, rest)| rest.split('"').next().unwrap_or_default().to_string())
+                .filter(|path| !path.is_empty())
+                .map(|path| p337_normalise(crate_dir, &path));
+            deps.push(P337Dep {
+                optional: value.contains("optional = true"),
+                name,
+                path,
+            });
+        }
+    }
+    P337Manifest { deps, features }
+}
+
+/// `a/../b` resolved by hand: cargo paths are relative to the manifest that spells
+/// them, and `Path::parent` on a non-existent path would silently drop a component.
+fn p337_normalise(from: &str, relative: &str) -> String {
+    let mut parts: Vec<&str> = from.split('/').filter(|p| !p.is_empty()).collect();
+    for component in relative.split('/') {
+        match component {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            other => parts.push(other),
+        }
+    }
+    parts.join("/")
+}
+
+/// Which features a build of `crate_dir` has on: its `default` (cargo's own default:
+/// a crate with no `default` key has none), plus `extra` — the caller's
+/// `--features`. Then the transitive closure, since a feature can list a feature.
+fn p337_enabled_features(crate_dir: &str, extra: &[&str]) -> Vec<String> {
+    let manifest = p337_manifest(crate_dir);
+    let mut enabled: Vec<String> = vec!["default".to_string()];
+    enabled.extend(extra.iter().map(|feature| feature.to_string()));
+    let mut seen = enabled.clone();
+    while let Some(feature) = enabled.pop() {
+        if let Some((_, turned_on)) = manifest.features.iter().find(|(name, _)| *name == feature) {
+            for next in turned_on {
+                if !seen.iter().any(|known| known == next) {
+                    seen.push(next.clone());
+                    enabled.push(next.clone());
+                }
+            }
+        }
+    }
+    seen
+}
+
+/// ★The question 【D5】 asks, answered by walking★: which crates of this workspace can a
+/// build of `front_end` with `extra` features switched on reach, following `path`
+/// dependencies through the rows cargo would actually link?
+///
+/// A row counts when it is non-optional, or when an enabled feature names it (`dep:x`,
+/// or the legacy bare `x`). Optional rows cargo never selects are ★not★ followed, which
+/// is the entire content of "the default build does not link a machine".
+fn p337_reachable(front_end: &str, extra: &[&str]) -> Vec<String> {
+    let enabled = p337_enabled_features(front_end, extra);
+    let manifest = p337_manifest(front_end);
+    let mut reached = Vec::new();
+    let mut queue: Vec<String> = Vec::new();
+    for dep in &manifest.deps {
+        let selected = !dep.optional
+            || enabled
+                .iter()
+                .any(|feature| feature == &dep.name || feature == &format!("dep:{}", dep.name));
+        if !selected {
+            continue;
+        }
+        if let Some(path) = &dep.path {
+            if !reached.iter().any(|seen| seen == path) && path != front_end {
+                reached.push(path.clone());
+                queue.push(path.clone());
+            }
+        }
+    }
+    // One hop of the same rule everywhere else in the graph: a shell crate is exactly
+    // where a machine dependency could creep back in without either front end naming it.
+    while let Some(krate) = queue.pop() {
+        for dep in p337_manifest(&krate).deps {
+            if dep.optional {
+                continue;
+            }
+            let Some(path) = dep.path else { continue };
+            if !reached.iter().any(|seen| seen == &path) && path != front_end {
+                reached.push(path.clone());
+                queue.push(path);
+            }
+        }
+    }
+    reached.sort();
+    reached
+}
+
+/// ★The same walk with `oracle`★ — the walker's own control. A reachability set that came
+/// back empty because the walker never left the front end would satisfy every
+/// "machine crate absent" assertion in this file for free; this one cannot.
+fn p337_reachable_with_oracle(front_end: &str) -> Vec<String> {
+    p337_reachable(front_end, &["oracle"])
+}
+
 // ─────────────────────── the front-door ride (instrument) ───────────────────────
 
 /// Everything 【P336】's front-door ride measures, so the witness can pin numbers
@@ -1406,7 +1586,7 @@ const P336_RELEASE_CALL_ROWS: [(&str, &str, &str, usize); 10] = [
         "frontends/sabotage-wasm/src/lib.rs",
         "run_frame",
         "method",
-        5,
+        6,
     ),
     (
         "games/sabotage-domain/src/front_end.rs",
@@ -1493,8 +1673,15 @@ fn p336_release_call_rows() -> Vec<((String, String, String), usize)> {
 ///   五枚 crate 的 release 文本里★调用 0★，且表里 `tick` 的每一枚调用都是
 ///   `method`（`self.tick(...)`＝`MachineShape` 那枚全帧门，同名不同物）；
 /// * 两枚前端（`main.rs`/`sabotage-wasm` 的 `lib.rs`）对 [`P336_DOORS_BELOW_THE_FRONT_DOOR`]
-///   ★一枚都不碰★，只调 `run_frame`（native 9 枚、wasm 5 枚，含各自的
+///   ★一枚都不碰★，只调 `run_frame`（native 9 枚、wasm 6 枚，含各自的
 ///   `Game::Rom`/`Game::Semantic` 分支）。
+///
+/// ★【P337a】wasm 那 6 枚的读法（口径要说清，不然这格会被当成"调用图长了一枝"）★：
+/// 普查读的是★文件★而不是某一份 feature 配置（`p336_release_text` 只剥 `#[cfg(test)]`，
+/// 不剥 `#[cfg(feature = ...)]`）。【P337a】把 `run_cycles` 拆成 oracle／非 oracle 两枚之后，
+/// 里面那句 `self.run_frame(max_steps)` 在两档各存在一次，于是★文本里★是 6、
+/// ★每一档实际编译进去的★仍是 5。这条证人真正钉的两句在两档都成立：两枚前端只走
+/// `run_frame`；page-less 的门在两边都★一枚调用★都没有。
 ///
 /// ★仪器自身的两条教训也钉在这里★：首版把注释喂给了普查（于是把 doc 里的
 /// `tick(GunInput)` 读成调用点），又把 `pub fn tick(` 的定义行读成它自己的调用点
@@ -1579,12 +1766,17 @@ fn no_page_less_frame_tick_has_a_production_caller() {
 
 /// ★冻表★ the shipped dependency graph of the five sabotage crates, read off their
 /// `Cargo.toml` files: `(crate, section, dependency, optional)`.
-const P336_DEPENDENCY_ROWS: [(&str, &str, &str, bool); 18] = [
+///
+/// ★【P337a】20 行（旧账 18 行）★，两处变动都是【D5】落地本身的形状：
+/// * 两枚前端各多一枚 `apple2-render`（显示/发声设施，零 CPU 零总线零 ROM）；
+/// * `apple2-machine` / `sabotage` / `sabotage-semantic` 在两枚前端从 `false` 翻成
+///   ★`true`★（`optional`）——这一列就是【D5】从"未完成"变成"完成"的那一格。
+const P336_DEPENDENCY_ROWS: [(&str, &str, &str, bool); 20] = [
     (
         "frontends/sabotage-native",
         "dependencies",
         "apple2-machine",
-        false,
+        true,
     ),
     (
         "frontends/sabotage-native",
@@ -1592,12 +1784,18 @@ const P336_DEPENDENCY_ROWS: [(&str, &str, &str, bool); 18] = [
         "apple2-native",
         false,
     ),
+    (
+        "frontends/sabotage-native",
+        "dependencies",
+        "apple2-render",
+        false,
+    ),
     ("frontends/sabotage-native", "dependencies", "cpal", true),
     (
         "frontends/sabotage-native",
         "dependencies",
         "sabotage",
-        false,
+        true,
     ),
     (
         "frontends/sabotage-native",
@@ -1609,15 +1807,21 @@ const P336_DEPENDENCY_ROWS: [(&str, &str, &str, bool); 18] = [
         "frontends/sabotage-native",
         "dependencies",
         "sabotage-semantic",
-        false,
+        true,
     ),
     (
         "frontends/sabotage-wasm",
         "dependencies",
         "apple2-machine",
+        true,
+    ),
+    (
+        "frontends/sabotage-wasm",
+        "dependencies",
+        "apple2-render",
         false,
     ),
-    ("frontends/sabotage-wasm", "dependencies", "sabotage", false),
+    ("frontends/sabotage-wasm", "dependencies", "sabotage", true),
     (
         "frontends/sabotage-wasm",
         "dependencies",
@@ -1628,7 +1832,7 @@ const P336_DEPENDENCY_ROWS: [(&str, &str, &str, bool); 18] = [
         "frontends/sabotage-wasm",
         "dependencies",
         "sabotage-semantic",
-        false,
+        true,
     ),
     (
         "frontends/sabotage-wasm",
@@ -1675,15 +1879,18 @@ const P336_ROM_ORACLE_FRONT_ENDS: [&str; 2] =
 ///
 /// * `sabotage-domain` 的 `[dependencies]` ★是空的★（表里一枚行都没有）⇒ 游戏执行本体
 ///   已经不依赖任何 crate，这台 witness 是那句「架构层脱离」唯一的机械凭据；
-/// * 两枚前端的默认依赖里仍然躺着 `apple2-machine`（ROM＋6502 核）、`sabotage`
-///   （ROM 适配层）与 `sabotage-semantic`（oracle）——★非 optional★，所以
-///   「运行时不启模拟器」目前只是★默认后端的选择★，不是★依赖图的性质★。本批
-///   ★没有★把它改成 optional，因此这里把它冻成"未完成项"而不是"已解决"；
-/// * `apple2-native`（显示/输入设施）与 optional 的 `cpal`（声音设施）也照登，
-///   以便 §5 说的"先盘点"有一张可对表的底账。
+/// * ★【P337a】改的是这一格★：`apple2-machine`（ROM＋6502 核）、`sabotage`（ROM 适配层）
+///   与 `sabotage-semantic`（oracle）在两枚前端都★已经★是 `optional = true`，且都不在
+///   `default` 里 ⇒ 「运行时不启模拟器」不再只是"默认后端的选择"，而是★依赖图的性质★。
+///   这条 witness 因此翻了一个方向：它现在钉的是★"三枚全在、三枚全 optional"★，
+///   少一枚、或者哪一枚被改回必带，都立刻红（`false` 那一格就是旧账的形状）；
+/// * 显示/发声设施的归属也照登：两枚前端各带一枚 `apple2-render`，`apple2-native`
+///   （窗口/输入壳）在【P337a】之后也只依赖它——见
+///   [`the_default_front_end_graph_reaches_the_game_without_a_machine`] 那条走图的 witness；
+/// * optional 的 `cpal`（声音设施）照登，以便 §5 说的"先盘点"有一张可对表的底账。
 ///
-/// ★未验（照登不当完成）★：release 产物的★符号表★没查（本批只读 `Cargo.toml` 与源码），
-/// 所以"链接进去但从不执行"这一层仍是推断；CI 与本地手工的分账见 HANDOFF 的 P336 块。
+/// ★本条只读 `Cargo.toml`★，所以它能证明的是"默认构建不链"，不是"产物里没有"。
+/// 后者见同名的走图 witness 与 HANDOFF 里 release 符号表那一格（仍未验的部分照登在那里）。
 #[test]
 fn the_dependency_ledger_keeps_the_domain_pure_and_names_the_rom_oracle() {
     let mut owned: Vec<(String, String, String, bool)> = Vec::new();
@@ -1723,24 +1930,138 @@ fn the_dependency_ledger_keeps_the_domain_pure_and_names_the_rom_oracle() {
 
     for front_end in P336_ROM_ORACLE_FRONT_ENDS {
         let toml = p336_read(&p336_crates_root().join(front_end).join("Cargo.toml"));
-        let mut hard: Vec<String> = p336_dependency_rows(&toml)
+        let rows: Vec<(String, bool)> = p336_dependency_rows(&toml)
             .into_iter()
-            .filter(|(section, _, optional)| section == "dependencies" && !optional)
-            .map(|(_, dep, _)| dep)
-            .filter(|dep| {
+            .filter(|(section, _, _)| section == "dependencies")
+            .map(|(_, dep, optional)| (dep, optional))
+            .filter(|(dep, _)| {
                 matches!(
                     dep.as_str(),
                     "apple2-machine" | "sabotage" | "sabotage-semantic"
                 )
             })
             .collect();
-        hard.sort_unstable();
+        let mut names: Vec<&str> = rows.iter().map(|(dep, _)| dep.as_str()).collect();
+        names.sort_unstable();
         assert_eq!(
-            hard.join(",").as_str(),
-            "apple2-machine,sabotage,sabotage-semantic",
-            "{front_end}'s oracle set moved — either 【D5】 got real (update this witness and say \
-             so in the ledger) or the ROM/oracle path got quieter without leaving the graph"
+            names,
+            ["apple2-machine", "sabotage", "sabotage-semantic"],
+            "{front_end}'s oracle set moved — either the machine backends left the crate for good \
+             (then say so here and in the ledger, and the `--machine` witnesses go with them) or \
+             one of them was added"
         );
+        let hard: Vec<&str> = rows
+            .iter()
+            .filter(|(_, optional)| !*optional)
+            .map(|(dep, _)| dep.as_str())
+            .collect();
+        assert!(
+            hard.is_empty(),
+            "{front_end} links {hard:?} into its ★default★ graph again — 【D5】 was 「默认不启模拟器」, \
+             and the frozen table above would already be red; this is the same fact read as a rule \
+             rather than as a row"
+        );
+    }
+}
+
+/// The crates that mean "an emulator is in the process": the 6502 core, the Apple II
+/// bus it runs on, the ROM image, and the generated instruction stream that still needs
+/// both of the first two.
+const P337_MACHINE_CRATES: [&str; 4] = [
+    "games/sabotage",
+    "games/sabotage-semantic",
+    "machine/apple2-machine",
+    "machine/mos6502-core",
+];
+
+/// The display/sound facilities — everything 【D5】 is ★allowed★ to keep, because a
+/// framebuffer and a speaker synthesiser contain no machine to run.
+const P337_FACILITY_CRATES: [&str; 2] = ["frontends/apple2-native", "machine/apple2-render"];
+
+/// 【P337·证人④b】**D5 的「依赖图核验」本体**：★走依赖图★，而不是读三枚 `optional`
+/// 标记。口径（reviewer 原话的机械形）：「Native/WASM 的默认 Domain backend，运行时
+/// 不启动 `apple2-machine`／`mos6502-core`／ROM」——本批把这句话从"默认选了哪个后端"
+/// 变成"依赖图能不能走到"，于是它可以被这样钉：
+///
+/// * ★默认图里 4 枚机器件一枚都到不了★，两枚前端各自可达 3 枚（native：`apple2-native`
+///   ＋`apple2-render`＋`sabotage-domain`；wasm：`apple2-render`＋`sabotage-domain`＋
+///   外部件不入账），且 `sabotage-domain` 仍在里面（游戏本体可达，"没走到"不是"什么都没链"）；
+/// * ★设施件到得了★：`machine/apple2-render` 在默认图里，`apple2-native` 只到 render
+///   不到 machine——这条正是走图比读标记强的地方，壳层若偷偷回链 `apple2-machine`，
+///   读三枚标记的 witness 一声不响，走图的会红；
+/// * ★对照★：同一条走图把 `oracle` 打开，4 枚机器件★全部★到得了。没有这半条，
+///   "默认图里没有"可以只因为走图函数压根没走。
+///
+/// ★本证人只读 `Cargo.toml`★：它钉的是"默认构建不链"。产物层（release 符号表、
+/// wasm 二进制里没有 6502 的机器码）见 [`P337_MACHINE_CRATES`] 上方两本台账与
+/// HANDOFF 的 P337 块，仍未验的照登不并入完成。
+#[test]
+fn the_default_front_end_graph_walks_no_machine_but_the_oracle_graph_walks_all_four() {
+    for front_end in P336_ROM_ORACLE_FRONT_ENDS {
+        let default = p337_reachable(front_end, &[]);
+        for machine in P337_MACHINE_CRATES {
+            assert!(
+                !default.iter().any(|seen| seen == machine),
+                "{front_end}'s ★default★ graph reaches {machine}: 【D5】's 「运行时不启模拟器」is a claim \
+                 about the linked graph again, not about which engine a flag picks. Reachable set: \
+                 {default:?}"
+            );
+        }
+        assert!(
+            default.iter().any(|seen| seen == "games/sabotage-domain"),
+            "{front_end} no longer reaches the game itself — the walk found nothing, so the \
+             「machine absent」assertions above proved nothing: {default:?}"
+        );
+        assert!(
+            default
+                .iter()
+                .any(|seen| seen == "machine/apple2-render"),
+            "{front_end} lost the renderer it still calls (`apple2_render::video`/`audio`): {default:?}"
+        );
+
+        let oracle = p337_reachable_with_oracle(front_end);
+        for machine in P337_MACHINE_CRATES {
+            assert!(
+                oracle.iter().any(|seen| seen == machine),
+                "the walk no longer reaches {machine} even ★with★ `oracle` on — the control leg is \
+                 what tells an empty default set apart from a blind walker: {oracle:?}"
+            );
+        }
+
+        if front_end == "frontends/sabotage-native" {
+            assert_eq!(
+                default,
+                [
+                    "frontends/apple2-native",
+                    "games/sabotage-domain",
+                    "machine/apple2-render"
+                ],
+                "the native front end's default graph changed shape"
+            );
+            assert_eq!(
+                oracle.len(),
+                7,
+                "the oracle graph grew past the machine set this ledger describes"
+            );
+        } else {
+            assert_eq!(
+                default,
+                ["games/sabotage-domain", "machine/apple2-render"],
+                "the wasm front end's default graph changed shape — its module must ship no \
+                 emulator, so anything new here is a decision, not a detail"
+            );
+            assert_eq!(oracle.len(), 6, "the wasm oracle graph grew");
+        }
+    }
+    for facility in P337_FACILITY_CRATES {
+        let reached = p337_reachable(facility, &[]);
+        for machine in P337_MACHINE_CRATES {
+            assert!(
+                !reached.iter().any(|seen| seen == machine),
+                "{facility} is a ★facility★ (pixels and samples, no machine); reaching {machine} \
+                 means the display layer became the back door for 【D5】: {reached:?}"
+            );
+        }
     }
 }
 
@@ -1748,7 +2069,9 @@ fn the_dependency_ledger_keeps_the_domain_pure_and_names_the_rom_oracle() {
 /// 并把★盲区★写进断言，免得这张表被读成"什么都有人比过"。
 ///
 /// 口径（★与旧账不同，故全部重测★）：只看 `sabotage-semantic` 里 `domain_*_tests.rs`
-/// 这 ★90★ 个文件（含本批新文件，故 995 已含本批的 5 枚证人与 5 枚挂起探针）。列的
+/// 这 ★90★ 个文件（含本批新文件，故 995 已含本批的 5 枚证人与 5 枚挂起探针）。
+/// ★【P337a】995 ⇒ 996★：唯一的变动是本文件多出证人④b（依赖图走查），件数仍是 90、
+/// 挂起探针仍是 37、下面四列一个都没动——这条自指本身就是"只加了一枚证人"的证据。列的
 /// 定义是★字面串★口径而不是语义口径：`page` ＝文本出现 `hires_page`/`page_of(`/
 /// `.page().page()`/`framebuffer`；`snap` ＝出现 `snapshot()`；`death` ＝出现
 /// `awaits_key` 或 `KEYLOOP`；`restart` ＝出现 `restart`。
@@ -1767,7 +2090,7 @@ fn the_double_backend_battery_census_lists_what_the_differential_compares() {
     let (rows, totals) = p336_battery_rows();
     assert_eq!(rows.len(), totals.files);
     assert_eq!(totals.files, 90, "the battery gained or lost a file");
-    assert_eq!(totals.tests, 995, "the battery's test count moved");
+    assert_eq!(totals.tests, 996, "the battery's test count moved");
     assert_eq!(
         totals.ignored, 37,
         "the battery's ignored-probe count moved"

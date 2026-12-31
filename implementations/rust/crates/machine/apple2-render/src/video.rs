@@ -7,6 +7,30 @@
 
 use font8x8::UnicodeFonts;
 
+/// ★【P337】Which page and which modes the display is currently in — the video
+/// soft switches' *observable* half. It lives here, next to the renderer that
+/// reads it, because rendering needs the mode but no emulator does; the bus keeps
+/// updating it from `$C050..=$C057` and re-exports the type, so every
+/// `apple2_machine::bus::VideoState` path still resolves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VideoState {
+    pub text: bool,
+    pub mixed: bool,
+    pub hires: bool,
+    pub page: u8,
+}
+
+impl Default for VideoState {
+    fn default() -> Self {
+        Self {
+            text: true,
+            mixed: false,
+            hires: false,
+            page: 1,
+        }
+    }
+}
+
 pub const W: usize = 280;
 pub const H: usize = 192;
 
@@ -136,7 +160,7 @@ pub fn render_text(ram: &[u8], out: &mut [u8]) {
 }
 
 /// Render the current video state into an RGBA buffer.
-pub fn render(ram: &[u8], video: crate::bus::VideoState, out: &mut [u8]) {
+pub fn render(ram: &[u8], video: VideoState, out: &mut [u8]) {
     if video.hires {
         render_hires(ram, out);
     } else {

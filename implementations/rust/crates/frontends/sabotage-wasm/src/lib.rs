@@ -37,16 +37,38 @@
 //! framebuffers byte for byte. The machine backends stay in the API as the
 //! explicit witnesses they became.
 //!
+//! ★【P337a】The two machine backends now sit behind the crate's `oracle` feature, which is
+//! **off by default** — so in a default build the claim "the shipped core runs no emulator"
+//! is a property of the ★dependency graph★ (the 6502 core, the bus and the ROM are not linked
+//! into the module at all), not a promise this file keeps by choosing one constructor over
+//! another. The JS API does **not** shrink: `new SabotageWasm(rom)` and
+//! `SabotageWasm.semantic()` still exist and now answer with an error naming the feature to
+//! build with, and [`SabotageWasm::oracle_enabled`] lets a host say up front whether this
+//! module can answer a machine request at all. What stays in every build is the renderer —
+//! `apple2-render`, pixels and samples only, with no CPU, bus or ROM behind it.
+//!
 //! The API is deliberately small and pointer-based so a canvas/audio host can
 //! drive it without copying the 48K RAM or the framebuffer through JSON.
 
 use wasm_bindgen::prelude::*;
 
-use sabotage::{Sabotage, KEYLOOP};
+#[cfg(feature = "oracle")]
+use sabotage::Sabotage;
 use sabotage_domain::front_end::{Boundary, Session, RAM_IMAGE_SIZE};
 use sabotage_domain::screen::{HIRES_PAGE_BASE, HIRES_PAGE_SIZE};
 use sabotage_domain::text::{TEXT_PAGE_BASE, TEXT_PAGE_SIZE};
+#[cfg(feature = "oracle")]
 use sabotage_semantic::SemanticMachine;
+
+/// ★【P337a】`$4044` — the board's key-loop entry, spelled ★by this host★. It used to be
+/// imported from `sabotage`, the ROM crate, which forced a ROM-free module to link a ROM
+/// just to learn the address of a loop it never executes. It is a board address the host
+/// states, not a reading: [`mark`] spends it to spell [`Boundary::Parked`].
+const KEYLOOP: u16 = 0x4044;
+
+/// ★【P337a】What a module built without `oracle` answers when JS asks for a machine.
+#[cfg(not(feature = "oracle"))]
+const ORACLE_NOT_BUILT: &str = "this wasm module was built without the `oracle` feature, so it links no 6502/bus machine — rebuild with --features sabotage-wasm/oracle";
 
 /// Pacing only. The board's `$40B4` game loop takes ~47.7k cycles, and a domain
 /// session has no bus accesses to count, so one ridden frame advances this
@@ -59,7 +81,10 @@ pub fn version() -> String {
 }
 
 enum Backend {
+    /// ★【P337a】the two machine backends exist only in an `oracle` build.
+    #[cfg(feature = "oracle")]
     Rom(Sabotage),
+    #[cfg(feature = "oracle")]
     Semantic(SemanticMachine),
     Domain(Box<DomainBackend>),
 }
@@ -98,7 +123,7 @@ impl DomainBackend {
             spkr_positions: Vec::new(),
             capture_spkr: false,
             ram: vec![0u8; RAM_IMAGE_SIZE],
-            fb: vec![0u8; apple2_machine::video::W * apple2_machine::video::H * 4],
+            fb: vec![0u8; apple2_render::video::W * apple2_render::video::H * 4],
         }
     }
 
@@ -143,11 +168,11 @@ impl DomainBackend {
                 let base = usize::from(TEXT_PAGE_BASE);
                 self.ram[base..base + TEXT_PAGE_SIZE].copy_from_slice(text);
             }
-            apple2_machine::video::render_text(&self.ram, &mut self.fb);
+            apple2_render::video::render_text(&self.ram, &mut self.fb);
         } else {
             let base = usize::from(HIRES_PAGE_BASE);
             self.ram[base..base + HIRES_PAGE_SIZE].copy_from_slice(self.desk.hires_page());
-            apple2_machine::video::render_hires(&self.ram, &mut self.fb);
+            apple2_render::video::render_hires(&self.ram, &mut self.fb);
         }
         &self.fb
     }
@@ -171,6 +196,7 @@ pub struct SabotageWasm {
 #[wasm_bindgen]
 impl SabotageWasm {
     /// Load the user-supplied 14,080-byte merged Sabotage image.
+    #[cfg(feature = "oracle")]
     #[wasm_bindgen(constructor)]
     pub fn new(rom: &[u8]) -> Result<SabotageWasm, JsValue> {
         let game = Sabotage::from_rom(rom).map_err(|e| JsValue::from_str(&e.to_string()))?;
@@ -179,11 +205,41 @@ impl SabotageWasm {
         })
     }
 
+    /// ★【P337a】Same constructor, module built without `oracle`: the API does not
+    /// disappear, it refuses — and says which feature would make it real.
+    #[cfg(not(feature = "oracle"))]
+    #[wasm_bindgen(constructor)]
+    pub fn new(rom: &[u8]) -> Result<SabotageWasm, JsValue> {
+        let _ = rom;
+        Err(JsValue::from_str(ORACLE_NOT_BUILT))
+    }
+
     /// ROM-free backend: the generated semantic stream is part of the module.
-    pub fn semantic() -> SabotageWasm {
-        Self {
+    ///
+    /// ★【P337a】ROM-free was never emulator-free — this backend is a 6502 and a bus — so
+    /// it now answers through `Result` and only exists in an `oracle` build. A host that
+    /// asks an `oracle` module gets the machine; a host that asks a default module gets an
+    /// exception naming the feature, never a silent substitution.
+    #[cfg(feature = "oracle")]
+    pub fn semantic() -> Result<SabotageWasm, JsValue> {
+        Ok(Self {
             backend: Backend::Semantic(SemanticMachine::new()),
-        }
+        })
+    }
+
+    /// ★【P337a】See [`SabotageWasm::semantic`].
+    #[cfg(not(feature = "oracle"))]
+    pub fn semantic() -> Result<SabotageWasm, JsValue> {
+        Err(JsValue::from_str(ORACLE_NOT_BUILT))
+    }
+
+    /// ★【P337a】Can ★this★ module answer a machine request (`?engine=semantic`,
+    /// `?engine=machine`, or a dropped-in ROM)? `false` means the module was built without
+    /// `oracle` and links no emulator at all, so a host should say so on the status line
+    /// instead of letting the constructor throw. A capability probe, in the same spirit as
+    /// `web/main.js` probing for `SabotageWasm.domain`.
+    pub fn oracle_enabled() -> bool {
+        cfg!(feature = "oracle")
     }
 
     /// ★【P204a】Backend with **no emulator in it**: `sabotage_domain`'s own session
@@ -205,7 +261,9 @@ impl SabotageWasm {
             Some(high_score.min(9999))
         };
         match &mut self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.boot_to_title(restore) as u32,
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.boot_to_title(restore) as u32,
             Backend::Domain(g) => g.boot_to_title(restore.unwrap_or(0)),
         }
@@ -218,7 +276,9 @@ impl SabotageWasm {
     /// error — `run_frame` is the call both backends answer.
     pub fn step(&mut self) {
         match &mut self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.step(),
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.step(),
             Backend::Domain(_) => {}
         }
@@ -230,8 +290,16 @@ impl SabotageWasm {
     /// boundary is exactly one frame — or the door that answers while the session is
     /// parked, which is when the host's keystroke lands.
     pub fn run_frame(&mut self, max_steps: u32) -> u32 {
+        // ★【P337a】`max_steps` bounds ★steps★, and steps are a machine idea: in a build
+        // without `oracle` only the domain arm is left, and a domain frame has none to
+        // bound. Named and set down rather than renamed, because the callers and the
+        // `oracle` build both still pass a real budget.
+        #[cfg(not(feature = "oracle"))]
+        let _ = max_steps;
         match &mut self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.run_frame(max_steps as u64) as u32,
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.run_frame(max_steps as u64) as u32,
             Backend::Domain(g) => g.ride_frame(),
         }
@@ -239,6 +307,7 @@ impl SabotageWasm {
 
     /// Run until at least `cycles` additional bus cycles have elapsed, then
     /// stop at the next game-loop boundary. Returns the boundary PC.
+    #[cfg(feature = "oracle")]
     pub fn run_cycles(&mut self, cycles: u32, max_steps: u32) -> u32 {
         if let Backend::Domain(g) = &mut self.backend {
             // Nominal pacing: the host asked for wall-clock-equivalent time, and one
@@ -260,12 +329,24 @@ impl SabotageWasm {
         )
     }
 
+    /// ★【P337a】A module with no machine has exactly one backend, and one ridden frame is
+    /// the smallest amount of nominal time it can spend — which is what the branch above
+    /// answers, so this build answers it always. Split rather than `if`-gated: with one
+    /// variant left, that `if let` would be an irrefutable pattern.
+    #[cfg(not(feature = "oracle"))]
+    pub fn run_cycles(&mut self, cycles: u32, max_steps: u32) -> u32 {
+        let _ = cycles;
+        self.run_frame(max_steps)
+    }
+
     /// The boundary PC a host waits on. Under the domain backend there is no
     /// program counter, so this answers the host's actual question: `$4044` while the
     /// session is at the title or parked after a death, `0` while frame bodies run.
     pub fn pc(&self) -> u32 {
         match &self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.machine.cpu.pc as u32,
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.cpu.pc as u32,
             Backend::Domain(g) => {
                 if g.desk.is_parked() {
@@ -291,7 +372,9 @@ impl SabotageWasm {
     /// that never needs this emulator's one-count-per-position model.
     pub fn set_paddle(&mut self, index: usize, value: f64) {
         match &mut self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.set_paddle(index, value),
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.set_paddle(index, value),
             Backend::Domain(g) => g.desk.set_paddle(index, value),
         }
@@ -311,10 +394,12 @@ impl SabotageWasm {
     /// ports with the one flag a held button is.
     pub fn set_fire(&mut self, pressed: bool) {
         match &mut self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => {
                 g.machine.bus.button_down(0, pressed);
                 g.machine.bus.button_down(1, pressed);
             }
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => {
                 g.button_down(0, pressed);
                 g.button_down(1, pressed);
@@ -331,7 +416,9 @@ impl SabotageWasm {
     /// on this backend `index` selects nothing.
     pub fn button_down(&mut self, index: usize, pressed: bool) {
         match &mut self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.machine.bus.button_down(index, pressed),
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.button_down(index, pressed),
             Backend::Domain(g) => {
                 let _ = index;
@@ -342,7 +429,9 @@ impl SabotageWasm {
 
     pub fn key_down(&mut self, ascii: u8) {
         match &mut self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.key_down(ascii),
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.key_down(ascii),
             Backend::Domain(g) => g.desk.key_down(ascii),
         }
@@ -350,7 +439,9 @@ impl SabotageWasm {
 
     pub fn key_up(&mut self) {
         match &mut self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.key_up(),
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.key_up(),
             // Nothing to release: the domain's latch is a **strobe** (【P181a】), spent
             // by the frame body that reads it, not by a release.
@@ -371,23 +462,27 @@ impl SabotageWasm {
     /// framebuffer (`width * height * 4` bytes).
     pub fn framebuffer_ptr(&mut self) -> u32 {
         match &mut self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.render().as_ptr() as u32,
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.render().as_ptr() as u32,
             Backend::Domain(g) => g.render().as_ptr() as u32,
         }
     }
 
     pub fn width(&self) -> usize {
-        apple2_machine::video::W
+        apple2_render::video::W
     }
 
     pub fn height(&self) -> usize {
-        apple2_machine::video::H
+        apple2_render::video::H
     }
 
     pub fn high_score(&self) -> u32 {
         match &self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.high_score(),
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.high_score(),
             Backend::Domain(g) => g.desk.high_score(),
         }
@@ -395,7 +490,9 @@ impl SabotageWasm {
 
     pub fn set_high_score(&mut self, value: u32) {
         match &mut self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.set_high_score(value),
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.set_high_score(value),
             // Under the domain backend the high score is **session** state that a
             // restart carries, so a host seeding it from storage says so before
@@ -406,7 +503,9 @@ impl SabotageWasm {
 
     pub fn current_score(&self) -> u32 {
         match &self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.current_score(),
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.current_score(),
             Backend::Domain(g) => g.desk.score(),
         }
@@ -420,7 +519,9 @@ impl SabotageWasm {
     /// [`SabotageWasm::spkr_toggle_at`], which the domain answers on its nominal clock.
     pub fn spkr_toggle_count(&self) -> usize {
         match &self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.machine.bus.spkr_toggles.len(),
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.bus.spkr_toggles.len(),
             Backend::Domain(g) => g.spkr_positions.len(),
         }
@@ -435,7 +536,9 @@ impl SabotageWasm {
     /// waveform inside it.
     pub fn spkr_toggle_at(&self, index: usize) -> f64 {
         let cycle = match &self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.machine.bus.spkr_toggles.get(index).copied(),
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.bus.spkr_toggles.get(index).copied(),
             Backend::Domain(g) => g.spkr_positions.get(index).copied(),
         };
@@ -447,7 +550,9 @@ impl SabotageWasm {
     /// grown the stream forever.
     pub fn clear_spkr_toggles(&mut self) {
         match &mut self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.machine.bus.spkr_toggles.clear(),
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.bus.spkr_toggles.clear(),
             Backend::Domain(g) => g.spkr_positions.clear(),
         }
@@ -462,7 +567,9 @@ impl SabotageWasm {
     /// [`SabotageWasm::spkr_toggle_at`].
     pub fn set_capture_spkr(&mut self, enabled: bool) {
         match &mut self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.machine.bus.capture_spkr = enabled,
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.bus.capture_spkr = enabled,
             Backend::Domain(g) => g.capture_spkr = enabled,
         }
@@ -475,7 +582,9 @@ impl SabotageWasm {
     /// compared against another backend in a test, where no pointer is meaningful.
     pub fn framebuffer(&mut self) -> &[u8] {
         match &mut self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.render(),
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.render(),
             Backend::Domain(g) => g.render(),
         }
@@ -483,7 +592,9 @@ impl SabotageWasm {
 
     fn cycles_u64(&self) -> u64 {
         match &self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.machine.bus.accesses,
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.bus.accesses,
             Backend::Domain(g) => g.desk.frames() * DOMAIN_FRAME_CYCLES,
         }
@@ -495,7 +606,9 @@ impl SabotageWasm {
     /// pretend machine's 64K.
     fn ram(&self) -> &[u8] {
         match &self.backend {
+            #[cfg(feature = "oracle")]
             Backend::Rom(g) => g.machine.ram(),
+            #[cfg(feature = "oracle")]
             Backend::Semantic(g) => g.ram(),
             Backend::Domain(g) => &g.ram,
         }

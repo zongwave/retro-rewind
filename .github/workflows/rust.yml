@@ -78,5 +78,44 @@ jobs:
       - name: Test
         run: cargo test --workspace
 
-      - name: Build WASM
+      # ★【P337a】D5 分账第一本：★默认图★。前端默认不链任何模拟器 ⇒ 上面这三步
+      # （fmt / clippy / test）跑的就是"无 6502、无总线、无 ROM"的那份程序；
+      # 但只跑默认图会★漏掉★ oracle 侧的证人（native 的 --machine/--rom  witnesses、
+      # wasm 的 Pair 对拍），所以 oracle 必须★单独跑一次★，两本账各记各的。
+      # ★【P337a】oracle 那份还要单独过一遍 lint：它不再被上面那条默认 clippy 覆盖，
+      # 少了这一步，`#[cfg(feature = "oracle")]` 臂里的告警可以长期无人看见。
+      - name: Clippy (oracle graph)
+        run: cargo clippy --workspace --all-targets --features sabotage-native/oracle,sabotage-wasm/oracle
+
+      - name: Test the machine witnesses (oracle graph)
+        run: cargo test --workspace --features sabotage-native/oracle,sabotage-wasm/oracle
+
+      # ★【P337a】D5 分账第二本："默认后端不启模拟器"此前只是★默认选择了哪个后端★，
+      # 现在它是★依赖图的性质★——这一步就钉这个性质。牙齿：把任一枚 optional 改回
+      # 必带、或把 oracle 塞进 default features，这一步立刻红（不是靠人读 Cargo.toml）。
+      - name: Default front-end graph links no emulator
+        run: |
+          set -euo pipefail
+          for pkg in sabotage-native sabotage-wasm; do
+            tree=$(cargo tree -p "$pkg" -e normal)
+            if printf '%s\n' "$tree" | grep -qE '(apple2-machine|mos6502-core|sabotage-semantic|sabotage) v'; then
+              echo "::error::the DEFAULT graph of $pkg still links a machine/ROM crate:"
+              printf '%s\n' "$tree"
+              exit 1
+            fi
+          done
+          # sabotage-domain 是"架构层脱离"的那一枚：连一条依赖都不许有。
+          if [ -n "$(cargo tree -p sabotage-domain -e normal | tail -n +2)" ]; then
+            echo "::error::sabotage-domain gained a dependency; the domain layer is the one"
+            echo "::error::that must reach the game with no dependency at all:"
+            cargo tree -p sabotage-domain -e normal
+            exit 1
+          fi
+
+      - name: Build WASM (default graph, no emulator in the module)
         run: cargo build --release --target wasm32-unknown-unknown -p sabotage-wasm
+
+      # ★【P337a】oracle 那份 wasm 也要构建：它不再由默认构建顺带覆盖，
+      # 没有这一步，语义核在 wasm 上编不过会被默认构建的绿盖住。
+      - name: Build WASM (oracle graph)
+        run: cargo build --release --target wasm32-unknown-unknown -p sabotage-wasm --features oracle

@@ -13,24 +13,10 @@ pub use mos6502_core::Bus;
 /// apple2js paddle timing: bit 7 stays set while `delta < paddle * 2756`.
 pub const PADDLE_SCALE: f64 = 2756.0;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct VideoState {
-    pub text: bool,
-    pub mixed: bool,
-    pub hires: bool,
-    pub page: u8,
-}
-
-impl Default for VideoState {
-    fn default() -> Self {
-        Self {
-            text: true,
-            mixed: false,
-            hires: false,
-            page: 1,
-        }
-    }
-}
+// ★【P337】The mode struct itself moved to `apple2-render::video` (it is what a
+// renderer reads, not what a bus computes). Re-exported so `bus::VideoState` and
+// `apple2_machine::VideoState` keep working.
+pub use apple2_render::video::VideoState;
 
 /// Apple II+ bus with 48K RAM and the soft switches used by Sabotage.
 pub struct Apple2Bus {

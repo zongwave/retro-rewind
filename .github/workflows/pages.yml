@@ -41,7 +41,12 @@ jobs:
           # 曾因本步骤写了 ../_site（= implementations/_site）而把 wasm 产物落在
           # 仓库外，Pages 上 /rust/web/ 静默 404。用 GITHUB_WORKSPACE 锚定，勿用 .. 穿越。
           SITE="$GITHUB_WORKSPACE/_site"
-          cargo build --release --target wasm32-unknown-unknown -p sabotage-wasm
+          # ★【P337a】sabotage-wasm 的默认图★不链任何模拟器★（6502/总线/ROM 全在 optional 的
+          # `oracle` 之后）。线上页面仍要回答 ?engine=semantic / ?engine=machine 和拖进来的
+          # ROM，所以这里显式 --features oracle。★这行是有意为之，不是漏改★：去掉它，
+          # web/main.js 的能力探针会让页面★明说★"本包未链机器"并退回 domain 核
+          # （可见的降级，不是静默的），但 hosted 页就再也演示不了语义核对拍了。
+          cargo build --release --target wasm32-unknown-unknown -p sabotage-wasm --features oracle
           mkdir -p "$SITE/rust/web"
           # web/ 顶层整批拷（index.html + 全部 *.js）：新增一个前端文件不需要回来改这一行。
           # 2026-12-16：新增 web/engine.js（核心选择器，main.js import 它）——按旧写法

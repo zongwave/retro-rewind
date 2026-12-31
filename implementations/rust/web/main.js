@@ -159,6 +159,21 @@ function newGame() {
   });
   engineKind = pick.engine;
   engineNotice = pick.notice;
+  // ★【P337a】Second capability probe, same reason: a pkg built **without** the crate's
+  // `oracle` feature links no 6502 and no bus at all, so `?engine=semantic` and a dropped-in
+  // ROM are questions it cannot answer — its constructors answer with an exception now.
+  // "no such export" means ★available★ here, because a pkg built before 【P337a】 exports
+  // neither `oracle_enabled` nor a reason to refuse.
+  const hasOracle =
+    typeof SabotageWasm.oracle_enabled !== "function" || SabotageWasm.oracle_enabled();
+  if (engineKind !== DOMAIN && !hasOracle) {
+    // Visible fallback, never a silent one — the same rule that makes a stale pkg say so
+    // when it cannot ride the domain core, applied in the other direction.
+    engineKind = DOMAIN;
+    engineNotice =
+      "this pkg was built without the `oracle` feature: it links no 6502/bus machine, so " +
+      "the domain core rides (rebuild with --features sabotage-wasm/oracle for a machine)";
+  }
   if (engineKind === ROM) game = new SabotageWasm(romBytes);
   else if (engineKind === DOMAIN) game = SabotageWasm.domain();
   else game = SabotageWasm.semantic();

@@ -9,9 +9,22 @@ repository.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# ★【P337a】The two machine backends (`new SabotageWasm(rom)`, `SabotageWasm.semantic()`)
+# are *optional* and off by default, so a default `wasm-pack build` ships a module whose
+# dependency graph contains no 6502 core, no bus and no ROM — the domain core a visitor
+# gets with no `?engine=` word is then the only thing the binary could run. Build with
+# `--features oracle` (what `pages.yml` does) to ship the machine witnesses too.
+default = []
+oracle = ["dep:apple2-machine", "dep:sabotage", "dep:sabotage-semantic"]
+
 [dependencies]
-apple2-machine = { path = "../../machine/apple2-machine" }
-sabotage = { path = "../../games/sabotage" }
+# Pixels only: the framebuffer renderers, no CPU, no bus, no ROM (【P337a】).
+apple2-render = { path = "../../machine/apple2-render" }
 sabotage-domain = { path = "../../games/sabotage-domain" }
-sabotage-semantic = { path = "../../games/sabotage-semantic" }
 wasm-bindgen = "0.2"
+
+# ★【P337a】`oracle`: the machine witnesses, optional and off by default.
+apple2-machine = { path = "../../machine/apple2-machine", optional = true }
+sabotage = { path = "../../games/sabotage", optional = true }
+sabotage-semantic = { path = "../../games/sabotage-semantic", optional = true }

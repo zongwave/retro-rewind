@@ -4,6 +4,7 @@ members = [
     # 硬件维度：CPU 架构与机器平台（不含任何游戏知识）
     "crates/machine/mos6502-core",
     "crates/machine/apple2-machine",
+    "crates/machine/apple2-render",
     # 领域维度：游戏（ROM 兼容执行 / 零 ROM 语义 / 领域模型）
     "crates/games/sabotage",
     "crates/games/sabotage-semantic",

@@ -12,10 +12,24 @@ repository.workspace = true
 # with `--features audio` on a machine with a device to hear the game.
 audio = ["dep:cpal"]
 
+# ★【P337a】The machine backends — the 6502/bus witness and the archival ROM
+# runner — are *optional* too, and off by default. A default build (CI, the
+# headless witnesses, the domain core a user gets with no flag) therefore does
+# not link `apple2-machine`, `mos6502-core`, `sabotage` or `sabotage-semantic`
+# at all: "the default core runs no emulator" is a property of the dependency
+# graph, not a runtime choice. Build with `--features oracle` to get
+# `--machine`/`--rom` back.
+oracle = ["dep:apple2-machine", "dep:sabotage", "dep:sabotage-semantic"]
+
 [dependencies]
-apple2-machine = { path = "../../machine/apple2-machine" }
 apple2-native = { path = "../../frontends/apple2-native" }
+# Pixels and speaker samples only: no CPU, no bus, no ROM (【P337a】).
+apple2-render = { path = "../../machine/apple2-render" }
 cpal = { version = "0.15", optional = true }
-sabotage = { path = "../../games/sabotage" }
-sabotage-semantic = { path = "../../games/sabotage-semantic" }
 sabotage-domain = { path = "../../games/sabotage-domain" }
+
+# ★【P337a】`oracle`: the machine witnesses. Optional and off by default, so the
+# default dependency graph contains neither a 6502 core nor a ROM.
+apple2-machine = { path = "../../machine/apple2-machine", optional = true }
+sabotage = { path = "../../games/sabotage", optional = true }
+sabotage-semantic = { path = "../../games/sabotage-semantic", optional = true }
