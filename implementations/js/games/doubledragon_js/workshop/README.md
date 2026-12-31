@@ -19,6 +19,16 @@ oracle 拿到的仍是原 ROM 的每一比特。
   并自证逐帧腿跑满（核 stdout 的 `buf checks=<帧数+1>`）；任一红 ⇒ 自己退 1。
 - `tools/gate_selfcheck.js` — 闸门自检电池（18 格）：把分叉真注入一次，证明三条闸门会响；
   再把已修缺陷按原文回植，证明旧口径确实漏放（否则这电池就是空断言）。见文件头 D1..D6。
+- `tools/gate_installer.js` — **跨 boot instrumentation 的唯一安装路径**（2026-12-31 issue #2 P0-b）：
+  存原件 → 每 boot 前 unwrap → 只装一层 → 装后自证链长＝1 → boot 后审计**整张** `cpu.compiled`
+  与 `mod.gen`/`shell.__idioOrig` 残留 → 收尾 `uninstall()` 把表项写回原件。
+  `cpu.compiled` 由 Node require 缓存跨 boot 共享，钩件留着跨 boot 会被 `applyIdioms`
+  当成"原件"写进 idiom 名册（p5b167/p5b168 的二次计数事故根因）⇒ **新探针一律走这件**，
+  不要在自己仪器里重写解链／装钩；用法见 `tools/p5d2_boot_lifecycle.js` 文件头。
+- `tools/p5d2_boot_lifecycle.js` + `tools/p5d2_run_all.sh` — 多重置 boot 生命周期取证（四档同一份字节：
+  control／teardown／no-teardown／doublewrap；5 带 1/1/2/3/4 次连续 boot × 20 枚门逐门 depth）。
+  读数与判据：`evidence/p5d2_boot_lifecycle.{json,md}`；判据真响性：`evidence/p5d2_mutate.json`
+  （90 格＝BASE 1／CAUGHT 72／REGISTER 7／BLIND 5／GREEN 5）；重放：`evidence/p5d2_boot_lifecycle_checksums.txt`。
 - `tools/tr_gen.js` — 从 da65 反汇编取"代码/数据边界+入口标签"，用真 ROM 字节自解码
   生成 `translated/blocks.json`（按物理 PRG 偏移键控的预解码指令块，当前 10151 块/21931 条）；
   运行时证明执行过、但被 da65 误判成 `.byte` 的入口也建块。顺带做上面的 da65 静态对照。
