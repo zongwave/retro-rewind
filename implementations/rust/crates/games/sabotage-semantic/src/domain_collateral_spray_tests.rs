@@ -71,7 +71,7 @@ use crate::domain_shrapnel_draw_tests::{
     arm_call, dark_page, page_bytes, poke_record, step_until, FRAME_ENTRY, GUN_EXPLODING,
     RECORD_SPAN, RETURN_STUB, RNG,
 };
-use crate::domain_state_family_naming_tests::listing;
+use crate::domain_state_family_naming_tests::{listing, Line, Listing};
 use crate::domain_tick_frame_tests::boot_quiet_game;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::rules::shrapnel_bitmap;
@@ -21067,5 +21067,1412 @@ fn the_spawn_division_by_seven_and_the_wrap_by_fifty_six_hold_on_all_nine_hundre
     assert_eq!(
         tally.snoops, 0,
         "★普查不开逐条指令窥视——这一本账全靠四十二枚写者的重放"
+    );
+}
+
+// ── P324 工装：★被除数的出处（P323 排队 (18)′）──
+
+/// P324 工装：ROM 里按 `shrp_type` 取的两张工具表基址——`shrp_xpos_mask`（`$52C6`，
+/// listing 注作"碎片 X 位置掩码"）与 `shrp_xpos_half`（`$52CB`，"碎片 X 半格偏移"）。
+/// ★表值一律现抄 ROM，不在工装里硬码。
+const P324_XPOS_MASK: u16 = 0x52C6;
+const P324_XPOS_HALF: u16 = 0x52CB;
+/// P324 工装：`$51DB`/`$51DE` 用的那两张表各五枚（★`Y`＝`shrp_type`）。
+const P324_TYPES: usize = 5;
+
+/// P324 工装：出处链上的三个结构点（★采的是**执行前**的状态）：
+/// * `$51CB LDA $52E9`——`shrp_col_hi` 还没取进 `A`，但 `$52E2/$52E8/$52E9` 三枚此刻
+///   已经由调用者摆好，★这一段头随后被 `$51CE` 原样抄进 `shrp_xhi`；
+/// * `$51EF CLC`——★两支（`$51E1 BCS` 直接来／`$51E3..$51EE` 把 `xvel` 取负后绕回来）
+///   在这里汇流，`A` ＝ `$51DB AND $52C6,Y` 掩码后的那枚位移；
+/// * `$51FB CMP #$07`——★`A` ＝被除数（`$51F0 ADC $52E8` 加完 `shrp_col_lo` 的结果）。
+const P324_SOURCE_WATCH: [u16; 3] = [0x51CB, 0x51EF, 0x51FB];
+
+/// P324 工装：listing 里全部七枚 `JSR $510E` 的现场——★哪一截在造弹片，直接决定
+/// `$52E2/$52E8/$52E9`（`type`／`col_lo`／`col_hi`）是谁摆的。
+const P324_CALLERS: [u16; 7] = [0x4D46, 0x553B, 0x5628, 0x6089, 0x690F, 0x6B45, 0x6C2D];
+
+/// P324 证人一：一枚"应当是这样的取数指令"＝`(地址, 助记符, 操作数)`。
+type P324LineWant = (u16, &'static str, &'static str);
+
+/// P324 工装：一枚出处点的实录——`A`/`X` 之外★再当场读七枚出处的字节。
+#[derive(Clone, Copy)]
+struct P324Sample {
+    step: u32,
+    pc: u16,
+    a: u8,
+    x: u8,
+    /// `[$52E2]` `shrp_type`。
+    frag_type: u8,
+    /// `[$52E8]` `shrp_col_lo`。
+    col_lo: u8,
+    /// `[$52E9]` `shrp_col_hi`。
+    col_hi: u8,
+    /// `[$42E4]`/`[$42E5]` RNG 两字节。
+    rng_lo: u8,
+    rng_hi: u8,
+    /// `[$585E+X]`＝此刻的 `shrp_xhi`（★`$51CE` 刚写下、环体还没加过）。
+    xhi: u8,
+    /// ★本帧里最近一枚到访过的 `JSR $510E` 现场（`$510E` 由 JSR 进来，★返回地址之下那六枚
+    /// 就是这一截摆的）；没见过任何调用现场＝`0xFFFF`。
+    caller: u16,
+}
+
+/// P324 工装：一帧的出处实录。
+struct P324Frame {
+    steps: u32,
+    samples: Vec<P324Sample>,
+    /// ★`$51EB STA $586C,X`（取负支唯一的落笔）的到访步号——只有 `$51DE/$51E1` 判负才路过。
+    neg: Vec<u32>,
+    /// ★七枚 `JSR $510E` 里实际到访过的现场（★同一枚可以到访多次）。
+    callers: Vec<u16>,
+}
+
+/// P324 工装：在当前板上走一帧，只记出处链上的东西（★不抄整族、不开窥视，比
+/// [`p323_frame_now`] 便宜得多，够铺到 980 格）。
+fn p324_frame_now(m: &mut SemanticMachine) -> P324Frame {
+    arm_call(m, P319_UPDATES_ENTRY);
+    let mut samples: Vec<P324Sample> = Vec::new();
+    let mut neg: Vec<u32> = Vec::new();
+    let mut callers: Vec<u16> = Vec::new();
+    let mut steps = 0u32;
+    let mut reached = false;
+    // ★本帧内最近一枚到访过的 `JSR $510E`（★没到访＝`0xFFFF`）。
+    let mut last_caller = 0xFFFFu16;
+    for step_index in 0..1_200_000u32 {
+        let pc = m.cpu.pc;
+        if P324_SOURCE_WATCH.contains(&pc) {
+            let x = m.cpu.x;
+            samples.push(P324Sample {
+                step: step_index,
+                pc,
+                a: m.cpu.a,
+                x,
+                frag_type: m.peek(0x52E2),
+                col_lo: m.peek(0x52E8),
+                col_hi: m.peek(0x52E9),
+                rng_lo: m.peek(0x42E4),
+                rng_hi: m.peek(0x42E5),
+                xhi: m.peek(0x585E + u16::from(x)),
+                caller: last_caller,
+            });
+        }
+        if pc == 0x51EB {
+            neg.push(step_index);
+        }
+        if P324_CALLERS.contains(&pc) {
+            callers.push(pc);
+            last_caller = pc;
+        }
+        if pc == RETURN_STUB {
+            reached = true;
+            steps = step_index;
+            break;
+        }
+        m.step();
+        if m.cpu.crashed {
+            panic!(
+                "P324 连跑走查把机器跑崩在 pc {:#06X}（帧内第 {} 条指令）",
+                m.cpu.pc, step_index
+            );
+        }
+    }
+    assert!(reached, "P324：从 $427A 走 1,200,000 条指令也没回到返回桩");
+    P324Frame {
+        steps,
+        samples,
+        neg,
+        callers,
+    }
+}
+
+/// P324 工装：一次连跑 `frames` 帧（帧与帧之间不复位）。
+struct P324Run {
+    frames: Vec<P324Frame>,
+}
+
+/// P324 工装：复位、摆 flier、拆熔，★连走 `frames` 帧的出处实录。
+fn p324_frames(
+    m: &mut SemanticMachine,
+    state: &P316State,
+    fliers: &[Flier; FLIER_SLOTS],
+    frames: usize,
+) -> P324Run {
+    p316_restore(m, state);
+    p307_write_fliers(m, fliers);
+    let was_fused = m.defuse_routines(true);
+    let frames = (0..frames).map(|_| p324_frame_now(m)).collect();
+    m.defuse_routines(was_fused);
+    P324Run { frames }
+}
+
+/// P324 工装：现抄 ROM 的两张表。
+fn p324_tables(m: &SemanticMachine) -> ([u8; P324_TYPES], [u8; P324_TYPES]) {
+    let mut mask = [0u8; P324_TYPES];
+    let mut half = [0u8; P324_TYPES];
+    for (index, (mask_slot, half_slot)) in mask.iter_mut().zip(half.iter_mut()).enumerate() {
+        *mask_slot = m.peek(P324_XPOS_MASK + index as u16);
+        *half_slot = m.peek(P324_XPOS_HALF + index as u16);
+    }
+    (mask, half)
+}
+
+/// P324 工装：★一本账——把一帧的出处样本配成段（`$51CB`→`$51EF`→第一次 `$51FB`），
+/// 逐枚验出处闭式。判据与 [`p324_frame_now`] 的采样口径共用一份。
+#[derive(Default)]
+struct P324Tally {
+    /// 吞下的帧数。
+    frames: usize,
+    /// 配成的段数。
+    episodes: usize,
+    /// ★`$51EF` 之后没有同槽的 `$51FB`（★出处链断在加 `col_lo` 之前）。
+    bad_no_dividend: usize,
+    /// ★`$51EF` 与 `$51CB` 不同槽（★中间换了人＝配对口径错）。
+    bad_slot_switch: usize,
+    /// ★掩码闭式破口：`A($51EF) != (rng_lo ^ rng_hi) & mask[type]`。
+    bad_masked: usize,
+    /// ★被除数闭式破口：`A($51FB) != (masked + col_lo) & 0xFF`。
+    bad_dividend: usize,
+    /// ★段头出处破口：`$585E+X` 此刻 != `[$52E9]`（★`$51CE` 抄错了）。
+    bad_col_hi: usize,
+    /// ★取负支破口：`$51EB` 到访 != (`masked < half[type]`)。
+    bad_neg_branch: usize,
+    /// ★`shrp_type` 越出那张五枚表。
+    bad_type_range: usize,
+    /// 见过的 `type`。
+    types: BTreeSet<u8>,
+    /// 见过的 `col_lo`。
+    col_lo: BTreeSet<u8>,
+    /// 见过的 `col_hi`。
+    col_hi: BTreeSet<u8>,
+    /// 见过的掩码后位移。
+    masked: BTreeSet<u8>,
+    /// 见过的被除数。
+    dividends: BTreeSet<u8>,
+    /// 见过的 `rng_lo ^ rng_hi`。
+    xors: BTreeSet<u8>,
+    /// 见过的 `(rng_lo, rng_hi)` 对子。
+    rng_pairs: BTreeSet<(u8, u8)>,
+    /// 见过的 `(type, col_lo)` 对子。
+    combos: BTreeSet<(u8, u8)>,
+    /// ★每个 `(type, col_lo)` 各自见过的被除数。
+    dividends_by_combo: BTreeMap<(u8, u8), BTreeSet<u8>>,
+    /// ★七枚调用现场各自到访了几次（★其余六枚恒 0＝那几截在本批的板上根本不造弹片）。
+    caller_counts: BTreeMap<u16, usize>,
+    /// ★每个调用现场各自摆过哪些 `shrp_type`（listing 里那七截的 `PHA` 各不相同）。
+    caller_types: BTreeMap<(u16, u8), usize>,
+    /// ★每个调用现场各自摆过哪些 `shrp_col_lo`——★被除数那格空洞的第一层就在这儿。
+    caller_col_lo: BTreeMap<(u16, u8), usize>,
+    /// ★每个调用现场各自见过哪些被除数。
+    dividends_by_caller: BTreeMap<u16, BTreeSet<u8>>,
+    /// ★`col_lo` 按"本格第几帧"分家（★`absorb` 自己数帧，每格两帧 ⇒ `0`＝首帧、`1`＝次帧）。
+    col_lo_by_frame: BTreeMap<(usize, u8), usize>,
+    /// 掩码后位移的枚数分布。
+    masked_counts: BTreeMap<u8, usize>,
+    /// 被除数的枚数分布。
+    dividend_counts: BTreeMap<u8, usize>,
+}
+
+impl P324Tally {
+    /// 一个集合在其 `[min, max]` 区间里缺掉的数。
+    fn holes(set: &BTreeSet<u8>) -> Vec<u8> {
+        let (Some(lo), Some(hi)) = (set.iter().copied().min(), set.iter().copied().max()) else {
+            return Vec::new();
+        };
+        (lo..=hi).filter(|value| !set.contains(value)).collect()
+    }
+
+    /// 吞下一帧：配对（`$51CB`→`$51EF`→同槽第一次 `$51FB`）＋逐枚验算。
+    fn absorb(&mut self, frame: &P324Frame, mask: &[u8; P324_TYPES], half: &[u8; P324_TYPES]) {
+        // ★调用方每格连喂两帧，故 `frames % 2` 恰是"本格第几帧"（`0`＝首帧）。
+        let frame_no = self.frames % 2;
+        self.frames += 1;
+        for pc in &frame.callers {
+            *self.caller_counts.entry(*pc).or_default() += 1;
+        }
+        let mut open: Option<P324Sample> = None;
+        let mut pending: Option<(P324Sample, P324Sample)> = None;
+        for sample in &frame.samples {
+            match sample.pc {
+                0x51CB => open = Some(*sample),
+                0x51EF => {
+                    if pending.is_some() {
+                        // ★上一枚出处到 `$51F0/$51F3` 就断了，没走到判定那一步。
+                        self.bad_no_dividend += 1;
+                    }
+                    let Some(head) = open else {
+                        self.bad_slot_switch += 1;
+                        continue;
+                    };
+                    if head.x != sample.x || head.frag_type != sample.frag_type {
+                        self.bad_slot_switch += 1;
+                    }
+                    if sample.x >= P318_SHRP_SLOTS as u8 {
+                        pending = None;
+                        continue;
+                    }
+                    let index = usize::from(sample.frag_type);
+                    if index >= P324_TYPES {
+                        self.bad_type_range += 1;
+                        pending = None;
+                        continue;
+                    }
+                    if sample.xhi != sample.col_hi {
+                        self.bad_col_hi += 1;
+                    }
+                    let xor = sample.rng_lo ^ sample.rng_hi;
+                    if sample.a != xor & mask[index] {
+                        self.bad_masked += 1;
+                    }
+                    self.types.insert(sample.frag_type);
+                    self.col_lo.insert(sample.col_lo);
+                    self.col_hi.insert(sample.col_hi);
+                    self.masked.insert(sample.a);
+                    self.xors.insert(xor);
+                    self.rng_pairs.insert((sample.rng_lo, sample.rng_hi));
+                    self.combos.insert((sample.frag_type, sample.col_lo));
+                    *self
+                        .caller_types
+                        .entry((sample.caller, sample.frag_type))
+                        .or_default() += 1;
+                    *self
+                        .caller_col_lo
+                        .entry((sample.caller, sample.col_lo))
+                        .or_default() += 1;
+                    *self
+                        .col_lo_by_frame
+                        .entry((frame_no, sample.col_lo))
+                        .or_default() += 1;
+                    self.dividends_by_caller.entry(sample.caller).or_default();
+                    *self.masked_counts.entry(sample.a).or_default() += 1;
+                    self.dividends_by_combo
+                        .entry((sample.frag_type, sample.col_lo))
+                        .or_default();
+                    pending = Some((head, *sample));
+                }
+                0x51FB => {
+                    let Some((source_head, source)) = pending else {
+                        continue;
+                    };
+                    if source.x != sample.x {
+                        self.bad_slot_switch += 1;
+                        pending = None;
+                        continue;
+                    }
+                    let index = usize::from(source.frag_type).min(P324_TYPES - 1);
+                    self.episodes += 1;
+                    if sample.a != source.a.wrapping_add(source.col_lo) {
+                        self.bad_dividend += 1;
+                    }
+                    // ★取负支：`$51DE/$51E1` 判负才路过 `$51EB`——★那一截在 `$51EF`
+                    // **之前**（`$51E3 PHA`…`$51EB STA`…`$51EE PLA` 才汇到 `$51EF`）。
+                    let negated = frame
+                        .neg
+                        .iter()
+                        .any(|step| *step > source_head.step && *step < source.step);
+                    if negated != (source.a < half[index]) {
+                        self.bad_neg_branch += 1;
+                    }
+                    self.dividends.insert(sample.a);
+                    *self.dividend_counts.entry(sample.a).or_default() += 1;
+                    self.dividends_by_combo
+                        .entry((source.frag_type, source.col_lo))
+                        .or_default()
+                        .insert(sample.a);
+                    self.dividends_by_caller
+                        .entry(source.caller)
+                        .or_default()
+                        .insert(sample.a);
+                    pending = None;
+                    open = None;
+                }
+                _ => {}
+            }
+        }
+        if pending.is_some() {
+            // ★帧尾还挂着一枚没等到判定的出处。
+            self.bad_no_dividend += 1;
+        }
+    }
+}
+
+// ── P324 探针 ──
+
+/// P324 探针：★三块板上把被除数的出处摊开——`type`／`col_lo`／掩码后的位移／RNG 对子／
+/// 取负支，逐枚打印，先看那格空洞（21~24）出在哪一层。
+#[test]
+#[ignore = "P324 probe: where the dividend of the spawn division comes from, on three boards"]
+fn probe_p324_dividend_provenance() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let (mask, half) = p324_tables(&m);
+    println!(
+        "── ROM 表：shrp_xpos_mask($52C6)={:?}  shrp_xpos_half($52CB)={:?}",
+        mask, half
+    );
+    let mut tally = P324Tally::default();
+    for index in [0usize, 1, 490] {
+        let run = p324_frames(&mut m, &state, &cells[index].fliers, 2);
+        for frame in &run.frames {
+            tally.absorb(frame, &mask, &half);
+        }
+        println!(
+            "   cells[{}] 两帧指令数={} {}  样本数={} {}",
+            index,
+            run.frames[0].steps,
+            run.frames[1].steps,
+            run.frames[0].samples.len(),
+            run.frames[1].samples.len(),
+        );
+    }
+    println!(
+        "   帧数={} 段数={} 无被除数={} 换人={} 掩码错={} 被除数错={} 段头错={} 取负支错={} 越表={}",
+        tally.frames,
+        tally.episodes,
+        tally.bad_no_dividend,
+        tally.bad_slot_switch,
+        tally.bad_masked,
+        tally.bad_dividend,
+        tally.bad_col_hi,
+        tally.bad_neg_branch,
+        tally.bad_type_range,
+    );
+    let types: Vec<u8> = tally.types.iter().copied().collect();
+    let col_lo: Vec<u8> = tally.col_lo.iter().copied().collect();
+    let col_hi: Vec<u8> = tally.col_hi.iter().copied().collect();
+    let masked: Vec<u8> = tally.masked.iter().copied().collect();
+    let xors: Vec<u8> = tally.xors.iter().copied().collect();
+    let dividends: Vec<u8> = tally.dividends.iter().copied().collect();
+    println!("   type（{} 种）={:?}", types.len(), types);
+    println!("   col_lo（{} 种）={:?}", col_lo.len(), col_lo);
+    println!("   col_hi（{} 种）={:?}", col_hi.len(), col_hi);
+    println!("   掩码后位移（{} 种）={:?}", masked.len(), masked);
+    println!("   rng_lo^rng_hi（{} 种）={:?}", xors.len(), xors);
+    println!("   (rng_lo,rng_hi) 对子 {} 种", tally.rng_pairs.len());
+    println!("   被除数（{} 种）={:?}", dividends.len(), dividends);
+    println!(
+        "   ★调用现场（JSR $510E 七枚）到访数={:?}",
+        tally.caller_counts
+    );
+    println!("   ★每个调用现场的 type={:?}", tally.caller_types);
+    println!("   ★每个调用现场的 col_lo={:?}", tally.caller_col_lo);
+    println!("   掩码后位移分布={:?}", tally.masked_counts);
+    println!("   被除数分布={:?}", tally.dividend_counts);
+    println!("   (type,col_lo) 对子 {} 种：", tally.combos.len());
+    for combo in &tally.combos {
+        let seen: Vec<u8> = tally.dividends_by_combo[combo].iter().copied().collect();
+        let index = usize::from(combo.0).min(P324_TYPES - 1);
+        println!(
+            "     type {} col_lo {:>3}（掩码 {:02X}）⇒ 见过 {} 种被除数 {:?}",
+            combo.0,
+            combo.1,
+            mask[index],
+            seen.len(),
+            seen,
+        );
+    }
+    let holes: Vec<u8> = tally
+        .dividends
+        .iter()
+        .copied()
+        .min()
+        .map(|lo| {
+            let hi = tally.dividends.iter().copied().max().unwrap_or(lo);
+            (lo..=hi)
+                .filter(|value| !tally.dividends.contains(value))
+                .collect()
+        })
+        .unwrap_or_default();
+    println!("   ★被除数区间里的空洞={:?}", holes);
+    let mut reach: BTreeSet<u8> = BTreeSet::new();
+    for (frag_type, col_lo) in &tally.combos {
+        let index = usize::from(*frag_type).min(P324_TYPES - 1);
+        let slot_mask = mask[index];
+        for xor in &tally.xors {
+            reach.insert((xor & slot_mask).wrapping_add(*col_lo));
+        }
+    }
+    let unseen: Vec<u8> = reach.difference(&tally.dividends).copied().collect();
+    println!(
+        "   按★见过的 RNG 异或集现算的可达被除数 {} 种，其中本次没落地的 {} 种={:?}",
+        reach.len(),
+        unseen.len(),
+        unseen
+    );
+}
+
+/// P324 探针：★980 格普查——被除数那格空洞（21~24）到底出在哪一层：调用者给的
+/// `col_lo`、ROM 掩码，还是 RNG 那圈走得薄。
+#[test]
+#[ignore = "P324 probe: the dividend provenance and the 21..24 hole as a census over all 980 cells"]
+fn probe_p324_dividend_census_over_cells() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let (mask, half) = p324_tables(&m);
+    let mut tally = P324Tally::default();
+    for cell in &cells {
+        let run = p324_frames(&mut m, &state, &cell.fliers, 2);
+        for frame in &run.frames {
+            tally.absorb(frame, &mask, &half);
+        }
+    }
+    println!("── 帧数={} 段数={}", tally.frames, tally.episodes);
+    println!(
+        "   破口：无被除数={} 换人={} 掩码错={} 被除数错={} 段头错={} 取负支错={} 越表={}",
+        tally.bad_no_dividend,
+        tally.bad_slot_switch,
+        tally.bad_masked,
+        tally.bad_dividend,
+        tally.bad_col_hi,
+        tally.bad_neg_branch,
+        tally.bad_type_range,
+    );
+    let types: Vec<u8> = tally.types.iter().copied().collect();
+    let col_lo: Vec<u8> = tally.col_lo.iter().copied().collect();
+    let col_hi: Vec<u8> = tally.col_hi.iter().copied().collect();
+    let masked: Vec<u8> = tally.masked.iter().copied().collect();
+    let xors: Vec<u8> = tally.xors.iter().copied().collect();
+    let dividends: Vec<u8> = tally.dividends.iter().copied().collect();
+    println!("   type（{} 种）={:?}", types.len(), types);
+    println!("   col_lo（{} 种）={:?}", col_lo.len(), col_lo);
+    println!("   col_hi（{} 种）={:?}", col_hi.len(), col_hi);
+    println!("   掩码后位移（{} 种）={:?}", masked.len(), masked);
+    println!("   rng_lo^rng_hi（{} 种）={:?}", xors.len(), xors);
+    println!("   (rng_lo,rng_hi) 对子 {} 种", tally.rng_pairs.len());
+    println!("   被除数（{} 种）={:?}", dividends.len(), dividends);
+    println!(
+        "   ★被除数区间里的空洞={:?}",
+        P324Tally::holes(&tally.dividends)
+    );
+    println!(
+        "   静态可达（col_lo + 0..=mask[type]）区间里的空洞={:?}",
+        {
+            let mut reach: BTreeSet<u8> = BTreeSet::new();
+            for (frag_type, lo) in &tally.combos {
+                let slot_mask = usize::from(mask[usize::from(*frag_type).min(P324_TYPES - 1)]);
+                for step in 0..=slot_mask {
+                    reach.insert(u8::wrapping_add(*lo, step as u8));
+                }
+            }
+            P324Tally::holes(&reach)
+        }
+    );
+    println!("   (type,col_lo) 对子 {} 种：", tally.combos.len());
+    for combo in &tally.combos {
+        let seen: Vec<u8> = tally.dividends_by_combo[combo].iter().copied().collect();
+        let index = usize::from(combo.0).min(P324_TYPES - 1);
+        println!(
+            "     type {} col_lo {:>3}（掩码 {:02X}／半格 {:>2}）⇒ 见过 {:>2} 种被除数 {:?}",
+            combo.0,
+            combo.1,
+            mask[index],
+            half[index],
+            seen.len(),
+            seen,
+        );
+    }
+    println!(
+        "   ★调用现场（JSR $510E 七枚）到访数={:?}",
+        tally.caller_counts
+    );
+    println!("   ★每个调用现场的 type={:?}", tally.caller_types);
+    println!("   ★每个调用现场的 col_lo={:?}", tally.caller_col_lo);
+    println!("   ★col_lo 按格内帧号分家={:?}", tally.col_lo_by_frame);
+    println!("   ★每个调用现场的被除数：");
+    for (caller, seen) in &tally.dividends_by_caller {
+        let list: Vec<u8> = seen.iter().copied().collect();
+        println!("     {:#06X} ⇒ {} 种 {:?}", caller, list.len(), list);
+    }
+    println!("   掩码后位移分布={:?}", tally.masked_counts);
+    println!("   被除数分布={:?}", tally.dividend_counts);
+}
+
+// ── P324 证人一用的两件 listing 工装 ──
+
+/// P324 工装：往回走一枚指令的上一条——★候选起点只有恰好"末字节撞上 `pc`"的那一枚，
+/// 出现两枚就当场报错（宁可让证人喊疼，也不猜）。
+fn p324_prev_instruction(l: &Listing, pc: u16, asked_by: &str) -> u16 {
+    let mut found: Option<u16> = None;
+    for back in 1u16..=4 {
+        let Some(candidate) = pc.checked_sub(back) else {
+            continue;
+        };
+        let Some(line) = l.rows.get(&candidate) else {
+            continue;
+        };
+        if line.data || line.bytes.is_empty() {
+            continue;
+        }
+        if usize::from(back) == line.bytes.len() {
+            assert!(
+                found.is_none(),
+                "{asked_by}：${pc:04X} 的上一条有两枚候选起点"
+            );
+            found = Some(candidate);
+        }
+    }
+    found.unwrap_or_else(|| panic!("{asked_by}：${pc:04X} 的上一条指令不在表里"))
+}
+
+/// P324 工装：一枚 `JSR $510E` 之前那截★摆料窗口——从最先压栈的那枚 `PHA` 起，一路列到
+/// `JSR` 前一刻（★含整六枚 `PHA`，正好对上 `add_shrapnel` 头部弹出的那六枚）。
+fn p324_push_window(l: &Listing, caller: u16) -> Vec<(u16, Line)> {
+    let asked = format!("P324 证人一：{caller:#06X} 的摆料窗口");
+    let mut cursor = caller;
+    let mut pushes = 0usize;
+    let mut start = caller;
+    while pushes < 6 {
+        cursor = p324_prev_instruction(l, cursor, &asked);
+        if l.at(cursor, &asked).mnemonic == "PHA" {
+            pushes += 1;
+            start = cursor;
+        }
+    }
+    let mut window: Vec<(u16, Line)> = Vec::new();
+    let mut pc = start;
+    while pc < caller {
+        let line = l.at(pc, &asked);
+        assert!(
+            !line.data && !line.bytes.is_empty(),
+            "{asked}：${pc:04X} 不是一条指令"
+        );
+        let width = u16::try_from(line.bytes.len()).unwrap_or(1);
+        window.push((pc, line));
+        pc += width;
+    }
+    assert_eq!(
+        window
+            .iter()
+            .filter(|(_, line)| line.mnemonic == "PHA")
+            .count(),
+        6,
+        "{asked}：窗口里的 `PHA` 必须是六枚"
+    );
+    window
+}
+
+/// P324 工装：摆料窗口里第 `push` 枚（★从 `1` 起按★压栈顺序）`PHA` 的★取数指令——从它往回
+/// 找最近一枚改 `A` 的（★跳过中间的 `PHA`：连着两枚 `PHA` 压的是同一个 `A`）；窗口里找不到
+/// ＝压的是★调用者自己的 `A`（入参／分支带来的），返回 `None`。
+fn p324_push_source(window: &[(u16, Line)], push: usize) -> Option<(u16, Line)> {
+    let writers = [
+        "LDA", "ADC", "SBC", "AND", "ORA", "EOR", "ASL", "LSR", "ROL", "ROR", "INC", "DEC", "PLA",
+    ];
+    let index = window
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, line))| line.mnemonic == "PHA")
+        .nth(push - 1)
+        .map(|(index, _)| index)?;
+    for (pc, line) in window[..index].iter().rev() {
+        if line.mnemonic == "PHA" {
+            continue;
+        }
+        if writers.contains(&line.mnemonic.as_str()) {
+            return Some((*pc, line.clone()));
+        }
+    }
+    None
+}
+
+/// P324 工装：把一截窗口渲染成 `"$4D37 LDA $436F,X"` 那样的单行，好跟硬码逐枚对。
+fn p324_render_window(window: &[(u16, Line)]) -> Vec<String> {
+    window
+        .iter()
+        .map(|(pc, line)| {
+            if line.operand.is_empty() {
+                format!("${pc:04X} {}", line.mnemonic)
+            } else {
+                format!("${pc:04X} {} {}", line.mnemonic, line.operand)
+            }
+        })
+        .collect()
+}
+
+/// P324 证人一：★纯静态——被除数那枚数是从哪儿来的，全在 listing 里钉死。
+///
+/// ① ★`add_shrapnel` 头部那八枚 `PLA`：先吃掉 `JSR` 的返回地址两枚，剩下六枚按
+///   `$52EC`（★×8）／`$52EB`（★×8）／`shrp_row`／★`shrp_col_lo`／★`shrp_col_hi`／★`shrp_type`
+///   的顺序落进零页——★所以调用者★最先压的那枚就是 `type`，第三枚就是 `col_lo`；
+/// ② ★两张按 `type` 取值的 ROM 表（`$52C6` 掩码、`$52CB` 半格）★枚数与枚值现抄 listing 的
+///   机器码，各五枚；
+/// ③ 出处链逐行：`$51CB` 取 `col_hi` → `$51CE` 摆进 `shrp_xhi` → `$51D1/$51D4` 把 RNG 两枚
+///   异或 → `$51D8/$51DB` 按 `type` ★掩码 → `$51DE/$51E1` 拿它跟★半格比，`A >= half` 直接
+///   `BCS` 到 `$51EF`；不走这扇门才绕 `$51E3..$51EE` 把 `shrp_xvel` 取负——★那一截在 `$51EF`
+///   **之前**；`$51EF CLC` 两支汇流 → `$51F0 ADC shrp_col_lo` → `$51F3 JMP $51FB`；
+/// ④ ★`$510E` 的调用者在整个 listing 里只有★七枚 `JSR`，逐枚把摆料窗口与三枚来路（`type`／
+///   `col_hi`／★`col_lo`）钉死：三截打中 para 的把 `col_lo` ★摆成常量 `#$00`，两截打中 flier
+///   的摆成★`flier_old_x_lo $4348,X`，炸弹那截摆 `bomb_x_lo + 3`，大炮那截摆 `#$02`。
+#[test]
+fn the_seven_callers_of_add_shrapnel_lay_their_own_low_column_under_the_masked_xor() {
+    let l = listing();
+    // ── ① 入口弹料：六枚零页落点的顺序 ──
+    assert!(
+        l.at(0x510E, "P324 证人一：入口").is("STX", "$52E3")
+            && l.at(0x5111, "P324 证人一：入口").is("STY", "$52E4"),
+        "★★$510E 头两枚先把 X/Y 存进 shrp_save_x/shrp_save_y"
+    );
+    for pc in [0x5114u16, 0x5116, 0x5118] {
+        assert!(
+            l.at(pc, "P324 证人一：弹料").is("PLA", ""),
+            "★★${pc:04X} 必须是 PLA（★头两枚弹的是 JSR 的返回地址）"
+        );
+    }
+    assert!(
+        l.at(0x5115, "P324 证人一：弹料").is("TAX", "")
+            && l.at(0x5117, "P324 证人一：弹料").is("TAY", ""),
+        "★★$5115 TAX / $5117 TAY 把返回地址的两枚接成 PCL/PCH"
+    );
+    for (pc, operand, symbol, addr) in [
+        (0x511Cu16, "$52EC", "", 0x52ECu16),
+        (0x5123, "$52EB", "", 0x52EB),
+        (0x5127, "$52EA", "shrp_row", 0x52EA),
+        (0x512B, "$52E8", "shrp_col_lo", 0x52E8),
+        (0x512F, "$52E9", "shrp_col_hi", 0x52E9),
+        (0x5133, "$52E2", "shrp_type", 0x52E2),
+    ] {
+        let line = l.at(pc, "P324 证人一：弹料落点");
+        assert!(
+            line.is("STA", operand),
+            "★★弹料落点 ${pc:04X} 应当是 `STA {operand}`，实际 {line:?}"
+        );
+        if !symbol.is_empty() {
+            assert!(
+                line.expands(symbol, addr),
+                "★★${pc:04X} 的注应当展开成 [{symbol} ${addr:04X}]：{line:?}"
+            );
+        }
+    }
+    for pc in [0x5119u16, 0x511A, 0x511B, 0x5120, 0x5121, 0x5122] {
+        assert!(
+            l.at(pc, "P324 证人一：速度的 ×8").is("ASL", "A"),
+            "★★${pc:04X} 必须是 ASL A——★弹进来的两枚速度各乘八"
+        );
+    }
+    // ── ② 两张按 type 取值的表：枚数与枚值现抄 listing 的机器码 ──
+    for (addr, note, want) in [
+        (0x52C6u16, "碎片 X 位置掩码", [7u8, 7, 15, 3, 7]),
+        (0x52CB, "碎片 X 半格偏移", [4, 4, 8, 2, 4]),
+    ] {
+        let row = l.at(addr, "P324 证人一：ROM 表");
+        assert!(row.data, "★${addr:04X} 在 listing 里是数据行");
+        assert_eq!(row.note, note, "★${addr:04X} 的注");
+        assert_eq!(row.bytes, want, "★★${addr:04X}（{note}）的枚值现抄 listing");
+        assert_eq!(
+            row.bytes.len(),
+            P324_TYPES,
+            "★★${addr:04X} 恰五枚＝P324_TYPES"
+        );
+    }
+    // ── ③ 出处链逐行 ──
+    let seed = l.at(0x51CB, "P324 证人一：段头");
+    assert!(
+        seed.is("LDA", "$52E9") && seed.expands("shrp_col_hi", 0x52E9),
+        "★`$51CB` 取的是 shrp_col_hi：{seed:?}"
+    );
+    for (pc, mnemonic, operand) in [
+        (0x51CE, "STA", "$585E,X"),
+        (0x51D1, "LDA", "$42E4"),
+        (0x51D4, "EOR", "$42E5"),
+        (0x51D7, "PHA", ""),
+        (0x51D8, "LDY", "$52E2"),
+        (0x51DB, "AND", "$52C6,Y"),
+        (0x51DE, "CMP", "$52CB,Y"),
+        (0x51E1, "BCS", "$51EF"),
+        (0x51E3, "PHA", ""),
+        (0x51E4, "LDA", "$586C,X"),
+        (0x51E7, "EOR", "#$FF"),
+        (0x51E9, "ADC", "#$01"),
+        (0x51EB, "STA", "$586C,X"),
+        (0x51EE, "PLA", ""),
+        (0x51EF, "CLC", ""),
+        (0x51F0, "ADC", "$52E8"),
+        (0x51F3, "JMP", "$51FB"),
+        (0x51FB, "CMP", "#$07"),
+    ] {
+        let line = l.at(pc, "P324 证人一：出处链");
+        assert!(
+            line.is(mnemonic, operand),
+            "★出处链的 ${pc:04X} 应当是 `{mnemonic} {operand}`，实际 {line:?}"
+        );
+    }
+    assert!(
+        l.at(0x51DB, "P324 证人一：掩码")
+            .expands("shrp_xpos_mask", 0x52C6)
+            && l.at(0x51DE, "P324 证人一：半格")
+                .expands("shrp_xpos_half", 0x52CB)
+            && l.at(0x51F0, "P324 证人一：加列尾")
+                .expands("shrp_col_lo", 0x52E8),
+        "★★掩码／半格／列尾三枚的注各自展开成自己的符号"
+    );
+    assert!(
+        l.at(0x51C3, "P324 证人一：炸弹支门").is("BCC", "$51CB"),
+        "★`$51C1 CMP #$03` 之后 `BCC $51CB`——★type < 3 才跳过那两条速度 ×2"
+    );
+    // ── ④ 调用者只有这七枚 JSR ──
+    let mut callers: Vec<u16> = l
+        .mentions
+        .get(&0x510E)
+        .map(|rows| {
+            rows.iter()
+                .filter(|(_, line)| line.mnemonic == "JSR" && line.operand == "$510E")
+                .map(|(pc, _)| *pc)
+                .collect()
+        })
+        .unwrap_or_default();
+    callers.sort_unstable();
+    let mut want_callers = Vec::from(P324_CALLERS);
+    want_callers.sort_unstable();
+    assert_eq!(
+        callers, want_callers,
+        "★★全 listing 里点名的 `JSR $510E` 只有这七枚（★没有 JMP 进 add_shrapnel 的）"
+    );
+    // ── ④′ 逐枚摆料窗口 ──
+    let windows: [(u16, &[&str]); 7] = [
+        (
+            0x4D46,
+            &[
+                "$4D36 PHA",
+                "$4D37 LDA $436F,X",
+                "$4D3A PHA",
+                "$4D3B LDA #$00",
+                "$4D3D PHA",
+                "$4D3E LDA $4370,X",
+                "$4D41 PHA",
+                "$4D42 LDA #$00",
+                "$4D44 PHA",
+                "$4D45 PHA",
+            ],
+        ),
+        (
+            0x553B,
+            &[
+                "$5529 PHA",
+                "$552A LDA $436F,X",
+                "$552D PHA",
+                "$552E LDA #$00",
+                "$5530 PHA",
+                "$5531 LDA $4371,X",
+                "$5534 PHA",
+                "$5535 LDA #$00",
+                "$5537 PHA",
+                "$5538 LDA #$01",
+                "$553A PHA",
+            ],
+        ),
+        (
+            0x5628,
+            &[
+                "$5614 PHA",
+                "$5615 LDA $4347,X",
+                "$5618 PHA",
+                "$5619 LDA $4348,X",
+                "$561C PHA",
+                "$561D LDA $4346,X",
+                "$5620 PHA",
+                "$5621 LDA $434D,X",
+                "$5624 PHA",
+                "$5625 LDA #$00",
+                "$5627 PHA",
+            ],
+        ),
+        (
+            0x6089,
+            &[
+                "$6065 PHA",
+                "$6066 CMP #$00",
+                "$6068 BEQ $606E",
+                "$606A LDA #$03",
+                "$606C BNE $6070",
+                "$606E LDA #$04",
+                "$6070 STA $6CD5",
+                "$6073 LDA #$00",
+                "$6075 STA $6CD6",
+                "$6078 LDA $436F,X",
+                "$607B PHA",
+                "$607C LDA #$00",
+                "$607E PHA",
+                "$607F LDA $4371,X",
+                "$6082 PHA",
+                "$6083 LDA #$00",
+                "$6085 PHA",
+                "$6086 LDA #$02",
+                "$6088 PHA",
+            ],
+        ),
+        (
+            0x690F,
+            &[
+                "$68FA PHA",
+                "$68FB LDA $4347,X",
+                "$68FE PHA",
+                "$68FF LDA $4348,X",
+                "$6902 PHA",
+                "$6903 LDA $4346,X",
+                "$6906 PHA",
+                "$6907 LDA $434D,X",
+                "$690A PHA",
+                "$690B LDA $434E,X",
+                "$690E PHA",
+            ],
+        ),
+        (
+            0x6B45,
+            &[
+                "$6B31 PHA",
+                "$6B32 LDA $6B55,X",
+                "$6B35 PHA",
+                "$6B36 LDA $6B53,X",
+                "$6B39 CLC",
+                "$6B3A ADC #$03",
+                "$6B3C PHA",
+                "$6B3D LDA $6B57,X",
+                "$6B40 PHA",
+                "$6B41 LDA #$00",
+                "$6B43 PHA",
+                "$6B44 PHA",
+            ],
+        ),
+        (
+            0x6C2D,
+            &[
+                "$6C1D PHA",
+                "$6C1E LDA #$12",
+                "$6C20 PHA",
+                "$6C21 LDA #$02",
+                "$6C23 PHA",
+                "$6C24 LDA #$A4",
+                "$6C26 PHA",
+                "$6C27 LDA #$00",
+                "$6C29 PHA",
+                "$6C2A LDA #$FC",
+                "$6C2C PHA",
+            ],
+        ),
+    ];
+    for (caller, want) in windows {
+        let got = p324_render_window(&p324_push_window(&l, caller));
+        assert_eq!(
+            got,
+            want.iter()
+                .map(|row| row.to_string())
+                .collect::<Vec<String>>(),
+            "★★${caller:#06X} 的摆料窗口逐枚不符"
+        );
+    }
+    // ── ④″ 三枚来路：type（★最先压）／col_hi（第二）／col_lo（第三）──
+    let sources: [(u16, Option<P324LineWant>, P324LineWant, P324LineWant); 7] = [
+        (
+            0x4D46,
+            None,
+            (0x4D37, "LDA", "$436F,X"),
+            (0x4D3B, "LDA", "#$00"),
+        ),
+        (
+            0x553B,
+            None,
+            (0x552A, "LDA", "$436F,X"),
+            (0x552E, "LDA", "#$00"),
+        ),
+        (
+            0x5628,
+            None,
+            (0x5615, "LDA", "$4347,X"),
+            (0x5619, "LDA", "$4348,X"),
+        ),
+        (
+            0x6089,
+            None,
+            (0x6078, "LDA", "$436F,X"),
+            (0x607C, "LDA", "#$00"),
+        ),
+        (
+            0x690F,
+            None,
+            (0x68FB, "LDA", "$4347,X"),
+            (0x68FF, "LDA", "$4348,X"),
+        ),
+        (
+            0x6B45,
+            None,
+            (0x6B32, "LDA", "$6B55,X"),
+            (0x6B3A, "ADC", "#$03"),
+        ),
+        (
+            0x6C2D,
+            None,
+            (0x6C1E, "LDA", "#$12"),
+            (0x6C21, "LDA", "#$02"),
+        ),
+    ];
+    for (caller, want_type, want_hi, want_lo) in sources {
+        let window = p324_push_window(&l, caller);
+        let (want_hi_pc, want_hi_mnemonic, want_hi_operand) = want_hi;
+        let (want_lo_pc, want_lo_mnemonic, want_lo_operand) = want_lo;
+        let hi = p324_push_source(&window, 2).expect("col_hi 的取数在窗口里");
+        let lo = p324_push_source(&window, 3).expect("col_lo 的取数在窗口里");
+        assert_eq!(
+            (hi.0, hi.1.mnemonic.as_str(), hi.1.operand.as_str()),
+            (want_hi_pc, want_hi_mnemonic, want_hi_operand),
+            "★★${caller:#06X} 第二枚压栈（col_hi）的来路不符"
+        );
+        assert_eq!(
+            (lo.0, lo.1.mnemonic.as_str(), lo.1.operand.as_str()),
+            (want_lo_pc, want_lo_mnemonic, want_lo_operand),
+            "★★${caller:#06X} 第三枚压栈（col_lo）的来路不符"
+        );
+        match want_type {
+            Some((pc, mnemonic, operand)) => {
+                let ty = p324_push_source(&window, 1).expect("type 的取数在窗口里");
+                assert_eq!(
+                    (ty.0, ty.1.mnemonic.as_str(), ty.1.operand.as_str()),
+                    (pc, mnemonic, operand),
+                    "★★${caller:#06X} 第一枚压栈（type）的来路不符"
+                );
+            }
+            None => assert!(
+                p324_push_source(&window, 1).is_none(),
+                "★★${caller:#06X} 第一枚压的应是调用者自己的 A（★入参／分支带来的）"
+            ),
+        }
+    }
+    // ── ④‴ 两处 flier 现场的 col_lo／col_hi 符号与 type 字面量 ──
+    for (caller, hi_addr, lo_addr) in [(0x5628u16, 0x4347u16, 0x4348u16), (0x690F, 0x4347, 0x4348)]
+    {
+        let window = p324_push_window(&l, caller);
+        let hi = p324_push_source(&window, 2).expect("flier 现场的 col_hi");
+        let lo = p324_push_source(&window, 3).expect("flier 现场的 col_lo");
+        assert!(
+            hi.1.expands("flier_old_x_hi", hi_addr) && lo.1.expands("flier_old_x_lo", lo_addr),
+            "★★${caller:#06X} 摆的 col_hi/col_lo 就是 flier 的旧列与旧★尾数：{lo:?}",
+        );
+        let ty_addr = p324_prev_instruction(&l, window[0].0, "P324 证人一：type 字面量");
+        let ty = l.at(ty_addr, "P324 证人一：type 字面量");
+        assert!(
+            ty.is("LDA", "#$02"),
+            "★★${caller:#06X} 的 type 是字面量 #$02（★窗口再往上一枚）：{ty:?}"
+        );
+    }
+    // ── ④‴′ 四截的 type 是字面量，另三截压的是自己的 A ──
+    for (caller, literal) in [
+        (0x5628u16, "#$02"),
+        (0x690F, "#$02"),
+        (0x6B45, "#$03"),
+        (0x6C2D, "#$04"),
+    ] {
+        let window = p324_push_window(&l, caller);
+        let pc = p324_prev_instruction(&l, window[0].0, "P324 证人一：type 字面量");
+        let line = l.at(pc, "P324 证人一：type 字面量");
+        assert!(
+            line.is("LDA", literal),
+            "★★${caller:#06X} 的 type 应当是字面量 {literal}，实际 ${pc:04X} {line:?}"
+        );
+    }
+    for caller in [0x4D46u16, 0x553B, 0x6089] {
+        let window = p324_push_window(&l, caller);
+        assert!(
+            p324_push_source(&window, 1).is_none(),
+            "★★${caller:#06X} 的 type 该是调用者自己的 A（★打中身体的 0／打中别处的 1）"
+        );
+    }
+    // ── ④⁗ 炸弹那截的 col_lo 是 bomb_x_lo + 3 ──
+    let bomb = p324_push_window(&l, 0x6B45);
+    let bomb_lo = p324_push_source(&bomb, 3).expect("炸弹现场的 col_lo");
+    let load = p324_prev_instruction(&l, p324_prev_instruction(&l, bomb_lo.0, "x"), "x");
+    assert!(
+        l.at(load, "P324 证人一：炸弹列尾")
+            .expands("bomb_x_lo", 0x6B53),
+        "★炸弹那截的 col_lo ＝ bomb_x_lo + 3"
+    );
+    assert!(
+        bomb_lo.1.is("ADC", "#$03"),
+        "★中间还隔一枚 CLC，★加的是常数三"
+    );
+}
+
+/// P324 证人二：★三块板各连跑两帧——被除数的★四条出处闭式一枚不破，且这一批上
+/// ★只有 `$5628`（弹片击中 flier 那一截）在造弹片。判据与实数全取自
+/// `probe_p324_dividend_provenance`：
+///
+/// * ★`type`／`col_lo`／`col_hi`／RNG 两枚★全在段头当场读出来，四条闭式
+///   （`$585E+X == col_hi`、`A($51EF) == (rng_lo ^ rng_hi) & mask[type]`、
+///   `A($51FB) == masked + col_lo`、`$51EB` 到访 ⟺ `masked < half[type]`）★七项破口全 `0`；
+/// * ★取负支 `$51E3..$51EE` 在 `$51EF` **之前**——窗口写反就会冒出五枚假破口；
+/// * ★`cells[0]`/`cells[1]` 两帧★一枚样本都没有（这两块板根本不 spawn）；`cells[490]` 首帧
+///   45 枚样本、★次帧 0 枚，配成★十二段；
+/// * ★调用现场只到访过★`$5628` ★一枚（一次 `JSR` 造十二段——环体自己数够 `count_tab` 那几枚），
+///   它摆的 `type` 恒 `#$02`、`col_lo` 恒 `#$00`（★窗口里第三枚压栈是 `LDA #$00`… 见证人一：
+///   ★这一截压的第三枚是 `flier_old_x_lo`，此处该 flier 的尾数恰为 `0`）；
+/// * ★这一段上 `col_lo == 0` ⇒ ★被除数集与掩码后位移集★逐枚相同（10 种），
+///   区间里的空洞 `[1,3,5,8,12]` 全是★掩码 `#$0F` 之后 RNG 那圈没走到的格子；
+///   ★按本批见过的 RNG 异或集现算的可达被除数★一枚不差。
+#[test]
+fn the_dividend_of_a_spawn_is_the_masked_xor_plus_the_column_low_on_three_boards() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    // ★ROM 里那两张表：现抄，与证人一从 listing 机器码抄下来的应当同一枚。
+    let (mask, half) = p324_tables(&m);
+    assert_eq!(
+        mask,
+        [7u8, 7, 15, 3, 7],
+        "★★shrp_xpos_mask($52C6) 五枚＝listing 的机器码"
+    );
+    assert_eq!(
+        half,
+        [4u8, 4, 8, 2, 4],
+        "★★shrp_xpos_half($52CB) 五枚＝listing 的机器码"
+    );
+    let mut tally = P324Tally::default();
+    let mut seen: Vec<(usize, usize, usize)> = Vec::new();
+    for index in [0usize, 1, 490] {
+        let run = p324_frames(&mut m, &state, &cells[index].fliers, 2);
+        let samples: usize = run.frames.iter().map(|frame| frame.samples.len()).sum();
+        seen.push((index, run.frames[0].samples.len(), samples));
+        for frame in &run.frames {
+            tally.absorb(frame, &mask, &half);
+        }
+    }
+    assert_eq!(
+        seen,
+        vec![(0, 0, 0), (1, 0, 0), (490, 45, 45)],
+        "★★只有 cells[490] 造弹片，且全在首帧（★次帧一枚样本都没有）"
+    );
+    assert_eq!(tally.frames, 6, "★三块板 × 两帧");
+    assert_eq!(
+        (
+            tally.bad_no_dividend,
+            tally.bad_slot_switch,
+            tally.bad_masked,
+            tally.bad_dividend,
+            tally.bad_col_hi,
+            tally.bad_neg_branch,
+            tally.bad_type_range,
+        ),
+        (0, 0, 0, 0, 0, 0, 0),
+        "★★十二段的七项出处破口全 0（★含取负支那扇门：`$51EB` 到访 ⟺ masked < half[type]）"
+    );
+    assert_eq!(
+        tally.episodes, 12,
+        "★十二段——一次 JSR 就把环体数够的那几枚全造出来"
+    );
+    assert!((11..=14).contains(&tally.episodes), "★段数在 14 槽之内");
+    let types: Vec<u8> = tally.types.iter().copied().collect();
+    assert_eq!(types, vec![2u8], "★★这三块板上 type 恒 2");
+    let col_lo: Vec<u8> = tally.col_lo.iter().copied().collect();
+    assert_eq!(col_lo, vec![0u8], "★★这一段上调用者给的 col_lo 恒 0");
+    let col_hi: Vec<u8> = tally.col_hi.iter().copied().collect();
+    assert_eq!(
+        col_hi,
+        vec![6u8],
+        "★col_hi（＝段头写进 shrp_xhi 的那枚）恒 6"
+    );
+    let masked: Vec<u8> = tally.masked.iter().copied().collect();
+    assert_eq!(
+        masked,
+        vec![0u8, 2, 4, 6, 7, 9, 10, 11, 13, 14],
+        "★掩码后的位移十种（★type 2 的掩码是 #$0F）"
+    );
+    let dividends: Vec<u8> = tally.dividends.iter().copied().collect();
+    assert_eq!(
+        dividends, masked,
+        "★★col_lo 恒 0 ⇒ 被除数集与掩码后位移集逐枚相同"
+    );
+    let xors: Vec<u8> = tally.xors.iter().copied().collect();
+    assert_eq!(
+        xors,
+        vec![39u8, 41, 66, 75, 122, 157, 158, 176, 202, 228, 230],
+        "★两帧里 RNG 那两枚异或出来的十一种"
+    );
+    assert_eq!(tally.rng_pairs.len(), 12, "★见过的 (rng_lo,rng_hi) 对子");
+    assert_eq!(
+        P324Tally::holes(&tally.dividends),
+        vec![1u8, 3, 5, 8, 12],
+        "★这一批上被除数区间里的空洞＝掩码后 RNG 没走到的格子"
+    );
+    let want_callers: BTreeMap<u16, usize> = [(0x5628u16, 1usize)].into_iter().collect();
+    assert_eq!(
+        tally.caller_counts, want_callers,
+        "★★七枚 JSR 里只到访过 $5628（★弹片击中 flier 那一截）"
+    );
+    let want_types: BTreeMap<(u16, u8), usize> =
+        [((0x5628u16, 2u8), 12usize)].into_iter().collect();
+    assert_eq!(
+        tally.caller_types, want_types,
+        "★★$5628 摆的 type 恒 #$02（★证人一：那是窗口外一枚 LDA #$02）"
+    );
+    let want_col_lo: BTreeMap<(u16, u8), usize> =
+        [((0x5628u16, 0u8), 12usize)].into_iter().collect();
+    assert_eq!(
+        tally.caller_col_lo, want_col_lo,
+        "★★$5628 摆的 col_lo 就是那枚 flier_old_x_lo，此处为 0"
+    );
+    let want_masked: BTreeMap<u8, usize> = [
+        (0u8, 1usize),
+        (2, 1),
+        (4, 1),
+        (6, 1),
+        (7, 1),
+        (9, 1),
+        (10, 2),
+        (11, 2),
+        (13, 1),
+        (14, 1),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(tally.masked_counts, want_masked, "★十二段各自的掩码后位移");
+    assert_eq!(
+        tally.dividend_counts, want_masked,
+        "★★被除数分布与掩码后位移分布逐枚相等（★col_lo 恒 0）"
+    );
+    let mut reach: BTreeSet<u8> = BTreeSet::new();
+    for (frag_type, lo) in &tally.combos {
+        let slot_mask = mask[usize::from(*frag_type)];
+        for xor in &tally.xors {
+            reach.insert((xor & slot_mask).wrapping_add(*lo));
+        }
+    }
+    assert_eq!(
+        reach, tally.dividends,
+        "★★按本批见过的 RNG 异或集现算的可达被除数＝落地的被除数，一枚不差"
+    );
+}
+
+/// P324 证人三：★九百八十格 × 两帧＝1,960 帧的普查——★P323 留下的那格空洞（21～24）
+/// 由★调用者给的 `col_lo` 那一阶梯子决定，与 RNG 无关。实数全取自
+/// `probe_p324_dividend_census_over_cells`：
+///
+/// * ★段数★ **4,396**——与 P323 数到的 ÷7 段数★逐枚对上；★四条闭式七项破口全 `0`；
+/// * ★`type` 恒 `2`、★`col_lo` 只有★十四枚 `{0..6}` ∪ `{25..31}`（★低族只在格内首帧、
+///   高族只在次帧，高族＝低族 + 25）、`col_hi` 只有 `{2..6}`；
+/// * ★静态可达集（`col_lo + 0..=mask[2]`）的空洞＝`[22,23,24]`——★低族加满掩码 15 只到 21，
+///   高族从 25 起跳，★中间那三格★任何 RNG 都到不了；
+/// * ★观测到的被除数 43 种＝`0..20` ∪ `25..46`，★与 P323 的 `div_entries` 同一枚表；
+///   ★观测空洞 `[21,22,23,24]` 比静态空洞多那一枚 `21`，因为 `21` 要 `col_lo == 6` ★且
+///   `masked == 15` 同框，而本批里 `col_lo 6` 的三百八十四段里★从未出现 `masked 15`；
+/// * ★掩码后位移十五种（★缺 12），低族每组十枚、高族每组十一枚（★两族走的是不同的 RNG 子集）；
+/// * ★调用现场仍然只有 `$5628` 一枚到访 347 次，四十三种被除数全出自它。
+#[test]
+fn the_callers_low_column_ladder_leaves_the_spawn_dividend_hole_at_twenty_one_to_twenty_four() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let (mask, half) = p324_tables(&m);
+    let mut tally = P324Tally::default();
+    for cell in &cells {
+        let run = p324_frames(&mut m, &state, &cell.fliers, 2);
+        for frame in &run.frames {
+            tally.absorb(frame, &mask, &half);
+        }
+    }
+    assert_eq!(tally.frames, 1960, "★980 格 × 2 帧");
+    assert_eq!(
+        (
+            tally.bad_no_dividend,
+            tally.bad_slot_switch,
+            tally.bad_masked,
+            tally.bad_dividend,
+            tally.bad_col_hi,
+            tally.bad_neg_branch,
+            tally.bad_type_range,
+        ),
+        (0, 0, 0, 0, 0, 0, 0),
+        "★★4,396 段的七项出处破口全 0"
+    );
+    assert_eq!(
+        tally.episodes, 4396,
+        "★★段数与 P323 的 ÷7 段数逐枚对上（同一批 spawn）"
+    );
+    let types: Vec<u8> = tally.types.iter().copied().collect();
+    assert_eq!(
+        types,
+        vec![2u8],
+        "★★980 格上 type 恒 2（★只有弹片击中 flier 那一截造弹片）"
+    );
+    let col_lo: Vec<u8> = tally.col_lo.iter().copied().collect();
+    let want_col_lo: Vec<u8> = (0u8..=6).chain(25u8..=31).collect();
+    assert_eq!(
+        col_lo, want_col_lo,
+        "★★调用者给的 col_lo 只有十四枚：低族 0..6 与高族 25..31"
+    );
+    let col_hi: Vec<u8> = tally.col_hi.iter().copied().collect();
+    assert_eq!(col_hi, vec![2u8, 3, 4, 5, 6], "★col_hi 五枚");
+    let masked: Vec<u8> = tally.masked.iter().copied().collect();
+    let want_masked: Vec<u8> = (0u8..=15).filter(|value| *value != 12).collect();
+    assert_eq!(
+        masked, want_masked,
+        "★★掩码后位移十五种（★区间里只缺 12 那一枚）"
+    );
+    assert_eq!(P324Tally::holes(&tally.masked), vec![12u8], "★缺的那一枚");
+    let dividends: Vec<u8> = tally.dividends.iter().copied().collect();
+    let want_dividends: Vec<u8> = (0u8..=20).chain(25u8..=46).collect();
+    assert_eq!(
+        dividends, want_dividends,
+        "★★被除数 43 种＝0..20 与 25..46，与 P323 的 div_entries 同一枚表"
+    );
+    assert_eq!(
+        P324Tally::holes(&tally.dividends),
+        vec![21u8, 22, 23, 24],
+        "★★观测空洞 21~24"
+    );
+    // ★静态可达：col_lo + 0..=mask[type]，★完全不看 RNG。
+    let mut reach: BTreeSet<u8> = BTreeSet::new();
+    for (frag_type, lo) in &tally.combos {
+        let slot_mask = usize::from(mask[usize::from(*frag_type)]);
+        for step in 0..=slot_mask {
+            reach.insert(lo.wrapping_add(u8::try_from(step).unwrap_or(0)));
+        }
+    }
+    assert_eq!(
+        P324Tally::holes(&reach),
+        vec![22u8, 23, 24],
+        "★★静态空洞只有 22/23/24：低族 0..6 加满 #$0F 只到 21，高族从 25 起跳"
+    );
+    let only_21: Vec<u8> = reach.difference(&tally.dividends).copied().collect();
+    assert_eq!(
+        only_21,
+        vec![21u8],
+        "★★静态可达减落地只剩一枚 21——那枚要 col_lo 6 与 masked 15 同框"
+    );
+    assert!(
+        !tally.dividends_by_combo[&(2u8, 6u8)].contains(&21),
+        "★★col_lo 6 那三百八十四段里从未同框 masked 15"
+    );
+    let combos: Vec<(u8, u8)> = tally.combos.iter().copied().collect();
+    assert_eq!(
+        combos,
+        want_col_lo
+            .iter()
+            .map(|lo| (2u8, *lo))
+            .collect::<Vec<(u8, u8)>>(),
+        "★★(type,col_lo) 对子恰十四种，type 全 2"
+    );
+    // ★低族每组的被除数＝同一枚 masked 集 + col_lo；高族同理但换了另一枚 masked 集。
+    let low_masked: BTreeSet<u8> = [0u8, 2, 4, 6, 7, 9, 10, 11, 13, 14].into_iter().collect();
+    let high_masked: BTreeSet<u8> = [0u8, 1, 3, 4, 5, 8, 9, 10, 11, 14, 15]
+        .into_iter()
+        .collect();
+    for (frag_type, lo) in &tally.combos {
+        let seen = tally
+            .dividends_by_combo
+            .get(&(*frag_type, *lo))
+            .expect("这一组的账在配对时必然建起来");
+        let source: &BTreeSet<u8> = if *lo <= 6 { &low_masked } else { &high_masked };
+        let want: BTreeSet<u8> = source
+            .iter()
+            .map(|masked| masked.wrapping_add(*lo))
+            .collect();
+        assert_eq!(
+            seen, &want,
+            "★type {frag_type} col_lo {lo} 这一组的被除数应当是同一枚掩码后位移集平移 {lo}"
+        );
+    }
+    let frame_low: Vec<u8> = tally
+        .col_lo_by_frame
+        .keys()
+        .filter(|(frame_no, _)| *frame_no == 0)
+        .map(|(_, lo)| *lo)
+        .collect();
+    let frame_high: Vec<u8> = tally
+        .col_lo_by_frame
+        .keys()
+        .filter(|(frame_no, _)| *frame_no == 1)
+        .map(|(_, lo)| *lo)
+        .collect();
+    assert_eq!(
+        (frame_low, frame_high),
+        (
+            (0u8..=6).collect::<Vec<u8>>(),
+            (25u8..=31).collect::<Vec<u8>>()
+        ),
+        "★★低族只在格内首帧、高族只在次帧（★次帧那枚尾数是首帧的 +25）"
+    );
+    assert_eq!(
+        tally.col_lo_by_frame.values().sum::<usize>(),
+        tally.episodes,
+        "★每一段都被帧号这本账数到了一次"
+    );
+    let want_frame_counts: BTreeMap<(usize, u8), usize> = [
+        ((0usize, 0u8), 384usize),
+        ((0, 1), 408),
+        ((0, 2), 408),
+        ((0, 3), 408),
+        ((0, 4), 384),
+        ((0, 5), 396),
+        ((0, 6), 384),
+        ((1, 25), 252),
+        ((1, 26), 224),
+        ((1, 27), 252),
+        ((1, 28), 224),
+        ((1, 29), 210),
+        ((1, 30), 238),
+        ((1, 31), 224),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        tally.col_lo_by_frame, want_frame_counts,
+        "★★十四枚 col_lo 各落在哪一帧、各几段"
+    );
+    assert_eq!(
+        tally.xors.len(),
+        23,
+        "★见过的 RNG 异或 23 种（★比掩码后位移的 15 种多，★差的那几枚掩掉了）"
+    );
+    assert_eq!(
+        tally.rng_pairs.len(),
+        26,
+        "★见过的 (rng_lo,rng_hi) 对子 26 种"
+    );
+    let want_callers: BTreeMap<u16, usize> = [(0x5628u16, 347usize)].into_iter().collect();
+    assert_eq!(
+        tally.caller_counts, want_callers,
+        "★★980 格里也只到访过 $5628：347 次 JSR 造出 4,396 段"
+    );
+    let want_types: BTreeMap<(u16, u8), usize> =
+        [((0x5628u16, 2u8), 4396usize)].into_iter().collect();
+    assert_eq!(
+        tally.caller_types, want_types,
+        "★★type 全出自 $5628 的 #$02"
+    );
+    assert_eq!(
+        tally
+            .dividends_by_caller
+            .keys()
+            .copied()
+            .collect::<Vec<u16>>(),
+        vec![0x5628u16],
+        "★四十三种被除数全出自这一枚调用现场"
+    );
+    let want_masked_counts: BTreeMap<u8, usize> = [
+        (0u8, 347usize),
+        (1, 232),
+        (2, 231),
+        (3, 232),
+        (4, 463),
+        (5, 116),
+        (6, 231),
+        (7, 231),
+        (8, 116),
+        (9, 347),
+        (10, 578),
+        (11, 578),
+        (13, 231),
+        (14, 347),
+        (15, 116),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        tally.masked_counts, want_masked_counts,
+        "★掩码后位移的枚数分布（★合计 4,396）"
+    );
+    assert_eq!(
+        tally.masked_counts.values().sum::<usize>(),
+        tally.episodes,
+        "★每段只记一次掩码后位移"
     );
 }
