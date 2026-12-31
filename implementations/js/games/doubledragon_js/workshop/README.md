@@ -61,6 +61,12 @@ oracle 拿到的仍是原 ROM 的每一比特。
   产出 `evidence/p5e1_play_l8.md`（新带读数／新 PIN／电池逐格／老带未漂三证／改判据账／盲区／重放）与
   `evidence/p5e1_play_l8.sha256`（**裸格式 strict 清单** 9 条＝8 件改动工具＋本 md；workshop 根相对路径，校法
   `cd workshop && LC_ALL=C sha256sum --strict --quiet -c evidence/p5e1_play_l8.sha256` ⇒ 实测 **rc=0／stderr 零行**）。
+- `tools/p5e2_game_xcheck_neg.js`（现值 `745e75f207fc…`）— **复刻本体差分仪的负对照**。在 `$OUT` 下搭沙箱（差分仪与 `rom_image.js`
+  是真副本＋`boards/` 符号链接＋被突变那件是真副本），**先跑沙箱正本必须绿**（不绿⇒退 2"本结果不作数"），再把复刻侧最热那枚
+  指令（phys `$1FB95`＝`LDA $F1`，600 帧命中 1,526,417 次）的翻译改成 `LDY $F1` ⇒ 差分仪必须退 1、首叉帧 ≤ 上界。
+  两条路线（`--route translated`＝`blocks.json` 直译层／`--route compiled`＝`dd2.prg.gen.js` 编译层）**同帧 133** 分叉，互为旁证。
+  配方漂移五种形状一律 rc=2 响亮报错；`--sb` 落在仓库内／根目录直接拒（这工具结尾 `rm -rf` 自己的沙箱）。
+  读数与两件确定性 json：`evidence/p5e2_game_xcheck.md`＋`evidence/p5e2_game_xcheck.sha256`（4 条裸格式）。
   md 里每个数字现读、无手抄；钉值⇄实测不等／正文残留 `%d`／混进 `undefined` ⇒ **拒绝出件**（throw）。
   证人缺失（跑批目录不在／非 git 检出）⇒ 该节写"缺席"，不把缺席写成通过。
 - `tools/p5d5_pack.js` — **运行流的可获取归档**（issue #2 的 P2：把 long-run 运行流从"只钉 sha"变成"第三方 clone 就能验"）。
@@ -86,7 +92,9 @@ oracle 拿到的仍是原 ROM 的每一比特。
   与 16 格突变电池＋p5d5 归档件的 `--verify`／`--selfcheck`＋P5d6b 那三道 sha 门，不跑 long-run）／
   `p5d2`／`p5d3`（X 腿缺对照件时自动补跑那 5 份 control）／`full`。
   期望值集中在脚本头部 `EXP_*` 一处：仪器改了读数就要改那里，**改那里＝改判据＝必须在 HANDOFF 记账**。
-  三条硬口径：① 只跑仪器、不跑复刻本体，且不写仓内文件（汇总件与电池 json 全落 `$OUT`）⇒ 末了一道"仓仍干净"门；
+  三条硬口径：① **不写仓内文件**（汇总件与电池 json 全落 `$OUT`）⇒ 末了一道"仓仍干净"门
+  （P5e1 及以前这一条还带半句"只跑仪器、不跑复刻本体"——**P5e2 起作废**：门 11～16 跑的就是复刻本体 ⇄ oracle
+  的逐帧逐像素差分，只是仍然不往仓里写一个字）；
   ② 不提供摘腿后门：全程不给 `P5D2_SKIP`／`P5D3_SKIP`，也不取带子子集（`p5d3_summarize` 的 PIN 是逐带全表，摘带必红）；
   ③ 跑批目录必须是**干净**的 `/tmp/p5d2`／`/tmp/p5d3`——两件 `*_mutate.py` 的 `SRC1`／`SRC2` 写死这两个路径
   （那是已钉 sha 的仪器，本批不动）⇒ 目录非空直接红，绝不静默复用别次的运行流（CI runner 的干净 /tmp 天然满足；
@@ -95,6 +103,9 @@ oracle 拿到的仍是原 ROM 的每一比特。
   且把清单条目数本身写成期望值（`EXP_MANIFEST_N`），stderr 必须零行——否则 rc=0 可以只是根本没校到。
   门数账（P5d6c 纠口径：`full` 此前写作 24 门，那是**非 git 副本**口径，漏了 `repo_clean`）：
   `smoke` **13** 门（git 检出）／**12** 门（非 git 检出）；`full` **26** 门（git 检出）／**25** 门（非 git 检出）——非 git 一律少一枚 `repo_clean`。
+  **P5e2 起改为**：`smoke` **21**／**20**，`full` **36**／**35**（新增 10 道＝8 道差分与负对照＋full 档 2 道长跑腿；名册见
+  `evidence/p5e2_game_xcheck.md` ⑥）。oracle（jsnes）不在盘上时那 10 道一律 **NA 且不计入门数**——NA 是"前提缺失"，
+  既不是绿也不是红：把"我这台机器没有 oracle"读成"复刻分叉"是另一种假账。
   （P5d8b 加第 **7b** 门 `ledger_battery`＝子调 `tools/p5d8_verify.sh` 的 9 道子门，产物只落 `$OUT/p5d8`，不写仓内文件。）
   实测（远端 main 的字节＝不含作者本机状态；P5d6 走免鉴权 tarball，P5d6c 起改走 `git fetch`＋`git archive`，同口径不同通路）
   逐门读数与用时见 `evidence/p5d6_ci_battery.md`；P5d6b 三道门的改前复现、三例反证与空行口径见 `evidence/p5d6b_manifest.md`；
@@ -106,21 +117,34 @@ oracle 拿到的仍是原 ROM 的每一比特。
   P5e1 又改了本脚本字节（现 `f408a94a7abd…`）⇒ 上面钉在 `6ad6dff87fbd…` 上的 `smoke 13 门`／`full 26 门／2157 s` **再降为历史读数**；
   本批只改一条期望 `EXP_RUNS_LINE`：`r1=20 r2=10 pass=30` → **`r1=24 r2=12 pass=36`**（5 带→6 带＝放宽跑批计数，判定强度不变；**门名零增删** ⇒ 门数仍 13/26）。
   P5e1 当前字节（`f408a94a7abd…`）下已真跑：**`smoke` 13 门 rc=0／wall 16 s**（含第 7b 门 `ledger_battery`＝p5d8 九子门全绿／现钉 1274 条 strict 真校；**本地**读数，非 CI）。
+  P5e2 又改了本脚本字节（现 `d5b7b646ad74…`）⇒ 钉在 `f408a94a7abd…` 上的 `smoke 13 门／16 s` 与 `full 26 门／3999 s` **再降为历史读数**。
+  P5e2 加的 10 道门（对症 issue #2 复审"重要限制"第 4 条：**本工具不运行游戏复刻本体**）：
+  `game_xcheck_tr`／`_tr_buf`／`game_xcheck_cmp`／`_cmp_buf`（复刻本体 ⇄ oracle 逐帧 lock-step＋逐帧逐像素，600 帧 `tape_script`；
+  判据除 `MACHINE XCHECK PASS` 外还要 `buf checks=600`——PASS 只说明"没抓到"，条数才证明像素腿真比过）＋
+  `game_xcheck_neg_tr`／`_neg_tr_verdict`／`game_xcheck_neg_cmp`／`_neg_cmp_verdict`（负对照：沙箱里把复刻侧一枚指令的翻译改掉，
+  差分仪必须退 1 且首叉帧钉在 133）＋ full 档 `game_xcheck_long_translated`／`_compiled`（`tape_play_l8` 全长 100000 帧 × 两路线）。
+  差分仪 `tools/machine_xcheck.js` **一字未改**（它被两本台账钉住）⇒ 负对照走沙箱，见 `evidence/p5e2_game_xcheck.md` ②。
 - `tools/p5d6c_duipai.sh` — **重跑件 ⇄ p5d5 归档件的字节对拍**（一条命令＋退出码）。口径：p5d3 的 20 份期望**未归一即**逐字节相同；
   p5d2 的 20 份期望**归一 `installerSha` 后**逐字节相同，且未归一时**每份差异恰 2 行、两行都命中该字段**（多一行或命中别处＝红）。
   用法 `R2=<重跑p5d2目录> R3=<重跑p5d3目录> bash tools/p5d6c_duipai.sh`（缺省 `/tmp/p5d2`／`/tmp/p5d3`）；只读仓内归档件＋外部重跑目录，不写仓内。
 - `evidence/p5d7_proposed_ci_workflow.yml` — **CI workflow 提案件（未生效）**：issue #2 复审 §7 第 4 条要的那条 YAML 全文已备好并通过
   `yaml.safe_load`＋run 步实测，但 `.github/**` 越本线写权限 ⇒ **暂放 `evidence/`**，待维护者点头再 `git mv` 到 `.github/workflows/dd2-js-battery.yml`。
-- `tools/p5d8_ledger_audit.js` / `tools/p5d8_verify.sh` / `tools/p5d8b_repin.js` — **全部 152 份校验单台账的普查与严格化**（P5e1 起；P5d8b 入库后为 151）（issue #2 复审 2026-12-31 那条
+- `tools/p5d8_ledger_audit.js` / `tools/p5d8_verify.sh` / `tools/p5d8b_repin.js` — **全部 153 份校验单台账的普查与严格化**（P5e2 起；P5e1 时 152／P5d8b 时 151）（issue #2 复审 2026-12-31 那条
   「其余三十多份 checksums 没有严格清单」的正面交账）。普查只认非注释行上"恰一枚 64hex＋恰一枚路径样 token"的机器条目
   （旧台账排版有六种，注释里还留着按设计不对现值的"修前 sha"），绝对路径一律不看盘（作者本机残留 ⇒ 不可复现）；
-  产出 `evidence/p5d8_current.sha256`＝**1274 条裸格式现钉清单**（P5e1 起；P5d8b 时 1277）（仓内相对＋现值相符＋跨台账单值三条件齐才收），
+  产出 `evidence/p5d8_current.sha256`＝**1278 条裸格式现钉清单**（P5e2 起；P5e1 时 1274／P5d8b 时 1277）（仓内相对＋现值相符＋跨台账单值三条件齐才收），
   `--strict --quiet -c` ⇒ rc=0／stdout 0 行／stderr 0 行。`tools/p5d8_verify.sh` 现 **9 道门**（P5d8a 六道＋P5d8b 三道）：
   `artifacts_stale` 入库件＝重跑件、`current_manifest_strict` 清单被真校、`manifest_no_invention` 每条有出处、
   `conflicts_excluded` 冲突路径不入册、`tally_expectations` 11 项读数钉值、`legacy_ledgers_not_strict` 六份旧台账 `--strict` 必须仍红（负对照）、
   `repin_derived` 冲突现值钉＝现场复算的派生件、`repin_strict` 那 15 条被真校、`repin_set_eq` 现值钉 ⇄ 冲突账集合相等且与 1274 条清单互斥。
   台账份数本身是活数（新增一份 checksums 它就 +1，P5d8b 落库把 150 抬成 151，P5e1 的 `evidence/p5e1_play_l8.sha256` 再抬成 152）⇒ 它钉在门 5 的期望值里，改必留痕。
   **P5e1 连带账**（改工具字节必牵动普查，逐项见 `evidence/p5e1_play_l8.md` §8）：门 5 的 12 项 `EXP_*` 里 **6 项重钉**（151→152 份／1786→1802 条机器条目／1341→1351 match／16→22 mismatch／1277→1274 条现钉／9→15 条冲突＝`EXP_REPIN` 同步）；六件普查产物＋`evidence/p5d8b_checksums.txt`（9→15 条）＋12 件自校验单**全部重派生**；`tools/p5d8_verify.sh` 现值 `93db1d9c2467…`。
+  **P5e2 连带账**（同一本账，逐项见 `evidence/p5e2_game_xcheck.md` ⑧）：新增台账 `evidence/p5e2_game_xcheck.sha256`（4 条）
+  ⇒ 门 5 的 12 项 `EXP_*` 里 **4 项重钉**（152→153 份／1802→1806 条机器条目／1351→1355 match／1274→1278 条现钉；
+  mismatch 22、冲突 15＝`EXP_REPIN` 15、`MISSING_*`／`AMBIGUOUS`／`DECLARE_ONLY` 均不变）；普查六件＋`p5d8b_checksums.txt`
+  ＋12 件自校验单再重派生一轮；`tools/p5d8_verify.sh` 现值 `4b9dcdd602a2…`。
+  本批还把 `tools/p5e1_gen_evidence.js`（现值 `ea87d2ba41f6…`）的四处硬编码陈述改成随普查差额派生——**重放派生件时因果句也会过期**，
+  这条口径记在 `evidence/p5e2_game_xcheck.md` ⑧，不是 P5e1 的读数被改。
   取不到的部分**登记不洗绿**：
   202 条绝对路径／227 条从未入库的 run 产物／176 行多义／108 行只声明路径不带 sha。逐条归因（**22** 条现值不符——P5e1 起；比 P5d8a 多 8 条，
   2 条来自 P5d6 改 `tools/ci_js_battery.sh`、6 条来自 P5e1 改 `p5d2/p5d3` 的 run_all/summarize/mutate 六件，都不是新缺陷＋ 15 条跨台账冲突（同因），

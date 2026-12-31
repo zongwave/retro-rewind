@@ -1,0 +1,41 @@
+{
+ "route": "translated",
+ "frames": 600,
+ "tape": "tapes/tape_script.json",
+ "maxFirstFail": 300,
+ "instrument": "tools/machine_xcheck.js",
+ "instrumentSha": "eacae86f0c7270795d613b6cb471110b0ac970b1aea34d4635d597444a3330ff",
+ "positive": {
+  "rc": 0,
+  "log": "positive.log",
+  "pass": true,
+  "failMarker": false,
+  "crash": false,
+  "firstFailFrame": null,
+  "firstFailText": null,
+  "bufChecks": "600",
+  "tail": "translated instrs executed: 6385148 / 6390504 (99.9%) | MACHINE XCHECK PASS (level: state + framebuffer 逐像素 every 1f, buf checks=600)"
+ },
+ "mutation": {
+  "target": "translated/blocks.json",
+  "anchor": "blocks[129941]",
+  "mutation": "A5 (LDA $F1) -> A4 (LDY $F1)",
+  "pristineSha": "ee2a00a5c544ec21b236a331e52c03988353bfa35f37802bfcdae141857d5ad1",
+  "mutatedSha": "822e3b73f1ed7d9fa83b21fb2c47ee537865e95a25d1c1ce5dbb5136e9e2f033",
+  "pristineBytes": 210777
+ },
+ "negative": {
+  "rc": 1,
+  "log": "negative.log",
+  "pass": false,
+  "failMarker": true,
+  "crash": true,
+  "firstFailFrame": 133,
+  "firstFailText": "frame 133: crash O=null M=Error: game crashed (KIL) at pc=$fb96",
+  "bufChecks": null,
+  "tail": "translated instrs executed: 1374866 / 1375908 (99.9%) | MACHINE XCHECK FAIL"
+ },
+ "verdict": "CAUGHT",
+ "caught": true,
+ "prompt": true
+}

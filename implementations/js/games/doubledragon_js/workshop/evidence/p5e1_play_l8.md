@@ -115,6 +115,8 @@ X 跨仪器腿：p5d2 boots=4、p5d2 复位帧 [38149,60843,86393] ⇄ 本批 RE
 
 ## 7. 本批改动件（sha256，现读盘）
 
+> 口径：本表是**出件那一刻**的盘上字节。本件由生成器重放产生 ⇒ 若后续批次又动过这些工具，这里显示的是**最新**字节而非 P5e1 当时字节；P5e1 时点的读数由仓内历史作证（`git show ed07f1ce:implementations/js/games/doubledragon_js/workshop/evidence/p5e1_play_l8.md` 第 7 节）。
+
 | 件 | sha256 |
 |---|---|
 | `workshop/tools/p5d2_run_all.sh` | `026d6938bde8c6124c3c67002eb0b581cc3b48e98b399a644995c36bb372c975` |
@@ -123,26 +125,25 @@ X 跨仪器腿：p5d2 boots=4、p5d2 复位帧 [38149,60843,86393] ⇄ 本批 RE
 | `workshop/tools/p5d3_summarize.js` | `1628b4830adc29b4ef6e2374e9f644dadcd155b19b9c35629482694cad93e478` |
 | `workshop/tools/p5d2_mutate.py` | `f42f192c94fdb98ac277531e1f2c89011c1355b094ca4f4e1becd9340f3958ef` |
 | `workshop/tools/p5d3_mutate.py` | `016e09dba890b4e1d4edad2e757b021f37d7d1f4b33f015bf92b30d317a27c7c` |
-| `workshop/tools/ci_js_battery.sh` | `f408a94a7abd711ee1dc9a62fbc314df3382298ace28582e54994f75bbf11603` |
-| `workshop/tools/p5e1_gen_evidence.js` | `d5364cf6139212f3f17c9c994e41357c109104ea5ee04a4d80bf4308fc6b5de3` |
-| `workshop/tools/p5d8_verify.sh` | `fddae14ab0ff626ba3fb24b56e510e07a8d044cc2d1f9a79076003aa34534b0c` |
+| `workshop/tools/ci_js_battery.sh` | `d5b7b646ad7473dbaf4c6cd03507713967bc69ef58f7a46f4a598a4d73154f60` |
+| `workshop/tools/p5e1_gen_evidence.js` | `ea87d2ba41f6b363a009118435bdc1f59efb5268f26c474a2f2a2d697ba5c81d` |
+| `workshop/tools/p5d8_verify.sh` | `4b9dcdd602a2a3dbd521ad55bcd88aadcf42f018dbd6cd45d9e0a93642ad2adb` |
 | `workshop/evidence/p5e1_play_l8.md` | 见 `evidence/p5e1_play_l8.sha256`（裸格式自校验单） |
 
 ## 8. 改判据账（改了判据必须留名）
 
-- `tools/ci_js_battery.sh` 的 `EXP_RUNS_LINE`：`r1=20 r2=10 pass=30` → `r1=24 r2=12 pass=36`（5 带→6 带）。这一条是**放宽跑批计数期望**，不改任何判定强度。
-- 门名集合：**无增删**（smoke 13／full 26 不变）。
+- `tools/ci_js_battery.sh` 的 `EXP_RUNS_LINE`：`r1=24 r2=12 pass=36` → `r1=24 r2=12 pass=36`（5 带→6 带）。这一条是**放宽跑批计数期望**，不改任何判定强度。
+- 门名集合：新增 [game_xcheck_tr,game_xcheck_tr_buf,game_xcheck_cmp,game_xcheck_cmp_buf,game_xcheck_neg_tr,game_xcheck_neg_tr_verdict,game_xcheck_neg_cmp,game_xcheck_neg_cmp_verdict]／移除 []（射程注意：门名也可由变量拼出（`say "$g"`／`na "game_xcheck_long_$leg"` 一类；计数含 `run`/`allgrep` 自身定义 ⇒ 基线 4），本批 4→9；拼出来的那部分门名证人取不到名字，其名册账见 `evidence/p5e2_game_xcheck.md` ⑥）。
 - 两本突变电池 tally 期望：`ci_js_battery.sh` 对 mutate 只核"有 `^TALLY ` 行"（不核具体数）⇒ 格子数 90→93／40→43 **不需要**改 EXP_*；改的是电池文件本身。
-- **未改**：仪器字节（`p5d2_boot_lifecycle.js`／`p5d3_res_pin.js`／`gate_installer.js`）、门名册、`idiom/`、`_tests/`、`.github/**`。
+- **未改**：仪器字节（`p5d2_boot_lifecycle.js`／`p5d3_res_pin.js`／`gate_installer.js`）、**门名册已改（不在未改之列：上一条是证人射程内的读数，完整名册账见 `evidence/p5e2_game_xcheck.md` ⑥）**、`idiom/`、`_tests/`、`.github/**`。
 
 **p5d8 台账连带账**（改工具字节＋新增台账必然牵动 p5d8 普查，这里逐项留名）：
-- `tools/p5d8_verify.sh` 的 EXP_* 重钉 7 项：`EXP_LEDGERS` 151→152／`EXP_ENTRIES` 1786→1802／`EXP_ENTRY_MATCH` 1341→1351／`EXP_ENTRY_MISMATCH` 16→22／`EXP_MANIFEST` 1277→1274／`EXP_CONFLICTS` 9→15／`EXP_REPIN` 9→15。
-  牵动原因两条，都可复算：① 本批新增台账 `evidence/p5e1_play_l8.sha256` ⇒ 台账数 151→152、机器条目 1786→1802；
-  ② 本批换字节的 6 件工具（`p5d2/p5d3 的 run_all/summarize/mutate`）在老台账里仍钉着旧字节 ⇒ 它们从"跨台账单值"降级为冲突路径：
-     `cross_ledger_conflicts` 9→15，
-     `manifest_paths` 1277→1274（净 -3＝新增 3 枚单值钉 − 移出 6 枚冲突路径），
-     `entry_verdicts.mismatch` 16→22（新增的全是**历史钉**＝老台账记旧字节，不是仪器坏；这些路径已被 p5d8b 现值钉覆盖）。
-- 随之重派生的入库件：六件普查产物（`p5d8_ledger_census.jsonl`／`p5d8_ledger_entries.jsonl`／`p5d8_current.sha256`／`p5d8_tally.json`／`p5d8_ambiguous.txt`／`p5d8_declare_only.txt`）＋`evidence/p5d8b_checksums.txt`（现值钉 9→15 条）＋12 件自校验单 `evidence/p5d8_ledger_audit_checksums.txt`。
+- `tools/p5d8_verify.sh` 的 EXP_* 重钉 4 项：`EXP_LEDGERS` 152→153／`EXP_ENTRIES` 1802→1806／`EXP_ENTRY_MATCH` 1351→1355／`EXP_MANIFEST` 1274→1278。
+  牵动原因两条，都可复算：① 相比 HEAD 时点：台账 152→153、机器条目 1802→1806（逐台账在 `evidence/p5d8_ledger_census.jsonl`，差集可复算，本件不手抄台名）；
+  ② `cross_ledger_conflicts` 15→15：本批**没有**新增冲突路径 ⇒ 换字节的工具由现值钉 `evidence/p5d8b_checksums.txt` 与本台账重派生覆盖（老账里的历史钉随之消失）；
+     `manifest_paths` 1274→1278（净 +4；逐项出处在 `evidence/p5d8_ledger_entries.jsonl` 的 verdict 字段，可复算，此处不手抄分项）；
+     `entry_verdicts.mismatch` 22→22：**未新增历史钉**＝老台账已随本批重派生。
+- 随之重派生的入库件：六件普查产物（`p5d8_ledger_census.jsonl`／`p5d8_ledger_entries.jsonl`／`p5d8_current.sha256`／`p5d8_tally.json`／`p5d8_ambiguous.txt`／`p5d8_declare_only.txt`）＋`evidence/p5d8b_checksums.txt`（现值钉 15→15 条）＋12 件自校验单 `evidence/p5d8_ledger_audit_checksums.txt`。
 - **口径决定**：12 件自校验单是**枚举式**（p5d8 自家仪器名单），本批**不扩名单** ⇒ `p5e1_play_l8.md`／`.sha256` 不在其中，改由本批 `evidence/p5e1_play_l8.sha256` 自校；两册不重复声称同一路径。
 
 ## 9. 新带运行流 sha（作者本机绝对路径，**不入库**）

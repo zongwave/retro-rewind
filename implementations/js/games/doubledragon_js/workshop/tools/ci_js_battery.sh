@@ -7,17 +7,26 @@
 # 使将来那条 YAML 只剩 checkout / setup-node / 跑这一句。每道门都已在**远端 main 的免鉴权下载副本**
 # （不含作者本机状态）里跑绿，读数见 HANDOFF 第二百一十九段。
 #
+# 门数账（P5e2 起）：smoke 21 道（git 检出）／20 道（免鉴权副本，repo_clean 报 NA）；
+#                 full  36 道／35 道。其中 P5e2 新增 10 道＝8 道 smoke（两条路线各 1 正 1 负，
+#                 rc 与 buf checks/verdict 各算一道）＋2 道 full（100000 帧长跑差分，后台起跑）。
+#                 oracle（jsnes）不在盘上时这 10 道一律 NA 且**不计入门数**——NA 是"前提缺失"，
+#                 不是绿。（P5e1 的账：smoke 13／full 26（git），见第二百二十五段。）
+#
 # 用法：
 #   bash tools/ci_js_battery.sh              # smoke：不跑 long-run（push 触发用）
 #   bash tools/ci_js_battery.sh p5d2         # P5d2 全 6 带跑批＋汇总＋突变电池
 #   bash tools/ci_js_battery.sh p5d3         # P5d3 同上（X 腿要 p5d2 的 control_* 对照件 ⇒ 缺则补跑那 6 份）
-#   bash tools/ci_js_battery.sh full         # smoke＋p5d2＋p5d3
+#   bash tools/ci_js_battery.sh full         # smoke＋p5d2＋p5d3＋两枚 100000 帧长跑差分腿
 # env：OUT＝产物目录（缺省 mktemp -d；汇总件与电池 json 落这里，**不落仓**）
 #      JOBS＝并发（缺省 min(nproc,8)）／NODE＝node 路径
+#      ORACLE＝jsnes 绝对路径（缺见 ORACLE 默认值；不在盘上⇒P5e2 的门报 NA）
 # 退出码：0 全绿；1 任一门红（打印门名＋日志尾）。
 #
 # 口径五条（都是防自己的）：
-#   ① 只跑 workshop 仪器，**不跑复刻本体**，也**不写仓内文件** ⇒ 末了一道"仓仍干净"门；
+#   ① **不写仓内文件** ⇒ 末了一道"仓仍干净"门。P5e2 起本脚本**会跑复刻本体**（门 11～16 与
+#      oracle lock-step 逐帧对拍），但被测件一字不改：差分在仓内字节上跑，负对照在 $OUT 的
+#      沙箱里跑。旧口径"只跑仪器、不跑复刻本体"到 P5e1 为止成立，第二百二十七段起作废；
 #   ② 不设摘腿后门：全程不给 P5D2_SKIP／P5D3_SKIP，也不取带子子集（p5d3_summarize 的 PIN 是逐带全表，
 #      摘带必红；要摘腿必须显式摘并在 HANDOFF 记账）；
 #   ③ 跑批目录**必须**是 /tmp/p5d2 与 /tmp/p5d3：两件 `*_mutate.py` 里 SRC1/SRC2 写死了这两个路径
@@ -50,6 +59,16 @@ EXP_PACK_LOST=168
 EXP_MANIFEST=evidence/p5d5_pack_manifest.sha256   # P5d6b：p5d5 钉值源的**机器可读**规范化清单
 EXP_MANIFEST_N=4                                  # 条目数（改＝改判据＝记账）
 EXP_RUNS_LINE='r1=24 r2=12 pass=36'   # P5e1：5 带→6 带（加 play_l8）＝改判据，记账见 HANDOFF 第二百二十五段
+# ---- P5e2：复刻本体 ⇄ oracle 逐帧差分（issue #2 复审「重要限制」第 4 条）＝改判据，记账见第二百二十七段 ----
+ORACLE="${ORACLE:-/home/ft/wzong/workspace/src/_tools/headless/node_modules/jsnes/dist/jsnes.js}"
+EXP_XCHECK_TAPE=tapes/tape_script.json
+EXP_XCHECK_FRAMES=600
+EXP_XCHECK_BUF=600                 # --buf-every 1 ⇒ buf checks 必须＝帧数（PASS 不等于像素腿比过）
+EXP_XCHECK_NEG_MAXFF=300           # 负对照首叉帧上界（超界＝CAUGHT_LATE＝红：牙太钝不算咬住）
+EXP_XCHECK_NEG_FF=133              # 实测首叉帧（两条路线同帧＝同一枚指令的两种翻译，互校）
+EXP_XCHECK_LONG_TAPE=tapes/tape_play_l8.json
+EXP_XCHECK_LONG_FRAMES=100000      # 带子全长 100000 帧，自带 resets=[38149,60843,86393]
+EXP_XCHECK_LONG_BUF=100000
 
 mkdir -p "$OUT"
 # 起跑先给工作区拍照：末了那道"仓仍干净"门比的是**与起跑的差**，不是"绝对干净"
@@ -58,12 +77,35 @@ DIRTY0="$(git -C "$W" status --porcelain 2>/dev/null || true)"
 NG=0; T0=$(date +%s)
 say(){ echo "GATE $(printf '%-24s' "$1") $2"; NG=$((NG+1)); }
 red(){ echo "RED  $(printf '%-24s' "$1") $2"; if [ -n "${3:-}" ] && [ -f "$3" ]; then tail -n 20 "$3" | sed 's/^/     | /'; fi; exit 1; }
+na(){ echo "GATE $(printf '%-24s' "$1") NA   $2"; }   # NA＝前提不在盘上：不算绿，也不算红（不计入门数）
 run(){ local d="$1" lg="$OUT/$1.log"; shift; if "$@" >"$lg" 2>&1; then say "$d" "ok"; else red "$d" "rc≠0（$lg）" "$lg"; fi; }
 allgrep(){ local d="$1" f="$2"; shift 2; local p; for p in "$@"; do grep -qE "$p" "$f" || red "$d" "日志缺期望串：$p （$f）" "$f"; done; say "$d" "ok"; }
 clean_or_absent(){ local d="$1"; if [ -d "$2" ] && [ -n "$(ls -A "$2" 2>/dev/null)" ]; then
     red "$1" "$2 已存在且非空——口径③要求干净起跑目录（rm -rf $2 后重跑，或换一台机器）"; fi; }
 
 echo "== ci_js_battery tier=$TIER node=$("$NODE" --version) jobs=$JOBS out=$OUT runhome=$D2,$D3"
+
+# ---------- 门 0b 的前提：oracle（jsnes）在不在盘上 ----------
+# machine_xcheck.js 里 jsnes 路径是写死的作者本机绝对路径（P5e2 不改它——它已被两本台账钉住）。
+# 缺 oracle ⇒ 差分仪装不起来 ⇒ P5e2 的六道门一律 NA，与 repo_clean 在非 git 副本上同一口径：
+# **缺前提不许伪绿，也不许伪红**（把"我这台机器跑不了"报成"复刻分叉"是另一种假账）。
+if [ -f "$ORACLE" ]; then HAS_ORACLE=1; else HAS_ORACLE=0; fi
+echo "oracle jsnes: $([ "$HAS_ORACLE" = 1 ] && echo 在盘 || echo 不在盘) ($ORACLE)"
+
+# ---------- P5e2：长跑差分腿（只 full 档）先后台起跑，藏在 p5d2/p5d3 的墙钟里 ----------
+# 每条腿＝100000 帧 lock-step＋逐帧帧缓冲（buf-every 1）×两条执行路线。单跑实测见
+# evidence/p5e2_game_xcheck.md；本机 nproc 160 上 JOBS=8 的跑批里多这两条不改变墙钟量级。
+XLONG_PIDS=""
+if [ "$TIER" = full ] && [ "$HAS_ORACLE" = 1 ]; then
+  for leg in translated compiled; do
+    "$NODE" tools/machine_xcheck.js "$EXP_XCHECK_LONG_FRAMES" "--$leg" --buf-every 1 \
+        --tape "$EXP_XCHECK_LONG_TAPE" >"$OUT/game_xcheck_long_$leg.log" 2>&1 &
+    XLONG_PIDS="$XLONG_PIDS $leg:$!"
+  done
+  # 中途有门红掉时（red 直接 exit）别让两枚 15 分钟的 node 变孤儿：收尾一律收掉
+  trap 'for spec in $XLONG_PIDS; do kill "${spec##*:}" 2>/dev/null || true; done' EXIT
+  echo "long xcheck legs launched in background:$XLONG_PIDS"
+fi
 
 # ---------- 门 0：node 版本（本线全部读数钉 v22 系） ----------
 "$NODE" -e 'const m=+process.versions.node.split(".")[0]; if(m<'"$EXP_NODE_MAJOR"'){console.error("node 主版本 "+m+" < 期望 '"$EXP_NODE_MAJOR"'");process.exit(1);}' \
@@ -140,6 +182,46 @@ else
   red ledger_battery "p5d8_verify rc≠0（$OUT/p5d8_verify.log）" "$OUT/p5d8_verify.log"
 fi
 
+# ---------- 门 11～14：复刻本体 ⇄ oracle 逐帧差分（P5e2＝issue #2「重要限制」第 4 条） ----------
+# 为什么加这四道：复审原话是"本工具不运行游戏复刻本体 ⇒ 不能替代游戏行为/画面差分测试"。
+# 此前的 13 道门全是"仪器没坏＋归档件没坏"，**没有一道跑过 LEDGER.md 声称的那件产品**。
+# 差分仪 tools/machine_xcheck.js 早就在（lock-step 逐帧比 cycles/regs/irq/ramhash/PPU/APU＋帧缓冲），
+# 但从没进闸门、也从没有过负对照——一条只会打印 PASS 的门和一台咬不动的差分仪在闸门账上长得一样。
+# 口径四条：
+#   ① 门 11/12 跑的是**仓内字节**（cwd＝workshop 根，差分仪与 gen/translated 一字未改），
+#      两条执行路线各一道：--translated（blocks.json 逐指令直译）／--compiled（prg.gen.js 编译档）；
+#   ② 判据不止 rc：`MACHINE XCHECK PASS` 之外还要 `buf checks=$EXP_XCHECK_BUF`——
+#      PASS 只说明"没抓到"，buf checks 才证明像素腿真的比了那么多次（P5d6b"条数即判据"同族）；
+#   ③ 门 13/14 是**负对照**：tools/p5e2_game_xcheck_neg.js 在 $OUT 下搭沙箱，先跑沙箱正本（必须绿），
+#      再把复刻侧一枚指令的翻译改掉（ph$1FB95 的 LDA $F1→LDY $F1；oracle 侧 ROM 逐位不变）⇒ 差分仪必须退 1
+#      且首叉帧钉在 $EXP_XCHECK_NEG_FF。为什么走沙箱而不给差分仪加 --blocks：machine_xcheck.js 的
+#      路径是 __dirname 硬编码，而它已被 evidence/p5d1_gate_selfcheck_checksums.txt 与
+#      evidence/p5d8_current.sha256 钉住 ⇒ 改它要连带动两本已发布台账；沙箱让差分仪一字未改。
+#      （`--rom` 不能当负对照：boot() 里 oracle 与复刻共用同一份 romFresh，改的是双侧。）
+#   ④ 本批有牙的是 translated／compiled 两条翻译路线；--rendered（banks.gen.js）与 --idiom 两层
+#      本批无牙，照登不充数。
+if [ "$HAS_ORACLE" = 0 ]; then
+  for g in game_xcheck_tr game_xcheck_tr_buf game_xcheck_cmp game_xcheck_cmp_buf \
+           game_xcheck_neg_tr game_xcheck_neg_tr_verdict game_xcheck_neg_cmp game_xcheck_neg_cmp_verdict; do
+    na "$g" "(oracle jsnes 不在盘上：$ORACLE ⇒ 差分仪装不起来)"
+  done
+else
+  run game_xcheck_tr  "$NODE" tools/machine_xcheck.js "$EXP_XCHECK_FRAMES" --translated --buf-every 1 --tape "$EXP_XCHECK_TAPE"
+  allgrep game_xcheck_tr_buf "$OUT/game_xcheck_tr.log" "MACHINE XCHECK PASS" "buf checks=$EXP_XCHECK_BUF"
+  run game_xcheck_cmp "$NODE" tools/machine_xcheck.js "$EXP_XCHECK_FRAMES" --compiled  --buf-every 1 --tape "$EXP_XCHECK_TAPE"
+  allgrep game_xcheck_cmp_buf "$OUT/game_xcheck_cmp.log" "MACHINE XCHECK PASS" "buf checks=$EXP_XCHECK_BUF"
+  run game_xcheck_neg_tr  "$NODE" tools/p5e2_game_xcheck_neg.js --route translated \
+      --sb "$OUT/sb_neg_tr"  --frames "$EXP_XCHECK_FRAMES" --tape "$EXP_XCHECK_TAPE" \
+      --max-first-fail "$EXP_XCHECK_NEG_MAXFF" --json "$OUT/p5e2_neg_translated.json"
+  allgrep game_xcheck_neg_tr_verdict "$OUT/game_xcheck_neg_tr.log" \
+      "positive\\(sandbox pristine\\): rc=0" "VERDICT CAUGHT" "firstFailFrame=$EXP_XCHECK_NEG_FF "
+  run game_xcheck_neg_cmp "$NODE" tools/p5e2_game_xcheck_neg.js --route compiled \
+      --sb "$OUT/sb_neg_cmp" --frames "$EXP_XCHECK_FRAMES" --tape "$EXP_XCHECK_TAPE" \
+      --max-first-fail "$EXP_XCHECK_NEG_MAXFF" --json "$OUT/p5e2_neg_compiled.json"
+  allgrep game_xcheck_neg_cmp_verdict "$OUT/game_xcheck_neg_cmp.log" \
+      "positive\\(sandbox pristine\\): rc=0" "VERDICT CAUGHT" "firstFailFrame=$EXP_XCHECK_NEG_FF "
+fi
+
 # ---------- 门 8：P5d2 跑批＋汇总＋突变电池 ----------
 if [ "$TIER" = p5d2 ] || [ "$TIER" = full ]; then
   clean_or_absent p5d2_clean_home "$D2"
@@ -176,6 +258,23 @@ if [ "$TIER" = p5d3 ] || [ "$TIER" = full ]; then
   allgrep p5d3_summarize_ok "$OUT/p5d3_summarize.log" "SUMMARIZE ok"
   run p5d3_mutate python3 tools/p5d3_mutate.py --out "$OUT/p5d3_mutate.json"
   allgrep p5d3_mutate_tally "$OUT/p5d3_mutate.log" "^TALLY "
+fi
+
+# ---------- 门 15～16：收长跑差分腿（P5e2 full 档；起跑就在后台，这里只收账） ----------
+if [ -n "$XLONG_PIDS" ]; then
+  for spec in $XLONG_PIDS; do
+    leg="${spec%%:*}"; pid="${spec##*:}"; g="game_xcheck_long_$leg"
+    lrc=0; wait "$pid" || lrc=$?          # 直接后台起的是 node 本体 ⇒ wait 的返回码就是它的 rc
+    if [ "$lrc" != 0 ]; then red "$g" "rc=$lrc（$OUT/$g.log）" "$OUT/$g.log"; fi
+    for pat in "MACHINE XCHECK PASS" "buf checks=$EXP_XCHECK_LONG_BUF" "frame $(( EXP_XCHECK_LONG_FRAMES - 1 )): ok"; do
+      grep -qE "$pat" "$OUT/$g.log" || red "$g" "日志缺期望串：$pat （$OUT/$g.log）" "$OUT/$g.log"
+    done
+    say "$g" "ok  ($EXP_XCHECK_LONG_FRAMES 帧 lock-step／像素比 $EXP_XCHECK_LONG_BUF 次／带＝$EXP_XCHECK_LONG_TAPE)"
+  done
+elif [ "$TIER" = full ]; then
+  for leg in translated compiled; do
+    na "game_xcheck_long_$leg" "(oracle jsnes 不在盘上：$ORACLE)"
+  done
 fi
 
 # ---------- 门 10：跑完仓必须仍干净（探针不许污染被测对象与仓） ----------

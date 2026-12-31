@@ -194,12 +194,22 @@ try {
   expOld = m ? m[1] : '(旧字节里没有 EXP_RUNS_LINE)';
   const names = (src) => {
     const s = new Set();
-    for (const mm of src.matchAll(/^\s*(?:say|red)\s+([A-Za-z0-9_]+)/gm)) s.add(mm[1]);
+    // 字面门名：发射器 say/red/na 与包一层的 run/allgrep（后两者第一参数就是门名，各发一道门）
+    for (const mm of src.matchAll(/^[ \t]*(?:say|red|na|run|allgrep)[ \t]+(?:"([A-Za-z0-9_]+)"|([A-Za-z0-9_]+))/gm)) s.add(mm[1] || mm[2]);
     return s;
   };
-  const a = names(old), b = names(read(path.join(W, 'tools/ci_js_battery.sh')));
-  gateDiff = { add: [...b].filter((x) => !a.has(x)), del: [...a].filter((x) => !b.has(x)) };
+  // 动态门名（`say "$g"`／`na "game_xcheck_long_$leg"`）：证人拿不到名字，只能数枚数。
+  // 计数含 run/allgrep 自身的定义（`say "$d"` 等 4 处）⇒ 基线不是 0，别读成"从前就有 4 道动态门"。
+  const dynCount = (src) => (src.match(/(?:^|[\s;(&])(?:say|red|na|run|allgrep)[ \t]+"[^"\n]*\$[A-Za-z{]/gm) || []).length;
+  const srcNow = read(path.join(W, 'tools/ci_js_battery.sh'));
+  const a = names(old), b = names(srcNow);
+  gateDiff = { add: [...b].filter((x) => !a.has(x)), del: [...a].filter((x) => !b.has(x)),
+    dynOld: dynCount(old), dynNow: dynCount(srcNow) };
 } catch (e) { gateDiff = null; }
+const dynNote = (gateDiff === null || (gateDiff.dynOld === 0 && gateDiff.dynNow === 0)) ? ''
+  : '（射程注意：门名也可由变量拼出（`say "$g"`／`na "game_xcheck_long_$leg"` 一类；计数含 `run`/`allgrep` 自身定义 ⇒ 基线 '
+    + gateDiff.dynOld + '），本批 ' + gateDiff.dynOld + '→' + gateDiff.dynNow
+    + '；拼出来的那部分门名证人取不到名字，其名册账见 `evidence/p5e2_game_xcheck.md` ⑥）';
 const expNow = read(path.join(W, 'tools/ci_js_battery.sh')).match(/^EXP_RUNS_LINE='([^']*)'/m)[1];
 
 /* ---------- 证人 F：p5d8 连带账（改了工具/新增台账 ⇒ 普查读数与 EXP_* 必须重钉；旧值从 git 旧字节取）---------- */
@@ -337,6 +347,8 @@ for (let i = 0; i < oldBands.length; i++)
 w('');
 w('## 7. 本批改动件（sha256，现读盘）');
 w('');
+w('> 口径：本表是**出件那一刻**的盘上字节。本件由生成器重放产生 ⇒ 若后续批次又动过这些工具，这里显示的是**最新**字节而非 P5e1 当时字节；P5e1 时点的读数由仓内历史作证（`git show ed07f1ce:implementations/js/games/doubledragon_js/workshop/evidence/p5e1_play_l8.md` 第 7 节）。');
+w('');
 w('| 件 | sha256 |');
 w('|---|---|');
 for (const f of CHANGED) w(`| \`workshop/${f}\` | \`${sha256(path.join(W, f))}\` |`);
@@ -345,18 +357,22 @@ w('');
 w('## 8. 改判据账（改了判据必须留名）');
 w('');
 w(`- \`tools/ci_js_battery.sh\` 的 \`EXP_RUNS_LINE\`：${expOld ? '`' + expOld + '`' : '**（非 git 检出，旧值未取到）**'} → \`${expNow}\`（5 带→6 带）。这一条是**放宽跑批计数期望**，不改任何判定强度。`);
-w(`- 门名集合：${gateDiff === null ? '**非 git 检出，未核**' : (gateDiff.add.length || gateDiff.del.length ? '新增 [' + gateDiff.add.join(',') + ']／移除 [' + gateDiff.del.join(',') + ']' : '**无增删**（smoke 13／full 26 不变）') }。`);
+w(`- 门名集合：${gateDiff === null ? '**非 git 检出，未核**' : (gateDiff.add.length || gateDiff.del.length ? '新增 [' + gateDiff.add.join(',') + ']／移除 [' + gateDiff.del.join(',') + ']' : '**字面门名无增删**') }${dynNote}。`);
 w('- 两本突变电池 tally 期望：`ci_js_battery.sh` 对 mutate 只核"有 `^TALLY ` 行"（不核具体数）⇒ 格子数 90→93／40→43 **不需要**改 EXP_*；改的是电池文件本身。');
-w('- **未改**：仪器字节（`p5d2_boot_lifecycle.js`／`p5d3_res_pin.js`／`gate_installer.js`）、门名册、`idiom/`、`_tests/`、`.github/**`。');
+const gatesSame = gateDiff === null ? null
+  : (gateDiff.add.length === 0 && gateDiff.del.length === 0 && gateDiff.dynOld === gateDiff.dynNow);
+w(`- **未改**：仪器字节（\`p5d2_boot_lifecycle.js\`／\`p5d3_res_pin.js\`／\`gate_installer.js\`）、${gatesSame === null ? '门名册（**非 git 检出，未核**，不在此断言射程内）' : gatesSame ? '门名册' : '**门名册已改（不在未改之列：上一条是证人射程内的读数，完整名册账见 `evidence/p5e2_game_xcheck.md` ⑥）**'}、\`idiom/\`、\`_tests/\`、\`.github/**\`。`);
 w('');
 w('**p5d8 台账连带账**（改工具字节＋新增台账必然牵动 p5d8 普查，这里逐项留名）：');
 if (d8) {
   w(`- \`tools/p5d8_verify.sh\` 的 EXP_* 重钉 ${d8.changed.length} 项：${d8.pairs}。`);
-  w(`  牵动原因两条，都可复算：① 本批新增台账 \`evidence/p5e1_play_l8.sha256\` ⇒ 台账数 ${d8.oldT.ledger_files}→${d8.newT.ledger_files}、机器条目 ${d8.oldT.entries_machine}→${d8.newT.entries_machine}；`);
-  w(`  ② 本批换字节的 6 件工具（\`p5d2/p5d3 的 run_all/summarize/mutate\`）在老台账里仍钉着旧字节 ⇒ 它们从"跨台账单值"降级为冲突路径：`);
-  w(`     \`cross_ledger_conflicts\` ${d8.oldT.cross_ledger_conflicts}→${d8.newT.cross_ledger_conflicts}，`);
-  w(`     \`manifest_paths\` ${d8.oldT.manifest_paths}→${d8.newT.manifest_paths}（净 ${d8.newT.manifest_paths - d8.oldT.manifest_paths}＝新增 ${d8.newT.manifest_paths - d8.oldT.manifest_paths + 6} 枚单值钉 − 移出 6 枚冲突路径），`);
-  w(`     \`entry_verdicts.mismatch\` ${d8.oldT.entry_verdicts.mismatch}→${d8.newT.entry_verdicts.mismatch}（新增的全是**历史钉**＝老台账记旧字节，不是仪器坏；这些路径已被 p5d8b 现值钉覆盖）。`);
+  w(`  牵动原因两条，都可复算：① 相比 HEAD 时点：台账 ${d8.oldT.ledger_files}→${d8.newT.ledger_files}、机器条目 ${d8.oldT.entries_machine}→${d8.newT.entries_machine}（逐台账在 \`evidence/p5d8_ledger_census.jsonl\`，差集可复算，本件不手抄台名）；`);
+  const dMan = d8.newT.manifest_paths - d8.oldT.manifest_paths;
+  const dCon = d8.newT.cross_ledger_conflicts - d8.oldT.cross_ledger_conflicts;
+  const dMis = d8.newT.entry_verdicts.mismatch - d8.oldT.entry_verdicts.mismatch;
+  w(`  ② \`cross_ledger_conflicts\` ${d8.oldT.cross_ledger_conflicts}→${d8.newT.cross_ledger_conflicts}：${dCon > 0 ? '本批换字节的工具在老台账里仍钉着旧字节 ⇒ 从"跨台账单值"降级为冲突路径' : '本批**没有**新增冲突路径 ⇒ 换字节的工具由现值钉 \`evidence/p5d8b_checksums.txt\` 与本台账重派生覆盖（老账里的历史钉随之消失）'}；`);
+  w(`     \`manifest_paths\` ${d8.oldT.manifest_paths}→${d8.newT.manifest_paths}（净 ${dMan >= 0 ? '+' : ''}${dMan}；逐项出处在 \`evidence/p5d8_ledger_entries.jsonl\` 的 verdict 字段，可复算，此处不手抄分项）；`);
+  w(`     \`entry_verdicts.mismatch\` ${d8.oldT.entry_verdicts.mismatch}→${d8.newT.entry_verdicts.mismatch}：${dMis > 0 ? '**新增了历史钉**＝老台账记旧字节，不是仪器坏；这些路径由 p5d8b 现值钉覆盖' : '**未新增历史钉**＝老台账已随本批重派生'}。`);
   w(`- 随之重派生的入库件：六件普查产物（\`p5d8_ledger_census.jsonl\`／\`p5d8_ledger_entries.jsonl\`／\`p5d8_current.sha256\`／\`p5d8_tally.json\`／\`p5d8_ambiguous.txt\`／\`p5d8_declare_only.txt\`）＋\`evidence/p5d8b_checksums.txt\`（现值钉 ${d8.oldExp.REPIN}→${d8.newExp.REPIN} 条）＋12 件自校验单 \`evidence/p5d8_ledger_audit_checksums.txt\`。`);
   w(`- **口径决定**：12 件自校验单是**枚举式**（p5d8 自家仪器名单），本批**不扩名单** ⇒ \`p5e1_play_l8.md\`／\`.sha256\` 不在其中，改由本批 \`evidence/p5e1_play_l8.sha256\` 自校；两册不重复声称同一路径。`);
 } else {

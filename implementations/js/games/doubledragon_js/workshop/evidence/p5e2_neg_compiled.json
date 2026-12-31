@@ -1,0 +1,41 @@
+{
+ "route": "compiled",
+ "frames": 600,
+ "tape": "tapes/tape_script.json",
+ "maxFirstFail": 300,
+ "instrument": "tools/machine_xcheck.js",
+ "instrumentSha": "eacae86f0c7270795d613b6cb471110b0ac970b1aea34d4635d597444a3330ff",
+ "positive": {
+  "rc": 0,
+  "log": "positive.log",
+  "pass": true,
+  "failMarker": false,
+  "crash": false,
+  "firstFailFrame": null,
+  "firstFailText": null,
+  "bufChecks": "600",
+  "tail": "编译 JS 执行的指令≈6385148 解释器(RAM 存根) 5356  编译块 6385148 | MACHINE XCHECK PASS (level: state + framebuffer 逐像素 every 1f, buf checks=600)"
+ },
+ "mutation": {
+  "target": "game/gen/dd2.prg.gen.js",
+  "anchor": "prg.gen.js M[129941] LFB95",
+  "mutation": "LDA $F1 的效果写 a -> 写 y（同长度、同操作数、只换寄存器）",
+  "pristineSha": "541c864b56c9d542b2bbbd4c633a47a4aaa700727b68190a4aef5735c02d22d0",
+  "mutatedSha": "81c37d1cdba405f63827bb46c3d45a29324e0e5d6a6a38aebcad3d2589e92ff1",
+  "pristineBytes": 26195694
+ },
+ "negative": {
+  "rc": 1,
+  "log": "negative.log",
+  "pass": false,
+  "failMarker": true,
+  "crash": false,
+  "firstFailFrame": 133,
+  "firstFailText": "frame 133 (cyc 3990591): y $1/$0",
+  "bufChecks": null,
+  "tail": "编译 JS 执行的指令≈1451321 解释器(RAM 存根) 1106  编译块 1451321 | MACHINE XCHECK FAIL"
+ },
+ "verdict": "CAUGHT",
+ "caught": true,
+ "prompt": true
+}
