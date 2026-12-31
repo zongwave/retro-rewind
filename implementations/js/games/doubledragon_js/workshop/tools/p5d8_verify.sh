@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # P5d8a · workshop 校验单台账的严格化闸门（issue #2 复审 2026-12-31T16:35:54Z「重要限制」第 2 条）
 #
-# 与 ci_js_battery.sh 的分工：那条闸门管"仪器没坏＋p5d5 归档件没坏"；本条管"全部 150 份校验单的
+# 与 ci_js_battery.sh 的分工：那条闸门管"仪器没坏＋p5d5 归档件没坏"；本条管"全部 152 份校验单的
 # 可校验子集被真校，且不可校验的那部分是被**登记**的而不是被静默跳过的"。两者互不覆盖。
 #
 # 用法：bash tools/p5d8_verify.sh            （env：OUT＝产物目录，缺省 mktemp -d；NODE＝node 路径）
 #
-# P5d8b 加了门 7/8/9：给 9 条**跨台账冲突路径**补一份现值钉（`evidence/p5d8b_checksums.txt`），
+# P5d8b 加了门 7/8/9：给 15 条**跨台账冲突路径**补一份现值钉（`evidence/p5d8b_checksums.txt`），
 # 并让它成为**派生件**（名单来自重跑 tally、sha 现读盘）——门 7 防手抄、门 8 真校、门 9 防名单被悄悄换掉。
 # 退出码：0 全绿；1 任一门红；2 用法错。
 #
@@ -25,18 +25,18 @@ mkdir -p "$OUT"
 
 # ---------- 期望值（2026-12-31 定版；改＝记账） ----------
 EXP_NODE_MAJOR=22
-EXP_LEDGERS=151
-EXP_ENTRIES=1786
-EXP_ENTRY_MATCH=1341
-EXP_ENTRY_MISMATCH=16
+EXP_LEDGERS=152
+EXP_ENTRIES=1802
+EXP_ENTRY_MATCH=1351
+EXP_ENTRY_MISMATCH=22
 EXP_MISSING_ABS=202
 EXP_MISSING_UNCOMMITTED=227
 EXP_OUTSIDE_REPO=0
 EXP_AMBIGUOUS=176
 EXP_DECLARE_ONLY=108
-EXP_MANIFEST=1277
-EXP_CONFLICTS=9
-EXP_REPIN=9                                     # P5d8b：冲突路径现值钉条数（＝EXP_CONFLICTS，改任一条另一条必红）
+EXP_MANIFEST=1274
+EXP_CONFLICTS=15
+EXP_REPIN=15                                     # P5d8b：冲突路径现值钉条数（＝EXP_CONFLICTS，改任一条另一条必红）
 # 负对照台账：四份"零裸格式行"（p5d5 同类缺陷）＋两份"含现值不符条目"
 NEG_LEDGERS="evidence/p100_checksums.txt evidence/p116_checksums.txt evidence/p5b123_checksums.txt evidence/p5b125_checksums.txt evidence/p5b121_checksums.txt evidence/p5b87_checksums.txt"
 ARTIFACTS="p5d8_ledger_census.jsonl p5d8_ledger_entries.jsonl p5d8_current.sha256 p5d8_tally.json p5d8_ambiguous.txt p5d8_declare_only.txt"

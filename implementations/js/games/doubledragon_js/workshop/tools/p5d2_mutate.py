@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""P5d2 判据电池（范式照 p165/p166/p167/p168）：对 5 带 × 4 档运行流＋r2 复跑做单点突变，
+"""P5d2 判据电池（范式照 p165/p166/p167/p168）：对 6 带 × 4 档运行流＋r2 复跑做单点突变，
 逐格重跑 p5d2_summarize，按错误前缀断言红点落在哪条腿。
 分类：BASE 基线绿／CAUGHT 红在声明判据／BLIND 声明盲区（摘掉该腿后本格必须绿＝如实交底）／
 WRONGGATE 红在别的判据／BAD 预期红却绿、预期绿却红／REGISTER 蕴含格（该腿被别的判据先抓住，
@@ -14,7 +14,7 @@ import argparse, json, os, re, shutil, subprocess, sys, tempfile
 W = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC1 = "/tmp/p5d2/r1"; SRC2 = "/tmp/p5d2/r2"
 MODES = ["control", "teardown", "no-teardown", "doublewrap"]
-BANDS = ["pause", "over", "bossinj", "play_l4", "play_l6"]
+BANDS = ["pause", "over", "bossinj", "play_l4", "play_l6", "play_l8"]
 TAGRE = re.compile(r"^(J4|S1|A|B|D|K|R|G|T|P|E|X|DW|PIN)\b")
 ID_PH = 0x14245              # g245（idiom 门）
 NAT_PH = 0x1ee25             # n1ee25（非 idiom 扩门）
@@ -223,6 +223,10 @@ CELLS = [
   ("blind_s1_only",       "BLIND", boot_field("no-teardown", "pause", 1, ["startAudit", "idiom", "checked"], 15), None, "S1"),
  ("blind_k_owner_only",  "BLIND", install_row("no-teardown", "bossinj", 2, "n1ee25", "preIsLeftoverMine", False), None, "K"),
  ("blind_e_r2_only",     "BLIND", None,                                                          None, "E"),
+ # ---- P5e1：play_l8 专项（新带自带证人，不是"多跑一份"）----
+ ("k_teardown_pre1_l8",  "RED", install_row("teardown", "play_l8", 1, "g245", "preLayers", 1),   "K", None),
+ ("dw_nested0_l8",       "RED", gate_field("doublewrap", "play_l8", 1, "g245", ["nested"], 0),   "DW", None),
+ ("pin_boots_play_l8",   "RED", None,                                                           "PIN", None),
  # ---- GREEN：正对照与不判字段（必须绿；r1 单档改动会撞 E 腿 ⇒ 只动非 r2 档）----
  ("green_extra_field",   "GREEN", m("doublewrap", "pause", lambda R: tail(R).__setitem__("bogusField", 7)), None, None),
  ("green_gate_kind",     "GREEN", m("doublewrap", "pause", lambda R: tail(R)["gateNames"].__setitem__(0,
@@ -280,6 +284,15 @@ def _pin_boots(c):
 set_cell("pin_fp_lastboot",   "RED", _pin_fp,       "PIN", None)
 set_cell("pin_dw_depthkey",   "RED", _pin_dw_depth, "PIN", None)
 set_cell("pin_boots_play_l6",   "REG", _pin_boots,    "B",   None)  # 实测先被 B 腿抓住⇒本腿只剩"读数被钉住"这一层牙
+
+def _pin_boots_l8(c):
+    """P5e1：play_l8 末次 reset 整体摘掉（同 _pin_boots 机理，换带）⇒ 只剩 PIN 的 boots 认得出来。"""
+    for mode in MODES:
+        p = c.path(mode, "play_l8"); R = load(p)
+        R.remove(ends(R)[-1]); R.remove(boots(R)[-1])
+        t = tail(R); t["boots"] -= 1; t["resetFrames"].pop()
+        save(p, R)
+set_cell("pin_boots_play_l8",   "REG", _pin_boots_l8, "B",   None)  # 2026-12-31 --measure 实测：先被 B 腿抓住（boots 3≠4），与 play_l6 同形⇒如实登记红点归属，不冒充 PIN 有牙
 
 def prep(tmp):
     for side in ("r1", "r2"):

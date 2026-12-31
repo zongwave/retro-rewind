@@ -1,6 +1,6 @@
 "use strict";
 /* P5d2 汇总（schema dd2-p5d2/v1）：多重置 boot 生命周期——单一安装路径的跨 boot 残留与逐门 hook depth。
- * 输入＝5 带 × 4 档（control／teardown／no-teardown／doublewrap）的 p5d2_boot_lifecycle 运行流
+ * 输入＝6 带 × 4 档（control／teardown／no-teardown／doublewrap）的 p5d2_boot_lifecycle 运行流
  *      ＋ control/teardown 两档的 r2 复跑（E 复算腿）。
  *  J4 来路：producer/installer/static/tape sha⇄盘上件；带标签＋帧数＋mode＋gates=wide；boots⇄resets；
  *     boot/bootend 行数⇄boots 且 b 序列连续；门名册⇄本件冻结名册逐门等；四档 producerSha 互等。
@@ -21,7 +21,7 @@
  *     ∧ doublewrap＝2×teardown（同一把尺子的运行时版本：双层包装⇒一次派发记两笔）。
  *  P 扰动腿：四档逐 boot 行为指纹（低 2K RAM＋整幅帧缓冲 sha＋cycles＋全部寄存器）⇄ control 逐字段等
  *     ⇒ 挂 20 枚钩（最大单门 378 万次到站）不改变被观测对象。
- *  E 复算腿：control／teardown 两档 × 五带 r1⇄r2 逐行规范化 JSON 等。
+ *  E 复算腿：control／teardown 两档 × 六带 r1⇄r2 逐行规范化 JSON 等。
  *  X 交叉对读：std 八门到站 ⇄ p5b168 发布 fixed.gates 逐门等（pause/over/bossinj 三带，跨仪器）——
  *     转写≠第二仪器，只证本批仪器与已审通过的那台读数同形。
  *  PIN：逐带 10 键实测钉（--dump-pin 回填），挡住"判据全摘也绿"。
@@ -42,10 +42,12 @@ const STATIC=path.join(W,"tools","paramlife_static.js");
 const P168=path.join(W,"evidence","p5b168_gate_family.json");
 const hex5=b=>"ph$"+b.toString(16);
 const MODES=["control","teardown","no-teardown","doublewrap"];
-/* 带表：名字／带路径／帧数／预期 boots（P0-a 要 3 与 4；另留两枚 1-boot 带当对照，一枚 2-boot 带接 p5b168） */
+/* 带表：名字／带路径／帧数／预期 boots（P0-a 要 3 与 4；另留两枚 1-boot 带当对照，一枚 2-boot 带接 p5b168）
+   P5e1 起加 play_l8＝玩法覆盖 +1 关（第 8 关实战带，96000 帧）；boots=4 由 --dump-pin 实测核，不按机理推算。 */
 const ALLB=[["pause","tapes/tape_pause.json",3600,1],["over","tapes/tape_gameover.json",20300,1],
   ["bossinj","evidence/p5b113_tape_bossinj_s3.json",60000,2],["play_l4","tapes/tape_play_l4.json",66000,3],
-  ["play_l6","tapes/tape_play_l6.json",92000,4]];
+  ["play_l6","tapes/tape_play_l6.json",92000,4],
+  ["play_l8","tapes/tape_play_l8.json",96000,4]];
 const ONLY=arg("--bands","").split(",").filter(Boolean);
 const BANDS=ONLY.length?ALLB.filter(b=>ONLY.includes(b[0])):ALLB;
 if(!BANDS.length) throw new Error("--bands 取值都不认识");
@@ -230,7 +232,8 @@ if(!SKIP.has("X")) for(const band of ["pause","over","bossinj"]){ if(!B[band]) c
 /* PIN 表（--dump-pin 实测回填）*/
 const PINKEYS=["boots","stdArrivalsTeardown","stdArrivalsDW","depthKeysTeardown","depthKeysDW",
   "noTeardownLeftover","taintGenPerBoot","repairedPerBoot","tableHookedAfterUninstall","fpLastBoot"];
-// PIN 由 --dump-pin 回填（仪器＝30 份运行流：5 带 × 4 档 ＋ control/teardown 复跑；见 evidence/p5d2_boot_lifecycle_checksums.txt）
+// PIN 由 --dump-pin 回填（仪器＝42 份运行流：6 带 × 4 档 ＋ control/teardown 复跑；见 evidence/p5d2_boot_lifecycle_checksums.txt
+// ＋ P5e1 的 play_l8 十二份，其现值钉在 evidence/p5e1_play_l8.sha256）
 // 勘正记录：上一稿 PIN 里 fpLastBoot 与 noTeardownLeftover 是"按机理推算"的数（pause/over 的 sha、no-teardown 起表 9 枚），跑完 30 份带子后与实测不符 ⇒ 本块全部改成 --dump-pin 实测值。
 const PIN={
  "pause": {
@@ -564,7 +567,77 @@ const PIN={
   ],
   "tableHookedAfterUninstall": 0,
   "fpLastBoot": "3ae76b6ca9675b95"
- }
+ },
+ "play_l8": {
+ "boots": 4,
+ "stdArrivalsTeardown": {
+  "g245": 96092,
+  "g263": 96092,
+  "g26d": 46864,
+  "g317": 46864,
+  "g503": 3236,
+  "g110": 2034,
+  "g116": 2061,
+  "gnmi": 176104
+ },
+ "stdArrivalsDW": {
+  "g245": 192184,
+  "g263": 192184,
+  "g26d": 93728,
+  "g317": 93728,
+  "g503": 6472,
+  "g110": 4068,
+  "g116": 4122,
+  "gnmi": 352208
+ },
+ "depthKeysTeardown": {
+  "g245": [
+   "1"
+  ],
+  "gnmi": [
+   "1"
+  ],
+  "n1ee25": [
+   "1"
+  ],
+  "i1ff2d": [
+   "1"
+  ]
+ },
+ "depthKeysDW": {
+  "g245": [
+   "1",
+   "2"
+  ],
+  "gnmi": [
+   "1",
+   "2"
+  ],
+  "n1ee25": [
+   "1",
+   "2"
+  ],
+  "i1ff2d": [
+   "1",
+   "2"
+  ]
+ },
+ "noTeardownLeftover": 9,
+ "taintGenPerBoot": [
+  0,
+  11,
+  11,
+  11
+ ],
+ "repairedPerBoot": [
+  0,
+  22,
+  22,
+  22
+ ],
+ "tableHookedAfterUninstall": 0,
+ "fpLastBoot": "1614999635a59647"
+}
 };
 function measurePin(){ const o={};
   for(const band of Object.keys(B)){ const d=B[band];

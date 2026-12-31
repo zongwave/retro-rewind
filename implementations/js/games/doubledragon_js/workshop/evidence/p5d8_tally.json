@@ -1,6 +1,6 @@
 {
  "tally": {
-  "ledger_files": 151,
+  "ledger_files": 152,
   "line_kinds": {
    "comment_lines": 1074,
    "prose_sha_lines": 27,
@@ -9,31 +9,31 @@
    "ambiguous": 176
   },
   "machine_formats": {
-   "hex__path": 1331,
+   "hex__path": 1347,
    "sha256_kw__hex__path": 54,
    "hex__size__path": 68,
    "hex__path__size": 81,
    "label__hex__path": 17,
    "key__hex__path": 235
   },
-  "entries_machine": 1786,
+  "entries_machine": 1802,
   "entry_verdicts": {
-   "match": 1341,
-   "mismatch": 16,
+   "match": 1351,
+   "mismatch": 22,
    "not_a_path": 0,
    "missing_abs_local_tmp": 202,
    "missing_uncommitted": 227,
    "outside_repo": 0,
-   "verdict_sum": 1786
+   "verdict_sum": 1802
   },
-  "manifest_paths": 1277,
-  "cross_ledger_conflicts": 9,
+  "manifest_paths": 1274,
+  "cross_ledger_conflicts": 15,
   "ledgers_by_class": {
-   "A1_canon_verifiable": 62,
+   "A1_canon_verifiable": 63,
    "A2_noncanon_verifiable": 15,
-   "B_partial": 48,
+   "B_partial": 47,
    "C_no_machine_entry": 11,
-   "D_mismatch": 15
+   "D_mismatch": 16
   }
  },
  "cross_ledger_conflicts": [
@@ -64,14 +64,14 @@
   {
    "path": "tools/ci_js_battery.sh",
    "shas": [
-    "6ad6dff87fbd0c24b4b22f912ae6dba97ee09c55048fd87295b55173cac452f4",
     "a195434f25748cf841137ae1fcdb7a2b5bad329fc8baf548f90ca036c44ab570",
-    "b032415e195fbe9b9437b79edfb8c05c1586b6dbca48a07505164fa235bdfa6a"
+    "b032415e195fbe9b9437b79edfb8c05c1586b6dbca48a07505164fa235bdfa6a",
+    "f408a94a7abd711ee1dc9a62fbc314df3382298ace28582e54994f75bbf11603"
    ],
    "counts": [
-    1,
     2,
-    1
+    1,
+    2
    ]
   },
   {
@@ -123,6 +123,72 @@
    "shas": [
     "005872ab24148ca651a0eee923bdd6ea9db19947f188dc78df49966833132fc6",
     "e31cfd7dba9fa2b8af2a106863f4ac0afa235c2b66fd7e102d4468255793a59f"
+   ],
+   "counts": [
+    2,
+    1
+   ]
+  },
+  {
+   "path": "tools/p5d2_mutate.py",
+   "shas": [
+    "52dc550b77a6fa3e4e996e5e2e413610412f7de1a7c1996d3d66fbc6284a448a",
+    "f42f192c94fdb98ac277531e1f2c89011c1355b094ca4f4e1becd9340f3958ef"
+   ],
+   "counts": [
+    1,
+    2
+   ]
+  },
+  {
+   "path": "tools/p5d2_run_all.sh",
+   "shas": [
+    "026d6938bde8c6124c3c67002eb0b581cc3b48e98b399a644995c36bb372c975",
+    "1338e8e978f02c51304738e46fca7fde857dab98e7d4c9d0b74456caf70207d1"
+   ],
+   "counts": [
+    2,
+    1
+   ]
+  },
+  {
+   "path": "tools/p5d2_summarize.js",
+   "shas": [
+    "138c9e346f8f0cf7d2eb1e43d74691005c91bbee92fc62a2a3a5b8fbe7365383",
+    "897a843ca0f0a8a056e6256cda55dbb0495205923beb77ae4265d958818b4d8a"
+   ],
+   "counts": [
+    2,
+    1
+   ]
+  },
+  {
+   "path": "tools/p5d3_mutate.py",
+   "shas": [
+    "016e09dba890b4e1d4edad2e757b021f37d7d1f4b33f015bf92b30d317a27c7c",
+    "91eb4277b1ad8b33812c3788c6001e497a16b8c86ff0e1e945cfb66a3f31a43f"
+   ],
+   "counts": [
+    2,
+    1
+   ]
+  },
+  {
+   "path": "tools/p5d3_run_all.sh",
+   "shas": [
+    "7daec44c483a333efb8eccad7d68e980de6f6493b705e35be63df356a129e39f",
+    "f6a23fd11dac73fcec31f6c942b175d95f66f029f24bd8dd79d813eb0bb52d38"
+   ],
+   "counts": [
+    2,
+    1
+   ]
+  },
+  {
+   "path": "tools/p5d3_summarize.js",
+   "shas": [
+    "1628b4830adc29b4ef6e2374e9f644dadcd155b19b9c35629482694cad93e478",
+    "cfb51b3757f4369a43d87349654b5f0533b737a399427f86bb158ef3dd8fea70"
    ],
    "counts": [
     2,

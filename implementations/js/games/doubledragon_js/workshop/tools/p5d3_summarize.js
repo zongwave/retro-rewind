@@ -1,6 +1,6 @@
 "use strict";
 /* P5d3 汇总（schema dd2-p5d3/v1）：RES 引脚级硬复位的生命周期与逐门 hook depth。
- * 输入＝5 带 × 4 件（control／teardown／inert／quiet）的 p5d3_res_pin 运行流
+ * 输入＝6 带 × 4 件（control／teardown／inert／quiet）的 p5d3_res_pin 运行流
  *      ＋ control/teardown 两档 r2 复跑（E 复算腿）。
  *  J4 来路：producer/installer/static/tape sha⇄盘上件；带标签＋帧数＋mode＋门名册；
  *     resinj/segend 行数⇄事件数；quiet 件 resEvents=[]；inert 件 api=bus.requestReset。
@@ -14,7 +14,7 @@
  *  T 守恒腿：teardown Σ段到站＝tail 合计（逐门）；其余三件合计全 0。
  *  P 指纹腿：逐段 fp control⇄teardown 逐字段等（挂 20 钩不改行为）∧ quiet⇄inert 逐字段等
  *     （死 API 注入零影响＝B 腿 inert 无消费的行为面镜像）。
- *  E 复算腿：control／teardown × 五带 r1⇄r2 逐行等。
+ *  E 复算腿：control／teardown × 六带 r1⇄r2 逐行等。
  *  X 交叉腿：quiet 件末段 fp＝p5d2 control 同带末 boot fp（跨仪器同条件同态：不挂钩带子从开机跑到 N）。
  *  S 登记腿（不判据）：逐事件 prg/prgSel 的"复位前⇄复位后首段末"迁移（游戏 init 重刷 mapper 的成像）。
  *  PIN：逐带实测钉（--dump-pin 回填），挡"判据全摘也绿"。
@@ -38,7 +38,8 @@ const ALLB=[["pause","tapes/tape_pause.json",3600,[2000]],
   ["over","tapes/tape_gameover.json",20300,[12000]],
   ["bossinj","evidence/p5b113_tape_bossinj_s3.json",60000,[34214]],
   ["play_l4","tapes/tape_play_l4.json",66000,[36434,60458]],
-  ["play_l6","tapes/tape_play_l6.json",92000,[29986,55715,87693]]];
+  ["play_l6","tapes/tape_play_l6.json",92000,[29986,55715,87693]],
+  ["play_l8","tapes/tape_play_l8.json",96000,[38149,60843,86393]]];
 const ONLY=arg("--bands","").split(",").filter(Boolean);
 const BANDS=ONLY.length?ALLB.filter(b=>ONLY.includes(b[0])):ALLB;
 if(!BANDS.length) throw new Error("--bands 取值都不认识");
@@ -223,9 +224,9 @@ const SREG=[];
 for(const [band] of BANDS){ const T=FILES[band].teardown;
   for(let k=1;k<T.segends.length;k++) SREG.push({band,event:k-1,
     prgBefore:T.segends[k-1].prg,prgAfter:T.segends[k].prg,selAfter:T.segends[k].prgSel}); }
-/* —— PIN ——（逐带 7 键 × 5 带＝35 枚**实测**钉；全部由 --dump-pin 从 30 份运行流回填，
+/* —— PIN ——（逐带 7 键 × 6 带＝42 枚**实测**钉；全部由 --dump-pin 从 42 份运行流回填，
    禁止按机理推算填数——p5d2 那批就因为在 PIN 里塞了推算值（pause/over 的末态 sha、no-teardown 起表枚数）
-   而被实测打脸，见 HANDOFF 第二百一十五段的勘正）。仪器＝5 带 × {control,teardown,inert,quiet}
+   而被实测打脸，见 HANDOFF 第二百一十五段的勘正）。仪器＝6 带 × {control,teardown,inert,quiet}
    ＋ control/teardown 的 r2 复跑；重放见 evidence/p5d3_res_pin_checksums.txt。
    fpLastCtrl_* ＝不挂钩档末段 fp.ramFbSha（RAM 低 2K＋帧缓冲的摘要）；
    prgBeforeEv0/prgAfterEv0 ＝首次 RES 复位前⇄后首段末的 MMC3 prg 槽位（游戏 init 自己重刷 mapper）。*/
@@ -269,7 +270,14 @@ const PIN={
   arr_teardown_gnmi_play_l6:170024,
   prgBeforeEv0_play_l6:"4,5,14,15",
   prgAfterEv0_play_l6:"12,13,14,15",
-  fpLastCtrl_play_l6:"89b442aca9f50f599e57519a9560e7c138b5398d6f2241f84847a4b0ce8a7f4a",
+  fpLastCtrl_play_l6:"89b442aca9f50f599e57519a9560e7c138b5398d6f2241f84847a4b0ce8a7f4a",  /* play_l8（P5e1 新增带；全部 --dump-pin 实测回填，2026-12-31）*/
+  sigs_play_l8:4,
+  segs_play_l8:4,
+  arr_teardown_g245_play_l8:96092,
+  arr_teardown_gnmi_play_l8:176108,
+  prgBeforeEv0_play_l8:"12,13,14,15",
+  prgAfterEv0_play_l8:"12,13,14,15",
+  fpLastCtrl_play_l8:"0fce088edf2e5aec635e9b387b837eee6de847364e74a94cf5ace066124aa43f",
 };
 const measured={};
 for(const [band] of BANDS){ const T=FILES[band].teardown, C=FILES[band].control;

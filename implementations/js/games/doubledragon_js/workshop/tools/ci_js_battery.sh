@@ -9,8 +9,8 @@
 #
 # 用法：
 #   bash tools/ci_js_battery.sh              # smoke：不跑 long-run（push 触发用）
-#   bash tools/ci_js_battery.sh p5d2         # P5d2 全 5 带跑批＋汇总＋突变电池
-#   bash tools/ci_js_battery.sh p5d3         # P5d3 同上（X 腿要 p5d2 的 control_* 对照件 ⇒ 缺则补跑那 5 份）
+#   bash tools/ci_js_battery.sh p5d2         # P5d2 全 6 带跑批＋汇总＋突变电池
+#   bash tools/ci_js_battery.sh p5d3         # P5d3 同上（X 腿要 p5d2 的 control_* 对照件 ⇒ 缺则补跑那 6 份）
 #   bash tools/ci_js_battery.sh full         # smoke＋p5d2＋p5d3
 # env：OUT＝产物目录（缺省 mktemp -d；汇总件与电池 json 落这里，**不落仓**）
 #      JOBS＝并发（缺省 min(nproc,8)）／NODE＝node 路径
@@ -49,7 +49,7 @@ EXP_PACK_ARCHIVED=66
 EXP_PACK_LOST=168
 EXP_MANIFEST=evidence/p5d5_pack_manifest.sha256   # P5d6b：p5d5 钉值源的**机器可读**规范化清单
 EXP_MANIFEST_N=4                                  # 条目数（改＝改判据＝记账）
-EXP_RUNS_LINE='r1=20 r2=10 pass=30'
+EXP_RUNS_LINE='r1=24 r2=12 pass=36'   # P5e1：5 带→6 带（加 play_l8）＝改判据，记账见 HANDOFF 第二百二十五段
 
 mkdir -p "$OUT"
 # 起跑先给工作区拍照：末了那道"仓仍干净"门比的是**与起跑的差**，不是"绝对干净"
@@ -154,19 +154,19 @@ fi
 # ---------- 门 9：P5d3 跑批＋汇总（含 X 腿）＋突变电池 ----------
 if [ "$TIER" = p5d3 ] || [ "$TIER" = full ]; then
   clean_or_absent p5d3_clean_home "$D3"
-  if [ ! -d "$D2/r1" ]; then    # X 腿只读 p5d2 的 control_* ⇒ 缺就补那 5 份，不整批重跑
+  if [ ! -d "$D2/r1" ]; then    # X 腿只读 p5d2 的 control_* ⇒ 缺就补那 6 份，不整批重跑
     mkdir -p "$D2/r1"
-    declare -A T=([pause]=tapes/tape_pause.json [over]=tapes/tape_gameover.json [bossinj]=evidence/p5b113_tape_bossinj_s3.json [play_l4]=tapes/tape_play_l4.json [play_l6]=tapes/tape_play_l6.json)
-    declare -A F=([pause]=3600 [over]=20300 [bossinj]=60000 [play_l4]=66000 [play_l6]=92000)
-    for b in pause over bossinj play_l4 play_l6; do
+    declare -A T=([pause]=tapes/tape_pause.json [over]=tapes/tape_gameover.json [bossinj]=evidence/p5b113_tape_bossinj_s3.json [play_l4]=tapes/tape_play_l4.json [play_l6]=tapes/tape_play_l6.json [play_l8]=tapes/tape_play_l8.json)
+    declare -A F=([pause]=3600 [over]=20300 [bossinj]=60000 [play_l4]=66000 [play_l6]=92000 [play_l8]=96000)
+    for b in pause over bossinj play_l4 play_l6 play_l8; do
       ( "$NODE" tools/p5d2_boot_lifecycle.js --tape "${T[$b]}" --band "$b" --frames "${F[$b]}" \
           --mode control --json "$D2/r1/control_$b.jsonl" >"$OUT/p5d2_control_$b.log" 2>&1 ) &
       while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n; done
     done; wait
-    for b in pause over bossinj play_l4 play_l6; do
+    for b in pause over bossinj play_l4 play_l6 play_l8; do
       [ -s "$D2/r1/control_$b.jsonl" ] || red p5d3_xleg "缺 X 腿对照件 control_$b" "$OUT/p5d2_control_$b.log"
     done
-    say p5d3_xleg_control "ok  (补跑 5 份 p5d2 control 对照件)"
+    say p5d3_xleg_control "ok  (补跑 6 份 p5d2 control 对照件)"
   else
     say p5d3_xleg_control "复用已有 $D2/r1"
   fi

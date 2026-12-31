@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""P5d3 判据电池（范式照 p5d2_mutate）：对 5 带 × {control,teardown,inert,quiet} 运行流
+"""P5d3 判据电池（范式照 p5d2_mutate）：对 6 带 × {control,teardown,inert,quiet} 运行流
 ＋ control/teardown 的 r2 复跑做单点突变，逐格重跑 p5d3_summarize，按错误前缀断言红点落腿。
 腿序＝J4→B→D→A2→K→R→T→P→E→X→PIN（S 只登记不作判据）。
 分类：BASE 基线绿／CAUGHT 红在声明判据／BLIND 声明盲区（摘掉该腿后本格必须绿＝如实交底）／
@@ -16,7 +16,7 @@ import argparse, json, os, re, shutil, subprocess, sys, tempfile
 W = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC1 = "/tmp/p5d3/r1"; SRC2 = "/tmp/p5d3/r2"; P5D2 = "/tmp/p5d2/r1"
 LABELS = ["control", "teardown", "inert", "quiet"]
-BANDS = ["pause", "over", "bossinj", "play_l4", "play_l6"]
+BANDS = ["pause", "over", "bossinj", "play_l4", "play_l6", "play_l8"]
 TAGRE = re.compile(r"^(J4|B|D|A2|K|R|T|P|E|X|PIN)\b")
 TMPRE = re.compile(r"/tmp/p5d3mv_[A-Za-z0-9_]+")
 
@@ -162,6 +162,10 @@ CELLS = [
  ("blind_t_quiet_only","BLIND", bump_tail("quiet", "pause", "g245", 1),                   None, "T"),
  ("blind_x_only",      "BLIND", _x_lastfp,                                                None, "X"),
  ("blind_pin_only",    "BLIND", bump_seg("teardown", "pause", 0, "g245", 1),              None, "PIN"),
+ # ---- P5e1：play_l8 专项（新带自带证人，不是"多跑一份"）----
+ ("b_sp_l8",             "RED", m_both("teardown", "play_l8", lambda R: sigs(R)[1].__setitem__("sp", "fe")), "B", None),
+ ("a2_sametable_false_l8", "RED", row_field("teardown", "play_l8", "segend", 0, ["sameTable"], False), "A2", None),
+ ("pin_arr_td_g245_l8",  "RED", bump_seg("teardown", "play_l8", 0, "g245", 1),                  "PIN", None),
  # ---- GREEN：正对照／不判字段（必须绿）----
  ("green_prg",         "GREEN", row_field("inert", "pause", "segend", 0, ["prg"], "12,13,2,3,4,5"), None, None),
  ("green_end_verify",  "GREEN", m("inert", "pause", lambda R: end_row(R)["verifyInstalled"].__setitem__(
