@@ -1,0 +1,25 @@
+# P5d6c 校验和（full 档在当前脚本字节下的两发重跑账＋对拍工具＋门数口径自纠）
+# 口径四条：① 本批**不动** tools/ci_js_battery.sh（为让 full rc=0 这条读数落在当前字节 a195434f… 上；
+#   已知 nit（repo_clean 的 NA 文案过时）照登不修，留给下次合法改脚本）；
+#   ② 门数纠偏：full 在 **git 检出＝25 门**／**非 git 副本＝24 门**（p5d6b 那句"期望 24"是非 git 口径，漏了 repo_clean）；
+#   已入库的 p5d6b_manifest.md／_checksums.txt **不改写**（旧 pin 是历史读数的出处）；
+#   ③ 对拍口径：p5d3 的 20 份**未归一即**逐字节相同；p5d2 的 20 份**归一 installerSha 后**相同，
+#   且未归一时每份差异**恰 2 行、两行都命中该字段**（多一行或命中别处＝红）；
+#   ④ 第一发 rc=1 **不回头洗**：红因是作者跑批中途往被测仓放了未跟踪件（门 10 抓到作者本人），
+#   第二发换干净 git worktree 重跑，两发都照登。
+tool: 778479438e3e83389acc8fdcf6cff42bc68c7fb6cfe9f8a1f85be32eb4c625c2  tools/p5d6c_duipai.sh   # 重跑件⇄归档件字节对拍（一条命令＋退出码）
+doc:  4184fb9af67d5a58084f47a85ec328729795b3dbbad6be7362190be752951d69  evidence/p5d6c_full_rerun.md   # 两发逐门转录＋对拍＋远端字节改道账＋P5d7 提案现状
+doc:  fb13a29047a1a1018c8127a3dff6d6d8039a838db966dfefc9ed18279ed0f2dc  evidence/p5d7_proposed_ci_workflow.yml   # CI workflow 提案件（未生效，仍在 evidence/ 下）
+tool-unchanged: a195434f25748cf841137ae1fcdb7a2b5bad329fc8baf548f90ca036c44ab570  tools/ci_js_battery.sh   # 本批一字未动（两发跑的就是这枚字节）
+reading-runA: 作者 worktree／OUT=/tmp/p5d6b_full／JOBS=8／14:48:14Z→15:40:13Z wall≈3118s ⇒ 前 24 门 ok＋RED repo_clean ⇒ rc=1（红因：提案件 p5d7_…yml 落盘 15:10:23Z 晚于 DIRTY0 快照）
+reading-runB: git worktree /tmp/p5d7_wt@7e94e3b1（起跑 status 0 行）／OUT=/tmp/p5d7_full／JOBS=8／15:42:52Z→16:34:34Z ⇒ CI BATTERY ok tier=full gates=25 wall=3102s rc=0
+reading-both: 两件跑批 runs: r1=20 r2=10 pass=30；SUMMARIZE ok bands=pause,over,bossinj,play_l4,play_l6；电池 p5d2 {BASE 1,CAUGHT 72,REGISTER 7,BLIND 5,GREEN 5}／p5d3 {BASE 1,CAUGHT 29,REGISTER 1,BLIND 5,GREEN 4}＝与已发表读数逐格相同
+duipai-runA: R2=/tmp/p5d6b_run_d2 R3=/tmp/p5d6b_run_d3 ⇒ p5d3 未归一 20/20 相同／p5d2 归一后 20/20 相同／差异形状异常:无 ⇒ rc=0（未归一时 20/20 全不同，每份恰 2 行全命中 installerSha：归档 8fae40e7… ⇄ 重跑 15641079…）
+duipai-runB: R2=/tmp/p5d7_run_d2 R3=/tmp/p5d7_run_d3 ⇒ 同上三行全绿 ⇒ rc=0
+negative-duipai: N-A 在 p5d3 重跑件中间翻一枚字节 ⇒ p5d3 19/20＋RED rc=1／N-B 在 p5d2 重跑件里挑一枚不含该字段的行翻字节 ⇒ 归一后 19/20＋"差异形状异常 teardown_pause.jsonl(diff行=4 非该字段行=2)" 两条红 rc=1／N-C 缺目录 ⇒ rc=2 拒跑（不静默复用别次）
+remote-bytes: 免鉴权 tarball 本轮截断在 4,516,546 B（-C - 续传 6 次同一处断）⇒ 改走 git fetch origin main＋git archive FETCH_HEAD | tar -x 到 mktemp（FETCH_HEAD=7e94e3b1，无 .git）；四件 sha 同仓内；一条命令真校 rc=0；smoke gates=11 rc=0 wall=12s；diff -rq 0 行
+gates: smoke=12（git）／11（非 git）；full=25（git）／24（非 git）
+# --- 第三方复核（两条命令即可）---
+verify-gate: OUT=/tmp/x JOBS=8 bash tools/ci_js_battery.sh full   # 需干净 /tmp/p5d2 与 /tmp/p5d3；git 检出末行 gates=25 rc=0（约 52 min @JOBS=8）
+verify-duipai: R2=<重跑p5d2目录> R3=<重跑p5d3目录> bash tools/p5d6c_duipai.sh   # 缺省 /tmp/p5d2／/tmp/p5d3；期望末行 DUIPAI rc=0
+blind: 不证明复刻本体正确；不证明 JS 闸门进了 CI（.github/workflows/ 一字未动）；对拍只证明仪器产出字节可复现，不证明被测对象正确；不覆盖 _tests/ 三件

@@ -79,9 +79,16 @@ oracle 拿到的仍是原 ROM 的每一比特。
   要挪位得先给 mutate 加 `--src`，那是另一批的活）；
   ④（P5d6b 加）"校验和绿"必须等于"每一条都被真校"：凡 `sha256sum -c` 做门一律带 `--strict`，
   且把清单条目数本身写成期望值（`EXP_MANIFEST_N`），stderr 必须零行——否则 rc=0 可以只是根本没校到。
-  门数账：`smoke` 12 门（git 检出）／11 门（非 git 检出，`repo_clean` 记 NA 不计门数）／`full` 24 门。
-  实测（远端 main 的免鉴权下载副本＝不含作者本机状态）逐门读数与用时见 `evidence/p5d6_ci_battery.md`；
-  P5d6b 三道门的改前复现、三例反证与空行口径见 `evidence/p5d6b_manifest.md`。
+  门数账（P5d6c 纠口径：`full` 此前写作 24 门，那是**非 git 副本**口径，漏了 `repo_clean`）：
+  `smoke` 12 门（git 检出）／11 门（非 git 检出）；`full` **25** 门（git 检出）／**24** 门（非 git 检出）——非 git 一律少一枚 `repo_clean`。
+  实测（远端 main 的字节＝不含作者本机状态；P5d6 走免鉴权 tarball，P5d6c 起改走 `git fetch`＋`git archive`，同口径不同通路）
+  逐门读数与用时见 `evidence/p5d6_ci_battery.md`；P5d6b 三道门的改前复现、三例反证与空行口径见 `evidence/p5d6b_manifest.md`；
+  `full` 在当前脚本字节下的两发重跑账（含 `repo_clean` 真抓到作者一次）见 `evidence/p5d6c_full_rerun.md`。
+- `tools/p5d6c_duipai.sh` — **重跑件 ⇄ p5d5 归档件的字节对拍**（一条命令＋退出码）。口径：p5d3 的 20 份期望**未归一即**逐字节相同；
+  p5d2 的 20 份期望**归一 `installerSha` 后**逐字节相同，且未归一时**每份差异恰 2 行、两行都命中该字段**（多一行或命中别处＝红）。
+  用法 `R2=<重跑p5d2目录> R3=<重跑p5d3目录> bash tools/p5d6c_duipai.sh`（缺省 `/tmp/p5d2`／`/tmp/p5d3`）；只读仓内归档件＋外部重跑目录，不写仓内。
+- `evidence/p5d7_proposed_ci_workflow.yml` — **CI workflow 提案件（未生效）**：issue #2 复审 §7 第 4 条要的那条 YAML 全文已备好并通过
+  `yaml.safe_load`＋run 步实测，但 `.github/**` 越本线写权限 ⇒ **暂放 `evidence/`**，待维护者点头再 `git mv` 到 `.github/workflows/dd2-js-battery.yml`。
 - `tools/tr_gen.js` — 从 da65 反汇编取"代码/数据边界+入口标签"，用真 ROM 字节自解码
   生成 `translated/blocks.json`（按物理 PRG 偏移键控的预解码指令块，当前 10151 块/21931 条）；
   运行时证明执行过、但被 da65 误判成 `.byte` 的入口也建块。顺带做上面的 da65 静态对照。

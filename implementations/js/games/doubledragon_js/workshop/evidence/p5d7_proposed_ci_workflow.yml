@@ -1,0 +1,64 @@
+# ⚠ 提案件，**未生效**：本文件在 workshop/evidence/ 下，不在 .github/workflows/ 下 ⇒ GitHub 不会执行它。
+#
+# 出处：issue #2 复审（2026-12-31 11:24Z）§7 第 4 条"把 P5d2 JS 跑批、summarize、mutation battery
+#       纳入专门 CI workflow；不要依赖 Rust/Pages workflow 代表 JS 侧验证"。
+# 为什么还躺在这里：DD2 仪器线的写权限白名单只含 `workshop/{tools,evidence,README.md}`＋`HANDOFF.md`，
+#       新增 `.github/workflows/**` 越界 ⇒ 待维护者点头。点头之后落地只有两行：
+#         mkdir -p .github/workflows
+#         git mv implementations/js/games/doubledragon_js/workshop/evidence/p5d7_proposed_ci_workflow.yml \
+#                .github/workflows/dd2-js-battery.yml
+#
+# 档位选择的依据（全部是**本地** node v22.23.2 读数，不是 CI 读数；逐门账见 evidence/p5d6_ci_battery.md、
+# evidence/p5d6b_manifest.md、evidence/p5d6c_full_rerun.md）：
+#   smoke  11 门（非 git 副本）／12 门（git 检出）rc=0 wall≈12 s；
+#   full   24 门（非 git 副本）／25 门（git 检出，多一枚 repo_clean）——当前脚本字节 a195434f… 的实测是
+#          rc=0 wall=3102 s @JOBS=8（160 核机器；旧字节 b032415e… 那条是 23 门／3203 s）⇒ 2~4 核 runner 上
+#          long-run 档可能撞 GitHub 单次 job 6 h 上限，所以 push/PR 只跑 smoke，long-run 档走手动 workflow_dispatch。
+# long-run 档在干净 runner 上天然满足脚本口径③（要求 /tmp/p5d2 与 /tmp/p5d3 不存在或为空）。
+name: DD2 JS battery
+on:
+  push:
+    paths:
+      - 'implementations/js/games/doubledragon_js/workshop/**'
+      - '.github/workflows/dd2-js-battery.yml'
+  pull_request:
+    paths:
+      - 'implementations/js/games/doubledragon_js/workshop/**'
+      - '.github/workflows/dd2-js-battery.yml'
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: '跑批档位（long-run 档耗时以小时计）'
+        type: choice
+        required: true
+        default: 'smoke'
+        options: [smoke, p5d2, p5d3, full]
+permissions:
+  contents: read
+concurrency:
+  group: dd2-js-battery-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  battery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # 本线全部读数钉 v22.23.2；runner 无该版时退回 '22'，并把 HANDOFF 的读数口径一起改掉
+          node-version: '22.23.2'
+      - name: JS battery（期望值集中在脚本头部 EXP_*，改判据必须在 HANDOFF 记账）
+        env:
+          TIER: ${{ inputs.tier || 'smoke' }}
+        run: |
+          cd implementations/js/games/doubledragon_js/workshop
+          OUT=/tmp/dd2_js_battery bash tools/ci_js_battery.sh "$TIER"
+      # 脚本口径①：产物一律不落仓 ⇒ 想留证据只能当 artifact 上传（失败也传，红的时候最要看日志）
+      - name: Upload battery logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dd2-js-battery-${{ github.run_number }}-${{ inputs.tier || 'smoke' }}
+          path: /tmp/dd2_js_battery/
+          if-no-files-found: warn
