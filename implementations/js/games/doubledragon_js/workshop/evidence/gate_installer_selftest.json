@@ -1,0 +1,234 @@
+{
+ "schema": "dd2-gate-installer-selftest/v1",
+ "generatedBy": "tools/gate_installer_selftest.js --battery --json",
+ "installerSha": "1564107969017f430c94a931dab9448b8b635854b4e742ea03de5e7751b703d1",
+ "assertions": [
+  {
+   "name": "T1_pristine",
+   "ok": true,
+   "msg": ""
+  },
+  {
+   "name": "T2_ours1",
+   "ok": true,
+   "msg": ""
+  },
+  {
+   "name": "T3_ours2",
+   "ok": true,
+   "msg": ""
+  },
+  {
+   "name": "T4_foreign_with_base",
+   "ok": true,
+   "msg": ""
+  },
+  {
+   "name": "T5_foreign_no_base",
+   "ok": true,
+   "msg": ""
+  },
+  {
+   "name": "T6_ours_over_foreign_no_base",
+   "ok": true,
+   "msg": ""
+  },
+  {
+   "name": "T7_scanTable_mixed",
+   "ok": true,
+   "msg": ""
+  },
+  {
+   "name": "T8_hookMarks_shape",
+   "ok": true,
+   "msg": ""
+  },
+  {
+   "name": "T9_chainOf_undefined",
+   "ok": true,
+   "msg": ""
+  },
+  {
+   "name": "T10_chainOf_nonfunction",
+   "ok": true,
+   "msg": ""
+  },
+  {
+   "name": "T11_selfref_guard_throws",
+   "ok": true,
+   "msg": ""
+  },
+  {
+   "name": "T12_install_rejects_opaque_foreign",
+   "ok": true,
+   "msg": ""
+  },
+  {
+   "name": "T13_auditIdiom_opaque_taint",
+   "ok": true,
+   "msg": ""
+  },
+  {
+   "name": "T14_install_uninstall_roundtrip",
+   "ok": true,
+   "msg": ""
+  },
+  {
+   "name": "T15_repairIdiom_replants",
+   "ok": true,
+   "msg": ""
+  }
+ ],
+ "cells": [
+  {
+   "cell": "BASE",
+   "role": "BASE",
+   "red": 0,
+   "expect": "green",
+   "first": "",
+   "total": 15,
+   "verdict": "BASE"
+  },
+  {
+   "cell": "M1_revert_reviewer_bug",
+   "role": "CAUGHT",
+   "red": 1,
+   "expect": "red",
+   "first": "T5_foreign_no_base TypeError: Cannot read properties of undefined (reading 'mark')",
+   "why": "回植 2026-12-31 复审抓到的原缺陷（读 m.mark）",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "M2_drop_opaque_count",
+   "role": "CAUGHT",
+   "red": 1,
+   "expect": "red",
+   "first": "T5_foreign_no_base opaque 期望 1 实测 0",
+   "why": "少记 opaque 计数",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "M3_drop_foreign_count",
+   "role": "CAUGHT",
+   "red": 1,
+   "expect": "red",
+   "first": "T5_foreign_no_base foreign 期望 1 实测 0",
+   "why": "opaque 分支少记 foreign（归属丢）",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "M4_opaque_tag_prefix",
+   "role": "CAUGHT",
+   "red": 1,
+   "expect": "red",
+   "first": "T5_foreign_no_base tags 期望 \"{\\\"opaque:__vendorHook\\\":1}\" 实测 \"{\\\"opaque_:__vendorHook\\\":1}\"",
+   "why": "opaque tag 改名 ⇒ 读数无法按前缀归类",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "M5_opaque_not_counted_in_layers",
+   "role": "CAUGHT",
+   "red": 1,
+   "expect": "red",
+   "first": "T5_foreign_no_base layers（解不动的一层也要计入，否则全表扫会放过它） 期望 1 实测 0",
+   "why": "解不动的一层不计入 layers ⇒ 全表扫放过它",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "M6_baseprop_always_present",
+   "role": "CAUGHT",
+   "red": 1,
+   "expect": "red",
+   "first": "T5_foreign_no_base opaque 期望 1 实测 0",
+   "why": "把缺失的 Base 当成存在（hasOwn 判定摘掉）",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "M7_ours_tag_loses_identity",
+   "role": "CAUGHT",
+   "red": 1,
+   "expect": "red",
+   "first": "T2_ours1 tags 期望 \"{\\\"ours:t1\\\":1}\" 实测 \"{\\\"ours\\\":1}\"",
+   "why": "ours tag 不再带自家 tag 名",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "M8_guard_becomes_break",
+   "role": "CAUGHT",
+   "red": 1,
+   "expect": "red",
+   "first": "T11_selfref_guard_throws 自引用包装链没有按 64 层护栏抛异常",
+   "why": "自引用护栏由抛异常改成静默停链",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "M9_scan_drops_tags",
+   "role": "CAUGHT",
+   "red": 1,
+   "expect": "red",
+   "first": "T7_scanTable_mixed tags.ours 期望 1 实测 undefined",
+   "why": "scanTable 不再合并逐层 tag ⇒ 聚合读数失真",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "M10_uninstall_no_writeback",
+   "role": "CAUGHT",
+   "red": 1,
+   "expect": "red",
+   "first": "T14_install_uninstall_roundtrip 拆后层数 期望 0 实测 1",
+   "why": "uninstall 不写回原件（残留留在表上）",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "M11_repair_no_replant",
+   "role": "CAUGHT",
+   "red": 1,
+   "expect": "red",
+   "first": "T15_repairIdiom_replants 修完 mod.gen 应干净 期望 0 实测 1",
+   "why": "repairIdiom 只登记不回植",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "M12_tailkind_shell_label",
+   "role": "BLIND",
+   "red": 0,
+   "expect": "green",
+   "first": "",
+   "why": "tail 的 shell 命名没有断言碰（摘掉本项仍全绿＝如实交底）",
+   "verdict": "BLIND"
+  },
+  {
+   "cell": "M13_first_hooked_cap",
+   "role": "BLIND",
+   "red": 0,
+   "expect": "green",
+   "first": "",
+   "why": "firstHookedKeys 的 16 条上限没有断言碰",
+   "verdict": "BLIND"
+  },
+  {
+   "cell": "M14_audit_idiom_checked_count",
+   "role": "CAUGHT",
+   "red": 1,
+   "expect": "red",
+   "first": "T13_auditIdiom_opaque_taint checked 期望 1 实测 2",
+   "why": "名册条数翻倍 ⇒ 红点实测归 T13（auditIdiom.checked）",
+   "verdict": "CAUGHT"
+  },
+  {
+   "cell": "M15_verify_installed_tail_field",
+   "role": "BLIND",
+   "red": 0,
+   "expect": "green",
+   "first": "",
+   "why": "verifyInstalled 的行内容（tail 字段）本件没有断言——它归 p5d2/p5d3 运行流的 D 腿管，摘掉本项本件仍全绿＝如实交底",
+   "verdict": "BLIND"
+  }
+ ],
+ "tally": {
+  "BASE": 1,
+  "CAUGHT": 12,
+  "BLIND": 3
+ },
+ "rerun": "node tools/gate_installer_selftest.js --battery --json evidence/gate_installer_selftest.json"
+}

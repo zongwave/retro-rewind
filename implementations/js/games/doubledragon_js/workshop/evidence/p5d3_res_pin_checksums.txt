@@ -1,0 +1,47 @@
+# P5d3 校验和（RES 引脚硬复位；30 份运行流 jsonl 不入库 ⇒ 靠 run: 行钉住；重放需同仪器/带子/node）
+# 环境：node v22.23.2（linux x86_64）；带子 sha 内嵌在每份运行流的 tail.tapeSha 里，J4 腿逐份复核
+# control／teardown 两档各带 r2 复跑，r1⇄r2 逐字节相同（E 复算腿逐行核）⇒ 一条 run: 行覆盖两跑
+da07c5e2fc82496d19994acf359ca0ba3cf8e24cf77af77c5bfb5eca4aae3e00  evidence/p5d3_res_pin.json
+5f18bf783906c7782f1059327cce8b845a8447b240342d82d72ac9076077273b  evidence/p5d3_res_pin.md
+0ad4171657c43980bd7722a412a809dbbdfff349a95f43b38d09f748258e5ced  evidence/p5d3_mutate.json
+cf91d96b37f1f7674de9da3cf17bf99e0b603b01015c5dee3ee7bd7cb3c76489  evidence/gate_installer_selftest.json
+run: 70d42a90e0b3eac48ad0f849982eea05195062d23cc74021ab0ac5dcaeccf151  /tmp/p5d3/r1/control_pause.jsonl  # r2 复跑同 sha
+run: 4119289b7c504c086777f1d6940a3c0eba7a435eb8bbcad7d2b9c6cb18c65c52  /tmp/p5d3/r1/teardown_pause.jsonl  # r2 复跑同 sha
+run: 1886a2a27f4e82cff5a75255f92e785fe849efbb4407ec5de3477a9e2074e91c  /tmp/p5d3/r1/inert_pause.jsonl  # 单跑（inert＝死 API 负对照／quiet＝无事件对照，均不产 r2）
+run: 7f16f2d30deef3579a93f62d0ef8abcfba8057708358e37449823efe9e1921a6  /tmp/p5d3/r1/quiet_pause.jsonl  # 单跑（inert＝死 API 负对照／quiet＝无事件对照，均不产 r2）
+run: 6c1c094b9aee2a5fc1e623351a9cde42758867679347160885fbeb161ec45b5d  /tmp/p5d3/r1/control_over.jsonl  # r2 复跑同 sha
+run: 25f7918ebe6719a14198480c42a91ed89353827c03b97c3a1bbe2a3bbbbf106a  /tmp/p5d3/r1/teardown_over.jsonl  # r2 复跑同 sha
+run: 1303a18c733e94be8e2e5721d9e5c81544151112907e087934f450cc5f20e25e  /tmp/p5d3/r1/inert_over.jsonl  # 单跑（inert＝死 API 负对照／quiet＝无事件对照，均不产 r2）
+run: 295ac02155c841515498e5a29a6337f039d6be186f180ce56fb5c5db38336584  /tmp/p5d3/r1/quiet_over.jsonl  # 单跑（inert＝死 API 负对照／quiet＝无事件对照，均不产 r2）
+run: 584f45b88b7b376b9be172251fe600fdd721715dda02e4e206ccc659e59e7262  /tmp/p5d3/r1/control_bossinj.jsonl  # r2 复跑同 sha
+run: 79d7bf8b71aa1682692eb0934e01b3a9222f6774671039fc1e68a351cd850d9c  /tmp/p5d3/r1/teardown_bossinj.jsonl  # r2 复跑同 sha
+run: f05cd423b6a5a93f8ae4ad619a721e43ae89b53420ef224f9ad46dc79a63d953  /tmp/p5d3/r1/inert_bossinj.jsonl  # 单跑（inert＝死 API 负对照／quiet＝无事件对照，均不产 r2）
+run: b78d850de93155e7e03a91ada5d7b1deb861483259e2dad1a5b24ddc89ebd7e7  /tmp/p5d3/r1/quiet_bossinj.jsonl  # 单跑（inert＝死 API 负对照／quiet＝无事件对照，均不产 r2）
+run: f6de70c687a4ff8649a618d4f4de2b2f86cdeb916c60cc3daa4b34ff36245fd7  /tmp/p5d3/r1/control_play_l4.jsonl  # r2 复跑同 sha
+run: 72f974db63c8d917663e7532705c982732c9b4d0e5f756ca9b1416f8de53ca58  /tmp/p5d3/r1/teardown_play_l4.jsonl  # r2 复跑同 sha
+run: a3f52c7404859a35937b0827a9d53509b9d33f1300aa18ade04cc10a3d1c1e5a  /tmp/p5d3/r1/inert_play_l4.jsonl  # 单跑（inert＝死 API 负对照／quiet＝无事件对照，均不产 r2）
+run: f24fd930e1e7f19b9f34e3b5381cbe26cb8fe4822a5a43be16a7931b40122c7b  /tmp/p5d3/r1/quiet_play_l4.jsonl  # 单跑（inert＝死 API 负对照／quiet＝无事件对照，均不产 r2）
+run: 874740c43cb35eb6284ef9123a2b3c1bd29356354a6ce6d6c98ff70db0e75f60  /tmp/p5d3/r1/control_play_l6.jsonl  # r2 复跑同 sha
+run: 950f7821cae0afd7cfe1107a890762739e835bb8432883b582daf96846dddb1a  /tmp/p5d3/r1/teardown_play_l6.jsonl  # r2 复跑同 sha
+run: 456a904a9a66931d7fcd810978f32d83c8086801dedec9949c746c6001598a33  /tmp/p5d3/r1/inert_play_l6.jsonl  # 单跑（inert＝死 API 负对照／quiet＝无事件对照，均不产 r2）
+run: 65f672b0b2988e04af7b9222b67c0833352ee59e0d900af6ee7d7dc8b9e3adc7  /tmp/p5d3/r1/quiet_play_l6.jsonl  # 单跑（inert＝死 API 负对照／quiet＝无事件对照，均不产 r2）
+tool: 785b1f78e6eac5bfa4ce51b4da375f05b0f979fea3ca78c9080658f2cf793297  tools/p5d3_res_pin.js
+tool: f6a23fd11dac73fcec31f6c942b175d95f66f029f24bd8dd79d813eb0bb52d38  tools/p5d3_run_all.sh
+tool: cfb51b3757f4369a43d87349654b5f0533b737a399427f86bb158ef3dd8fea70  tools/p5d3_summarize.js
+tool: 91eb4277b1ad8b33812c3788c6001e497a16b8c86ff0e1e945cfb66a3f31a43f  tools/p5d3_mutate.py
+tool: 1564107969017f430c94a931dab9448b8b635854b4e742ea03de5e7751b703d1  tools/gate_installer.js
+tool: ef04c479d09923cdef341818ed2fdee6947fb369472ff4acc3c61d5e4e672661  tools/gate_installer_selftest.js
+tool: 43548d526c7bff45413a2e47b8cfd35cfef234eea04ea9a871557e00452c2063  tools/paramlife_static.js
+# 仪器依赖登记：本批 30 份的 tail.installerSha 全部钉在 tools/gate_installer.js 的**修复后**sha（见上一条 tool: 行）。
+# 同一条 RES 路在修复前（installer sha 前 16 位 8fae40e71d4b5379）也跑过一次 30 份：
+#   对拍结果＝30/30 份每份只差 tail 行的一个字段 installerSha，其余字段与行数逐字节相同
+#   （口径＝python 逐行 json 比字段：差异字段集合恒为 {installerSha}，差异行数恒为 1）
+# ⇒ 本批修复（opaque 分支不再 TypeError ＋ opaque 层计入 layers）对 dd2 实跑读数零影响，纯诊断面。
+# 副作用登记：p5d2 那批的 run: 行钉的是 installer@8fae40e7… ⇒ 复跑 p5d2 需先 `git checkout ea828b4b -- tools/gate_installer.js`
+# （p5d2 校验和文件头本来就写了“重放需同仪器”；本行把 sha 迁移显式记账，见 HANDOFF 第二百一十七段）
+rerun: cd implementations/js/games/doubledragon_js/workshop
+rerun: OUT=/tmp/p5d3 JOBS=30 bash tools/p5d3_run_all.sh                     # 5 带 × 4 档＋control/teardown 复跑＝30 份
+rerun: node tools/p5d3_summarize.js --in /tmp/p5d3/r1 --r2 /tmp/p5d3/r2 --out evidence/p5d3_res_pin
+rerun: python3 tools/p5d3_mutate.py --out evidence/p5d3_mutate.json           # 期望红集先 --measure 实测后钉
+rerun: node tools/gate_installer_selftest.js --battery --json evidence/gate_installer_selftest.json
+rerun-verify: OUT=/tmp/p5d3v JOBS=10 BANDS="pause over" bash tools/p5d3_run_all.sh ⇒ 12/12 份（8 份 r1＝四档×2 带 ＋ 4 份 r2）与上列 run: 行的 sha256 逐条相同（sha256sum 逐条比对，非 cmp 路径比较）⇒ 并发从 30 降到 10、带子取两带子集不影响读数

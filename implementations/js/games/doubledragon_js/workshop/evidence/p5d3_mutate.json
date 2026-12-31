@@ -1,0 +1,457 @@
+{
+ "schema": "dd2-p5d3-mutate/v1",
+ "meta": {
+  "measuredFirst": true,
+  "note": "期望红集合先 --measure 实测后钉；REGISTER＝该读数被更早的判据先抓住（如实登记红点归属，不冒充本腿有牙）；BLIND＝摘掉声明的判据后本格转绿＝交底盲区；head 里的 mkdtemp 目录名已归一化（复算口径＝归一后比）",
+  "headNormalization": "/tmp/p5d3mv_<rand> -> /tmp/<mkdtemp>",
+  "inputs": {
+   "r1": {
+    "control_pause": "70d42a90e0b3eac48ad0f849982eea05195062d23cc74021ab0ac5dcaeccf151",
+    "control_over": "6c1c094b9aee2a5fc1e623351a9cde42758867679347160885fbeb161ec45b5d",
+    "control_bossinj": "584f45b88b7b376b9be172251fe600fdd721715dda02e4e206ccc659e59e7262",
+    "control_play_l4": "f6de70c687a4ff8649a618d4f4de2b2f86cdeb916c60cc3daa4b34ff36245fd7",
+    "control_play_l6": "874740c43cb35eb6284ef9123a2b3c1bd29356354a6ce6d6c98ff70db0e75f60",
+    "teardown_pause": "4119289b7c504c086777f1d6940a3c0eba7a435eb8bbcad7d2b9c6cb18c65c52",
+    "teardown_over": "25f7918ebe6719a14198480c42a91ed89353827c03b97c3a1bbe2a3bbbbf106a",
+    "teardown_bossinj": "79d7bf8b71aa1682692eb0934e01b3a9222f6774671039fc1e68a351cd850d9c",
+    "teardown_play_l4": "72f974db63c8d917663e7532705c982732c9b4d0e5f756ca9b1416f8de53ca58",
+    "teardown_play_l6": "950f7821cae0afd7cfe1107a890762739e835bb8432883b582daf96846dddb1a",
+    "inert_pause": "1886a2a27f4e82cff5a75255f92e785fe849efbb4407ec5de3477a9e2074e91c",
+    "inert_over": "1303a18c733e94be8e2e5721d9e5c81544151112907e087934f450cc5f20e25e",
+    "inert_bossinj": "f05cd423b6a5a93f8ae4ad619a721e43ae89b53420ef224f9ad46dc79a63d953",
+    "inert_play_l4": "a3f52c7404859a35937b0827a9d53509b9d33f1300aa18ade04cc10a3d1c1e5a",
+    "inert_play_l6": "456a904a9a66931d7fcd810978f32d83c8086801dedec9949c746c6001598a33",
+    "quiet_pause": "7f16f2d30deef3579a93f62d0ef8abcfba8057708358e37449823efe9e1921a6",
+    "quiet_over": "295ac02155c841515498e5a29a6337f039d6be186f180ce56fb5c5db38336584",
+    "quiet_bossinj": "b78d850de93155e7e03a91ada5d7b1deb861483259e2dad1a5b24ddc89ebd7e7",
+    "quiet_play_l4": "f24fd930e1e7f19b9f34e3b5381cbe26cb8fe4822a5a43be16a7931b40122c7b",
+    "quiet_play_l6": "65f672b0b2988e04af7b9222b67c0833352ee59e0d900af6ee7d7dc8b9e3adc7"
+   },
+   "r2": {
+    "control_pause": "70d42a90e0b3eac48ad0f849982eea05195062d23cc74021ab0ac5dcaeccf151",
+    "control_over": "6c1c094b9aee2a5fc1e623351a9cde42758867679347160885fbeb161ec45b5d",
+    "control_bossinj": "584f45b88b7b376b9be172251fe600fdd721715dda02e4e206ccc659e59e7262",
+    "control_play_l4": "f6de70c687a4ff8649a618d4f4de2b2f86cdeb916c60cc3daa4b34ff36245fd7",
+    "control_play_l6": "874740c43cb35eb6284ef9123a2b3c1bd29356354a6ce6d6c98ff70db0e75f60",
+    "teardown_pause": "4119289b7c504c086777f1d6940a3c0eba7a435eb8bbcad7d2b9c6cb18c65c52",
+    "teardown_over": "25f7918ebe6719a14198480c42a91ed89353827c03b97c3a1bbe2a3bbbbf106a",
+    "teardown_bossinj": "79d7bf8b71aa1682692eb0934e01b3a9222f6774671039fc1e68a351cd850d9c",
+    "teardown_play_l4": "72f974db63c8d917663e7532705c982732c9b4d0e5f756ca9b1416f8de53ca58",
+    "teardown_play_l6": "950f7821cae0afd7cfe1107a890762739e835bb8432883b582daf96846dddb1a"
+   }
+  },
+  "summarizeSha": "cfb51b3757f4369a43d87349654b5f0533b737a399427f86bb158ef3dd8fea70",
+  "instrumentSha": "785b1f78e6eac5bfa4ce51b4da375f05b0f979fea3ca78c9080658f2cf793297",
+  "installerSha": "1564107969017f430c94a931dab9448b8b635854b4e742ea03de5e7751b703d1",
+  "staticSha": "43548d526c7bff45413a2e47b8cfd35cfef234eea04ea9a871557e00452c2063"
+ },
+ "cells": [
+  {
+   "cell": "base",
+   "role": "BASE",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "BASE",
+   "head": "MUTATE ok legs ran"
+  },
+  {
+   "cell": "j4_producer_sha",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 teardown/pause producerSha≠盘上仪器"
+  },
+  {
+   "cell": "j4_res_events",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 teardown/pause resEvents≠[2000]"
+  },
+  {
+   "cell": "j4_gate_rename",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 teardown/pause 门名册≠冻结名册"
+  },
+  {
+   "cell": "j4_segend_rows",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 teardown/play_l4 segend 行数≠事件数+1"
+  },
+  {
+   "cell": "j4_inert_sigcount",
+   "role": "RED",
+   "expect": "J4",
+   "skip": null,
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 inert/pause sigCount≠1"
+  },
+  {
+   "cell": "b_sp",
+   "role": "RED",
+   "expect": "B",
+   "skip": null,
+   "rc": 1,
+   "actual": "B",
+   "verdict": "CAUGHT",
+   "head": "Error: B teardown/pause sig1 sp=fe≠fd（复位序三压栈）"
+  },
+  {
+   "cell": "b_del_sig",
+   "role": "RED",
+   "expect": "B",
+   "skip": null,
+   "rc": 1,
+   "actual": "B",
+   "verdict": "CAUGHT",
+   "head": "Error: B teardown/pause sig 行数≠tail.sigCount"
+  },
+  {
+   "cell": "b_consume_frame",
+   "role": "RED",
+   "expect": "B",
+   "skip": null,
+   "rc": 1,
+   "actual": "B",
+   "verdict": "CAUGHT",
+   "head": "Error: B teardown/pause sig1 消费帧≠注入帧2000"
+  },
+  {
+   "cell": "b_inert_api",
+   "role": "RED",
+   "expect": "B",
+   "skip": null,
+   "rc": 1,
+   "actual": "B",
+   "verdict": "CAUGHT",
+   "head": "Error: B inert/pause resinj0 api≠bus.requestReset"
+  },
+  {
+   "cell": "b_pc_vec",
+   "role": "RED",
+   "expect": "B",
+   "skip": null,
+   "rc": 1,
+   "actual": "B",
+   "verdict": "CAUGHT",
+   "head": "Error: B teardown/pause sig1 pc≠复位向量"
+  },
+  {
+   "cell": "d_rawdepth_2",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D teardown/pause seg0 g245 到站层数出现非 1"
+  },
+  {
+   "cell": "d_nested",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D teardown/pause seg0 g245 nested≠0"
+  },
+  {
+   "cell": "d_origkind",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D teardown/pause seg0 g245 origKind 出现非 pristine"
+  },
+  {
+   "cell": "d_control_arrivals",
+   "role": "RED",
+   "expect": "D",
+   "skip": null,
+   "rc": 1,
+   "actual": "D",
+   "verdict": "CAUGHT",
+   "head": "Error: D control/pause seg0 g245 不挂钩却有到站"
+  },
+  {
+   "cell": "a2_sametable_false",
+   "role": "RED",
+   "expect": "A2",
+   "skip": null,
+   "rc": 1,
+   "actual": "A2",
+   "verdict": "CAUGHT",
+   "head": "Error: A2 teardown/bossinj seg0 复位后实例件换了（table/mem/ppu）"
+  },
+  {
+   "cell": "k_control_hooked",
+   "role": "RED",
+   "expect": "K",
+   "skip": null,
+   "rc": 1,
+   "actual": "K",
+   "verdict": "CAUGHT",
+   "head": "Error: K control/pause 不挂钩档全表钩数≠0"
+  },
+  {
+   "cell": "k_td_hooked_19",
+   "role": "RED",
+   "expect": "K",
+   "skip": null,
+   "rc": 1,
+   "actual": "K",
+   "verdict": "CAUGHT",
+   "head": "Error: K teardown/pause 装钩前全表钩数≠0（runstart 审计点在 install 之前）"
+  },
+  {
+   "cell": "k_taint",
+   "role": "RED",
+   "expect": "K",
+   "skip": null,
+   "rc": 1,
+   "actual": "K",
+   "verdict": "CAUGHT",
+   "head": "Error: K teardown/pause 硬复位路上 idiom 侧出现污染"
+  },
+  {
+   "cell": "r_uninstall_row",
+   "role": "RED",
+   "expect": "R",
+   "skip": null,
+   "rc": 1,
+   "actual": "R",
+   "verdict": "CAUGHT",
+   "head": "Error: R teardown/pause g245 拆后仍有钩"
+  },
+  {
+   "cell": "r_after_uninstall",
+   "role": "RED",
+   "expect": "R",
+   "skip": null,
+   "rc": 1,
+   "actual": "R",
+   "verdict": "CAUGHT",
+   "head": "Error: R teardown/pause 拆完全表钩数≠0"
+  },
+  {
+   "cell": "t_quiet_nonzero",
+   "role": "RED",
+   "expect": "T",
+   "skip": null,
+   "rc": 1,
+   "actual": "T",
+   "verdict": "CAUGHT",
+   "head": "Error: T quiet/pause g245 合计≠0"
+  },
+  {
+   "cell": "t_segsum_vs_tail",
+   "role": "RED",
+   "expect": "T",
+   "skip": null,
+   "rc": 1,
+   "actual": "T",
+   "verdict": "CAUGHT",
+   "head": "Error: T teardown/pause g245 Σ段≠tail 合计"
+  },
+  {
+   "cell": "p_td_fp",
+   "role": "RED",
+   "expect": "P",
+   "skip": null,
+   "rc": 1,
+   "actual": "P",
+   "verdict": "CAUGHT",
+   "head": "Error: P pause seg0 control⇄teardown 指纹差在 pc"
+  },
+  {
+   "cell": "p_inert_fp",
+   "role": "RED",
+   "expect": "P",
+   "skip": null,
+   "rc": 1,
+   "actual": "P",
+   "verdict": "CAUGHT",
+   "head": "Error: P pause quiet⇄inert 末态指纹差在 cyc"
+  },
+  {
+   "cell": "e_r2_drift",
+   "role": "RED",
+   "expect": "E",
+   "skip": null,
+   "rc": 1,
+   "actual": "E",
+   "verdict": "CAUGHT",
+   "head": "Error: E pause|control 第7行不等"
+  },
+  {
+   "cell": "x_inert_seg0_fp",
+   "role": "RED",
+   "expect": "X",
+   "skip": null,
+   "rc": 1,
+   "actual": "X",
+   "verdict": "CAUGHT",
+   "head": "Error: X bossinj p5d2boot1⇄inertseg0 同帧快照差在 cyc"
+  },
+  {
+   "cell": "x_lastfp_all4",
+   "role": "RED",
+   "expect": "X",
+   "skip": null,
+   "rc": 1,
+   "actual": "X",
+   "verdict": "CAUGHT",
+   "head": "Error: X pause p5d2末boot⇄quiet末 末态差在 cyc"
+  },
+  {
+   "cell": "pin_arr_td_g245",
+   "role": "RED",
+   "expect": "PIN",
+   "skip": null,
+   "rc": 1,
+   "actual": "PIN",
+   "verdict": "CAUGHT",
+   "head": "Error: PIN arr_teardown_g245_pause 钉=2684 实测=2685"
+  },
+  {
+   "cell": "pin_arr_td_gnmi",
+   "role": "RED",
+   "expect": "PIN",
+   "skip": null,
+   "rc": 1,
+   "actual": "PIN",
+   "verdict": "CAUGHT",
+   "head": "Error: PIN arr_teardown_gnmi_play_l6 钉=170024 实测=170025"
+  },
+  {
+   "cell": "reg_pin_gnmi_vs_t",
+   "role": "REG",
+   "expect": "T",
+   "skip": null,
+   "rc": 1,
+   "actual": "T",
+   "verdict": "REGISTER",
+   "head": "Error: T teardown/pause gnmi Σ段≠tail 合计"
+  },
+  {
+   "cell": "blind_a2_only",
+   "role": "BLIND",
+   "expect": null,
+   "skip": "A2",
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "BLIND",
+   "head": "MUTATE ok legs ran"
+  },
+  {
+   "cell": "blind_j4_sha_only",
+   "role": "BLIND",
+   "expect": null,
+   "skip": "J4",
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "BLIND",
+   "head": "MUTATE ok legs ran"
+  },
+  {
+   "cell": "blind_t_quiet_only",
+   "role": "BLIND",
+   "expect": null,
+   "skip": "T",
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "BLIND",
+   "head": "MUTATE ok legs ran"
+  },
+  {
+   "cell": "blind_x_only",
+   "role": "BLIND",
+   "expect": null,
+   "skip": "X",
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "BLIND",
+   "head": "MUTATE ok legs ran"
+  },
+  {
+   "cell": "blind_pin_only",
+   "role": "BLIND",
+   "expect": null,
+   "skip": "PIN",
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "BLIND",
+   "head": "MUTATE ok legs ran"
+  },
+  {
+   "cell": "green_prg",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN",
+   "head": "MUTATE ok legs ran"
+  },
+  {
+   "cell": "green_end_verify",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN",
+   "head": "MUTATE ok legs ran"
+  },
+  {
+   "cell": "green_tail_extra",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN",
+   "head": "MUTATE ok legs ran"
+  },
+  {
+   "cell": "green_xdiv_only",
+   "role": "GREEN",
+   "expect": null,
+   "skip": null,
+   "rc": 0,
+   "actual": "GREEN",
+   "verdict": "GREEN",
+   "head": "MUTATE ok legs ran"
+  }
+ ],
+ "tally": {
+  "BASE": 1,
+  "CAUGHT": 29,
+  "REGISTER": 1,
+  "BLIND": 5,
+  "GREEN": 4
+ }
+}
