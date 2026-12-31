@@ -23859,3 +23859,1514 @@ fn every_spawn_over_the_nine_hundred_eighty_cell_ladder_pays_exactly_four_thousa
         "★type 恒 2"
     );
 }
+
+// ── P326 工装：★每枚弹片的两枚速度从哪来（排队：`xvel`/`yvel` 的闭式＋`vel_mask` 按种类核对）──
+
+/// P326 工装：五张工具表的基址——★`shrp_vel_mask`（`$52D5`，**索引＝碎片种类**，七枚）、
+/// `shrp_ypos_mask`（`$52BC`）与 `shrp_ypos_half`（`$52C1`）、`shrp_xpos_mask`（`$52C6`）与
+/// `shrp_xpos_half`（`$52CB`）——★后四枚按调用者摆的 `type` 取。★表值一律现抄 ROM。
+const P326_VEL_TAB: u16 = 0x52D5;
+const P326_YPOS_MASK_TAB: u16 = 0x52BC;
+const P326_YPOS_HALF_TAB: u16 = 0x52C1;
+const P326_XPOS_MASK_TAB: u16 = 0x52C6;
+const P326_XPOS_HALF_TAB: u16 = 0x52CB;
+/// P326 工装：按 `type` 取的那四张表各有五枚；★速度掩码按碎片种类取＝七枚。
+const P326_TYPES: usize = 5;
+const P326_VEL_ENTRIES: usize = 7;
+
+/// P326 工装：速度那截机器上的十二枚结构点（★采的都是**执行前**的状态）：
+///
+/// * `$51A4 LDA $42E5`——★一枚弹片的速度从这里开始，`Y`＝碎片种类；
+/// * `$51AA STA $586C,X`——`A`＝写进 `shrp_xvel` 的那枚＝`rng_hi & vel_mask[种类]`；
+/// * `$51B8 AND $52D5,Y`——`A`＝★五位穿 C 循环右移的结果，★还没掩码；
+/// * `$51BB STA $5888,X`——`A`＝写进 `shrp_yvel` 的那枚；
+/// * `$51C3 BCC`——`A`＝`shrp_type`，★`type >= 3` 才走那两枚 `ASL`；
+/// * `$51C5 ASL $5888,X`／`$51C8 ASL $586C,X`——★两枚 `ASL`（★先 y 后 x）；
+/// * `$51EB STA $586C,X`——★x 取负那一支的写回；
+/// * `$521E STA $5888,X`——★y 取负那一支的写回；
+/// * `$5222 CLC`——`A`＝弹片的 y 位置（★与 y 取负用的是同一枚数），此刻槽里那两枚速度已定；
+/// * `$5230 STA $586C,X`——★终值 `shrp_xvel`（调用者的速度底已加进来）；
+/// * `$523A STA $5888,X`——★终值 `shrp_yvel`。
+const P326_WATCH: [u16; 12] = [
+    0x51A4, 0x51AA, 0x51B8, 0x51BB, 0x51C3, 0x51C5, 0x51C8, 0x51EB, 0x521E, 0x5222, 0x5230, 0x523A,
+];
+
+/// P326 工装：`$51B0 ROL A` → `$51B1 LDA $42E4` → `$51B4..$51B7` 四枚 `ROR A`＝★五位穿 C 的
+/// 循环右移。`ROL` 的 `A` 被紧跟的 `LDA` 盖掉，它交出的只有 `rng_hi` 的 bit7；`LDA` 不动 C
+/// ⇒ 那枚位从最高位灌进 `rng_lo`，四步之后落到 bit4。
+fn p326_rotate5(rng_lo: u8, rng_hi: u8) -> u8 {
+    let mut carry = rng_hi >> 7;
+    let mut value = rng_lo;
+    for _ in 0..4 {
+        let next = value & 1;
+        value = (value >> 1) | (carry << 7);
+        carry = next;
+    }
+    value
+}
+
+/// P326 工装：一枚结构点的实录（★表值在采样那一刻现抄 ROM）。
+#[derive(Clone, Copy)]
+struct P326Sample {
+    pc: u16,
+    a: u8,
+    x: u8,
+    y: u8,
+    /// `[$42E4]`/`[$42E5]`（★这一枚弹片从头到尾 RNG 不动，P325 已证）。
+    rng_lo: u8,
+    rng_hi: u8,
+    /// `[$52E2]` `shrp_type`（★调用者摆的）。
+    spawn_type: u8,
+    /// `[$586C+X]` 该槽 `shrp_xvel`（采样那一刻的内存值）。
+    slot_xvel: u8,
+    /// `[$5888+X]` 该槽 `shrp_yvel`。
+    slot_yvel: u8,
+    /// `[$52EB]` 调用者摆的 x 轴速度底。
+    base_x: u8,
+    /// `[$52EC]` 调用者摆的 y 轴速度底。
+    base_y: u8,
+    /// 采样那刻现抄的表值：前八枚结构点→`vel_mask[Y]`（★`Y` 此刻是碎片种类），
+    /// 后四枚→`ypos_mask[type]`（★`$51D8 LDY $52E2` 之后 `Y` 换成了 `type`）。
+    table: u8,
+    /// 本帧最近一枚到访过的 `JSR $510E` 现场；没见过＝`0xFFFF`。
+    caller: u16,
+}
+
+/// P326 工装：一帧的实录。
+struct P326Frame {
+    steps: u32,
+    samples: Vec<P326Sample>,
+}
+
+/// P326 工装：在当前板上走一帧，只盯 [`P326_WATCH`] 那十二个点。
+fn p326_frame_now(m: &mut SemanticMachine) -> P326Frame {
+    arm_call(m, P319_UPDATES_ENTRY);
+    let mut samples: Vec<P326Sample> = Vec::new();
+    let mut steps = 0u32;
+    let mut reached = false;
+    let mut last_caller = 0xFFFFu16;
+    for step_index in 0..1_200_000u32 {
+        let pc = m.cpu.pc;
+        if P326_WATCH.contains(&pc) {
+            let x = m.cpu.x;
+            let spawn_type = m.peek(0x52E2);
+            let table = match pc {
+                0x521E | 0x5222 | 0x5230 | 0x523A => {
+                    m.peek(P326_YPOS_MASK_TAB + usize::from(spawn_type).min(P326_TYPES - 1) as u16)
+                }
+                _ => m.peek(P326_VEL_TAB + usize::from(m.cpu.y).min(P326_VEL_ENTRIES - 1) as u16),
+            };
+            samples.push(P326Sample {
+                pc,
+                a: m.cpu.a,
+                x,
+                y: m.cpu.y,
+                rng_lo: m.peek(0x42E4),
+                rng_hi: m.peek(0x42E5),
+                spawn_type,
+                slot_xvel: m.peek(0x586C + u16::from(x)),
+                slot_yvel: m.peek(0x5888 + u16::from(x)),
+                base_x: m.peek(0x52EB),
+                base_y: m.peek(0x52EC),
+                table,
+                caller: last_caller,
+            });
+        }
+        if P324_CALLERS.contains(&pc) {
+            last_caller = pc;
+        }
+        if pc == RETURN_STUB {
+            reached = true;
+            steps = step_index;
+            break;
+        }
+        m.step();
+        if m.cpu.crashed {
+            panic!(
+                "P326 连跑走查把机器跑崩在 pc {:#06X}（帧内第 {} 条指令）",
+                m.cpu.pc, step_index
+            );
+        }
+    }
+    assert!(reached, "P326：从 $427A 走 1,200,000 条指令也没回到返回桩");
+    P326Frame { steps, samples }
+}
+
+/// P326 工装：一次连跑 `frames` 帧（帧与帧之间不复位）。
+struct P326Run {
+    frames: Vec<P326Frame>,
+}
+
+/// P326 工装：复位、摆 flier、拆熔，★连走 `frames` 帧的实录。
+fn p326_frames(
+    m: &mut SemanticMachine,
+    state: &P316State,
+    fliers: &[Flier; FLIER_SLOTS],
+    frames: usize,
+) -> P326Run {
+    p316_restore(m, state);
+    p307_write_fliers(m, fliers);
+    let was_fused = m.defuse_routines(true);
+    let frames = (0..frames).map(|_| p326_frame_now(m)).collect();
+    m.defuse_routines(was_fused);
+    P326Run { frames }
+}
+
+/// P326 工装：把一截表整段抄下来。
+fn p326_copy_table(m: &SemanticMachine, base: u16, out: &mut [u8]) {
+    for (index, slot) in out.iter_mut().enumerate() {
+        *slot = m.peek(base + index as u16);
+    }
+}
+
+/// P326 工装：现抄 ROM 的五张表。
+struct P326Tables {
+    vel: [u8; P326_VEL_ENTRIES],
+    ypos_mask: [u8; P326_TYPES],
+    ypos_half: [u8; P326_TYPES],
+    xpos_mask: [u8; P326_TYPES],
+    xpos_half: [u8; P326_TYPES],
+}
+
+/// P326 工装：五张表一起抄（★证人拿它与 listing 的机器码对）。
+fn p326_tables(m: &SemanticMachine) -> P326Tables {
+    let mut vel = [0u8; P326_VEL_ENTRIES];
+    let mut ypos_mask = [0u8; P326_TYPES];
+    let mut ypos_half = [0u8; P326_TYPES];
+    let mut xpos_mask = [0u8; P326_TYPES];
+    let mut xpos_half = [0u8; P326_TYPES];
+    p326_copy_table(m, P326_VEL_TAB, &mut vel);
+    p326_copy_table(m, P326_YPOS_MASK_TAB, &mut ypos_mask);
+    p326_copy_table(m, P326_YPOS_HALF_TAB, &mut ypos_half);
+    p326_copy_table(m, P326_XPOS_MASK_TAB, &mut xpos_mask);
+    p326_copy_table(m, P326_XPOS_HALF_TAB, &mut xpos_half);
+    P326Tables {
+        vel,
+        ypos_mask,
+        ypos_half,
+        xpos_mask,
+        xpos_half,
+    }
+}
+
+/// P326 工装：一枚弹片速度的账（探针逐枚打印，证人只看破口与分布）。
+#[derive(Clone, Copy, Debug)]
+struct P326FragmentRecord {
+    caller: u16,
+    slot: u8,
+    kind: u8,
+    mask: u8,
+    spawn_type: u8,
+    rng_lo: u8,
+    rng_hi: u8,
+    /// `$51AA` 写进 `shrp_xvel` 的那枚。
+    x_pre: u8,
+    /// `$51B8` 那一刻的 `A`（★还没掩码）。
+    rotated: u8,
+    /// `$51BB` 写进 `shrp_yvel` 的那枚。
+    y_pre: u8,
+    /// `type >= 3` 那两枚 `ASL` 是否到访。
+    asl: bool,
+    x_neg: bool,
+    y_neg: bool,
+    /// `$5222` 那一刻的 `A`＝弹片的 y 位置。
+    ypos: u8,
+    base_x: u8,
+    base_y: u8,
+    /// `$5230`／`$523A` 写回的终值。
+    x_final: u8,
+    y_final: u8,
+}
+
+/// P326 工装：★一枚一帧的账本——★速度闭式、两支取负、双 `ASL` 的门、调用者的速度底。
+#[derive(Default)]
+struct P326Tally {
+    /// 吞下的帧数。
+    frames: usize,
+    /// 走完的弹片枚数（★到 `$523A`）。
+    fragments: usize,
+    /// x 取负那一支的到访次数。
+    x_neg_visits: usize,
+    /// y 取负那一支的到访次数。
+    y_neg_visits: usize,
+    /// ★`type >= 3` 那两枚 `ASL` 的到访次数（★本批应为 0＝盲点）。
+    asl_visits: usize,
+    // ── 破口 ──
+    /// ★`A($51AA) != rng_hi & vel_mask[种类]`。
+    bad_x_pre: usize,
+    /// ★`A($51B8)` 与五位穿 C 的循环右移不合。
+    bad_rotate: usize,
+    /// ★`A($51BB) != 移位结果 & vel_mask[种类]`。
+    bad_y_pre: usize,
+    /// ★`A($51BB) != (rng_lo >> 4) & vel_mask[种类]`（★掩码把穿 C 那枚位全抹掉的等价式）。
+    bad_y_shortcut: usize,
+    /// ★采样那一刻现抄的表值与按种类/按 type 算的不合（★索引走错寄存器）。
+    bad_table_index: usize,
+    /// ★碎片种类越出七枚速度掩码之外。
+    bad_kind_range: usize,
+    /// ★两枚 `ASL` 的到访与 `type >= 3` 不合，或只到访一枚。
+    bad_asl_gate: usize,
+    /// ★`A($51EB) != -xvel`（★含进场的那枚 C）。
+    bad_x_neg: usize,
+    /// ★`A($521E) != -yvel`（★`type == 4` 那一支多带一枚进场位）。
+    bad_y_neg: usize,
+    /// ★x 取负支的到访 ⟺ `masked_x < xpos_half[type]` 不合。
+    bad_x_sign_link: usize,
+    /// ★y 取负支的到访 ⟺ `type == 4` 或 `ypos < ypos_half[type]` 不合。
+    bad_y_sign_link: usize,
+    /// ★`A($5222) != ((rng_lo ^ rng_hi) >> 4) & ypos_mask[type]`。
+    bad_ypos: usize,
+    /// ★`$5222` 读回的槽速度 ≠ 缩放＋取负之后的预测。
+    bad_slot_store: usize,
+    /// ★`A($5230) != 调用者的 x 底 + 带符号 xvel`。
+    bad_x_final: usize,
+    /// ★`A($523A) != 调用者的 y 底 + 带符号 yvel`。
+    bad_y_final: usize,
+    /// ★上一枚弹片没走到 `$523A` 就开了下一枚（★配账口径错）。
+    bad_unclosed: usize,
+    /// ★采到样本却没有对应的弹片开头（★`$51A4` 漏采）。
+    bad_orphan: usize,
+    // ── 分布 ──
+    /// 碎片种类分布。
+    kinds: BTreeMap<u8, usize>,
+    /// ★`(种类, 掩码)` 分布——★掩码按种类取值这件事的实数账。
+    mask_by_kind: BTreeMap<(u8, u8), usize>,
+    /// `$51AA` 写进去的 x 初值分布。
+    x_pre_hist: BTreeMap<u8, usize>,
+    /// `$51BB` 写进去的 y 初值分布。
+    y_pre_hist: BTreeMap<u8, usize>,
+    /// 终值 `shrp_xvel` 分布。
+    x_final_hist: BTreeMap<u8, usize>,
+    /// 终值 `shrp_yvel` 分布。
+    y_final_hist: BTreeMap<u8, usize>,
+    /// 弹片 y 位置分布。
+    ypos_hist: BTreeMap<u8, usize>,
+    /// ★调用者摆的两枚速度底 `(x, y)` 分布。
+    bases: BTreeMap<(u8, u8), usize>,
+    /// 调用现场到访次数。
+    caller_counts: BTreeMap<u16, usize>,
+    /// 调用者摆的 `shrp_type`。
+    type_hist: BTreeMap<u8, usize>,
+    /// 逐枚弹片的账。
+    log: Vec<P326FragmentRecord>,
+}
+
+impl P326Tally {
+    /// 破口清单（★只列非零的那几枚）——证人钉的就是「这张表为空」。
+    fn breaches(&self) -> Vec<(&'static str, usize)> {
+        let rows: [(&'static str, usize); 16] = [
+            ("x 初值闭式错", self.bad_x_pre),
+            ("五位穿 C 的移位算错", self.bad_rotate),
+            ("y 初值闭式错", self.bad_y_pre),
+            ("y 的 >>4 等价式错", self.bad_y_shortcut),
+            ("表索引走错寄存器", self.bad_table_index),
+            ("种类越出掩码表", self.bad_kind_range),
+            ("双 ASL 的门不合", self.bad_asl_gate),
+            ("x 取负算错", self.bad_x_neg),
+            ("y 取负算错", self.bad_y_neg),
+            ("x 取负支的来路不正", self.bad_x_sign_link),
+            ("y 取负支的来路不正", self.bad_y_sign_link),
+            ("y 位置闭式错", self.bad_ypos),
+            ("槽里读回的速度不合", self.bad_slot_store),
+            ("x 终值闭式错", self.bad_x_final),
+            ("y 终值闭式错", self.bad_y_final),
+            ("弹片没收尾/样本没开头", self.bad_unclosed + self.bad_orphan),
+        ];
+        rows.into_iter().filter(|(_, count)| *count != 0).collect()
+    }
+
+    /// 吞下一帧（★一枚弹片不跨帧：`$510E..$526B` 是一截子程序）。
+    fn absorb(&mut self, frame: &P326Frame, tables: &P326Tables) {
+        self.frames += 1;
+        let mut walker = P326Walker {
+            tally: self,
+            tables,
+            open: false,
+            slot: 0,
+            kind: 0,
+            mask: 0,
+            spawn_type: 0,
+            rng_lo: 0,
+            rng_hi: 0,
+            x_pre: 0,
+            rotated: 0,
+            y_pre: 0,
+            asl_seen: 0,
+            asl: false,
+            x_neg: false,
+            y_neg: false,
+            ypos: 0,
+            base_x: 0,
+            base_y: 0,
+            x_final: 0,
+            caller: 0xFFFF,
+        };
+        for sample in &frame.samples {
+            walker.feed(sample);
+        }
+        walker.close_fragment();
+    }
+}
+
+/// P326 工装：一帧账本的下手机——★一枚弹片的速度账寄在这儿。
+struct P326Walker<'a> {
+    tally: &'a mut P326Tally,
+    tables: &'a P326Tables,
+    open: bool,
+    slot: u8,
+    kind: u8,
+    mask: u8,
+    spawn_type: u8,
+    rng_lo: u8,
+    rng_hi: u8,
+    x_pre: u8,
+    rotated: u8,
+    y_pre: u8,
+    /// `$51C5`/`$51C8` 各自到访过没有（★两枚必须同来同去）。
+    asl_seen: u8,
+    asl: bool,
+    x_neg: bool,
+    y_neg: bool,
+    ypos: u8,
+    base_x: u8,
+    base_y: u8,
+    /// `$5230` 写回的终值 `shrp_xvel`（★下一枚 `$523A` 才配成整对）。
+    x_final: u8,
+    caller: u16,
+}
+
+impl<'a> P326Walker<'a> {
+    /// 种类 → 掩码（★越界算破口，取值按最后一枚夹住以免 panic）。
+    fn mask_of(&mut self, kind: u8) -> u8 {
+        if usize::from(kind) >= P326_VEL_ENTRIES {
+            self.tally.bad_kind_range += 1;
+            return self.tables.vel[P326_VEL_ENTRIES - 1];
+        }
+        self.tables.vel[usize::from(kind)]
+    }
+
+    /// `type` → 按 type 取的那四张表的下标（★越界算破口）。
+    fn type_index(&mut self) -> usize {
+        let index = usize::from(self.spawn_type);
+        if index >= P326_TYPES {
+            self.tally.bad_kind_range += 1;
+            return P326_TYPES - 1;
+        }
+        index
+    }
+
+    /// `type >= 3` 那两枚 `ASL` 之后的缩放值。
+    fn scaled(&self) -> (u8, u8) {
+        if self.asl {
+            (self.x_pre << 1, self.y_pre << 1)
+        } else {
+            (self.x_pre, self.y_pre)
+        }
+    }
+
+    /// 结束一枚弹片：★没走到 `$523A` 就是配账口径错。
+    fn close_fragment(&mut self) {
+        if !self.open {
+            return;
+        }
+        self.open = false;
+        self.tally.bad_unclosed += 1;
+    }
+
+    /// 走一步账。
+    fn feed(&mut self, sample: &P326Sample) {
+        match sample.pc {
+            0x51A4 => {
+                self.close_fragment();
+                self.slot = sample.x;
+                self.kind = sample.y;
+                let mask = self.mask_of(sample.y);
+                self.mask = mask;
+                self.spawn_type = sample.spawn_type;
+                self.rng_lo = sample.rng_lo;
+                self.rng_hi = sample.rng_hi;
+                self.x_pre = 0;
+                self.rotated = 0;
+                self.y_pre = 0;
+                self.asl_seen = 0;
+                self.asl = false;
+                self.x_neg = false;
+                self.y_neg = false;
+                self.ypos = 0;
+                self.base_x = sample.base_x;
+                self.base_y = sample.base_y;
+                self.x_final = 0;
+                self.caller = sample.caller;
+                if sample.table != self.mask {
+                    self.tally.bad_table_index += 1;
+                }
+                *self.tally.kinds.entry(self.kind).or_default() += 1;
+                *self
+                    .tally
+                    .mask_by_kind
+                    .entry((self.kind, self.mask))
+                    .or_default() += 1;
+                *self.tally.type_hist.entry(self.spawn_type).or_default() += 1;
+                *self.tally.caller_counts.entry(self.caller).or_default() += 1;
+                self.open = true;
+            }
+            0x51AA => {
+                if !self.open {
+                    self.tally.bad_orphan += 1;
+                    return;
+                }
+                if sample.table != self.mask {
+                    self.tally.bad_table_index += 1;
+                }
+                if sample.a != self.rng_hi & self.mask {
+                    self.tally.bad_x_pre += 1;
+                }
+                self.x_pre = sample.a;
+                *self.tally.x_pre_hist.entry(sample.a).or_default() += 1;
+            }
+            0x51B8 => {
+                if !self.open {
+                    self.tally.bad_orphan += 1;
+                    return;
+                }
+                let want = p326_rotate5(self.rng_lo, self.rng_hi);
+                if sample.a != want {
+                    self.tally.bad_rotate += 1;
+                }
+                self.rotated = sample.a;
+            }
+            0x51BB => {
+                if !self.open {
+                    self.tally.bad_orphan += 1;
+                    return;
+                }
+                if sample.a != self.rotated & self.mask {
+                    self.tally.bad_y_pre += 1;
+                }
+                if sample.a != (self.rng_lo >> 4) & self.mask {
+                    self.tally.bad_y_shortcut += 1;
+                }
+                self.y_pre = sample.a;
+                *self.tally.y_pre_hist.entry(sample.a).or_default() += 1;
+            }
+            0x51C3 => {
+                if !self.open {
+                    self.tally.bad_orphan += 1;
+                    return;
+                }
+                self.asl = sample.a >= 3;
+                if sample.a != self.spawn_type {
+                    self.tally.bad_asl_gate += 1;
+                }
+            }
+            0x51C5 => {
+                self.asl_seen |= 1;
+                self.tally.asl_visits += 1;
+            }
+            0x51C8 => {
+                self.asl_seen |= 2;
+                if self.asl_seen != 3 {
+                    self.tally.bad_asl_gate += 1;
+                }
+            }
+            0x51EB => {
+                if !self.open {
+                    self.tally.bad_orphan += 1;
+                    return;
+                }
+                let (scaled_x, _) = self.scaled();
+                if sample.a != scaled_x.wrapping_neg() {
+                    self.tally.bad_x_neg += 1;
+                }
+                if sample.slot_xvel != scaled_x {
+                    self.tally.bad_slot_store += 1;
+                }
+                self.x_neg = true;
+                self.tally.x_neg_visits += 1;
+            }
+            0x521E => {
+                if !self.open {
+                    self.tally.bad_orphan += 1;
+                    return;
+                }
+                let (_, scaled_y) = self.scaled();
+                // ★`$520D CPY #$04` 在 `type == 4` 时交出 C=1（`BEQ` 只看 Z，那枚 C 一路带到
+                // ★`$521C ADC #$01`）⇒ 那一支算出的是 `1 - yvel`，不是 `-yvel`。
+                let carry_in = u8::from(self.spawn_type == 4);
+                if sample.a != scaled_y.wrapping_neg().wrapping_add(carry_in) {
+                    self.tally.bad_y_neg += 1;
+                }
+                if sample.slot_yvel != scaled_y {
+                    self.tally.bad_slot_store += 1;
+                }
+                self.y_neg = true;
+                self.tally.y_neg_visits += 1;
+            }
+            0x5222 => {
+                if !self.open {
+                    self.tally.bad_orphan += 1;
+                    return;
+                }
+                let index = self.type_index();
+                let xor = self.rng_lo ^ self.rng_hi;
+                if sample.a != (xor >> 4) & self.tables.ypos_mask[index] {
+                    self.tally.bad_ypos += 1;
+                }
+                if sample.table != self.tables.ypos_mask[index] {
+                    self.tally.bad_table_index += 1;
+                }
+                self.ypos = sample.a;
+                *self.tally.ypos_hist.entry(sample.a).or_default() += 1;
+                // ★两支取负各自的门：x 看 P324 那枚掩码后位移，y 看这一枚 y 位置。
+                let masked_x = xor & self.tables.xpos_mask[index];
+                let want_x_neg = masked_x < self.tables.xpos_half[index];
+                if want_x_neg != self.x_neg {
+                    self.tally.bad_x_sign_link += 1;
+                }
+                let want_y_neg = self.spawn_type == 4 || self.ypos < self.tables.ypos_half[index];
+                if want_y_neg != self.y_neg {
+                    self.tally.bad_y_sign_link += 1;
+                }
+                let (scaled_x, scaled_y) = self.scaled();
+                let want_x = if self.x_neg {
+                    scaled_x.wrapping_neg()
+                } else {
+                    scaled_x
+                };
+                let want_y = if self.y_neg {
+                    scaled_y
+                        .wrapping_neg()
+                        .wrapping_add(u8::from(self.spawn_type == 4))
+                } else {
+                    scaled_y
+                };
+                if sample.slot_xvel != want_x || sample.slot_yvel != want_y {
+                    self.tally.bad_slot_store += 1;
+                }
+            }
+            0x5230 => {
+                if !self.open {
+                    self.tally.bad_orphan += 1;
+                    return;
+                }
+                if sample.a != self.base_x.wrapping_add(sample.slot_xvel) {
+                    self.tally.bad_x_final += 1;
+                }
+                self.x_final = sample.a;
+                *self.tally.x_final_hist.entry(sample.a).or_default() += 1;
+            }
+            0x523A => {
+                if !self.open {
+                    self.tally.bad_orphan += 1;
+                    return;
+                }
+                if sample.a != self.base_y.wrapping_add(sample.slot_yvel) {
+                    self.tally.bad_y_final += 1;
+                }
+                *self.tally.y_final_hist.entry(sample.a).or_default() += 1;
+                *self
+                    .tally
+                    .bases
+                    .entry((self.base_x, self.base_y))
+                    .or_default() += 1;
+                self.open = false;
+                self.tally.fragments += 1;
+                self.tally.log.push(P326FragmentRecord {
+                    caller: self.caller,
+                    slot: self.slot,
+                    kind: self.kind,
+                    mask: self.mask,
+                    spawn_type: self.spawn_type,
+                    rng_lo: self.rng_lo,
+                    rng_hi: self.rng_hi,
+                    x_pre: self.x_pre,
+                    rotated: self.rotated,
+                    y_pre: self.y_pre,
+                    asl: self.asl,
+                    x_neg: self.x_neg,
+                    y_neg: self.y_neg,
+                    ypos: self.ypos,
+                    base_x: self.base_x,
+                    base_y: self.base_y,
+                    x_final: self.x_final,
+                    y_final: sample.a,
+                });
+            }
+            _ => {}
+        }
+    }
+}
+
+// ── P326 探针 ──
+
+/// P326 探针：★三块板上把「每枚弹片的两枚速度从哪来」摊开——逐枚的速度账、两支取负、
+/// 双 `ASL` 的门、调用者摆的速度底。
+#[test]
+#[ignore = "P326 probe: where a fragment's two velocities come from, on three boards"]
+fn probe_p326_fragment_velocities() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let tables = p326_tables(&m);
+    println!(
+        "── ROM 表：vel($52D5)={:?}  ypos_mask($52BC)={:?}  ypos_half($52C1)={:?}",
+        tables.vel, tables.ypos_mask, tables.ypos_half
+    );
+    println!(
+        "   xpos_mask($52C6)={:?}  xpos_half($52CB)={:?}",
+        tables.xpos_mask, tables.xpos_half
+    );
+    let mut tally = P326Tally::default();
+    for index in [0usize, 1, 490] {
+        let run = p326_frames(&mut m, &state, &cells[index].fliers, 2);
+        let samples: usize = run.frames.iter().map(|frame| frame.samples.len()).sum();
+        println!(
+            "   cells[{}] 两帧指令数={} {}  样本数={}",
+            index, run.frames[0].steps, run.frames[1].steps, samples,
+        );
+        for frame in &run.frames {
+            tally.absorb(frame, &tables);
+        }
+    }
+    println!("   ★逐枚弹片：");
+    for record in &tally.log {
+        println!(
+            "     现场{:#06X} 槽{:>2} 种类{} 掩码{:02X} type{} rng {:02X}/{:02X} x初{:>3} 移位{:02X} y初{:>3} ASL={} x负={} y负={} ypos={:>2} 底({:>3},{:>3}) 终({:>3},{:>3})",
+            record.caller,
+            record.slot,
+            record.kind,
+            record.mask,
+            record.spawn_type,
+            record.rng_lo,
+            record.rng_hi,
+            record.x_pre,
+            record.rotated,
+            record.y_pre,
+            record.asl,
+            record.x_neg,
+            record.y_neg,
+            record.ypos,
+            record.base_x,
+            record.base_y,
+            record.x_final,
+            record.y_final,
+        );
+    }
+    println!(
+        "   帧数={} 弹片={} x取负={} y取负={} 双ASL={}",
+        tally.frames, tally.fragments, tally.x_neg_visits, tally.y_neg_visits, tally.asl_visits
+    );
+    println!("   ★破口清单={:?}", tally.breaches());
+    println!("   ★(种类,掩码)={:?}", tally.mask_by_kind);
+    println!("   x 初值={:?}", tally.x_pre_hist);
+    println!("   y 初值={:?}", tally.y_pre_hist);
+    println!("   ★终值 xvel={:?}", tally.x_final_hist);
+    println!("   ★终值 yvel={:?}", tally.y_final_hist);
+    println!("   ypos={:?}", tally.ypos_hist);
+    println!("   ★调用者的速度底={:?}", tally.bases);
+    println!("   type={:?} 种类={:?}", tally.type_hist, tally.kinds);
+    println!("   调用现场到访={:?}", tally.caller_counts);
+}
+
+/// P326 探针：★980 格普查——★速度闭式、两支取负的门、`vel_mask` 按种类取值是否一枚不破。
+#[test]
+#[ignore = "P326 probe: the fragment velocity closed form as a census over all 980 cells"]
+fn probe_p326_velocity_census_over_cells() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let tables = p326_tables(&m);
+    let mut tally = P326Tally::default();
+    for cell in &cells {
+        let run = p326_frames(&mut m, &state, &cell.fliers, 2);
+        for frame in &run.frames {
+            tally.absorb(frame, &tables);
+        }
+    }
+    println!(
+        "── 帧数={} 弹片={} x取负={} y取负={} 双ASL={}",
+        tally.frames, tally.fragments, tally.x_neg_visits, tally.y_neg_visits, tally.asl_visits
+    );
+    println!("   ★破口清单={:?}", tally.breaches());
+    println!("   ★(种类,掩码)={:?}", tally.mask_by_kind);
+    println!("   种类={:?}", tally.kinds);
+    println!("   x 初值={:?}", tally.x_pre_hist);
+    println!("   y 初值={:?}", tally.y_pre_hist);
+    println!("   ★终值 xvel={:?}", tally.x_final_hist);
+    println!("   ★终值 yvel={:?}", tally.y_final_hist);
+    println!("   ypos={:?}", tally.ypos_hist);
+    println!("   ★调用者的速度底={:?}", tally.bases);
+    println!("   type={:?}", tally.type_hist);
+    println!("   调用现场到访={:?}", tally.caller_counts);
+    println!("   逐枚（★前若干枚）：");
+    for record in tally.log.iter().take(12) {
+        println!(
+            "     现场{:#06X} 槽{:>2} 种类{} 掩码{:02X} type{} rng {:02X}/{:02X} x初{:>3} 移位{:02X} y初{:>3} ASL={} x负={} y负={} ypos={:>2} 底({:>3},{:>3}) 终({:>3},{:>3})",
+            record.caller,
+            record.slot,
+            record.kind,
+            record.mask,
+            record.spawn_type,
+            record.rng_lo,
+            record.rng_hi,
+            record.x_pre,
+            record.rotated,
+            record.y_pre,
+            record.asl,
+            record.x_neg,
+            record.y_neg,
+            record.ypos,
+            record.base_x,
+            record.base_y,
+            record.x_final,
+            record.y_final,
+        );
+    }
+}
+
+// ── P326 证人 ──
+
+/// P326 工装：会写进位标志的助记符（★`LDA`/`STA`/`PHA`/`PLA`/`EOR`/`AND`/`BIT`/`DEC`/分支都不
+/// 在其中——★这正是 `$51AD..$51B7` 那五位能穿 C 串起来的前提）。
+const P326_CARRY_WRITERS: [&str; 13] = [
+    "ADC", "SBC", "ASL", "LSR", "ROL", "ROR", "CMP", "CPX", "CPY", "CLC", "SEC", "PLP", "RTI",
+];
+
+/// P326 工装：listing 里一截窗口内★会动进位标志的指令（按地址升序）。
+fn p326_carry_writers(l: &Listing, from: u16, to: u16) -> Vec<(u16, String)> {
+    let mut rows: Vec<(u16, String)> = Vec::new();
+    for pc in from..=to {
+        if let Some(line) = l.rows.get(&pc) {
+            if P326_CARRY_WRITERS.contains(&line.mnemonic.as_str()) {
+                rows.push((pc, line.mnemonic.clone()));
+            }
+        }
+    }
+    rows.sort_unstable();
+    rows
+}
+
+/// P326 工装：listing 里 `add_shrapnel`（`$510E..$526B`）之内★点名某个槽数组的所有地址。
+fn p326_slot_writers(l: &Listing, addr: u16) -> Vec<u16> {
+    let inside = |pc: &u16| (0x510E..=0x526B).contains(pc);
+    let mut rows: Vec<u16> = l
+        .mentions
+        .get(&addr)
+        .expect("槽数组总有指名它的指令")
+        .iter()
+        .filter(|(pc, _line)| inside(pc))
+        .map(|(pc, _line)| *pc)
+        .collect();
+    rows.sort_unstable();
+    rows
+}
+
+/// P326 证人一：★只吃 listing，不跑机器——★"一枚弹片的两枚速度从哪来"这截机器逐行钉死。
+///
+/// * ①★用槽那一支的开头 `$519F/$51A0/$51A3`：★`shrp_status` 写的是碎片种类，`TAY` 之后
+///   ★`Y` 就是种类——★后面两枚 `AND $52D5,Y` 拿它当速度掩码的下标；
+/// * ②★x 初值三枚 `$51A4/$51A7/$51AA`：`shrp_xvel = rng_hi & vel_mask[种类]`；
+/// * ③★五位穿 C 那九枚 `$51AD..$51BB`：`ROL A` 交出 `rng_hi` 的 bit7，`LDA $42E4`★不动 C，
+///   四枚 `ROR A` 把它一路送到 bit4 ⇒ `shrp_yvel = 移位结果 & vel_mask[种类]`；
+/// * ④★七枚速度掩码★全不超过 `$0F` ⇒ ★穿进来的那枚 bit4★永远被掩码抹掉 ⇒
+///   ★`shrp_yvel` 根本不吃 `rng_hi`，且等价于 `(rng_lo >> 4) & vel_mask[种类]`；
+/// * ⑤★`type >= 3` 才走的两枚 `ASL`（★先 `yvel` 后 `xvel`）；
+/// * ⑥★x 取负支 `$51DE..$51EB`：★进场那枚 C 是 `$51DE CMP` 交的，`BCS` 没跳就是 0；
+/// * ⑦★y 位置与 y 取负支 `$5205..$5222`：★`$520D CPY #$04` 在 `type == 4` 时交出 C=1，
+///   而 `$520F` 是看 Z 的 `BEQ` ⇒ ★那一支算出的是 `1 - yvel`（★本批零到访＝盲点）；
+/// * ⑧★速度两枚在 `add_shrapnel` 里各有★六枚到访者，★一一对称；
+/// * ⑨★终值两截：加调用者的速度底之前各有一枚 `CLC`。
+#[test]
+fn a_fragment_takes_both_velocities_from_the_rng_pair_under_a_mask_indexed_by_its_kind() {
+    let l = listing();
+    // ── ① 用槽那一支的开头：status 写种类，TAY 把种类交出去当掩码下标 ──
+    let head: [P325LineWant; 3] = [
+        (0x519F, "TYA", ""),
+        (0x51A0, "STA", "$5896,X"),
+        (0x51A3, "TAY", ""),
+    ];
+    for (pc, mnemonic, operand) in head {
+        let line = l.at(pc, "P326 证人一：用槽的开头");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    assert!(
+        l.at(0x51A0, "P326 证人一：status")
+            .expands("shrp_status", 0x5896),
+        "★★$51A0 写的就是 shrp_status"
+    );
+    // ── ② x 初值：rng_hi 按种类掩码 ──
+    let x_head: [P325LineWant; 3] = [
+        (0x51A4, "LDA", "$42E5"),
+        (0x51A7, "AND", "$52D5,Y"),
+        (0x51AA, "STA", "$586C,X"),
+    ];
+    for (pc, mnemonic, operand) in x_head {
+        let line = l.at(pc, "P326 证人一：x 初值");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    assert!(
+        l.at(0x51A7, "P326 证人一：速度掩码的下标")
+            .expands("shrp_vel_mask", 0x52D5),
+        "★★$51A7 取的是 shrp_vel_mask，★下标寄存器是 Y（＝种类，不是 type）"
+    );
+    assert!(
+        l.at(0x51AA, "P326 证人一：x 初值落槽")
+            .expands("shrp_xvel", 0x586C),
+        "★★$51AA 写的就是 shrp_xvel"
+    );
+    // ── ③ 五位穿 C 的循环右移 ──
+    let shift: [P325LineWant; 9] = [
+        (0x51AD, "LDA", "$42E5"),
+        (0x51B0, "ROL", "A"),
+        (0x51B1, "LDA", "$42E4"),
+        (0x51B4, "ROR", "A"),
+        (0x51B5, "ROR", "A"),
+        (0x51B6, "ROR", "A"),
+        (0x51B7, "ROR", "A"),
+        (0x51B8, "AND", "$52D5,Y"),
+        (0x51BB, "STA", "$5888,X"),
+    ];
+    for (pc, mnemonic, operand) in shift {
+        let line = l.at(pc, "P326 证人一：穿 C 的移位");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    // ★这九枚里动 C 的只有 `ROL` 与四枚 `ROR`——★`LDA` 不动 C 是那枚位能穿过来的全部理由。
+    assert_eq!(
+        p326_carry_writers(&l, 0x51AD, 0x51B7),
+        vec![
+            (0x51B0u16, "ROL".to_string()),
+            (0x51B4, "ROR".to_string()),
+            (0x51B5, "ROR".to_string()),
+            (0x51B6, "ROR".to_string()),
+            (0x51B7, "ROR".to_string()),
+        ],
+        "★★$51AD..$51B7 里动 C 的恰是 ROL＋四枚 ROR（★夹在中间的 $51B1 LDA 不动 C）"
+    );
+    assert!(
+        l.at(0x51BB, "P326 证人一：y 初值落槽")
+            .expands("shrp_yvel", 0x5888),
+        "★★$51BB 写的就是 shrp_yvel"
+    );
+    // ── ④★七枚掩码全不超过 $0F ⇒ 穿进来的 bit4 永远看不见 ──
+    let masks = l.at(0x52D5, "P326 证人一：速度掩码表");
+    assert!(masks.data, "★shrp_vel_mask($52D5) 是数据行");
+    assert_eq!(
+        masks.bytes,
+        vec![0u8, 0x0F, 0x0F, 0x07, 0x07, 0x07, 0x07],
+        "★★shrp_vel_mask($52D5) 七枚＝按碎片种类取（★种类 0 那一枚根本没人取过）"
+    );
+    assert_eq!(
+        masks.note, "碎片速度掩码",
+        "★listing 自己的注就说这是★碎片★速度掩码"
+    );
+    assert!(
+        masks.bytes.iter().all(|mask| mask & 0xF0 == 0),
+        "★★七枚掩码全只占低四枚 ⇒ ★移位结果里 bit4..bit7★一枚都活不下来 ⇒ \
+         ★`ROL` 从 `rng_hi` 交出的那枚位（★移位后正落在 bit4）★永远被抹掉 ⇒ shrp_yvel 不吃 rng_hi"
+    );
+    // ── ⑤ type >= 3 才走的那两枚 ASL ──
+    let asl: [P325LineWant; 6] = [
+        (0x51BE, "LDA", "$52E2"),
+        (0x51C1, "CMP", "#$03"),
+        (0x51C3, "BCC", "$51CB"),
+        (0x51C5, "ASL", "$5888,X"),
+        (0x51C8, "ASL", "$586C,X"),
+        (0x51CB, "LDA", "$52E9"),
+    ];
+    for (pc, mnemonic, operand) in asl {
+        let line = l.at(pc, "P326 证人一：双 ASL");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    // ★先 y 后 x（$51C5 是 yvel，$51C8 才是 xvel），★与 x/y 的常规顺序相反。
+    assert!(
+        l.at(0x51C5, "P326 证人一：双 ASL 的次序")
+            .expands("shrp_yvel", 0x5888)
+            && l.at(0x51C8, "P326 证人一：双 ASL 的次序")
+                .expands("shrp_xvel", 0x586C),
+        "★★两枚 ASL 是 yvel 在前、xvel 在后"
+    );
+    // ── ⑥ x 取负支：进场那枚 C 由 $51DE CMP 给定 ──
+    let x_neg: [P325LineWant; 7] = [
+        (0x51DE, "CMP", "$52CB,Y"),
+        (0x51E1, "BCS", "$51EF"),
+        (0x51E3, "PHA", ""),
+        (0x51E4, "LDA", "$586C,X"),
+        (0x51E7, "EOR", "#$FF"),
+        (0x51E9, "ADC", "#$01"),
+        (0x51EB, "STA", "$586C,X"),
+    ];
+    for (pc, mnemonic, operand) in x_neg {
+        let line = l.at(pc, "P326 证人一：x 取负");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    assert_eq!(
+        p326_carry_writers(&l, 0x51DE, 0x51E8),
+        vec![(0x51DEu16, "CMP".to_string())],
+        "★★走到 $51E9 那枚 ADC 时 C 还是 $51DE CMP 交的；★BCS 没跳 ⇒ C=0 ⇒ 取负就是补码"
+    );
+    assert_eq!(
+        p326_carry_writers(&l, 0x51EC, 0x51EF),
+        vec![(0x51EFu16, "CLC".to_string())],
+        "★★$51EE PLA 不动 C，★紧接着 $51EF CLC 清掉 ⇒ 取负交出的 C 不进后面那圈 ÷7"
+    );
+    // ── ⑦ y 位置与 y 取负支 ──
+    let y_neg: [P325LineWant; 13] = [
+        (0x5205, "PLA", ""),
+        (0x5206, "LSR", "A"),
+        (0x5207, "LSR", "A"),
+        (0x5208, "LSR", "A"),
+        (0x5209, "LSR", "A"),
+        (0x520A, "AND", "$52BC,Y"),
+        (0x520D, "CPY", "#$04"),
+        (0x520F, "BEQ", "$5216"),
+        (0x5211, "CMP", "$52C1,Y"),
+        (0x5214, "BCS", "$5222"),
+        (0x5217, "LDA", "$5888,X"),
+        (0x521A, "EOR", "#$FF"),
+        (0x521E, "STA", "$5888,X"),
+    ];
+    for (pc, mnemonic, operand) in y_neg {
+        let line = l.at(pc, "P326 证人一：y 取负");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    // ★y 位置的来源：`$51D7 PHA` 压的是★没掩码的 `rng_lo ^ rng_hi`（P324 已钉），这里四枚
+    // ★`LSR` 取的就是它的★高四枚，再按 type 掩码。
+    assert_eq!(
+        p326_carry_writers(&l, 0x5205, 0x520C),
+        vec![
+            (0x5206u16, "LSR".to_string()),
+            (0x5207, "LSR".to_string()),
+            (0x5208, "LSR".to_string()),
+            (0x5209, "LSR".to_string())
+        ],
+        "★★$5205 PLA 之后四枚 LSR 各动一次 C，$520A AND 不动 C"
+    );
+    // ★`$520F` 是看 Z 的 `BEQ`：★`type == 4` 时 `$520D CPY #$04` 交出 C=1（Z 也为 1），
+    // ★那支★绕过 `$5211 CMP`★直接落到取负那一截 ⇒ 带进 `$521C ADC #$01` 的是 1。
+    assert!(
+        l.at(0x520F, "P326 证人一：type==4 那支").is("BEQ", "$5216"),
+        "★★$520F 必须是 BEQ（★看 Z 不看 C）——type==4 那支就是这样把 CPY 交出的 C=1 带下去的"
+    );
+    assert_eq!(
+        p326_carry_writers(&l, 0x520E, 0x521B),
+        vec![(0x5211u16, "CMP".to_string())],
+        "★★type != 4 才经过 $5211 CMP（★它交出 C＝ypos >= half）；★type == 4 那一支绕开它"
+    );
+    // ── ⑧★速度两枚在 add_shrapnel 里的全部到访者，★一一对称 ──
+    assert_eq!(
+        p326_slot_writers(&l, 0x586C),
+        vec![0x51AAu16, 0x51C8, 0x51E4, 0x51EB, 0x522D, 0x5230],
+        "★★shrp_xvel 六枚到访者：写初值 / ASL / 读回来取负 / 写回取负 / 加底 / 写回终值"
+    );
+    assert_eq!(
+        p326_slot_writers(&l, 0x5888),
+        vec![0x51BBu16, 0x51C5, 0x5217, 0x521E, 0x5237, 0x523A],
+        "★★shrp_yvel 六枚到访者与 x 轴逐位对称（★只有 ASL 的次序反过来）"
+    );
+    // ── ⑨ 终值：加调用者的速度底之前各有一枚 CLC ──
+    let tail: [P325LineWant; 8] = [
+        (0x5229, "LDA", "$52EB"),
+        (0x522C, "CLC", ""),
+        (0x522D, "ADC", "$586C,X"),
+        (0x5230, "STA", "$586C,X"),
+        (0x5233, "LDA", "$52EC"),
+        (0x5236, "CLC", ""),
+        (0x5237, "ADC", "$5888,X"),
+        (0x523A, "STA", "$5888,X"),
+    ];
+    for (pc, mnemonic, operand) in tail {
+        let line = l.at(pc, "P326 证人一：加速度底");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    assert_eq!(
+        p326_carry_writers(&l, 0x5229, 0x522C),
+        vec![(0x522Cu16, "CLC".to_string())],
+        "★★加 x 底之前 $522C CLC ⇒ 终值就是「底 + 带符号速度」，★不带上游的进位"
+    );
+    assert_eq!(
+        p326_carry_writers(&l, 0x5234, 0x5236),
+        vec![(0x5236u16, "CLC".to_string())],
+        "★★加 y 底之前 $5236 CLC ⇒ ★P325 说的那枚 `$5237 ADC` 进场★恒 0，★清 C 的就是它"
+    );
+    // ── ⑩ 另四张表的机器码（★四张都按 type 取）──
+    let ypos_mask = l.at(0x52BC, "P326 证人一：y 位置掩码");
+    assert_eq!(
+        ypos_mask.bytes,
+        vec![7u8, 3, 7, 3, 7],
+        "★★shrp_ypos_mask($52BC) 五枚，★索引＝type"
+    );
+    assert_eq!(ypos_mask.note, "碎片 Y 位置掩码", "★listing 的注");
+    let ypos_half = l.at(0x52C1, "P326 证人一：y 半格");
+    assert_eq!(
+        ypos_half.bytes,
+        vec![4u8, 2, 4, 2, 4],
+        "★★shrp_ypos_half($52C1) 五枚＝y 取负的门"
+    );
+    let xpos_mask = l.at(0x52C6, "P326 证人一：x 位置掩码");
+    assert_eq!(
+        xpos_mask.bytes,
+        vec![7u8, 7, 15, 3, 7],
+        "★★shrp_xpos_mask($52C6) 五枚（P324 已抄，★这里与速度那枚取负的门一起对）"
+    );
+    let xpos_half = l.at(0x52CB, "P326 证人一：x 半格");
+    assert_eq!(
+        xpos_half.bytes,
+        vec![4u8, 4, 8, 2, 4],
+        "★★shrp_xpos_half($52CB) 五枚＝x 取负的门"
+    );
+}
+
+/// P326 证人二：★三块板各连跑两帧——★一枚弹片的两枚速度全走闭式，★两支取负的门、
+/// ★`type >= 3` 的双 `ASL`、★调用者摆的速度底一并钉死。实数取自
+/// `probe_p326_fragment_velocities`：
+///
+/// * ★只有 `cells[490]` 造弹片，★一次调用十二枚＝★106 枚样本＝`12 × 8 + 5 + 5`
+///   （★一枚八枚基本样本，★走进取负支才多一枚）；
+/// * ★`vel_mask($52D5) = [00,0F,0F,07,07,07,07]`——★下标是★碎片种类：本板六种种类里
+///   种类 1/2 取 `$0F`、种类 3..6 取 `$07`，★`(种类, 掩码)` 只有这两档；
+/// * ★`shrp_xvel = rng_hi & mask`、★`shrp_yvel = (rng_lo >> 4) & mask`（★等价式，破口 0）；
+/// * ★x 取负 5 枚、y 取负 5 枚，★两支的到访与 P324 那枚掩码后位移／本批 y 位置★逐枚吻合；
+/// * ★`type` 恒 2 ⇒ ★两枚 `ASL`★零到访（★盲点，照登）；★`$5628` 摆的速度底 `(0, 0)`
+///   ＝该 flier 本板静止（★`flier_x_vel` 为零）；
+/// * ★终值里 252/254/255/249/250/251 就是补码写的负速度。
+#[test]
+fn the_two_sign_branches_and_the_caller_base_finish_a_fragment_velocity_on_three_boards() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let tables = p326_tables(&m);
+    assert_eq!(
+        tables.vel,
+        [0u8, 15, 15, 7, 7, 7, 7],
+        "★★shrp_vel_mask($52D5) 现抄 ROM＝listing 的机器码（★按碎片种类取）"
+    );
+    assert_eq!(
+        tables.ypos_mask,
+        [7u8, 3, 7, 3, 7],
+        "★★shrp_ypos_mask($52BC) 现抄 ROM"
+    );
+    assert_eq!(
+        tables.ypos_half,
+        [4u8, 2, 4, 2, 4],
+        "★★shrp_ypos_half($52C1) 现抄 ROM＝y 取负的门"
+    );
+    assert_eq!(
+        tables.xpos_mask,
+        [7u8, 7, 15, 3, 7],
+        "★★shrp_xpos_mask($52C6) 现抄 ROM"
+    );
+    assert_eq!(
+        tables.xpos_half,
+        [4u8, 4, 8, 2, 4],
+        "★★shrp_xpos_half($52CB) 现抄 ROM＝x 取负的门"
+    );
+    let mut tally = P326Tally::default();
+    let mut sample_counts: Vec<usize> = Vec::new();
+    for index in [0usize, 1, 490] {
+        let run = p326_frames(&mut m, &state, &cells[index].fliers, 2);
+        sample_counts.push(run.frames.iter().map(|frame| frame.samples.len()).sum());
+        for frame in &run.frames {
+            tally.absorb(frame, &tables);
+        }
+    }
+    assert_eq!(
+        sample_counts,
+        vec![0usize, 0, 106],
+        "★★只有 cells[490] 造弹片：★106 枚样本＝`12 × 8 + 5 + 5`（★一枚八枚基本样本＋\
+         ★走进 x/y 取负支各多一枚）"
+    );
+    assert_eq!(tally.fragments, 12, "★★一次调用十二枚弹片");
+    assert_eq!(tally.x_neg_visits, 5, "★★十二枚里五枚走 x 取负");
+    assert_eq!(tally.y_neg_visits, 5, "★★十二枚里五枚走 y 取负");
+    assert_eq!(
+        tally.asl_visits, 0,
+        "★★type 恒 2 ⇒ 双 ASL 零到访（★本批盲点）"
+    );
+    assert_eq!(tally.breaches(), Vec::new(), "★★破口清单为空");
+    let rows: Vec<String> = tally
+        .log
+        .iter()
+        .map(|record| {
+            format!(
+                "现场{:#06X} 槽{:>2} 种类{} 掩码{:02X} type{} rng {:02X}/{:02X} x初{:>3} 移位{:02X} y初{:>3} ASL={} x负={} y负={} ypos={:>2} 底({:>3},{:>3}) 终({:>3},{:>3})",
+                record.caller,
+                record.slot,
+                record.kind,
+                record.mask,
+                record.spawn_type,
+                record.rng_lo,
+                record.rng_hi,
+                record.x_pre,
+                record.rotated,
+                record.y_pre,
+                record.asl,
+                record.x_neg,
+                record.y_neg,
+                record.ypos,
+                record.base_x,
+                record.base_y,
+                record.x_final,
+                record.y_final,
+            )
+        })
+        .collect();
+    let want: [&str; 12] = [
+                "现场0x5628 槽 2 种类4 掩码07 type2 rng 8B/AC x初  4 移位78 y初  0 ASL=false x负=true y负=true ypos= 2 底(  0,  0) 终(252,  0)",
+                "现场0x5628 槽 3 种类3 掩码07 type2 rng 06/7C x初  4 移位C0 y初  0 ASL=false x负=false y负=false ypos= 7 底(  0,  0) 终(  4,  0)",
+                "现场0x5628 槽 4 种类1 掩码0F type2 rng 81/4B x初 11 移位28 y初  8 ASL=false x负=false y负=false ypos= 4 底(  0,  0) 终( 11,  8)",
+                "现场0x5628 槽 5 种类5 掩码07 type2 rng FC/1A x初  2 移位8F y初  7 ASL=false x负=true y负=false ypos= 6 底(  0,  0) 终(254,  7)",
+                "现场0x5628 槽 6 种类3 掩码07 type2 rng 77/EA x初  2 移位F7 y初  7 ASL=false x负=false y负=true ypos= 1 底(  0,  0) 终(  2,249)",
+                "现场0x5628 槽 7 种类1 掩码0F type2 rng F2/B9 x初  9 移位5F y初 15 ASL=false x负=false y负=false ypos= 4 底(  0,  0) 终(  9, 15)",
+                "现场0x5628 槽 8 种类5 掩码07 type2 rng 6D/89 x初  1 移位B6 y初  6 ASL=false x负=true y负=false ypos= 6 底(  0,  0) 终(255,  6)",
+                "现场0x5628 槽 9 种类3 掩码07 type2 rng E8/58 x初  0 移位0E y初  6 ASL=false x负=true y负=true ypos= 3 底(  0,  0) 终(  0,250)",
+                "现场0x5628 槽10 种类2 掩码0F type2 rng 63/28 x初  8 移位66 y初  6 ASL=false x负=false y负=false ypos= 4 底(  0,  0) 终(  8,  6)",
+                "现场0x5628 槽11 种类6 掩码07 type2 rng DE/F7 x初  7 移位DD y初  5 ASL=false x负=false y负=true ypos= 2 底(  0,  0) 终(  7,251)",
+                "现场0x5628 槽12 种类4 掩码07 type2 rng 59/C7 x初  7 移位35 y初  5 ASL=false x负=false y负=true ypos= 1 底(  0,  0) 终(  7,251)",
+                "现场0x5628 槽13 种类2 掩码0F type2 rng D4/96 x初  6 移位9D y初 13 ASL=false x负=true y负=false ypos= 4 底(  0,  0) 终(250, 13)"
+    ];
+    assert_eq!(
+        rows.join("\n"),
+        want.join("\n"),
+        "★★十二枚弹片逐枚的速度账（★槽号／种类／掩码／RNG 对子／两枚初值／★还没掩码的移位\
+         结果／两支取负／y 位置／调用者的速度底／两枚终值）"
+    );
+    let want_masks: BTreeMap<(u8, u8), usize> = [
+        ((1u8, 15u8), 2usize),
+        ((2, 15), 2),
+        ((3, 7), 3),
+        ((4, 7), 2),
+        ((5, 7), 2),
+        ((6, 7), 1),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        tally.mask_by_kind, want_masks,
+        "★★掩码按★碎片种类取值：种类 1/2 是 `$0F`，种类 3..=6 是 `$07`"
+    );
+    assert_eq!(
+        tally.bases,
+        [((0u8, 0u8), 12usize)]
+            .into_iter()
+            .collect::<BTreeMap<(u8, u8), usize>>(),
+        "★★调用者摆的两枚速度底全 (0,0)＝★本板那枚 flier 静止（`flier_x_vel` 为零）"
+    );
+    assert_eq!(
+        tally.type_hist,
+        [(2u8, 12usize)].into_iter().collect(),
+        "★type 恒 2"
+    );
+    assert_eq!(
+        tally.caller_counts,
+        [(0x5628u16, 12usize)].into_iter().collect(),
+        "★调用现场只有 $5628（弹片击中 flier）"
+    );
+    for record in &tally.log {
+        assert_eq!(
+            record.x_pre & !record.mask,
+            0,
+            "★★x 初值只能落在掩码留下的位里：{:?}",
+            record
+        );
+        assert_eq!(
+            record.y_pre & !record.mask,
+            0,
+            "★★y 初值同理（★种类 {} 的掩码是 {:02X}）",
+            record.kind,
+            record.mask
+        );
+    }
+}
+
+/// P326 证人三：★980 格普查——★4,396 枚弹片的速度闭式与两支取负的门★一枚不破。
+/// 实数取自 `probe_p326_velocity_census_over_cells`：
+///
+/// * ★弹片★**4,396** 枚（＝P325 的枚数合计＝P324 的段数＝P323 的 ÷7 段数，★四条账同数）；
+/// * ★x 取负★**2,083** 枚、★y 取负★**1,967** 枚、★双 `ASL`★**0** 枚；
+/// * ★`ypos < ypos_half[2] = 4` 的枚数恰★**1,967**——★y 取负的门就是这一枚；
+/// * ★种类 1/2（1,504 枚）取 `$0F`、★种类 3..=6（2,892 枚）取 `$07`，★合计 4,396；
+/// * ★终值里大于 127 的：x 轴 1,736 枚、★y 轴 1,504 枚——★与「走了取负且初值不为零」的枚数\
+///   ★逐枚相等（★初值为零时补码还是零）；
+/// * ★调用者速度底全 `(0,0)`；★`type` 恒 2；★调用现场只有 `$5628`。
+#[test]
+fn every_fragment_over_the_nine_hundred_eighty_cell_ladder_pays_the_masked_velocity_closed_form() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let tables = p326_tables(&m);
+    let mut tally = P326Tally::default();
+    for cell in &cells {
+        let run = p326_frames(&mut m, &state, &cell.fliers, 2);
+        for frame in &run.frames {
+            tally.absorb(frame, &tables);
+        }
+    }
+    assert_eq!(
+        tally.fragments, 4396,
+        "★★980 格共 4,396 枚弹片（★与 P325 的枚数同数）"
+    );
+    assert_eq!(tally.breaches(), Vec::new(), "★★十六项破口全为 0");
+    assert_eq!(tally.x_neg_visits, 2083, "★★走 x 取负那一支的枚数");
+    assert_eq!(tally.y_neg_visits, 1967, "★★走 y 取负那一支的枚数");
+    assert_eq!(
+        tally.asl_visits, 0,
+        "★★双 ASL 零到访（★type 恒 2＝本批盲点）"
+    );
+    let want_masks: BTreeMap<(u8, u8), usize> = [
+        ((1u8, 15u8), 694usize),
+        ((2, 15), 810),
+        ((3, 7), 1041),
+        ((4, 7), 694),
+        ((5, 7), 694),
+        ((6, 7), 463),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        tally.mask_by_kind, want_masks,
+        "★★★掩码按碎片种类取值在 4,396 枚上一枚不差（★只有 `$0F`/`$07` 两档）"
+    );
+    let want_kinds: BTreeMap<u8, usize> = [
+        (1u8, 694usize),
+        (2, 810),
+        (3, 1041),
+        (4, 694),
+        (5, 694),
+        (6, 463),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        tally.kinds, want_kinds,
+        "★★碎片种类的分布（★与 P325 同分布）"
+    );
+    assert_eq!(
+        tally.kinds.values().sum::<usize>(),
+        tally.fragments,
+        "★每枚弹片只记一次种类"
+    );
+    let wide: usize = tally
+        .mask_by_kind
+        .iter()
+        .filter(|((_kind, mask), _count)| *mask == 15)
+        .map(|(_key, count)| count)
+        .sum();
+    assert_eq!(wide, 1504, "★★取 `$0F` 的是种类 1/2＝1,504 枚");
+    assert_eq!(
+        tally.mask_by_kind.values().sum::<usize>() - wide,
+        2892,
+        "★★取 `$07` 的是种类 3..=6＝2,892 枚"
+    );
+    let want_x_pre: BTreeMap<u8, usize> = [
+        (0u8, 463usize),
+        (1, 347),
+        (2, 694),
+        (3, 232),
+        (4, 694),
+        (5, 232),
+        (6, 231),
+        (7, 694),
+        (8, 231),
+        (9, 231),
+        (11, 231),
+        (14, 116),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        tally.x_pre_hist, want_x_pre,
+        "★★x 初值分布（★`rng_hi & mask`：★大于 7 的只有 8/9/11/14 四枚，★只可能来自 `$0F` 那两档）"
+    );
+    let want_y_pre: BTreeMap<u8, usize> = [
+        (0u8, 810usize),
+        (1, 232),
+        (2, 232),
+        (5, 462),
+        (6, 925),
+        (7, 810),
+        (8, 231),
+        (9, 116),
+        (13, 231),
+        (14, 116),
+        (15, 231),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        tally.y_pre_hist, want_y_pre,
+        "★★y 初值分布（★`(rng_lo >> 4) & mask`：★13/14/15 同样只来自 `$0F`）"
+    );
+    assert_eq!(
+        tally.x_pre_hist.values().sum::<usize>(),
+        tally.fragments,
+        "★每枚只记一次初值"
+    );
+    let want_x_final: BTreeMap<u8, usize> = [
+        (0u8, 463usize),
+        (1, 116),
+        (2, 347),
+        (3, 116),
+        (4, 347),
+        (7, 462),
+        (8, 231),
+        (9, 231),
+        (11, 231),
+        (14, 116),
+        (249, 232),
+        (250, 231),
+        (251, 232),
+        (252, 347),
+        (253, 116),
+        (254, 347),
+        (255, 231),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        tally.x_final_hist, want_x_final,
+        "★★终值 shrp_xvel 分布（★249..=255 就是补码写的负速度）"
+    );
+    let want_y_final: BTreeMap<u8, usize> = [
+        (0u8, 810usize),
+        (1, 232),
+        (2, 116),
+        (6, 694),
+        (7, 347),
+        (8, 231),
+        (13, 231),
+        (15, 231),
+        (242, 116),
+        (247, 116),
+        (249, 463),
+        (250, 231),
+        (251, 462),
+        (254, 116),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(tally.y_final_hist, want_y_final, "★★终值 shrp_yvel 分布");
+    let want_ypos: BTreeMap<u8, usize> = [
+        (0u8, 464usize),
+        (1, 462),
+        (2, 578),
+        (3, 463),
+        (4, 924),
+        (5, 348),
+        (6, 810),
+        (7, 347),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        tally.ypos_hist, want_ypos,
+        "★★弹片的 y 位置分布（★`ypos_mask[2] = 7` ⇒ 只有 0..=7 八档）"
+    );
+    let under_gate: usize = tally
+        .ypos_hist
+        .iter()
+        .filter(|(ypos, _count)| **ypos < tables.ypos_half[2])
+        .map(|(_ypos, count)| count)
+        .sum();
+    assert_eq!(
+        under_gate, tally.y_neg_visits,
+        "★★★y 取负的门就是 `ypos < shrp_ypos_half[type]`：★ypos < 4 的枚数与取负枚数★逐枚相等"
+    );
+    let neg_x: usize = tally
+        .x_final_hist
+        .iter()
+        .filter(|(value, _count)| **value > 127)
+        .map(|(_value, count)| count)
+        .sum();
+    assert_eq!(
+        neg_x, 1736,
+        "★★终值 xvel 为负的 1,736 枚＝走了 x 取负★且初值不为零★的枚数"
+    );
+    assert_eq!(
+        neg_x,
+        tally
+            .log
+            .iter()
+            .filter(|record| record.x_neg && record.x_pre != 0)
+            .count(),
+        "★★补码把非零初值送到 249..=255；★初值为零那 347 枚取负之后还是零"
+    );
+    let neg_y: usize = tally
+        .y_final_hist
+        .iter()
+        .filter(|(value, _count)| **value > 127)
+        .map(|(_value, count)| count)
+        .sum();
+    assert_eq!(neg_y, 1504, "★★终值 yvel 为负的 1,504 枚");
+    assert_eq!(
+        neg_y,
+        tally
+            .log
+            .iter()
+            .filter(|record| record.y_neg && record.y_pre != 0)
+            .count(),
+        "★★同一个口径：★y 初值为零的 463 枚取负之后还是零"
+    );
+    assert_eq!(
+        tally.bases,
+        [((0u8, 0u8), 4396usize)]
+            .into_iter()
+            .collect::<BTreeMap<(u8, u8), usize>>(),
+        "★★980 格里调用者摆的速度底★全 (0,0)——★本板的 flier 没有一枚在动"
+    );
+    assert_eq!(
+        tally.type_hist,
+        [(2u8, 4396usize)].into_iter().collect(),
+        "★type 恒 2（★双 ASL 与 type 4 那一支本批零到访＝盲点）"
+    );
+    let want_callers: BTreeMap<u16, usize> = [(22056u16, 4396usize)].into_iter().collect();
+    assert_eq!(tally.caller_counts, want_callers, "★调用现场只有 $5628");
+    for record in &tally.log {
+        assert_eq!(
+            record.y_pre,
+            (record.rng_lo >> 4) & record.mask,
+            "★★y 初值的等价闭式（★穿 C 的五位移位被掩码削成 `rng_lo >> 4`）：{:?}",
+            record
+        );
+        assert_eq!(
+            record.x_pre,
+            record.rng_hi & record.mask,
+            "★★x 初值闭式（★同一枚 RNG 对子的另一枚字节）：{:?}",
+            record
+        );
+    }
+}
