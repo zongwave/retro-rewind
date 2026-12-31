@@ -26104,7 +26104,9 @@ fn p327_y_base(l: &Listing, caller: u16) -> (String, u8) {
     (rendered, raw << 3)
 }
 
-/// P327 证人二：★七枚调用现场压的★y 速度底★逐枚现抄 ⇒ ★全 ROM 只有★枪炸那一枚★出得了进位。
+/// P327 证人二：★七枚调用现场压的★y 速度底★逐枚现抄 ⇒ ★四枚底里 `$00` 那一档永不出进位，
+///   ★出得来的只有 `$08`/`$10`/`$E0` 三档★（★对应现场 `$553B`/`$6089`/`$6C2D`★——★P328 勘正：
+///   本证人旧标题那句「只有枪炸」是过头话，★三档里两枚不是枪炸★，实测见 P328 证人二④★）。
 ///
 /// * ①★点名的调用现场★恰好是 P324 钉过的那七枚 `JSR $510E`；
 /// * ②★每枚现场★最后压栈的那枚 `PHA`★正是 `add_shrapnel`★第三枚弹出★的那枚料（★`<< 3` 之后
@@ -26117,7 +26119,7 @@ fn p327_y_base(l: &Listing, caller: u16) -> (String, u8) {
 ///   ★y 底 `$00`★三支全不进位（★P325 那 4,396 步★一枚 `$CF7C`★都没有的全部理由）、
 ///   ★「加原值」那一支★四枚底★全不进位、★y 底 `$E0`★走取负且★初值非零★时★必进位。
 #[test]
-fn every_caller_of_add_shrapnel_lays_a_y_base_that_can_only_carry_at_the_gun() {
+fn every_caller_of_add_shrapnel_lays_a_y_base_and_only_three_bases_can_pay_the_carry() {
     let l = listing();
     // ── ① 调用现场就是那七枚 JSR ──
     let mut callers: Vec<u16> = l
@@ -26495,3 +26497,1000 @@ const P327_SEED0_ROWS: [&str; 17] = [
     "步15 槽 6 种类5 掩码07 type4 rng 2E/0F->AA/DE C进=1 y初 2 缩放 4 取负写回253 带符号253 底(  0,224) 终值221 C出=1 ASL=3 取负=1 新色=0 放弃=0",
     "步16 槽10 种类1 掩码0F type4 rng AA/DE->26/AE C进=1 y初 2 缩放 4 取负写回253 带符号253 底(  0,224) 终值221 C出=1 ASL=3 取负=1 新色=0 放弃=0"
 ];
+
+// ============================================================================
+// P328 工装：★七枚调用现场★逐现场的实录（issue #1 的 P1「其余六枚现场上板」）
+// ============================================================================
+
+/// P328 工装：listing 里全部七枚 `JSR $510E` 的现场（★与 [`P324_CALLERS`] 同序）。
+const P328_SITES: [u16; 7] = [0x4D46, 0x553B, 0x5628, 0x6089, 0x690F, 0x6B45, 0x6C2D];
+
+/// P328 工装：七枚现场的★返回点★（`JSR` 三枚字节之后的那一枚＝★这一枚调用的收尾边★）。
+const P328_RETURNS: [u16; 7] = [0x4D49, 0x553E, 0x562B, 0x608C, 0x6912, 0x6B48, 0x6C30];
+
+/// P328 工装：`add_shrapnel` 的入口（★`JSR` 之后第一枚指令★＝★栈上六枚还在★）。
+const P328_ADD_SHRAPNEL: u16 = 0x510E;
+
+/// P328 工装：一枚现场的账（★只数不冻结；逐枚行的冻结另有其人★）。
+#[derive(Clone, Copy, Default)]
+struct P328Site {
+    /// 这一枚现场调用过 `add_shrapnel` 几次。
+    calls: usize,
+    /// 所有这些调用合计走过的★步★（★一枚步＝一次 RNG 迭代★）。
+    steps: usize,
+    frags: usize,
+    gave_up: usize,
+    c_in_zero: usize,
+    c_in_one: usize,
+    /// `$5237` 交出进位的枚数（★`$CF7C` 的来路★）。
+    carry_out: usize,
+    /// `$5216..$5221` 取负支的到访枚数。
+    neg_visits: usize,
+    fresh_color: usize,
+    /// 掩码后 y 初值为零的枚数。
+    y_zero: usize,
+    /// ★一次调用的★首枚进场 C=1★的次数（★首枚进场 C 的真来路＝调用者自己交下来的★）。
+    first_c_in_one: usize,
+
+    /// ★调用现场那一刻★的 C（`JSR` 不动标志 ⇒ 这枚就是★调用者交下来的 C★）。
+    /// 计数＝★交代 C=0★的调用次数，与下面那枚合计＝`calls`。
+    caller_c_zero: usize,
+    /// 同 `caller_c_zero`，只是数★C=1★。
+    caller_c_one: usize,
+    /// 见过的 y 底（`$52EC`）位图，★位号＝`底 >> 3`★（`$E0 -> 28`）。
+    base_bits: u32,
+    /// 见过的 `shrp_type` 位图（★位号＝`type`★）。
+    type_bits: u8,
+    /// 见过的碎片种类位图（★位号＝`kind`★）。
+    kind_bits: u8,
+    /// 走过 `$514E`（★`shrp_pos75 = $FF`★）的调用次数。
+    pos75_ff_calls: usize,
+    /// 开了头却没走到返回点的调用（★必须为零，否则这一枚现场的账不可信★）。
+    unclosed: usize,
+}
+
+impl P328Site {
+    /// y 底位图 -> 升序列表。
+    fn bases(&self) -> Vec<u8> {
+        (0..32u32)
+            .filter(|b| self.base_bits >> b & 1 != 0)
+            .map(|b| (b << 3) as u8)
+            .collect()
+    }
+
+    /// `shrp_type` 位图 -> 升序列表。
+    fn types(&self) -> Vec<u8> {
+        (0..8u32)
+            .filter(|b| self.type_bits as u32 >> b & 1 != 0)
+            .map(|b| b as u8)
+            .collect()
+    }
+
+    /// 碎片种类位图 -> 升序列表。
+    fn kinds(&self) -> Vec<u8> {
+        (0..8u32)
+            .filter(|b| self.kind_bits as u32 >> b & 1 != 0)
+            .map(|b| b as u8)
+            .collect()
+    }
+}
+
+/// P328 工装：把一本 [`P327Burst`] 记进某一枚现场的账。
+fn p328_absorb(site: &mut P328Site, burst: &P327Burst) {
+    site.calls += 1;
+    site.steps += burst.steps.len();
+    if burst.saw_pos75_ff {
+        site.pos75_ff_calls += 1;
+    }
+    if let Some(first) = burst.steps.first() {
+        if first.c_in {
+            site.first_c_in_one += 1;
+        }
+    }
+    for step in &burst.steps {
+        if step.c_in {
+            site.c_in_one += 1;
+        } else {
+            site.c_in_zero += 1;
+        }
+        if step.c_out {
+            site.carry_out += 1;
+        }
+        if step.neg_visited {
+            site.neg_visits += 1;
+        }
+        if step.fresh_color {
+            site.fresh_color += 1;
+        }
+        if step.gave_up {
+            site.gave_up += 1;
+        }
+        if !step.made {
+            continue;
+        }
+        site.frags += 1;
+        if step.y_pre == 0 {
+            site.y_zero += 1;
+        }
+        site.base_bits |= 1u32 << (step.base_y >> 3);
+        site.type_bits |= 1u8 << step.spawn_type.min(7);
+        site.kind_bits |= 1u8 << step.kind.min(7);
+    }
+}
+
+/// P328 工装：三种开局摆法——★空板／炸弹波／伞兵波★（★只摆开局，动词全交给游戏★）。
+#[derive(Clone, Copy)]
+enum P328Scene {
+    /// 什么都不摆：弹片只能来自自然发生的枪炸。
+    Bare,
+    /// [`seed_bomber_wave`]：炸弹落下来，★砸中枪座就是 `$6A74 → add_bomb_shrapnel`★。
+    Bomber,
+    /// 伞兵波（★与 `seed_para_wave` 同一套 pokes★，那枚工装是别的模块私有的）：
+    /// `$42D9` 归零、`$42DA` 相位归零、`$42D6` 事件门上一枚，再摆那枚静止的飞碟。
+    Para,
+}
+
+/// P328 工装：伞兵波的开局（★`seed_para_wave` 的本地副本，逐枚同值★）。
+fn p328_seed_para_wave(m: &mut SemanticMachine) {
+    m.poke(0x42D9, 0);
+    m.poke(0x42DA, 0);
+    m.poke(0x42D6, 1);
+    let flier = [8u8, 0x30, 0x1e, 0x00, 8, 0x30, 0x1e, 0x00, 0xfd, 0x00];
+    for (field, &value) in flier.iter().enumerate() {
+        m.poke(0x4345 + field as u16, value);
+    }
+    for slot in 1..8u16 {
+        for field in 0..10u16 {
+            m.poke(0x4345 + slot * 10 + field, 0);
+        }
+    }
+}
+
+/// P328 工装：一块★会开枪★的 ride，逐指令走查，把每一次 `JSR $510E` 按★调用现场★归账。
+///
+/// 与 [`p327_gun_burst`] 的分工：那一枚只钉枪炸那一枚现场（★靠 `$42E8 == $FF` 那一枚边★），
+/// 这一枚★不挑事件★——开局、开枪、扫枪全是游戏自己的动词，谁造了弹片就算在谁头上。
+/// 返回 `(七枚现场的账, 实际跑掉的帧数)`；★一帧上限四十万条指令、离开 `MAIN` 即收车★，
+/// 与 [`ride_census`] 同尺。
+fn p328_ride_sites(seed: u32, frames: u32, scene: P328Scene, tape: Tape) -> ([P328Site; 7], u32) {
+    let mut m = boot_quiet_game(seed);
+    seed_rng(&mut m, seed);
+    match scene {
+        P328Scene::Bare => {}
+        P328Scene::Bomber => seed_bomber_wave(&mut m),
+        P328Scene::Para => p328_seed_para_wave(&mut m),
+    }
+    let was_fused = m.defuse_routines(true);
+    let mut sites = [P328Site::default(); 7];
+    let mut frames_run = 0u32;
+    for frame in 0..frames {
+        match tape {
+            Tape::Quiet => {}
+            Tape::Fire { aim, on, period } => {
+                m.set_paddle(0, aim);
+                m.button_down(0, frame % period < on);
+            }
+            Tape::Sweep { on, period, sweep } => {
+                let phase = std::f64::consts::TAU * f64::from(frame) / sweep;
+                m.set_paddle(0, 0.5 + 0.45 * phase.sin());
+                m.button_down(0, frame % period < on);
+            }
+        }
+        // ★本帧里最近一枚到访的调用现场／正在记的那一枚调用★（`None`＝不在 `add_shrapnel` 里）。
+        let mut pending: Option<usize> = None;
+        let mut open: Option<usize> = None;
+        let mut burst = P327Burst::default();
+        let mut steps = 0u64;
+        loop {
+            let pc = m.cpu.pc;
+            if let Some(index) = P328_SITES.iter().position(|&site| site == pc) {
+                pending = Some(index);
+                if m.cpu.c {
+                    sites[index].caller_c_one += 1;
+                } else {
+                    sites[index].caller_c_zero += 1;
+                }
+            }
+            if pc == P328_ADD_SHRAPNEL && open.is_none() {
+                open = pending;
+                burst = P327Burst::default();
+            }
+            if open.is_some() {
+                match pc {
+                    P327_POS75_ONE => burst.saw_pos75_one = true,
+                    P327_POS75_FF => burst.saw_pos75_ff = true,
+                    P327_RNG_IN => {
+                        if burst.steps.is_empty() {
+                            burst.entry_lo = m.peek(RNG_LO);
+                            burst.entry_hi = m.peek(RNG_HI);
+                        }
+                        burst.steps.push(P327Step {
+                            c_in: m.cpu.c,
+                            rng_lo: m.peek(RNG_LO),
+                            rng_hi: m.peek(RNG_HI),
+                            ..Default::default()
+                        });
+                    }
+                    _ => {
+                        if P327_WATCH.contains(&pc) {
+                            if let Some(current) = burst.steps.last_mut() {
+                                let x = m.cpu.x;
+                                let yvel = 0x5888 + u16::from(x);
+                                match pc {
+                                    P327_RNG_OUT => {
+                                        current.out_lo = m.peek(RNG_LO);
+                                        current.out_hi = m.peek(RNG_HI);
+                                    }
+                                    P327_USE_SLOT => {
+                                        current.made = true;
+                                        current.slot = x;
+                                        current.kind = m.cpu.y;
+                                        current.mask = m.peek(
+                                            P326_VEL_TAB
+                                                + u16::from(
+                                                    m.cpu.y.min(P326_VEL_ENTRIES as u8 - 1),
+                                                ),
+                                        );
+                                        current.spawn_type = m.peek(0x52E2);
+                                        current.base_x = m.peek(0x52EB);
+                                        current.base_y = m.peek(0x52EC);
+                                    }
+                                    P327_Y_PRE => current.y_pre = m.cpu.a,
+                                    P327_ASL_Y => current.asl_seen |= 1,
+                                    P327_ASL_X => current.asl_seen |= 2,
+                                    P327_AFTER_ASL => current.scaled = m.peek(yvel),
+                                    P327_Y_NEG => {
+                                        current.neg_visited = true;
+                                        current.a_neg = m.cpu.a;
+                                    }
+                                    P327_Y_JOIN => current.signed = m.peek(yvel),
+                                    P327_Y_FINAL => {
+                                        current.stored = m.peek(yvel);
+                                        current.final_yvel = m.cpu.a;
+                                        current.c_out = m.cpu.c;
+                                    }
+                                    P327_GIVE_UP_GATE => current.gave_up = m.cpu.y < 3,
+                                    P327_FRESH_COLOR => current.fresh_color = true,
+                                    _ => {}
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(index) = open {
+                if pc == P328_RETURNS[index] {
+                    p328_absorb(&mut sites[index], &burst);
+                    open = None;
+                    burst = P327Burst::default();
+                }
+            }
+            m.step();
+            steps += 1;
+            assert!(
+                !m.cpu.crashed,
+                "P328 种子 {seed} 第 {frame} 帧：走查把机器跑崩在 pc {:#06X}（帧内第 {steps} 条）",
+                m.cpu.pc
+            );
+            // ★帧边界在迈步之后看★——`run_frame` 的口径是★至少走一条★，
+            // 开机停在 `MAIN` 上时先查后走会一帧空转。
+            if m.cpu.pc == MAIN || m.cpu.pc == KEYLOOP || steps >= 400_000 {
+                break;
+            }
+        }
+        if let Some(index) = open {
+            sites[index].unclosed += 1;
+            open = None;
+            let _ = open;
+        }
+        frames_run += 1;
+        if m.cpu.pc != MAIN {
+            break;
+        }
+    }
+    m.defuse_routines(was_fused);
+    (sites, frames_run)
+}
+
+/// P328 探针（★`#[ignore]`★）：一块会开枪的 ride 到底能自然走到★哪几枚★调用现场？
+#[test]
+#[ignore]
+fn p328_probe_which_call_sites_a_fired_ride_reaches() {
+    let scenes: [(&str, P328Scene); 3] = [
+        ("bare", P328Scene::Bare),
+        ("bomber", P328Scene::Bomber),
+        ("para", P328Scene::Para),
+    ];
+    let tapes: [(&str, Tape); 3] = [
+        ("quiet", Tape::Quiet),
+        (
+            "fire",
+            Tape::Fire {
+                aim: 0.5,
+                on: 3,
+                period: 4,
+            },
+        ),
+        (
+            "sweep",
+            Tape::Sweep {
+                on: 3,
+                period: 4,
+                sweep: 96.0,
+            },
+        ),
+    ];
+    for (slabel, scene) in scenes {
+        for (tlabel, tape) in tapes {
+            for seed in 0..8u32 {
+                let started = std::time::Instant::now();
+                let (sites, frames) = p328_ride_sites(seed, 900, scene, tape);
+                let secs = started.elapsed().as_secs_f64();
+                println!("=== scene {slabel} tape {tlabel} seed {seed}：{frames} 帧／{secs:.1}s");
+                for (index, site) in sites.iter().enumerate() {
+                    if site.calls == 0 {
+                        continue;
+                    }
+                    println!(
+                        "  ${:04X} 调用 {:>3} 步 {:>5} 弹片 {:>5} 放弃 {:>2} 交代C {}/{} C进 {}/{} \
+                         C出 {:>4} 取负 {:>4} 新色 {:>4} y零 {:>4} 首枚C1 {:>2} pos75FF {:>2} \
+                         未收尾 {} 底 {:?} type {:?} 种类 {:?}",
+                        P328_SITES[index],
+                        site.calls,
+                        site.steps,
+                        site.frags,
+                        site.gave_up,
+                        site.caller_c_zero,
+                        site.caller_c_one,
+                        site.c_in_zero,
+                        site.c_in_one,
+                        site.carry_out,
+                        site.neg_visits,
+                        site.fresh_color,
+                        site.y_zero,
+                        site.first_c_in_one,
+                        site.pos75_ff_calls,
+                        site.unclosed,
+                        site.bases(),
+                        site.types(),
+                        site.kinds(),
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// P328 工装：会★读★进位标志的助记符（`BIT` 只写 N/V，`BPL`/`BMI`/`BNE`/`BEQ` 看的是别的旗）。
+const P328_CARRY_READERS: [&str; 9] = [
+    "ADC", "SBC", "ROL", "ROR", "CMP", "CPX", "CPY", "BCS", "BCC",
+];
+
+/// P328 工装：listing 里一截窗口内★会读进位标志的指令（按地址升序，★口径同 [`p326_carry_writers`]）。
+fn p328_carry_readers(l: &Listing, from: u16, to: u16) -> Vec<(u16, String)> {
+    let mut rows: Vec<(u16, String)> = Vec::new();
+    for pc in from..=to {
+        if let Some(line) = l.rows.get(&pc) {
+            if P328_CARRY_READERS.contains(&line.mnemonic.as_str()) {
+                rows.push((pc, line.mnemonic.clone()));
+            }
+        }
+    }
+    rows.sort_unstable();
+    rows
+}
+
+/// P328 证人一：★纯静态——★调用者★交下来的那枚 C★到底有没有人用（issue #1 的 P0-d）。
+///
+/// ①★`add_shrapnel` 的入口 `$510E..$514B` 是一条直落★（一枚分支都没有）；
+/// ②★进门第一枚动 C 的是 `$5119 ASL A`★（`ASL` 十枚，再加 `$5149 LSR` 一共十一枚写者），★而第一枚★读★ C 的要到
+///   `$515B ADC $52D0,Y` ⇒ ★交下来的 C★在被人碰之前就被抹了★，七枚现场交什么都无所谓；
+/// ③★七枚现场的摆料窗口里只有两枚★在摆料途中动过 C：`$6089`（`$6066 CMP #$00`）与
+///   `$6B45`（`$6B39 CLC`→`$6B3A ADC #$03`），其余五枚的窗口★一枚 C 写者都没有★；
+/// ④`$6089`：`CMP #$00` 的 C ⟺ `A >= $00`（无符号）⇒ 对全部 256 枚 `A`★恒真★ ⇒
+///   ★这一枚现场交下来的 C 恒为 1★（实测 87/87 枚，见 P328 探针），★写死成 0 必须红★；
+/// ⑤`$6B45`：`CLC`+`ADC #$03` ⇒ 出进位 ⟺ `[$6B53,X] >= $FD`，★是"`>= $FD` 那三枚"、
+///   ★不是 P327 备忘里写反的"`<= $02` 那三枚"★；
+/// ⑥`$690F`：`$68F8` 在整个 listing 里★只有 `$68E9 JMP` 一位指名者★，窗口又是 C 干净 ⇒
+///   交下来的 C ＝ `$68CB CLC`+`$68CC ADC $641F,Y`★算 flier 图形页地址那笔加法的进位★，
+///   而 `$68D6 BCC $68DA` 读的就是这枚 C、`$68D8 INC`★不动 C★ ⇒ 两条支都原样带着它；
+/// ⑦★首枚步的进场 C★根本由不得调用者：`$5159 AND #$03` 把被加数压到 `<= 3`，加数取自
+///   `$52D0,Y`（`Y = shrp_type`，`0..=7` ⇒ 八枚候选字节，含越界读到的 `$52D5..$52D7` 三枚），
+///   ★和的上界 = 3 + 15 + 1 = 19 < $100★ ⇒ ★首枚进场 C 恒为 0★——这是 P327 那枚
+///   "永远不触发的真空断言"的★非真空替代品★（上界来自表本身，不是来自"没见过"）。
+#[test]
+fn a_carry_handed_down_by_a_caller_dies_in_the_prologue_before_any_reader_touches_it() {
+    let l = listing();
+    // ── ① 入口是一段直落 ──
+    for pc in 0x510E..0x514C {
+        if let Some(line) = l.rows.get(&pc) {
+            assert!(
+                !line.data
+                    && !line.mnemonic.starts_with('B')
+                    && line.mnemonic != "JMP"
+                    && line.mnemonic != "RTS",
+                "★★入口 $510E..$514B 必须是直落，{pc:#06X} 却站着 {}",
+                line.mnemonic
+            );
+        }
+    }
+    // ── ② 十枚 ASL 先抹，第一枚读者要到 $515B ──
+    let want_raw: [(u16, &str); 11] = [
+        (0x5119, "ASL"),
+        (0x511A, "ASL"),
+        (0x511B, "ASL"),
+        (0x5120, "ASL"),
+        (0x5121, "ASL"),
+        (0x5122, "ASL"),
+        (0x5136, "ASL"),
+        (0x5137, "ASL"),
+        (0x5138, "ASL"),
+        (0x5139, "ASL"),
+        (0x5149, "LSR"),
+    ];
+    let want_writers: Vec<(u16, String)> = want_raw
+        .into_iter()
+        .map(|(pc, mnemonic)| (pc, mnemonic.to_string()))
+        .collect();
+    assert_eq!(
+        p326_carry_writers(&l, 0x510E, 0x515A),
+        want_writers,
+        "★★进门的十一枚写者（十枚 ASL＋$5149 LSR）把交下来的 C 全抹了"
+    );
+    assert_eq!(
+        p328_carry_readers(&l, 0x510E, 0x515B),
+        vec![(0x515Bu16, "ADC".to_string())],
+        "★★第一枚读 C 的是 $515B ADC，而它前面站着十枚写者 ⇒ 交下来的 C 从没人读"
+    );
+    // ── ③ 七枚现场的摆料窗口：只有两枚途中动过 C ──
+    let mut windows: Vec<(u16, Vec<(u16, String)>)> = Vec::new();
+    for caller in P328_SITES {
+        let window = p324_push_window(&l, caller);
+        let start = window.first().map(|(pc, _line)| *pc).unwrap_or(caller);
+        windows.push((caller, p326_carry_writers(&l, start, caller - 1)));
+    }
+    let want_raw: Vec<(u16, Vec<(u16, &str)>)> = vec![
+        (0x4D46, vec![]),
+        (0x553B, vec![]),
+        (0x5628, vec![]),
+        (0x6089, vec![(0x6066u16, "CMP")]),
+        (0x690F, vec![]),
+        (0x6B45, vec![(0x6B39u16, "CLC"), (0x6B3Au16, "ADC")]),
+        (0x6C2D, vec![]),
+    ];
+    let want: Vec<(u16, Vec<(u16, String)>)> = want_raw
+        .into_iter()
+        .map(|(site, rows)| {
+            (
+                site,
+                rows.into_iter()
+                    .map(|(pc, mn)| (pc, mn.to_string()))
+                    .collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        windows, want,
+        "★★七枚现场里只有 $6089 与 $6B45 在摆料途中动过 C，其余五枚的窗口全是 C 干净的"
+    );
+    // ── ④ $6089：CMP #$00 ⇒ 交下来的 C 恒 1 ──
+    let cmp_line = l.at(0x6066, "P328 证人一：$6089 的 C 来路");
+    assert!(cmp_line.is("CMP", "#$00"), "★★$6066 必须是 `CMP #$00`");
+    let immediate = u16::from_str_radix(cmp_line.operand.trim_start_matches("#$"), 16)
+        .expect("★★$6066 的立即数得读得出");
+    assert!(
+        p326_carry_writers(&l, 0x6067, 0x6088).is_empty(),
+        "★★$6066 到 $6089 之间一枚 C 写者都没有 ⇒ 那枚恒 1 一路带到 JSR"
+    );
+    let hands_carry = (0u16..=255).filter(|value| *value >= immediate).count();
+    assert_eq!(
+        hands_carry, 256,
+        "★★CMP 的 C 就是无符号的 A >= M；M 现抄自 listing＝{immediate} ⇒ 256 枚 A 全部交出 C=1"
+    );
+    // ── ⑤ $6B45：CLC + ADC #$03 ⇒ 出进位 <=> 被加数 >= $FD ──
+    assert!(
+        l.at(0x6B39, "P328 证人一：$6B45 的 C 来路").is("CLC", ""),
+        "★★$6B39 是 CLC"
+    );
+    assert!(
+        l.at(0x6B3A, "P328 证人一：$6B45 的加数").is("ADC", "#$03"),
+        "★★$6B3A 是 ADC #$03"
+    );
+    assert!(
+        l.at(0x6B36, "P328 证人一：$6B45 的被加数")
+            .is("LDA", "$6B53,X"),
+        "★★被加数是炸弹的 x 低字节 $6B53,X"
+    );
+    assert!(
+        p326_carry_writers(&l, 0x6B3B, 0x6B44).is_empty(),
+        "★★$6B3A 到 $6B45 之间没有 C 写者 ⇒ 那枚位原样交给 JSR"
+    );
+    let crossing: Vec<u16> = (0u16..=255).filter(|value| value + 3 > 255).collect();
+    assert_eq!(
+        crossing,
+        vec![0xFDu16, 0xFE, 0xFF],
+        "★★出进位的是 >= $FD 那三枚，不是 <= $02 那三枚（P327 备忘写反了，本枚证人钉死方向）"
+    );
+    // ── ⑥ $690F：唯一入口 + 来路是图形页地址那笔加法 ──
+    let mut entries: Vec<(u16, String)> = l
+        .mentions
+        .get(&0x68F8)
+        .expect("★$68F8 总得有人指到")
+        .iter()
+        .map(|(pc, line)| (*pc, line.mnemonic.clone()))
+        .collect();
+    entries.sort_unstable();
+    assert_eq!(
+        entries,
+        vec![(0x68E9u16, "JMP".to_string())],
+        "★★$68F8 在整张 listing 里只有 $68E9 的 JMP 一位指名者"
+    );
+    assert!(
+        l.at(0x68CB, "P328 证人一：$690F 的 C 来路").is("CLC", ""),
+        "★★$68CB 是 CLC"
+    );
+    assert!(
+        l.at(0x68CC, "P328 证人一：$690F 的加法")
+            .is("ADC", "$641F,Y"),
+        "★★$68CC 是 ADC $641F,Y（算 flier 图形页地址的低字节）"
+    );
+    assert!(
+        p326_carry_writers(&l, 0x68CD, 0x68E8).is_empty(),
+        "★★$68CC 到 $68E9 之间没有 C 写者"
+    );
+    assert!(
+        l.at(0x68D6, "P328 证人一：$690F 的分岔").is("BCC", "$68DA"),
+        "★★$68D6 BCC 读的就是 $68CC 那枚 C——两支都往 $68DA 去"
+    );
+    assert!(
+        l.at(0x68D8, "P328 证人一：$690F 的 INC").is("INC", "$75"),
+        "★★$68D8 是 INC $75"
+    );
+    assert!(
+        !P326_CARRY_WRITERS.contains(&"INC"),
+        "★★INC 不在 C 写者名单里 ⇒ 不进位那一支加完 INC 之后 C 还是那枚 1"
+    );
+    // ── ⑦ 首枚步的进场 C 由表的上界说了算 ──
+    assert!(
+        l.at(0x5153, "P328 证人一：首枚步的下标").is("LDY", "$52E2"),
+        "★★$5153 把 shrp_type 交给 Y"
+    );
+    assert!(
+        l.at(0x5159, "P328 证人一：首枚步的被加数")
+            .is("AND", "#$03"),
+        "★★$5159 把被加数压到 <= 3"
+    );
+    assert!(
+        l.at(0x515B, "P328 证人一：首枚步的加法")
+            .is("ADC", "$52D0,Y"),
+        "★★$515B 是 ADC $52D0,Y"
+    );
+    let counts = l.at(0x52D0, "P328 证人一：数量表");
+    assert!(counts.data && counts.bytes.len() == 5, "★★数量表五行");
+    let speeds = l.at(0x52D5, "P328 证人一：速度掩码");
+    assert_eq!(speeds.bytes.len(), 7, "★★速度掩码七枚");
+    let mut addends: Vec<u8> = counts.bytes.clone();
+    addends.extend_from_slice(&speeds.bytes[..3]);
+    let bound = usize::from(addends.iter().max().copied().unwrap_or(0)) + 3 + 1;
+    assert_eq!(addends.len(), 8, "★★type 0..=7 的八枚候选加数");
+    assert!(
+        bound < 256,
+        "★★首枚步的和最大 {bound}（加数上界 {}、被加数 <= 3、进位 <= 1）⇒ 永远出不了 $100",
+        addends.iter().max().copied().unwrap_or(0)
+    );
+}
+
+/// P328 工装：位图 → 升序列表（★口径同 [`P328Site::types`] 与 [`P328Site::kinds`]★）。
+fn p328_bitmap(bits: u8) -> Vec<u8> {
+    (0..8u32)
+        .filter(|bit| u32::from(bits) >> bit & 1 != 0)
+        .map(|bit| bit as u8)
+        .collect()
+}
+
+/// P328 证人二：★一块冻结板上某一枚现场的逐字段账★（★口径＝[`p328_ride_sites`]★）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct P328BoardWant {
+    /// 调用现场。
+    site: u16,
+    calls: usize,
+    steps: usize,
+    frags: usize,
+    gave_up: usize,
+    /// ★交下来的 C＝0★的调用数。
+    handed_zero: usize,
+    /// ★交下来的 C＝1★的调用数。
+    handed_one: usize,
+    /// `$5237` 交出进位的枚数。
+    carry_out: usize,
+    /// ★首枚进场 C＝1★的调用数。
+    first_carry_in: usize,
+    /// 走过 `$514E`（`shrp_pos75 = $FF`）的调用数。
+    pos75_ff: usize,
+    /// 掩码后 y 初值为零的枚数。
+    y_zero: usize,
+    /// 这一枚现场的★唯一 y 底★。
+    base: u8,
+    /// `shrp_type` 位图（★位号＝`type`★）。
+    types: u8,
+    /// 碎片种类位图（★位号＝`kind`★）。
+    kinds: u8,
+}
+
+impl P328BoardWant {
+    /// 逐字段对账（★一条一个字段，红的时候只说那一枚★）。
+    fn check(&self, got: &P328Site, board: &str) {
+        let where_ = format!("{board} 的 ${:04X}", self.site);
+        assert_eq!(got.calls, self.calls, "★★调用数：{where_}");
+        assert_eq!(got.steps, self.steps, "★★步数：{where_}");
+        assert_eq!(got.frags, self.frags, "★★弹片枚数：{where_}");
+        assert_eq!(got.gave_up, self.gave_up, "★★放弃枚数：{where_}");
+        assert_eq!(
+            got.caller_c_zero, self.handed_zero,
+            "★★交下来的 C＝0 的调用数：{where_}"
+        );
+        assert_eq!(
+            got.caller_c_one, self.handed_one,
+            "★★交下来的 C＝1 的调用数：{where_}"
+        );
+        assert_eq!(got.carry_out, self.carry_out, "★★C 出枚数：{where_}");
+        assert_eq!(
+            got.first_c_in_one, self.first_carry_in,
+            "★★首枚进场 C＝1 的调用数：{where_}"
+        );
+        assert_eq!(got.pos75_ff_calls, self.pos75_ff, "★★pos75＝$FF：{where_}");
+        assert_eq!(got.y_zero, self.y_zero, "★★y 初值为零的枚数：{where_}");
+        assert_eq!(got.bases(), vec![self.base], "★★唯一的 y 底：{where_}");
+        assert_eq!(
+            got.types(),
+            p328_bitmap(self.types),
+            "★★type 位图：{where_}"
+        );
+        assert_eq!(got.kinds(), p328_bitmap(self.kinds), "★★种类位图：{where_}");
+    }
+}
+
+/// P328 工装：一枚现场的账有没有破口（★只列非零，★口径同 P326/P327 的 `breaches`）。
+fn p328_audit(site: &P328Site, base: u8) -> Vec<(&'static str, usize)> {
+    fn push(rows: &mut Vec<(&'static str, usize)>, name: &'static str, value: usize) {
+        if value != 0 {
+            rows.push((name, value));
+        }
+    }
+    let mut rows: Vec<(&'static str, usize)> = Vec::new();
+    push(&mut rows, "unclosed", site.unclosed);
+    push(
+        &mut rows,
+        "handed_c_over_calls",
+        usize::from(site.caller_c_zero + site.caller_c_one > site.calls),
+    );
+    push(&mut rows, "first_carry_in", site.first_c_in_one);
+    push(
+        &mut rows,
+        "y_base_off_the_ladder",
+        usize::from(site.bases().iter().any(|value| *value != base)),
+    );
+    push(
+        &mut rows,
+        "carry_out_on_a_zero_base",
+        if base == 0 { site.carry_out } else { 0 },
+    );
+    push(
+        &mut rows,
+        "pos75_ff_over_calls",
+        usize::from(site.pos75_ff_calls > site.calls),
+    );
+    push(
+        &mut rows,
+        "steps_under_frags",
+        usize::from(site.frags + site.gave_up > site.steps),
+    );
+    rows
+}
+
+/// P328 证人二：★三块真板走光★七枚调用现场，★逐现场钉死它交下来的 C、y 底、type、进位★
+/// （issue #1 的 P1「其余六枚现场上板」＋ P2「换板、换帧、换初始 RNG」）。
+///
+/// * ①★三块板★（★只摆开局，开枪/扫枪全是游戏自己的动词，一帧都不摆★）：
+///   `空板·定枪·种子 6` → `$4D46`/`$553B`/`$690F`；`空板·扫枪·种子 3` → `$4D46`/`$5628`/
+///   `$6089`/`$690F`；`炸弹波·静放·种子 0`（★138 帧就死车★）→ `$6B45`/`$6C2D`；
+///   ★三块板合起来正好七枚现场一枚不漏★，而 P324..P327 的旧板只到访过 `$5628`/`$6C2D`；
+///   ②★逐现场钉死★：调用数、步数、弹片/放弃、★交下来的 C 的两档★、`$5237` 的出进位枚数、
+///   ★首枚进场 C★、pos75 那枚支、y 初值为零的枚数、★唯一的 y 底★、`type` 与种类位图；
+///   ③★`$6089` 交下来的 C＝0/3★（★恒 1★，与证人一④的 `CMP #$00` 对得上）、
+///   ★`$6B45`＝1/0★（★恒 0★，炸弹 x 低字节远够不到 `$FD`）、
+///   ★`$690F`＝20/7★（★图形页那笔加法两种值都出得来★）；
+///   ④★勘正 P327★：出进位的★不是★只有枪炸——`$553B`（y 底 `$08`）在这块板上出 1 枚、
+///   `$6089`（y 底 `$10`）出 10 枚；★y 底 `$00` 的四枚现场★（`$4D46`/`$5628`/`$690F`/
+///   `$6B45`）★三块板上枚枚不出★；
+///   ⑤★七项审计在三块板的每一枚到访现场上全空★，★未收尾＝0★（★没有一帧把 `add_shrapnel`
+///   拦腰截断★）。
+#[test]
+fn three_real_boards_walk_into_all_seven_call_sites_and_pin_what_each_hands_down() {
+    let boards: [(&str, u32, P328Scene, Tape); 3] = [
+        (
+            "空板·定枪·种子 6",
+            6,
+            P328Scene::Bare,
+            Tape::Fire {
+                aim: 0.5,
+                on: 3,
+                period: 4,
+            },
+        ),
+        (
+            "空板·扫枪·种子 3",
+            3,
+            P328Scene::Bare,
+            Tape::Sweep {
+                on: 3,
+                period: 4,
+                sweep: 96.0,
+            },
+        ),
+        ("炸弹波·静放·种子 0", 0, P328Scene::Bomber, Tape::Quiet),
+    ];
+    let want_a: [P328BoardWant; 3] = [
+        P328BoardWant {
+            site: 0x4D46,
+            calls: 1,
+            steps: 7,
+            frags: 7,
+            gave_up: 0,
+            handed_zero: 1,
+            handed_one: 0,
+            carry_out: 0,
+            first_carry_in: 0,
+            pos75_ff: 0,
+            y_zero: 1,
+            base: 0x00,
+            types: 1 << 0,
+            kinds: 0b0000_0110,
+        },
+        P328BoardWant {
+            site: 0x553B,
+            calls: 1,
+            steps: 3,
+            frags: 3,
+            gave_up: 0,
+            handed_zero: 1,
+            handed_one: 0,
+            carry_out: 1,
+            first_carry_in: 0,
+            pos75_ff: 1,
+            y_zero: 0,
+            base: 0x08,
+            types: 1 << 1,
+            kinds: 0b0000_0010,
+        },
+        P328BoardWant {
+            site: 0x690F,
+            calls: 16,
+            steps: 209,
+            frags: 208,
+            gave_up: 1,
+            handed_zero: 14,
+            handed_one: 2,
+            carry_out: 0,
+            first_carry_in: 0,
+            pos75_ff: 6,
+            y_zero: 22,
+            base: 0x00,
+            types: 1 << 2,
+            kinds: 0b0111_1110,
+        },
+    ];
+    let want_b: [P328BoardWant; 4] = [
+        P328BoardWant {
+            site: 0x4D46,
+            calls: 1,
+            steps: 9,
+            frags: 9,
+            gave_up: 0,
+            handed_zero: 1,
+            handed_one: 0,
+            carry_out: 0,
+            first_carry_in: 0,
+            pos75_ff: 0,
+            y_zero: 2,
+            base: 0x00,
+            types: 1 << 0,
+            kinds: 0b0000_0110,
+        },
+        P328BoardWant {
+            site: 0x5628,
+            calls: 1,
+            steps: 14,
+            frags: 13,
+            gave_up: 1,
+            handed_zero: 0,
+            handed_one: 1,
+            carry_out: 0,
+            first_carry_in: 0,
+            pos75_ff: 0,
+            y_zero: 3,
+            base: 0x00,
+            types: 1 << 2,
+            kinds: 0b0111_1110,
+        },
+        P328BoardWant {
+            site: 0x6089,
+            calls: 3,
+            steps: 21,
+            frags: 21,
+            gave_up: 0,
+            handed_zero: 0,
+            handed_one: 3,
+            carry_out: 10,
+            first_carry_in: 0,
+            pos75_ff: 0,
+            y_zero: 1,
+            base: 0x10,
+            types: 0b0000_0011,
+            kinds: 0b0000_0110,
+        },
+        P328BoardWant {
+            site: 0x690F,
+            calls: 11,
+            steps: 145,
+            frags: 144,
+            gave_up: 1,
+            handed_zero: 6,
+            handed_one: 5,
+            carry_out: 0,
+            first_carry_in: 0,
+            pos75_ff: 4,
+            y_zero: 15,
+            base: 0x00,
+            types: 1 << 2,
+            kinds: 0b0111_1110,
+        },
+    ];
+    let want_c: [P328BoardWant; 2] = [
+        P328BoardWant {
+            site: 0x6B45,
+            calls: 1,
+            steps: 15,
+            frags: 15,
+            gave_up: 0,
+            handed_zero: 1,
+            handed_one: 0,
+            carry_out: 0,
+            first_carry_in: 0,
+            pos75_ff: 0,
+            y_zero: 0,
+            base: 0x00,
+            types: 1 << 3,
+            kinds: 0b0000_0110,
+        },
+        P328BoardWant {
+            site: 0x6C2D,
+            calls: 1,
+            steps: 17,
+            frags: 17,
+            gave_up: 0,
+            handed_zero: 1,
+            handed_one: 0,
+            carry_out: 17,
+            first_carry_in: 0,
+            pos75_ff: 0,
+            y_zero: 0,
+            base: 0xE0,
+            types: 1 << 4,
+            kinds: 0b0010_1010,
+        },
+    ];
+    let wants: [&[P328BoardWant]; 3] = [&want_a, &want_b, &want_c];
+    let want_frames: [u32; 3] = [900, 900, 138];
+    let mut seen = [0usize; 7];
+    let mut non_gun_carries = 0usize;
+    for (index, (label, seed, scene, tape)) in boards.iter().enumerate() {
+        let (sites, frames) = p328_ride_sites(*seed, 900, *scene, *tape);
+        assert_eq!(frames, want_frames[index], "★★{label} 的帧数");
+        for want in wants[index] {
+            let position = P328_SITES
+                .iter()
+                .position(|site| *site == want.site)
+                .expect("★现场得在名单里");
+            seen[position] += 1;
+            want.check(&sites[position], label);
+            assert!(
+                p328_audit(&sites[position], want.base).is_empty(),
+                "★★审计破口：{label} 的 ${:04X}：{:?}",
+                want.site,
+                p328_audit(&sites[position], want.base)
+            );
+            if want.site != 0x6C2D {
+                non_gun_carries += want.carry_out;
+            }
+        }
+        let known: Vec<u16> = wants[index].iter().map(|want| want.site).collect();
+        for (position, site) in sites.iter().enumerate() {
+            if !known.contains(&P328_SITES[position]) {
+                assert_eq!(
+                    site.calls, 0,
+                    "★★{label} 没打算走 ${:04X}，它却到了 {}/{}",
+                    P328_SITES[position], site.caller_c_zero, site.caller_c_one
+                );
+            }
+        }
+    }
+    assert_eq!(
+        seen,
+        [2, 1, 1, 1, 2, 1, 1],
+        "★★三块板合起来七枚现场一枚不漏（★$4D46 与 $690F 各两次★）"
+    );
+    assert_eq!(
+        non_gun_carries, 11,
+        "★★非枪现场的出进位枚数＝$553B 的 1 ＋ $6089 的 10 ⇒ 勘正 P327 那句「全 ROM 只有枪炸」"
+    );
+}
+
+/// P328 证人三：★纯静态——七枚现场的 y 底分成两档★，★出得来进位的不是只有一枚★
+/// （★对 P327 那句「全 ROM 只有枪炸现场 `$6C2D` 出得来」的勘正★）。
+///
+/// * ①★逐枚现抄★每枚现场★最后压栈★那枚料（`<< 3` 之后落 `$52EC`＝y 速度底）：
+///   `$4D46`/`$5628`/`$690F`/`$6B45` → `$00`，`$553B` → `$08`，`$6089` → `$10`，`$6C2D` → `$E0`；
+/// * ②★出进位判据（P327 证人二⑤的算术，本枚只换个问法）★：出进位 ⟺ `底 + 带符号速度 >= $100`，
+///   ★而带符号速度只有三种形态★（加原值／取负／`type == 4` 的取负差一枚），★缩放值＝y 初值 `<< 1` ≤ $1E★；★带符号速度按 8 位回环★
+///   ⇒ ★y 底 `$00`★：三种形态★一格都不出★ ⇒ ★四枚现场永不出进位★；
+///   ★y 底 `$08`/`$10`/`$E0`★：取负那两支★各自有一片缩放值出得来★（`<= 底`）⇒
+///   ★三枚现场出得来，其中两枚不是枪炸★；
+/// * ③★枚数★：每枚底 16 枚 y 初值 × 三支＝48 格：`$08` 档 8 格、`$10` 档 16 格、`$E0` 档 30 格，★`$00` 档 0 格★——
+///   ★上板实测见证人二：`$553B` 出 1 枚、`$6089` 出 10 枚★。
+#[test]
+fn four_of_the_seven_call_sites_can_never_pay_the_velocity_carry_and_three_can() {
+    let l = listing();
+    let want: [(u16, &str, u8); 7] = [
+        (0x4D46, "$4D42 LDA #$00", 0x00),
+        (0x553B, "$5538 LDA #$01", 0x08),
+        (0x5628, "$5625 LDA #$00", 0x00),
+        (0x6089, "$6086 LDA #$02", 0x10),
+        (0x690F, "$690B LDA $434E,X", 0x00),
+        (0x6B45, "$6B41 LDA #$00", 0x00),
+        (0x6C2D, "$6C2A LDA #$FC", 0xE0),
+    ];
+    for (site, source, base) in want {
+        let (rendered, got) = p327_y_base(&l, site);
+        assert_eq!(rendered, source, "★★${site:04X} 最后压栈那枚料的出处");
+        assert_eq!(got, base, "★★${site:04X} 的 y 底");
+    }
+    // ② 三种形态 × 缩放值 0..=30 × 四枚底：出进位的格数按底分档
+    let mut per_base: BTreeMap<u8, usize> = BTreeMap::new();
+    for base in [0u8, 0x08, 0x10, 0xE0] {
+        let mut cells = 0usize;
+        for y_pre in 0..=15u8 {
+            let scaled = y_pre << 1;
+            for signed in [scaled, 0u8.wrapping_sub(scaled), 1u8.wrapping_sub(scaled)] {
+                if u16::from(base) + u16::from(signed) >= 256 {
+                    cells += 1;
+                }
+            }
+        }
+        per_base.insert(base, cells);
+    }
+    assert_eq!(
+        per_base.get(&0u8),
+        Some(&0),
+        "★★y 底 $00 的三枚形态 93 格里一格都不出 ⇒ $4D46/$5628/$690F/$6B45 永不出进位"
+    );
+    assert_eq!(
+        [
+            per_base.get(&0x08),
+            per_base.get(&0x10),
+            per_base.get(&0xE0)
+        ],
+        [Some(&8usize), Some(&16usize), Some(&30usize)],
+        "★★出得来的三档各有 8/16/30 格 ⇒ 出得来的现场是 $553B/$6089/$6C2D 三枚"
+    );
+    let zero_sites: Vec<u16> = want
+        .into_iter()
+        .filter(|(_site, _source, base)| *base == 0)
+        .map(|(site, _source, _base)| site)
+        .collect();
+    assert_eq!(
+        zero_sites,
+        vec![0x4D46u16, 0x5628, 0x690F, 0x6B45],
+        "★★永不出进位的四枚现场"
+    );
+}
