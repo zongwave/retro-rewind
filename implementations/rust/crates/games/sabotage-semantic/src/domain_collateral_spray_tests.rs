@@ -29620,3 +29620,1370 @@ fn with_all_fourteen_slots_occupied_a_gun_burst_hands_out_the_slots_one_by_one()
     }
     assert_eq!(ledger.len(), 4, "★四颗种子各留一份骨架★");
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// P330（排队项②）：`$6C2D` 交下来的那枚 C 到底是谁交的
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// `$6C31`：`draw_gun_base` 的门面（★`$6C31..=$6C5A` 是它的整段★）。
+const P330_BASE_TOP: u16 = 0x6c31;
+/// `$4624`：`redraw_gun` 的门面（★`$4624..=$469C` 是它的整段★）。
+const P330_REDRAW_TOP: u16 = 0x4624;
+/// `$6C5B`：炮座「已经擦过」的旗子。全 ROM 只有三处指名——`$5D5A`（`init_game` 清 0）、
+/// `$6C0E`（`explode_gun` 读）、`$6C18`（`explode_gun` 置 1），ROM 镜像里它是 `.byte $00`。
+const P330_BASE_ERASED_FLAG: u16 = 0x6c5b;
+/// `$6C0E LDA $6C5B`：读旗子那一刻（★指令执行前★取内存值＝进门值）。
+const P330_FLAG_READ: u16 = 0x6c0e;
+/// `$6C13 JSR $6C31`：擦炮座那一支，只在旗子为 0 时走到。
+const P330_BASE_CALL: u16 = 0x6c13;
+/// `$6C5A`：`draw_gun_base` 的 `RTS`（`$6C56 CPX #$A9`→`$6C58 BCS` 退出那一刻 C＝0）。
+const P330_BASE_RTS: u16 = 0x6c5a;
+/// `$469C`：`redraw_gun` 的 `RTS`（两支汇合点 `RedrawGun_Return`）。
+const P330_REDRAW_RTS: u16 = 0x469c;
+/// `$464F`：`redraw_gun` 画图循环的循环头（见到它＝走了画图支）。
+const P330_REDRAW_LOOP_TOP: u16 = 0x464f;
+/// `$4627 CPX $42EA`：`old == cur` 那枚判据，`BEQ $469C` 直落支的 C 就是它交的。
+const P330_REDRAW_CMP: u16 = 0x4627;
+/// `$5D5A STA $6C5B`：`init_game` 里全 ROM 唯一的清旗者。
+const P330_INIT_FLAG_WRITE: u16 = 0x5d5a;
+
+/// 一枚炸枪的★前段账★：`$6C06` 进门 → `$6C2D` 那枚 `JSR $510E` 之前。
+#[derive(Default)]
+struct P330Prologue {
+    /// `$6C0E` 之前读到的 `[$6C5B]`。
+    flag_at_read: u8,
+    /// 上一次开局清旗（`$5D5A`）之后已经炸过几枚（★只有 ride 工装填★，探针留 0）。
+    since_clear: usize,
+    /// 有没有走到 `$6C13`（＝这一枚真的擦了炮座）。
+    base_called: bool,
+    /// `redraw_gun` 走了画图支还是 `BEQ` 直落支。
+    redraw_drew: bool,
+    /// `$469C RTS` 那一刻的 C（＝`redraw_gun` 交出来的位）。
+    redraw_carry_out: Option<bool>,
+    /// `$469C` 之前有没有见过 `CPX`（直落支才见过＝C 由它交出）。
+    redraw_cmp_seen: bool,
+    /// `$6C5A RTS` 那一刻的 C（＝`draw_gun_base` 交出来的位）。
+    base_carry_out: Option<bool>,
+    /// `explode_gun` ★自己身段★（`$6C06..=$6C2C`）里改到 C 的指令（期望：一枚都没有）。
+    own_carry_writers: Vec<String>,
+    /// `$6C2D` 那一刻的 C（＝交给 `add_shrapnel` 的那枚）。
+    carry_handed: bool,
+    /// 进门那刻 `[$42E9]`/`[$42EA]`（直落支的 C 判据用得上）。
+    old_angle: u8,
+    cur_angle: u8,
+    /// 前段花了多少条指令。
+    instructions: usize,
+}
+
+/// 从★停在 `$6C06`★开始逐指令走到 `$6C2D`，把那枚 C 的全部来路记下来。
+fn p330_walk_prologue(m: &mut SemanticMachine) -> P330Prologue {
+    assert_eq!(m.cpu.pc, P327_EXPLODE_GUN, "P330 工装：没停在 `$6C06`");
+    let mut row = P330Prologue {
+        old_angle: m.peek(0x42e9),
+        cur_angle: m.peek(0x42ea),
+        ..Default::default()
+    };
+    for _tick in 0..200_000u64 {
+        let pc = m.cpu.pc;
+        let carry_before = m.cpu.c;
+        match pc {
+            P330_FLAG_READ => row.flag_at_read = m.peek(P330_BASE_ERASED_FLAG),
+            P330_BASE_CALL => row.base_called = true,
+            P330_REDRAW_LOOP_TOP => row.redraw_drew = true,
+            P330_REDRAW_CMP => row.redraw_cmp_seen = true,
+            P330_REDRAW_RTS => row.redraw_carry_out = Some(m.cpu.c),
+            P330_BASE_RTS => row.base_carry_out = Some(m.cpu.c),
+            P327_GUN_CALL => {
+                row.carry_handed = m.cpu.c;
+                return row;
+            }
+            _ => {}
+        }
+        m.step();
+        row.instructions += 1;
+        if m.cpu.c != carry_before && (P327_EXPLODE_GUN..=P327_GUN_CALL).contains(&pc) {
+            row.own_carry_writers
+                .push(format!("${pc:04X} 交 {} -> {}", carry_before, m.cpu.c));
+        }
+        assert!(
+            !m.cpu.crashed,
+            "P330 工装：走查把机器跑崩在 pc {:#06X}",
+            m.cpu.pc
+        );
+    }
+    panic!("P330 工装：二十万条指令也没走到 `$6C2D`");
+}
+
+/// P330 探针（★`#[ignore]`★）：★`$6C2D` 交下来的那枚 C 是谁交的★——P329 台账排队项②。
+///
+/// 静态侧已给出闭式：`explode_gun` 自己身段一枚不动 C；`draw_gun_base` 出口 C 恒 0
+/// （`$6C56 CPX #$A9`→`$6C58 BCS` 退出⟺C=0）；`redraw_gun` 两支出口 C 都恒 1
+/// （画图支 `$4692 CPX #$A9`→`$4694 BCC` 退出⟺C=1；直落支 `CPX` 相等必 C=1）。
+/// ⇒ 预测★`$6C2D` 的 C ⟺ 这一枚跳过了 `draw_gun_base` ⟺ 进门 `[$6C5B] != 0`★。
+#[test]
+#[ignore]
+fn p330_probe_where_the_carry_at_the_gun_call_comes_from() {
+    let mut checked = 0usize;
+    let mut broken: Vec<String> = Vec::new();
+    let mut zeros = 0usize;
+    let mut ones = 0usize;
+    let mut own_writers: Vec<String> = Vec::new();
+    for seed in 0..12u32 {
+        let mut m = boot_quiet_game(seed);
+        m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+        m.poke(RNG_HI, seed.wrapping_mul(0x5F).wrapping_add(0x7B) as u8);
+        seed_bomber_wave(&mut m);
+        let was_fused = m.defuse_routines(true);
+        let mut hits = 0usize;
+        let mut init_writes = 0usize;
+        for round in 0..12usize {
+            let reached = m
+                .run_until(
+                    |pc| pc == P327_EXPLODE_GUN || pc == P330_INIT_FLAG_WRITE,
+                    6_000_000,
+                )
+                .is_ok();
+            if !reached {
+                break;
+            }
+            if m.cpu.pc == P330_INIT_FLAG_WRITE {
+                init_writes += 1;
+                m.step();
+                continue;
+            }
+            hits += 1;
+            let row = p330_walk_prologue(&mut m);
+            let tag = format!("种子 {seed} 第 {round} 枚");
+            checked += 1;
+            if row.carry_handed {
+                ones += 1;
+            } else {
+                zeros += 1;
+            }
+            own_writers.extend(row.own_carry_writers.iter().cloned());
+            let want = u16::from(row.flag_at_read) != 0;
+            if row.carry_handed != want {
+                broken.push(format!(
+                    "{tag}：旗子 {} 却交了 C={}（`{}` 支／擦炮座={}／`redraw` 出 C={:?}／`base` 出 C={:?}／旧角 {:02X} 现角 {:02X}／指令 {}）",
+                    row.flag_at_read,
+                    row.carry_handed,
+                    if row.redraw_drew { "画图" } else { "直落" },
+                    row.base_called,
+                    row.redraw_carry_out,
+                    row.base_carry_out,
+                    row.old_angle,
+                    row.cur_angle,
+                    row.instructions,
+                ));
+            }
+            if let Some(carry) = row.base_carry_out {
+                if carry {
+                    broken.push(format!("{tag}：`draw_gun_base` 出口 C=1（闭式说恒 0）"));
+                }
+            }
+            if let Some(carry) = row.redraw_carry_out {
+                if !carry {
+                    broken.push(format!("{tag}：`redraw_gun` 出口 C=0（闭式说两支都恒 1）"));
+                }
+            }
+            // 走完 add_shrapnel，奔向下一个值得停的点。
+            m.step();
+            let _ = m.run_until(
+                |pc| pc == P327_GUN_RETURN || pc == P327_EXPLODE_GUN || pc == P330_INIT_FLAG_WRITE,
+                2_000_000,
+            );
+        }
+        m.defuse_routines(was_fused);
+        println!(
+            "P330 种子 {seed}：炸枪 {hits} 次／`$5D5A` 清旗 {init_writes} 次（前段指令数样例见上）"
+        );
+    }
+    println!(
+        "P330 合计：{checked} 枚（★交 0 的 {zeros}／交 1 的 {ones}★）；破口 {} 条；★self 身段动 C={} 枚★",
+        broken.len(),
+        own_writers.len()
+    );
+    for line in broken.iter().take(20) {
+        println!("  破口：{line}");
+    }
+    for line in own_writers.iter().take(20) {
+        println!("  动 C：{line}");
+    }
+}
+
+/// P330 工装：一块★会炸枪★的 ride 攒下来的前段账。
+#[derive(Default)]
+struct P330Ride {
+    /// 逐枚炸枪前段（现场标签 + 账）。
+    rows: Vec<(String, P330Prologue)>,
+    /// ride 期间撞到的 `$5D5A`（开局清旗）次数。
+    init_writes: usize,
+    /// 实际跑掉的帧数。
+    frames: u32,
+    /// ride 起步那刻的 `[$6C5B]`（★实测★，闭式的锚）。
+    flag_at_start: u8,
+}
+
+impl P330Ride {
+    /// 交 0 的枚数（＝进门旗子为 0、这一枚真去擦了炮座）。
+    fn zeros(&self) -> usize {
+        self.rows
+            .iter()
+            .filter(|(_tag, row)| !row.carry_handed)
+            .count()
+    }
+
+    /// 交 1 的枚数。
+    fn ones(&self) -> usize {
+        self.rows.len() - self.zeros()
+    }
+
+    /// 走★画图支★的枚数（`old != cur`＝`redraw_gun` 真擦了重画）。
+    fn draws(&self) -> usize {
+        self.rows
+            .iter()
+            .filter(|(_tag, row)| row.redraw_drew)
+            .count()
+    }
+}
+
+/// P330 工装：一块★按帧开车★的 ride（`Tape`／`P328Scene` 口径同 P328/P329），
+/// 每次撞到 `$6C06` 就把那一枚的前段账记下来。
+///
+/// 与 [`p330_probe_where_the_carry_at_the_gun_call_comes_from`] 的分工：探针只追
+/// `$6C06`/`$5D5A` 两枚靶（`run_until` 口径，不开枪）；这一枚把开枪/扫枪交给游戏
+/// 自己的动词，因而覆盖★玩家真开枪★的板。旗子的「清旗后第几枚」由 ride 自己数：
+/// 撞到 `$5D5A` 归零，每记一枚加一；起步那刻的旗子是★读出来的★，不是假设的。
+fn p330_ride_prologues(seed: u32, frames: u32, scene: P328Scene, tape: Tape) -> P330Ride {
+    let mut m = boot_quiet_game(seed);
+    seed_rng(&mut m, seed);
+    match scene {
+        P328Scene::Bare => {}
+        P328Scene::Bomber => seed_bomber_wave(&mut m),
+        P328Scene::Para => p328_seed_para_wave(&mut m),
+    }
+    let was_fused = m.defuse_routines(true);
+    let mut ride = P330Ride {
+        flag_at_start: m.peek(P330_BASE_ERASED_FLAG),
+        ..Default::default()
+    };
+    let mut since_clear = 0usize;
+    for frame in 0..frames {
+        match tape {
+            Tape::Quiet => {}
+            Tape::Fire { aim, on, period } => {
+                m.set_paddle(0, aim);
+                m.button_down(0, frame % period < on);
+            }
+            Tape::Sweep { on, period, sweep } => {
+                let phase = std::f64::consts::TAU * f64::from(frame) / sweep;
+                m.set_paddle(0, 0.5 + 0.45 * phase.sin());
+                m.button_down(0, frame % period < on);
+            }
+        }
+        let mut steps = 0u64;
+        loop {
+            let pc = m.cpu.pc;
+            if pc == P330_INIT_FLAG_WRITE {
+                ride.init_writes += 1;
+                since_clear = 0;
+            }
+            if pc == P327_EXPLODE_GUN {
+                let mut row = p330_walk_prologue(&mut m);
+                row.since_clear = since_clear;
+                ride.rows.push((
+                    format!("种子 {seed} 帧 {frame} 第 {} 枚", ride.rows.len()),
+                    row,
+                ));
+                since_clear += 1;
+            }
+            m.step();
+            steps += 1;
+            assert!(
+                !m.cpu.crashed,
+                "P330 种子 {seed} 第 {frame} 帧：走查把机器跑崩在 pc {:#06X}（帧内第 {steps} 条）",
+                m.cpu.pc
+            );
+            if m.cpu.pc == MAIN || m.cpu.pc == KEYLOOP || steps >= 400_000 {
+                break;
+            }
+        }
+        ride.frames += 1;
+        if m.cpu.pc != MAIN {
+            break;
+        }
+    }
+    m.defuse_routines(was_fused);
+    ride
+}
+
+/// P330 工装：一枚前段账的★冻表字面串★。
+fn p330_row_text(row: &(String, P330Prologue)) -> String {
+    let (tag, r) = row;
+    format!(
+        "{tag}｜清旗后第 {} 枚｜旗={:#04X}｜擦炮座={}｜支={}｜座出C={}｜绘出C={}｜旧角={:#04X}｜现角={:#04X}｜交C={}｜指令={}",
+        r.since_clear,
+        r.flag_at_read,
+        if r.base_called { "是" } else { "否" },
+        if r.redraw_drew { "画图" } else { "直落" },
+        match r.base_carry_out {
+            Some(false) => "0",
+            Some(true) => "1",
+            None => "-",
+        },
+        match r.redraw_carry_out {
+            Some(true) => "1",
+            Some(false) => "0",
+            None => "-",
+        },
+        r.old_angle,
+        r.cur_angle,
+        u8::from(r.carry_handed),
+        r.instructions,
+    )
+}
+
+/// P330 工装：一块 ride 的期望账。
+struct P330CellWant {
+    /// 炸枪枚数。
+    rows: usize,
+    /// 交 0 的枚数。
+    zeros: usize,
+    /// 交 1 的枚数。
+    ones: usize,
+    /// 走画图支的枚数。
+    draws: usize,
+    /// `$5D5A` 清旗次数。
+    clears: usize,
+    /// 帧数。
+    frames: u32,
+    /// ride 起步那刻的旗子。
+    flag_at_start: u8,
+}
+
+/// P330 工装：把一块 ride 的★逐枚闭式★与★整格合计★一起对掉。
+///
+/// 逐枚八条（每枚都要过，缺一条就红）：
+///
+/// * `explode_gun` 身段一枚都没动 C；
+/// * ★交出去的 C ⟺ 进门旗子非 0★（本批的主闭式）；
+/// * 擦炮座那一支 ⟺ 进门旗子为 0；
+/// * `redraw_gun` 出口 C ★恒 1★（两支皆然）；
+/// * 擦过炮座 ⇒ `draw_gun_base` 出口 C ★恒 0★；没擦 ⇒ 根本没走到 `$6C5A`；
+/// * 进门那枚 `CPX`（`$4627`）枚枚见过（它在两支的汇合前）；
+/// * 画图支 ⟺ 进门旧角非 0（`$6C08 STX $42EA` 把现角归了 0）；
+/// * 旗子非 0 ⟺ 这一枚不是清旗后的头一枚。
+fn p330_check_cell(tag: &str, ride: &P330Ride, want: &P330CellWant) {
+    assert_eq!(ride.rows.len(), want.rows, "★★{tag}：炸枪枚数");
+    assert_eq!(ride.zeros(), want.zeros, "★★{tag}：交 0 的枚数");
+    assert_eq!(ride.ones(), want.ones, "★★{tag}：交 1 的枚数");
+    assert_eq!(ride.draws(), want.draws, "★★{tag}：走画图支的枚数");
+    assert_eq!(ride.init_writes, want.clears, "★★{tag}：`$5D5A` 清旗次数");
+    assert_eq!(ride.frames, want.frames, "★★{tag}：帧数");
+    assert_eq!(
+        ride.flag_at_start, want.flag_at_start,
+        "★★{tag}：ride 起步那刻的旗子"
+    );
+    for (row_tag, row) in &ride.rows {
+        let where_ = format!("{tag}／{row_tag}");
+        assert!(
+            row.own_carry_writers.is_empty(),
+            "★★{where_}：`explode_gun` 身段里动到了 C：{:?}",
+            row.own_carry_writers
+        );
+        assert_eq!(
+            row.carry_handed,
+            row.flag_at_read != 0,
+            "★★{where_}：★主闭式破了★——交给 `add_shrapnel` 的 C 应当恰等于「进门旗子非 0」"
+        );
+        assert_eq!(
+            row.base_called,
+            row.flag_at_read == 0,
+            "★★{where_}：擦炮座那一支应当只在旗子为 0 时走"
+        );
+        assert!(
+            row.redraw_cmp_seen,
+            "★★{where_}：`$4627 CPX $42EA` 在两支汇合之前，枚枚该见到"
+        );
+        assert_eq!(
+            row.redraw_carry_out,
+            Some(true),
+            "★★{where_}：`redraw_gun` 交出来的 C 两支都该是 1"
+        );
+        if row.base_called {
+            assert_eq!(
+                row.base_carry_out,
+                Some(false),
+                "★★{where_}：擦过炮座 ⇒ `draw_gun_base` 出口 C 恒 0"
+            );
+        } else {
+            assert_eq!(
+                row.base_carry_out, None,
+                "★★{where_}：没擦炮座就不该走到 `$6C5A`"
+            );
+        }
+        assert_eq!(
+            row.redraw_drew,
+            row.old_angle != 0,
+            "★★{where_}：`$6C08` 把现角归 0 ⇒ 画图支 ⟺ 进门旧角非 0"
+        );
+        assert_eq!(
+            u16::from(row.flag_at_read) != 0,
+            row.since_clear != 0,
+            "★★{where_}：旗子只在开局清一次 ⇒ 清旗后头一枚读 0、之后恒 1"
+        );
+    }
+}
+
+/// P330 探针（★`#[ignore]`★）：把证人二要冻的★二十七格账★与★三格逐枚行字面串★
+/// 原样打印出来，供证人照抄（★只打印不对掉★，`#[ignore]`，不进闸门）。
+///
+/// 与证人的分工：这一枚★数★，证人★钉★——证人二里那些 `P330CellWant` 与
+/// `P330_*_ROWS` 字面串就是这里的输出，两边一旦漂了就红。
+#[test]
+#[ignore]
+fn p330_probe_the_cells_the_witness_freezes() {
+    let scenes: [(&str, P328Scene); 3] = [
+        ("空板", P328Scene::Bare),
+        ("炸弹", P328Scene::Bomber),
+        ("伞兵", P328Scene::Para),
+    ];
+    let tapes: [(&str, Tape); 3] = [
+        ("静", Tape::Quiet),
+        (
+            "定枪",
+            Tape::Fire {
+                aim: 0.5,
+                on: 3,
+                period: 4,
+            },
+        ),
+        (
+            "扫枪",
+            Tape::Sweep {
+                on: 3,
+                period: 4,
+                sweep: 96.0,
+            },
+        ),
+    ];
+    let mut total_rows = 0usize;
+    let mut total_zeros = 0usize;
+    let mut total_ones = 0usize;
+    let mut total_frames = 0u32;
+    let mut cells_with_rows = 0usize;
+    for (scene_name, scene) in scenes {
+        for (tape_name, tape) in tapes {
+            for seed in 0..3u32 {
+                let ride = p330_ride_prologues(seed, 900, scene, tape);
+                total_rows += ride.rows.len();
+                total_zeros += ride.zeros();
+                total_ones += ride.ones();
+                total_frames += ride.frames;
+                if !ride.rows.is_empty() {
+                    cells_with_rows += 1;
+                }
+                println!(
+                    "        P330CellWant {{ rows: {}, zeros: {}, ones: {}, draws: {}, clears: {}, frames: {}, flag_at_start: {:#04X} }}, // {scene_name}·{tape_name}·种子 {seed}",
+                    ride.rows.len(),
+                    ride.zeros(),
+                    ride.ones(),
+                    ride.draws(),
+                    ride.init_writes,
+                    ride.frames,
+                    ride.flag_at_start,
+                );
+            }
+        }
+    }
+    println!(
+        "    // ★合计：{} 格里 {} 格有炸枪，枚数 {}（交 0 {}／交 1 {}），帧 {}★",
+        27, cells_with_rows, total_rows, total_zeros, total_ones, total_frames
+    );
+    for (tag, seed, scene, tape) in [
+        (
+            "炸弹·定枪·种子 1",
+            1u32,
+            P328Scene::Bomber,
+            Tape::Fire {
+                aim: 0.5,
+                on: 3,
+                period: 4,
+            },
+        ),
+        (
+            "炸弹·扫枪·种子 0",
+            0u32,
+            P328Scene::Bomber,
+            Tape::Sweep {
+                on: 3,
+                period: 4,
+                sweep: 96.0,
+            },
+        ),
+        ("空板·静·种子 1", 1u32, P328Scene::Bare, Tape::Quiet),
+    ] {
+        let ride = p330_ride_prologues(seed, 900, scene, tape);
+        println!("    // ── {tag}：{} 枚 ──", ride.rows.len());
+        for row in &ride.rows {
+            println!("        \"{}\",", p330_row_text(row));
+        }
+    }
+}
+/// P330 探针（★`#[ignore]`★）：★挑格子★——三种开局 × 三种动词 × 种子 0..8 共
+/// 八十一格的炸枪枚数一览，用来挑出证人二要冻的那几格（★只打印账，不打印逐枚行★）。
+#[test]
+#[ignore]
+fn p330_probe_grid_of_gun_explosions() {
+    let tapes: [(&str, Tape); 3] = [
+        ("静", Tape::Quiet),
+        (
+            "定枪",
+            Tape::Fire {
+                aim: 0.5,
+                on: 3,
+                period: 4,
+            },
+        ),
+        (
+            "扫枪",
+            Tape::Sweep {
+                on: 3,
+                period: 4,
+                sweep: 96.0,
+            },
+        ),
+    ];
+    let scenes: [(&str, P328Scene); 3] = [
+        ("空板", P328Scene::Bare),
+        ("炸弹", P328Scene::Bomber),
+        ("伞兵", P328Scene::Para),
+    ];
+    for (scene_name, scene) in scenes {
+        for (tape_name, tape) in tapes {
+            for seed in 0..9u32 {
+                let ride = p330_ride_prologues(seed, 900, scene, tape);
+                if ride.rows.is_empty() {
+                    continue;
+                }
+                println!(
+                    "{scene_name}·{tape_name}·种子 {seed}：枚数 {}（交 0 {}／交 1 {}）画图 {}／帧 {}",
+                    ride.rows.len(),
+                    ride.zeros(),
+                    ride.ones(),
+                    ride.draws(),
+                    ride.frames,
+                );
+            }
+        }
+    }
+}
+
+/// P330 证人一：★只吃 listing——★`$6C2D` 交给 `add_shrapnel` 的那枚 C★到底是谁交的★
+/// （P329 台账排队项②的静态半边，不含任何板面假设）。
+///
+/// * ①★`explode_gun` 身段 `$6C06..=$6C2C` 廿枚里没有一枚动 C★：整段只有
+///   `LDX`/`STX`/`LDA`/`STA`/`PHA`/`JSR`/`BNE`（`BNE` 看的是 Z，`JSR`/`RTS` 在 6502 上
+///   ★不碰任何标志★）⇒ 那枚 C★只能从被调者手里接★，`explode_gun` 自己没有交 C 的能力；
+/// * ②★`draw_gun_base`（`$6C31`）出口 C 恒 0★：整个函数★只有一枚★ C 写者
+///   `$6C56 CPX #$A9`，★唯一的★ C 读者是紧跟着的 `$6C58 BCS $6C35`——循环继续的条件正是
+///   C=1，所以能从 `$6C58` 落下去走到 `$6C5A RTS` 的那一枚必然带着★ C=0★；
+/// * ③★`redraw_gun`（`$4624`）出口 C 恒 1，★两支皆是★：全函数★只有两枚★ C 写者、两枚都是
+///   `CPX`。画图支 `$4692 CPX #$A9`→`$4694 BCC $464F` 同样是「继续才要 C=0」，落下时 C=1，
+///   其后 `$4696 LDA`/`$4699 STA` 不动 C；直落支 `$4627 CPX $42EA`→`$462A BEQ $469C`
+///   ★跳的就是 `$469C RTS`★，而 6502 的 `CMP`/`CPX`/`CPY`★相等必置 C=1★；
+/// * ④★`$6C5B` 全 ROM 只有三位指名者★：`$5D5A STA`（`init_game` 清 0，那枚 A 来自
+///   `$5D4F LDA #$00`，中间★没有一枚改 A★）、`$6C0E LDA`（读）、`$6C18 STA`（置 1，A 来自
+///   `$6C16 LDA #$01`）；ROM 镜像里它本身是★ `.byte $00`★ ⇒ 旗子只有「开局 0／炸过之后 1」两档；
+/// * ⑤★身段把 C 原样带到 `$6C2D`★：`$6C14..=$6C2C`（`LDA #$01`/`STA`/`LDA #$04`/`PHA`×6 那
+///   十枚）零枚 C 写者 ⇒ ★擦过炮座 ⇒ 交 0；跳过炮座 ⇒ 交 `redraw_gun` 的 1★，
+///   ★`$6C2D` 的 C ⟺ 进门 `[$6C5B] != 0`★；
+/// * ⑥★调用图★：`explode_gun` 全 ROM 只有 `$41F4` 一位调用者；`draw_gun_base` 两位
+///   （`$5DDB` 开局、`$6C13` 炸枪）；`redraw_gun` 两位（`$4159` 平常转炮、`$6C0B` 炸枪）
+///   ⇒ ★游戏进行中能进 `draw_gun_base` 的门只有这枚旗子★；
+/// * ⑦★`$6C06 LDX #$00`→`$6C08 STX $42EA`★把★现角归 0★再叫 `redraw_gun` ⇒ `$4627 CPX`
+///   比的其实是「★进门旧角 vs 0★」，这就是证人二那条「画图支 ⟺ 进门旧角非 0」的静态出处。
+#[test]
+fn the_carry_a_gun_explosion_hands_down_is_the_base_erase_flag_not_the_guns_own_body() {
+    let l = listing();
+    // ── ① 身段廿一枚逐行钉死（含 `$6C2D` 那枚 JSR 与 `$6C30 RTS`）──
+    let body: [P325LineWant; 22] = [
+        (0x6C06, "LDX", "#$00"),
+        (0x6C08, "STX", "$42EA"),
+        (0x6C0B, "JSR", "$4624"),
+        (0x6C0E, "LDA", "$6C5B"),
+        (0x6C11, "BNE", "$6C1B"),
+        (0x6C13, "JSR", "$6C31"),
+        (0x6C16, "LDA", "#$01"),
+        (0x6C18, "STA", "$6C5B"),
+        (0x6C1B, "LDA", "#$04"),
+        (0x6C1D, "PHA", ""),
+        (0x6C1E, "LDA", "#$12"),
+        (0x6C20, "PHA", ""),
+        (0x6C21, "LDA", "#$02"),
+        (0x6C23, "PHA", ""),
+        (0x6C24, "LDA", "#$A4"),
+        (0x6C26, "PHA", ""),
+        (0x6C27, "LDA", "#$00"),
+        (0x6C29, "PHA", ""),
+        (0x6C2A, "LDA", "#$FC"),
+        (0x6C2C, "PHA", ""),
+        (0x6C2D, "JSR", "$510E"),
+        (0x6C30, "RTS", ""),
+    ];
+    for (pc, mnemonic, operand) in body {
+        let line = l.at(pc, "P330 证人一：explode_gun 身段");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    // ── ① 身段之内既没有 C 写者，也没有 C 读者（`BNE` 看 Z，不在此列）──
+    assert!(
+        p326_carry_writers(&l, P327_EXPLODE_GUN, P327_GUN_CALL - 1).is_empty(),
+        "★★explode_gun 身段里不该有一枚动 C 的指令，实际 {:?}",
+        p326_carry_writers(&l, P327_EXPLODE_GUN, P327_GUN_CALL - 1)
+    );
+    assert!(
+        p328_carry_readers(&l, P327_EXPLODE_GUN, P327_GUN_CALL - 1).is_empty(),
+        "★★explode_gun 身段里连一枚读 C 的都没有⇒它对 C 全程透明，实际 {:?}",
+        p328_carry_readers(&l, P327_EXPLODE_GUN, P327_GUN_CALL - 1)
+    );
+    // ── ⑤ 擦完炮座到 `$6C2D` 之间那十枚也不动 C ⇒ 子程序的 C 一路活到那枚 JSR ──
+    assert!(
+        p326_carry_writers(&l, P330_BASE_CALL + 1, 0x6C2C).is_empty(),
+        "★★$6C14..$6C2C 之间不该有动 C 的指令，实际 {:?}",
+        p326_carry_writers(&l, P330_BASE_CALL + 1, 0x6C2C)
+    );
+    // ── ② draw_gun_base：唯一的写者与唯一的读者，出口 C 由「循环走完」定死为 0 ──
+    assert_eq!(
+        p326_carry_writers(&l, P330_BASE_TOP, P330_BASE_RTS),
+        vec![(0x6C56u16, "CPX".to_string())],
+        "★★draw_gun_base 通身只有 `$6C56 CPX #$A9` 一枚 C 写者"
+    );
+    assert_eq!(
+        p328_carry_readers(&l, P330_BASE_TOP, P330_BASE_RTS),
+        vec![
+            (0x6C56u16, "CPX".to_string()),
+            (0x6C58u16, "BCS".to_string()),
+        ],
+        "★★draw_gun_base 读 C 的只有尾部那对 CPX/BCS"
+    );
+    let base: [P325LineWant; 5] = [
+        (0x6C31, "LDX", "#$AE"),
+        (0x6C35, "LDA", "$4D5E,X"),
+        (0x6C56, "CPX", "#$A9"),
+        (0x6C58, "BCS", "$6C35"),
+        (0x6C5A, "RTS", ""),
+    ];
+    for (pc, mnemonic, operand) in base {
+        let line = l.at(pc, "P330 证人一：draw_gun_base 的出口");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    // ── ③ redraw_gun：两枚 CPX 分管两支的出口 C ──
+    assert_eq!(
+        p326_carry_writers(&l, P330_REDRAW_TOP, P330_REDRAW_RTS),
+        vec![
+            (0x4627u16, "CPX".to_string()),
+            (0x4692u16, "CPX".to_string()),
+        ],
+        "★★redraw_gun 通身只有两枚 C 写者，两枚都是 CPX"
+    );
+    assert_eq!(
+        p328_carry_readers(&l, P330_REDRAW_TOP, P330_REDRAW_RTS),
+        vec![
+            (0x4627u16, "CPX".to_string()),
+            (0x4692u16, "CPX".to_string()),
+            (0x4694u16, "BCC".to_string()),
+        ],
+        "★★redraw_gun 读 C 的只有两枚 CPX 与画图支那枚 BCC（BEQ 看 Z，不在此列）"
+    );
+    let redraw: [P325LineWant; 8] = [
+        (0x4624, "LDX", "$42E9"),
+        (0x4627, "CPX", "$42EA"),
+        (0x462A, "BEQ", "$469C"),
+        (0x464F, "LDA", "$4D5E,X"),
+        (0x4692, "CPX", "#$A9"),
+        (0x4694, "BCC", "$464F"),
+        (0x4699, "STA", "$42E9"),
+        (0x469C, "RTS", ""),
+    ];
+    for (pc, mnemonic, operand) in redraw {
+        let line = l.at(pc, "P330 证人一：redraw_gun 的两支");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    // ── ④ 旗子的全部来路：三位指名者 + ROM 初值 ──
+    let mut flag_rows: Vec<(u16, String)> = l
+        .mentions
+        .get(&P330_BASE_ERASED_FLAG)
+        .expect("$6C5B 总有指名它的指令")
+        .iter()
+        .map(|(pc, line)| (*pc, line.mnemonic.clone()))
+        .collect();
+    flag_rows.sort_unstable();
+    assert_eq!(
+        flag_rows,
+        vec![
+            (0x5D5Au16, "STA".to_string()),
+            (0x6C0Eu16, "LDA".to_string()),
+            (0x6C18u16, "STA".to_string()),
+        ],
+        "★★$6C5B 全 ROM 只有 `$5D5A` 清旗、`$6C0E` 读旗、`$6C18` 升旗"
+    );
+    let seed_row = l.at(P330_BASE_ERASED_FLAG, "P330 证人一：旗子的 ROM 初值");
+    assert!(
+        seed_row.data && seed_row.bytes == vec![0u8],
+        "★★$6C5B 在 ROM 镜像里是 `.byte $00`，实际 data={} bytes={:02X?}",
+        seed_row.data,
+        seed_row.bytes
+    );
+    // ── ④ 两位写者手里的 A：清旗者恒 0、升旗者恒 1，中间没人改 A ──
+    let a_writers: [&str; 14] = [
+        "LDA", "TXA", "TYA", "PLA", "ADC", "SBC", "ASL", "LSR", "ROL", "ROR", "AND", "ORA", "EOR",
+        "RTI",
+    ];
+    let mut changed_a: Vec<u16> = Vec::new();
+    for pc in 0x5D50..=0x5D5A {
+        if let Some(line) = l.rows.get(&pc) {
+            if a_writers.contains(&line.mnemonic.as_str()) {
+                changed_a.push(pc);
+            }
+        }
+    }
+    assert!(
+        changed_a.is_empty(),
+        "★★$5D50..$5D5A 之间不该有改 A 的指令（清旗值必须由 $5D4F LDA #$00 一路带到 STA），实际 {changed_a:x?}"
+    );
+    let clear_load = l.at(0x5D4F, "P330 证人一：init_game 清旗的值");
+    assert!(
+        clear_load.is("LDA", "#$00"),
+        "★★$5D4F 应当是 LDA #$00，实际 {} {}",
+        clear_load.mnemonic,
+        clear_load.operand
+    );
+    let set_load = l.at(0x6C16, "P330 证人一：explode_gun 升旗的值");
+    assert!(
+        set_load.is("LDA", "#$01"),
+        "★★$6C16 应当是 LDA #$01，实际 {} {}",
+        set_load.mnemonic,
+        set_load.operand
+    );
+    // ── ⑥ 调用图：炸枪只有一位调用者，擦炮座在游戏里只有旗子这一道门 ──
+    let callers_of = |addr: u16| {
+        let mut rows: Vec<u16> = l
+            .mentions
+            .get(&addr)
+            .map(|found| {
+                found
+                    .iter()
+                    .filter(|(_pc, line)| line.mnemonic == "JSR")
+                    .map(|(pc, _line)| *pc)
+                    .collect()
+            })
+            .unwrap_or_default();
+        rows.sort_unstable();
+        rows
+    };
+    assert_eq!(
+        callers_of(P327_EXPLODE_GUN),
+        vec![0x41F4u16],
+        "★★explode_gun 全 ROM 只有 $41F4 一位调用者"
+    );
+    assert_eq!(
+        callers_of(P330_BASE_TOP),
+        vec![0x5DDBu16, 0x6C13u16],
+        "★★draw_gun_base 只有 $5DDB（开局）与 $6C13（炸枪、旗子为 0 才走到）两位调用者"
+    );
+    assert_eq!(
+        callers_of(P330_REDRAW_TOP),
+        vec![0x4159u16, 0x6C0Bu16],
+        "★★redraw_gun 只有 $4159（平常转炮）与 $6C0B（炸枪）两位调用者"
+    );
+}
+
+/// 证人二冻表：★二十七格的整格账★（★数出来的★，出处是 ignored 探针
+/// `p330_probe_the_cells_the_witness_freezes`；★顺序＝开局（空板/炸弹/伞兵）×
+/// ★动词（静/定枪/扫枪）× 种子 0..3★，与证人的三重循环一字对应）。
+const P330_CELL_WANTS: [P330CellWant; 27] = [
+    P330CellWant {
+        rows: 1,
+        zeros: 1,
+        ones: 0,
+        draws: 1,
+        clears: 0,
+        frames: 865,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 1,
+        zeros: 1,
+        ones: 0,
+        draws: 1,
+        clears: 0,
+        frames: 389,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 0,
+        zeros: 0,
+        ones: 0,
+        draws: 0,
+        clears: 0,
+        frames: 900,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 0,
+        zeros: 0,
+        ones: 0,
+        draws: 0,
+        clears: 0,
+        frames: 900,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 0,
+        zeros: 0,
+        ones: 0,
+        draws: 0,
+        clears: 0,
+        frames: 900,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 1,
+        zeros: 1,
+        ones: 0,
+        draws: 1,
+        clears: 0,
+        frames: 816,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 0,
+        zeros: 0,
+        ones: 0,
+        draws: 0,
+        clears: 0,
+        frames: 900,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 0,
+        zeros: 0,
+        ones: 0,
+        draws: 0,
+        clears: 0,
+        frames: 900,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 0,
+        zeros: 0,
+        ones: 0,
+        draws: 0,
+        clears: 0,
+        frames: 900,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 1,
+        zeros: 1,
+        ones: 0,
+        draws: 1,
+        clears: 0,
+        frames: 138,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 2,
+        zeros: 1,
+        ones: 1,
+        draws: 1,
+        clears: 0,
+        frames: 214,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 2,
+        zeros: 1,
+        ones: 1,
+        draws: 1,
+        clears: 0,
+        frames: 214,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 1,
+        zeros: 1,
+        ones: 0,
+        draws: 1,
+        clears: 0,
+        frames: 138,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 3,
+        zeros: 1,
+        ones: 2,
+        draws: 1,
+        clears: 0,
+        frames: 277,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 1,
+        zeros: 1,
+        ones: 0,
+        draws: 1,
+        clears: 0,
+        frames: 138,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 3,
+        zeros: 1,
+        ones: 2,
+        draws: 1,
+        clears: 0,
+        frames: 298,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 1,
+        zeros: 1,
+        ones: 0,
+        draws: 1,
+        clears: 0,
+        frames: 138,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 1,
+        zeros: 1,
+        ones: 0,
+        draws: 1,
+        clears: 0,
+        frames: 138,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 1,
+        zeros: 1,
+        ones: 0,
+        draws: 1,
+        clears: 0,
+        frames: 466,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 0,
+        zeros: 0,
+        ones: 0,
+        draws: 0,
+        clears: 0,
+        frames: 900,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 1,
+        zeros: 1,
+        ones: 0,
+        draws: 1,
+        clears: 0,
+        frames: 795,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 0,
+        zeros: 0,
+        ones: 0,
+        draws: 0,
+        clears: 0,
+        frames: 900,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 0,
+        zeros: 0,
+        ones: 0,
+        draws: 0,
+        clears: 0,
+        frames: 900,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 1,
+        zeros: 1,
+        ones: 0,
+        draws: 1,
+        clears: 0,
+        frames: 403,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 0,
+        zeros: 0,
+        ones: 0,
+        draws: 0,
+        clears: 0,
+        frames: 900,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 0,
+        zeros: 0,
+        ones: 0,
+        draws: 0,
+        clears: 0,
+        frames: 900,
+        flag_at_start: 0,
+    },
+    P330CellWant {
+        rows: 0,
+        zeros: 0,
+        ones: 0,
+        draws: 0,
+        clears: 0,
+        frames: 900,
+        flag_at_start: 0,
+    },
+];
+
+/// 证人二冻表：二十七格的★格子名★（与 [`P330_CELL_WANTS`] 同序）。
+const P330_CELL_NAMES: [&str; 27] = [
+    "空板·静·种子 0",
+    "空板·静·种子 1",
+    "空板·静·种子 2",
+    "空板·定枪·种子 0",
+    "空板·定枪·种子 1",
+    "空板·定枪·种子 2",
+    "空板·扫枪·种子 0",
+    "空板·扫枪·种子 1",
+    "空板·扫枪·种子 2",
+    "炸弹·静·种子 0",
+    "炸弹·静·种子 1",
+    "炸弹·静·种子 2",
+    "炸弹·定枪·种子 0",
+    "炸弹·定枪·种子 1",
+    "炸弹·定枪·种子 2",
+    "炸弹·扫枪·种子 0",
+    "炸弹·扫枪·种子 1",
+    "炸弹·扫枪·种子 2",
+    "伞兵·静·种子 0",
+    "伞兵·静·种子 1",
+    "伞兵·静·种子 2",
+    "伞兵·定枪·种子 0",
+    "伞兵·定枪·种子 1",
+    "伞兵·定枪·种子 2",
+    "伞兵·扫枪·种子 0",
+    "伞兵·扫枪·种子 1",
+    "伞兵·扫枪·种子 2",
+];
+
+/// 证人二冻表：★炸弹·定枪·种子 1★那★三枚★的逐枚账（旗／擦炮座／支／两支的出口 C／
+/// 进门两角／交出去的 C／身段指令数），三枚里★一枚交 0、两枚交 1★。
+const P330_BOMBER_FIRE_SEED1_ROWS: [&str; 3] = [
+    "种子 1 帧 38 第 0 枚｜清旗后第 0 枚｜旗=0x00｜擦炮座=是｜支=画图｜座出C=0｜绘出C=1｜旧角=0x1D｜现角=0x1D｜交C=0｜指令=583",
+    "种子 1 帧 114 第 1 枚｜清旗后第 1 枚｜旗=0x01｜擦炮座=否｜支=直落｜座出C=-｜绘出C=1｜旧角=0x00｜现角=0x1D｜交C=1｜指令=21",
+    "种子 1 帧 177 第 2 枚｜清旗后第 2 枚｜旗=0x01｜擦炮座=否｜支=直落｜座出C=-｜绘出C=1｜旧角=0x00｜现角=0x1D｜交C=1｜指令=21",
+];
+
+/// 证人二冻表：★炸弹·扫枪·种子 0★那★三枚★的逐枚账（★扫枪把炮口扫过一圈，现角逐枚在变★，
+/// 但★交出去的 C 与角度无关★——两枚交 1 的现角一枚 `0x0D`、一枚 `0x12`）。
+const P330_BOMBER_SWEEP_SEED0_ROWS: [&str; 3] = [
+    "种子 0 帧 38 第 0 枚｜清旗后第 0 枚｜旗=0x00｜擦炮座=是｜支=画图｜座出C=0｜绘出C=1｜旧角=0x09｜现角=0x0B｜交C=0｜指令=583",
+    "种子 0 帧 135 第 1 枚｜清旗后第 1 枚｜旗=0x01｜擦炮座=否｜支=直落｜座出C=-｜绘出C=1｜旧角=0x00｜现角=0x0D｜交C=1｜指令=21",
+    "种子 0 帧 198 第 2 枚｜清旗后第 2 枚｜旗=0x01｜擦炮座=否｜支=直落｜座出C=-｜绘出C=1｜旧角=0x00｜现角=0x12｜交C=1｜指令=21",
+];
+
+/// 证人二冻表：★空板·静·种子 1★那一枚（★一枪没开、板上一枚弹片没摆★也会炸枪：
+/// 交 0、擦炮座、身段 583 条指令——★擦炮座的开销全在画图支之后★）。
+const P330_BARE_QUIET_SEED1_ROWS: [&str; 1] = [
+    "种子 1 帧 289 第 0 枚｜清旗后第 0 枚｜旗=0x00｜擦炮座=是｜支=画图｜座出C=0｜绘出C=1｜旧角=0x04｜现角=0x04｜交C=0｜指令=583",
+];
+
+/// P330 证人二：★上板——★把 [`the_carry_a_gun_explosion_hands_down_is_the_base_erase_flag_not_the_guns_own_body`]
+/// 那条闭式压到★二十七格真 ride★上（三种开局 × 三种动词 × 种子 0..3，★动词全交给游戏★）。
+///
+/// 逐枚八条见 [`p330_check_cell`]，整批另有五枚合计账：
+///
+/// * 二十七格里★十五格有炸枪★，共★廿一枚★（★交 0 的 15／交 1 的 6★），帧数 16,227；
+/// * ★`zeros == 有炸枪的格数`★＝★每局恰好一枚交 0★（闭式「每局只有头一枚擦炮座」的实测影子）；
+/// * ★`ones == rows - zeros`★＝交 1 的枚数不多不少；
+/// * ★画图支 15 枚／直落支 6 枚★：★两支的出口 C 都被逐枚钉成 1★——交 1 的六枚走的是
+///   `$4627 CPX`（旧角已归 0），交 0 的十五枚走的是画图支、出口 C 也是 1、★随后被炮座抹成 0★；
+/// * 三格（★炸弹·定枪·种子 1／炸弹·扫枪·种子 0／空板·静·种子 1★）的★逐枚账整列字面串★冻住。
+#[test]
+fn every_natural_gun_explosion_hands_the_flag_and_only_a_games_first_one_hands_zero() {
+    let scenes: [(&str, P328Scene); 3] = [
+        ("空板", P328Scene::Bare),
+        ("炸弹", P328Scene::Bomber),
+        ("伞兵", P328Scene::Para),
+    ];
+    let tapes: [(&str, Tape); 3] = [
+        ("静", Tape::Quiet),
+        (
+            "定枪",
+            Tape::Fire {
+                aim: 0.5,
+                on: 3,
+                period: 4,
+            },
+        ),
+        (
+            "扫枪",
+            Tape::Sweep {
+                on: 3,
+                period: 4,
+                sweep: 96.0,
+            },
+        ),
+    ];
+    let mut index = 0usize;
+    let mut cells_with_rows = 0usize;
+    let mut total_rows = 0usize;
+    let mut total_zeros = 0usize;
+    let mut total_ones = 0usize;
+    let mut total_draws = 0usize;
+    let mut total_frames = 0u32;
+    let mut frozen_cells = 0usize;
+    for (scene_name, scene) in scenes {
+        for (tape_name, tape) in tapes {
+            for seed in 0..3u32 {
+                let tag = P330_CELL_NAMES[index];
+                assert_eq!(
+                    tag,
+                    format!("{scene_name}·{tape_name}·种子 {seed}"),
+                    "★★格子名表与三重循环的顺序必须一致"
+                );
+                let ride = p330_ride_prologues(seed, 900, scene, tape);
+                p330_check_cell(tag, &ride, &P330_CELL_WANTS[index]);
+                index += 1;
+                if !ride.rows.is_empty() {
+                    cells_with_rows += 1;
+                }
+                total_rows += ride.rows.len();
+                total_zeros += ride.zeros();
+                total_ones += ride.ones();
+                total_draws += ride.draws();
+                total_frames += ride.frames;
+                let frozen: Option<&[&str]> = match (scene_name, tape_name, seed) {
+                    ("炸弹", "定枪", 1) => Some(&P330_BOMBER_FIRE_SEED1_ROWS),
+                    ("炸弹", "扫枪", 0) => Some(&P330_BOMBER_SWEEP_SEED0_ROWS),
+                    ("空板", "静", 1) => Some(&P330_BARE_QUIET_SEED1_ROWS),
+                    _ => None,
+                };
+                if let Some(lines) = frozen {
+                    let got: Vec<String> = ride.rows.iter().map(p330_row_text).collect();
+                    let want: Vec<String> = lines.iter().map(|line| (*line).to_string()).collect();
+                    assert_eq!(got, want, "★★{tag}：★逐枚账整列字面串★");
+                    frozen_cells += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(index, 27, "★★二十七格一枚不落");
+    assert_eq!(frozen_cells, 3, "★★三格冻表都得真到访，不能空过");
+    assert_eq!(
+        (
+            cells_with_rows,
+            total_rows,
+            total_zeros,
+            total_ones,
+            total_draws,
+            total_frames
+        ),
+        (15, 21, 15, 6, 15, 16_227),
+        "★★二十七格合计（有炸枪的格／枚数／交 0／交 1／画图支／帧数）"
+    );
+    assert_eq!(
+        total_zeros, cells_with_rows,
+        "★★★每有炸枪的一格恰好一枚交 0★＝每局只有头一枚擦炮座"
+    );
+    assert_eq!(
+        total_ones,
+        total_rows - total_zeros,
+        "★★交 1 的枚数＝枚数 - 交 0 的枚数，一枚都不能多"
+    );
+    assert_eq!(
+        total_draws, total_zeros,
+        "★★这廿一枚里画图支与交 0 的枚数相等★（★每局头一枚旧角非 0 走画图支，之后旧角已被自己归 0★）"
+    );
+}
+
+/// P330 工装：★跑到下一枚炸枪★并把它的前段账记下来（`run_until` 口径；★停在 `$6C30`★，
+/// 下一次调用不会陷在同一枚身段里）。
+fn p330_next_prologue(m: &mut SemanticMachine) -> P330Prologue {
+    assert!(
+        m.run_until(|pc| pc == P327_EXPLODE_GUN, 40_000_000)
+            .is_ok_and(|_| m.cpu.pc == P327_EXPLODE_GUN),
+        "P330 工装：四千万条指令也没走到下一枚炸枪 `$6C06`（pc {:#06X}）",
+        m.cpu.pc
+    );
+    let row = p330_walk_prologue(m);
+    assert!(
+        m.run_until(|pc| pc == P327_GUN_RETURN, 2_000_000)
+            .is_ok_and(|_| m.cpu.pc == P327_GUN_RETURN),
+        "P330 工装：炸枪调用没能回到 `$6C30`（pc {:#06X}）",
+        m.cpu.pc
+    );
+    row
+}
+
+/// P330 证人三：★清零那一步★不在 ride 里，而在★第二局的开局★——
+///
+/// 二十七格 ride 全都★一局到底★，`$5D5A` 一枚都没撞到（P330 探针实测：清旗 0 次），
+/// 所以「旗子怎么回到 0」这句话在证人二里只剩★起步旗 = 0★这一枚实测锚。这一枚证人
+/// 把机器★接着开第二局★，让 ROM 自己执行清旗那一枚：
+///
+/// * 第一局：头一枚炸枪旗子 0 ⇒ ★交 0★（并擦炮座）；第二枚旗子 1 ⇒ ★交 1★（不擦）；
+/// * 第一局打完 ⇒ 旗子仍挂着 1；
+/// * 按 `Y` 重开 ⇒ ★`$5D5A STA $6C5B` 真的被执行★，且它手里的 A 就是 `$5D4F LDA #$00`
+///   交下来的 0；执行完 `[$6C5B] == 0`；
+/// * 第二局头一枚炸枪旗子★回到 0★ ⇒ 交出去的 C ★也跟着回到 0★、重新擦一次炮座；
+///   第二局第二枚又交 1 ⇒ 每局都是「★头一枚 0、之后恒 1★」这个形状。
+#[test]
+fn a_second_game_clears_the_base_erase_flag_and_the_handed_carry_resets_with_it() {
+    let seed = 1u32;
+    let mut m = boot_quiet_game(seed);
+    seed_rng(&mut m, seed);
+    seed_bomber_wave(&mut m);
+    let was_fused = m.defuse_routines(true);
+    // ── 第一局：头一枚交 0、第二枚交 1 ──
+    let first = p330_next_prologue(&mut m);
+    let second = p330_next_prologue(&mut m);
+    assert_eq!(first.flag_at_read, 0, "★★第一局头一枚读到的旗子应为 0");
+    assert!(
+        !first.carry_handed,
+        "★★旗子为 0 的那一枚应当交 C=0（旧角 {:#04X}／支={}）",
+        first.old_angle,
+        if first.redraw_drew {
+            "画图"
+        } else {
+            "直落"
+        }
+    );
+    assert!(
+        first.base_called && first.base_carry_out == Some(false),
+        "★★第一枚该走 `$6C13` 擦炮座、`draw_gun_base` 出口 C=0，实际 called={}",
+        first.base_called
+    );
+    assert_eq!(
+        first.redraw_carry_out,
+        Some(true),
+        "★★第一枚的 `redraw_gun` 走画图支，出口 C 也应是 1（随后被炮座抹掉）"
+    );
+    assert_eq!(second.flag_at_read, 1, "★★同局第二枚读到的旗子应为 1");
+    assert!(
+        second.carry_handed,
+        "★★旗子为 1 的那一枚应当交 C=1（旧角 {:#04X}／支={}）",
+        second.old_angle,
+        if second.redraw_drew {
+            "画图"
+        } else {
+            "直落"
+        }
+    );
+    assert!(
+        !second.base_called && second.base_carry_out.is_none(),
+        "★★第二枚该被 `$6C11 BNE` 跳过炮座，实际 called={}/out={:?}",
+        second.base_called,
+        second.base_carry_out
+    );
+    assert_eq!(
+        second.redraw_carry_out,
+        Some(true),
+        "★★第二枚走直落支，出口 C 由 `$4627 CPX` 交出＝1"
+    );
+    // ── 把第一局打完：旗子仍挂着（★枪炸完这一局就收到键循环 `$4044`★）──
+    assert!(
+        m.run_until(|pc| pc == KEYLOOP, 40_000_000)
+            .is_ok_and(|_| m.cpu.pc == KEYLOOP),
+        "★★第一局跑不到收摊那刻（停在 pc {:#06X}）",
+        m.cpu.pc
+    );
+    assert_eq!(
+        m.peek(P330_BASE_ERASED_FLAG),
+        1,
+        "★★一局打完旗子仍该是 1（这一局没人清它）"
+    );
+    // ── 第二局：让 ROM 自己执行 `$5D5A` ──
+    m.key_down(b'Y');
+    assert!(
+        m.run_until(|pc| pc == P330_INIT_FLAG_WRITE, 40_000_000)
+            .is_ok_and(|_| m.cpu.pc == P330_INIT_FLAG_WRITE),
+        "★★重开之后走不到开局清旗那一枚 `$5D5A`（pc {:#06X}）",
+        m.cpu.pc
+    );
+    assert_eq!(
+        m.cpu.a, 0,
+        "★★`$5D5A STA $6C5B` 手里的 A 必须是 `$5D4F LDA #$00` 交下来的 0"
+    );
+    m.key_up();
+    m.step();
+    assert_eq!(
+        m.peek(P330_BASE_ERASED_FLAG),
+        0,
+        "★★清旗那一枚执行完，旗子必须掉回 0"
+    );
+    // ── 第二局：先让主循环★真的跑满四整帧★，再摆一波炸弹机 ──
+    // 实测（诊断：`/tmp/p330_scratch3.log`）：清旗那一枚执行完 pc 落在 `$5D5D`，
+    // 主循环每帧把出生倒计时 `$42D6` 从 29 递减（帧帧减一），★不摆波的话这一局
+    // 在自己收摊前炸不出枪★——四千万条指令只够机器走回收键循环 `$4047`。
+    // 摆波必须★晚于帧头 `$40C9` 的复位★（早摆的波会被开局与帧头抹回去，白摆），
+    // 所以这里先 `run_frame` 到主循环站稳，再摆，再等。摆完之后倒计时 `1`、
+    // `$42DA=$64`，第一枚炸枪在四百万条指令之内就走到 `$6C06`。
+    for pass in 0..4usize {
+        let landed = m.run_frame(4_000_000);
+        assert_eq!(
+            landed,
+            MAIN,
+            "★★重开之后第 {} 次跑帧没能回到主循环 `$40B4`（停在 {:#06X}）",
+            pass + 1,
+            landed
+        );
+    }
+    seed_bomber_wave(&mut m);
+    let third = p330_next_prologue(&mut m);
+    assert_eq!(
+        third.flag_at_read, 0,
+        "★★第二局头一枚读到的旗子必须回到 0（★清零那一步真的落到了内存★）"
+    );
+    assert!(
+        !third.carry_handed,
+        "★★第二局头一枚又交 C=0 ⇒ ★交给 `add_shrapnel` 的 C 跟着旗子一起回到 0★"
+    );
+    assert!(
+        third.base_called && third.base_carry_out == Some(false),
+        "★★第二局头一枚重新擦了炮座，实际 called={}/out={:?}",
+        third.base_called,
+        third.base_carry_out
+    );
+    assert_eq!(
+        third.redraw_carry_out,
+        Some(true),
+        "★★第二局头一枚的 `redraw_gun` 出口 C 仍是 1"
+    );
+    let fourth = p330_next_prologue(&mut m);
+    assert!(
+        fourth.carry_handed && fourth.flag_at_read == 1 && !fourth.base_called,
+        "★★第二局第二枚应重新变成「旗 1／交 1／不擦」，实际 旗={}/交={}/擦={}",
+        fourth.flag_at_read,
+        fourth.carry_handed,
+        fourth.base_called
+    );
+    m.defuse_routines(was_fused);
+}
