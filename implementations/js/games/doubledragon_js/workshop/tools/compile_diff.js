@@ -46,12 +46,16 @@ function traceOf(m, compiled){
 const TA=traceOf(A,false), TB=traceOf(B,true);
 for(let f=0;f<frames;f++){
   if(tape){ A.setButtons(1,(tape[f]||0)|0); B.setButtons(1,(tape[f]||0)|0); }
-  try{ A.frame(); }catch(e){ console.log("A frame"+f+" 抛错:",e.message); return; }
-  try{ B.frame(); }catch(e){ console.log("B frame"+f+" 抛错:",e.message); return; }
+  try{ A.frame(); }catch(e){ console.log("A frame"+f+" 抛错:",e.message);
+    process.exitCode=1; return; }
+  try{ B.frame(); }catch(e){ console.log("B frame"+f+" 抛错:",e.message);
+    process.exitCode=1; return; }
   const n=Math.min(TA.length,TB.length);
   let bad=-1;
   for(let i=0;i<n;i++) if(TA[i]!==TB[i]){ bad=i; break; }
   if(bad>=0 || TA.length!==TB.length){
+    /* 12-31 判据修正：旧版只打印分歧行然后 return ⇒ 进程仍退 0，按 rc 判的闸门全是假绿。*/
+    process.exitCode=1;
     const s=Math.max(0,bad-6);
     console.log(`frame ${f}: 第 ${bad} 条指令起分歧（A 累计 ${TA.length} 条 / B 累计 ${TB.length} 条）`);
     console.log("列: pc a x y sp status accesses");

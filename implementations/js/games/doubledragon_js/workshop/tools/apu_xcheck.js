@@ -110,3 +110,6 @@ console.log("ours   final:",JSON.stringify(sM));
 if(mism.length){ diverge++; console.log("$4015 mismatches:",mism.slice(0,10)); }
 const same=JSON.stringify(sO)===JSON.stringify(sM)&&li===-1&&mism.length===0;
 console.log(same&&diverge===0?"XCHECK PASS":"XCHECK FAIL");
+/* 12-31 判据修正：旧版只打印 XCHECK FAIL、进程仍退 0 ⇒ 按 rc 判的闸门全是假绿。*/
+process.exitCode=(same&&diverge===0)?0:1;
+

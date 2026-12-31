@@ -12,8 +12,13 @@ oracle 拿到的仍是原 ROM 的每一比特。
   含 translated-block 快速路径（见 LEDGER）。
 - `boards/dd2/` — memory(总线+DMA+joypad+中断两代采样)/video(2C02 per-dot)/
   mmc3/apu/machine 组装。
-- `tools/machine_xcheck.js` — 与 oracle 逐帧锁步对拍（状态 + `--buf` 帧缓冲逐像素，
-  `--tape` 输入带，`--translated` 启用翻译层）。
+- `tools/machine_xcheck.js` — 与 oracle 逐帧锁步对拍（状态 + 帧缓冲逐像素；`--buf` 终检、
+  `--buf-every N` 每 N 帧比一次全帧 61,440 像素、`--tape` 输入带、`--translated` 启用翻译层；
+  **FAIL 一律退 rc=1**，崩溃也记账）。
+- `tools/run_gates.js` — README「验收判据」那串命令的机器可执行版：逐条跑、按 rc 汇总，
+  并自证逐帧腿跑满（核 stdout 的 `buf checks=<帧数+1>`）；任一红 ⇒ 自己退 1。
+- `tools/gate_selfcheck.js` — 闸门自检电池（18 格）：把分叉真注入一次，证明三条闸门会响；
+  再把已修缺陷按原文回植，证明旧口径确实漏放（否则这电池就是空断言）。见文件头 D1..D6。
 - `tools/tr_gen.js` — 从 da65 反汇编取"代码/数据边界+入口标签"，用真 ROM 字节自解码
   生成 `translated/blocks.json`（按物理 PRG 偏移键控的预解码指令块，当前 10151 块/21931 条）；
   运行时证明执行过、但被 da65 误判成 `.byte` 的入口也建块。顺带做上面的 da65 静态对照。
@@ -53,24 +58,39 @@ oracle 拿到的仍是原 ROM 的每一比特。
 
 ## 验收判据（全绿才算数）
 ```
+node tools/run_gates.js                # 一键＝下面 13 条，逐条按 rc 判 + 自证逐帧像素腿跑满
+# ↓ 同一张表的展开式（`--buf-every 1`＝逐帧逐像素；单独手敲时不要漏）
 node _tests/_klaus6502.js                              # accesses=96241367
 node tools/apu_xcheck.js 3000                          # APU 镜像对拍
-node tools/machine_xcheck.js 3000 --buf                # 空闲 boot→title
-node tools/machine_xcheck.js 3600 --buf --tape tapes/tape_script.json
-node tools/machine_xcheck.js 3600 --buf --tape tapes/tape_fuzz.json
-node tools/machine_xcheck.js 20000 --buf --tape tapes/tape_long.json
-node tools/machine_xcheck.js 20000 --buf --tape tapes/tape_fuzz_long.json
-node tools/machine_xcheck.js 3000 --buf --compiled
-node tools/machine_xcheck.js 3600 --buf --compiled --tape tapes/tape_script.json
-node tools/machine_xcheck.js 3600 --buf --compiled --tape tapes/tape_fuzz.json
-node tools/machine_xcheck.js 20000 --buf --compiled --tape tapes/tape_long.json
-node tools/machine_xcheck.js 20000 --buf --compiled --tape tapes/tape_fuzz_long.json
+node tools/machine_xcheck.js 3000 --buf --buf-every 1          # 空闲 boot→title
+node tools/machine_xcheck.js 3600 --buf --buf-every 1 --tape tapes/tape_script.json
+node tools/machine_xcheck.js 3600 --buf --buf-every 1 --tape tapes/tape_fuzz.json
+node tools/machine_xcheck.js 20000 --buf --buf-every 1 --tape tapes/tape_long.json
+node tools/machine_xcheck.js 20000 --buf --buf-every 1 --tape tapes/tape_fuzz_long.json
+node tools/machine_xcheck.js 3000 --buf --buf-every 1 --compiled
+node tools/machine_xcheck.js 3600 --buf --buf-every 1 --compiled --tape tapes/tape_script.json
+node tools/machine_xcheck.js 3600 --buf --buf-every 1 --compiled --tape tapes/tape_fuzz.json
+node tools/machine_xcheck.js 20000 --buf --buf-every 1 --compiled --tape tapes/tape_long.json
+node tools/machine_xcheck.js 20000 --buf --buf-every 1 --compiled --tape tapes/tape_fuzz_long.json
 node tools/compile_diff.js 600          # 逐指令（含 dataBus），默认抹零
+node tools/gate_selfcheck.js            # 闸门自检：分叉真注入一次，三闸必响；回植旧缺陷必漏放
 # 以上各加 --translated 再跑一遍：tr% 99.9 且仍 byte-exact
 # 再加 --rendered：由 generated JS 函数(translated/js/banks.gen.js)驱动，仍 byte-exact
 # 改核后重新采入口：跑长带加 --dump-entries，再 node tools/tr_gen.js
 # 口径核对（不改模拟器，只出证据）：
 ```
+
+### 判据口径（2026-12-31 校正，此前的写法有 overclaim）
+- **"逐帧逐像素"由 `--buf-every 1` 建立**：每帧比一次 256×240=61,440 枚 RGB 打包值（严格不等即红），
+  外加终检一帧 ⇒ PASS 行自报 `buf checks=<帧数+1>`；`run_gates.js` 会核这个数，少一枚即红。
+  只写 `--buf` 是**旧口径＝只比最后一帧**，2 万帧带也只比 1 帧——那时"逐帧逐像素"不成立。
+  代价实测很低（2 万帧带多 ~5s），没有理由不用 `--buf-every 1`。
+- **像素腿不是状态腿的冗余位**：状态侧 ram 哈希只采 `$0000..$07FF` 每 7 字节一枚，
+  不覆盖 VRAM／调色板／OAM／属性表——`gate_selfcheck` 的 `P1` 格就是拿"状态逐字段等、
+  只有一帧画面分叉"的注入把这层盲区钉住的（该注入对旧口径完全隐形）。
+- **rc 语义**：`machine_xcheck` / `apu_xcheck` / `compile_diff` 三条自 12-31 起 FAIL 退非 0。
+  在此之前它们的"绿"只是 stdout 里的一行字——**旧日志里的 rc=0 不代表当时判据绿**，
+  引用旧批次"闸门全绿"时以 stdout 的 PASS 行为准（`gate_selfcheck` 的 A2/D3/X1 三格把这三种假绿各留了影像）。
 
 ## 已知限制（如实记录）
 - oracle 与真机并非同源：jsnes 若干语义与 NMOS 真机不同（例：ISB 实为 SBC 语义、

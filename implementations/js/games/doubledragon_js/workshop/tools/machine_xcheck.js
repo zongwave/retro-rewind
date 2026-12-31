@@ -2,7 +2,11 @@
 /* Lock-step frame diff: our machine vs the golden oracle (jsnes v3).
  * Compares per-frame: total cycles, cpu regs, irq lines, ram$0000 hash,
  * mapper banks, apu state, and (optionally) the frame buffer bytes.
- * Usage: node tools/machine_xcheck.js [frames] [--buf] */
+ * Usage: node tools/machine_xcheck.js [frames] [--buf] [--buf-every N]
+ *   --buf        终检帧缓冲（最后一帧）；diff>0 判红。
+ *   --buf-every N 逐帧像素锁步：每 N 帧比一次帧缓冲，diff>0 判红。
+ *   FAIL 以 rc=1 退出（旧版 FAIL 退 0 ⇒ 按 rc 判的闸门全是假绿）。
+ *   单侧崩溃计入 fails（旧版只打印后 break ⇒ fails 仍 0，最后照样打印 PASS）。*/
 const fs=require("fs");
 const path=require("path");
 function loadJsnes(){
@@ -15,6 +19,9 @@ const jsnes=loadJsnes();
 const {Machine}=require("../boards/dd2/machine.js");
 const N=parseInt(process.argv[2]||"10",10);
 const wantBuf=process.argv.includes("--buf");
+const bufEveryIdx=process.argv.indexOf("--buf-every");
+const bufEvery=bufEveryIdx>=0?parseInt(process.argv[bufEveryIdx+1],10):0;
+if(!Number.isInteger(bufEvery)||bufEvery<0) throw new Error("--buf-every 需要非负整数（0/缺省＝只终检）");
 const tapeIdx=process.argv.indexOf("--tape");
 const tapeDoc=tapeIdx>=0?JSON.parse(fs.readFileSync(process.argv[tapeIdx+1],"utf8")):null;
 const tape=tapeDoc?tapeDoc.frames:null;
@@ -76,14 +83,25 @@ function snapM(){
     ram, v:p.v, line:p.line, dot:p.dot, odd:p.oddFrame,
     banks:[], apuFc:a.frameCycleCounter, apuFs:a.frameStep};
 }
-let prevO=0,prevM=0,fails=0;
+/* 帧缓冲逐像素比对：RGB 打包值严格相等（README 口径＝"RGB 数值逐字节相等"）。
+ * 只测量不判红——判与不判由调用方决定，便于把"状态已分叉"的帧让给状态腿报。 */
+function bufDiff(){
+  const ob=nes.ppu.buffer, mb=ours.video();
+  let diff=0,maxd=0;
+  for(let i=0;i<256*240;i++){ const a=ob[i]>>>0,b=mb[i]>>>0;
+    if(a!==b){ diff++; const d=Math.abs(a-b); if(d>maxd)maxd=d; } }
+  return {diff,maxd};
+}
+let prevO=0,prevM=0,fails=0,bufChecks=0;
 for(let f=0;f<N;f++){
   if(resets.has(f)){ boot(); prevO=0; prevM=0; console.log(`frame ${f}: RESET both sides (cold boot)`); }
   if(tape){ const bits=tape[f]|0; oracleButtons(bits); ours.bus.setButtons(1,bits); }
   let errO=null,errM=null;
   try{ nes.frame(); }catch(e){ errO=String(e); }
   try{ ours.frame(); }catch(e){ errM=String(e); }
-  if(errO||errM){ console.log(`frame ${f}: crash O=${errO} M=${errM}`); break; }
+  /* D4 修：旧版崩溃只打印不计数 ⇒ 复刻侧抛异常(oracle 没抛)时 fails 仍是 0，
+   * 循环 break 之后照样打印 "MACHINE XCHECK PASS"。崩溃＝最硬的分叉，必须记账。*/
+  if(errO||errM){ fails++; console.log(`frame ${f}: crash O=${errO} M=${errM}`); break; }
   if(pokeAt.has(f)) applyPoke(pokeAt.get(f));
   const so=snapO(), sm=snapM();
   const dfO=so.cyc-prevO, dfM=sm.cyc-prevM; prevO=so.cyc; prevM=sm.cyc;
@@ -104,13 +122,26 @@ for(let f=0;f<N;f++){
     fails++;
     console.log(`frame ${f} (cyc ${so.cyc}):`, bad.join("  "));
     if(fails>=8) break;
-  } else if((f&31)===31||f===N-1) console.log(`frame ${f}: ok (${dfO} cyc)`);
+  } else {
+    /* 逐帧像素锁步（--buf-every N）：只在状态已同帧相等的帧上查，
+     * 这样"状态哈希看不见的纯画面分叉"暴露得干净。
+     * 像素腿不是冗余位：状态侧 ram 哈希只采 $0000..$07FF 每 7 字节一枚，
+     * 不覆盖 VRAM／调色板／OAM／属性表——那些只有画面本身能证。 */
+    if(bufEvery>0 && (f%bufEvery)===0){
+      bufChecks++;
+      const bd=bufDiff();
+      if(bd.diff){ fails++;
+        console.log(`frame ${f}: FRAMEBUFFER diff px ${bd.diff} (max packed delta ${bd.maxd}) —— 状态同帧相等 ⇒ 纯像素分叉`);
+        if(fails>=8) break; }
+    }
+    if((f&31)===31||f===N-1) console.log(`frame ${f}: ok (${dfO} cyc)`);
+  }
 }
 if(wantBuf&&fails===0){ // 注：含 resets 的带，帧缓冲终检反映最后一段 boot 的画面
-  const ob=nes.ppu.buffer, mb=ours.video();
-  let diff=0,maxd=0;
-  for(let i=0;i<256*240;i++){ const d=Math.abs((ob[i]>>>0)-(mb[i]>>>0)); if(d){diff++; if(d>maxd)maxd=d;} }
-  console.log("frame buffer diff px:",diff,"max chan delta:",maxd);
+  bufChecks++;
+  const bd=bufDiff();
+  console.log("frame buffer diff px:",bd.diff,"max packed delta:",bd.maxd);
+  if(bd.diff){ fails++; console.log("frame buffer MISMATCH ⇒ 判红（旧版只打印不判：画面分叉照样 PASS，已修）"); }
 }
 if(trOn){ const t=ours.cpu.trInstr, i=ours.cpu.intInstr;
   console.log(`translated instrs executed: ${t} / ${t+i} (${(100*t/(t+i)).toFixed(1)}%)`); }
@@ -122,4 +153,7 @@ if(dumpEnt){ const entPath=path.join(__dirname,"../translated/dyn_entries.json")
   fs.writeFileSync(entPath,JSON.stringify({entries:merged}));
   ours.cpu.traceEntries=merged;
   console.log("dynamic entries dumped:",Object.keys(merged).length); }
-console.log(fails===0?"MACHINE XCHECK PASS (level: state)":"MACHINE XCHECK FAIL");
+const lvl="state"+(bufEvery>0?` + framebuffer 逐像素 every ${bufEvery}f`:"")
+                  +(wantBuf?" + 终检":"");
+console.log(fails===0?`MACHINE XCHECK PASS (level: ${lvl}, buf checks=${bufChecks})`:"MACHINE XCHECK FAIL");
+if(fails!==0) process.exitCode=1;
