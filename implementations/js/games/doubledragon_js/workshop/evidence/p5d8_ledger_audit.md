@@ -58,7 +58,7 @@
 
 ## 3 现钉清单 `evidence/p5d8_current.sha256`
 
-* %d 条裸格式条目（`sha256sum -c` 直接可吃），从 workshop 根跑：`LC_ALL=C sha256sum --strict --quiet -c evidence/p5d8_current.sha256`
+* 1277 条裸格式条目（`sha256sum -c` 直接可吃），从 workshop 根跑：`LC_ALL=C sha256sum --strict --quiet -c evidence/p5d8_current.sha256`
   ⇒ **rc=0／stdout 0 行／stderr 0 行／条目数 1277**（门 2）。
 * 全部 1277 条路径均为 git 已跟踪件（实测未跟踪 0 条）。
 * 每条都能在重跑条目账里找到 `match` 出处（门 3）⇒ 它是**派生件**，不是第二名册。
@@ -97,9 +97,9 @@
 | `evidence/p5b87_checksums.txt:15` | `evidence/p5b83_checksums.txt` | `89bec24a5102…` | `a2f80327b548…` | 是（evidence/p5d8b_checksums.txt） | fed22a9c 2026-12-14 |
 | `evidence/p5b88_checksums.txt:15` | `evidence/p5b83_checksums.txt` | `89bec24a5102…` | `a2f80327b548…` | 是（evidence/p5d8b_checksums.txt） | fed22a9c 2026-12-14 |
 | `evidence/p5d2_boot_lifecycle_checksums.txt:28` | `tools/gate_installer.js` | `8fae40e71d4b…` | `156410796901…` | 是（evidence/p5d3_res_pin_checksums.txt, evidence/p5d8b_checksums.txt） | 7ce7961e 2026-12-31 |
-| `evidence/p5d6_ci_battery_checksums.txt:6` | `tools/ci_js_battery.sh` | `b032415e195f…` | `6ad6dff87fbd…` | 是（evidence/p5d8b_checksums.txt） | be3bc46d 2026-12-31 |
-| `evidence/p5d6b_manifest_checksums.txt:8` | `tools/ci_js_battery.sh` | `a195434f2574…` | `6ad6dff87fbd…` | 是（evidence/p5d8b_checksums.txt） | be3bc46d 2026-12-31 |
-| `evidence/p5d6c_full_rerun_checksums.txt:13` | `tools/ci_js_battery.sh` | `a195434f2574…` | `6ad6dff87fbd…` | 是（evidence/p5d8b_checksums.txt） | be3bc46d 2026-12-31 |
+| `evidence/p5d6_ci_battery_checksums.txt:6` | `tools/ci_js_battery.sh` | `b032415e195f…` | `6ad6dff87fbd…` | 是（evidence/p5d8b_checksums.txt） | a2932900 2026-12-31 |
+| `evidence/p5d6b_manifest_checksums.txt:8` | `tools/ci_js_battery.sh` | `a195434f2574…` | `6ad6dff87fbd…` | 是（evidence/p5d8b_checksums.txt） | a2932900 2026-12-31 |
+| `evidence/p5d6c_full_rerun_checksums.txt:13` | `tools/ci_js_battery.sh` | `a195434f2574…` | `6ad6dff87fbd…` | 是（evidence/p5d8b_checksums.txt） | a2932900 2026-12-31 |
 
 跨台账冲突（同一路径在册间取值不同 ⇒ 整条排除出现钉清单）：
 
@@ -183,21 +183,21 @@ CTRL rc=0 gates=9 first_red= 门级 d7=0 d8=0 d9=0
 ## 8 与既有账的关系
 
 * `tools/ci_js_battery.sh` 在 **P5d8b 改了字节**（现值 `6ad6dff87fbd`＝新增门 7b 调本脚本九道子门）⇒ P5d6c 那条 `full rc=0 gates=25`（旧字节 `a195434f2574…`）从此只是**历史读数**，不再指着当前字节；当前字节的 smoke／full 读数见 §10 与 HANDOFF 第二百二十四段。
-* 旧的 150 份台账逐字节未动；第 151 份（`evidence/p5d8b_checksums.txt`）是本批新立的**派生**钉，它也进普查语料 ⇒ 台账数／机器条目／match／mismatch 四项读数随 P5d8a 的变化（%d→%d 条目、%d→%d match、%d→%d mismatch）全是这一件新册＋ ci_js_battery.sh 改字节所致，不是旧数据坏了，全部结论走"另立派生件"的路子——沿用 P5d6b"不靠改写历史消掉缺陷"的口径。
+* 旧的 150 份台账逐字节未动；第 151 份（`evidence/p5d8b_checksums.txt`）是本批新立的**派生**钉，它也进普查语料 ⇒ 台账数／机器条目／match／mismatch 四项读数随 P5d8a 的变化（1777→1786 条目、1334→1341 match、14→16 mismatch）全是这一件新册＋ ci_js_battery.sh 改字节所致，不是旧数据坏了，全部结论走"另立派生件"的路子——沿用 P5d6b"不靠改写历史消掉缺陷"的口径。
 * 本文所有读数都是**本地**读数。远端 CI 跑的仍是 `rust.yml`/`pages.yml`，与这 9 道门无关。
 
 ## 9 入库件校验
 
 本批自己的校验单 `evidence/p5d8_ledger_audit_checksums.txt` 用**裸格式**（`sha256sum -c` 可吃），
 因此它自己也在 `--strict` 下可校——这是对复审那条批评的直接回应：新立的账，先做到能被真校。
-P5d8b 后这份自校验单是 **11 件**（新增 `tools/p5d8b_repin.js` 与 `evidence/p5d8b_checksums.txt`），`LC_ALL=C sha256sum --strict --quiet -c evidence/p5d8_ledger_audit_checksums.txt` ⇒ rc=0／stdout 0 行／stderr 0 行。
+**P5d8c 后这份自校验单是 12 件**：P5d8b 从 10 件扩到 11 件（新增 `tools/p5d8b_repin.js` 与 `evidence/p5d8b_checksums.txt`），P5d8c 再加一枚 `evidence/p5d8b_full_rerun.md`（full 重跑账）。清单里每一件都在 `--strict` 下真校：`LC_ALL=C sha256sum --strict --quiet -c evidence/p5d8_ledger_audit_checksums.txt` ⇒ rc=0／stdout 0 行／stderr 0 行。
 
 ## 10 P5d8b 补记：冲突路径的**现值钉**＋接进 ci_js_battery
 
 起因＝本批 §7 盲区 6 自己记下的一句话：**9 条冲突路径整条排除在册外 ⇒ 它们连一份裸格式现值钉都没有**，其中两枚是承重仪器（`tools/gate_installer.js`／`tools/ci_js_battery.sh`）。做法三件：
 
-1. 新派生器 `tools/p5d8b_repin.js`：名单只从 `p5d8_tally.json` 的 `cross_ledger_conflicts` 取（不是手挑），sha 现读盘，只写裸格式；取不到／越界 ⇒ rc=3 拒出半份清单 ⇒ 产出 `evidence/p5d8b_checksums.txt`（%d 条）。
-2. `tools/p5d8_verify.sh` 六门→**九门**：门 7 `repin_derived`（入库钉＝重跑派生件，逐字节）／门 8 `repin_strict`（strict rc=0＋stdout/stderr 零行＋条数＝%d）／门 9 `repin_set_eq`（钉名单与冲突账**集合相等**，且与 `p5d8_current.sha256` 互斥 ⇒ 同一路径不许双册声称）。
+1. 新派生器 `tools/p5d8b_repin.js`：名单只从 `p5d8_tally.json` 的 `cross_ledger_conflicts` 取（不是手挑），sha 现读盘，只写裸格式；取不到／越界 ⇒ rc=3 拒出半份清单 ⇒ 产出 `evidence/p5d8b_checksums.txt`（9 条）。
+2. `tools/p5d8_verify.sh` 六门→**九门**：门 7 `repin_derived`（入库钉＝重跑派生件，逐字节）／门 8 `repin_strict`（strict rc=0＋stdout/stderr 零行＋条数＝9）／门 9 `repin_set_eq`（钉名单与冲突账**集合相等**，且与 `p5d8_current.sha256` 互斥 ⇒ 同一路径不许双册声称）。
 3. `tools/ci_js_battery.sh` 新增门 7b `ledger_battery`：smoke／p5d2／p5d3／full 四档都先跑这九道子门，产物只落 `$OUT/p5d8` 不写仓 ⇒ 门 10 的「仓仍干净」判据不受影响。代价照登：它动了 `ci_js_battery.sh` 的字节 ⇒ 旧 pin 作废，当前字节必须重跑 full（读数见 HANDOFF 第二百二十四段）。
 
 ### 10b 现值钉的内容（派生件；两次独立派生逐字节相同）
