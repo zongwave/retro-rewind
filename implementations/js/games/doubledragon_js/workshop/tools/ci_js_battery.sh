@@ -25,7 +25,9 @@
 #      绝不静默复用别次的运行流；CI runner 用干净 /tmp 天然满足。要把它们挪位得先给 mutate 加 --src
 #      （会动已钉 sha 的仪器，另批办）；
 #   ④ 期望值集中在下面 EXP_* 里：仪器改了读数就得改这里，改这里＝改判据＝必须在 HANDOFF 记账；
-#   ⑤ 本脚本不产出任何游戏侧读数，也不给复刻本体结论；它只保证"仪器没坏＋归档件没坏"。
+#   ⑤ 本脚本不产出任何游戏侧读数，也不给复刻本体结论；它只保证"仪器没坏＋归档件没坏"；
+#   ⑥（P5d6b 加）"校验和绿"必须等于"每一条都被真校"：凡用 sha256sum -c 做门，一律带 --strict，
+#      并让清单条目数本身成为期望值（EXP_MANIFEST_N）——否则"rc=0"可以只是没校到。
 set -euo pipefail
 
 TIER="${1:-smoke}"
@@ -45,6 +47,8 @@ EXP_GI_CELLS=16
 EXP_GI_TALLY='{"BASE":1,"CAUGHT":12,"BLIND":3}'
 EXP_PACK_ARCHIVED=66
 EXP_PACK_LOST=168
+EXP_MANIFEST=evidence/p5d5_pack_manifest.sha256   # P5d6b：p5d5 钉值源的**机器可读**规范化清单
+EXP_MANIFEST_N=4                                  # 条目数（改＝改判据＝记账）
 EXP_RUNS_LINE='r1=20 r2=10 pass=30'
 
 mkdir -p "$OUT"
@@ -88,22 +92,44 @@ print("   assertions=%s cells=%s tally=%s installerSha=%s" % (na, nc, json.dumps
 if python3 -c "$GI_CODE" "$OUT/gate_installer_selftest.json" "$W/tools/gate_installer.js" \
      "$EXP_GI_ASSERTIONS" "$EXP_GI_CELLS" "$EXP_GI_TALLY"; then say "installer_selftest_tally" "ok"; else red "installer_selftest_tally" "断言/格子/期望 tally 与仓内字节不符"; fi
 
-# ---------- 门 3～6：p5d5 归档件的可获取性（issue #2 §7 第 3 条的回归护栏） ----------
+# ---------- 门 3～4：p5d5 归档件的可获取性（issue #2 §7 第 3 条的回归护栏） ----------
 cd "$W"
+SRC_FOR_MANIFEST=evidence/p5d5_pack_checksums.txt   # 钉值源（人读件，本批一字未动）
 run pack_verify "$NODE" tools/p5d5_pack.js --verify
 allgrep pack_verify_counts "$OUT/pack_verify.log" "archived_ok=$EXP_PACK_ARCHIVED/$EXP_PACK_ARCHIVED" "extra=0" "lost_registered=$EXP_PACK_LOST"
 run pack_selfcheck "$NODE" tools/p5d5_pack.js --selfcheck
 allgrep pack_selfcheck_ok "$OUT/pack_selfcheck.log" "SELFCHK ok"
-grep -E '^[0-9a-f]{64}  ' evidence/p5d5_pack_checksums.txt >"$OUT/bare.sha"
-( cd "$W"; sha256sum -c --quiet "$OUT/bare.sha" ) \
-  && say "archive_bare_sha" "ok  ($(wc -l <"$OUT/bare.sha") 条裸格式钉值)" \
-  || red "archive_bare_sha" "归档件 sha 与钉值不符"
-( cd "$W"; grep -E '^(tool|doc): ' evidence/p5d5_pack_checksums.txt \
-    | sed -E 's/^(tool|doc): //; s/[[:space:]]+#.*$//' | sha256sum -c --quiet - ) \
-  && say "archive_prefixed_sha" "ok  (仪器与交底件字节；注：整文件 sha256sum -c 校不到这两行)" \
-  || red "archive_prefixed_sha" "tool:/doc: 钉值与仓内件不符"
+# 门 5～7（P5d6b）：把"第三方一条命令真校全部条目"从话变成事实。
+# 背景（第二百一十八段照登的缺陷）：evidence/p5d5_pack_checksums.txt 是**人读**的交底件，
+# 36 行里只有 2 行是裸格式钉值、2 行带 tool:/doc: 前缀，其余 22 行不是 sha 行；
+# `sha256sum -c 整文件` 会对那 22 行只发一条"WARN"且 **rc 仍为 0** ⇒ "绿"里其实有 32 条没被校。
+# 本批改的不是那个源文件（它保持逐字节不动，218 段的照登对它就永远成立），
+# 而是给它配一份**派生的**机器可读清单 $EXP_MANIFEST（4 条裸格式），三条门各守一头：
+#   门 5 防"源改了没重导出／清单被手改"（cmp 与派生结果逐字节比）；
+#   门 6 是真校：带 --strict ⇒ 有条目格式不对就红，且 stderr 必须零行（告警也算红），不再出现"rc=0 但没校到"；
+#   门 7 是**负对照**：源文件在 --strict 下必须仍 rc≠0；哪天它变绿了本门会红，那时删掉本门并记账。
+derive_manifest(){ grep -E '^[0-9a-f]{64}  |^(tool|doc): ' "$SRC_FOR_MANIFEST" \
+    | sed -E 's/^(tool|doc): //; s/[[:space:]]+#.*$//'; }
+( cd "$W"; derive_manifest >"$OUT/p5d5_manifest.derived"
+  cmp -s "$OUT/p5d5_manifest.derived" "$EXP_MANIFEST" ) \
+  && say archive_manifest_stale "ok  (清单与钉值源派生结果逐字节同)" \
+  || red archive_manifest_stale "$EXP_MANIFEST 与源派生结果不一致（源改了没重导出，或清单被手改）" "$OUT/p5d5_manifest.derived"
+mf_rc=0; ( cd "$W"; LC_ALL=C sha256sum --strict --quiet -c "$EXP_MANIFEST" \
+    >"$OUT/manifest_verify.out" 2>"$OUT/manifest_verify.err" ) || mf_rc=$?
+mf_entries=$(grep -cE '^[0-9a-f]{64}  ' "$W/$EXP_MANIFEST")
+mf_fail=$(grep -c . "$OUT/manifest_verify.out" || true); mf_warn=$(grep -c . "$OUT/manifest_verify.err" || true)
+if [ "$mf_rc" = 0 ] && [ "$mf_fail" = 0 ] && [ "$mf_warn" = 0 ] && [ "$mf_entries" = "$EXP_MANIFEST_N" ]; then
+  say archive_manifest_sha "ok  ($mf_entries/$EXP_MANIFEST_N 条真校：rc=0／失败行 0／stderr 0 行)"
+else
+  red archive_manifest_sha "rc=$mf_rc 条目=$mf_entries/$EXP_MANIFEST_N 失败行=$mf_fail stderr行=$mf_warn" "$OUT/manifest_verify.err"
+fi
+if ( cd "$W"; LC_ALL=C sha256sum --strict --quiet -c evidence/p5d5_pack_checksums.txt >/dev/null 2>&1 ); then
+  red archive_src_strict_red "源文件现在能过 --strict ⇒ P5d6b 照登的缺陷已不存在，删掉本门并在 HANDOFF 记账"
+else
+  say archive_src_strict_red "ok  (负对照：源文件 --strict 仍 rc≠0 ⇒ 清单不是空转)"
+fi
 
-# ---------- 门 7：P5d2 跑批＋汇总＋突变电池 ----------
+# ---------- 门 8：P5d2 跑批＋汇总＋突变电池 ----------
 if [ "$TIER" = p5d2 ] || [ "$TIER" = full ]; then
   clean_or_absent p5d2_clean_home "$D2"
   run p5d2_run_all env OUT="$D2" JOBS="$JOBS" NODE="$NODE" bash tools/p5d2_run_all.sh
@@ -114,7 +140,7 @@ if [ "$TIER" = p5d2 ] || [ "$TIER" = full ]; then
   allgrep p5d2_mutate_tally "$OUT/p5d2_mutate.log" "^TALLY "
 fi
 
-# ---------- 门 8：P5d3 跑批＋汇总（含 X 腿）＋突变电池 ----------
+# ---------- 门 9：P5d3 跑批＋汇总（含 X 腿）＋突变电池 ----------
 if [ "$TIER" = p5d3 ] || [ "$TIER" = full ]; then
   clean_or_absent p5d3_clean_home "$D3"
   if [ ! -d "$D2/r1" ]; then    # X 腿只读 p5d2 的 control_* ⇒ 缺就补那 5 份，不整批重跑
@@ -141,7 +167,7 @@ if [ "$TIER" = p5d3 ] || [ "$TIER" = full ]; then
   allgrep p5d3_mutate_tally "$OUT/p5d3_mutate.log" "^TALLY "
 fi
 
-# ---------- 门 9：跑完仓必须仍干净（探针不许污染被测对象与仓） ----------
+# ---------- 门 10：跑完仓必须仍干净（探针不许污染被测对象与仓） ----------
 if git -C "$W" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   DIRTY="$(git -C "$W" status --porcelain)"
   if [ "$DIRTY" = "$DIRTY0" ]; then

@@ -1,0 +1,20 @@
+# P5d6b 校验和（把"校验和绿"钉成"每一条都被真校"＝p5d5 钉值源的机器可读清单＋三道门）
+# 口径四条：① 钉值源 evidence/p5d5_pack_checksums.txt **逐字节未动**（cmp 对 HEAD 零输出）⇒ 第二百一十八段
+#   照登的"整文件 sha256sum -c 只真校 2/36、rc 仍 0"对那个文件继续成立，本批不改写历史来消掉它；
+#   ② 清单是**派生件**不是第二名册：grep -E '^[0-9a-f]{64}  |^(tool|doc): ' 源 | sed -E 's/^(tool|doc): //; s/[[:space:]]+#.*$//'；
+#   门 5（archive_manifest_stale）用 cmp 防它漂，门 6（archive_manifest_sha）用 --strict＋stderr 零行＋条目数防"rc=0 但没校到"；
+#   ③ 门 7（archive_src_strict_red）是负对照：源文件在 --strict 下必须仍 rc≠0；哪天红了说明缺陷真被修掉，删掉该门并记账；
+#   ④ pin 更替沿用 P5d3 对 gate_installer.js 的先例——旧 tool: 行不改写（那是历史读数的出处），当前字节落在本文件。
+tool: a195434f25748cf841137ae1fcdb7a2b5bad329fc8baf548f90ca036c44ab570  tools/ci_js_battery.sh   # P5d6b 改版（b032415e… 的后继；4 处 hunk，p5d2/p5d3 两段可执行语句一字未动）
+doc:  288ef9d01c95dedbb7cc9fea0d41b95d72909fb4704fcbdc98e807f6fde29a26  evidence/p5d5_pack_manifest.sha256   # 4 条裸格式，无注释无空行
+doc:  86ec8f1a03f4e8401e7a618fe3fa5ff5dcbd2493cbbc4e5fc96e75c5864582b8  evidence/p5d6b_manifest.md   # 改前复现＋三道门＋三例反证＋正例读数＋空行发现
+tool-unchanged: 6551edae3935621c3025f422d0a52a1656bfdf6da98380369531b6ab54b8bc67  evidence/p5d5_pack_checksums.txt   # 钉值源：本批一字未动（本行是"未动"的凭证，非新增判据）
+gates: smoke=12 门（git 检出）／11 门（非 git 检出：repo_clean 记 NA 不计门数）／full=24 门（＝p5d6 的 23＋净增 1）
+reading-smoke: node v22.23.2／364 件 node --check 全过／installer 15 断言＋16 格 {BASE 1,CAUGHT 12,BLIND 3}／pack archived_ok=66/66 extra=0 lost_registered=168／manifest 4/4 真校 rc=0 失败行 0 stderr 0 行／wall=12–15 s
+negative-tests: T-A 源加一行不清单⇒RED archive_manifest_stale rc=1／T-B 错 sha＋同步重导出⇒stale 仍 ok 而 RED archive_manifest_sha rc=1 条目=5/4 失败行=1／T-C 把源洗成 --strict rc=0⇒RED archive_src_strict_red rc=1（三例都在 workshop 的 mktemp 全量副本里跑）
+not-rerun: p5d2/p5d3/full 本批未重跑（要干净 /tmp/p5d2 与 /tmp/p5d3，约 53 min）⇒ p5d6_ci_battery.md 的 full=23 门读数出自脚本字节 b032415e…，现脚本 a195434f…；重跑时期望 gates=24
+finding-coreutils: coreutils 8.32 sha256sum --strict 把**空行**算 improperly formatted（一枚合法 sha 行＋一个空行 ⇒ WARNING: 1 line，rc=1）⇒ 清单禁空行；将来洗源时删空行是必需一步
+# --- 第三方复核（两条命令即可）---
+verify: LC_ALL=C sha256sum --strict --quiet -c evidence/p5d5_pack_manifest.sha256   # 期望零输出 rc=0（4 条全真校）
+verify-gate: bash tools/ci_js_battery.sh    # 缺省 smoke；末行 CI BATTERY ok tier=smoke gates=12（git 检出）
+blind: 不证明复刻本体正确；不证明 CI 已绿（仓内仍无 JS 侧 workflow）；不覆盖 _tests/ 三件；只保证这 4 条 pin 指向的字节没坏，168 条 ABSENT 的账仍在 p5d5_pack.js --verify 与覆盖账里
