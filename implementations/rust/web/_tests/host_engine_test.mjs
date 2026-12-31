@@ -285,6 +285,8 @@ async function armDomain() {
       "(2 x 9 reads + a u8 rotor count per frame) — the same frame is being counted again",
   );
   assert.match(dom.els.hud.textContent, /score \d+ · high \d+/, dom.els.hud.textContent);
+  // ★【P340a】shape only, and knowingly so — this ride never fires, so the number here
+  // is 0 either way. The live scoreboard is `armScore`'s job.
 
   press(dom, "r");
   pump(dom, 2);
@@ -295,6 +297,97 @@ async function armDomain() {
     `  arm domain         : domain · title lit ${titleLit} · rode ${cycles / 47700} frames · ` +
       `hires lit ${hiResLit} · heard ${strobes} strobes`,
   );
+}
+
+/** ★【P340a】A score the witness can actually read. Every arm above rode a life that
+ * never pulled the trigger, so the HUD only ever printed `score 0` and the `score \d+`
+ * match in `armDomain` could not tell a live scoreboard from a painted constant — the
+ * gap 【P336a】..【P339a】 each carried as 「得分样本恒 0」. This arm fires on a fixed
+ * cadence and asks for the two rules the ROM implements — ★a downed flier pays five,
+ * a round costs one★ (`increase_score`/`$5BB8` and `reduce_score`/`$5BE6`) — plus the
+ * HUD repeating the core's own number on ★every★ pump, not merely matching a shape.
+ *
+ * When the pkg links both cores they ride ★the same script★: the ★rules★ come out equal
+ * (+5 up, −1 down) while the ★frames★ differ (first kill at pump 261 nominal frames vs
+ * 286 bus cycles) — the first score-bearing cross-core reading this host has produced.
+ * Every number below is a reading of this deterministic run, not an estimate: `main.js`
+ * advances a fixed amount of core per pump, so the same script must reproduce them on
+ * any pkg — including the one GitHub Pages ships (that is the `arm score (domain)` row
+ * of 【P340b】's hosted reading, which came out byte-for-byte equal to the local build).
+ *
+ * Tooth: freeze the HUD to a constant in `main.js` and the per-pump agreement goes red;
+ * stop forwarding the fire key and the first kill never happens.
+ */
+const SCORE_PUMPS = 1400;
+/// What one downed flier adds, and what one round costs. Pinned as a rule, checked on
+/// ★every★ transition — not just as a total a compensating pair of errors could fake.
+const SCORE_KILL_PAYS = 5;
+const SCORE_SHOT_COSTS = 1;
+/** The ride, measured: which pump the first kill lands on, how many kills and rounds the
+ * script produces, the highest score it shows and where, and where it ends. */
+const SCORE_SCRIPT = {
+  domain: { firstKill: 261, kills: 9, costs: 41, max: 6, maxAt: 792, final: 4 },
+  semantic: { firstKill: 286, kills: 9, costs: 45, max: 8, maxAt: 431, final: 0 },
+};
+
+async function armScore() {
+  const engines = ["domain"];
+  if (flavour()) engines.push("semantic");
+  for (const engine of engines) {
+    const want = SCORE_SCRIPT[engine];
+    const dom = await boot(`?debug&engine=${engine}`);
+    const s = () => dom.win.__sabotage.stats();
+    assert.equal(s().engine, engine, `?engine=${engine} must be answered by that core`);
+    press(dom, "y");
+    release(dom, "y");
+    pump(dom, 10);
+    assert.equal(s().score, 0, "a fresh life opens at zero");
+    let last = 0;
+    let kills = 0;
+    let costs = 0;
+    let max = 0;
+    let maxAt = -1;
+    let firstKill = -1;
+    let hudMismatches = 0;
+    let keyLoops = 0;
+    for (let i = 0; i < SCORE_PUMPS; i += 1) {
+      if (i % 7 < 3) press(dom, " ");
+      else release(dom, " ");
+      pump(dom, 1);
+      const score = s().score;
+      const hud = /^score (\d+) · high (\d+)$/.exec(dom.els.hud.textContent);
+      if (!hud || Number(hud[1]) !== score || Number(hud[2]) !== s().highScore) hudMismatches += 1;
+      if (s().waiting) keyLoops += 1;
+      if (score !== last) {
+        const delta = score - last;
+        if (delta > 0) {
+          assert.equal(delta, SCORE_KILL_PAYS, `pump ${i}: a downed flier must pay exactly ${SCORE_KILL_PAYS}, got ${delta}`);
+          kills += 1;
+          if (firstKill < 0) firstKill = i;
+        } else {
+          assert.equal(-delta, SCORE_SHOT_COSTS, `pump ${i}: a round must cost exactly ${SCORE_SHOT_COSTS}, got ${-delta}`);
+          costs += 1;
+        }
+        if (score > max) {
+          max = score;
+          maxAt = i;
+        }
+        last = score;
+      }
+    }
+    assert.equal(hudMismatches, 0, `★the HUD must print the core's own score on every pump (${hudMismatches} pumps did not)`);
+    assert.equal(keyLoops, 0, "this script must stay inside one life, or the numbers below describe something else");
+    assert.equal(firstKill, want.firstKill, "which pump the first downed flier lands on");
+    assert.equal(kills, want.kills, "how many fliers the script downed");
+    assert.equal(costs, want.costs, "how many rounds it paid for");
+    assert.equal(max, want.max, "the highest score the HUD ever showed");
+    assert.equal(maxAt, want.maxAt, "and the pump it was reached on");
+    assert.equal(s().score, want.final, "the score the ride ends on");
+    console.log(
+      `  arm score (${engine.padEnd(8)}) : +${SCORE_KILL_PAYS} at pump ${firstKill} · ` +
+        `${kills} kills / ${costs} rounds · max ${max} @${maxAt} · HUD agreed all ${SCORE_PUMPS} pumps`,
+    );
+  }
 }
 
 /** A `pkg/` built before 【P204a】 exports no `domain` constructor. Without the
@@ -413,7 +506,7 @@ async function armOracleAsk() {
   }
 }
 
-for (const arm of [armDefault, armDomain, armOracleAsk, armStalePkg, armTypo]) {
+for (const arm of [armDefault, armDomain, armOracleAsk, armScore, armStalePkg, armTypo]) {
   await arm();
 }
 console.log("web host core choice: PASS");
