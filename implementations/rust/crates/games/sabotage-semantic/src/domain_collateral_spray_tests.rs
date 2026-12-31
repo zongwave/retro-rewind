@@ -27494,3 +27494,2129 @@ fn four_of_the_seven_call_sites_can_never_pay_the_velocity_carry_and_three_can()
         "★★永不出进位的四枚现场"
     );
 }
+
+// ============================================================================
+// P329 工装：★槽分配的边界★——预算 `$0F` 对十四枚槽、放弃支、强占支
+// （issue #1 的 P1「give-up／overflow／forced-slot／budget exhaustion／fragment-kind
+// differences」最后一档，P327/P328 都只走到「放弃」为止）。
+// ============================================================================
+
+/// P329 工装：`shrp_status` 的基址与槽数（`$5896..$58A3` 整十四枚）。
+const P329_SLOT_BASE: u16 = 0x5896;
+const P329_SLOT_COUNT: usize = 14;
+
+/// P329 工装：槽扫描预算所在的零页格（`$0074`，`$5182..$5184` 每枚摆进 `$0F`）。
+const P329_BUDGET_ZP: u16 = 0x0074;
+
+/// P329 工装：★预算装弹点★（`LDA #$0F`）——一枚步的槽扫描从这一刻起算，
+/// 此刻 `Y` 已经是本枚的碎片种类（`$517E LDA $526C,Y`→`$5181 TAY`）。
+const P329_ARM: u16 = 0x5182;
+/// P329 工装：扫描圈顶（`INX`）。
+const P329_LOOP_TOP: u16 = 0x5186;
+/// P329 工装：★回绕支★（`CPX #$0E` 的 `BCC` 没跳才走到：`LDX #$00`）。
+const P329_WRAP: u16 = 0x518B;
+/// P329 工装：读槽（`LDA $5896,X`）——★试一格记一次★。
+const P329_PROBE: u16 = 0x518D;
+/// P329 工装：占用支（`DEC $74`）。
+const P329_DEC: u16 = 0x5194;
+/// P329 工装：★预算归零门★（`CPY #$03`）——走到这儿＝十五次试格全撞上占用。
+const P329_GATE: u16 = 0x5198;
+/// P329 工装：★放弃支★（`JMP $525A`＝种类 < 3 且预算已光）。
+const P329_GIVE_UP: u16 = 0x519C;
+/// P329 工装：★用槽支★（`TYA`）——★强占与捡空槽在这一枚之前分不开★。
+const P329_USE: u16 = 0x519F;
+
+/// P329 工装：一枚扫描的结果档位——`0`＝捡到空槽、`1`＝★强占活槽★、`2`＝★放弃★、
+/// `3`＝扫描没收尾（只可能出现在未收尾的调用里）。
+const P329_FREE: u8 = 0;
+const P329_FORCED: u8 = 1;
+const P329_GAVE_UP: u8 = 2;
+const P329_OPEN: u8 = 3;
+
+/// P329 工装：一块板面（十四枚槽的七张表），★issue #1 要的「终局板面」就是这个★。
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+struct P329Board {
+    /// `shrp_status($5896)`＝★种类本身就是状态★（`$51A0` 写进去的是 `Y`＝种类）。
+    status: [u8; P329_SLOT_COUNT],
+    /// `shrp_y($587A)`。
+    y: [u8; P329_SLOT_COUNT],
+    /// `shrp_xhi($585E)`。
+    xhi: [u8; P329_SLOT_COUNT],
+    /// `shrp_xlo_x8($5850)`。
+    xlo: [u8; P329_SLOT_COUNT],
+    /// `shrp_xvel($586C)`。
+    xvel: [u8; P329_SLOT_COUNT],
+    /// `shrp_yvel($5888)`。
+    yvel: [u8; P329_SLOT_COUNT],
+    /// `shrp_color($58A4)`。
+    color: [u8; P329_SLOT_COUNT],
+}
+
+/// P329 工装：现抄一块板面。
+fn p329_board(m: &SemanticMachine) -> P329Board {
+    let mut board = P329Board::default();
+    for slot in 0..P329_SLOT_COUNT {
+        let index = u16::try_from(slot).unwrap_or(0);
+        board.status[slot] = m.peek(P329_SLOT_BASE + index);
+        board.y[slot] = m.peek(0x587A + index);
+        board.xhi[slot] = m.peek(0x585E + index);
+        board.xlo[slot] = m.peek(0x5850 + index);
+        board.xvel[slot] = m.peek(0x586C + index);
+        board.yvel[slot] = m.peek(0x5888 + index);
+        board.color[slot] = m.peek(0x58A4 + index);
+    }
+    board
+}
+
+/// P329 工装：一块板面里★被占★的槽号（★`status >= 3` 才算占——ROM 的判据就是
+/// `$5190 CMP #$03`＋看 C 的 `BCC`，种类 1/2 的弹片在分配器眼里＝空槽★）。
+fn p329_occupied_slots(board: &P329Board) -> Vec<u8> {
+    (0..P329_SLOT_COUNT)
+        .filter(|&slot| board.status[slot] >= 3)
+        .map(|slot| u8::try_from(slot).unwrap_or(0))
+        .collect()
+}
+
+/// P329 工装：一枚步的★槽扫描逐枚账★（全部采于指令执行前，口径同 P326-P328）。
+#[derive(Clone, Copy, Default)]
+struct P329Scan {
+    /// 发起这次调用的现场（`$4D46` 等七枚之一；`0`＝没归上账）。
+    caller: u16,
+    /// `shrp_type($52E2)`。
+    spawn_type: u8,
+    /// 本枚种类＝`$5182` 之前的 `Y`。
+    kind: u8,
+    /// 种类该等于 `shrp_frag_type($526C + (rng_lo & $0F) + shrp_type_x16)`——现抄的那一格。
+    frag_probe: u8,
+    /// `$5182` 之前的 RNG 两枚／`shrp_type_x16($52E7)`／剩余枚数 `$52E6`。
+    rng_lo: u8,
+    rng_hi: u8,
+    type_x16: u8,
+    left: u8,
+    /// 进门带进来的 `X`（★同一枚调用里是上一枚落脚的槽★，首枚才是 `shrp_prev_slot`）。
+    start_x: u8,
+    /// 头一枚试的槽／最后一枚试的槽。
+    first_x: u8,
+    last_x: u8,
+    /// 试格次数（`$518D` 到访）／圈顶次数（`$5186`）／回绕次数（`$518B`）／占用次数（`$5194`）。
+    tries: u8,
+    loops: u8,
+    wraps: u8,
+    occupied: u8,
+    /// 最后一次 `DEC $74`★之前★的预算。
+    budget_before_dec: u8,
+    /// ★归零门那一刻★的 `$0074`（没走到归零门＝`$FF`）。
+    budget_at_gate: u8,
+    /// 走到 `$5198`＝★预算归零★。
+    gate: bool,
+    /// 结果档位（`P329_FREE`/`P329_FORCED`/`P329_GAVE_UP`/`P329_OPEN`）。
+    outcome: u8,
+    /// 落脚的槽／落脚那一刻槽里的旧 `status`。
+    slot: u8,
+    old_status: u8,
+    /// `$5182` 之前十四枚 `status` 的快照（★「全占」的判据★）。
+    statuses: [u8; P329_SLOT_COUNT],
+}
+
+impl P329Scan {
+    /// 快照里★被占★的槽数。
+    fn full(&self) -> bool {
+        self.statuses.iter().all(|&status| status >= 3)
+    }
+}
+
+/// P329 工装：槽扫描的总账＋闭式审计。
+#[derive(Default)]
+struct P329Tally {
+    scans: usize,
+    uses_free: usize,
+    uses_forced: usize,
+    give_ups: usize,
+    /// 走到 `$5198` 的次数＝★放弃＋强占★。
+    gates: usize,
+    tries_hist: BTreeMap<u8, usize>,
+    kind_hist: BTreeMap<u8, usize>,
+    type_hist: BTreeMap<u8, usize>,
+    /// ★归零门现场★的种类分布／`type` 分布（★「种类差异」那一问的实测面★）。
+    gate_kinds: BTreeMap<u8, usize>,
+    gate_types: BTreeMap<u8, usize>,
+    /// 归零门现场落脚槽的分布／强占现场的落脚槽分布。
+    gate_slots: BTreeMap<u8, usize>,
+    forced_slots: BTreeMap<u8, usize>,
+    /// 归零门现场的逐枚账（issue #1 要的 per-fragment accounting）。
+    gate_rows: Vec<P329Scan>,
+    /// 强占现场的逐枚账。
+    forced_rows: Vec<P329Scan>,
+    /// 每枚现场各走了多少枚扫描、其中多少枚归零。
+    per_caller: BTreeMap<u16, (usize, usize)>,
+    /// 调用中途离开例程／扫描没收尾的次数（★必须为零，否则账不可信★）。
+    unclosed_calls: usize,
+    scans_unclosed: usize,
+    /// 闭式破口计数（★全为零＝下面那些断言的靠山★）。
+    breaches: BTreeMap<&'static str, usize>,
+}
+
+impl P329Tally {
+    /// 记一枚扫描，★顺手把闭式全查一遍★——破口清单为空＝证人钉住的东西。
+    fn absorb(&mut self, scan: &P329Scan) {
+        self.scans += 1;
+        *self.tries_hist.entry(scan.tries).or_default() += 1;
+        *self.kind_hist.entry(scan.kind).or_default() += 1;
+        *self.type_hist.entry(scan.spawn_type).or_default() += 1;
+        let entry = self.per_caller.entry(scan.caller).or_default();
+        entry.0 += 1;
+        if scan.gate {
+            entry.1 += 1;
+        }
+        match scan.outcome {
+            P329_FREE => self.uses_free += 1,
+            P329_FORCED => {
+                self.uses_forced += 1;
+                *self.forced_slots.entry(scan.slot).or_default() += 1;
+                self.forced_rows.push(*scan);
+            }
+            P329_GAVE_UP => self.give_ups += 1,
+            _ => {
+                *self
+                    .breaches
+                    .entry("扫描没走到用槽也没走到放弃")
+                    .or_default() += 1;
+            }
+        }
+        if scan.gate {
+            self.gates += 1;
+            *self.gate_kinds.entry(scan.kind).or_default() += 1;
+            *self.gate_types.entry(scan.spawn_type).or_default() += 1;
+            *self.gate_slots.entry(scan.slot).or_default() += 1;
+            self.gate_rows.push(*scan);
+        }
+        // ── 闭式：预算 15 vs 槽 14 ──
+        if scan.gate != (scan.tries == 15) {
+            *self
+                .breaches
+                .entry("预算归零与「试满十五格」不同真假")
+                .or_default() += 1;
+        }
+        if scan.gate && scan.occupied != 15 {
+            *self.breaches.entry("归零门的占用次数不是十五").or_default() += 1;
+        }
+        if scan.gate != scan.full() {
+            *self
+                .breaches
+                .entry("预算归零与「十四枚槽全占」不同真假")
+                .or_default() += 1;
+        }
+        if scan.gate && scan.budget_at_gate != 0 {
+            *self.breaches.entry("归零门的 $0074 不是零").or_default() += 1;
+        }
+        // ★回绕次数的闭式★：`$5186 INX` 每枚试格前加一，加到 `$0E` 就被 `$518B` 抹成
+        // `$00` ⇒ 试了 `tries` 格就绕了 `(start_x + tries) / 14` 次（整除）。
+        // 归零门必有 `tries == 15`，于是★只有从槽 `$0D` 起扫★的那一枚绕两次，其余一枚。
+        let want_wraps =
+            u8::try_from(u16::from(scan.start_x) + u16::from(scan.tries)).unwrap_or(0xFF) / 14;
+        if scan.wraps != want_wraps {
+            *self
+                .breaches
+                .entry("回绕次数不合 (start_x + tries) / 14")
+                .or_default() += 1;
+        }
+        if scan.gate && scan.wraps != 1 + u8::from(scan.start_x == 13) {
+            *self.breaches.entry("归零门的回绕次数不对").or_default() += 1;
+        }
+        if scan.gate && scan.slot != scan.first_x {
+            *self
+                .breaches
+                .entry("归零门落脚不是本枚扫描的头一枚槽")
+                .or_default() += 1;
+        }
+        if !scan.gate && scan.tries != scan.occupied + 1 {
+            *self
+                .breaches
+                .entry("没归零的扫描试格数不等于占用数加一")
+                .or_default() += 1;
+        }
+        if scan.tries > 15 {
+            *self.breaches.entry("试格次数超过预算十五").or_default() += 1;
+        }
+        if scan.occupied != 0 && u16::from(scan.budget_before_dec) + u16::from(scan.occupied) != 16
+        {
+            *self
+                .breaches
+                .entry("DEC 之前的预算不是 16 减占用序号")
+                .or_default() += 1;
+        }
+        if scan.outcome == P329_GAVE_UP && scan.kind >= 3 {
+            *self.breaches.entry("放弃支撞上种类 >= 3").or_default() += 1;
+        }
+        if scan.outcome == P329_FORCED && scan.kind < 3 {
+            *self.breaches.entry("强占支撞上种类 < 3").or_default() += 1;
+        }
+        if scan.outcome == P329_FORCED && !scan.gate {
+            *self.breaches.entry("没归零也强占了活槽").or_default() += 1;
+        }
+        if scan.outcome == P329_FREE && scan.old_status >= 3 {
+            *self
+                .breaches
+                .entry("捡空槽那支撞上 status >= 3")
+                .or_default() += 1;
+        }
+        if scan.kind != scan.frag_probe {
+            *self
+                .breaches
+                .entry("种类不合 shrp_frag_type 现抄格")
+                .or_default() += 1;
+        }
+        if scan.loops < scan.tries {
+            *self.breaches.entry("圈顶次数少于试格次数").or_default() += 1;
+        }
+    }
+
+    /// 把另一本账并进来（★探针跨格累加用★）。
+    fn merge(&mut self, other: &P329Tally) {
+        self.scans += other.scans;
+        self.uses_free += other.uses_free;
+        self.uses_forced += other.uses_forced;
+        self.give_ups += other.give_ups;
+        self.gates += other.gates;
+        self.unclosed_calls += other.unclosed_calls;
+        self.scans_unclosed += other.scans_unclosed;
+        for (key, value) in &other.tries_hist {
+            *self.tries_hist.entry(*key).or_default() += value;
+        }
+        for (key, value) in &other.kind_hist {
+            *self.kind_hist.entry(*key).or_default() += value;
+        }
+        for (key, value) in &other.type_hist {
+            *self.type_hist.entry(*key).or_default() += value;
+        }
+        for (key, value) in &other.gate_kinds {
+            *self.gate_kinds.entry(*key).or_default() += value;
+        }
+        for (key, value) in &other.gate_types {
+            *self.gate_types.entry(*key).or_default() += value;
+        }
+        for (key, value) in &other.gate_slots {
+            *self.gate_slots.entry(*key).or_default() += value;
+        }
+        for (key, value) in &other.forced_slots {
+            *self.forced_slots.entry(*key).or_default() += value;
+        }
+        for (key, value) in &other.per_caller {
+            let entry = self.per_caller.entry(*key).or_default();
+            entry.0 += value.0;
+            entry.1 += value.1;
+        }
+        for (key, value) in &other.breaches {
+            *self.breaches.entry(*key).or_default() += value;
+        }
+        self.gate_rows.extend(other.gate_rows.iter().copied());
+        self.forced_rows.extend(other.forced_rows.iter().copied());
+    }
+
+    /// 破口清单（空＝干净）。
+    fn clean(&self) -> Vec<&'static str> {
+        self.breaches
+            .iter()
+            .filter(|(_, count)| **count != 0)
+            .map(|(name, _)| *name)
+            .collect()
+    }
+}
+
+/// P329 工装：逐指令观察器——把一枚步的槽扫描拼成 [`P329Scan`] 并交给总账。
+#[derive(Default)]
+struct P329Walk {
+    tally: P329Tally,
+    scan: P329Scan,
+    /// ★全部★扫描的逐枚账（不只边界现场），供逐行证人取用。
+    rows: Vec<P329Scan>,
+    in_scan: bool,
+    /// 扫描开了头却没收尾的次数（★调用中途离开例程才会涨★）。
+    scans_unclosed: usize,
+}
+
+impl P329Walk {
+    /// 在★指令执行前★看一眼当前 `pc`。`caller`＝本次调用的现场地址。
+    fn observe(&mut self, m: &SemanticMachine, caller: u16) {
+        let pc = m.cpu.pc;
+        if pc == P329_ARM {
+            if self.in_scan {
+                self.scans_unclosed += 1;
+            }
+            let mut statuses = [0u8; P329_SLOT_COUNT];
+            for (slot, cell) in statuses.iter_mut().enumerate() {
+                *cell = m.peek(P329_SLOT_BASE + u16::try_from(slot).unwrap_or(0));
+            }
+            let index_lo = u16::from(m.peek(RNG_LO) & 0x0F);
+            let index_type = u16::from(m.peek(0x52E7));
+            self.scan = P329Scan {
+                caller,
+                spawn_type: m.peek(0x52E2),
+                kind: m.cpu.y,
+                frag_probe: m.peek(0x526C + index_lo + index_type),
+                rng_lo: m.peek(RNG_LO),
+                rng_hi: m.peek(RNG_HI),
+                type_x16: m.peek(0x52E7),
+                left: m.peek(0x52E6),
+                start_x: m.cpu.x,
+                statuses,
+                budget_at_gate: 0xFF,
+                outcome: P329_OPEN,
+                ..Default::default()
+            };
+            self.in_scan = true;
+            return;
+        }
+        if !self.in_scan {
+            return;
+        }
+        let x = usize::from(m.cpu.x);
+        let slot_status = |machine: &SemanticMachine| -> u8 {
+            if x < P329_SLOT_COUNT {
+                machine.peek(P329_SLOT_BASE + u16::try_from(x).unwrap_or(0))
+            } else {
+                0xFF
+            }
+        };
+        match pc {
+            P329_LOOP_TOP => self.scan.loops += 1,
+            P329_WRAP => self.scan.wraps += 1,
+            P329_PROBE => {
+                self.scan.tries += 1;
+                if self.scan.tries == 1 {
+                    self.scan.first_x = m.cpu.x;
+                }
+                self.scan.last_x = m.cpu.x;
+            }
+            P329_DEC => {
+                self.scan.occupied += 1;
+                self.scan.budget_before_dec = m.peek(P329_BUDGET_ZP);
+            }
+            P329_GATE => {
+                self.scan.gate = true;
+                self.scan.budget_at_gate = m.peek(P329_BUDGET_ZP);
+            }
+            P329_USE => {
+                self.scan.slot = m.cpu.x;
+                self.scan.old_status = slot_status(m);
+                self.scan.outcome = if self.scan.old_status >= 3 {
+                    P329_FORCED
+                } else {
+                    P329_FREE
+                };
+                self.tally.absorb(&self.scan);
+                self.rows.push(self.scan);
+                self.in_scan = false;
+            }
+            P329_GIVE_UP => {
+                self.scan.slot = m.cpu.x;
+                self.scan.old_status = slot_status(m);
+                self.scan.outcome = P329_GAVE_UP;
+                self.tally.absorb(&self.scan);
+                self.rows.push(self.scan);
+                self.in_scan = false;
+            }
+            _ => {}
+        }
+    }
+}
+
+/// P329 工装：一块★会开枪★的 ride，专记槽扫描（开局/动词全交给游戏，口径同
+/// [`p328_ride_sites`]）。返回总账、★末帧调用返回时的板面★、★收车时的板面★与实际帧数。
+fn p329_ride_slots(
+    seed: u32,
+    frames: u32,
+    scene: P328Scene,
+    tape: Tape,
+) -> (P329Tally, P329Board, P329Board, u32) {
+    let mut m = boot_quiet_game(seed);
+    seed_rng(&mut m, seed);
+    match scene {
+        P328Scene::Bare => {}
+        P328Scene::Bomber => seed_bomber_wave(&mut m),
+        P328Scene::Para => p328_seed_para_wave(&mut m),
+    }
+    let was_fused = m.defuse_routines(true);
+    let mut walk = P329Walk::default();
+    let mut frames_run = 0u32;
+    let mut board_at_return = P329Board::default();
+    let mut unclosed_calls = 0usize;
+    for frame in 0..frames {
+        match tape {
+            Tape::Quiet => {}
+            Tape::Fire { aim, on, period } => {
+                m.set_paddle(0, aim);
+                m.button_down(0, frame % period < on);
+            }
+            Tape::Sweep { on, period, sweep } => {
+                let phase = std::f64::consts::TAU * f64::from(frame) / sweep;
+                m.set_paddle(0, 0.5 + 0.45 * phase.sin());
+                m.button_down(0, frame % period < on);
+            }
+        }
+        let mut pending: Option<u16> = None;
+        let mut open: Option<u16> = None;
+        let mut steps = 0u64;
+        loop {
+            let pc = m.cpu.pc;
+            if P328_SITES.contains(&pc) {
+                pending = Some(pc);
+            }
+            if pc == P328_ADD_SHRAPNEL && open.is_none() {
+                open = pending;
+            }
+            walk.observe(&m, open.unwrap_or(0));
+            if let Some(caller) = open {
+                if P328_RETURNS.contains(&pc) {
+                    board_at_return = p329_board(&m);
+                    let _ = caller;
+                    open = None;
+                    if walk.in_scan {
+                        walk.scans_unclosed += 1;
+                        walk.in_scan = false;
+                    }
+                }
+            }
+            m.step();
+            steps += 1;
+            assert!(
+                !m.cpu.crashed,
+                "P329 种子 {seed} 第 {frame} 帧：走查把机器跑崩在 pc {:#06X}（帧内第 {steps} 条）",
+                m.cpu.pc
+            );
+            if m.cpu.pc == MAIN || m.cpu.pc == KEYLOOP || steps >= 400_000 {
+                break;
+            }
+        }
+        if open.is_some() {
+            unclosed_calls += 1;
+        }
+        frames_run += 1;
+        if m.cpu.pc != MAIN {
+            break;
+        }
+    }
+    let board_end = p329_board(&m);
+    walk.tally.unclosed_calls = unclosed_calls;
+    m.defuse_routines(was_fused);
+    (walk.tally, board_at_return, board_end, frames_run)
+}
+
+/// P329 工装：一次★满板枪炸★的整本账。
+#[derive(Default)]
+struct P329FullBurst {
+    /// 摆好板面、`JSR` 之前的十四枚槽。
+    before: P329Board,
+    /// 回到 `$6C30` 时的十四枚槽（★issue #1 要的 final board state★）。
+    after: P329Board,
+    /// 逐枚槽扫描账（★issue #1 要的 per-fragment accounting★）。
+    rows: Vec<P329Scan>,
+    tally: P329Tally,
+    /// `$6C2D` 现场栈上六枚（浅→深）＝调用者摆的六枚参数。
+    stack: Vec<u8>,
+    /// 走完这枚调用花掉的指令条数。
+    steps: usize,
+}
+
+/// P329 工装：把十四枚槽摆成★全占★（每枚 `status >= 3`），再放一次枪炸 `$6C2D`
+/// （`type` 恒 `#$04`＝唯一「一次十四枚以上」的现场）——★捡空槽／强占／放弃三支
+/// 在同一次调用里就能一次看全★。
+///
+/// ★摆出来的是可达形状★：`status` 写的正是 `$51A0` 会写进去的种类值 3..=6，
+/// 位置/速度/颜色也全是 ROM 自己会写的形状；★「十四枚全占」这件事的自然可达性
+/// 不需要这里假设——放弃支本身就等价于全占（`$5192`/`$5196` 的闭式），
+/// ride 里每一枚放弃都是一次实测的全占现场。
+fn p329_full_burst(seed: u32, kinds: [u8; P329_SLOT_COUNT]) -> P329FullBurst {
+    let mut m = boot_quiet_game(seed);
+    m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+    m.poke(RNG_HI, seed.wrapping_mul(0x5F).wrapping_add(0x7B) as u8);
+    seed_bomber_wave(&mut m);
+    let was_fused = m.defuse_routines(true);
+    assert!(
+        m.run_until(|pc| pc == P327_EXPLODE_GUN, 40_000_000).is_ok(),
+        "P329 种子 {seed}：走不到枪炸边 `$6C06`"
+    );
+    assert!(
+        m.run_until(|pc| pc == P327_GUN_CALL, 400_000)
+            .is_ok_and(|_| m.cpu.pc == P327_GUN_CALL),
+        "P329 种子 {seed}：`explode_gun` 没走到 `$6C2D`"
+    );
+    let sp = m.cpu.sp;
+    let stack: Vec<u8> = (1..=6u16)
+        .map(|index| m.peek(0x0100 + u16::from(sp) + index))
+        .collect();
+    for (slot, &kind) in kinds.iter().enumerate() {
+        let index = u16::try_from(slot).unwrap_or(0);
+        let offset = u8::try_from(slot).unwrap_or(0);
+        m.poke(P329_SLOT_BASE + index, kind);
+        m.poke(0x587A + index, 0x40 + offset);
+        m.poke(0x585E + index, 0);
+        m.poke(0x5850 + index, offset * 8);
+        m.poke(0x586C + index, 1);
+        m.poke(0x5888 + index, 2);
+        m.poke(0x58A4 + index, 5);
+    }
+    let before = p329_board(&m);
+    let mut walk = P329Walk::default();
+    let mut steps = 0usize;
+    let mut reached_return = false;
+    for tick in 0..2_000_000u64 {
+        if m.cpu.pc == P327_GUN_RETURN {
+            reached_return = true;
+            break;
+        }
+        walk.observe(&m, P327_GUN_CALL);
+        m.step();
+        steps += 1;
+        assert!(
+            !m.cpu.crashed,
+            "P329 种子 {seed} 满板枪炸：走查把机器跑崩在 pc {:#06X}（第 {tick} 条）",
+            m.cpu.pc
+        );
+    }
+    assert!(
+        reached_return,
+        "P329 种子 {seed} 满板枪炸：两百万条指令也没回到 `$6C30`"
+    );
+    let after = p329_board(&m);
+    assert_eq!(
+        walk.scans_unclosed, 0,
+        "P329 种子 {seed} 满板枪炸：有扫描没收尾"
+    );
+    m.defuse_routines(was_fused);
+    P329FullBurst {
+        before,
+        after,
+        rows: walk.rows,
+        tally: walk.tally,
+        stack,
+        steps,
+    }
+}
+
+/// P329 探针（★`#[ignore]`★）：★槽分配的边界★到底哪几支上得了板？
+///
+/// ①自然 ride：三场景 × 三带 × 种子 0..8 × 900 帧，看预算归零门到访多少枚、
+/// 归零时的种类分布（★种类 < 3 只能放弃，>= 3 才可能强占★）、以及有没有一枚强占；
+/// ②满板枪炸：十四枚全占＋`type 4` 的十四枚以上 ⇒ 强占支与放弃支该在同一次调用里齐活。
+#[test]
+#[ignore = "P329 probe: slot-allocation boundary census (budget exhaustion vs forced slot)"]
+fn p329_probe_which_slot_allocation_boundaries_a_real_board_pays() {
+    let scenes: [(&str, P328Scene); 3] = [
+        ("bare", P328Scene::Bare),
+        ("bomber", P328Scene::Bomber),
+        ("para", P328Scene::Para),
+    ];
+    let tapes: [(&str, Tape); 3] = [
+        ("quiet", Tape::Quiet),
+        (
+            "fire",
+            Tape::Fire {
+                aim: 0.5,
+                on: 3,
+                period: 4,
+            },
+        ),
+        (
+            "sweep",
+            Tape::Sweep {
+                on: 3,
+                period: 4,
+                sweep: 96.0,
+            },
+        ),
+    ];
+    let mut grand = P329Tally::default();
+    let mut grids = 0usize;
+    let mut grids_with_gate = 0usize;
+    let mut grids_full_at_end = 0usize;
+    for (slabel, scene) in scenes {
+        for (tlabel, tape) in tapes {
+            for seed in 0..8u32 {
+                let started = std::time::Instant::now();
+                let (tally, board_at_return, board_end, frames) =
+                    p329_ride_slots(seed, 900, scene, tape);
+                let occupied_end = p329_occupied_slots(&board_end);
+                let secs = started.elapsed().as_secs_f64();
+                grids += 1;
+                if tally.gates != 0 {
+                    grids_with_gate += 1;
+                }
+                if occupied_end.len() == P329_SLOT_COUNT {
+                    grids_full_at_end += 1;
+                }
+                println!(
+                    "=== {slabel}/{tlabel}/seed {seed}: {frames} 帧 {secs:.1}s \
+                     扫描 {} 空槽 {} 强占 {} 放弃 {} 归零门 {} 未收尾 {}/{} \
+                     试格 {:?} 归零种类 {:?} 归零type {:?} 归零槽 {:?} 强占槽 {:?} \
+                     破口 {:?} 收车占槽 {} 返回时占槽 {} 种类 {:?} type {:?}",
+                    tally.scans,
+                    tally.uses_free,
+                    tally.uses_forced,
+                    tally.give_ups,
+                    tally.gates,
+                    tally.unclosed_calls,
+                    tally.scans_unclosed,
+                    tally.tries_hist,
+                    tally.gate_kinds,
+                    tally.gate_types,
+                    tally.gate_slots,
+                    tally.forced_slots,
+                    tally.clean(),
+                    occupied_end.len(),
+                    p329_occupied_slots(&board_at_return).len(),
+                    tally.kind_hist,
+                    tally.type_hist,
+                );
+                for (caller, (count, gated)) in &tally.per_caller {
+                    println!("    现场 {caller:#06X} 扫描 {count} 归零 {gated}");
+                }
+                grand.merge(&tally);
+            }
+        }
+    }
+    println!(
+        "=== 自然 ride 汇总：格 {grids}／有归零门的格 {grids_with_gate}／收车即全占的格 \
+         {grids_full_at_end}｜扫描 {} 空槽 {} 强占 {} 放弃 {} 归零门 {} \
+         归零种类 {:?} 归零type {:?} 试格 {:?} 破口 {:?}",
+        grand.scans,
+        grand.uses_free,
+        grand.uses_forced,
+        grand.give_ups,
+        grand.gates,
+        grand.gate_kinds,
+        grand.gate_types,
+        grand.tries_hist,
+        grand.clean(),
+    );
+    for row in grand.gate_rows.iter().take(24) {
+        println!(
+            "  归零行 现场 {:#06X} type {} type_x16 {:#04X} 种类 {} 剩余 {} RNG {:#04X}/{:#04X} \
+             进圈 X {} 首槽 {} 末槽 {} 试 {} 圈 {} 绕 {} 占 {} 归零前预算 {} \
+             结果 {} 落脚 {} 旧 status {} 快照 {:?}",
+            row.caller,
+            row.spawn_type,
+            row.type_x16,
+            row.kind,
+            row.left,
+            row.rng_lo,
+            row.rng_hi,
+            row.start_x,
+            row.first_x,
+            row.last_x,
+            row.tries,
+            row.loops,
+            row.wraps,
+            row.occupied,
+            row.budget_at_gate,
+            row.outcome,
+            row.slot,
+            row.old_status,
+            row.statuses,
+        );
+    }
+    let full_sets: [(&str, [u8; P329_SLOT_COUNT]); 4] = [
+        ("3456 循环", [3, 4, 5, 6, 3, 4, 5, 6, 3, 4, 5, 6, 3, 4]),
+        ("6543 循环", [6, 5, 4, 3, 6, 5, 4, 3, 6, 5, 4, 3, 6, 5]),
+        ("全 3", [3u8; P329_SLOT_COUNT]),
+        ("全 6", [6u8; P329_SLOT_COUNT]),
+    ];
+    for (label, kinds) in full_sets {
+        for seed in 0..4u32 {
+            let burst = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                p329_full_burst(seed, kinds)
+            })) {
+                Ok(burst) => burst,
+                Err(_) => {
+                    println!("★满板 {label} 种子 {seed}：走不到枪炸现场");
+                    continue;
+                }
+            };
+            let stolen: Vec<u8> = (0..P329_SLOT_COUNT)
+                .filter(|&slot| burst.after.y[slot] != burst.before.y[slot])
+                .map(|slot| u8::try_from(slot).unwrap_or(0))
+                .collect();
+            println!(
+                "=== 满板 {label} 种子 {seed}: 栈 {:?} 步 {}｜扫描 {} 空槽 {} 强占 {} 放弃 {} \
+                 归零门 {} 试格 {:?} 种类 {:?} 破口 {:?}｜抢走的槽 {:?}｜\
+                 板前 status {:?} 板后 status {:?}",
+                burst.stack,
+                burst.steps,
+                burst.tally.scans,
+                burst.tally.uses_free,
+                burst.tally.uses_forced,
+                burst.tally.give_ups,
+                burst.tally.gates,
+                burst.tally.tries_hist,
+                burst.tally.kind_hist,
+                burst.tally.clean(),
+                stolen,
+                burst.before.status,
+                burst.after.status,
+            );
+            for row in &burst.rows {
+                println!(
+                    "    行 剩余 {} 种类 {} RNG {:#04X}/{:#04X} 首槽 {} 末槽 {} \
+                     试 {} 绕 {} 占 {} 归零 {} 结果 {} 落脚 {} 旧 {} 预算 {}",
+                    row.left,
+                    row.kind,
+                    row.rng_lo,
+                    row.rng_hi,
+                    row.first_x,
+                    row.last_x,
+                    row.tries,
+                    row.wraps,
+                    row.occupied,
+                    row.gate,
+                    row.outcome,
+                    row.slot,
+                    row.old_status,
+                    row.budget_at_gate,
+                );
+            }
+            println!("    板后 y {:?} 色 {:?}", burst.after.y, burst.after.color);
+        }
+    }
+}
+
+// ── P329 证人 ──
+
+/// P329 工装：`shrp_status($5896)` 在★整张 ROM★里的写者（[`p326_slot_writers`] 只筛
+/// `add_shrapnel` 之内，这里要的是全 ROM 那三枚——「槽被占」这句话的★全部★来路）。
+fn p329_status_writers(l: &Listing) -> Vec<u16> {
+    let mut rows: Vec<u16> = l
+        .mentions
+        .get(&P329_SLOT_BASE)
+        .expect("shrp_status 总有指名它的指令")
+        .iter()
+        .filter(|(_pc, line)| line.mnemonic == "STA")
+        .map(|(pc, _line)| *pc)
+        .collect();
+    rows.sort_unstable();
+    rows
+}
+
+/// P329 工装：★把 `$5186..$519C` 那一圈照机器码直译成 Rust★——一枚步的槽扫描。
+///
+/// 输入只有两样：★板面占用图★（第 `slot` 位＝`status[slot] >= 3`，ROM 的判据就是
+/// `$5190 CMP #$03` 加看 C 的 `BCC`）与★进门带进来的 `X`★（`$5161 LDX $52E5`＝上一枚
+/// 落脚的槽）。于是「预算归零需要什么样的板面」从实测问题变成★穷举问题★。
+#[derive(Clone, Copy, Debug, Default)]
+struct P329Sim {
+    tries: u8,
+    loops: u8,
+    wraps: u8,
+    occupied: u8,
+    budget_before_dec: u8,
+    budget_at_gate: u8,
+    gate: bool,
+    first_x: u8,
+    slot: u8,
+}
+
+/// P329 工装：直译 `$5182 LDA #$0F`→`$519C`／`$519F`。★不掺任何工装的想当然★。
+fn p329_scan_sim(occupancy: u16, start_x: u8) -> P329Sim {
+    let slots = u8::try_from(P329_SLOT_COUNT).unwrap_or(0);
+    let mut out = P329Sim {
+        budget_before_dec: 15,
+        budget_at_gate: 0xFF,
+        ..Default::default()
+    };
+    let mut x = start_x;
+    let mut budget = 15u8;
+    loop {
+        out.loops += 1;
+        x += 1;
+        if x == slots {
+            x = 0;
+            out.wraps += 1;
+        }
+        out.tries += 1;
+        if out.tries == 1 {
+            out.first_x = x;
+        }
+        if occupancy & (1u16 << u16::from(x)) == 0 {
+            out.slot = x;
+            return out;
+        }
+        out.occupied += 1;
+        out.budget_before_dec = budget;
+        budget -= 1;
+        if budget != 0 {
+            continue;
+        }
+        out.gate = true;
+        out.budget_at_gate = budget;
+        out.slot = x;
+        return out;
+    }
+}
+
+/// P329 证人一：★只吃 listing＋纯算术——★"预算十五对槽十四"本身，不含任何板面假设。
+///
+/// * ①★预算每枚弹片重装★：`$5182 LDA #$0F`→`$5184 STA $74`，★整个 `add_shrapnel` 里
+///   `$0074` 只有这一枚写者与一枚 `DEC $74`⇒ 预算只被"撞上占用的槽"减；
+/// * ②★槽下标那一圈★`$5186 INX`→`$5187 CPX #$0E`→`$5189 BCC`→`$518B LDX #$00`⇒
+///   试的槽恒在 `0..=13` 共★十四枚★，撞到第十四枚才回绕；
+/// * ③★占用判据★`$518D LDA $5896,X`→`$5190 CMP #$03`→`$5192 BCC $519F`⇒
+///   ★"占"＝`status >= 3`⇒ 种类 1/2 的弹片在分配器眼里＝空槽★（`$51A0` 写进 status 的
+///   正是 `$519F TYA`＝种类，`$5896` 全 ROM★只有三枚写者★）；
+/// * ④★归零门的比较对象★`$5198 CPY #$03` 吃的 `Y` 是 `$5181 TAY` 摆进来的★碎片种类★，
+///   `$5182..$5198` 之间★没有任何动 `Y` 的指令★⇒ 归零门上 `Y < 3` 只能放弃、`>= 3` 强占；
+/// * ⑤★种类表★`shrp_frag_type($526C)` 五组各十六枚的上界＝`{2, 1, 6, 2, 6}`⇒
+///   ★只有 `type 2`/`type 4` 供得起种类 `>= 3`⇒ `type 0/1/3` 的现场连"强占"这个选项都没有★；
+/// * ⑥★穷举★十四枚槽的全部 `2^14` 种占用形状 × 十四枚起扫槽＝229,376 格：★预算归零
+///   与"十四枚全占"严格同真假★，且归零门上试满十五格⇒★落脚槽＝本枚头一枚试的槽★、
+///   ★回绕次数＝`(start_x + tries) / 14`★⇒ ★预算 15 > 槽 14 ⇒ 不归零就找不到空槽这件事
+///   只能靠回绕发生★（一圈之内十四枚试完就绕，第十五枚必然撞回头一枚）。
+#[test]
+fn the_fifteen_slot_budget_over_fourteen_slots_can_only_run_dry_by_wrapping() {
+    let l = listing();
+    // ── ①②③④ 那一圈的机器码，逐行钉死 ──
+    let body: [P325LineWant; 18] = [
+        (0x5161, "LDX", "$52E5"),
+        (0x517E, "LDA", "$526C,Y"),
+        (0x5181, "TAY", ""),
+        (0x5182, "LDA", "#$0F"),
+        (0x5184, "STA", "$74"),
+        (0x5186, "INX", ""),
+        (0x5187, "CPX", "#$0E"),
+        (0x5189, "BCC", "$518D"),
+        (0x518B, "LDX", "#$00"),
+        (0x518D, "LDA", "$5896,X"),
+        (0x5190, "CMP", "#$03"),
+        (0x5192, "BCC", "$519F"),
+        (0x5194, "DEC", "$74"),
+        (0x5196, "BNE", "$5186"),
+        (0x5198, "CPY", "#$03"),
+        (0x519A, "BCS", "$519F"),
+        (0x519C, "JMP", "$525A"),
+        (0x5262, "STX", "$52E5"),
+    ];
+    for (pc, mnemonic, operand) in body {
+        let line = l.at(pc, "P329 证人一：槽扫描那一圈");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    // ── ① `$0074` 在例程之内只有两枚点名者：一枚装弹、一枚减 ──
+    let inside = |pc: &u16| (0x510E..=0x526B).contains(pc);
+    let mut budget_rows: Vec<(u16, String)> = l
+        .mentions
+        .get(&P329_BUDGET_ZP)
+        .expect("预算格总有指名它的指令")
+        .iter()
+        .filter(|(pc, _line)| inside(pc))
+        .map(|(pc, line)| (*pc, line.mnemonic.clone()))
+        .collect();
+    // ★`mentions` 的 Vec 是顺着 `HashMap` 拼出来的，比对前先按地址排一次。
+    budget_rows.sort_unstable();
+    assert_eq!(
+        budget_rows,
+        vec![(0x5184u16, "STA".to_string()), (0x5194, "DEC".to_string())],
+        "★★$0074 在 add_shrapnel 里只被 `$5184` 装进 `$0F`、只被 `$5194 DEC` 减"
+    );
+    // ── ④ `$5182..$5198` 之间没有任何动 Y 的指令 ⇒ CPY 吃的就是种类 ──
+    let y_writers: [&str; 7] = ["TAY", "LDY", "DEY", "INY", "PHY", "PLY", "RTI"];
+    let mut moved_y: Vec<u16> = Vec::new();
+    for pc in 0x5182..=0x5198 {
+        if let Some(line) = l.rows.get(&pc) {
+            if y_writers.contains(&line.mnemonic.as_str()) {
+                moved_y.push(pc);
+            }
+        }
+    }
+    assert!(
+        moved_y.is_empty(),
+        "★★$5182..$5198 之间不该有动 Y 的指令，实际 {moved_y:x?}"
+    );
+    // ── ③ `$5896` 全 ROM 只有三枚写者：种类、抹零、开局抹零 ──
+    assert_eq!(
+        p329_status_writers(&l),
+        vec![0x51A0u16, 0x53F6, 0x5D27],
+        "★★写 shrp_status 的只有 `$51A0`（种类）、`$53F6`（禁用）、`$5D27`（开局）"
+    );
+    assert!(
+        l.at(0x519F, "P329 证人一：用槽那一支").is("TYA", ""),
+        "★★$51A0 写进 status 的是 Y＝碎片种类"
+    );
+    assert!(
+        l.at(0x53F4, "P329 证人一：禁用支").is("LDA", "#$00"),
+        "★★$53F6 抹的是 $00＝槽变空"
+    );
+    assert!(
+        l.at(0x5D1F, "P329 证人一：开局清零").is("LDA", "#$00"),
+        "★★$5D27 抹的是 $00"
+    );
+    // ★开局那圈 `LDX #$0D`＋`BPL`⇒ X 从 13 数到 0＝整十四枚一起抹★
+    assert!(
+        l.at(0x5D1D, "P329 证人一：开局清零").is("LDX", "#$0D"),
+        "★★$5D1D 摆 $0D＝槽数 14 减一"
+    );
+    assert!(
+        l.at(0x5D48, "P329 证人一：开局清零").is("BPL", "$5D1F"),
+        "★★看 N 的 BPL⇒ X 数到 0 还走一枚＝整十四枚"
+    );
+    // ── ⑤ 种类表：五组各十六枚的上界 ──
+    let mut frag: Vec<u8> = Vec::new();
+    for row in 0..10u16 {
+        let line = l.at(P325_FRAG_TAB + row * 8, "P329 证人一：碎片种类表");
+        assert!(line.data, "★★$526C 起十行都是数据行");
+        frag.extend_from_slice(&line.bytes);
+    }
+    assert_eq!(frag.len(), P325_FRAG_ROWS, "★★shrp_frag_type 整表 80 枚");
+    let mut maxima: Vec<u8> = Vec::new();
+    for spawn_type in 0..P325_TYPES {
+        maxima.push(
+            frag[spawn_type * 16..spawn_type * 16 + 16]
+                .iter()
+                .copied()
+                .max()
+                .unwrap_or_default(),
+        );
+    }
+    assert_eq!(
+        maxima,
+        vec![2u8, 1, 6, 2, 6],
+        "★★type 0/1/3 那三组最高只到种类 2⇒ 永远喂不出『种类 >= 3』＝永远没有强占这个选项"
+    );
+    assert_eq!(
+        &frag[0..16],
+        &frag[48..64],
+        "★★type 3 那一组与 type 0 一字不差⇒ 两者同样永不负强占"
+    );
+    assert!(
+        frag[16..32].iter().all(|&value| value == 1),
+        "★★type 1 那一组十六枚全是种类 1＝最薄的一组"
+    );
+    // ── ⑥ 穷举：2^14 种占用形状 × 14 枚起扫槽 ──
+    let all_occupied = (1u16 << u16::try_from(P329_SLOT_COUNT).unwrap_or(0)) - 1;
+    let mut exhaustive = 0usize;
+    let mut sim_gates = 0usize;
+    for occupancy in 0..=all_occupied {
+        for start in 0..P329_SLOT_COUNT {
+            let start_x = u8::try_from(start).unwrap_or(0);
+            let sim = p329_scan_sim(occupancy, start_x);
+            exhaustive += 1;
+            // ★归零 ⟺ 十四枚全占★（这是穷举，不是采样）
+            assert_eq!(
+                sim.gate,
+                occupancy == all_occupied,
+                "★★占用图 {occupancy:#06X} 起扫槽 {start_x}：归零与全占不同真假（试 {} 占 {}）",
+                sim.tries,
+                sim.occupied
+            );
+            if sim.gate {
+                sim_gates += 1;
+                assert_eq!(sim.tries, 15, "★★归零门上试格必须满十五");
+                assert_eq!(sim.occupied, 15, "★★归零门上占用必须满十五");
+                assert_eq!(sim.budget_at_gate, 0, "★★归零门的 $0074 必须是零");
+                assert_eq!(
+                    sim.slot, sim.first_x,
+                    "★★归零门落脚 {} 应当等于头一枚试的槽 {}",
+                    sim.slot, sim.first_x
+                );
+                assert_eq!(
+                    sim.wraps,
+                    1 + u8::from(start_x == 13),
+                    "★★起扫槽 {start_x} 的归零一枚该绕 {} 圈",
+                    1 + u8::from(start_x == 13)
+                );
+            } else {
+                assert_eq!(
+                    sim.tries,
+                    sim.occupied + 1,
+                    "★★没归零的扫描试格数应当＝占用数加一（占用图 {occupancy:#06X}）"
+                );
+                assert_eq!(
+                    sim.slot,
+                    u8::try_from(u16::from(start_x) + u16::from(sim.tries)).unwrap_or(0xFF) % 14,
+                    "★★空槽落脚应当是第 {} 次试的那一枚",
+                    sim.tries
+                );
+            }
+            let want_wraps =
+                u8::try_from(u16::from(start_x) + u16::from(sim.tries)).unwrap_or(0xFF) / 14;
+            assert_eq!(
+                sim.wraps, want_wraps,
+                "★★回绕次数应当＝(start_x + tries) / 14（占用图 {occupancy:#06X} 起扫 {start_x}）"
+            );
+            assert!(sim.tries <= 15, "★★试格次数不可能超过预算十五");
+            assert!(sim.loops >= sim.tries, "★★圈顶次数不可能少于试格次数");
+            assert!(
+                sim.occupied == 0
+                    || u16::from(sim.budget_before_dec) + u16::from(sim.occupied) == 16,
+                "★★最后一次 DEC 之前的预算应当补齐到 16"
+            );
+        }
+    }
+    assert_eq!(
+        exhaustive,
+        usize::from(all_occupied) * P329_SLOT_COUNT + P329_SLOT_COUNT,
+        "★★穷举规模应当是 2^14 × 14"
+    );
+    assert_eq!(
+        sim_gates, P329_SLOT_COUNT,
+        "★★只有『全占』那一行十四枚起扫槽会归零"
+    );
+    // ★一圈之内的十四枚试格正好把十四枚槽试满、一枚不重不漏★
+    for start in 0..P329_SLOT_COUNT {
+        let start_x = u8::try_from(start).unwrap_or(0);
+        let mut seen = [false; P329_SLOT_COUNT];
+        let mut x = start_x;
+        for _ in 0..P329_SLOT_COUNT {
+            let next = x + 1;
+            x = if next == 14 { 0 } else { next };
+            seen[usize::from(x)] = true;
+        }
+        assert!(
+            seen.iter().all(|&hit| hit),
+            "★★从 {start_x} 起扫一圈必然把十四枚槽全试到"
+        );
+    }
+}
+
+/// P329 证人二：一枚归零行的逐字账（★口径与 P329 探针打印的一字不差★，冻起来才叫账）。
+fn p329_gate_row_text(row: &P329Scan) -> String {
+    format!(
+        "现场 {:#06X} type {} type_x16 {:#04X} 种类 {} 剩余 {} RNG {:#04X}/{:#04X} \
+         进圈 X {} 首槽 {} 末槽 {} 试 {} 圈 {} 绕 {} 占 {} 归零前预算 {} 结果 {} 落脚 {} \
+         旧 status {} 快照 {:?}",
+        row.caller,
+        row.spawn_type,
+        row.type_x16,
+        row.kind,
+        row.left,
+        row.rng_lo,
+        row.rng_hi,
+        row.start_x,
+        row.first_x,
+        row.last_x,
+        row.tries,
+        row.loops,
+        row.wraps,
+        row.occupied,
+        row.budget_at_gate,
+        row.outcome,
+        row.slot,
+        row.old_status,
+        row.statuses,
+    )
+}
+
+/// P329 证人二：一块板面的期望槽账（★每枚数字都是 P329 探针 72 格里实测到的那六格★）。
+struct P329CellWant {
+    scans: usize,
+    free: usize,
+    forced: usize,
+    gave_up: usize,
+    gates: usize,
+    occupied_at_return: usize,
+    occupied_at_end: usize,
+    tries: &'static [(u8, usize)],
+    gate_kinds: &'static [(u8, usize)],
+    gate_types: &'static [(u8, usize)],
+    gate_slots: &'static [(u8, usize)],
+    forced_slots: &'static [(u8, usize)],
+    kinds: &'static [(u8, usize)],
+    types: &'static [(u8, usize)],
+    per_caller: &'static [(u16, usize, usize)],
+}
+
+/// P329 证人二：把一格 ride 的槽账逐档钉死，★顺手复核三条闭合★（每枚扫描都有归宿、
+/// 归零门＝放弃＋强占、归零门上的种类与归宿严格对应）。
+fn p329_check_cell(
+    label: &str,
+    tally: &P329Tally,
+    board_at_return: &P329Board,
+    board_end: &P329Board,
+    want: &P329CellWant,
+) {
+    let hist = |pairs: &[(u8, usize)]| -> BTreeMap<u8, usize> { pairs.iter().copied().collect() };
+    assert_eq!(tally.scans, want.scans, "★★{label}：槽扫描枚数");
+    assert_eq!(tally.uses_free, want.free, "★★{label}：捡到空槽的枚数");
+    assert_eq!(
+        tally.uses_forced, want.forced,
+        "★★{label}：★强占活槽★的枚数"
+    );
+    assert_eq!(tally.give_ups, want.gave_up, "★★{label}：★放弃★的枚数");
+    assert_eq!(tally.gates, want.gates, "★★{label}：预算归零门的枚数");
+    assert_eq!(
+        tally.scans,
+        tally.uses_free + tally.uses_forced + tally.give_ups,
+        "★★{label}：每枚扫描都必须有归宿（空槽／强占／放弃三支之一）"
+    );
+    assert_eq!(
+        tally.gates,
+        tally.uses_forced + tally.give_ups,
+        "★★{label}：归零门＝放弃＋强占，★没有第三种出口★"
+    );
+    assert_eq!(
+        tally.tries_hist,
+        hist(want.tries),
+        "★★{label}：试格次数分布"
+    );
+    assert_eq!(
+        tally.gate_kinds,
+        hist(want.gate_kinds),
+        "★★{label}：★归零门上的种类分布★（issue #1 的 fragment-kind differences）"
+    );
+    assert_eq!(
+        tally.gate_types,
+        hist(want.gate_types),
+        "★★{label}：归零门上的 type 分布"
+    );
+    assert_eq!(
+        tally.gate_slots,
+        hist(want.gate_slots),
+        "★★{label}：归零门落脚槽分布"
+    );
+    assert_eq!(
+        tally.forced_slots,
+        hist(want.forced_slots),
+        "★★{label}：★被抢的槽★分布"
+    );
+    assert_eq!(
+        tally.kind_hist,
+        hist(want.kinds),
+        "★★{label}：全部扫描的种类分布"
+    );
+    assert_eq!(
+        tally.type_hist,
+        hist(want.types),
+        "★★{label}：全部扫描的 type 分布"
+    );
+    let want_caller: BTreeMap<u16, (usize, usize)> = want
+        .per_caller
+        .iter()
+        .map(|(pc, scans, gated)| (*pc, (*scans, *gated)))
+        .collect();
+    assert_eq!(
+        tally.per_caller, want_caller,
+        "★★{label}：逐现场的『扫描／归零』两笔账（issue #1 不许拿一枚现场代表别枚）"
+    );
+    assert_eq!(
+        tally.clean(),
+        Vec::<&'static str>::new(),
+        "★★{label}：闭式破口清单"
+    );
+    assert_eq!(tally.unclosed_calls, 0, "★★{label}：调用中途离开例程的次数");
+    assert_eq!(tally.scans_unclosed, 0, "★★{label}：没收尾的扫描次数");
+    assert_eq!(
+        p329_occupied_slots(board_at_return).len(),
+        want.occupied_at_return,
+        "★★{label}：末次调用返回那一刻板面上被占的槽数"
+    );
+    assert_eq!(
+        p329_occupied_slots(board_end).len(),
+        want.occupied_at_end,
+        "★★{label}：★收车时的终局板面★（issue #1 要的 final board state）"
+    );
+    let gives: usize = want
+        .gate_kinds
+        .iter()
+        .filter(|(kind, _count)| *kind < 3)
+        .map(|(_kind, count)| count)
+        .sum();
+    let forced: usize = want
+        .gate_kinds
+        .iter()
+        .filter(|(kind, _count)| *kind >= 3)
+        .map(|(_kind, count)| count)
+        .sum();
+    assert_eq!(
+        gives, want.gave_up,
+        "★★{label}：归零门上种类 < 3 的枚数＝放弃的枚数"
+    );
+    assert_eq!(
+        forced, want.forced,
+        "★★{label}：归零门上种类 >= 3 的枚数＝强占的枚数"
+    );
+}
+
+/// P329 证人二：★六块真板把预算走到归零门，两支（放弃／强占）逐枚记账★——
+/// issue #1 的 P1「give-up／overflow／forced-slot／budget exhaustion／fragment-kind
+/// differences」到这里才算上过板：P327/P328 只走到「放弃」那一档。
+///
+/// * ①★六格＝三种开局 × 三种带 × 六颗种子的挑六★：`空板·定枪·种子 0/1/2/4`、
+///   `炸弹波·定枪·种子 5`、`伞兵波·扫枪·种子 7`；合计扫描 879／捡空槽 819／
+///   ★强占 34／放弃 26／归零门 60★（＝34＋26 严格闭合）；
+/// * ②★种类差异是实打实的两支★：六格合起来的归零门种类分布
+///   `{1: 9, 2: 17, 3: 11, 4: 9, 5: 7, 6: 7}`——★种类 1/2 的 26 枚全走放弃，
+///   种类 3..=6 的 34 枚全走强占★，与 `$5198 CPY #$03` 一字不差；
+/// * ③★归零门只出现在 `type 2`/`type 4` 的现场★：六格合起来 `type 2` 42 枚、
+///   `type 4` 18 枚，枚枚落在 `$690F`/`$5628`/`$6C2D` 三枚现场上；
+///   `$6089`（type 0/1）47＋33 枚、`$6B45`（type 3）15 枚一枚都不归零；
+/// * ④★`$6C2D` 那枚枪炸现场是"整板占满"的放大器★：种子 4 那格 18 枚扫描里 10 枚归零，
+///   同一格的 `$690F` 40 枚里零枚；
+/// * ⑤★终局板面★：六格里五格收车时被占槽数为零或个位，★没有一格收车时十四枚全占★
+///   （种子 7 那格收车占 7 枚＝最多）；未收尾＝0/0；
+/// * ⑥★逐枚账冻结★：种子 0 那格的三枚归零行与种子 1 那格的廿一枚归零行整列字面串
+///   （种类／RNG 两枚／进圈 `X`／首末槽／试圈绕占／结果／落脚／旧 `status`／十四枚快照）。
+#[test]
+fn six_real_boards_take_the_slot_budget_to_zero_and_pin_every_forced_take_and_give_up() {
+    let fire = Tape::Fire {
+        aim: 0.5,
+        on: 3,
+        period: 4,
+    };
+    let sweep = Tape::Sweep {
+        on: 3,
+        period: 4,
+        sweep: 96.0,
+    };
+    // ── 空板·定枪·种子 0：★只有放弃、一枚强占都没有★（归零门上种类 1/2）──
+    let (tally, at_return, board_end, frames_run) = p329_ride_slots(0, 900, P328Scene::Bare, fire);
+    assert_eq!(frames_run, 900, "★★空板·定枪·种子 0：帧数");
+    let want = P329CellWant {
+        scans: 246,
+        free: 243,
+        forced: 0,
+        gave_up: 3,
+        gates: 3,
+        occupied_at_return: 14,
+        occupied_at_end: 0,
+        tries: &[
+            (1, 197),
+            (2, 22),
+            (3, 8),
+            (4, 5),
+            (5, 5),
+            (6, 2),
+            (7, 1),
+            (9, 2),
+            (14, 1),
+            (15, 3),
+        ],
+        gate_kinds: &[(1, 1), (2, 2)],
+        gate_types: &[(2, 3)],
+        gate_slots: &[(0, 1), (3, 1), (4, 1)],
+        forced_slots: &[],
+        kinds: &[(1, 45), (2, 47), (3, 45), (4, 48), (5, 31), (6, 30)],
+        types: &[(2, 246)],
+        per_caller: &[(0x690F, 246, 3)],
+    };
+    p329_check_cell("空板·定枪·种子 0", &tally, &at_return, &board_end, &want);
+    let got: Vec<String> = tally.gate_rows.iter().map(p329_gate_row_text).collect();
+    let want_rows: Vec<String> = P329_BARE_FIRE_SEED0_ROWS
+        .iter()
+        .map(|line| (*line).to_string())
+        .collect();
+    assert_eq!(
+        got, want_rows,
+        "★★空板·定枪·种子 0：归零行逐枚账（★三枚全是种类 1/2＝全走放弃★）"
+    );
+    // ── 空板·定枪·种子 1：★十三枚强占＋八枚放弃＝廿一枚归零门★──
+    let (tally, at_return, board_end, frames_run) = p329_ride_slots(1, 900, P328Scene::Bare, fire);
+    assert_eq!(frames_run, 900, "★★空板·定枪·种子 1：帧数");
+    let want = P329CellWant {
+        scans: 233,
+        free: 212,
+        forced: 13,
+        gave_up: 8,
+        gates: 21,
+        occupied_at_return: 9,
+        occupied_at_end: 0,
+        tries: &[
+            (1, 163),
+            (2, 18),
+            (3, 14),
+            (4, 2),
+            (5, 3),
+            (6, 1),
+            (7, 2),
+            (8, 1),
+            (9, 2),
+            (10, 1),
+            (11, 1),
+            (14, 4),
+            (15, 21),
+        ],
+        gate_kinds: &[(1, 3), (2, 5), (3, 4), (4, 3), (5, 3), (6, 3)],
+        gate_types: &[(2, 21)],
+        gate_slots: &[
+            (0, 2),
+            (1, 1),
+            (2, 1),
+            (3, 1),
+            (4, 1),
+            (5, 2),
+            (6, 2),
+            (7, 2),
+            (8, 1),
+            (9, 1),
+            (10, 2),
+            (11, 2),
+            (12, 1),
+            (13, 2),
+        ],
+        forced_slots: &[
+            (0, 1),
+            (1, 1),
+            (3, 1),
+            (4, 1),
+            (5, 1),
+            (6, 1),
+            (7, 1),
+            (8, 1),
+            (9, 1),
+            (10, 1),
+            (11, 1),
+            (12, 1),
+            (13, 1),
+        ],
+        kinds: &[(1, 47), (2, 42), (3, 44), (4, 44), (5, 30), (6, 26)],
+        types: &[(2, 233)],
+        per_caller: &[(0x5628, 14, 5), (0x690F, 219, 16)],
+    };
+    p329_check_cell("空板·定枪·种子 1", &tally, &at_return, &board_end, &want);
+    let got: Vec<String> = tally.gate_rows.iter().map(p329_gate_row_text).collect();
+    let want_rows: Vec<String> = P329_BARE_FIRE_SEED1_ROWS
+        .iter()
+        .map(|line| (*line).to_string())
+        .collect();
+    assert_eq!(
+        got, want_rows,
+        "★★空板·定枪·种子 1：归零行逐枚账（★廿一枚里放弃八枚、强占十三枚★）"
+    );
+    // ── 空板·定枪·种子 2：★一枚强占（种类 4 抢槽 0）＋一枚放弃★──
+    let (tally, at_return, board_end, frames_run) = p329_ride_slots(2, 900, P328Scene::Bare, fire);
+    assert_eq!(frames_run, 816, "★★空板·定枪·种子 2：★这格提前死车★");
+    let want = P329CellWant {
+        scans: 138,
+        free: 136,
+        forced: 1,
+        gave_up: 1,
+        gates: 2,
+        occupied_at_return: 9,
+        occupied_at_end: 0,
+        tries: &[
+            (1, 119),
+            (2, 5),
+            (3, 3),
+            (4, 3),
+            (5, 2),
+            (6, 2),
+            (14, 2),
+            (15, 2),
+        ],
+        gate_kinds: &[(2, 1), (4, 1)],
+        gate_types: &[(2, 2)],
+        gate_slots: &[(0, 1), (1, 1)],
+        forced_slots: &[(0, 1)],
+        kinds: &[(1, 25), (2, 30), (3, 23), (4, 25), (5, 19), (6, 16)],
+        types: &[(2, 121), (4, 17)],
+        per_caller: &[(0x690F, 121, 2), (0x6C2D, 17, 0)],
+    };
+    p329_check_cell("空板·定枪·种子 2", &tally, &at_return, &board_end, &want);
+    // ── 空板·定枪·种子 4：★归零门全在 `type 4`★（`$6C2D` 18 枚里 10 枚）──
+    let (tally, at_return, board_end, frames_run) = p329_ride_slots(4, 900, P328Scene::Bare, fire);
+    assert_eq!(frames_run, 341, "★★空板·定枪·种子 4：★这格也提前死车★");
+    let want = P329CellWant {
+        scans: 58,
+        free: 48,
+        forced: 8,
+        gave_up: 2,
+        gates: 10,
+        occupied_at_return: 14,
+        occupied_at_end: 0,
+        tries: &[(1, 42), (2, 1), (3, 3), (7, 1), (14, 1), (15, 10)],
+        gate_kinds: &[(1, 1), (2, 1), (3, 3), (4, 2), (5, 2), (6, 1)],
+        gate_types: &[(4, 10)],
+        gate_slots: &[
+            (0, 1),
+            (5, 1),
+            (6, 1),
+            (7, 1),
+            (8, 1),
+            (9, 1),
+            (10, 1),
+            (11, 1),
+            (12, 1),
+            (13, 1),
+        ],
+        forced_slots: &[
+            (5, 1),
+            (6, 1),
+            (7, 1),
+            (8, 1),
+            (9, 1),
+            (11, 1),
+            (12, 1),
+            (13, 1),
+        ],
+        kinds: &[(1, 11), (2, 9), (3, 15), (4, 10), (5, 8), (6, 5)],
+        types: &[(2, 40), (4, 18)],
+        per_caller: &[(0x690F, 40, 0), (0x6C2D, 18, 10)],
+    };
+    p329_check_cell("空板·定枪·种子 4", &tally, &at_return, &board_end, &want);
+    // ── 炸弹波·定枪·种子 5：★`$6B45`（type 3）15 枚一枚不归零★──
+    let (tally, at_return, board_end, frames_run) =
+        p329_ride_slots(5, 900, P328Scene::Bomber, fire);
+    assert_eq!(frames_run, 138, "★★炸弹波·定枪·种子 5：★车在 138 帧就没了★");
+    let want = P329CellWant {
+        scans: 45,
+        free: 37,
+        forced: 3,
+        gave_up: 5,
+        gates: 8,
+        occupied_at_return: 14,
+        occupied_at_end: 0,
+        tries: &[(1, 25), (2, 6), (3, 5), (11, 1), (15, 8)],
+        gate_kinds: &[(1, 2), (2, 3), (3, 2), (5, 1)],
+        gate_types: &[(4, 8)],
+        gate_slots: &[
+            (0, 1),
+            (1, 1),
+            (8, 1),
+            (9, 1),
+            (10, 1),
+            (11, 1),
+            (12, 1),
+            (13, 1),
+        ],
+        forced_slots: &[(9, 1), (10, 1), (11, 1)],
+        kinds: &[(1, 12), (2, 14), (3, 6), (4, 6), (5, 4), (6, 3)],
+        types: &[(2, 13), (3, 15), (4, 17)],
+        per_caller: &[(0x690F, 13, 0), (0x6B45, 15, 0), (0x6C2D, 17, 8)],
+    };
+    p329_check_cell("炸弹波·定枪·种子 5", &tally, &at_return, &board_end, &want);
+    // ── 伞兵波·扫枪·种子 7：★收车时占七枚＝六格里最挤的终局板面★──
+    let (tally, at_return, board_end, frames_run) = p329_ride_slots(7, 900, P328Scene::Para, sweep);
+    assert_eq!(frames_run, 900, "★★伞兵波·扫枪·种子 7：帧数");
+    let want = P329CellWant {
+        scans: 159,
+        free: 143,
+        forced: 9,
+        gave_up: 7,
+        gates: 16,
+        occupied_at_return: 9,
+        occupied_at_end: 7,
+        tries: &[
+            (1, 118),
+            (2, 7),
+            (3, 5),
+            (6, 1),
+            (8, 1),
+            (12, 1),
+            (14, 10),
+            (15, 16),
+        ],
+        gate_kinds: &[(1, 2), (2, 5), (3, 2), (4, 3), (5, 1), (6, 3)],
+        gate_types: &[(2, 16)],
+        gate_slots: &[
+            (0, 1),
+            (1, 1),
+            (2, 1),
+            (3, 1),
+            (4, 1),
+            (5, 1),
+            (6, 2),
+            (7, 2),
+            (8, 2),
+            (9, 2),
+            (10, 1),
+            (13, 1),
+        ],
+        forced_slots: &[(1, 1), (2, 1), (4, 1), (5, 1), (7, 2), (8, 2), (13, 1)],
+        kinds: &[(1, 38), (2, 45), (3, 22), (4, 23), (5, 16), (6, 15)],
+        types: &[(0, 33), (2, 126)],
+        per_caller: &[(0x6089, 33, 0), (0x690F, 126, 16)],
+    };
+    p329_check_cell("伞兵波·扫枪·种子 7", &tally, &at_return, &board_end, &want);
+    // ── ★六格合起来的总账★：八种闭式一起收（同一本账，跨格也必须闭合）──
+    let mut grand = P329Tally::default();
+    for (seed, scene, tape, frames, ran) in [
+        (0u32, P328Scene::Bare, fire, 900u32, 900u32),
+        (1, P328Scene::Bare, fire, 900, 900),
+        (2, P328Scene::Bare, fire, 900, 816),
+        (4, P328Scene::Bare, fire, 900, 341),
+        (5, P328Scene::Bomber, fire, 900, 138),
+        (7, P328Scene::Para, sweep, 900, 900),
+    ] {
+        let (one, _at_return, _board_end, frames_run) = p329_ride_slots(seed, frames, scene, tape);
+        assert_eq!(
+            frames_run, ran,
+            "★★种子 {seed}：实际跑的帧数（★两枚提前死车：种子 2 的 816、种子 5 的 138★）"
+        );
+        grand.merge(&one);
+    }
+    assert_eq!(grand.scans, 879, "★★六格合计扫描枚数");
+    assert_eq!(grand.uses_free, 819, "★★六格合计捡空槽枚数");
+    assert_eq!(
+        grand.uses_forced, 34,
+        "★★六格合计★强占★枚数（P328 那句『强占 0 枚』的勘正）"
+    );
+    assert_eq!(grand.give_ups, 26, "★★六格合计放弃枚数");
+    assert_eq!(grand.gates, 60, "★★六格合计归零门枚数＝34 + 26");
+    let hist = |pairs: &[(u8, usize)]| -> BTreeMap<u8, usize> { pairs.iter().copied().collect() };
+    assert_eq!(
+        grand.gate_kinds,
+        hist(&[(1, 9), (2, 17), (3, 11), (4, 9), (5, 7), (6, 7)]),
+        "★★六格合计的归零门种类分布：种类 1/2＝26 枚全放弃，种类 3..=6＝34 枚全强占"
+    );
+    assert_eq!(
+        grand.gate_types,
+        hist(&[(2, 42), (4, 18)]),
+        "★★归零门只可能出现在 type 2/4 的现场★（种类表里只有这两组供得起种类 >= 3）"
+    );
+    assert_eq!(
+        grand.clean(),
+        Vec::<&'static str>::new(),
+        "★★六格合计的闭式破口"
+    );
+    assert_eq!(grand.unclosed_calls, 0, "★★六格合计未收尾调用");
+    assert_eq!(
+        grand.per_caller[&0x5628],
+        (14usize, 5usize),
+        "★六格里 `$5628` 的账：14 枚扫描、5 枚归零（★P325/P326 只见过这枚现场★）"
+    );
+}
+
+/// P329 证人二冻的字面串：★空板·定枪·种子 0★的三枚归零行（逐字取自 P329 探针）。
+const P329_BARE_FIRE_SEED0_ROWS: [&str; 3] = [
+    "现场 0x690F type 2 type_x16 0x20 种类 2 剩余 2 RNG 0x05/0xEB 进圈 X 2 首槽 3 末槽 3 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 2 落脚 3 旧 status 5 快照 [3, 4, 4, 5, 3, 4, 3, 6, 6, 4, 3, 4, 3, 5]",
+    "现场 0x690F type 2 type_x16 0x20 种类 1 剩余 1 RNG 0x80/0xBA 进圈 X 3 首槽 4 末槽 4 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 2 落脚 4 旧 status 3 快照 [3, 4, 4, 5, 3, 4, 3, 6, 6, 4, 3, 4, 3, 5]",
+    "现场 0x690F type 2 type_x16 0x20 种类 2 剩余 1 RNG 0xF4/0xAF 进圈 X 13 首槽 0 末槽 0 试 15 圈 15 绕 2 占 15 归零前预算 0 结果 2 落脚 0 旧 status 3 快照 [3, 5, 4, 3, 6, 4, 3, 6, 5, 3, 4, 3, 3, 4]",
+];
+
+/// P329 证人二冻的字面串：★空板·定枪·种子 1★的廿一枚归零行（逐字取自 P329 探针）。
+const P329_BARE_FIRE_SEED1_ROWS: [&str; 21] = [
+    "现场 0x690F type 2 type_x16 0x20 种类 2 剩余 7 RNG 0x23/0xA8 进圈 X 12 首槽 13 末槽 13 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 2 落脚 13 旧 status 6 快照 [6, 4, 3, 6, 4, 5, 5, 4, 3, 5, 3, 4, 3, 6]",
+    "现场 0x690F type 2 type_x16 0x20 种类 6 剩余 6 RNG 0x9E/0x77 进圈 X 13 首槽 0 末槽 0 试 15 圈 15 绕 2 占 15 归零前预算 0 结果 1 落脚 0 旧 status 6 快照 [6, 4, 3, 6, 4, 5, 5, 4, 3, 5, 3, 4, 3, 6]",
+    "现场 0x690F type 2 type_x16 0x20 种类 4 剩余 5 RNG 0x19/0x47 进圈 X 0 首槽 1 末槽 1 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 1 落脚 1 旧 status 4 快照 [6, 4, 3, 6, 4, 5, 5, 4, 3, 5, 3, 4, 3, 6]",
+    "现场 0x690F type 2 type_x16 0x20 种类 2 剩余 4 RNG 0x94/0x16 进圈 X 1 首槽 2 末槽 2 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 2 落脚 2 旧 status 3 快照 [6, 4, 3, 6, 4, 5, 5, 4, 3, 5, 3, 4, 3, 6]",
+    "现场 0x690F type 2 type_x16 0x20 种类 6 剩余 3 RNG 0x0F/0xE6 进圈 X 2 首槽 3 末槽 3 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 1 落脚 3 旧 status 6 快照 [6, 4, 3, 6, 4, 5, 5, 4, 3, 5, 3, 4, 3, 6]",
+    "现场 0x690F type 2 type_x16 0x20 种类 4 剩余 2 RNG 0x8A/0xB5 进圈 X 3 首槽 4 末槽 4 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 1 落脚 4 旧 status 4 快照 [6, 4, 3, 6, 4, 5, 5, 4, 3, 5, 3, 4, 3, 6]",
+    "现场 0x690F type 2 type_x16 0x20 种类 2 剩余 1 RNG 0x05/0x85 进圈 X 4 首槽 5 末槽 5 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 2 落脚 5 旧 status 5 快照 [6, 4, 3, 6, 4, 5, 5, 4, 3, 5, 3, 4, 3, 6]",
+    "现场 0x690F type 2 type_x16 0x20 种类 3 剩余 6 RNG 0x46/0x5A 进圈 X 5 首槽 6 末槽 6 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 1 落脚 6 旧 status 6 快照 [5, 6, 4, 4, 4, 4, 6, 3, 4, 5, 3, 5, 3, 6]",
+    "现场 0x690F type 2 type_x16 0x20 种类 1 剩余 5 RNG 0xC1/0x29 进圈 X 6 首槽 7 末槽 7 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 2 落脚 7 旧 status 3 快照 [5, 6, 4, 4, 4, 4, 3, 3, 4, 5, 3, 5, 3, 6]",
+    "现场 0x690F type 2 type_x16 0x20 种类 5 剩余 4 RNG 0x3C/0xF9 进圈 X 7 首槽 8 末槽 8 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 1 落脚 8 旧 status 4 快照 [5, 6, 4, 4, 4, 4, 3, 3, 4, 5, 3, 5, 3, 6]",
+    "现场 0x690F type 2 type_x16 0x20 种类 3 剩余 3 RNG 0xB7/0xC8 进圈 X 8 首槽 9 末槽 9 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 1 落脚 9 旧 status 5 快照 [5, 6, 4, 4, 4, 4, 3, 3, 5, 5, 3, 5, 3, 6]",
+    "现场 0x690F type 2 type_x16 0x20 种类 1 剩余 2 RNG 0x32/0x98 进圈 X 9 首槽 10 末槽 10 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 2 落脚 10 旧 status 3 快照 [5, 6, 4, 4, 4, 4, 3, 3, 5, 3, 3, 5, 3, 6]",
+    "现场 0x690F type 2 type_x16 0x20 种类 5 剩余 1 RNG 0xAD/0x67 进圈 X 10 首槽 11 末槽 11 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 1 落脚 11 旧 status 5 快照 [5, 6, 4, 4, 4, 4, 3, 3, 5, 3, 3, 5, 3, 6]",
+    "现场 0x690F type 2 type_x16 0x20 种类 3 剩余 3 RNG 0x27/0x25 进圈 X 4 首槽 5 末槽 5 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 1 落脚 5 旧 status 4 快照 [6, 3, 5, 3, 5, 4, 4, 4, 3, 6, 6, 4, 4, 3]",
+    "现场 0x690F type 2 type_x16 0x20 种类 1 剩余 2 RNG 0xA2/0xF4 进圈 X 5 首槽 6 末槽 6 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 2 落脚 6 旧 status 4 快照 [6, 3, 5, 3, 5, 3, 4, 4, 3, 6, 6, 4, 4, 3]",
+    "现场 0x690F type 2 type_x16 0x20 种类 5 剩余 1 RNG 0x1D/0xC4 进圈 X 6 首槽 7 末槽 7 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 1 落脚 7 旧 status 4 快照 [6, 3, 5, 3, 5, 3, 4, 4, 3, 6, 6, 4, 4, 3]",
+    "现场 0x5628 type 2 type_x16 0x20 种类 3 剩余 5 RNG 0x68/0x42 进圈 X 9 首槽 10 末槽 10 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 1 落脚 10 旧 status 5 快照 [3, 3, 6, 4, 4, 6, 4, 3, 3, 5, 5, 3, 5, 5]",
+    "现场 0x5628 type 2 type_x16 0x20 种类 2 剩余 4 RNG 0xE3/0x11 进圈 X 10 首槽 11 末槽 11 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 2 落脚 11 旧 status 3 快照 [3, 3, 6, 4, 4, 6, 4, 3, 3, 5, 3, 3, 5, 5]",
+    "现场 0x5628 type 2 type_x16 0x20 种类 6 剩余 3 RNG 0x5E/0xE1 进圈 X 11 首槽 12 末槽 12 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 1 落脚 12 旧 status 5 快照 [3, 3, 6, 4, 4, 6, 4, 3, 3, 5, 3, 3, 5, 5]",
+    "现场 0x5628 type 2 type_x16 0x20 种类 4 剩余 2 RNG 0xD9/0xB0 进圈 X 12 首槽 13 末槽 13 试 15 圈 15 绕 1 占 15 归零前预算 0 结果 1 落脚 13 旧 status 5 快照 [3, 3, 6, 4, 4, 6, 4, 3, 3, 5, 3, 3, 6, 5]",
+    "现场 0x5628 type 2 type_x16 0x20 种类 2 剩余 1 RNG 0x54/0x80 进圈 X 13 首槽 0 末槽 0 试 15 圈 15 绕 2 占 15 归零前预算 0 结果 2 落脚 0 旧 status 3 快照 [3, 3, 6, 4, 4, 6, 4, 3, 3, 5, 3, 3, 6, 4]",
+];
+
+// ── P329 证人三：满板枪炸的冻表（★逐字取自 P329 探针实测★）──
+/// P329 证人三：四种满板摆法（`status` 写的正是 `$51A0` 会写的种类值 3..=6）。
+const P329_FULL_GROUPS: [(&str, [u8; P329_SLOT_COUNT]); 4] = [
+    ("3456 循环", [3, 4, 5, 6, 3, 4, 5, 6, 3, 4, 5, 6, 3, 4]),
+    ("6543 循环", [6, 5, 4, 3, 6, 5, 4, 3, 6, 5, 4, 3, 6, 5]),
+    ("全 3", [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]),
+    ("全 6", [6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6]),
+];
+
+/// P329 证人三：一次满板枪炸的期望账（步／扫描／强占／放弃／板后 status／种类分布）。
+struct P329BurstWant {
+    /// 板面组名（[`P329_FULL_GROUPS`] 的第一项）。
+    group: &'static str,
+    /// 种子。
+    seed: u32,
+    /// `JSR $510E` 走到 `$6C30` 的指令条数。
+    steps: usize,
+    /// 槽扫描枚数。
+    scans: usize,
+    /// ★强占★枚数。
+    forced: usize,
+    /// ★放弃★枚数。
+    gave_up: usize,
+    /// ★终局板面★的十四枚 `status`。
+    after_status: [u8; P329_SLOT_COUNT],
+    /// 种类分布（★同一颗种子的四组完全相同★）。
+    kinds: &'static [(u8, usize)],
+}
+/// P329 证人三：16 次满板枪炸（四组 × 种子 0..4）的逐次期望。
+const P329_FULL_WANTS: [P329BurstWant; 16] = [
+    P329BurstWant {
+        group: "3456 循环",
+        seed: 0,
+        steps: 2895,
+        scans: 17,
+        forced: 6,
+        gave_up: 11,
+        after_status: [3, 5, 5, 6, 3, 4, 3, 3, 5, 4, 5, 6, 3, 3],
+        kinds: &[(1, 6), (2, 5), (3, 4), (5, 2)],
+    },
+    P329BurstWant {
+        group: "3456 循环",
+        seed: 1,
+        steps: 2543,
+        scans: 14,
+        forced: 7,
+        gave_up: 7,
+        after_status: [3, 4, 5, 3, 3, 3, 5, 6, 6, 4, 3, 3, 5, 4],
+        kinds: &[(1, 3), (2, 4), (3, 4), (5, 2), (6, 1)],
+    },
+    P329BurstWant {
+        group: "3456 循环",
+        seed: 2,
+        steps: 3111,
+        scans: 17,
+        forced: 9,
+        gave_up: 8,
+        after_status: [3, 6, 5, 3, 3, 5, 5, 6, 3, 4, 3, 6, 3, 5],
+        kinds: &[(1, 4), (2, 4), (3, 5), (5, 3), (6, 1)],
+    },
+    P329BurstWant {
+        group: "3456 循环",
+        seed: 3,
+        steps: 2893,
+        scans: 15,
+        forced: 10,
+        gave_up: 5,
+        after_status: [3, 3, 4, 5, 4, 6, 5, 3, 3, 5, 5, 6, 3, 4],
+        kinds: &[(1, 2), (2, 3), (3, 4), (4, 3), (5, 2), (6, 1)],
+    },
+    P329BurstWant {
+        group: "6543 循环",
+        seed: 0,
+        steps: 2895,
+        scans: 17,
+        forced: 6,
+        gave_up: 11,
+        after_status: [3, 5, 4, 3, 6, 5, 3, 3, 5, 5, 4, 3, 6, 3],
+        kinds: &[(1, 6), (2, 5), (3, 4), (5, 2)],
+    },
+    P329BurstWant {
+        group: "6543 循环",
+        seed: 1,
+        steps: 2543,
+        scans: 14,
+        forced: 7,
+        gave_up: 7,
+        after_status: [6, 5, 4, 3, 6, 3, 5, 3, 6, 5, 3, 3, 5, 5],
+        kinds: &[(1, 3), (2, 4), (3, 4), (5, 2), (6, 1)],
+    },
+    P329BurstWant {
+        group: "6543 循环",
+        seed: 2,
+        steps: 3111,
+        scans: 17,
+        forced: 9,
+        gave_up: 8,
+        after_status: [6, 6, 4, 3, 3, 5, 4, 3, 6, 5, 3, 3, 3, 5],
+        kinds: &[(1, 4), (2, 4), (3, 5), (5, 3), (6, 1)],
+    },
+    P329BurstWant {
+        group: "6543 循环",
+        seed: 3,
+        steps: 2893,
+        scans: 15,
+        forced: 10,
+        gave_up: 5,
+        after_status: [3, 3, 4, 5, 4, 6, 4, 3, 3, 5, 4, 3, 6, 5],
+        kinds: &[(1, 2), (2, 3), (3, 4), (4, 3), (5, 2), (6, 1)],
+    },
+    P329BurstWant {
+        group: "全 3",
+        seed: 0,
+        steps: 2895,
+        scans: 17,
+        forced: 6,
+        gave_up: 11,
+        after_status: [3, 5, 3, 3, 3, 3, 3, 3, 5, 3, 3, 3, 3, 3],
+        kinds: &[(1, 6), (2, 5), (3, 4), (5, 2)],
+    },
+    P329BurstWant {
+        group: "全 3",
+        seed: 1,
+        steps: 2543,
+        scans: 14,
+        forced: 7,
+        gave_up: 7,
+        after_status: [3, 3, 3, 3, 3, 3, 5, 3, 6, 3, 3, 3, 5, 3],
+        kinds: &[(1, 3), (2, 4), (3, 4), (5, 2), (6, 1)],
+    },
+    P329BurstWant {
+        group: "全 3",
+        seed: 2,
+        steps: 3111,
+        scans: 17,
+        forced: 9,
+        gave_up: 8,
+        after_status: [3, 6, 3, 3, 3, 5, 3, 3, 3, 3, 3, 3, 3, 5],
+        kinds: &[(1, 4), (2, 4), (3, 5), (5, 3), (6, 1)],
+    },
+    P329BurstWant {
+        group: "全 3",
+        seed: 3,
+        steps: 2893,
+        scans: 15,
+        forced: 10,
+        gave_up: 5,
+        after_status: [3, 3, 4, 5, 4, 6, 3, 3, 3, 5, 3, 3, 3, 3],
+        kinds: &[(1, 2), (2, 3), (3, 4), (4, 3), (5, 2), (6, 1)],
+    },
+    P329BurstWant {
+        group: "全 6",
+        seed: 0,
+        steps: 2895,
+        scans: 17,
+        forced: 6,
+        gave_up: 11,
+        after_status: [3, 5, 6, 6, 6, 6, 3, 3, 5, 6, 6, 6, 6, 3],
+        kinds: &[(1, 6), (2, 5), (3, 4), (5, 2)],
+    },
+    P329BurstWant {
+        group: "全 6",
+        seed: 1,
+        steps: 2543,
+        scans: 14,
+        forced: 7,
+        gave_up: 7,
+        after_status: [6, 6, 6, 3, 6, 3, 5, 6, 6, 6, 3, 3, 5, 6],
+        kinds: &[(1, 3), (2, 4), (3, 4), (5, 2), (6, 1)],
+    },
+    P329BurstWant {
+        group: "全 6",
+        seed: 2,
+        steps: 3111,
+        scans: 17,
+        forced: 9,
+        gave_up: 8,
+        after_status: [6, 6, 6, 3, 3, 5, 6, 6, 6, 6, 3, 6, 3, 5],
+        kinds: &[(1, 4), (2, 4), (3, 5), (5, 3), (6, 1)],
+    },
+    P329BurstWant {
+        group: "全 6",
+        seed: 3,
+        steps: 2893,
+        scans: 15,
+        forced: 10,
+        gave_up: 5,
+        after_status: [3, 3, 4, 5, 4, 6, 6, 3, 3, 5, 6, 6, 6, 6],
+        kinds: &[(1, 2), (2, 3), (3, 4), (4, 3), (5, 2), (6, 1)],
+    },
+];
+
+/// P329 证人三：★同一颗种子的四组共用的那三张表★——抢走的槽／板后 `y`／板后 `color`。
+/// 索引＝种子（种子 0..4）。★抢哪几枚槽与板面上摆的是什么种类毫无关系★。
+const P329_FULL_STOLEN: [&[u8]; 4] = [
+    &[0, 1, 6, 7, 8, 13],
+    &[3, 5, 6, 8, 10, 11, 12],
+    &[1, 3, 4, 5, 10, 12, 13],
+    &[0, 1, 2, 3, 4, 5, 7, 8, 9],
+];
+
+const P329_FULL_AFTER_Y: [[u8; P329_SLOT_COUNT]; 4] = [
+    [
+        0xA9, 0xA5, 0x42, 0x43, 0x44, 0x45, 0xA6, 0xA4, 0xA9, 0x49, 0x4A, 0x4B, 0x4C, 0xA5,
+    ],
+    [
+        0x40, 0x41, 0x42, 0xAA, 0x44, 0xAB, 0xA6, 0x47, 0xA5, 0x49, 0xAB, 0xA7, 0xAA, 0x4D,
+    ],
+    [
+        0x40, 0xA5, 0x42, 0xAB, 0xA7, 0xAA, 0x46, 0x47, 0x48, 0x49, 0xAB, 0x4B, 0xAB, 0xA6,
+    ],
+    [
+        0xA5, 0xA9, 0xA6, 0xAB, 0xA7, 0xAB, 0x46, 0xA9, 0xA5, 0xA6, 0x4A, 0x4B, 0x4C, 0x4D,
+    ],
+];
+
+const P329_FULL_AFTER_COLOR: [[u8; P329_SLOT_COUNT]; 4] = [
+    [8, 8, 5, 5, 5, 5, 8, 8, 8, 5, 5, 5, 5, 8],
+    [5, 5, 5, 4, 5, 4, 4, 5, 4, 5, 4, 4, 4, 5],
+    [5, 3, 5, 3, 3, 3, 5, 5, 5, 5, 3, 5, 3, 3],
+    [3, 3, 3, 3, 3, 3, 5, 3, 3, 3, 5, 5, 5, 5],
+];
+
+/// P329 证人三冻的字面串：★`3456 循环` × 种子 0★的 17 枚逐枚账（★强占六枚、放弃十一枚★）。
+const P329_FULL_3456_SEED0_ROWS: [&str; 17] = [
+    "剩余 17 种类 1 RNG 0x66/0xB6 首槽 2 末槽 2 试 15 绕 1 占 15 归零 true 结果 2 落脚 2 旧 5 预算 0",
+    "剩余 16 种类 2 RNG 0xE1/0x85 首槽 3 末槽 3 试 15 绕 1 占 15 归零 true 结果 2 落脚 3 旧 6 预算 0",
+    "剩余 15 种类 1 RNG 0x5C/0x55 首槽 4 末槽 4 试 15 绕 1 占 15 归零 true 结果 2 落脚 4 旧 3 预算 0",
+    "剩余 14 种类 2 RNG 0xD7/0x24 首槽 5 末槽 5 试 15 绕 1 占 15 归零 true 结果 2 落脚 5 旧 4 预算 0",
+    "剩余 13 种类 3 RNG 0x52/0xF4 首槽 6 末槽 6 试 15 绕 1 占 15 归零 true 结果 1 落脚 6 旧 5 预算 0",
+    "剩余 12 种类 3 RNG 0xCE/0xC3 首槽 7 末槽 7 试 15 绕 1 占 15 归零 true 结果 1 落脚 7 旧 6 预算 0",
+    "剩余 11 种类 5 RNG 0x4A/0x93 首槽 8 末槽 8 试 15 绕 1 占 15 归零 true 结果 1 落脚 8 旧 3 预算 0",
+    "剩余 10 种类 1 RNG 0xC6/0x62 首槽 9 末槽 9 试 15 绕 1 占 15 归零 true 结果 2 落脚 9 旧 4 预算 0",
+    "剩余 9 种类 2 RNG 0x41/0x32 首槽 10 末槽 10 试 15 绕 1 占 15 归零 true 结果 2 落脚 10 旧 5 预算 0",
+    "剩余 8 种类 1 RNG 0xBC/0x01 首槽 11 末槽 11 试 15 绕 1 占 15 归零 true 结果 2 落脚 11 旧 6 预算 0",
+    "剩余 7 种类 2 RNG 0x37/0xD1 首槽 12 末槽 12 试 15 绕 1 占 15 归零 true 结果 2 落脚 12 旧 3 预算 0",
+    "剩余 6 种类 3 RNG 0xB2/0xA0 首槽 13 末槽 13 试 15 绕 1 占 15 归零 true 结果 1 落脚 13 旧 4 预算 0",
+    "剩余 5 种类 3 RNG 0x2E/0x70 首槽 0 末槽 0 试 15 绕 2 占 15 归零 true 结果 1 落脚 0 旧 3 预算 0",
+    "剩余 4 种类 5 RNG 0xAA/0x3F 首槽 1 末槽 1 试 15 绕 1 占 15 归零 true 结果 1 落脚 1 旧 4 预算 0",
+    "剩余 3 种类 1 RNG 0x26/0x0F 首槽 2 末槽 2 试 15 绕 1 占 15 归零 true 结果 2 落脚 2 旧 5 预算 0",
+    "剩余 2 种类 2 RNG 0xA1/0xDE 首槽 3 末槽 3 试 15 绕 1 占 15 归零 true 结果 2 落脚 3 旧 6 预算 0",
+    "剩余 1 种类 1 RNG 0x1C/0xAE 首槽 4 末槽 4 试 15 绕 1 占 15 归零 true 结果 2 落脚 4 旧 3 预算 0",
+];
+
+/// P329 证人三：一次满板枪炸的★逐枚账口径★（与 P329 探针打印的一字不差）。
+fn p329_burst_row_text(row: &P329Scan) -> String {
+    format!(
+        "剩余 {} 种类 {} RNG {:#04X}/{:#04X} 首槽 {} 末槽 {} 试 {} 绕 {} 占 {} 归零 {} \
+         结果 {} 落脚 {} 旧 {} 预算 {}",
+        row.left,
+        row.kind,
+        row.rng_lo,
+        row.rng_hi,
+        row.first_x,
+        row.last_x,
+        row.tries,
+        row.wraps,
+        row.occupied,
+        row.gate,
+        row.outcome,
+        row.slot,
+        row.old_status,
+        row.budget_at_gate,
+    )
+}
+
+/// P329 证人三：同一枚行账★抹掉旧 `status`★之后的骨架——用来证明「抢哪几枚槽、
+/// 抢的顺序、种类、RNG、落脚」与板面上摆的是什么种类★完全无关★。
+fn p329_burst_row_key(row: &P329Scan) -> String {
+    format!(
+        "剩余 {} 种类 {} RNG {:#04X}/{:#04X} 首槽 {} 末槽 {} 试 {} 绕 {} 占 {} 归零 {} \
+         结果 {} 落脚 {} 预算 {}",
+        row.left,
+        row.kind,
+        row.rng_lo,
+        row.rng_hi,
+        row.first_x,
+        row.last_x,
+        row.tries,
+        row.wraps,
+        row.occupied,
+        row.gate,
+        row.outcome,
+        row.slot,
+        row.budget_at_gate,
+    )
+}
+
+/// 逐种子账的骨架：`键 = 组序号 * 8 + 种子` → `(步数, 板前十四枚 status, 板后十四枚 status, 行账)`。
+type P329LedgerRow = (
+    usize,
+    [u8; P329_SLOT_COUNT],
+    [u8; P329_SLOT_COUNT],
+    Vec<String>,
+);
+
+/// P329 证人三：★十四枚槽全占＋`type 4` 的枪炸★——issue #1 的「budget exhaustion /
+/// forced-slot」最硬的一档在这里一次看全：★十五次试格全撞上活槽、预算归零、
+/// 种类 < 3 只能放弃、种类 >= 3 就把别人的槽抢过来★。
+///
+/// 十六次 = 四种板面（`3456 循环`/`6543 循环`/`全 3`/`全 6`）× 种子 0..4。
+///
+/// * ①★一枚空槽都捡不到★：十六次里 `uses_free` 全为零、`gates == scans`
+///   （枚枚走到 `$5198` 那道归零门）、试格分布清一色 `{15: scans}`；
+/// * ②★两支齐活★：强占/放弃枚数逐次硬码（例：种子 0 强占 6＋放弃 11＝17 枚），
+///   枚枚 `outcome == 若种类 >= 3 则强占否则放弃`，与 `$5198 CPY #$03` 一字不差；
+/// * ③★落脚逐枚 +1 mod 14★：抢槽是按槽号★发牌★的，一枚接一枚，
+///   `slot == first_x == last_x`（首枚试的槽就是落脚槽，`$5186` 的圈只绕到归零为止）；
+/// * ④★逐枚账 → 终局板面闭合★：拿板前 `status` 起算，按行序重放
+///   （强占＝`$51A0 STA $5896,X` 写入种类，放弃＝什么都不写），
+///   重放结果与★回到 `$6C30` 时现抄的十四枚 `status`★逐枚相等；
+///   这也是每枚行的 `旧 status` 的来路（★同一枚槽被抢两次，第二次读到的是第一次写进去的种类★）；
+/// * ⑤★抢槽决策与板面内容无关★：同一颗种子的四组，行账抹掉旧 `status` 之后
+///   ★逐字段相同★，步数、抢走的槽集合、板后 `y`、板后 `color`、种类分布也全部相同——
+///   `$518D LDA $5896,X` 只看 `>= 3` 这一个位段，种类是 3 还是 6 它不分；
+/// * ⑥★终局板面★：抢到的槽 `y` 被挪进 `$A4..$AB`（枪炸那批弹片的出生行）、`color` 改掉；
+///   没抢的槽 `y` 保持 `0x40 + 槽号`、`color` 保持摆进去的 `5`；
+/// * ⑦冻字面串：`3456 循环`×种子 0 的十七行整列 [`P329_FULL_3456_SEED0_ROWS`]。
+///
+/// ★诚实面★：这块板是★摆★出来的（`p329_full_burst` 直接写十四枚 `status`），
+/// 摆的是可达形状（种类 3..=6 正是 `$51A0` 会写的值），但★「自然走着走着十四枚全占」
+/// 这件事本批仍未证★——`$5192`/`$5196` 的闭式说明「放弃」本身就等价于一次全占现场，
+/// 证人二里那 26 枚放弃是自然可达的实测；本证人的价值是把★全占之后那一步★钉死。
+#[test]
+fn with_all_fourteen_slots_occupied_a_gun_burst_hands_out_the_slots_one_by_one() {
+    let mut ledger: BTreeMap<u32, P329LedgerRow> = BTreeMap::new();
+    for want in P329_FULL_WANTS {
+        let label = format!("{} 种子 {}", want.group, want.seed);
+        let kinds = P329_FULL_GROUPS
+            .into_iter()
+            .find(|(name, _)| *name == want.group)
+            .expect("板面组名总在冻表里")
+            .1;
+        let burst = p329_full_burst(want.seed, kinds);
+        let tag = format!("★★{label}");
+        assert_eq!(
+            burst.stack,
+            vec![0xFC, 0x00, 0xA4, 0x02, 0x12, 0x04],
+            "{tag}：`$6C2D` 那一刻栈上六枚（★`type` 恒 `#$04`、y 底 `$E0`★）"
+        );
+        assert_eq!(burst.steps, want.steps, "{tag}：这枚调用花掉的指令条数");
+        assert_eq!(
+            burst.tally.uses_free, 0,
+            "{tag}：★满板上一枚空槽都捡不到★（`$5190 CMP #$03` 枚枚不跳）"
+        );
+        assert_eq!(burst.tally.scans, want.scans, "{tag}：槽扫描枚数");
+        assert_eq!(
+            burst.tally.gates, burst.tally.scans,
+            "{tag}：★枚枚走到归零门 `$5198`★"
+        );
+        assert_eq!(
+            burst.tally.tries_hist.keys().copied().collect::<Vec<u8>>(),
+            vec![15u8],
+            "{tag}：★试格次数只有 15 这一档★（预算 `$0F` 十四枚槽必然走光）"
+        );
+        assert_eq!(
+            burst.tally.tries_hist[&15], want.scans,
+            "{tag}：15 次试格的枚数"
+        );
+        assert_eq!(burst.tally.uses_forced, want.forced, "{tag}：★强占★枚数");
+        assert_eq!(burst.tally.give_ups, want.gave_up, "{tag}：★放弃★枚数");
+        assert_eq!(
+            burst.tally.uses_forced + burst.tally.give_ups,
+            burst.tally.scans,
+            "{tag}：归零门上只有放弃/强占两支，★没有第三种出口★"
+        );
+        let want_kinds: BTreeMap<u8, usize> = want.kinds.iter().copied().collect();
+        assert_eq!(burst.tally.kind_hist, want_kinds, "{tag}：种类分布");
+        assert_eq!(
+            burst.tally.clean(),
+            Vec::<&'static str>::new(),
+            "{tag}：闭式破口清单"
+        );
+        assert_eq!(burst.rows.len(), want.scans, "{tag}：逐枚账行数");
+        assert_eq!(
+            burst.before.status, kinds,
+            "{tag}：板前 `status` 就是摆进去的种类"
+        );
+        assert_eq!(
+            burst.before.y,
+            std::array::from_fn(|slot| 0x40 + u8::try_from(slot).unwrap_or(0)),
+            "{tag}：板前 `y` 是 ROM 自己会写的形状（`$40 + 槽号`）"
+        );
+        assert_eq!(
+            burst.before.color, [5u8; P329_SLOT_COUNT],
+            "{tag}：板前 `color` 是摆进去的 5"
+        );
+        // ── 逐枚账：试格／归零门／落脚／种类与归宿的关系 ──
+        let mut live = burst.before.status;
+        let mut keys: Vec<String> = Vec::with_capacity(burst.rows.len());
+        let first_slot = burst.rows.first().map_or(0, |row| {
+            u8::try_from(usize::from(row.first_x) % P329_SLOT_COUNT).unwrap_or(0)
+        });
+        for (index, row) in burst.rows.iter().enumerate() {
+            let whereabouts = format!("{tag} 第 {index} 枚");
+            assert_eq!(row.tries, 15, "{whereabouts}：试格次数");
+            assert_eq!(row.occupied, 15, "{whereabouts}：★撞上活槽的次数★");
+            assert!(row.full(), "{whereabouts}：★快照里十四枚全占★");
+            assert!(row.gate, "{whereabouts}：走到归零门");
+            assert_eq!(
+                row.budget_at_gate, 0,
+                "{whereabouts}：归零门那一刻 `$0074` 已归零"
+            );
+            assert_eq!(row.slot, row.first_x, "{whereabouts}：★落脚＝首枚试的槽★");
+            assert_eq!(row.slot, row.last_x, "{whereabouts}：落脚＝末枚试的槽");
+            assert_eq!(
+                row.wraps,
+                u8::try_from(u16::from(row.start_x) + u16::from(row.tries)).unwrap_or(0) / 14,
+                "{whereabouts}：★回绕次数＝(进圈 X + 试次) / 14★"
+            );
+            assert_eq!(
+                row.outcome,
+                if row.kind >= 3 {
+                    P329_FORCED
+                } else {
+                    P329_GAVE_UP
+                },
+                "{whereabouts}：★种类 >= 3 抢槽、种类 < 3 放弃★（`$5198 CPY #$03`）"
+            );
+            assert!(
+                row.old_status >= 3,
+                "{whereabouts}：★强占的对象必是活着的槽★，旧 status {:?}",
+                row.old_status
+            );
+            assert_eq!(
+                row.old_status,
+                live[usize::from(row.slot)],
+                "{whereabouts}：★旧 status 就是重放到这里的那枚槽★（槽号 {}）",
+                row.slot
+            );
+            assert_eq!(
+                row.slot,
+                (first_slot + u8::try_from(index).unwrap_or(0)) % 14,
+                "{whereabouts}：★落脚逐枚 +1 mod 14（发牌式抢槽）★"
+            );
+            if row.outcome == P329_FORCED {
+                live[usize::from(row.slot)] = row.kind;
+            }
+            keys.push(p329_burst_row_key(row));
+        }
+        assert_eq!(
+            live, burst.after.status,
+            "{tag}：★逐枚账重放到终局板面★（放弃不写、强占写种类）"
+        );
+        assert_eq!(
+            burst.after.status, want.after_status,
+            "{tag}：★终局板面的十四枚 `status`★（issue #1 要的 final board state）"
+        );
+        assert_eq!(
+            burst.after.y,
+            P329_FULL_AFTER_Y[usize::try_from(want.seed).unwrap_or(0)],
+            "{tag}：板后 `y`"
+        );
+        assert_eq!(
+            burst.after.color,
+            P329_FULL_AFTER_COLOR[usize::try_from(want.seed).unwrap_or(0)],
+            "{tag}：板后 `color`"
+        );
+        let stolen: Vec<u8> = (0..P329_SLOT_COUNT)
+            .filter(|&slot| burst.after.y[slot] != burst.before.y[slot])
+            .map(|slot| u8::try_from(slot).unwrap_or(0))
+            .collect();
+        assert_eq!(
+            stolen,
+            P329_FULL_STOLEN[usize::try_from(want.seed).unwrap_or(0)].to_vec(),
+            "{tag}：★被抢走的槽集合★（与板面摆的种类无关）"
+        );
+        for slot in 0..P329_SLOT_COUNT {
+            if stolen.contains(&u8::try_from(slot).unwrap_or(0)) {
+                assert!(
+                    (0xA4..=0xAB).contains(&burst.after.y[slot]),
+                    "{tag} 槽 {slot}：★抢到的槽被挪进枪炸弹片的出生行 `$A4..$AB`★，实得 {:?}",
+                    burst.after.y[slot]
+                );
+                assert_ne!(
+                    burst.after.color[slot], 5,
+                    "{tag} 槽 {slot}：抢到的槽换了色"
+                );
+            } else {
+                assert_eq!(
+                    burst.after.y[slot],
+                    0x40 + u8::try_from(slot).unwrap_or(0),
+                    "{tag} 槽 {slot}：没抢的槽 `y` 一动不动"
+                );
+                assert_eq!(
+                    burst.after.color[slot], 5,
+                    "{tag} 槽 {slot}：没抢的槽 `color` 一动不动"
+                );
+            }
+        }
+        if want.group == "3456 循环" && want.seed == 0 {
+            let got: Vec<String> = burst.rows.iter().map(p329_burst_row_text).collect();
+            let expected: Vec<String> = P329_FULL_3456_SEED0_ROWS
+                .iter()
+                .map(|line| (*line).to_string())
+                .collect();
+            assert_eq!(got, expected, "{tag}：★十七行逐枚账整列字面串★");
+        }
+        let slot_key = (want.steps, burst.after.y, burst.after.color, keys);
+        match ledger.get(&want.seed) {
+            Some(first) => assert_eq!(
+                &slot_key, first,
+                "★种子 {}：抢槽决策与板面内容无关★（四组抹掉旧 status 之后必须逐字段相同）",
+                want.seed
+            ),
+            None => {
+                ledger.insert(want.seed, slot_key);
+            }
+        }
+    }
+    assert_eq!(ledger.len(), 4, "★四颗种子各留一份骨架★");
+}
