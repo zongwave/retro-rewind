@@ -22476,3 +22476,1386 @@ fn the_callers_low_column_ladder_leaves_the_spawn_dividend_hole_at_twenty_one_to
         "★每段只记一次掩码后位移"
     );
 }
+
+// ── P325 工装：★一次 `JSR $510E` 造几枚＋RNG 怎么走（P324 排队 (18)⁴）──
+
+/// P325 工装：ROM 里那三张表的基址——`shrp_count_tab`（`$52D0`，★索引＝`shrp_type`，listing
+/// 注作"碎片数量表"）、`shrp_frag_type`（`$526C`，★索引＝`(rng_lo & $0F) + type × 16`，
+/// "碎片类型表"）、`shrp_color_sets`（`$52DC`，★索引＝`(rng_lo ^ rng_hi) & 3`，"碎片颜色组"）。
+/// ★表值一律现抄 ROM，工装里不硬码。
+const P325_COUNT_TAB: u16 = 0x52D0;
+const P325_FRAG_TAB: u16 = 0x526C;
+const P325_COLOR_TAB: u16 = 0x52DC;
+/// P325 工装：三张表各自的枚数（★数量表与 P324 那两张一样按 `shrp_type` 取＝五枚）。
+const P325_TYPES: usize = 5;
+const P325_FRAG_ROWS: usize = 80;
+const P325_COLORS: usize = 4;
+/// P325 工装：弹片槽数（`$5187 CPX #$0E` 那一圈，与 [`P318_SHRP_SLOTS`] 同口径）与每枚弹片
+/// 的槽扫描预算（`$5182 LDA #$0F` → `$5184 STA $74`，★只在撞上占用的槽时才减）。
+const P325_SLOTS: u16 = 14;
+const P325_BUDGET: i32 = 15;
+/// P325 工装：RNG 每造一枚推进的基准增量——`$5167 ADC #$7B` 与 `$516F ADC #$CF` 合起来＝
+/// `$CF7B`，★再加一枚进场的进位。
+const P325_RNG_STEP: u16 = 0xCF7B;
+
+/// P325 工装：枚数、槽扫描、RNG 那台机器上的十个结构点（★采的都是**执行前**的状态）：
+///
+/// * `$514C BNE`——`A` ＝ `(rng_hi >> 1) & 3`，★`shrp_pos75` 的那道门；
+/// * `$515E STA $52E6`——`A` ＝★这一次 `JSR` 要造的枚数；
+/// * `$5164 LDA $42E4`——★环体开头，RNG 还没推进；
+/// * `$5182 LDA #$0F`——`Y` ＝碎片种类，`$0074` 还没摆预算；
+/// * `$518D LDA $5896,X`——`X` ＝本枚试到的槽，`$0074` 是这一枚此刻的预算；
+/// * `$519C JMP $525A`——★放弃这一枚（仍算一枚）；
+/// * `$51CB LDA $52E9`——★用下这个槽（＝P324 口径的一段头）；
+/// * `$5237 ADC $5888,X`——★复用颜色那一支带进下一枚的进位就从这枚 ADC 出来；
+/// * `$523D LDA $52E0`——`pos75`；
+/// * `$5257 STA $58A4,X`——写进 `shrp_color` 的那枚颜色。
+const P325_WATCH: [u16; 10] = [
+    0x514C, 0x515E, 0x5164, 0x5182, 0x518D, 0x519C, 0x51CB, 0x5237, 0x523D, 0x5257,
+];
+
+/// P325 工装：一枚结构点的实录（★表值在采样那一刻现抄 ROM）。
+#[derive(Clone, Copy)]
+struct P325Sample {
+    pc: u16,
+    a: u8,
+    x: u8,
+    y: u8,
+    /// `[$42E4]`/`[$42E5]`。
+    rng_lo: u8,
+    rng_hi: u8,
+    /// `[$52E2]` `shrp_type`（★调用者摆的，不是碎片种类）。
+    spawn_type: u8,
+    /// `[$52E7]` `shrp_type_x16`（＝`type × 16`）。
+    type_x16: u8,
+    /// `[$52E6]` 本枚开工时还欠的枚数。
+    owed: u8,
+    /// `[$52E0]` `shrp_pos75`。
+    pos75: u8,
+    /// `[$52E1]` `shrp_color_tmp`。
+    color_tmp: u8,
+    /// `[$0074]` 槽扫描预算。
+    budget: u8,
+    /// `[$5896+X]` 该槽 `shrp_status`。
+    slot_status: u8,
+    /// `[$5888+X]` 该槽 `shrp_yvel`。
+    slot_yvel: u8,
+    /// 采样那一刻现抄的表值：`$515E`→数量表、`$5182`→碎片种类表、`$523D`→颜色组。
+    table: u8,
+    /// 本帧最近一枚到访过的 `JSR $510E` 现场；没见过＝`0xFFFF`。
+    caller: u16,
+}
+
+/// P325 工装：一帧的实录。
+struct P325Frame {
+    steps: u32,
+    samples: Vec<P325Sample>,
+}
+
+/// P325 工装：在当前板上走一帧，只盯 [`P325_WATCH`] 那十个点。
+fn p325_frame_now(m: &mut SemanticMachine) -> P325Frame {
+    arm_call(m, P319_UPDATES_ENTRY);
+    let mut samples: Vec<P325Sample> = Vec::new();
+    let mut steps = 0u32;
+    let mut reached = false;
+    let mut last_caller = 0xFFFFu16;
+    for step_index in 0..1_200_000u32 {
+        let pc = m.cpu.pc;
+        if P325_WATCH.contains(&pc) {
+            let x = m.cpu.x;
+            let spawn_type = m.peek(0x52E2);
+            let type_x16 = m.peek(0x52E7);
+            let rng_lo = m.peek(0x42E4);
+            let rng_hi = m.peek(0x42E5);
+            let table = match pc {
+                0x515E => {
+                    let index = usize::from(spawn_type).min(P325_TYPES - 1);
+                    m.peek(P325_COUNT_TAB + index as u16)
+                }
+                0x5182 => {
+                    let index = (usize::from(rng_lo & 0x0F) + usize::from(type_x16))
+                        .min(P325_FRAG_ROWS - 1);
+                    m.peek(P325_FRAG_TAB + index as u16)
+                }
+                _ => {
+                    let index = usize::from(rng_lo ^ rng_hi) & 3;
+                    m.peek(P325_COLOR_TAB + index as u16)
+                }
+            };
+            samples.push(P325Sample {
+                pc,
+                a: m.cpu.a,
+                x,
+                y: m.cpu.y,
+                rng_lo,
+                rng_hi,
+                spawn_type,
+                type_x16,
+                owed: m.peek(0x52E6),
+                pos75: m.peek(0x52E0),
+                color_tmp: m.peek(0x52E1),
+                budget: m.peek(0x0074),
+                slot_status: m.peek(0x5896 + u16::from(x)),
+                slot_yvel: m.peek(0x5888 + u16::from(x)),
+                table,
+                caller: last_caller,
+            });
+        }
+        if P324_CALLERS.contains(&pc) {
+            last_caller = pc;
+        }
+        if pc == RETURN_STUB {
+            reached = true;
+            steps = step_index;
+            break;
+        }
+        m.step();
+        if m.cpu.crashed {
+            panic!(
+                "P325 连跑走查把机器跑崩在 pc {:#06X}（帧内第 {} 条指令）",
+                m.cpu.pc, step_index
+            );
+        }
+    }
+    assert!(reached, "P325：从 $427A 走 1,200,000 条指令也没回到返回桩");
+    P325Frame { steps, samples }
+}
+
+/// P325 工装：一次连跑 `frames` 帧（帧与帧之间不复位）。
+struct P325Run {
+    frames: Vec<P325Frame>,
+}
+
+/// P325 工装：复位、摆 flier、拆熔，★连走 `frames` 帧的实录。
+fn p325_frames(
+    m: &mut SemanticMachine,
+    state: &P316State,
+    fliers: &[Flier; FLIER_SLOTS],
+    frames: usize,
+) -> P325Run {
+    p316_restore(m, state);
+    p307_write_fliers(m, fliers);
+    let was_fused = m.defuse_routines(true);
+    let frames = (0..frames).map(|_| p325_frame_now(m)).collect();
+    m.defuse_routines(was_fused);
+    P325Run { frames }
+}
+
+/// P325 工装：现抄 ROM 的三张表。
+struct P325Tables {
+    count: [u8; P325_TYPES],
+    frag: [u8; P325_FRAG_ROWS],
+    color: [u8; P325_COLORS],
+}
+
+/// P325 工装：把三张表整张抄下来（★证人拿它与 listing 的机器码对）。
+fn p325_tables(m: &SemanticMachine) -> P325Tables {
+    let mut count = [0u8; P325_TYPES];
+    let mut frag = [0u8; P325_FRAG_ROWS];
+    let mut color = [0u8; P325_COLORS];
+    for (index, slot) in count.iter_mut().enumerate() {
+        *slot = m.peek(P325_COUNT_TAB + index as u16);
+    }
+    for (index, slot) in frag.iter_mut().enumerate() {
+        *slot = m.peek(P325_FRAG_TAB + index as u16);
+    }
+    for (index, slot) in color.iter_mut().enumerate() {
+        *slot = m.peek(P325_COLOR_TAB + index as u16);
+    }
+    P325Tables { count, frag, color }
+}
+
+/// P325 工装：一次 `JSR $510E` 的账（探针要逐次打印，证人只看破口与分布）。
+#[derive(Clone, Copy)]
+struct P325CallRecord {
+    caller: u16,
+    rng_lo: u8,
+    rng_hi: u8,
+    /// `(rng_hi >> 1) & 3`。
+    gate: u8,
+    /// `$52E6` 的初值＝这一次要造的枚数。
+    count: u8,
+    /// 环体到访次数（`$5164`）。
+    iterations: u8,
+    /// 用上下槽的枚数（`$51CB`＝P324 口径的一段）。
+    segments: u8,
+    /// 放弃的枚数（`$519C`）。
+    giveups: u8,
+    /// 这一次进场时的 `pos75`。
+    pos75: u8,
+    /// 新配色（`pos75 != 0`）的枚数。
+    fresh: u8,
+}
+
+/// P325 工装：★一枚一次 `JSR` 的账本——枚数闭式、环体计数、槽扫描、RNG 增量、`pos75` 链条、
+/// 颜色来源，判据与 [`p325_frame_now`] 的采样口径共用一份。
+#[derive(Default)]
+struct P325Tally {
+    /// 吞下的帧数。
+    frames: usize,
+    /// `JSR` 次数（★`$515E` 到访＝每次调用恰好一次）。
+    calls: usize,
+    /// ★各次 `JSR` 枚数初值之和（★拿来与 P324 的段数对账）。
+    sum_count: usize,
+    /// 环体到访总次数。
+    iterations: usize,
+    /// 用上下槽的枚数（＝P324 口径的段数）。
+    segments: usize,
+    /// 放弃的枚数。
+    giveups: usize,
+    /// 新配颜色的枚数。
+    fresh: usize,
+    /// 复用上一枚颜色的枚数。
+    reused: usize,
+    /// ★`$5237` 那枚 `ADC` 出了进位的次数（★带进下一枚 `$5167` 的就是它）。
+    adc_carries: usize,
+    // ── 破口 ──
+    /// ★`A($514C) != (rng_hi >> 1) & 3`。
+    bad_gate: usize,
+    /// ★`$5143` 之后 `pos75` 不是 `1`。
+    bad_pos75_reset: usize,
+    /// ★`$515E` 那一刻的 `pos75` 与门的读数不合。
+    bad_pos75_value: usize,
+    /// ★`$523D` 看到的 `pos75` 与链条上的期望不合。
+    bad_pos75_step: usize,
+    /// ★`A($515E) != (rng_lo & 3) + count_tab[type]`。
+    bad_count_formula: usize,
+    /// ★`shrp_type`／碎片种类表的索引越出表外。
+    bad_index_range: usize,
+    /// ★`$52E7 != type × 16`。
+    bad_type_x16: usize,
+    /// ★`$52E6` 倒数的步数与枚数不合。
+    bad_count_down: usize,
+    /// ★一次调用的环体次数 != 枚数初值。
+    bad_iteration_count: usize,
+    /// ★一次调用的「用槽＋放弃」!= 枚数初值。
+    bad_split: usize,
+    /// ★环体的出口既没写颜色也没放弃（★环体断在半路）。
+    bad_iteration_end: usize,
+    /// ★`$5164` 之间的 RNG 增量 != `$CF7B` + 预测的进位。
+    bad_rng_delta: usize,
+    /// ★同一枚弹片里 RNG 在 `$5164` 与 `$523D` 之间动了。
+    bad_rng_moved: usize,
+    /// ★`Y($5182) != frag_tab[(rng_lo & $0F) + type × 16]`。
+    bad_frag_kind: usize,
+    /// ★槽扫描不连续，或预算减得不对。
+    bad_slot_scan: usize,
+    /// ★`$51CB` 那一刻 `shrp_status[X]` 不是碎片种类（★`$51A0` 写错）。
+    bad_slot_status: usize,
+    /// ★用槽既不是空槽也不是「预算耗尽且种类 >= 3」的强占。
+    bad_forced_slot: usize,
+    /// ★`$519C` 到访时预算不为 `0` 或种类不为 `<= 2`。
+    bad_giveup_guard: usize,
+    /// ★`A($5257)` 与预测的颜色不合。
+    bad_color: usize,
+    /// ★`$5164` 到访时没有开着的调用（★配账口径错）。
+    bad_no_call: usize,
+    // ── 分布 ──
+    /// 每次调用的枚数初值分布。
+    count_hist: BTreeMap<u8, usize>,
+    /// 调用现场到访次数。
+    caller_counts: BTreeMap<u16, usize>,
+    /// ★`$52E6` 初值按调用现场分家。
+    count_by_caller: BTreeMap<(u16, u8), usize>,
+    /// ★RNG 增量分布。
+    delta_hist: BTreeMap<u16, usize>,
+    /// ★`$CF7C` 那一档各是从哪一截带来的进位。
+    carry_source: BTreeMap<(&'static str, u16), usize>,
+    /// 进场的 `pos75` 分布。
+    pos75_hist: BTreeMap<u8, usize>,
+    /// ★调用那一刻的 RNG 对子分布（★枚数闭式里那枚进位只看 `rng_hi` 的最低位）。
+    rng_at_call: BTreeMap<(u8, u8), usize>,
+    /// 调用者摆的 `shrp_type`。
+    type_hist: BTreeMap<u8, usize>,
+    /// 碎片种类分布。
+    frag_kinds: BTreeMap<u8, usize>,
+    /// 每枚弹片试过的槽数分布。
+    scan_len_hist: BTreeMap<u8, usize>,
+    /// 用上槽的槽号分布。
+    slots_used: BTreeMap<u8, usize>,
+    /// 写进 `shrp_color` 的颜色分布。
+    colors: BTreeMap<u8, usize>,
+    /// 逐次调用的账。
+    calls_log: Vec<P325CallRecord>,
+}
+
+impl P325Tally {
+    /// 破口清单（★只列非零的那几枚）——证人钉的就是「这张表为空」。
+    fn breaches(&self) -> Vec<(&'static str, usize)> {
+        let rows: [(&'static str, usize); 20] = [
+            ("pos75 的门算错", self.bad_gate),
+            ("pos75 没复位成 1", self.bad_pos75_reset),
+            ("pos75 读数与门不合", self.bad_pos75_value),
+            ("pos75 链条错位", self.bad_pos75_step),
+            ("枚数闭式错", self.bad_count_formula),
+            ("表索引越界", self.bad_index_range),
+            ("type_x16 不是 type×16", self.bad_type_x16),
+            ("$52E6 倒数错位", self.bad_count_down),
+            ("环体次数 != 枚数", self.bad_iteration_count),
+            ("用槽+放弃 != 枚数", self.bad_split),
+            ("环体断在半路", self.bad_iteration_end),
+            ("RNG 增量错", self.bad_rng_delta),
+            ("一枚弹片里 RNG 动了", self.bad_rng_moved),
+            ("碎片种类闭式错", self.bad_frag_kind),
+            ("槽扫描不连续/预算错", self.bad_slot_scan),
+            ("status 写的不是种类", self.bad_slot_status),
+            ("用槽的来路不正", self.bad_forced_slot),
+            ("放弃那支的门不合", self.bad_giveup_guard),
+            ("颜色闭式错", self.bad_color),
+            ("环体没有对应的调用", self.bad_no_call),
+        ];
+        rows.into_iter().filter(|(_, count)| *count != 0).collect()
+    }
+
+    /// 吞下一帧（★一次 `JSR` 不跨帧：`$510E..$526B` 是一截子程序）。
+    fn absorb(&mut self, frame: &P325Frame, tables: &P325Tables) {
+        self.frames += 1;
+        let mut walker = P325Walker {
+            tally: self,
+            tables,
+            open_call: false,
+            record: P325CallRecord {
+                caller: 0xFFFF,
+                rng_lo: 0,
+                rng_hi: 0,
+                gate: 0,
+                count: 0,
+                iterations: 0,
+                segments: 0,
+                giveups: 0,
+                pos75: 0,
+                fresh: 0,
+            },
+            pos75: 0,
+            rng_anchor: 0,
+            expect_gap: 0,
+            gap_label: "JSR 入口（$515E..$5161 不碰 RNG）",
+            next_carry: 0,
+            next_carry_label: "JSR 入口（$5149 LSR 留下的 C＝rng_hi 最低位）",
+            open_iteration: false,
+            start_x: 0,
+            scan_len: 0,
+            last_slot: None,
+            last_status: 0,
+            pending_color: None,
+            iter_fresh: false,
+            iter_carry: false,
+            iter_terminated: false,
+        };
+        for sample in &frame.samples {
+            walker.feed(sample);
+        }
+        walker.close_call();
+    }
+}
+
+/// P325 工装：一帧账本的下手机——★一次调用与一枚弹片的临时状态都寄在这儿。
+struct P325Walker<'a> {
+    tally: &'a mut P325Tally,
+    tables: &'a P325Tables,
+    // ── 一次调用的账 ──
+    open_call: bool,
+    record: P325CallRecord,
+    /// 下一枚 `$523D` 该看到的 `pos75`。
+    pos75: u8,
+    /// 上一次看到 RNG 的那一刻的读数。
+    rng_anchor: u16,
+    /// 到下一次看到 RNG 为止★应当推进了多少（`0`＝这一段根本不碰 RNG）。
+    expect_gap: u16,
+    /// 那一步（或不推进）的来路。
+    gap_label: &'static str,
+    /// ★下一枚弹片进场时带进 `$5167` 的那枚进位，与它的来路。
+    next_carry: u16,
+    next_carry_label: &'static str,
+    // ── 一枚弹片的账 ──
+    open_iteration: bool,
+    start_x: u8,
+    scan_len: u8,
+    last_slot: Option<u8>,
+    last_status: u8,
+    pending_color: Option<u8>,
+    iter_fresh: bool,
+    iter_carry: bool,
+    iter_terminated: bool,
+}
+
+impl<'a> P325Walker<'a> {
+    /// RNG 的两字节拼成一枚 16 位读数（`$42E5` 是高字节）。
+    fn rng(sample: &P325Sample) -> u16 {
+        (u16::from(sample.rng_hi) << 8) | u16::from(sample.rng_lo)
+    }
+
+    /// 量一次 RNG 的增量：★到这一刻为止应当走的步数写在 [`Self::expect_gap`] 上。
+    fn check_gap(&mut self, now: u16) {
+        let delta = now.wrapping_sub(self.rng_anchor);
+        if delta != self.expect_gap {
+            if self.expect_gap == 0 {
+                self.tally.bad_rng_moved += 1;
+            } else {
+                self.tally.bad_rng_delta += 1;
+            }
+        }
+        if self.expect_gap >= P325_RNG_STEP {
+            // ★这一步就是「每造一枚推进一次」那一步。
+            *self.tally.delta_hist.entry(delta).or_default() += 1;
+            let extra = delta.wrapping_sub(P325_RNG_STEP);
+            *self
+                .tally
+                .carry_source
+                .entry((self.gap_label, extra))
+                .or_default() += 1;
+        }
+        self.rng_anchor = now;
+    }
+
+    /// 结束一枚弹片：★两处出口（`$519C` 放弃／`$5257` 落颜色）必到其一。
+    fn close_iteration(&mut self) {
+        if !self.open_iteration {
+            return;
+        }
+        self.open_iteration = false;
+        if !self.iter_terminated {
+            self.tally.bad_iteration_end += 1;
+        }
+        *self.tally.scan_len_hist.entry(self.scan_len).or_default() += 1;
+    }
+
+    /// 结束一次调用：★枚数＝环体次数，且＝「用槽＋放弃」。
+    fn close_call(&mut self) {
+        if !self.open_call {
+            return;
+        }
+        self.close_iteration();
+        self.open_call = false;
+        if usize::from(self.record.iterations) != usize::from(self.record.count) {
+            self.tally.bad_iteration_count += 1;
+        }
+        if usize::from(self.record.segments) + usize::from(self.record.giveups)
+            != usize::from(self.record.count)
+        {
+            self.tally.bad_split += 1;
+        }
+        self.tally.calls_log.push(self.record);
+    }
+
+    /// 开一次新调用（`$515E STA $52E6`）。
+    fn open_call(&mut self, sample: &P325Sample) {
+        let index = usize::from(sample.spawn_type);
+        if index >= P325_TYPES {
+            self.tally.bad_index_range += 1;
+        } else {
+            let want = (sample.rng_lo & 3)
+                .wrapping_add(self.tables.count[index])
+                .wrapping_add(sample.rng_hi & 1);
+            if sample.a != want {
+                self.tally.bad_count_formula += 1;
+            }
+        }
+        if sample.type_x16 != sample.spawn_type.wrapping_shl(4) {
+            self.tally.bad_type_x16 += 1;
+        }
+        let gate = (sample.rng_hi >> 1) & 3;
+        let want_pos75 = if gate == 0 { 0xFF } else { 1 };
+        if sample.pos75 != want_pos75 {
+            self.tally.bad_pos75_value += 1;
+        }
+        self.tally.calls += 1;
+        self.tally.sum_count += usize::from(sample.a);
+        *self.tally.count_hist.entry(sample.a).or_default() += 1;
+        *self.tally.caller_counts.entry(sample.caller).or_default() += 1;
+        *self
+            .tally
+            .count_by_caller
+            .entry((sample.caller, sample.a))
+            .or_default() += 1;
+        *self.tally.pos75_hist.entry(want_pos75).or_default() += 1;
+        *self
+            .tally
+            .rng_at_call
+            .entry((sample.rng_lo, sample.rng_hi))
+            .or_default() += 1;
+        *self.tally.type_hist.entry(sample.spawn_type).or_default() += 1;
+        self.record = P325CallRecord {
+            caller: sample.caller,
+            rng_lo: sample.rng_lo,
+            rng_hi: sample.rng_hi,
+            gate,
+            count: sample.a,
+            iterations: 0,
+            segments: 0,
+            giveups: 0,
+            pos75: want_pos75,
+            fresh: 0,
+        };
+        self.pos75 = want_pos75;
+        self.rng_anchor = Self::rng(sample);
+        self.expect_gap = 0;
+        self.gap_label = "JSR 入口（$515E..$5161 不碰 RNG）";
+        // ★枚数那一枚 `ADC`（`$515B`）把 C 换成了自己的进位出——和最大只有 `3+14+1`，
+        // ★永远溢不出 `u8` ⇒ 头一枚弹片进场时 `C == 0`。
+        self.next_carry = 0;
+        self.next_carry_label = "JSR 入口（$515B ADC 的和不溢出 ⇒ 交出的 C=0）";
+        self.open_call = true;
+    }
+
+    /// 开一枚新弹片（`$5164`＝环体开头）。
+    fn open_iteration(&mut self, sample: &P325Sample) {
+        self.close_iteration();
+        if !self.open_call {
+            self.tally.bad_no_call += 1;
+            return;
+        }
+        self.tally.iterations += 1;
+        self.record.iterations += 1;
+        let want_owed = u16::from(self.record.count) + 1 - u16::from(self.record.iterations);
+        if u16::from(sample.owed) != want_owed {
+            self.tally.bad_count_down += 1;
+        }
+        // ★上一枚的收尾到这一枚的 `$5164` 之间不该再推进 RNG。
+        self.check_gap(Self::rng(sample));
+        self.expect_gap = P325_RNG_STEP + self.next_carry;
+        self.gap_label = self.next_carry_label;
+        self.start_x = sample.x;
+        self.scan_len = 0;
+        self.last_slot = None;
+        self.last_status = 0;
+        self.pending_color = None;
+        self.iter_fresh = false;
+        self.iter_carry = false;
+        self.iter_terminated = false;
+        self.open_iteration = true;
+    }
+
+    /// 走一步账。
+    fn feed(&mut self, sample: &P325Sample) {
+        match sample.pc {
+            0x514C => {
+                if sample.a != ((sample.rng_hi >> 1) & 3) {
+                    self.tally.bad_gate += 1;
+                }
+                if sample.pos75 != 1 {
+                    self.tally.bad_pos75_reset += 1;
+                }
+            }
+            0x515E => {
+                self.close_call();
+                self.open_call(sample);
+            }
+            0x5164 => self.open_iteration(sample),
+            0x5182 => {
+                let index = usize::from(sample.rng_lo & 0x0F) + usize::from(sample.type_x16);
+                if index >= P325_FRAG_ROWS {
+                    self.tally.bad_index_range += 1;
+                } else if sample.y != sample.table {
+                    self.tally.bad_frag_kind += 1;
+                }
+                *self.tally.frag_kinds.entry(sample.y).or_default() += 1;
+            }
+            0x518D => {
+                self.scan_len += 1;
+                let from = match self.last_slot {
+                    Some(previous) => u16::from(previous) + 1,
+                    None => u16::from(self.start_x) + 1,
+                };
+                if from % P325_SLOTS != u16::from(sample.x) {
+                    self.tally.bad_slot_scan += 1;
+                }
+                if i32::from(sample.budget) != P325_BUDGET - (i32::from(self.scan_len) - 1) {
+                    self.tally.bad_slot_scan += 1;
+                }
+                self.last_status = sample.slot_status;
+                self.last_slot = Some(sample.x);
+            }
+            0x519C => {
+                self.tally.giveups += 1;
+                self.record.giveups += 1;
+                self.iter_terminated = true;
+                if sample.budget != 0 || sample.y > 2 {
+                    self.tally.bad_giveup_guard += 1;
+                }
+                self.next_carry = 0;
+                self.next_carry_label = "放弃那一枚（$5198 CPY 判小，C=0）";
+            }
+            0x51CB => {
+                self.tally.segments += 1;
+                self.record.segments += 1;
+                if sample.slot_status != sample.y {
+                    self.tally.bad_slot_status += 1;
+                }
+                let free = self.last_status < 3;
+                let forced = self.last_status >= 3 && sample.budget == 0 && sample.y >= 3;
+                if !(free || forced) {
+                    self.tally.bad_forced_slot += 1;
+                }
+                *self.tally.slots_used.entry(sample.x).or_default() += 1;
+            }
+            0x5237 => {
+                self.iter_carry = u16::from(sample.a) + u16::from(sample.slot_yvel) > 0xFF;
+                if self.iter_carry {
+                    self.tally.adc_carries += 1;
+                }
+            }
+            0x523D => {
+                // ★环体开头到这里，RNG 正好推进了一枚。
+                self.check_gap(Self::rng(sample));
+                self.expect_gap = 0;
+                self.gap_label = "同一枚弹片内部（$523D 到下一枚 $5164 不碰 RNG）";
+                if sample.pos75 != self.pos75 {
+                    self.tally.bad_pos75_step += 1;
+                }
+                self.iter_fresh = sample.pos75 != 0;
+                if self.iter_fresh {
+                    self.tally.fresh += 1;
+                    self.record.fresh += 1;
+                } else {
+                    self.tally.reused += 1;
+                }
+                self.pos75 = if self.iter_fresh {
+                    sample.pos75.wrapping_sub(1)
+                } else {
+                    sample.pos75
+                };
+                self.pending_color = Some(if self.iter_fresh {
+                    sample.table
+                } else {
+                    sample.color_tmp
+                });
+            }
+            0x5257 => {
+                match self.pending_color {
+                    Some(want) => {
+                        if sample.a != want {
+                            self.tally.bad_color += 1;
+                        }
+                    }
+                    None => self.tally.bad_iteration_end += 1,
+                }
+                *self.tally.colors.entry(sample.a).or_default() += 1;
+                self.iter_terminated = true;
+                // ★两条颜色支（新配／复用）从 `$5237` 到 `$525F` 一路没有一枚动 C 的指令
+                // （`DEC`、`LDA`、`STA`、`EOR`、`AND`、分支都不动），★所以带进下一枚 `$5167`
+                // 的进位一律是 `$5237` 那枚 `ADC` 自己的进位出。
+                self.next_carry = u16::from(self.iter_carry);
+                self.next_carry_label = "上一枚的 $5237 ADC（两条颜色支都不清 C）";
+            }
+            _ => {}
+        }
+    }
+}
+
+// ── P325 探针 ──
+
+/// P325 探针：★三块板上把「一次 `JSR` 造几枚」与「RNG 怎么走」摊开——逐次调用的账、
+/// 枚数闭式、RNG 增量、`pos75` 链条、颜色与槽扫描。
+#[test]
+#[ignore = "P325 probe: how many fragments one JSR $510E makes and how the RNG steps, on three boards"]
+fn probe_p325_fragment_count_and_rng() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let tables = p325_tables(&m);
+    println!(
+        "── ROM 表：count($52D0)={:?}  color($52DC)={:?}",
+        tables.count, tables.color
+    );
+    println!(
+        "   frag($526C) 80 枚按十六枚一组：\n     {:?}",
+        tables.frag.chunks(16).collect::<Vec<&[u8]>>()
+    );
+    let mut tally = P325Tally::default();
+    for index in [0usize, 1, 490] {
+        let run = p325_frames(&mut m, &state, &cells[index].fliers, 2);
+        let samples: usize = run.frames.iter().map(|frame| frame.samples.len()).sum();
+        println!(
+            "   cells[{}] 两帧指令数={} {}  样本数={}",
+            index, run.frames[0].steps, run.frames[1].steps, samples,
+        );
+        for frame in &run.frames {
+            tally.absorb(frame, &tables);
+        }
+    }
+    println!("   ★逐次调用：");
+    for record in &tally.calls_log {
+        println!(
+            "     caller {:#06X} rng {:02X}/{:02X} 门={} 枚数={:>2} 环体={:>2} 用槽={:>2} 放弃={} pos75={:#04X} 新配={}",
+            record.caller,
+            record.rng_lo,
+            record.rng_hi,
+            record.gate,
+            record.count,
+            record.iterations,
+            record.segments,
+            record.giveups,
+            record.pos75,
+            record.fresh,
+        );
+    }
+    println!(
+        "   帧数={} 调用={} 枚数合计={} 环体={} 用槽={} 放弃={} 新配={} 复用={}",
+        tally.frames,
+        tally.calls,
+        tally.sum_count,
+        tally.iterations,
+        tally.segments,
+        tally.giveups,
+        tally.fresh,
+        tally.reused,
+    );
+    println!("   ★$5237 出进位的次数={}", tally.adc_carries);
+    println!("   ★破口清单={:?}", tally.breaches());
+    println!("   枚数初值分布={:?}", tally.count_hist);
+    println!("   ★RNG 增量分布={:?}", tally.delta_hist);
+    println!("   ★进位来路={:?}", tally.carry_source);
+    println!("   pos75 进场分布={:?}", tally.pos75_hist);
+    println!("   ★调用那一刻的 RNG 对子={:?}", tally.rng_at_call);
+    println!("   ★$5237 出进位的次数={}", tally.adc_carries);
+    println!(
+        "   type={:?} 碎片种类={:?}",
+        tally.type_hist, tally.frag_kinds
+    );
+    println!("   每枚试槽数={:?}", tally.scan_len_hist);
+    println!("   用上槽的槽号={:?}", tally.slots_used);
+    println!("   写进 shrp_color 的颜色={:?}", tally.colors);
+}
+
+/// P325 探针：★980 格普查——★枚数合计是否恰等于 P324 的段数 4,396，以及 RNG 增量的两档
+/// 各是从哪一截带来的进位。
+#[test]
+#[ignore = "P325 probe: the per-JSR fragment count as a census over all 980 cells"]
+fn probe_p325_fragment_count_census_over_cells() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let tables = p325_tables(&m);
+    let mut tally = P325Tally::default();
+    for cell in &cells {
+        let run = p325_frames(&mut m, &state, &cell.fliers, 2);
+        for frame in &run.frames {
+            tally.absorb(frame, &tables);
+        }
+    }
+    println!(
+        "── 帧数={} 调用={} 枚数合计={}",
+        tally.frames, tally.calls, tally.sum_count
+    );
+    println!(
+        "   环体={} 用槽={} 放弃={} 新配={} 复用={}",
+        tally.iterations, tally.segments, tally.giveups, tally.fresh, tally.reused
+    );
+    println!("   ★$5237 出进位的次数={}", tally.adc_carries);
+    println!("   ★破口清单={:?}", tally.breaches());
+    println!("   枚数初值分布={:?}", tally.count_hist);
+    println!("   枚数按调用现场分家={:?}", tally.count_by_caller);
+    println!("   ★RNG 增量分布={:?}", tally.delta_hist);
+    println!("   ★进位来路={:?}", tally.carry_source);
+    println!("   pos75 进场分布={:?}", tally.pos75_hist);
+    println!("   ★调用那一刻的 RNG 对子={:?}", tally.rng_at_call);
+    println!("   ★$5237 出进位的次数={}", tally.adc_carries);
+    println!("   type={:?}", tally.type_hist);
+    println!("   碎片种类={:?}", tally.frag_kinds);
+    println!("   调用现场到访={:?}", tally.caller_counts);
+    println!("   每枚试槽数={:?}", tally.scan_len_hist);
+    println!("   用上槽的槽号={:?}", tally.slots_used);
+    println!("   写进 shrp_color 的颜色={:?}", tally.colors);
+    println!("   每次调用的枚数与用槽（★前若干次）：");
+    for record in tally.calls_log.iter().take(12) {
+        println!(
+            "     caller {:#06X} rng {:02X}/{:02X} 门={} 枚数={:>2} 环体={:>2} 用槽={:>2} 放弃={} pos75={:#04X} 新配={}",
+            record.caller,
+            record.rng_lo,
+            record.rng_hi,
+            record.gate,
+            record.count,
+            record.iterations,
+            record.segments,
+            record.giveups,
+            record.pos75,
+            record.fresh,
+        );
+    }
+}
+
+// ── P325 证人 ──
+
+/// P325 证人一：一枚"应当是这样的取数指令"＝`(地址, 助记符, 操作数)`。
+type P325LineWant = (u16, &'static str, &'static str);
+
+/// P325 工装：会写进位标志的助记符——★`AND`/`EOR`/`ORA`/`BIT`/`INC`/`DEC`/分支/`LDA`/`STA`
+/// 都不在其中（★`AND` 清 C 是 65C02 手册的说法，本后端不这么办，见证人一④）。
+const P325_CARRY_WRITERS: [&str; 13] = [
+    "ADC", "SBC", "ASL", "LSR", "ROL", "ROR", "CMP", "CPX", "CPY", "CLC", "SEC", "PLP", "RTI",
+];
+
+/// P325 工装：listing 里一截窗口内★会动进位标志的指令（按地址升序）。
+fn p325_carry_writers(l: &Listing, from: u16, to: u16) -> Vec<(u16, String)> {
+    let mut rows: Vec<(u16, String)> = Vec::new();
+    for pc in from..=to {
+        if let Some(line) = l.rows.get(&pc) {
+            if P325_CARRY_WRITERS.contains(&line.mnemonic.as_str()) {
+                rows.push((pc, line.mnemonic.clone()));
+            }
+        }
+    }
+    rows
+}
+
+/// P325 证人一：★只吃 listing，不跑机器——★"一次 `JSR $510E` 造几枚"这截机器逐行钉死。
+///
+/// * ①★枚数那截：`$5136..$513A` 四枚 `ASL A` 把 `type` 乘十六摆进 `shrp_type_x16`，
+///   `$513D..$5140` 把 `Y`/`X` 压回栈里补上刚被 `PLA` 掉的返回地址，`$5141/$5143` 先把
+///   `shrp_pos75` 摆成 `1`；
+/// * ②★门的三枚：`$5146 LDA $42E5` → `$5149 LSR A` → `$514A AND #$03` → `$514C BNE $5153`，
+///   ★不跳才走 `$514E/$5150` 把 `pos75` 改成 `$FF` ⇒ ★`pos75 == $FF ⟺ ((rng_hi >> 1) & 3) == 0`；
+/// * ③★枚数那三枚：`$5156 LDA $42E4` → `$5159 AND #$03` → `$515B ADC $52D0,Y` → `$515E STA $52E6`，
+///   紧跟 `$5161 LDX $52E5`＝★槽扫描从上一趟的结束处续；
+/// * ④★三扇"谁会动 C"的窗（★这就是枚数闭式里那枚进位的出处）；
+/// * ⑤★环体开头 `$5164..$5171` 六枚＝RNG 加 `$CF7B` 再加一枚进场的进位；★全 listing 里
+///   `$42E4/$42E5` 在 `add_shrapnel` 内的写入者★只有这两枚；
+/// * ⑥★碎片种类那截 `$5174..$5184`（`Y = frag_tab[(rng_lo & $0F) + type × 16]`，★预算 `$0F`）；
+/// * ⑦★试槽那截 `$5186..$519C`（★到 14 回绕、`status < 3` 才用、占用就减预算、★预算归零后
+///   `CPY #$03` 判大才强占，判小就 `JMP $525A`＝★放弃但仍算一枚）；
+/// * ⑧★收尾 `$525A..$526B`（★`DEC $52E6` 由"用上下槽"与"放弃"两支★共用一个落点 ⇒
+///   ★枚数与找不找得到槽无关）。
+#[test]
+fn the_count_of_a_spawn_comes_from_the_rng_pair_while_the_loop_counts_it_down_regardless_of_slots()
+{
+    let l = listing();
+    // ── ① 入口到 pos75 复位 ──
+    let head: [P325LineWant; 10] = [
+        (0x5136, "ASL", "A"),
+        (0x5137, "ASL", "A"),
+        (0x5138, "ASL", "A"),
+        (0x5139, "ASL", "A"),
+        (0x513A, "STA", "$52E7"),
+        (0x513D, "TYA", ""),
+        (0x513E, "PHA", ""),
+        (0x513F, "TXA", ""),
+        (0x5140, "PHA", ""),
+        (0x5141, "LDA", "#$01"),
+    ];
+    for (pc, mnemonic, operand) in head {
+        let line = l.at(pc, "P325 证人一：入口那截");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    assert!(
+        l.at(0x5143, "P325 证人一：pos75 复位")
+            .expands("shrp_pos75", 0x52E0),
+        "★★$5143 写的就是 shrp_pos75"
+    );
+    // ── ② pos75 那道门 ──
+    let gate: [P325LineWant; 6] = [
+        (0x5146, "LDA", "$42E5"),
+        (0x5149, "LSR", "A"),
+        (0x514A, "AND", "#$03"),
+        (0x514C, "BNE", "$5153"),
+        (0x514E, "LDA", "#$FF"),
+        (0x5150, "STA", "$52E0"),
+    ];
+    for (pc, mnemonic, operand) in gate {
+        let line = l.at(pc, "P325 证人一：pos75 的门");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    // ── ③ 枚数那三枚＋槽扫描的续点 ──
+    let count: [P325LineWant; 6] = [
+        (0x5153, "LDY", "$52E2"),
+        (0x5156, "LDA", "$42E4"),
+        (0x5159, "AND", "#$03"),
+        (0x515B, "ADC", "$52D0,Y"),
+        (0x515E, "STA", "$52E6"),
+        (0x5161, "LDX", "$52E5"),
+    ];
+    for (pc, mnemonic, operand) in count {
+        let line = l.at(pc, "P325 证人一：枚数那截");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    // ── ④★谁会动 C：三扇窗 ──
+    // 门到枚数 ADC 之间★只有 `$5149 LSR A` 动 C ⇒ 枚数那枚 ADC 进场带的就是 rng_hi 的最低位。
+    assert_eq!(
+        p325_carry_writers(&l, 0x5146, 0x5159),
+        vec![(0x5149u16, "LSR".to_string())],
+        "★★枚数 ADC 之前唯一动 C 的是 $5149 LSR（★AND 在本后端不动 C）"
+    );
+    // 枚数 ADC 之后到环体的 `ADC #$7B` 之间★没人动 C ⇒ 头一枚弹片带的是枚数加法自己交出的进位。
+    assert_eq!(
+        p325_carry_writers(&l, 0x515C, 0x5166),
+        Vec::<(u16, String)>::new(),
+        "★★$515E STA/$5161 LDX 都不动 C"
+    );
+    // 放弃那一支：最后一枚动 C 的是 `$5198 CPY #$03`，★走得到 $519C 就说明它判小 ⇒ C=0。
+    assert_eq!(
+        p325_carry_writers(&l, 0x5191, 0x519B),
+        vec![(0x5198u16, "CPY".to_string())],
+        "★★走到放弃那一支时 C 由 CPY #$03 给定，★判小才走得到 $519C ⇒ C=0"
+    );
+    // 两条颜色支从 $523A 一路到 $525D★没有一枚动 C ⇒ 带进下一枚的就是 $5237 那枚 ADC 的进位出。
+    assert_eq!(
+        p325_carry_writers(&l, 0x523A, 0x525D),
+        Vec::<(u16, String)>::new(),
+        "★★$523D LDA/$5242 DEC/$5248 EOR/$524B AND/$5257 STA/$525A DEC 全都不动 C"
+    );
+    // ── ⑤ 环体开头＝RNG 推进，且★这是 add_shrapnel 里唯一写 RNG 的两枚 ──
+    let loop_head: [P325LineWant; 6] = [
+        (0x5164, "LDA", "$42E4"),
+        (0x5167, "ADC", "#$7B"),
+        (0x5169, "STA", "$42E4"),
+        (0x516C, "LDA", "$42E5"),
+        (0x516F, "ADC", "#$CF"),
+        (0x5171, "STA", "$42E5"),
+    ];
+    for (pc, mnemonic, operand) in loop_head {
+        let line = l.at(pc, "P325 证人一：环体开头");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    let inside = |pc: &u16| (0x510E..=0x526B).contains(pc);
+    for rng_addr in [0x42E4u16, 0x42E5] {
+        let writers: Vec<u16> = l
+            .mentions
+            .get(&rng_addr)
+            .expect("RNG 两字节总有指名它的指令")
+            .iter()
+            .filter(|(pc, line)| inside(pc) && line.mnemonic == "STA")
+            .map(|(pc, _line)| *pc)
+            .collect();
+        let want = if rng_addr == 0x42E4 { 0x5169 } else { 0x5171 };
+        assert_eq!(
+            writers,
+            vec![want],
+            "★★add_shrapnel（$510E..$526B）里写 {rng_addr:#06X} 的只有环体开头那一枚"
+        );
+    }
+    // ── ⑥ 碎片种类与扫描预算 ──
+    let kind: [P325LineWant; 9] = [
+        (0x5174, "LDA", "$42E4"),
+        (0x5177, "AND", "#$0F"),
+        (0x5179, "CLC", ""),
+        (0x517A, "ADC", "$52E7"),
+        (0x517D, "TAY", ""),
+        (0x517E, "LDA", "$526C,Y"),
+        (0x5181, "TAY", ""),
+        (0x5182, "LDA", "#$0F"),
+        (0x5184, "STA", "$74"),
+    ];
+    for (pc, mnemonic, operand) in kind {
+        let line = l.at(pc, "P325 证人一：碎片种类那截");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    // ── ⑦ 试槽那一圈 ──
+    let scan: [P325LineWant; 12] = [
+        (0x5186, "INX", ""),
+        (0x5187, "CPX", "#$0E"),
+        (0x5189, "BCC", "$518D"),
+        (0x518B, "LDX", "#$00"),
+        (0x518D, "LDA", "$5896,X"),
+        (0x5190, "CMP", "#$03"),
+        (0x5192, "BCC", "$519F"),
+        (0x5194, "DEC", "$74"),
+        (0x5196, "BNE", "$5186"),
+        (0x5198, "CPY", "#$03"),
+        (0x519A, "BCS", "$519F"),
+        (0x519C, "JMP", "$525A"),
+    ];
+    for (pc, mnemonic, operand) in scan {
+        let line = l.at(pc, "P325 证人一：试槽那一圈");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    assert_eq!(
+        l.at(0x5194, "P325 证人一：预算")
+            .bytes
+            .first()
+            .copied()
+            .unwrap_or_default(),
+        0xC6,
+        "★预算只被 `DEC $74` 减，★DEC 不动 C"
+    );
+    // ── ⑧ 收尾：★枚数由这里倒数，与找不找得到槽无关 ──
+    let tail: [P325LineWant; 7] = [
+        (0x525A, "DEC", "$52E6"),
+        (0x525D, "BEQ", "$5262"),
+        (0x525F, "JMP", "$5164"),
+        (0x5262, "STX", "$52E5"),
+        (0x5265, "LDX", "$52E3"),
+        (0x5268, "LDY", "$52E4"),
+        (0x526B, "RTS", ""),
+    ];
+    for (pc, mnemonic, operand) in tail {
+        let line = l.at(pc, "P325 证人一：收尾那截");
+        assert!(
+            line.is(mnemonic, operand),
+            "★★${pc:04X} 应当是 {mnemonic} {operand}，实际 {} {}",
+            line.mnemonic,
+            line.operand
+        );
+    }
+    // ★`$5257`（写颜色）与 `$519C`（放弃）落在同一枚 `DEC $52E6` 上。
+    assert_eq!(
+        l.at(0x5257, "P325 证人一：写颜色").bytes.len() + l.at(0x525A, "x").bytes.len(),
+        6,
+        "★★$5257 是三字节 STA，紧接 $525A DEC ⇒ 用上下槽那一支也过这枚倒数"
+    );
+    // ★回环是 `JMP` 不是 `JSR`——★标志位原样带进下一枚的 `ADC #$7B`。
+    assert!(
+        l.at(0x525F, "P325 证人一：回环").is("JMP", "$5164"),
+        "★★回环是 JMP（★不是 JSR）⇒ 上一枚的 C 直接落到下一枚的 ADC 上"
+    );
+    // ── ⑨ 三张表的机器码 + 槽扫描续点是两字节 ──
+    let counts = l.at(0x52D0, "P325 证人一：数量表");
+    assert!(counts.data, "★shrp_count_tab($52D0) 是数据行");
+    assert_eq!(
+        counts.bytes,
+        vec![6u8, 3, 11, 14, 14],
+        "★★shrp_count_tab($52D0) 五枚＝type 0..4 的枚数底"
+    );
+    let colors = l.at(0x52DC, "P325 证人一：颜色组");
+    assert_eq!(
+        colors.bytes,
+        vec![7u8, 3, 8, 4],
+        "★★shrp_color_sets($52DC) 四枚，★索引＝(rng_lo ^ rng_hi) & 3"
+    );
+    let speeds = l.at(0x52D5, "P325 证人一：速度掩码");
+    assert_eq!(
+        speeds.bytes.len(),
+        7,
+        "★★shrp_vel_mask($52D5) 是七枚（★按碎片种类取，不是按 type）"
+    );
+    let mut kinds: Vec<u8> = Vec::new();
+    for row in 0..10u16 {
+        let line = l.at(0x526C + row * 8, "P325 证人一：碎片种类表");
+        assert!(line.data, "★★$526C 起十行都是数据行");
+        kinds.extend_from_slice(&line.bytes);
+    }
+    assert_eq!(
+        kinds.len(),
+        P325_FRAG_ROWS,
+        "★★shrp_frag_type($526C) 整表 80 枚"
+    );
+    assert_eq!(
+        &kinds[32..48],
+        [1u8, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6].as_slice(),
+        "★★type 2 那一组十六枚（★本批只有 type 2 在造弹片）"
+    );
+    let slot_row = l.at(0x52E5, "P325 证人一：槽扫描的续点");
+    assert!(
+        slot_row.data && slot_row.bytes.len() == 2,
+        "★shrp_prev_slot($52E5) 是两字节（listing 写 `.byte $00,$00`）"
+    );
+}
+
+/// P325 证人二：★三块板各连跑两帧——★一次 `JSR $510E` 就是十二枚，一枚一环，每枚把 RNG
+/// 推进 `$CF7B`。判据与实数全取自 `probe_p325_fragment_count_and_rng`：
+///
+/// * ★只有 `cells[490]` 造弹片，★一次调用（`$5628`）＝★86 枚样本＝`2 + 12 × 7`；
+/// * ★枚数 `12 = (rng_lo & 3) + count_tab[2] + (rng_hi & 1)`（此处 `rng_lo=$10`、`rng_hi=$DD`
+///   ⇒ `0 + 11 + 1`）——★那枚进位是 `$5149 LSR A` 留下的，★`AND` 在本后端不动它（证人一④）；
+/// * ★环体十二次、★用槽十二次、★放弃零次 ⇒ ★枚数＝环体＝用槽；
+/// * ★十二次 RNG 增量★全为 `$CF7B`（★`$CF7C` 一枚没有——每次进场的 C 都是 0）；
+/// * ★`pos75` 进门是 `1`（门的读数 `(rng_hi >> 1) & 3 = 2 ≠ 0`）⇒ ★头一枚新配色、
+///   余下十一枚复用同一枚 `$52E1` ⇒ ★`shrp_color` 十二枚全是 `$04`（`color_sets[3]`）；
+/// * ★十二枚各试一格就中（槽 2..=13 依次各一枚）——★`shrp_prev_slot` 的续点在环里一路续着走。
+#[test]
+fn one_spawn_call_makes_its_fragments_one_loop_turn_each_and_steps_the_rng_once_each() {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let tables = p325_tables(&m);
+    assert_eq!(
+        tables.count,
+        [6u8, 3, 11, 14, 14],
+        "★★shrp_count_tab($52D0) 现抄 ROM＝listing 的机器码"
+    );
+    assert_eq!(
+        tables.color,
+        [7u8, 3, 8, 4],
+        "★★shrp_color_sets($52DC) 现抄 ROM＝listing 的机器码"
+    );
+    assert_eq!(
+        &tables.frag[32..48],
+        [1u8, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6].as_slice(),
+        "★★shrp_frag_type($526C) 里 type 2 那一组"
+    );
+    let mut tally = P325Tally::default();
+    let mut seen: Vec<(usize, usize)> = Vec::new();
+    for index in [0usize, 1, 490] {
+        let run = p325_frames(&mut m, &state, &cells[index].fliers, 2);
+        let samples: usize = run.frames.iter().map(|frame| frame.samples.len()).sum();
+        seen.push((index, samples));
+        for frame in &run.frames {
+            tally.absorb(frame, &tables);
+        }
+    }
+    assert_eq!(
+        seen,
+        vec![(0, 0), (1, 0), (490, 86)],
+        "★★只有 cells[490] 造弹片；86 枚样本＝门 1＋枚数 1＋十二枚 × 七个结构点"
+    );
+    let breaches = tally.breaches();
+    assert!(
+        breaches.is_empty(),
+        "★★十二枚的账本破口清单应为空，实际 {breaches:?}"
+    );
+    assert_eq!(tally.frames, 6, "★三块板 × 两帧");
+    assert_eq!(
+        (
+            tally.calls,
+            tally.sum_count,
+            tally.iterations,
+            tally.segments,
+            tally.giveups
+        ),
+        (1, 12, 12, 12, 0),
+        "★★一次 JSR 造十二枚：环体十二次、用槽十二次、放弃零次"
+    );
+    assert_eq!(
+        tally.count_hist,
+        [(12u8, 1usize)].into_iter().collect(),
+        "★★枚数初值 12＝(rng_lo 0x10 & 3) + count_tab[2] 11 + C 1"
+    );
+    assert_eq!(
+        tally.rng_at_call,
+        [((0x10u8, 0xDDu8), 1usize)].into_iter().collect(),
+        "★★调用那一刻的 RNG 对子"
+    );
+    assert_eq!(
+        tally.delta_hist,
+        [(P325_RNG_STEP, 12usize)].into_iter().collect(),
+        "★★十二次推进全为 $CF7B（★$CF7C 一次都没出现）"
+    );
+    assert_eq!(
+        tally.carry_source,
+        [
+            (
+                ("JSR 入口（$515B ADC 的和不溢出 ⇒ 交出的 C=0）", 0u16),
+                1usize
+            ),
+            (("上一枚的 $5237 ADC（两条颜色支都不清 C）", 0u16), 11usize),
+        ]
+        .into_iter()
+        .collect(),
+        "★十二步的进场进位全是 0"
+    );
+    assert_eq!(
+        tally.adc_carries, 0,
+        "★$5237 那枚 ADC 在这十二枚里一次都没出进位"
+    );
+    assert_eq!(
+        tally.pos75_hist,
+        [(1u8, 1usize)].into_iter().collect(),
+        "★★进门 pos75 全为 1（★$FF 那一支本批没走过）"
+    );
+    assert_eq!(
+        (tally.fresh, tally.reused),
+        (1, 11),
+        "★头一枚新配色、余下十一枚复用"
+    );
+    assert_eq!(
+        tally.colors,
+        [(4u8, 12usize)].into_iter().collect(),
+        "★十二枚 shrp_color 全同＝color_sets[3] = $04"
+    );
+    assert_eq!(
+        tally.scan_len_hist,
+        [(1u8, 12usize)].into_iter().collect(),
+        "★每枚都只试一格就找到空槽"
+    );
+    let want_slots: BTreeMap<u8, usize> = (2u8..=13).map(|slot| (slot, 1usize)).collect();
+    assert_eq!(
+        tally.slots_used, want_slots,
+        "★★槽 2..=13 依次各一枚（★从 shrp_prev_slot 的下一格起）"
+    );
+    let kinds: Vec<u8> = tally.frag_kinds.keys().copied().collect();
+    assert_eq!(kinds, vec![1u8, 2, 3, 4, 5, 6], "★碎片种类六枚全用上了");
+    assert_eq!(
+        tally.frag_kinds.values().sum::<usize>(),
+        tally.segments,
+        "★每枚记一次种类"
+    );
+    assert_eq!(
+        tally.type_hist,
+        [(2u8, 1usize)].into_iter().collect(),
+        "★type 恒 2"
+    );
+}
+
+/// P325 证人三：★九百八十格 × 两帧＝1,960 帧的普查——★"一次 `JSR` 造几枚"与 P324 的段数
+/// ★逐枚对账。实数全取自 `probe_p325_fragment_count_census_over_cells`：
+///
+/// * ★调用★ **347** 次，★枚数合计★ **4,396** ＝ P324 证人三数到的段数★一枚不差；
+///   ★算术也闭合：`231 × 12 + 116 × 14 = 4,396`；★放弃★零枚 ⇒ ★枚数＝环体＝用槽；
+/// * ★枚数只有两档：`{12: 231, 14: 116}`，各自对应调用那一刻的两枚 RNG 对子
+///   `($10,$DD) → 0 + 11 + 1` 与 `($2B,$06) → 3 + 11 + 0`——★`rng_hi` 一奇一偶，
+///   ★闭式里那枚进位★两个方向都被钉住；
+/// * ★RNG 增量★ **4,396** 步★全是 `$CF7B`（★`$CF7C` 一步都没有）；★来路账本
+///   `入口 347 + $5237 那枚 ADC 4,049 = 4,396`，★而 `$5237` 出进位的次数★为 `0`；
+/// * ★`pos75` 进门★全为 `1` ⇒ ★每调用恰一枚新配色（347 枚）＋★复用 4,049 枚，
+///   ★`shrp_color` 四十三枚... （见下）全写成 `$04`；
+/// * ★试槽 `{1 格: 4,164, 2 格: 232}`；★用上的槽 1..=13 全用上，★槽 3 最多（463）。
+#[test]
+fn every_spawn_over_the_nine_hundred_eighty_cell_ladder_pays_exactly_four_thousand_three_hundred_ninety_six(
+) {
+    let (mut m, frag, _bits) = p310_art_board(3, 3);
+    let cells = p315_cells(&frag);
+    let state = p316_state(&m);
+    let tables = p325_tables(&m);
+    let mut tally = P325Tally::default();
+    for cell in &cells {
+        let run = p325_frames(&mut m, &state, &cell.fliers, 2);
+        for frame in &run.frames {
+            tally.absorb(frame, &tables);
+        }
+    }
+    assert_eq!(tally.frames, 1960, "★980 格 × 2 帧");
+    let breaches = tally.breaches();
+    assert!(
+        breaches.is_empty(),
+        "★★4,396 枚的账本破口清单应为空，实际 {breaches:?}"
+    );
+    assert_eq!(
+        tally.calls, 347,
+        "★347 次 JSR（★与 P324 数到的调用次数同一枚）"
+    );
+    assert_eq!(tally.sum_count, 4396, "★★枚数合计与 P324 的段数逐枚对上");
+    assert_eq!(
+        tally.segments, tally.sum_count,
+        "★★放弃为零 ⇒ 每一枚都占上了一格，枚数＝用槽数＝段数"
+    );
+    assert_eq!(tally.giveups, 0, "★没有一枚被放弃");
+    assert_eq!(tally.iterations, tally.sum_count, "★每枚恰好一圈环体");
+    let want_count: BTreeMap<u8, usize> = [(12u8, 231usize), (14, 116)].into_iter().collect();
+    assert_eq!(
+        tally.count_hist, want_count,
+        "★★枚数只有两档（count_tab[2] = 11 加上 (rng_lo & 3) 与那枚进位）"
+    );
+    assert_eq!(
+        231 * 12 + 116 * 14,
+        tally.sum_count,
+        "★★算术闭合：231 × 12 + 116 × 14 = 4,396"
+    );
+    let want_rng: BTreeMap<(u8, u8), usize> = [((0x10u8, 0xDDu8), 231usize), ((0x2B, 0x06), 116)]
+        .into_iter()
+        .collect();
+    assert_eq!(
+        tally.rng_at_call, want_rng,
+        "★★两枚 RNG 对子：rng_hi 一奇一偶 ⇒ 闭式里那枚进位两个方向都被钉住"
+    );
+    assert_eq!(
+        tally.caller_counts,
+        [(0x5628u16, 347usize)].into_iter().collect(),
+        "★★仍然只有 $5628（弹片击中 flier 那一截）在造弹片"
+    );
+    assert_eq!(
+        tally.delta_hist,
+        [(P325_RNG_STEP, 4396usize)].into_iter().collect(),
+        "★★4,396 步全为 $CF7B（★$CF7C 一步都没有）"
+    );
+    assert_eq!(
+        tally.adc_carries, 0,
+        "★$5237 那枚 ADC 一次都没出进位 ⇒ 这一批分不出「复用支带 C」与「新配支清 C」"
+    );
+    let want_carry: BTreeMap<(&str, u16), usize> = [
+        (
+            ("JSR 入口（$515B ADC 的和不溢出 ⇒ 交出的 C=0）", 0u16),
+            347usize,
+        ),
+        (
+            ("上一枚的 $5237 ADC（两条颜色支都不清 C）", 0u16),
+            4049usize,
+        ),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(
+        tally.carry_source, want_carry,
+        "★★进场进位的来路：入口 347 ＋ 上一枚的 $5237 = 4,396"
+    );
+    assert_eq!(
+        tally.pos75_hist,
+        [(1u8, 347usize)].into_iter().collect(),
+        "★★pos75 进门全为 1（★$FF 那一支本批没走过）"
+    );
+    assert_eq!(
+        (tally.fresh, tally.reused),
+        (347, 4049),
+        "★每调用恰一枚新配色，余下复用"
+    );
+    assert_eq!(
+        tally.fresh + tally.reused,
+        tally.segments,
+        "★每枚记一次颜色来路"
+    );
+    assert_eq!(
+        tally.colors,
+        [(4u8, 4396usize)].into_iter().collect(),
+        "★★4,396 枚 shrp_color 全写成 $04"
+    );
+    let want_scan: BTreeMap<u8, usize> = [(1u8, 4164usize), (2, 232)].into_iter().collect();
+    assert_eq!(
+        tally.scan_len_hist, want_scan,
+        "★★试槽格数：一格中 4,164 枚、两格才中 232 枚"
+    );
+    assert_eq!(
+        tally.scan_len_hist.values().sum::<usize>(),
+        tally.segments,
+        "★每枚记一次试槽数"
+    );
+    let mut want_slots: BTreeMap<u8, usize> = (1u8..=13).map(|slot| (slot, 347usize)).collect();
+    *want_slots
+        .get_mut(&1)
+        .unwrap_or_else(|| panic!("★槽 1 该有用上的时候")) = 116;
+    *want_slots
+        .get_mut(&3)
+        .unwrap_or_else(|| panic!("★槽 3 该有用上的时候")) = 463;
+    assert_eq!(
+        tally.slots_used, want_slots,
+        "★★槽 1..=13 全用上（★槽 1 只有 116 枚、槽 3 有 463 枚，其余各 347 枚）"
+    );
+    assert_eq!(
+        tally.slots_used.values().sum::<usize>(),
+        tally.segments,
+        "★每枚记一次槽号"
+    );
+    let want_kinds: BTreeMap<u8, usize> = [
+        (1u8, 694usize),
+        (2, 810),
+        (3, 1041),
+        (4, 694),
+        (5, 694),
+        (6, 463),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(tally.frag_kinds, want_kinds, "★★碎片种类的分布");
+    assert_eq!(
+        tally.type_hist,
+        [(2u8, 347usize)].into_iter().collect(),
+        "★type 恒 2"
+    );
+}
