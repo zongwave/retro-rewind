@@ -9732,3 +9732,9 @@ evs=7130 两档同
 - ⑤ **新带 12 份运行流在远端字节上逐枚复现入库 sha**：把 `evidence/p5e1_play_l8.md` §9 那张表（12 行＝本 6 带档×r1/r2 的字节数＋sha256）拿去比本次远端跑出的 `/tmp/p5d2/r{1,2}/*_play_l8.jsonl`／`/tmp/p5d3/r{1,2}/*_play_l8.jsonl` ⇒ **ok=12 diff=0 miss=0**。这同时证两件事：跑批是决定性的（同字节同 sha），且 §9 表不是手抄（生成器现读盘）。改带前的证人仍在 `/tmp/p5d2_p5e1_final_1798751078`／`/tmp/p5d3_p5e1_final_1798751078`（225⑤ 那"30 份逐字节相同"两条证人之一）。
 - ⑥ **口径分账（不许混）**：`wall=3999 s` 是 **JOBS=8 缺省**下的本地墙钟，上一批 `2157 s` 是 **JOBS=16** ⇒ **两数不可直接比**，尤其不可读成"变慢了 74%"；本批新带是 96000 帧长带且两本各多 6 枚跑，本身就多干活。这仍是**本地手工跑批**，`repo_clean` 在非 git 导出件上是 `NA` ⇒ **不是 CI**；`.github/workflows/` 一字未动 ⇒ JS 闸门在 Actions 里运行次数仍 0。
 - ⑦ **零规则照旧**：本段只动根 `HANDOFF.md`（纯追加），`workshop/**` 远端已落定零新增改动，`.github/**`、`implementations/rust/**`、`sabotage_js/**`、`workshop/tapes/` 零改动零 stage；A/B/C 三问仍挂着（issue #2 现读 `comments=2`／`updated_at=2026-12-31T16:35:54Z`＝**无新审核意见**）。
+
+## 第二百二十六段补记（CI 读数另记＝本线改 `workshop/evidence/**` 那笔触发了 Rust core，test 9m27s success）2026-12-31；**内容**：
+- **`da2ba0fe`（含 `ed07f1ce`＝本批 `workshop/{tools,evidence,README.md}` 改动）⇒ check-runs n=3 全 completed/success**：`build` 21:03:24Z→21:04:12Z（48 s）／**`test` 21:03:09Z→21:12:36Z（9m27s）**／`deploy` 21:04:16Z→21:04:26Z（10 s）。⇒ 正面读数：**P5e1 换掉 6 件工具字节＋重派生 8 件普查/台账件之后，Rust 侧差分审计仍然绿**（这三类文件都在 `rust.yml` 的 `paths:` 触发面与 `evidence/**` 名册口径内）。
+- **`b442607c`（只动根 `HANDOFF.md`）⇒ n=2**：`build` 22:18:07Z→22:18:44Z success，只有 Pages `deploy` 在跑 ⇒ 与 224 补记的口径完全一致（`rust.yml` 有 `paths:` 过滤器 ⇒ HANDOFF-only 不触发 Rust core）。
+- **口径重申**：这两组是**远端 Actions 的读数**，与 226①~⑥ 的**本地手工跑批**分账；Actions 里跑的仍是 Rust 侧闸门——**`.github/workflows/` 一字未动 ⇒ JS 电池（`ci_js_battery.sh`）在 CI 里的运行次数仍为 0**，225⑫⑵ 那条限制不因本段变绿而解除。GitHub API 通路仍是 `gh-proxy.com` 前缀，无凭证只读。
+- 零规则照旧：本段只动根 `HANDOFF.md`（纯追加），`workshop/**` 零改动。
