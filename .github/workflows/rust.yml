@@ -112,10 +112,50 @@ jobs:
             exit 1
           fi
 
+      # ★【P338a】实机工装要的 CLI。版本从 Cargo.lock 读出来，不再写第二枚字面量：
+      # wasm-bindgen CLI 与 wasm-bindgen crate 版本不一致会直接拒绝生成，两处各写一份
+      # 迟早对不上（pages.yml 那边至今仍写死 0.2.130，已记为欠账）。取 musl 预编译包
+      # 解压即用：这条流水线每次 Rust push 都跑，下载 2 MB 比 `cargo install` 划算。
+      - name: Install pinned wasm-bindgen CLI
+        run: |
+          set -euo pipefail
+          V=$(grep -A1 '^name = "wasm-bindgen"$' implementations/rust/Cargo.lock \
+            | awk -F'"' '/^version/ {print $2}')
+          test -n "$V" || { echo "::error::no wasm-bindgen version in Cargo.lock"; exit 1; }
+          echo "wasm-bindgen $V (read from Cargo.lock, not hardcoded here)"
+          curl -fsSLo /tmp/wbg.tar.gz \
+            "https://github.com/rustwasm/wasm-bindgen/releases/download/$V/wasm-bindgen-$V-x86_64-unknown-linux-musl.tar.gz"
+          tar -xzf /tmp/wbg.tar.gz -C /tmp
+          sudo install -m 0755 "/tmp/wasm-bindgen-$V-x86_64-unknown-linux-musl/wasm-bindgen" /usr/local/bin/wasm-bindgen
+          test "$(wasm-bindgen --version)" = "wasm-bindgen $V"
+
       - name: Build WASM (default graph, no emulator in the module)
         run: cargo build --release --target wasm32-unknown-unknown -p sabotage-wasm
+
+      # ★【P338a】盲 118 的正解：`web/main.js` 的能力探针从前只在真浏览器里被人手点过，
+      # 仓库里没有一枚自动证人。这一步把★发货形状★（`--target web` 的 pkg）交给 node
+      # 实机工装跑默认档五枚 arm——默认档里 `?engine=semantic` 必须★明说★"本包未链机器"
+      # 再退到 domain 核，这条规矩从前只存在于注释里。
+      - name: Web host witness (default graph, node)
+        run: |
+          set -euo pipefail
+          cd implementations/rust
+          wasm-bindgen target/wasm32-unknown-unknown/release/sabotage_wasm.wasm \
+            --target web --out-dir /tmp/sabweb_default/pkg
+          node web/_tests/host_engine_test.mjs /tmp/sabweb_default/pkg
 
       # ★【P337a】oracle 那份 wasm 也要构建：它不再由默认构建顺带覆盖，
       # 没有这一步，语义核在 wasm 上编不过会被默认构建的绿盖住。
       - name: Build WASM (oracle graph)
         run: cargo build --release --target wasm32-unknown-unknown -p sabotage-wasm --features oracle
+
+      # ★【P338a】同一枚工装跑第二档。oracle 档里同一句 `?engine=semantic` 的正确答案是
+      # semantic 且★不许多嘴★，stale pkg 那枚 arm 也换回"退回 semantic"。两档都得跑：
+      # 只跑一档等于只 Witness 半个产品，而默认档正是【P337a】之后会发货的那半个。
+      - name: Web host witness (oracle graph, node)
+        run: |
+          set -euo pipefail
+          cd implementations/rust
+          wasm-bindgen target/wasm32-unknown-unknown/release/sabotage_wasm.wasm \
+            --target web --out-dir /tmp/sabweb_oracle/pkg
+          node web/_tests/host_engine_test.mjs /tmp/sabweb_oracle/pkg

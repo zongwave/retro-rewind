@@ -174,9 +174,26 @@ function newGame() {
       "this pkg was built without the `oracle` feature: it links no 6502/bus machine, so " +
       "the domain core rides (rebuild with --features sabotage-wasm/oracle for a machine)";
   }
-  if (engineKind === ROM) game = new SabotageWasm(romBytes);
-  else if (engineKind === DOMAIN) game = SabotageWasm.domain();
-  else game = SabotageWasm.semantic();
+  // ★【P338a】Constructing the core is the one boot step that can fail for a reason the
+  // user can see but cannot fix: a pkg that exports no `domain` (built before 【P204a】)
+  // ★and★ has no `oracle` machine (built without `--features sabotage-wasm/oracle`) holds
+  // no core at all, and each constructor answers with an exception. Letting that escape the
+  // boot IIFE is the black canvas plus a console line this host has been chasing since
+  // 【P204b】, so name the refusal on the status line and stay up instead.
+  try {
+    game =
+      engineKind === ROM
+        ? new SabotageWasm(romBytes)
+        : engineKind === DOMAIN
+          ? SabotageWasm.domain()
+          : SabotageWasm.semantic();
+  } catch (err) {
+    game = null;
+    const why = String((err && err.message) || err);
+    statusEl.textContent =
+      "no core available in this pkg — " + why + (engineNotice ? ` (${engineNotice})` : "");
+    return;
+  }
   game.set_capture_spkr(true);
   const pc = game.boot_to_title(loadHighScore());
   resetAudioClock();

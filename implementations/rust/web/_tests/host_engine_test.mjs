@@ -9,8 +9,14 @@
  *   cd implementations/rust
  *   cargo build --release --target wasm32-unknown-unknown -p sabotage-wasm
  *   wasm-bindgen target/wasm32-unknown-unknown/release/sabotage_wasm.wasm \
- *     --target web --out-dir /tmp/sabweb/pkg
- *   node implementations/rust/web/_tests/host_engine_test.mjs /tmp/sabweb/pkg
+ *     --target web --out-dir /tmp/sabweb_default/pkg
+ *   node web/_tests/host_engine_test.mjs /tmp/sabweb_default/pkg
+ *
+ * ★【P338a】Run it ★twice★, once per crate feature flavour, because 【P337a】 made the answer
+ * to `?engine=semantic` depend on the build: rebuild with `--features oracle`, bindgen to a
+ * ★different★ out-dir (the release .wasm is overwritten in place), and run again. This file
+ * reads `oracle_enabled` off the pkg and branches; passing only one flavour witnesses half
+ * the product.
  *
  * ★The pkg is the **`--target web`** build — the same shape GitHub Pages ships — so the
  * witness is not testing a Node-only flavour of the module. Only one thing is shimmed:
@@ -87,6 +93,22 @@ assert.equal(
   "function",
   `the build at ${BUILD} predates 【P204a】 (no domain core) — rebuild it; there is nothing to witness`,
 );
+/* ★【P338a】Which flavour is this? The crate's `oracle` feature decides whether the module
+ * links a 6502 and a bus at all, and `oracle_enabled` is exactly what the shipped host asks
+ * — so the witness asks the same question instead of assuming one answer, and the two arms
+ * below branch on this value. Hardcoding it would make one of them a tautology. A pkg built
+ * before 【P337a】 exports neither the probe nor a machine, so for `main.js` "missing" still
+ * means "available"; this harness always builds a fresh pkg, so here it demands the probe. */
+assert.equal(
+  typeof pkg.SabotageWasm.oracle_enabled,
+  "function",
+  `the build at ${BUILD} predates 【P337a】 (no oracle_enabled probe) — rebuild it`,
+);
+/* Reading the probe needs an ★initialized★ module, and nothing initializes until the first
+ * host boot — so ask lazily and remember the answer. Both arms that branch on it run after
+ * `armDefault` has booted the host. */
+let flavourCache = null;
+const flavour = () => (flavourCache ??= pkg.SabotageWasm.oracle_enabled());
 
 /* ------------------------------------------------------------------ DOM stubs */
 
@@ -286,32 +308,51 @@ async function armStalePkg() {
   const real = pkg.SabotageWasm.domain;
   delete pkg.SabotageWasm.domain;
   try {
-    const dom = await boot("?debug&engine=domain");
-    const s = () => dom.win.__sabotage.stats();
-    assert.equal(s().engine, "semantic", "★a stale pkg must fall back, not crash");
-    assert.ok(dom.els.status.textContent.includes("SabotageWasm.domain"), dom.els.status.textContent);
-    assert.ok(litPixels(dom.painted) > 0, "the fallback must still draw a title");
-    press(dom, "y");
-    release(dom, "y");
-    pump(dom, 90);
-    assert.equal(s().waiting, false, "the fallback must still be playable");
-    // ★【P275a】The default with no `?engine=` word falls back the same way, and
-    // says so: the notice names the missing constructor and the core it substituted.
-    const def = await boot("?debug");
-    const ds = () => def.win.__sabotage.stats();
-    assert.equal(ds().engine, "semantic", "★the default must fall back on a stale pkg, not crash");
-    assert.ok(
-      def.els.status.textContent.includes("SabotageWasm.domain"),
-      def.els.status.textContent,
-    );
-    assert.ok(litPixels(def.painted) > 0, "the default fallback must still draw a title");
-    press(def, "y");
-    release(def, "y");
-    pump(def, 90);
-    assert.equal(ds().waiting, false, "the default fallback must still be playable");
-    console.log(
-      "  arm stale pkg      : asked+default fell back to semantic, notices shown, playable",
-    );
+    if (flavour()) {
+
+      const dom = await boot("?debug&engine=domain");
+      const s = () => dom.win.__sabotage.stats();
+      assert.equal(s().engine, "semantic", "★a stale pkg must fall back, not crash");
+      assert.ok(dom.els.status.textContent.includes("SabotageWasm.domain"), dom.els.status.textContent);
+      assert.ok(litPixels(dom.painted) > 0, "the fallback must still draw a title");
+      press(dom, "y");
+      release(dom, "y");
+      pump(dom, 90);
+      assert.equal(s().waiting, false, "the fallback must still be playable");
+      // ★【P275a】The default with no `?engine=` word falls back the same way, and
+      // says so: the notice names the missing constructor and the core it substituted.
+      const def = await boot("?debug");
+      const ds = () => def.win.__sabotage.stats();
+      assert.equal(ds().engine, "semantic", "★the default must fall back on a stale pkg, not crash");
+      assert.ok(
+        def.els.status.textContent.includes("SabotageWasm.domain"),
+        def.els.status.textContent,
+      );
+      assert.ok(litPixels(def.painted) > 0, "the default fallback must still draw a title");
+      press(def, "y");
+      release(def, "y");
+      pump(def, 90);
+      assert.equal(ds().waiting, false, "the default fallback must still be playable");
+      console.log(
+        "  arm stale pkg      : asked+default fell back to semantic, notices shown, playable",
+      );
+    } else {
+      // ★【P338a】This flavour has no machine to fall back TO. `SabotageWasm.semantic` is
+      // exported but its constructor refuses, and a pkg that also lacks `domain` — which is
+      // what deleting the export simulates — holds ★no★ core at all. Before 【P338a】 that
+      // exception escaped the boot IIFE: the page was a black canvas and this harness died
+      // on an uncaught error right here. The refusal must be readable and the page must stay
+      // up, because "no core" is a fact the user can act on (rebuild with the feature).
+      for (const search of ["?debug&engine=domain", "?debug"]) {
+        const dom = await boot(search);
+        const status = dom.els.status.textContent;
+        assert.ok(status.includes("no core available"), `must refuse visibly, not crash: ${status}`);
+        assert.ok(status.includes("oracle"), `the refusal must name the missing feature: ${status}`);
+        assert.equal(dom.win.__sabotage.stats().cycles, 0, "nothing may ride a core that does not exist");
+        assert.equal(litPixels(dom.painted), 0, "a refusal draws no pixels");
+      }
+      console.log("  arm stale pkg      : no domain + no oracle -> visible refusal, page stays up");
+    }
   } finally {
     pkg.SabotageWasm.domain = real;
   }
@@ -326,7 +367,53 @@ async function armTypo() {
   console.log("  arm typo           : domain + visible notice");
 }
 
-for (const arm of [armDefault, armDomain, armStalePkg, armTypo]) {
+/** ★【P338a】`?engine=semantic` is the one request whose honest answer depends on the ★build★:
+ * with the crate's `oracle` feature it is the zero-ROM machine core; without it the module
+ * links no 6502 and no bus, so the host must say out loud that it rides the domain core
+ * instead. This arm is what 【P337a】 left as 盲118 — the `hasOracle` probe in `main.js` ran
+ * in production with no automated witness at all. Tooth: pin `hasOracle` to `true` in
+ * `main.js` and the default-flavour run goes red on the notice; let `engine.js` answer the
+ * machine ask with the domain core and the oracle-flavour run goes red on the engine word. */
+async function armOracleAsk() {
+  const dom = await boot("?debug&engine=semantic");
+  const s = () => dom.win.__sabotage.stats();
+  const status = dom.els.status.textContent;
+  assert.ok(s().waiting, "the title waits for a key whichever answer this pkg gives");
+  assert.ok(litPixels(dom.painted) > 0, "the title must reach the canvas either way");
+  press(dom, "y");
+  release(dom, "y");
+  pump(dom, 90);
+  assert.equal(s().waiting, false, "whatever the page answered, it must be playable");
+  assert.ok(s().cycles > 0, "riding a life must advance the core clock");
+  if (flavour()) {
+    assert.equal(
+      s().engine,
+      "semantic",
+      "★a pkg that links a machine must answer a machine ask with the machine",
+    );
+    assert.ok(!status.includes("—"), `an answered request owes the user no notice: ${status}`);
+    console.log(
+      `  arm oracle ask     : semantic · rode ${s().cycles} bus cycles · no notice (pkg has oracle)`,
+    );
+  } else {
+    assert.equal(
+      s().engine,
+      "domain",
+      "★a pkg built without `oracle` must degrade visibly, never silently, never crash",
+    );
+    assert.ok(status.includes("oracle"), `the notice must name the missing feature: ${status}`);
+    assert.ok(
+      status.includes("domain core"),
+      `the notice must say what it rides instead: ${status}`,
+    );
+    console.log(
+      `  arm oracle ask     : asked semantic -> domain + visible oracle notice · rode ` +
+        `${s().cycles} nominal cycles (pkg lacks oracle)`,
+    );
+  }
+}
+
+for (const arm of [armDefault, armDomain, armOracleAsk, armStalePkg, armTypo]) {
   await arm();
 }
 console.log("web host core choice: PASS");
