@@ -1,6 +1,6 @@
 # P5e16 · RES 路 ⇄ oracle（jsnes）**同帧锁步对拍**：那条「jsnes 无原语」的盲区句不成立，且对拍抓到真分叉
 
-取证时间：2027-01-01（本机 v22.23.2／workshop=`/tmp/p5b168dev`，HEAD `a2a540cc`）。
+取证时间：2027-01-01（本机 v22.23.2／workshop=`/tmp/p5b168dev`，HEAD `babbcb1e`）。
 被审的那一句＝`evidence/p5d3_res_pin.md:45` 末节「只登记不作判据」里照登的
 **「oracle（jsnes）对 RES 路未对拍——jsnes 无同粒度『只拉 RES 线』的原语」**（`README.md:57-58` 同文照登）。
 所有读数来自落盘 json／日志（`instrument.toolSha` 逐枚现读），非手记。
@@ -122,16 +122,27 @@ oracle＝盘上那份 jsnes，sha `e81220c24e33c454…`（行号一律现读自�
 |---|---|---|---|
 | `ctl_no_res` | 基线：不注入 RES | `RES_XCHECK_PASS` 分叉帧 0／字段 —／framesRun 600/600 | `RES_XCHECK_PASS` 分叉帧 0／字段 —／framesRun 600/600 |
 | `ctl_res300` | 600 帧单事件 | `RES_XCHECK_FAIL` 分叉帧 1／字段 sp／framesRun 600/600 | `RES_XCHECK_PASS` 分叉帧 0／字段 —／framesRun 600/600 |
-| `ctl_res_mid` | 3000 帧 2 枚事件 | `RES_XCHECK_FAIL` 分叉帧 60／字段 ramhash,sp／framesRun 2059/3000（**截断**＝撞 `--max-fails 60`） | `RES_XCHECK_PASS` 分叉帧 0／字段 —／framesRun 3000/3000 |
-| `ctl_res_21k` | 21000 帧 4 枚事件（长带上） | `RES_XCHECK_FAIL` 分叉帧 60／字段 ramhash,sp／framesRun 10038/21000（**截断**＝撞 `--max-fails 60`） | `RES_XCHECK_PASS` 分叉帧 0／字段 —／framesRun 21000/21000 |
+| `ctl_res_mid` | 3000 帧 2 枚事件 | `RES_XCHECK_FAIL` 分叉帧 135／字段 ramhash,sp／framesRun 3000/3000（**跑满**；round1 截断＝60 枚停在 2059/3000） | `RES_XCHECK_PASS` 分叉帧 0／字段 —／framesRun 3000/3000 |
+| `ctl_res_21k` | 21000 帧 4 枚事件（长带上） | `RES_XCHECK_FAIL` 分叉帧 179／字段 ramhash,sp／framesRun 21000/21000（**跑满**；round1 截断＝60 枚停在 10038/21000） | `RES_XCHECK_PASS` 分叉帧 0／字段 —／framesRun 21000/21000 |
 | `ctl_res_compiled` | compiled+idiom 路 | `RES_XCHECK_FAIL` 分叉帧 1／字段 sp／framesRun 600/600 | `RES_XCHECK_PASS` 分叉帧 0／字段 —／framesRun 600/600 |
-| `ctl_teeth_ours` | 牙齿：只注复刻侧 | `RES_XCHECK_FAIL` 分叉帧 8／字段 a,cycles,pc,ramhash,sp,st,v,x,y／framesRun 308/600（**截断**＝撞 `--max-fails 8`） | `RES_XCHECK_FAIL` 分叉帧 60／字段 a,cycles,pc,ramhash,sp,st,v,x,y／framesRun 360/600（**截断**＝撞 `--max-fails 60`） |
+| `ctl_teeth_ours` | 牙齿：只注复刻侧 | `RES_XCHECK_FAIL` 分叉帧 300／字段 a,cycles,pc,ramhash,sp,st,v,x,y／framesRun 600/600（**跑满**；round1 截断＝8 枚停在 308/600） | `RES_XCHECK_FAIL` 分叉帧 300／字段 a,cycles,pc,ramhash,sp,st,v,x,y／framesRun 600/600（**跑满**；round1 截断＝60 枚停在 360/600） |
 
 - **F0 逐枚复现仓库读数**（同一台机器／同一份工具字节，只是沙箱未打补丁）⇒ 沙箱本身不改变结论。
-- **别把截断读成跑满**＝F0 的 `ctl_res_mid` FAIL＝framesRun 2059/3000（撞 `--max-fails 60` 提前 `STOPPED_EARLY`）、`ctl_res_21k` FAIL＝framesRun 10038/21000（撞 `--max-fails 60` 提前 `STOPPED_EARLY`） ⇒ 这两枚的「分叉帧 60」是**下限**（真实分叉帧更多，工具到 60 枚即停），不是总数；两枚 F1 腿用**同一个** `--max-fails 60` 却跑满（`divergentFrames=0` ⇒ 永远撞不到上限）⇒ 对照仍然公平。
-- 牙齿腿两遍都截断＝F0 `ctl_teeth_ours` FAIL＝framesRun 308/600（撞 `--max-fails 8` 提前 `STOPPED_EARLY`）／F1 `ctl_teeth_ours` FAIL＝framesRun 360/600（撞 `--max-fails 60` 提前 `STOPPED_EARLY`） ⇒ 牙齿只证明「这条腿仍会红」，不证明红帧总数；F1 牙齿从 8 枚上限放松到 60 枚是为了让它和其余 F1 腿同参。
+- **交账后自查＝这张表当时有四格是截断读数（那里的「分叉帧 60/60/8/60」只是下限，不是总数）⇒ 已抬高 `--max-fails` 补跑到终点**（工具字节一字未变；round1 落盘件与日志全部保留作证人，逐字段钉在 json `truncationFollowUp.rounds`）：
+  F0 `ctl_res_mid` FAIL＝分叉帧 **135**／framesRun 3000/3000（跑满；round1 截断＝60 枚停在 2059/3000 ⇒ 那是下限）；F0 `ctl_res_21k` FAIL＝分叉帧 **179**／framesRun 21000/21000（跑满；round1 截断＝60 枚停在 10038/21000 ⇒ 那是下限） ⇒ 原来那句「F0 的 60 枚是下限」现在换成真数；两枚 F1 腿用**同一个** `--max-fails 60` 本来就跑满（`divergentFrames=0` ⇒ 永远撞不到上限）⇒ 对照仍然公平。
+  F0 `ctl_teeth_ours` FAIL＝分叉帧 **300**／framesRun 600/600（跑满；round1 截断＝8 枚停在 308/600 ⇒ 那是下限）／F1 `ctl_teeth_ours` FAIL＝分叉帧 **300**／framesRun 600/600（跑满；round1 截断＝60 枚停在 360/600 ⇒ 那是下限） ⇒ 牙齿只证明「这条腿仍会红」；补丁后它照样红＝600 帧带里 RES@300 之后每帧都分叉、不再愈合 ⇒ 300 枚＝600−300 的形状自洽。
+  **补跑口径（诚实交代）**＝工具字节全程未变（`cef249203400…`）；沙箱 `core/cpu/mos6502.js` 在补跑 F0 腿时**临时**换成复刻正本字节 `fcd001206fcc…`，跑完还原成打补丁态（`c9ee7c7ff33c…`）＝仓库字节全程未动；换核／还原的时刻与 sha 逐行照登：
+  `fix/F0full.log`：2027-01-01T13:31:40Z F0_core_now=fcd001206fcc repo=fcd001206fcc
+  `fix/F0full.log`：2027-01-01T13:34:46Z restored_core=c9ee7c7ff33c expect=c9ee7c7ff33c
+  `fix/F0full.log`：2027-01-01T13:34:46Z F0FULL_DONE
+  `fix/teethfull.log`：2027-01-01T13:40:52Z start core=c9ee7c7ff33c (expect c9ee7c7ff33c＝F1)
+  `fix/teethfull.log`：2027-01-01T13:40:58Z F0 core=fcd001206fcc
+  `fix/teethfull.log`：2027-01-01T13:41:03Z restored core=c9ee7c7ff33c expect=c9ee7c7ff33c
+  `fix/teethfull.log`：2027-01-01T13:41:03Z TEETH_DONE
+  round1 证人件＝`fix/F0_ctl_res_mid.json`／`fix/F0_ctl_res_21k.json`／`fix/F0_ctl_teeth_ours.json`／`fix/F1_ctl_teeth_ours.json`
+  轮次间的仓库漂移＝`git diff --name-only 8e8f5099 babbcb1e` 现读只有 `HANDOFF.md`（round1 腿读于本件引入提交 `8e8f5099` 的父 HEAD，round2 与本次再派生读于 `babbcb1e`）⇒ 两轮读的是**同一份**工具／复刻核心／oracle／tapes 字节。
 - F1 全部转绿：不注入仍绿（不是把判据调松）；单事件／中带／**21000 帧 4 枚事件**／compiled+idiom 全 `divergentFrames=0`。
-- **腿没被弄哑**＝F1 的牙齿腿仍 `RES_XCHECK_FAIL`（分叉帧 60）⇒ 修的是语义不是判据。
+- **腿没被弄哑**＝F1 的牙齿腿仍 `RES_XCHECK_FAIL`（跑满分叉帧 300／framesRun 600/600）⇒ 修的是语义不是判据。
 - POWER 路在补丁后仍绿（未改的差分仪，同一条冷启动带）＝`MACHINE XCHECK PASS (level: state + framebuffer 逐像素 every 1f, buf checks=600)`（rc=0）⇒ 构造器 `sp=0` 的巧合仍成立，修法不动冷启动。
 - **既有仪器的随动账**（同一条 `pause` 带，3600 帧，RES@2000，`--mode control`）：
   未打补丁 sig＝f0 sp=$fd pc=ph$ff85 ／ f2000 sp=$fd pc=ph$ff85；打补丁 sig＝f0 sp=$fd pc=ph$ff85 ／ f2000 sp=$eb pc=ph$ff85
@@ -162,7 +173,7 @@ oracle＝盘上那份 jsnes，sha `e81220c24e33c454…`（行号一律现读自�
 - oracle≠真机：README:327-329 已声明 jsnes 若干语义与 NMOS 真机不同；本件只裁「复刻⇄oracle 同帧同语义」
 - 分叉帧的判据是逐帧快照等（cycles/pc/sp/a/x/y/st/irq/ramhash/v/line/odd）；ramhash 是 0..0x7FF 每 7 字节采样的滚动哈希，不是全内存逐字节比对 ⇒ 归因另出 /tmp 诊断件
 - L3/L4 单侧注入腿仍受缺省 --max-fails 8 截断（有意保留：牙齿只需见红）
-- §⑦ 沙箱 F0 腿（ctl_res_mid／ctl_res_21k）撞 --max-fails 60 提前 STOPPED_EARLY ⇒ 其分叉帧 60 是下限不是总数；F1 腿同参但跑满（divergentFrames=0）
+- §⑦ 沙箱四枚截断读数已补跑闭合（round1 落盘件全部保留作证人）＝F0/ctl_res_mid＝round1 60 枚（framesRun 2059/3000＝截断）→ round2 135 枚（3000/3000＝跑满）；F0/ctl_res_21k＝round1 60 枚（framesRun 10038/21000＝截断）→ round2 179 枚（21000/21000＝跑满）；F0/ctl_teeth_ours＝round1 8 枚（framesRun 308/600＝截断）→ round2 300 枚（600/600＝跑满）；F1/ctl_teeth_ours＝round1 60 枚（framesRun 360/600＝截断）→ round2 300 枚（600/600＝跑满）。仍未跑满的只剩主 legs 的 L3/L4 单侧注入腿（受缺省 --max-fails 8 截断，有意保留：牙齿只需见红）
 - diffOf 不比对 dmc／apuFc／apuFs／dot／banks（jsnes 侧 banks 是常量桩）⇒ 本件的「愈合」只覆盖 12 枚快照字段＋每 7 字节采样的 ramhash，不覆盖 APU／dot／mapper banks
 - 分叉帧的**愈合距离是带子相关的**：`tape_script`（600 帧）1 帧、`tape_long` 1 或 22 帧 ⇒ 换带子要重测，本件不宣称上界。
 - 诊断件（`/tmp/diag_memdiff.js`）＝仪器侧读数，只作地址归因，不与 jsnes 之外任何一方对拍，也不作判据。

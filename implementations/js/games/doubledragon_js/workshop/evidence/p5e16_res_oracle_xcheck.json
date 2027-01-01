@@ -8,7 +8,7 @@
   "oracle≠真机：README:327-329 已声明 jsnes 若干语义与 NMOS 真机不同；本件只裁「复刻⇄oracle 同帧同语义」",
   "分叉帧的判据是逐帧快照等（cycles/pc/sp/a/x/y/st/irq/ramhash/v/line/odd）；ramhash 是 0..0x7FF 每 7 字节采样的滚动哈希，不是全内存逐字节比对 ⇒ 归因另出 /tmp 诊断件",
   "L3/L4 单侧注入腿仍受缺省 --max-fails 8 截断（有意保留：牙齿只需见红）",
-  "§⑦ 沙箱 F0 腿（ctl_res_mid／ctl_res_21k）撞 --max-fails 60 提前 STOPPED_EARLY ⇒ 其分叉帧 60 是下限不是总数；F1 腿同参但跑满（divergentFrames=0）",
+  "§⑦ 沙箱四枚截断读数已补跑闭合（round1 落盘件全部保留作证人）＝F0/ctl_res_mid＝round1 60 枚（framesRun 2059/3000＝截断）→ round2 135 枚（3000/3000＝跑满）；F0/ctl_res_21k＝round1 60 枚（framesRun 10038/21000＝截断）→ round2 179 枚（21000/21000＝跑满）；F0/ctl_teeth_ours＝round1 8 枚（framesRun 308/600＝截断）→ round2 300 枚（600/600＝跑满）；F1/ctl_teeth_ours＝round1 60 枚（framesRun 360/600＝截断）→ round2 300 枚（600/600＝跑满）。仍未跑满的只剩主 legs 的 L3/L4 单侧注入腿（受缺省 --max-fails 8 截断，有意保留：牙齿只需见红）",
   "diffOf 不比对 dmc／apuFc／apuFs／dot／banks（jsnes 侧 banks 是常量桩）⇒ 本件的「愈合」只覆盖 12 枚快照字段＋每 7 字节采样的 ramhash，不覆盖 APU／dot／mapper banks"
  ],
  "derivedFrom": {
@@ -19,6 +19,8 @@
    "F0_ctl_res_compiled.json",
    "F0_ctl_res_mid.json",
    "F0_ctl_teeth_ours.json",
+   "F0full_ctl_res_21k.json",
+   "F0full_ctl_res_mid.json",
    "F1_ctl_no_res.json",
    "F1_ctl_res300.json",
    "F1_ctl_res_21k.json",
@@ -32,7 +34,9 @@
    "L5_long_interp.json",
    "L5_long_interp.maxfails8.json",
    "L6_long_compiled.json",
-   "L8_manyevents.json"
+   "L8_manyevents.json",
+   "teethfull_F0.json",
+   "teethfull_F1.json"
   ],
   "legsDir": "（宿主 /tmp 跑批目录，非入库件）"
  },
@@ -700,6 +704,336 @@
    "side": "ours",
    "spProbe": 0,
    "stoppedEarly": true,
+   "tape": "tapes/tape_script.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 113,
+   "bufEvery": 25,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_play_l10.json --frames 3000 --res 1000,2000 --buf-every 25 --sp-probe 3 --max-fails 5000",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 135,
+   "failCount": 135,
+   "fieldsEverDiverged": [
+    "ramhash",
+    "sp"
+   ],
+   "firstFailFrame": 1000,
+   "frames": 3000,
+   "framesRun": 3000,
+   "leg": "F0/ctl_res_mid[round2 maxFails=5000]",
+   "maxFails": 5000,
+   "perEvent": [
+    {
+     "divergentFrames": 1,
+     "eventFrame": 1000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    },
+    {
+     "divergentFrames": 134,
+     "eventFrame": 2000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 134,
+     "spBefore": {
+      "oracle": 251,
+      "ours": 251
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "round1 撞 --max-fails 60 提前停 ⇒ 本轮 --max-fails 5000 跑到终点；沙箱核心临时换成复刻正本字节，跑完还原",
+   "resEvents": 2,
+   "resFrames": [
+    1000,
+    2000
+   ],
+   "role": "补跑轮（跑满）＝中带 3000 帧 2 枚事件",
+   "round1": {
+    "divergentFrames": 60,
+    "frames": 3000,
+    "framesRun": 2059,
+    "leg": "F0/ctl_res_mid",
+    "maxFails": 60,
+    "stoppedEarly": true,
+    "verdict": "RES_XCHECK_FAIL",
+    "witnessFile": "fix/F0_ctl_res_mid.json"
+   },
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "sandbox": "unpatched",
+   "side": "both",
+   "spProbe": 3,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_play_l10.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 414,
+   "bufEvery": 50,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_play_l10.json --frames 21000 --res 5000,10000,15000,20000 --buf-every 50 --sp-probe 3 --max-fails 5000",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 179,
+   "failCount": 179,
+   "fieldsEverDiverged": [
+    "ramhash",
+    "sp"
+   ],
+   "firstFailFrame": 5000,
+   "frames": 21000,
+   "framesRun": 21000,
+   "leg": "F0/ctl_res_21k[round2 maxFails=5000]",
+   "maxFails": 5000,
+   "perEvent": [
+    {
+     "divergentFrames": 22,
+     "eventFrame": 5000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 22,
+     "spBefore": {
+      "oracle": 255,
+      "ours": 255
+     }
+    },
+    {
+     "divergentFrames": 134,
+     "eventFrame": 10000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 134,
+     "spBefore": {
+      "oracle": 251,
+      "ours": 251
+     }
+    },
+    {
+     "divergentFrames": 22,
+     "eventFrame": 15000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 22,
+     "spBefore": {
+      "oracle": 255,
+      "ours": 255
+     }
+    },
+    {
+     "divergentFrames": 1,
+     "eventFrame": 20000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "同上（长带；round1 只跑到 10038/21000）",
+   "resEvents": 4,
+   "resFrames": [
+    5000,
+    10000,
+    15000,
+    20000
+   ],
+   "role": "补跑轮（跑满）＝长带 21000 帧 4 枚事件",
+   "round1": {
+    "divergentFrames": 60,
+    "frames": 21000,
+    "framesRun": 10038,
+    "leg": "F0/ctl_res_21k",
+    "maxFails": 60,
+    "stoppedEarly": true,
+    "verdict": "RES_XCHECK_FAIL",
+    "witnessFile": "fix/F0_ctl_res_21k.json"
+   },
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "sandbox": "unpatched",
+   "side": "both",
+   "spProbe": 3,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_play_l10.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 0,
+   "bufEvery": 0,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_script.json --frames 600 --res 300 --res-side ours --max-fails 600",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 300,
+   "failCount": 300,
+   "fieldsEverDiverged": [
+    "a",
+    "cycles",
+    "pc",
+    "ramhash",
+    "sp",
+    "st",
+    "v",
+    "x",
+    "y"
+   ],
+   "firstFailFrame": 300,
+   "frames": 600,
+   "framesRun": 600,
+   "leg": "F0/ctl_teeth_ours[round2 maxFails=600]",
+   "maxFails": 600,
+   "perEvent": [
+    {
+     "divergentFrames": 300,
+     "eventFrame": 300,
+     "fields": [
+      "a",
+      "cycles",
+      "pc",
+      "ramhash",
+      "sp",
+      "st",
+      "v",
+      "x",
+      "y"
+     ],
+     "healFrames": 300,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "round1 撞缺省 --max-fails 8 ⇒ 本轮 600 跑满；沙箱核心临时换成复刻正本字节",
+   "resEvents": 1,
+   "resFrames": [
+    300
+   ],
+   "role": "补跑轮（跑满）＝牙齿对照 600 帧（未打补丁）",
+   "round1": {
+    "divergentFrames": 8,
+    "frames": 600,
+    "framesRun": 308,
+    "leg": "F0/ctl_teeth_ours",
+    "maxFails": 8,
+    "stoppedEarly": true,
+    "verdict": "RES_XCHECK_FAIL",
+    "witnessFile": "fix/F0_ctl_teeth_ours.json"
+   },
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "sandbox": "unpatched",
+   "side": "ours",
+   "spProbe": 0,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_script.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 0,
+   "bufEvery": 0,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_script.json --frames 600 --res 300 --res-side ours --max-fails 600",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 300,
+   "failCount": 300,
+   "fieldsEverDiverged": [
+    "a",
+    "cycles",
+    "pc",
+    "ramhash",
+    "sp",
+    "st",
+    "v",
+    "x",
+    "y"
+   ],
+   "firstFailFrame": 300,
+   "frames": 600,
+   "framesRun": 600,
+   "leg": "F1/ctl_teeth_ours[round2 maxFails=600]",
+   "maxFails": 600,
+   "perEvent": [
+    {
+     "divergentFrames": 300,
+     "eventFrame": 300,
+     "fields": [
+      "a",
+      "cycles",
+      "pc",
+      "ramhash",
+      "sp",
+      "st",
+      "v",
+      "x",
+      "y"
+     ],
+     "healFrames": 300,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "round1 撞 --max-fails 60 ⇒ 本轮 600 跑满；沙箱核心＝打补丁态",
+   "resEvents": 1,
+   "resFrames": [
+    300
+   ],
+   "role": "补跑轮（跑满）＝牙齿对照 600 帧（已打补丁）",
+   "round1": {
+    "divergentFrames": 60,
+    "frames": 600,
+    "framesRun": 360,
+    "leg": "F1/ctl_teeth_ours",
+    "maxFails": 60,
+    "stoppedEarly": true,
+    "verdict": "RES_XCHECK_FAIL",
+    "witnessFile": "fix/F1_ctl_teeth_ours.json"
+   },
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "sandbox": "patched",
+   "side": "ours",
+   "spProbe": 0,
+   "stoppedEarly": false,
    "tape": "tapes/tape_script.json",
    "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
    "verdict": "RES_XCHECK_FAIL"
@@ -2022,5 +2356,92 @@
  },
  "schema": "dd2-p5e16-evidence/v1",
  "title": "P5e16 · RES 路 ⇄ oracle（jsnes）同帧锁步对拍：那条「jsnes 无原语」的盲区句不成立，且对拍抓到真分叉",
- "workshopHead": "a2a540cc"
+ "truncationFollowUp": {
+  "coreRepoSha": "fcd001206fcc87669beca33549df8ff2e3f4bd9b17902d6d5595132929ae854b",
+  "note": "补跑 F0 腿＝把沙箱 core/cpu/mos6502.js 临时换成复刻正本字节（F0＝未打补丁），跑完还原成打补丁态 c9ee7c7ff33c…；两枚换核日志逐行照登 ⇒ 换核／还原的时刻与 sha 可核；仓库那枚字节全程未动（现读 sha 见 coreRepoSha）。round1 各腿读于 P5e16 交账当时（worktree HEAD＝本件的父提交），round2 与本次再派生读于当前 HEAD ⇒ 两枚 HEAD 之间的仓库改动见 repoDriftBetweenRounds",
+  "repoDriftBetweenRounds": {
+   "filesChangedInBetween": [
+    "HANDOFF.md"
+   ],
+   "introducedByCommit": "8e8f5099",
+   "round1LegsReadAtCommitFile": "evidence/p5e16_res_oracle_xcheck.json",
+   "round2ReadAtHead": "babbcb1e"
+  },
+  "rounds": [
+   {
+    "round1": {
+     "divergentFrames": 60,
+     "frames": 3000,
+     "framesRun": 2059,
+     "leg": "F0/ctl_res_mid",
+     "maxFails": 60,
+     "stoppedEarly": true,
+     "verdict": "RES_XCHECK_FAIL",
+     "witnessFile": "fix/F0_ctl_res_mid.json"
+    },
+    "round2": "F0/ctl_res_mid[round2 maxFails=5000]"
+   },
+   {
+    "round1": {
+     "divergentFrames": 60,
+     "frames": 21000,
+     "framesRun": 10038,
+     "leg": "F0/ctl_res_21k",
+     "maxFails": 60,
+     "stoppedEarly": true,
+     "verdict": "RES_XCHECK_FAIL",
+     "witnessFile": "fix/F0_ctl_res_21k.json"
+    },
+    "round2": "F0/ctl_res_21k[round2 maxFails=5000]"
+   },
+   {
+    "round1": {
+     "divergentFrames": 8,
+     "frames": 600,
+     "framesRun": 308,
+     "leg": "F0/ctl_teeth_ours",
+     "maxFails": 8,
+     "stoppedEarly": true,
+     "verdict": "RES_XCHECK_FAIL",
+     "witnessFile": "fix/F0_ctl_teeth_ours.json"
+    },
+    "round2": "F0/ctl_teeth_ours[round2 maxFails=600]"
+   },
+   {
+    "round1": {
+     "divergentFrames": 60,
+     "frames": 600,
+     "framesRun": 360,
+     "leg": "F1/ctl_teeth_ours",
+     "maxFails": 60,
+     "stoppedEarly": true,
+     "verdict": "RES_XCHECK_FAIL",
+     "witnessFile": "fix/F1_ctl_teeth_ours.json"
+    },
+    "round2": "F1/ctl_teeth_ours[round2 maxFails=600]"
+   }
+  ],
+  "sandboxCoreSwapLines": {
+   "fix/F0full.log": [
+    "2027-01-01T13:31:40Z F0_core_now=fcd001206fcc repo=fcd001206fcc",
+    "2027-01-01T13:34:46Z restored_core=c9ee7c7ff33c expect=c9ee7c7ff33c",
+    "2027-01-01T13:34:46Z F0FULL_DONE"
+   ],
+   "fix/teethfull.log": [
+    "2027-01-01T13:40:52Z start core=c9ee7c7ff33c (expect c9ee7c7ff33c＝F1)",
+    "2027-01-01T13:40:58Z F0 core=fcd001206fcc",
+    "2027-01-01T13:41:03Z restored core=c9ee7c7ff33c expect=c9ee7c7ff33c",
+    "2027-01-01T13:41:03Z TEETH_DONE"
+   ]
+  },
+  "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+  "why": "交账后自查＝§⑦ 表格当时有四格是截断读数（分叉帧 60/60/8/60 只是**下限**，不是总数）⇒ 抬高 --max-fails 补跑到终点把下限换成真数；工具字节一字未变，round1 落盘件与日志全部保留作证人",
+  "witnessFiles": [
+   "fix/F0_ctl_res_mid.json",
+   "fix/F0_ctl_res_21k.json",
+   "fix/F0_ctl_teeth_ours.json",
+   "fix/F1_ctl_teeth_ours.json"
+  ]
+ },
+ "workshopHead": "babbcb1e"
 }
