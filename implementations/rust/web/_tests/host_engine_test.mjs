@@ -484,6 +484,33 @@ function emitLedgerDetail(arm, index, row) {
   }
 }
 
+/* ★盲157【P357a】★ — a folded red reached the user through ★one★ route: a stderr line, while
+ * the arm rows this file prints carried no fold reading at all — that gap is the second half
+ * of 盲154 and it is still on the books today. So `flush` says the fold out loud through the
+ * ★one★ function below, naming its own arm; the fold self-test pins the exact bytes it
+ * produces on a book that folded and its ★silence★ on a book that stayed under the cap.
+ * The silence is what keeps the green stdout bytes pinned by【P354a】frozen. */
+function foldNotice(arm, folded) {
+  if (folded === 0) return "";
+  const line = `  arm fold readout   : ${arm} · ${folded} red(s) folded out of the thrown ` +
+    `message · full text on the detail channel (盲154)\n`;
+  if (typeof process !== "undefined" && process && process.stdout) {
+    process.stdout.write(line);
+  } else if (typeof console !== "undefined") {
+    console.log(line.trimEnd());
+  }
+  return line;
+}
+
+/** ★盲157【P357a】★ — ★one★ builder for ★both★ rosters this file pins: the fold self-test's
+ * books, which really do fold, and the tail's roster, which does not on a green run. A shape
+ * pinned only on zeroes is 盲154 in a new hat, so both ends read this function and the
+ * non-zero half gets exercised at load time. `name:walks/folded/emitted`, sorted. */
+const ledgerRoster = (books) => books
+  .map((l) => `${l.name()}:${l.walkCount()}/${l.foldedCount()}/${l.emittedCount()}`)
+  .sort()
+  .join(" ");
+
 function crossLedger(arm, opts = {}) {
   const rows = [];
   const folded = [];
@@ -536,6 +563,10 @@ function crossLedger(arm, opts = {}) {
     flush() {
       done = true;
       if (rows.length === 0) return;
+      /* ★盲157【P357a】★ — the row the user reads says a fold happened before the
+       * stderr line does; folding may thin a message, it may not make a red
+       * unmentioned. */
+      foldNotice(arm, folded.length);
       /* ★盲155【P355a】★ — the faces this message names are a ★set★, not a trace of the
        * order the cores happened to be walked in, and the sentence a few lines below claims
        * exactly that. 【P354a】's reverse-order probe read the same ★set★ off both runs and a
@@ -622,19 +653,54 @@ function crossLedger(arm, opts = {}) {
     `★the book must hold exactly ${OVER - 4} folded red(s) before flush — saw ` +
       `${foldprobe.foldedCount()}★ (盲154)`,
   );
+  /* ★盲157【P357a】★ — the other half of the cap. A book that stays ★at★ the cap folds nothing,
+   * and a fold roster containing only a folding book cannot tell an arm that ★hides★ a fold
+   * from an arm that ★invents★ one. This book is the zero half, and it flushes through the
+   * ★same★ shared channel as the folding one, so its absence from that channel is a claim. */
+  const capprobe = crossLedger("ledger cap self-test", { scratch: true });
+  for (let cap = 1; cap <= 4; cap += 1) {
+    capprobe.eq("semantic", cap, -cap, `within-cap claim ${cap} — shown, never folded`);
+  }
+  assert.equal(
+    capprobe.count(),
+    4,
+    `★a book sitting exactly on the cap must show all 4 reds and no marker line — saw ` +
+      `${capprobe.count()} row(s)★ (盲157)`,
+  );
+  assert.equal(
+    capprobe.foldedCount(),
+    0,
+    `★nothing may fold below the cap — the cap arm reported ` +
+      `${capprobe.foldedCount()} folded red(s)★ (盲157)`,
+  );
   const emitted = [];
+  const shown = [];
   const realWrite = process.stderr.write;
+  const realOut = process.stdout.write;
   let foldThrew = false;
+  let capThrew = false;
   try {
     process.stderr.write = (chunk) => {
       emitted.push(String(chunk));
       return true;
     };
-    foldprobe.flush();
-  } catch (e) {
-    foldThrew = true;
+    process.stdout.write = (chunk) => {
+      shown.push(String(chunk));
+      return true;
+    };
+    try {
+      foldprobe.flush();
+    } catch (e) {
+      foldThrew = true;
+    }
+    try {
+      capprobe.flush();
+    } catch (e) {
+      capThrew = true;
+    }
   } finally {
     process.stderr.write = realWrite;
+    process.stdout.write = realOut;
   }
   assert.ok(
     foldThrew,
@@ -651,7 +717,69 @@ function crossLedger(arm, opts = {}) {
     "★stderr must carry the 6th red's own content, not just a count of it — otherwise the cap is a " +
       "place a red can hide★ (盲154)",
   );
-  SELFTEST_DETAIL = emitted.length;
+  SELFTEST_DETAIL = foldprobe.emittedCount() + capprobe.emittedCount();
+  /* ★盲157【P357a】★ — the module counter is now the ★sum of per-arm counters★, so the tail tie
+   * that subtracts it cannot quietly absorb a row another arm booked. */
+  assert.equal(
+    SELFTEST_DETAIL,
+    emitted.length,
+    `★the per-arm counters must add up to what the channel actually received — they read ` +
+      `${SELFTEST_DETAIL}, the channel received ${emitted.length}★ (盲157)`,
+  );
+  assert.ok(
+    capThrew,
+    "★a book holding reds within the cap must still throw at flush — folding is not the " +
+      `only way to be red, and a silent cap arm would hide behind the folding one★ (盲157)`,
+  );
+  /* ★盲157【P357a】★ — the channel is ★shared★ by both books, so the arm named on a row is a
+   * claim, not a caption: every row must carry the name of the book that holds it, and the
+   * book that folded nothing must appear on neither channel. A total cannot see either half
+   * — that is 盲157 in one line. */
+  assert.ok(
+    emitted.length > 0
+      && emitted.every((line) => line.startsWith(`★盲154 folded detail · ${foldprobe.name()} · #`)),
+    `★every row on the shared channel must carry the arm whose book holds it — saw "` +
+      `${(emitted[0] || "").trim()}" from a book named \`${foldprobe.name()}\`★ (盲157)`,
+  );
+  assert.equal(
+    emitted.concat(shown).filter((line) => line.includes(capprobe.name())).length,
+    0,
+    `★the arm that folded nothing must appear on neither channel — a row naming it would be ` +
+      `a fabricated red★ (盲157)`,
+  );
+  assert.strictEqual(
+    emitted.join(""),
+    foldprobe
+      .detail()
+      .slice(-foldprobe.foldedCount())
+      .map((row, i) => `★盲154 folded detail · ${foldprobe.name()} · #` +
+        `${OVER - foldprobe.foldedCount() + i + 1} · ${row}\n`)
+      .join(""),
+    `★the channel must carry the folding book's own rows byte for byte and in order — a row ` +
+      `that reaches the user rewritten is a red the user cannot read★ (盲157)`,
+  );
+  /* ★盲157【P357a】★ — the ★arm row★ half: flushing a book that folded must print the fold
+   * readout naming its own arm; flushing the book that folded nothing must print ★nothing★.
+   * That silence is what keeps the green bytes of【P354a】frozen while a folding arm stops
+   * being invisible. Pinned on the bytes flush itself produced, not on a helper called by
+   * hand — a readout only the self-test invokes is the decoration【P354a】named. */
+  assert.strictEqual(
+    shown.join(""),
+    `  arm fold readout   : ${foldprobe.name()} · ${foldprobe.foldedCount()} red(s) folded ` +
+      `out of the thrown message · full text on the detail channel (盲154)\n`,
+    `★flush must read its own fold out on stdout naming the arm — stdout carried ` +
+      `\`${shown.join("")}\` while the book holds ${foldprobe.foldedCount()} folded red(s)★ ` +
+      `(盲157)`,
+  );
+  /* ★盲157【P357a】★ — the ★same★ builder the tail pins, exercised where the numbers are real:
+   * one book folded 2, one folded 0, both counters read per arm. Pinning a roster of zeroes
+   * is pinning 0 = 0; pinning it here is what makes the tail worth anything. */
+  assert.equal(
+    ledgerRoster([foldprobe, capprobe]),
+    "ledger cap self-test:0/0/0 ledger fold self-test:0/2/2",
+    `★the fold book must read arm by arm — saw \`${ledgerRoster([foldprobe, capprobe])}\`★ ` +
+      `(盲157)`,
+  );
   /* ★盲154【P352b】★ — the falsifiable home of the per-ledger identity `emittedCount ⇄
    * foldedCount`. The tail check of the same name below is ★0 vs 0★ on a green run, so it cannot be
    * the witness that pair has: on this book, which ★actually★ folded, the two sides must agree on
@@ -2827,18 +2955,17 @@ assert.equal(
  * total still cleared 14. The sentence above even miscounted its own recipe (it named two cross
  * arms and got eleven). So pin the ★roster★: one `name:walks` entry per ledger, byte for byte,
  * and the exact ledger count. A walk moved from one arm to another keeps any sum and breaks this. */
-const walkRoster = () => LEDGERS.map((l) => `${l.name()}:${l.walkCount()}`).sort().join(" ");
+/* ★盲157【P357a】★ — two more columns, and they are the columns 盲154 left open: a roster
+ * arm that folds hands its folded rows to the detail channel and reads them out on
+ * stdout, and until now only the ★sums★ of those counters were tied anywhere. Same
+ * string, built by the ★same★ function the self-test pins on books that really fold. */
+const roster = () => ledgerRoster(LEDGERS);
 assert.equal(
-  LEDGERS.length,
-  flavour() ? 5 : 2,
-  `★exactly two ledgers exist with no machine core linked (the score arm and the high-score arm) and ` +
-    `exactly five with one (those two plus the three cross-core arms) — saw ${LEDGERS.length}★ (盲156)`,
-);
-assert.equal(
-  walkRoster(),
+  roster(),
   flavour()
-    ? "arm cross core:4 arm cross order:4 arm cross screen:4 arm high score:4 arm score:2"
-    : "arm high score:2 arm score:1",
-  `★the walk book must read arm by arm, not as a sum — saw \`${walkRoster()}\`★ (盲156)`,
+    ? "arm cross core:4/0/0 arm cross order:4/0/0 arm cross screen:4/0/0 arm high score:4/0/0 arm score:2/0/0"
+    : "arm high score:2/0/0 arm score:1/0/0",
+  `★the walk/fold book must read arm by arm, not as a sum — saw \`${roster()}\`★ ` +
+    `(盲156 盲157)`,
 );
 console.log("web host core choice: PASS");
