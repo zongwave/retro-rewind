@@ -464,6 +464,16 @@ const LIFE_OPEN = {
  * exactly what it meant before 盲153; on a green run `flush` returns silently, so a green arm
  * prints the same bytes it always printed. */
 const LEDGERS = [];
+/* ★盲158【P358a】★ — the two self-test books that ★really★ fold. The tail reads them too:
+ * on a green run every roster arm holds `0/0`, so a pinned string made of zeroes agrees with
+ * a counter that never incremented — the columns it pins are the columns it cannot falsify
+ * (盲154 in a roster hat). There is no legal way to fold inside a green arm: the first red
+ * past the cap still throws, so `flush` never returns and the tail never runs. These two
+ * books carry real folded/emitted numbers, so the tail pins those columns on something.
+ * They stay out of `LEDGERS` — the wiring witness and the module-wide channel tie count
+ * roster arms only, and the self-test rows are subtracted there as `SELFTEST_DETAIL`. */
+const FOLD_BOOKS = [];
+
 const FOLD_MARK = "more reds on this core are folded into the tally below";
 let LEDGER_DETAIL_EMITTED = 0;
 /* ★盲154【P352c】★ — how many detail rows the fold self-test handed out on its own. The channel tie
@@ -780,6 +790,11 @@ function crossLedger(arm, opts = {}) {
     `★the fold book must read arm by arm — saw \`${ledgerRoster([foldprobe, capprobe])}\`★ ` +
       `(盲157)`,
   );
+  /* ★盲158【P358a】★ — hand both books to the tail. From here the tail roster contains a book
+   * that folded 2 and emitted 2, so its fold columns are pinned on real numbers even when
+   * every arm stayed green, and the ★same★ builder the arms feed is exercised on folds. */
+  FOLD_BOOKS.push(foldprobe, capprobe);
+
   /* ★盲154【P352b】★ — the falsifiable home of the per-ledger identity `emittedCount ⇄
    * foldedCount`. The tail check of the same name below is ★0 vs 0★ on a green run, so it cannot be
    * the witness that pair has: on this book, which ★actually★ folded, the two sides must agree on
@@ -2955,17 +2970,43 @@ assert.equal(
  * total still cleared 14. The sentence above even miscounted its own recipe (it named two cross
  * arms and got eleven). So pin the ★roster★: one `name:walks` entry per ledger, byte for byte,
  * and the exact ledger count. A walk moved from one arm to another keeps any sum and breaks this. */
+/* ★盲158【P358a】★ — the two fold columns above were ★0 for every book on that list★, which
+ * is 盲154 again: zeroes agree with a counter nobody incremented. A folding ★arm★ is not
+ * reachable on a green run — `flush` throws, so the tail never prints — therefore the tail
+ * reads the ★same★ books the fold self-test pins. Two consequences, both stated rather than
+ * hidden: (a) an arm that really folds is only readable in a ★red★ run, where the fold
+ * readout row and the detail channel carry it (牙表 TA16 walks that path); (b) a witness
+ * that just returned a constant could still fake this pair, so the load-time pin of the
+ * ★same★ builder stays, and the two pins must not mask each other (牙表 TA13／TA14／TA17). */
 /* ★盲157【P357a】★ — two more columns, and they are the columns 盲154 left open: a roster
  * arm that folds hands its folded rows to the detail channel and reads them out on
  * stdout, and until now only the ★sums★ of those counters were tied anywhere. Same
  * string, built by the ★same★ function the self-test pins on books that really fold. */
-const roster = () => ledgerRoster(LEDGERS);
+const roster = () => ledgerRoster(LEDGERS.concat(FOLD_BOOKS));
+/* ★盲158【P358a】★ — a roster of zeroes pins 0 = 0, so the two fold columns it carried were
+ * unforgeable only at load time. This ties the ★same★ counters per book at the tail, where
+ * the arms have already run: the fold/emitted pair is 0/0 for every arm (correct, nothing
+ * folded) and 2/2 for the book that did, so the pinned string is non-zero and a counter that
+ * stops counting in the arm phase — the phase the load-time self-test cannot see — goes red
+ * here instead of agreeing with itself. */
+const foldTally = () => LEDGERS.concat(FOLD_BOOKS)
+  .filter((b) => b.foldedCount() + b.emittedCount() > 0)
+  .map((b) => `${b.name()}:${b.foldedCount()}/${b.emittedCount()}`)
+  .sort()
+  .join(" ");
+
 assert.equal(
   roster(),
   flavour()
-    ? "arm cross core:4/0/0 arm cross order:4/0/0 arm cross screen:4/0/0 arm high score:4/0/0 arm score:2/0/0"
-    : "arm high score:2/0/0 arm score:1/0/0",
+    ? "arm cross core:4/0/0 arm cross order:4/0/0 arm cross screen:4/0/0 arm high score:4/0/0 arm score:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2"
+    : "arm high score:2/0/0 arm score:1/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2",
   `★the walk/fold book must read arm by arm, not as a sum — saw \`${roster()}\`★ ` +
     `(盲156 盲157)`,
 );
+assert.equal(
+  foldTally(),
+  "ledger fold self-test:2/2",
+  `★每本书的 folded 与 emitted 必须逐本相等、且绿色里至少有一本是非零★ — saw \`${foldTally()}\` over ${LEDGERS.length + FOLD_BOOKS.length} book(s) after every arm ran★ (盲158)`,
+  );
+
 console.log("web host core choice: PASS");
