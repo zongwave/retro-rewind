@@ -524,6 +524,8 @@ function crossLedger(arm, opts = {}) {
       walked += 1;
       return book(core, walk);
     },
+    /** ★盲156【P356a】★ — which arm this book belongs to; the tail pins the roster by it. */
+    name: () => arm,
     count: () => rows.length,
     walkCount: () => walked,
     /** ★盲154★ — every red this ledger holds, ★including★ the rows `flush` folds out of its message. */
@@ -710,6 +712,30 @@ function crossLedger(arm, opts = {}) {
   assert.strictEqual(FORWARD, BACKWARD,
     "★the same book must say the same bytes whichever core answered first — the roster of red faces " +
       `is a set, and this is the only place that claim is ever run★ (盲155)`,
+  );
+  /* ★盲156【P356a】★ — the roster the tail pins is worth exactly as much as the counter behind
+   * it, so pin the counter: a ledger must answer with the ★name it was opened under★,
+   * `walkCount` must count ★`ask` calls★ and nothing else, and a book whose claims all went in
+   * straight through `eq` must report ★zero★ walks. That last case is what the old floor could
+   * not see — claims without walks still add up. */
+  const named = crossLedger("roster self-test", { scratch: true });
+  named.eq("domain", 1, 2, "a booked red, booked without a walk");
+  assert.equal(
+    named.name(),
+    "roster self-test",
+    `★the roster must know which arm a book belongs to — it answered \`${named.name()}\`★ (盲156)`,
+  );
+  assert.equal(
+    named.walkCount(),
+    0,
+    `★claims booked straight through \`eq\` must not pass as walks — counted ${named.walkCount()}★ (盲156)`,
+  );
+  named.ask("semantic", () => {});
+  named.ask("domain", () => {});
+  assert.equal(
+    named.walkCount(),
+    2,
+    `★two \`ask\` calls must read as two walks — counted ${named.walkCount()}★ (盲156)`,
   );
   let threw = false;
   try {
@@ -1702,6 +1728,10 @@ async function armCrossOrder() {
     c.restartCycles = null;
     c.restartStatus = null;
     c.seen = { lastScore: 0, hudMismatches: 0, zerosBeforeDeath: 0, peakHolds: 0, pressedY: false };
+    /* ★盲153【P354a】★ asked for a whole ★walk★ per core;【P354a】booked one in the other two
+     * cross arms and forgot this one, and the tail floor never noticed (盲156). So the opening
+     * is walked here — verbatim, the reads themselves are unchanged. */
+    book.ask(c.name, () => {
     book.eq(c.name, c.stats().engine, c.name, `?engine=${c.name} must be answered by that core`);
     book.eq(c.name, c.stats().highScore, 0, `a fresh ${c.name} host has not seen a scored life end yet`);
     press(c.dom, "y");
@@ -1727,6 +1757,7 @@ async function armCrossOrder() {
     c.startCycles = c.stats().cycles;
     c.startStatus = c.dom.els.status.textContent;
     book.eq(c.name, c.stats().score, 0, `a fresh ${c.name} life opens at zero`);
+    });
     /* Then feed the rest of the same number of pumps 【P344a】 fed, so the scripted cadence
      * below starts on the pump it always started on. 盲145 changed ★what is read★ during the
      * opening, not how many pumps the opening gets — every number pinned after this line has
@@ -1886,6 +1917,9 @@ async function armCrossOrder() {
      * and a clock delta, pinned against the table the three pumped arms use. This arm keeps its
      * own interleaved ride — it is the one place that pins the ★order★ — so it reads rather
      * than re-drives the handover. */
+    /* ★盲156【P356a】★ — the handover reading is a ★walk★ too: three claims about the same
+     * core, all of them booked, none of them ever counted as asking that core anything. */
+    book.ask(c.name, () => {
     book.eq(
       c.name,
       c.overStatus,
@@ -1907,6 +1941,7 @@ async function armCrossOrder() {
       `★what the interleaved ${c.name} handover pump paid that core (measured ` +
         `${c.restartCycles - c.cyclesAtDeath})★`,
     );
+    });
     for (const [earlier, later, rel] of CROSS_ORDER_RELATIONS) {
       const x = c.ev[earlier];
       const y = c.ev[later];
@@ -2785,19 +2820,25 @@ assert.equal(
  * "every core was asked before this line" only ever held for comparison-level reds: a core whose
  * scenario threw (an `openLife` that never leaves the key loop) stopped the arm before the ★other★
  * core was asked at all, and the tail could then only say "a ledger never flushed" — it could not
- * name the second red face. Pinning the walk count per flavour is what keeps the facade from
- * decaying back into decoration: 3 walks with no machine core linked, 14 with one. */
-assert.ok(
-  LEDGERS.reduce((n, l) => n + l.walkCount(), 0) >= (flavour() ? 14 : 3),
-  `★book.ask must carry the per-core walks — saw ` +
-    `${LEDGERS.reduce((n, l) => n + l.walkCount(), 0)} walk(s) across ${LEDGERS.length} ledger(s); ` +
-    `the floor is 3 with no machine core linked (the score arm opens once, the high-score arm opens ` +
-    `and hands over) and 14 with one (those 3, plus both cores walking the opening and the handover ` +
-    `in each of the two cross arms)★ (盲153)`,
+ * name the second red face.
+ * ★盲156【P356a】★ — what【P354a】pinned was a ★floor on the total★, and a floor is satisfied by
+ * every distribution of it. The live book reads 2/4/4/0/4: `arm cross order` — the one arm that
+ * exists to pin the ★order★ — reached `flush` without ever walking a core through `ask`, and the
+ * total still cleared 14. The sentence above even miscounted its own recipe (it named two cross
+ * arms and got eleven). So pin the ★roster★: one `name:walks` entry per ledger, byte for byte,
+ * and the exact ledger count. A walk moved from one arm to another keeps any sum and breaks this. */
+const walkRoster = () => LEDGERS.map((l) => `${l.name()}:${l.walkCount()}`).sort().join(" ");
+assert.equal(
+  LEDGERS.length,
+  flavour() ? 5 : 2,
+  `★exactly two ledgers exist with no machine core linked (the score arm and the high-score arm) and ` +
+    `exactly five with one (those two plus the three cross-core arms) — saw ${LEDGERS.length}★ (盲156)`,
 );
-assert.ok(
-  LEDGERS.length >= 2,
-  `★armScore and armHighScore must each carry a ledger — and with a machine core linked, so must ` +
-    `the three cross-core arms (5 in all); saw ${LEDGERS.length}★`,
+assert.equal(
+  walkRoster(),
+  flavour()
+    ? "arm cross core:4 arm cross order:4 arm cross screen:4 arm high score:4 arm score:2"
+    : "arm high score:2 arm score:1",
+  `★the walk book must read arm by arm, not as a sum — saw \`${walkRoster()}\`★ (盲156)`,
 );
 console.log("web host core choice: PASS");
