@@ -1,6 +1,6 @@
 # P5e3 · 地道层（G2 idiom）接进负对照；并把 `--rendered` 那层的"无牙"改判为"前提缺失"
 
-机器读数件（本批两件，逐字节可复现）：`evidence/p5e3_neg_idiom.json`／`evidence/p5e3_neg_idiomspan.json`
+机器读数件（本批两件，**按闸门命令行**逐字节可复现）：`evidence/p5e3_neg_idiom.json`／`evidence/p5e3_neg_idiomspan.json`（前者由 P5e4a 以闸门参数 `--max-first-fail 0` 重导出＝`8a69619e243b…`；旧入库件把该字段记成工具缺省 300 ⇒ 与闸门产物差第 5 行，见 §⑦b）
 台账：`evidence/p5e3_idiom_xcheck.sha256`（4 条裸格式）　仪器：`tools/p5e2_game_xcheck_neg.js`（P5e2 那件，本批扩到四腿）
 闸门：`tools/ci_js_battery.sh` 新增 4 道（`game_xcheck_neg_idiom`／`_idiom_verdict`／`game_xcheck_neg_idiomspan`／`_idiomspan_verdict`）
 差分仪本体：`tools/machine_xcheck.js`（**一字未改**）　被测层：`../idiom/**`（**一字未改**，突变只发生在沙箱副本上）
@@ -142,13 +142,25 @@ MACHINE XCHECK 行数：0
 cd implementations/js/games/doubledragon_js/workshop
 node tools/machine_xcheck.js 600 --compiled --idiom --buf-every 1 --tape tapes/tape_script.json   # PASS／idiom: 919 例程
 node tools/p5e2_game_xcheck_neg.js --route idiom --sb /tmp/sb_idiom --frames 600 \
-     --tape tapes/tape_script.json --json /tmp/p5e3_neg_idiom.json                                # VERDICT CAUGHT rc=0
+     --tape tapes/tape_script.json --max-first-fail 0 --json /tmp/p5e3_neg_idiom.json             # VERDICT CAUGHT rc=0
 node tools/p5e2_game_xcheck_neg.js --route idiom-span --sb /tmp/sb_span --frames 600 \
      --tape tapes/tape_script.json --json /tmp/p5e3_neg_idiomspan.json                            # VERDICT EQUIVALENT rc=0
 bash tools/ci_js_battery.sh smoke                                                                  # 25 门
 ```
 
 入库两件＝上面两个 `--json` 的产物（本件④那两条墙钟来自顺序跑的一轮，与并行那轮逐字节同）。
+
+### ⑦b 一次自揪（P5e4a，2027-01-01）：文档命令 ≠ 闸门命令行
+
+第二百三十段拿 full 跑批产物 `$OUT/*.json` 与入库件对拍：`p5e2_neg_translated`／`p5e2_neg_compiled`／`p5e3_neg_idiomspan`
+**三枚逐字节同**，本件那枚**差一处**——第 5 行 `"maxFirstFail"` 入库件是 **300**（`tools/p5e2_game_xcheck_neg.js:67` 的缺省），
+闸门产物是 **0**（`tools/ci_js_battery.sh` 传 `EXP_XCHECK_NEG_IDIOM_MAXFF=0`，而该字段会写进 json 顶层）。
+⇒ 原来那句"逐字节可复现"只对**本文档的命令**成立，对**闸门自己的命令行**不成立；`idiom-span` 之所以没差＝它的闸门上界恰好也等于缺省 300。
+处置＝以**闸门参数**重产 `evidence/p5e3_neg_idiom.json`（`4055f35c0dc7…` → **`8a69619e243b…`**，其余 26 行一字未动），
+并与两枚独立产物对拍＝full 产物 `/tmp/p5e4_fullout_1798768510/p5e3_neg_idiom.json` 与本机重跑件**逐字节同**；本文档 §⑦ 命令补 `--max-first-fail 0`。
+仪器字节未动（`b7a8705ab345…`）⇒ P5e2 那两件 json 不受影响，其台账两行也不动。
+**登记盲区（本批未修）**：没有任何一道门比对 `$OUT/*.json` ⇔ `evidence/*.json` ⇒ 这个差是**人工对拍**抓到的，不是闸门抓到的。
+长效解＝补一道 `game_xcheck_neg_json_pins`（四枚逐字节 `cmp`，oracle 不在盘时 NA），代价＝`tools/ci_js_battery.sh` 换字节 ⇒ 已发表的 full 读数降为历史＋重跑一发 full。
 
 ## ⑧ 台账连带账（本批动了谁的字节）
 

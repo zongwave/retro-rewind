@@ -2,7 +2,7 @@
  "route": "idiom",
  "frames": 600,
  "tape": "tapes/tape_script.json",
- "maxFirstFail": 300,
+ "maxFirstFail": 0,
  "instrument": "tools/machine_xcheck.js",
  "instrumentSha": "eacae86f0c7270795d613b6cb471110b0ac970b1aea34d4635d597444a3330ff",
  "positive": {
