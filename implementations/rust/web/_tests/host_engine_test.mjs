@@ -2334,6 +2334,193 @@ function armHostClock() {
   );
 }
 
+/* ★盲144【P353a】★ — every arm above samples the host at pump granularity, so an order *inside* one
+ * pump is invisible to all of them: move `saveHighScore(...)` below the `game over` sentence, or move
+ * the HUD line above `drawImage`, and every reading taken on the NEXT pump is byte-identical, because
+ * the pump had not returned yet. 盲144 has been照登 since【P347a】 for exactly that reason. This arm
+ * closes it the way `armHostClock` closed 盲151/盲152: classify the shipped `frame()` body by ★what it
+ * writes, in textual order★, splice `render()` in at its call sites, and pin the string. The green path
+ * prints a 45-letter tape, so the claim is falsifiable without breaking the host first — the rule
+ * 【P352b】 wrote down (a criterion that only has content when red needs non-zero numbers on green).
+ *
+ * What the tape claims, letter group by letter group (each one is a mutant in the tooth table):
+ *  - `WLCcS` in the death branch: the parked flag goes up BEFORE the high score is persisted, the core
+ *    is re-synced and the `game over` sentence is written — and those four writes all precede that
+ *    pump's own paint (`pBIMDhf` follows them), so the board printed beside "game over" is the board
+ *    that died, painted after the number was banked;
+ *  - `BIMDh` in `render()`: framebuffer read → offscreen page → smoothing off → canvas → only then the
+ *    score line. The HUD can never describe a state newer than the picture next to it;
+ *  - `p` directly before both `B`s: the speaker drain runs before the paint on both exits, so no sound
+ *    gets scheduled from cycles the frame is about to paint past;
+ *  - `CcqKUKwCcRS` in the parked branch: the core key edges are pushed and pumped BEFORE the host
+ *    leaves parked, and the play-keys sentence only after them;
+ *  - `f` three times = every exit path re-arms the next frame; `B` twice = exactly one paint per exit;
+ *  - zero `?` = the classifier still describes every write-shaped mention inside `frame()`, so a host
+ *    that starts touching storage, the speaker counter or a new core call must be described here first.
+ *
+ * What it does NOT claim (照登, 别读成已覆盖): this is a ★shape★ witness over the shipped text — it
+ * proves those statements sit in this order in the file, not that a browser repaints in that order;
+ * where a right-hand side is evaluated before its assignment (`hudEl.textContent = ...score...`) the
+ * whole statement is deliberately ONE letter, so no letter pair in this tape rests on read precedence;
+ * 盲134 (a pump is the finest slice the fixture has) stays open; and the clock bookkeeping inside
+ * `pumpAudio()`/`resetAudioClock()` stays collapsed to one letter here — that shape is `HOST_CLOCK`'s
+ * job (盲151/盲152), not this arm's.
+ */
+const HOST_ORDER = {
+  /* T lastTs store / C a clock-bookkeeping statement (detailed shape pinned by HOST_CLOCK) /
+   * c `game.cycles()` — a read of the core clock / f requestAnimationFrame(frame) /
+   * q startRequested = false / K a core key edge (key_down, key_up) / U run_frame(400000) /
+   * w waiting = false / W waiting = true / R resetAudioClock() / p pumpAudio() /
+   * S a statusEl write / L `saveHighScore(game.high_score())` as ONE letter (the read runs first, so
+   * no claim here depends on precedence) / P set_paddle + set_fire / and render() contributes
+   * B framebuffer_ptr, I putImageData, M imageSmoothingEnabled, D drawImage, h the whole HUD statement
+   * (both score reads live inside it). */
+  renderTape: "BIMDh",
+  frameTape: "TCcfTCcqKUKwCcRSpBIMDhfCCcCccCPPUWLCcSpBIMDhf",
+  parkedTape: "CcqKUKwCcRS",
+  deathTape: "WLCcS",
+  paintAfterDeath: "pBIMDhf",
+  frames: 3,
+  paints: 2,
+  statusWrites: 2,
+};
+
+/** Longest-first so a composite statement wins over its own parts; the trailing catch-alls are what
+ * turn an undescribed new write into a `?` instead of a silent miss. */
+const HOST_WRITE_PATTERNS = [
+  ["saveHighScore(game.high_score())", "L"],
+  ["hudEl.textContent = `score ${game.current_score()} · high ${game.high_score()}`;", "h"],
+  ["game.key_down(0x59)", "K"],
+  ["game.key_up()", "K"],
+  ["game.run_frame(400000)", "U"],
+  ["game.set_paddle(", "P"],
+  ["game.set_fire(", "P"],
+  ["game.framebuffer_ptr()", "B"],
+  ["game.cycles()", "c"],
+  ["lastTs = ts;", "T"],
+  ["clockCycles", "C"],
+  ["startRequested = false;", "q"],
+  ["waiting = true;", "W"],
+  ["waiting = false;", "w"],
+  ["resetAudioClock();", "R"],
+  ["pumpAudio();", "p"],
+  ["render();", "V"],
+  ["requestAnimationFrame(frame);", "f"],
+  ["statusEl.textContent =", "S"],
+  ["putImageData", "I"],
+  ["drawImage", "D"],
+  ["imageSmoothingEnabled", "M"],
+  ["game.", "?"],
+  ["El.textContent", "?"],
+  ["waiting =", "?"],
+  ["lastTs =", "?"],
+  ["requestAnimationFrame", "?"],
+  ["localStorage", "?"],
+  ["spkrTotal", "?"],
+];
+
+function hostSpanOf(text, header) {
+  const i = text.indexOf(header);
+  assert.ok(i >= 0, `★the shipped host must still contain \`${header}\` — this witness reads the file ` +
+    `as shipped, so a rename has to be reflected here, not worked around★`);
+  const j = text.indexOf("\n}\n", i);
+  assert.ok(j > i, `★\`${header}\` must still end at a column-zero brace★`);
+  return [i, j + 3];
+}
+
+function hostWriteScan(text, patterns) {
+  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(patterns.map((p) => esc(p[0])).join("|"), "g");
+  const found = [];
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const hit = patterns.find((p) => p[0] === m[0]);
+    assert.ok(hit, `★scan matched something the pattern list cannot name: ${m[0]}★`);
+    found.push({ index: m.index, kind: hit[1] });
+  }
+  return found;
+}
+
+/** Every write-shaped mention inside `frame()`, in source order, with `render()` spliced in. */
+function hostOrderScan(src) {
+  const [ra, rb] = hostSpanOf(src, "function render() {");
+  const renderScan = hostWriteScan(src.slice(ra, rb), HOST_WRITE_PATTERNS);
+  assert.ok(!renderScan.some((o) => o.kind === "V"),
+    "★`render()` must not call itself — the splice below is one level deep on purpose★");
+  const renderTape = renderScan.map((o) => o.kind).join("");
+  const [fa, fb] = hostSpanOf(src, "async function frame(ts) {");
+  const body = src.slice(fa, fb);
+  const scan = hostWriteScan(body, HOST_WRITE_PATTERNS);
+  const tape = scan.map((o) => (o.kind === "V" ? renderTape : o.kind)).join("");
+  const at = (needle) => {
+    const i = body.indexOf(needle);
+    assert.ok(i >= 0, `★\`${needle}\` must still be inside \`frame()\`★`);
+    return i;
+  };
+  const slice = (from, to) =>
+    scan
+      .filter((o) => o.index >= from && o.index < to)
+      .map((o) => (o.kind === "V" ? renderTape : o.kind))
+      .join("");
+  const parkedFrom = at("if (waiting) {");
+  const parkedTape = slice(parkedFrom, at("pumpAudio();"));
+  const kl = at("if (pc === KEYLOOP) {");
+  const klBreak = at("break;");
+  assert.ok(klBreak > kl, "★the death branch must still leave the catch-up loop with a break★");
+  const deathTape = slice(kl, klBreak);
+  const klBreakEnd = klBreak + "break;".length;
+  const contrib = (o) => (o.kind === "V" ? renderTape : o.kind);
+  const lettersFrom = (from) => scan.filter((o) => o.index >= from).map(contrib).join("");
+  const afterDeath = lettersFrom(klBreakEnd);
+  return {
+    frameTape: tape,
+    renderTape,
+    parkedTape,
+    deathTape,
+    afterDeath,
+    frames: (tape.match(/f/g) || []).length,
+    paints: (tape.match(/B/g) || []).length,
+    statusWrites: (tape.match(/S/g) || []).length,
+    unknowns: (tape.match(/\?/g) || []).length,
+  };
+}
+
+function armHostOrder() {
+  const seen = hostOrderScan(hostSource);
+  assert.equal(seen.unknowns, 0,
+    `★${seen.unknowns} write-shaped mention(s) inside \`frame()\` this witness cannot name — the shape ` +
+      `of what the host writes changed; describe it in HOST_ORDER instead of letting it pass (盲144)★`);
+  assert.equal(seen.renderTape, HOST_ORDER.renderTape,
+    `★what one paint does, in order: framebuffer read, page blit, smoothing off, canvas blit, THEN the ` +
+      `score line — HUD text that predates the picture would describe a board nobody saw (measured ` +
+      `${seen.renderTape})★ (盲144)`);
+  assert.equal(seen.deathTape, HOST_ORDER.deathTape,
+    `★inside the dying pump: parked flag, then bank the high score, then re-sync, then write the ` +
+      `\`game over\` sentence (measured ${seen.deathTape})★ (盲144)`);
+  assert.equal(seen.afterDeath, HOST_ORDER.paintAfterDeath,
+    `★everything the dying pump writes happens before it drains the speaker, paints and re-arms — the ` +
+      `\`game over\` board is painted, never skipped (measured ${seen.afterDeath})★ (盲144)`);
+  assert.equal(seen.parkedTape, HOST_ORDER.parkedTape,
+    `★inside the parked pump: sync, then push the key edge and pump the core, and only then leave ` +
+      `parked, re-sync and write the play-keys sentence (measured ${seen.parkedTape})★ (盲144)`);
+  assert.equal(seen.frameTape, HOST_ORDER.frameTape,
+    `★every write-shaped statement of the shipped \`frame()\`, in source order, with \`render()\` spliced ` +
+      `in at its call sites (measured ${seen.frameTape})★ (盲144)`);
+  assert.equal(seen.frames, HOST_ORDER.frames,
+    `★exactly one \`requestAnimationFrame\` per exit path — a frame that forgets to re-arm stops the ` +
+      `page (measured ${seen.frames})★ (盲144)`);
+  assert.equal(seen.paints, HOST_ORDER.paints,
+    `★exactly one paint per exit path, so neither parked nor playing pumps can paint twice or not at ` +
+      `all (measured ${seen.paints})★ (盲144)`);
+  assert.equal(seen.statusWrites, HOST_ORDER.statusWrites,
+    `★the dying pump writes the play-keys sentence and the \`game over\` sentence and nothing else ` +
+      `(measured ${seen.statusWrites})★ (盲144)`);
+  console.log(
+    `  arm host order     : tape ${seen.frameTape} · render ${seen.renderTape} · death ` +
+      `${seen.deathTape} -> ${seen.afterDeath} · parked ${seen.parkedTape} · ${seen.frames} re-arm / ` +
+      `${seen.paints} paint / ${seen.statusWrites} status write · 0 undescribed (盲144)`,
+  );
+}
+
 async function armStalePkg() {
   const real = pkg.SabotageWasm.domain;
   delete pkg.SabotageWasm.domain;
@@ -2453,7 +2640,17 @@ async function armOracleAsk() {
   }
 }
 
-for (const arm of [armDefault, armDomain, armOracleAsk, armScore, armHighScore, armCrossCore, armCrossOrder, armCrossScreen, armHostClock, armStalePkg, armTypo]) {
+/* ★盲144【P353a】★ — the roster itself gets pinned: an arm that silently drops out of this list is an
+ * arm nobody ran, and every other witness in this file would still print its PASS row. */
+const ARM_ROSTER = [armDefault, armDomain, armOracleAsk, armScore, armHighScore, armCrossCore,
+  armCrossOrder, armCrossScreen, armHostClock, armHostOrder, armStalePkg, armTypo];
+assert.equal(
+  ARM_ROSTER.length,
+  12,
+  `★twelve arms must run on every flavour —【P353a】added \`armHostOrder\` as the tenth; dropping one`
+    + ` here would skip a witness while the run still prints PASS★ (盲144)`,
+);
+for (const arm of ARM_ROSTER) {
   await arm();
 }
 /* ★盲153★ — the wiring witness. A deferred claim nobody reads is a swallowed claim, which would
