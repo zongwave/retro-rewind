@@ -854,6 +854,272 @@ async function armCrossCore() {
   );
 }
 
+/** ★【P344a】盲135 restated into a proposition that is actually true, and then witnessed.
+ *
+ * 【P341a】asked "do both cores die on the same pump"; 【P342a】measured that they do not —
+ * and cannot — because `main.js` pays each core what that core's own clock owes. So the
+ * queued shape for 盲135 was restated: not "the same pump", but ★the same order of
+ * lifecycle events in each core, each on its own pump★. Nothing witnessed that until now:
+ * `armScore` refuses to die on purpose (`keyLoops === 0`), `armHighScore` rides ★one★ core
+ * per process, and `armCrossCore` rides two cores but on a cadence where the board is empty
+ * at death, so ★nothing is promoted in it at all★ (盲136's ledger). This arm is the first
+ * place that holds two cores, one process, a death, a promotion and a restart at the same
+ * time — which is precisely the shape where a host could hand one core's high score to the
+ * other and every previous witness would stay green. It can: the harness imports a ★fresh
+ * module instance per boot★, so a high score that leaked through module scope is invisible
+ * to an arm that only ever runs one core at a time (【P344b】's control tooth).
+ *
+ * Pinned, per core ★and★ for both cores together:
+ *  1. every score transition is exactly +5 / -1 (`SCORE_KILL_PAYS` / `SCORE_SHOT_COSTS`) —
+ *     per transaction, not per total;
+ *  2. ★nothing is promoted while a life is still running★: on every pump where that core
+ *     still answers `waiting === false` — 2,637 pumps for domain, 1,946 for semantic, both
+ *     counted by this arm and pinned — its high is re-read and must still be 0. The crash
+ *     pump is exempt, and that exemption describes the host's resolution rather than the
+ *     core: measured, `promote` lands on ★the same pump★ as `death` on both cores, and a
+ *     pump is the finest slice `main.js` exposes (盲134);
+ *  3. the six lifecycle events fall in one fixed order, pinned twice over — ★one★ literal
+ *     relation table applied to both cores (that is the "same order" half) plus each core's
+ *     ★own★ pump numbers (that is the "different times" half);
+ *  4. the promoted number is that ride's own peak (`SCORE_SCRIPT[core].max`, so the two
+ *     tables check each other) and the HUD prints the dying board next to it ★before★
+ *     anything restarts;
+ *  5. after `y` the very next pump answers it — the life restarts on `death + 1` on both
+ *     cores, opens at 0, and keeps ★its own★ high: domain 6, semantic 8. Never 8/8, never
+ *     6/6, which is the leak this shape exists to catch.
+ *
+ * `death <= promote` is `<=` on purpose: a pump is the finest slice `main.js` exposes
+ * (盲134), so this arm claims "never after", never "strictly before" — the order ★inside★ a
+ * pump belongs to the Rust witnesses in `sabotage-domain/src/lifecycle_tests.rs` (【P343a】).
+ *
+ * What it does NOT claim (照登, 别读成已覆盖): 盲136 — the death is whatever this cadence
+ * happens to meet, another cadence is another ledger; 盲134 — nothing inside a pump;
+ * 盲138 — `?debug` still exposes no scoring objects, so two cores whose object sets diverge
+ * while their totals agree stay invisible; 盲139 — `pumpIn` rebinding stays a fixture
+ * convention, not a product guarantee; and the new 盲144 — this arm pins the order of the
+ * six ★host-visible★ events, so an order inside one pump of the shipped host (HUD write vs
+ * `stats()` write vs the key-loop transition) has no host-side witness at all.
+ */
+const CROSS_ORDER_CAP = 6000;
+/** The lifecycle events this arm can see from the host, in the order the pinning below
+ * walks them. An explicit list rather than `Object.keys(ev)`, because this same order is
+ * what the two cores are compared on. */
+const CROSS_ORDER_KINDS = ["start", "firstKill", "peak", "death", "promote", "reprint", "restart"];
+/** One table, both cores — the "same order" half of 盲135. `<` / `<=` is the host's honest
+ * resolution: a pump is the finest slice `main.js` exposes, so "death then promote" and
+ * "promote then the HUD reprint" are pinned as `<=`, never as `<`. */
+const CROSS_ORDER_RELATIONS = [
+  ["start", "firstKill", "<"],
+  ["firstKill", "peak", "<"],
+  ["peak", "death", "<"],
+  ["death", "promote", "<="],
+  ["promote", "reprint", "<="],
+  ["reprint", "restart", "<"],
+];
+/** The "different times" half, measured on the local `oracle` build under this arm's own
+ * script (`i % 7 < 3` down until that core's own `SCORE_SCRIPT.maxAt`, then the trigger
+ * down until the crash, then one `y`). `start: -1` is the numbering, not a reading: pump 0
+ * is the first scripted pump ★after★ the key loop was left. `high` / `boardAtDeath` are
+ * each core's ★own★ numbers — 6 and 8, and 8/8 or 6/6 is exactly what this row is there to
+ * catch. */
+const CROSS_ORDER = {
+  domain: {
+    start: -1,
+    firstKill: 261,
+    peak: 792,
+    death: 2637,
+    promote: 2637,
+    reprint: 2637,
+    restart: 2638,
+    high: 6,
+    boardAtDeath: 6,
+    peakHolds: 1845,
+  },
+  semantic: {
+    start: -1,
+    firstKill: 286,
+    peak: 431,
+    death: 1946,
+    promote: 1946,
+    reprint: 1946,
+    restart: 1947,
+    high: 8,
+    boardAtDeath: 8,
+    peakHolds: 1515,
+  },
+};
+
+async function armCrossOrder() {
+  if (!flavour()) {
+    console.log(
+      "  arm cross order  : skipped — this pkg links no machine core, so there is no second core to share the order with",
+    );
+    return;
+  }
+  const a = await boot("?debug&engine=domain");
+  const b = await boot("?debug&engine=semantic");
+  const cores = [
+    { name: "domain", dom: a, want: CROSS_ORDER.domain },
+    { name: "semantic", dom: b, want: CROSS_ORDER.semantic },
+  ];
+  for (const c of cores) {
+    c.stats = () => c.dom.win.__sabotage.stats();
+    c.script = SCORE_SCRIPT[c.name];
+    c.ev = { start: -1, firstKill: -1, peak: -1, death: -1, promote: -1, reprint: -1, restart: -1 };
+    c.seen = { lastScore: 0, hudMismatches: 0, zerosBeforeDeath: 0, peakHolds: 0, pressedY: false };
+    assert.equal(c.stats().engine, c.name, `?engine=${c.name} must be answered by that core`);
+    assert.equal(c.stats().highScore, 0, `a fresh ${c.name} host has not seen a scored life end yet`);
+    press(c.dom, "y");
+    release(c.dom, "y");
+    pumpIn(c.dom, 10);
+    assert.equal(c.stats().waiting, false, `the ${c.name} core must leave the key loop`);
+    assert.equal(c.stats().score, 0, `a fresh ${c.name} life opens at zero`);
+    c.ev.start = -1;
+  }
+
+  for (let i = 0; i < CROSS_ORDER_CAP; i += 1) {
+    for (const c of cores) {
+      if (c.ev.death < 0) {
+        if (i % 7 < 3 && i < c.script.maxAt) press(c.dom, " ");
+        else release(c.dom, " ");
+      } else if (c.ev.restart < 0 && !c.seen.pressedY) {
+        press(c.dom, "y");
+        release(c.dom, "y");
+        c.seen.pressedY = true;
+      }
+      pumpIn(c.dom, 1);
+    }
+    for (const c of cores) {
+      const st = c.stats();
+      const hud = /^score (\d+) · high (\d+)$/.exec(c.dom.els.hud.textContent);
+      if (!hud || Number(hud[1]) !== st.score || Number(hud[2]) !== st.highScore) {
+        c.seen.hudMismatches += 1;
+      }
+      if (c.ev.death < 0 && st.waiting) {
+        /* The death pump is read ★first★, before any promotion claim, and that order is a
+         * claim about the harness rather than the product: a pump cannot be split from the
+         * host (盲134), so on the pump where the crash first shows, the high may already be
+         * the promoted one. What this arm can say — and says on every other pump — is
+         * "while the core is still alive, its high has not moved". */
+        c.ev.death = i;
+        c.boardAtDeath = st.score;
+        c.highAtDeath = st.highScore;
+        if (st.highScore > 0 && c.ev.promote < 0) c.ev.promote = i;
+        if (c.dom.els.hud.textContent === `score ${c.want.boardAtDeath} · high ${c.want.high}`) {
+          c.ev.reprint = i;
+        }
+      } else if (c.ev.death < 0) {
+        assert.equal(
+          st.highScore,
+          0,
+          `★${c.name} pump ${i}: this core is still alive, so nothing may be promoted★`,
+        );
+        c.seen.zerosBeforeDeath += 1;
+        if (st.score !== c.seen.lastScore) {
+          const delta = st.score - c.seen.lastScore;
+          if (delta > 0) {
+            assert.equal(delta, SCORE_KILL_PAYS, `${c.name} pump ${i}: a downed flier must pay exactly ${SCORE_KILL_PAYS}, got ${delta}`);
+            if (c.ev.firstKill < 0) c.ev.firstKill = i;
+          } else {
+            assert.equal(-delta, SCORE_SHOT_COSTS, `${c.name} pump ${i}: a round must cost exactly ${SCORE_SHOT_COSTS}, got ${-delta}`);
+          }
+          c.seen.lastScore = st.score;
+        }
+        if (c.ev.peak < 0 && st.score === c.want.high) c.ev.peak = i;
+        if (i >= c.script.maxAt && st.score === c.want.high) c.seen.peakHolds += 1;
+      } else if (c.ev.restart < 0) {
+        if (st.highScore > 0 && c.ev.promote < 0) c.ev.promote = i;
+        if (
+          c.ev.reprint < 0 &&
+          c.dom.els.hud.textContent === `score ${c.want.boardAtDeath} · high ${c.want.high}`
+        ) {
+          c.ev.reprint = i;
+        }
+        if (!st.waiting) c.ev.restart = i;
+      }
+    }
+    if (cores.every((c) => c.ev.restart >= 0)) break;
+  }
+
+  for (const c of cores) {
+    const want = c.want;
+    assert.equal(
+      c.seen.hudMismatches,
+      0,
+      `the ${c.name} HUD must print its own core's numbers on every pump (${c.seen.hudMismatches} pumps did not)`,
+    );
+    assert.ok(
+      c.seen.zerosBeforeDeath > 0,
+      `the ${c.name} ride must have pumped at least one life before it ended (${c.seen.zerosBeforeDeath})`,
+    );
+    assert.equal(
+      c.seen.peakHolds,
+      want.peakHolds,
+      `how many pumps the ${c.name} board sat on its peak with the trigger down, while the other core was being pumped in the same process`,
+    );
+    for (const kind of CROSS_ORDER_KINDS) {
+      if (kind !== "start") {
+        assert.ok(c.ev[kind] >= 0, `the ${c.name} core must have produced a ${kind} event`);
+      }
+      assert.equal(c.ev[kind], want[kind], `which pump the ${c.name} core's ${kind} event falls on`);
+    }
+    assert.equal(
+      c.boardAtDeath,
+      want.boardAtDeath,
+      `the ${c.name} life must end with its own ride's peak on the board (${SCORE_SCRIPT[c.name].max})`,
+    );
+    assert.equal(
+      c.boardAtDeath,
+      SCORE_SCRIPT[c.name].max,
+      `★the board ${c.name} dies on must be armScore's peak for ${c.name}, not a number this table invented★`,
+    );
+    assert.equal(
+      c.highAtDeath,
+      want.high,
+      `★${c.name} must promote its ★own★ peak, and no one else's★`,
+    );
+    for (const [earlier, later, rel] of CROSS_ORDER_RELATIONS) {
+      const x = c.ev[earlier];
+      const y = c.ev[later];
+      assert.ok(
+        rel === "<" ? x < y : x <= y,
+        `${c.name}: ${earlier} (${x}) must be ${rel} ${later} (${y})`,
+      );
+    }
+  }
+  /* The one line that says "same order" rather than "same rules": sort each core's own
+   * events by its own pump (ties keep the pinned order, since a pump cannot be split from
+   * the host) and require the two ★sequences★ to be word for word the same. */
+  const orderOf = (c) =>
+    CROSS_ORDER_KINDS.slice()
+      .sort((x, y) => c.ev[x] - c.ev[y])
+      .join(">");
+  assert.equal(
+    orderOf(cores[0]),
+    orderOf(cores[1]),
+    "★the lifecycle order must be the same in both cores — the pumps may not be★",
+  );
+  assert.notEqual(
+    cores[0].ev.death,
+    cores[1].ev.death,
+    "★the order is shared, the pumps are not (盲135): if these two ever die on one pump, " +
+      "the clocks stopped being independent and this row must be re-read, not re-pinned★",
+  );
+  assert.notEqual(
+    cores[0].highAtDeath,
+    cores[1].highAtDeath,
+    "and the two cores must promote different numbers, or the previous line proves nothing",
+  );
+  const chain = (c) => CROSS_ORDER_KINDS.map((k) => `${k}@${c.ev[k]}`).join(" ");
+  console.log(
+    `  arm cross order  : order identical, pumps not · ${cores
+      .map((c) => `${c.name} ${chain(c)}`)
+      .join(" | ")} · nothing promoted before its own death (${cores
+      .map((c) => c.seen.zerosBeforeDeath)
+      .join("/")} pumps of high === 0)`,
+  );
+}
+
 /** A `pkg/` built before 【P204a】 exports no `domain` constructor. Without the
  * capability probe `newGame()` throws and the page is a black canvas; with it the page
  * boots the semantic core and says what is missing. Tooth: replace the probe in
@@ -980,7 +1246,7 @@ async function armOracleAsk() {
   }
 }
 
-for (const arm of [armDefault, armDomain, armOracleAsk, armScore, armHighScore, armCrossCore, armStalePkg, armTypo]) {
+for (const arm of [armDefault, armDomain, armOracleAsk, armScore, armHighScore, armCrossCore, armCrossOrder, armStalePkg, armTypo]) {
   await arm();
 }
 console.log("web host core choice: PASS");
