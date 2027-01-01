@@ -122,10 +122,15 @@ function makeDom(search) {
     getItem: (k) => (map.has(k) ? map.get(k) : null),
     setItem: (k, v) => map.set(k, String(v)),
   };
-  const painted = { data: null, count: 0, hash: 0 };
+  const painted = { data: null, prevData: null, count: 0, hash: 0 };
   const ctx = {
     imageSmoothingEnabled: false,
     putImageData(img) {
+      /* ★【P345a】The frame before this one, for free: `main.js:145` allocates a fresh
+       * `Uint8ClampedArray` inside a fresh `ImageData` on every paint, so holding the
+       * previous reference is enough to compare two consecutive frames byte-for-byte
+       * without copying 215,040 bytes a pump. Only `armCrossScreen` reads it. */
+      painted.prevData = painted.data;
       painted.data = img.data;
       painted.count += 1;
       let h = 2166136261;
@@ -223,7 +228,11 @@ const press = (dom, key) => dom.win.fire("keydown", { key, preventDefault() {} }
 const release = (dom, key) => dom.win.fire("keyup", { key, preventDefault() {} });
 
 function litPixels(painted) {
-  const d = painted.data;
+  return litOfFrame(painted.data);
+}
+
+/** 【P345a】The same count for a bare frame buffer, which is what a retained frame is. */
+function litOfFrame(d) {
   if (!d) return 0;
   let lit = 0;
   for (let i = 0; i < d.length; i += 4) if (d[i] | d[i + 1] | d[i + 2]) lit += 1;
@@ -1127,6 +1136,282 @@ async function armCrossOrder() {
  * ★【P275a】Both request shapes fall back: the explicit `?engine=domain` ask (the
  * old arm) **and** the default itself — the flip must not turn a stale pkg into a
  * dead page. */
+/** ★【P345a】盲141「死亡帧与 key-loop 屏的两核画面对账」正面交账★ — 【P342a】的
+ * `armCrossCore` walks frames only while ★both★ lives are on screen (`bothAlivePumps` =
+ * 2,249) and stops the moment the second core parks, so the 917 pumps where one core is
+ * dead and the other is still riding, and the parked key-loop screen itself, had ★no★
+ * pixel witness at all. This arm rides the same two cores on the same cadence as
+ * `armCrossCore` — the death pumps are re-read against `CROSS_CORE` so the two tables
+ * check each other — keeps pumping past both deaths, and pins the picture in bytes.
+ *
+ * Measured here on the local `oracle` build, and re-read off the pkg GitHub Pages ships:
+ *  1. ★the window exists and its length is a number★ — domain parks on pump 2,249, semantic
+ *     on pump 3,166, so 917 pumps run with exactly one core riding;
+ *  2. ★a parked core repaints the same bytes★ — 1,038 / 121 parked pumps, and on every one
+ *     of them `render()` calls `putImageData` (`main.js:239` → `main.js:145`) with a frame
+ *     byte-identical to the previous repaint: 0 byte-changes, 0 lit-count drift. A frozen
+ *     canvas in the browser is this shape, and nothing before this arm could say so;
+ *  3. ★the crash pump paints no picture of its own★ — on the pump where `waiting` first
+ *     reads true the frame is byte-identical to the previous pump's (`deathFrameDiff: -1`)
+ *     while the repaint still happens. That is the host's shape, not the rules': `frame()`
+ *     breaks out of its step loop at `pc === KEYLOOP` (`main.js:255`) and then renders, so
+ *     the last riding frame is what stays on the canvas. 盲146 records what that cannot
+ *     distinguish (see below);
+ *  4. ★each core freezes its own board★ — the two parked pictures are ★not★ the same file
+ *     (first byte that differs: 189,740) and light different counts (1,184 / 1,226), and
+ *     neither is the title picture (14,359 lit, `CROSS_PICTURE.titleHash`). So the parked
+ *     screen is a frozen ride, not a shared splash — the claim 【P342a】's title reading
+ *     cannot make;
+ *  5. ★the dead core does not hold the living one★ — across those 917 pumps the riding core
+ *     repaints every pump, its picture changes on 279 of them and its lit count on 199, its
+ *     HUD matches its own `stats()` on every pump, and on ★zero★ pumps its frame equals the
+ *     parked picture next door.
+ *
+ * What this arm does NOT claim (照登, 别读成已覆盖): ★盲146 (new)★ — a pump cannot be split,
+ * so the host cannot tell "the core has no picture of its own for the crash" from "the crash
+ * picture happens to be byte-identical to the previous pump"; whether such a frame exists at
+ * all is a Rust-side question (`sabotage-domain`, red line here). ★盲137★ — play-segment
+ * pixel equivalence between the cores is still witnessed only in
+ * `sabotage-wasm/tests/domain.rs`; judgment 4 pins the opposite direction, that the parked
+ * boards differ through the shipped page. ★盲139★ — the "one canvas shared by two hosts"
+ * shape is not reachable from `main.js` inside this fixture (each boot imports its own
+ * module instance), so judgment 5's zero is witnessed by the table, not by a production
+ * mutant. ★盲136★ — the window belongs to this cadence; another cadence is another ledger.
+ * ★盲144★ — nothing inside a pump, including the order of the parked repaint vs the HUD
+ * write. ★盲145★ — this arm starts its lives the way `armCrossCore` does, so the pumps the
+ * fixture spends before the first riding frame stay a numbering, not a reading.
+ */
+const CROSS_SCREEN_CAP = 6000;
+/** Pumps to keep riding after the second core parks — the tail is what makes "stays frozen"
+ * a reading instead of a snapshot. */
+const CROSS_SCREEN_TAIL = 120;
+/** Measured on the local `oracle` build under `armCrossCore`'s own cadence (`i % 7 < 3`
+ * down until that core parks) and re-read off the hosted pkg. `deathPump` must equal
+ * `CROSS_CORE[name].deathPump`, which is how the two tables check each other. */
+const CROSS_SCREEN = {
+  windowPumps: 917,
+  parkedCrossByteDiff: 189740,
+  titleLit: 14359,
+  domain: {
+    deathPump: 2249,
+    parkedPumps: 1038,
+    parkedRepaints: 1038,
+    parkedChanges: 0,
+    parkedLitDrift: 0,
+    parkedLit: 1184,
+    deathFrameDiff: -1,
+    livePumps: 0,
+    liveRepaints: 0,
+    liveChanges: 0,
+    liveLitChanges: 0,
+  },
+  semantic: {
+    deathPump: 3166,
+    parkedPumps: 121,
+    parkedRepaints: 121,
+    parkedChanges: 0,
+    parkedLitDrift: 0,
+    parkedLit: 1226,
+    deathFrameDiff: -1,
+    livePumps: 917,
+    liveRepaints: 917,
+    liveChanges: 279,
+    liveLitChanges: 199,
+  },
+};
+
+async function armCrossScreen() {
+  if (!flavour()) {
+    console.log(
+      "  arm cross screen : skipped — this pkg links no machine core, so there is no second core to park beside",
+    );
+    return;
+  }
+  const a = await boot("?debug&engine=domain");
+  const b = await boot("?debug&engine=semantic");
+  const cores = [
+    { name: "domain", dom: a, want: CROSS_SCREEN.domain },
+    { name: "semantic", dom: b, want: CROSS_SCREEN.semantic },
+  ];
+  const keep = (dom) => Uint8ClampedArray.from(dom.painted.data);
+  for (const c of cores) {
+    c.stats = () => c.dom.win.__sabotage.stats();
+    c.seen = {
+      deathPump: -1,
+      deathFrameDiff: null,
+      deathRepaint: false,
+      parked: null,
+      parkedPumps: 0,
+      parkedRepaints: 0,
+      parkedChanges: 0,
+      parkedLitDrift: 0,
+      parkedLit: 0,
+      livePumps: 0,
+      liveRepaints: 0,
+      liveChanges: 0,
+      liveLitChanges: 0,
+      liveEqualsParked: 0,
+      hudMismatches: 0,
+      lastCount: c.dom.painted.count,
+      lastLit: 0,
+    };
+    assert.equal(c.stats().engine, c.name, `?engine=${c.name} must be answered by that core`);
+    press(c.dom, "y");
+    release(c.dom, "y");
+    pumpIn(c.dom, 10);
+    assert.equal(c.stats().waiting, false, `the ${c.name} core must leave the key loop`);
+  }
+  const titleFrames = cores.map((c) => keep(c.dom));
+
+  let bothDeadPump = -1;
+  let windowPumps = 0;
+  let parkedCrossByteDiff = null;
+  for (let i = 0; i < CROSS_SCREEN_CAP; i += 1) {
+    for (const c of cores) {
+      if (c.seen.deathPump < 0) {
+        if (i % 7 < 3) press(c.dom, " ");
+        else release(c.dom, " ");
+      }
+      pumpIn(c.dom, 1);
+    }
+    const anyDead = cores.some((c) => c.seen.deathPump >= 0);
+    const bothDead = cores.every((c) => c.seen.deathPump >= 0);
+    if (anyDead && !bothDead) windowPumps += 1;
+    for (const c of cores) {
+      const st = c.seen;
+      const other = cores.find((o) => o !== c);
+      const s = c.stats();
+      const repainted = c.dom.painted.count !== st.lastCount;
+      /* The stub keeps the previous `putImageData` buffer by reference (`main.js:145`
+       * allocates a fresh one per paint), so this is an exact byte compare, not a digest —
+       * 【P342a】's reading of what `painted.hash` gets wrong. */
+      const frameDiff = firstByteDiff(c.dom.painted.prevData, c.dom.painted.data);
+      const lit = litOfFrame(c.dom.painted.data);
+      st.lastCount = c.dom.painted.count;
+      const hud = /^score (\d+) · high (\d+)$/.exec(c.dom.els.hud.textContent);
+      if (st.deathPump >= 0 || (anyDead && !bothDead)) {
+        if (!hud || Number(hud[1]) !== s.score || Number(hud[2]) !== s.highScore) {
+          st.hudMismatches += 1;
+        }
+      }
+      if (st.deathPump < 0) {
+        if (anyDead && !bothDead) {
+          st.livePumps += 1;
+          if (repainted) st.liveRepaints += 1;
+          if (frameDiff >= 0) st.liveChanges += 1;
+          if (lit !== st.lastLit) {
+            st.liveLitChanges += 1;
+            st.lastLit = lit;
+          }
+          if (other.seen.parked && firstByteDiff(other.seen.parked, c.dom.painted.data) === -1) {
+            st.liveEqualsParked += 1;
+          }
+        }
+        if (s.waiting) {
+          st.deathPump = i;
+          st.deathFrameDiff = frameDiff;
+          st.deathRepaint = repainted;
+          st.parkedLit = lit;
+          st.parked = keep(c.dom);
+        }
+        continue;
+      }
+      st.parkedPumps += 1;
+      if (repainted) st.parkedRepaints += 1;
+      if (frameDiff >= 0) {
+        st.parkedChanges += 1;
+        st.parked = keep(c.dom);
+      }
+      if (lit !== st.parkedLit) st.parkedLitDrift += 1;
+    }
+    if (parkedCrossByteDiff === null && bothDead) {
+      parkedCrossByteDiff = firstByteDiff(cores[0].seen.parked, cores[1].seen.parked);
+    }
+    if (bothDeadPump < 0 && bothDead) bothDeadPump = i;
+    if (bothDeadPump >= 0 && i - bothDeadPump >= CROSS_SCREEN_TAIL) break;
+  }
+  assert.ok(cores.every((c) => c.seen.deathPump >= 0), "both lives must end inside the cap");
+
+  /* Judgment 1: the window is real, and its length is this number. */
+  assert.equal(
+    windowPumps,
+    CROSS_SCREEN.windowPumps,
+    `how many pumps ran with exactly one core riding (got ${windowPumps})`,
+  );
+  for (const c of cores) {
+    const st = c.seen;
+    const want = c.want;
+    assert.equal(
+      st.deathPump,
+      want.deathPump,
+      `which pump the ${c.name} core parks on`,
+    );
+    assert.equal(
+      st.deathPump,
+      CROSS_CORE[c.name].deathPump,
+      `★the screen table must park ${c.name} where CROSS_CORE parks it★`,
+    );
+    /* Judgment 2: a parked core repaints, and repaints the same bytes. */
+    assert.equal(st.parkedPumps, want.parkedPumps, `how many pumps the ${c.name} core sat parked`);
+    assert.equal(
+      st.parkedRepaints,
+      want.parkedRepaints,
+      `★a parked ${c.name} core must still be repainted on every pump — a canvas that stops ` +
+        `repainting is exactly what a browser shows as a frozen frame★`,
+    );
+    assert.equal(
+      st.parkedChanges,
+      want.parkedChanges,
+      `how many times the parked ${c.name} picture changed bytes (it must never)`,
+    );
+    assert.equal(st.parkedLitDrift, want.parkedLitDrift, `and how far its lit count drifted`);
+    assert.equal(
+      firstByteDiff(st.parked, c.dom.painted.data),
+      -1,
+      `the last frame the ${c.name} host painted must still be the parked one`,
+    );
+    /* Judgment 3: the crash pump paints no picture of its own. */
+    assert.equal(
+      st.deathFrameDiff,
+      want.deathFrameDiff,
+      `★the frame on the pump ${c.name} parks on must be the previous pump's bytes (盲146)★`,
+    );
+    assert.ok(st.deathRepaint, `the crash pump must still repaint — the host renders after it parks`);
+    /* Judgment 4: the frozen board is its own, not the title and not the other core's. */
+    assert.equal(litOfFrame(st.parked), want.parkedLit, `how many pixels the parked ${c.name} board lights`);
+    assert.notEqual(
+      litOfFrame(st.parked),
+      CROSS_SCREEN.titleLit,
+      `a parked ${c.name} core must not be sitting on the title picture`,
+    );
+    assert.notEqual(
+      firstByteDiff(titleFrames[cores.indexOf(c)], st.parked),
+      -1,
+      `★and its bytes must not be the title bytes either — the parked screen is a frozen ride★`,
+    );
+    /* Judgment 5: the dead core does not hold the living one. */
+    assert.equal(st.livePumps, want.livePumps, `how many pumps ${c.name} rode while the other core sat parked`);
+    assert.equal(st.liveRepaints, want.liveRepaints, `and the riding ${c.name} core must be repainted on every one of them`);
+    assert.equal(st.liveChanges, want.liveChanges, `how many of those riding frames were byte-new`);
+    assert.equal(st.liveLitChanges, want.liveLitChanges, `and how many moved the lit count`);
+    assert.equal(st.liveEqualsParked, 0, `★no riding frame may be the parked picture next door (盲139: the shape itself stays a fixture convention)★`);
+    assert.equal(st.hudMismatches, 0, `the ${c.name} HUD must print its own core's numbers on every parked and riding pump it is watched on (${st.hudMismatches} did not)`);
+  }
+  assert.equal(
+    parkedCrossByteDiff,
+    CROSS_SCREEN.parkedCrossByteDiff,
+    `★the two parked boards are different files of pixels — byte ${parkedCrossByteDiff} is where they split★`,
+  );
+  console.log(
+    `  arm cross screen : one-dead-one-alive window ${CROSS_SCREEN.windowPumps} pumps · parked pictures ` +
+      `byte-frozen (${cores[0].seen.parkedRepaints}/${cores[1].seen.parkedRepaints} repaints, ` +
+      `${cores[0].seen.parkedChanges + cores[1].seen.parkedChanges} changes) · crash pump repaints the ` +
+      `previous frame · parked boards differ at byte ${parkedCrossByteDiff} (${cores[0].seen.parkedLit}/` +
+      `${cores[1].seen.parkedLit} px, title ${CROSS_SCREEN.titleLit}) · riding core changed on ` +
+      `${cores[1].seen.liveChanges}/${cores[1].seen.livePumps} pumps, HUD agreed every pump`,
+  );
+}
+
 async function armStalePkg() {
   const real = pkg.SabotageWasm.domain;
   delete pkg.SabotageWasm.domain;
@@ -1246,7 +1531,7 @@ async function armOracleAsk() {
   }
 }
 
-for (const arm of [armDefault, armDomain, armOracleAsk, armScore, armHighScore, armCrossCore, armCrossOrder, armStalePkg, armTypo]) {
+for (const arm of [armDefault, armDomain, armOracleAsk, armScore, armHighScore, armCrossCore, armCrossOrder, armCrossScreen, armStalePkg, armTypo]) {
   await arm();
 }
 console.log("web host core choice: PASS");
