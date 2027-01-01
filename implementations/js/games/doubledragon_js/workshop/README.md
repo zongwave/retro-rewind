@@ -243,6 +243,12 @@ oracle 拿到的仍是原 ROM 的每一比特。
   唯一差别＝`repo_clean` 由 ok 转 NA，其余 41 道逐枚同名同状态（`difflib` 只报 `repo_clean` 与盯着它的 `na_roster` 两行）。
   ★两发读的都是 `babbcb1e` 字节 ⇒ **full 在最新字节上仍是欠账**（第三档首跑 `rc=127`＝`run_full_c.sh` 的 `origin` 指向本地 worktree 的旧 `main` 指针，检出错树＝仪器缺陷不是红门）。
   **本批不是 CI**：`.github/**` 一字未动 ⇒ Actions 里 JS 电池仍 0 次。
+- **P5e17d · 第三档 `tier=full`＝最新字节（`70c13091`，含 P5e16/17a/17b/17c 全部改动；起跑 `git status` 0 行）上的整档读数**＝`CI BATTERY ok tier=full gates=42 wall=4030s`／`rc=0`／名册 42 行＝ok **42**＋NA **0**＋RED **0**＝段 240⑥ 那笔「full 在最新字节上仍是欠账」的清账（跑批目录＝宿主产物不入库，逐门账在 md §7b）
+  承重门＝`ledger_battery ok  (9 道子门全绿；现钉清单 1296 条 strict 真校)`＝闸门读到本批新钉值；名册门＝`na_roster ok  (tier=full／git=1／oracle=1 ⇒ ok 名册 41 枚逐枚＝期望集，NG=41；NA 名册 0 枚)`；`repo_clean ok`（0 行既有状态，跑批零新增）
+  ★名册与逐门状态与 git 检出那档**逐行相同**（`diff <(cut -f1,2 A/gates.tsv|sort) <(cut -f1,2 C3/gates.tsv|sort)`＝0 行，两枚 `gates.tsv` 同为 `ee9ef741dbec…`）；与免鉴权导出那档的差仍是 `repo_clean` 与盯着它的 `na_roster` 两行 ⇒ 门数账一字未动（`smoke 27/26`、`full 42/41`）
+  ★两处自纠照登＝**仪器第二缺陷**（GitHub 直连克隆 64.25 MiB 拖 13 分钟只落 16 MiB＝停滞 ⇒ 改本地对象 fetch，同一枚 sha 9 秒落盘；出处拆两条耐久证人落 `runs.log`＝`FULL_C2_REMOTE_MAIN`（`git ls-remote` 现读 GitHub `main` == TARGET）＋`FULL_C2_SRC_REF`）与**生成器半程取数**（首版只看 `.log` 在盘就取数 ⇒ 会把在跑未收工那档读成半截读数；修法＝加 `.rc` 存在性闸门，未收工一律视作未落盘）
+  本批**只换字节不换计数**＝普查十项读数与 P5e17c 完全相同（161 份／1820 条机器条目／1371 match／1296 条现钉）⇒ 门 5 的 12 项 `EXP_*` **零重钉**、`tools/p5d8_verify.sh` 字节仍是 `4efb70441cdb…` ⇒ 九子门 rc=0（`条目数 1296`）
+  **本批不是 CI**：`.github/**` 一字未动 ⇒ Actions 里 JS 电池仍 0 次；本枚自身的 Actions 读数由下一段交账。
 - `tools/p5d6c_duipai.sh` — **重跑件 ⇄ p5d5 归档件的字节对拍**（一条命令＋退出码）。口径：p5d3 的 20 份期望**未归一即**逐字节相同；
   p5d2 的 20 份期望**归一 `installerSha` 后**逐字节相同，且未归一时**每份差异恰 2 行、两行都命中该字段**（多一行或命中别处＝红）。
   用法 `R2=<重跑p5d2目录> R3=<重跑p5d3目录> bash tools/p5d6c_duipai.sh`（缺省 `/tmp/p5d2`／`/tmp/p5d3`）；只读仓内归档件＋外部重跑目录，不写仓内。
@@ -272,6 +278,8 @@ oracle 拿到的仍是原 ROM 的每一比特。
   ⇒ 门 5 的 12 项 `EXP_*` 里 **4 项重钉**（160→161 份／1818→1820 条机器条目／1369→1371 match／1294→1296 条现钉；
   mismatch 20、冲突 11＝`EXP_REPIN` 11、`MISSING_*`／`AMBIGUOUS`／`DECLARE_ONLY` 全不变）；普查六件＋`p5d8b_checksums.txt`＋自校验单重派生一轮，
   固定点 `CONVERGED at iter=1`；`tools/p5d8_verify.sh` 现值 `a5dca35f7cb4…`→`4efb70441cdb…` ⇒ 九子门 rc=0（`current_manifest_strict 条目数 1296`）。
+  **P5e17d 连带账**（同一本账，逐项见 `evidence/p5e17_full_rerun.md` §7b 与 §9）：三枚 p5e17 证据件重派生＝json `bfc3450bc69a…`→`d34ec6a5675c…`／md `a5d087affe50…`→`c6bfab33a2a5…`／自校验单两条随动
+  ⇒ 门 5 的 12 项 `EXP_*` **零重钉**（161 份／1820 条／1371 match／1296 条现钉全部不变＝本批不新增台账，只换字节）⇒ `tools/p5d8_verify.sh` 字节不变；随动派生件三枚＝`p5d8_current.sha256`＋`p5d8_ledger_entries.jsonl`＋`p5d8_ledger_audit_checksums.txt`，固定点 `CONVERGED at iter=1`；五份清单 workshop 根下 `--strict --quiet -c` 仍 rc=0／0 行／0 行。
   取不到的部分**登记不洗绿**：
   202 条绝对路径／227 条从未入库的 run 产物／176 行多义／108 行只声明路径不带 sha。逐条归因（**22** 条现值不符——P5e1 起；比 P5d8a 多 8 条，
   2 条来自 P5d6 改 `tools/ci_js_battery.sh`、6 条来自 P5e1 改 `p5d2/p5d3` 的 run_all/summarize/mutate 六件，都不是新缺陷＋ 15 条跨台账冲突（同因），

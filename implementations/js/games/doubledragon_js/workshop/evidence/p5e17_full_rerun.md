@@ -150,6 +150,16 @@ GATE na_roster                ok  (tier=smoke／git=1／oracle=1 ⇒ ok 名册 2
 - ★口径＝**只补了 smoke（27 道／有效 26）**⇒ `full` 在新字节上**仍是欠账**（排队项，见本段 HANDOFF 与 §8）。
 - 本档与 A 档的 p5d3 腿同时在跑（本机 160 核／load 14 上下）⇒ 两发 full 的 wall 计时含并发噪声，照登；★并发安全性现读自闸门字节＝$D2=/tmp/p5d2 与 $D3=/tmp/p5d3 只在 p5d2/p5d3/full 档块里被引用（tools/ci_js_battery.sh:331-365）⇒ smoke 档不碰这两处
 
+## 7b 第三档 full＝新字节上的整档读数
+
+- 起跑＝2027-01-01T16:13:09Z FULL_C2_START head=70c130910d00826727b173e6ba37e2149609aec8 dirty=0 out=/tmp/p5e17c/out_C3full_20270101T161309Z load=11.86
+- 读数＝HEAD `70c130910d00826727b173e6ba37e2149609aec8`（provenance＝现读自 /tmp/p5e17c/runs.log 的 FULL_C2_START 行（耐久证人；不读活仓库））⇒ `CI BATTERY ok tier=full gates=42 wall=4030s node=v22.23.2 out=/tmp/p5e17c/out_C3full_20270101T161309Z`／`rc=0`／名册 42 行＝ok **42**＋NA **0**＋RED **0**／计入 **42** 道
+- 承重门＝`GATE ledger_battery           ok  (9 道子门全绿；现钉清单 1296 条 strict 真校)`；名册门＝`GATE na_roster                ok  (tier=full／git=1／oracle=1 ⇒ ok 名册 41 枚逐枚＝期望集，NG=41；NA 名册 0 枚全在允许族内：（无）)`
+- 路线＝local_object_fetch（run_full_c3_local.sh）；GitHub 直连克隆 64.25 MiB 拖 13 分钟仅落 16 MiB＝停滞 ⇒ 改本地对象 fetch（同一 sha，9 秒落盘）；两条出处证人都落 runs.log＝FULL_C2_REMOTE_MAIN（ls-remote 现读 GitHub main == TARGET）与 FULL_C2_SRC_REF（本地 refs/remotes/origin/main == TARGET）；对象由 sha 命名＝内容寻址等价；起跑前再校验 HEAD == TARGET、dirty=0、电池脚本在盘
+
+- 证人 sha＝`logSha` `672613126ce9…`／`gates.tsv` `ee9ef741dbec…`
+- A/B 两档读的是 babbcb1e ⇒ 本档补上「full 在含 P5e16/17a/17b/17c 全部新字节的树上」这枚欠账；★首跑 rc=127 的仪器缺陷（origin 指向本地 worktree 的旧 main）由 run_full_c2.sh 修掉；c2 又从 GitHub 克隆停滞，改由 run_full_c3_local.sh 跑成 ⇒ 本档＝两度修仪器后的首跑
+
 ## 8 诚实口径与盲区（不得读成"全绿了所以没事"）
 
 - 本批两发跑批都是**本机本地读数**，不是 CI：`.github/**` 一字未动 ⇒ Actions 里 JS 电池仍 0 次。
@@ -158,7 +168,7 @@ GATE na_roster                ok  (tier=smoke／git=1／oracle=1 ⇒ ok 名册 2
 - 新字节单独复验＝两枚＝(a) 普查固定点 `CONVERGED at iter=1`（十项一字未动）＋`p5d8_verify.sh` 九子门 rc=0＋三份清单 `--strict --quiet -c` rc=0/零行（两枚各一遍）；(b) `smokeOnNewHead`＝在最新 HEAD 上重跑 smoke 档 ⇒ 闸门自身的 `ledger_battery` 现钉清单 strict 真校通过（★只补 smoke 不是整档 full ⇒ full 在新字节上的读数仍是欠账）
 - 两档唯一门数差＝repo_clean（git 检出 ok ⇄ 导出副本 NA 且不计入门数）⇒ 42 ⇄ 41；A 档其余 41 道与 B 档逐枚同名同状态。
 - 跑批产物落在宿主 /tmp（非入库件）⇒ 本件只钉其 sha256 与逐门转录；产物随宿主临时目录一起消失，复跑一条命令可再得。
-- ★`full` 档在新字节（`6197bb8f` 及之后）上**尚未跑**＝照登欠账，不得用本文件的 42/42 抵账（本文件那两发读的是 `babbcb1e`）。
+- ★`full` 档在新字节上的读数＝见 §7b（**本件已含**）；本文件 §3/§4 那两发读的是 `babbcb1e`，两者不得互相抵账。
 - ★第三档 full 的首次尝试已失败且原因已定位＝`run_full_c.sh` 的 `git -C c_head fetch origin main` 里 `origin` 指向本地 worktree（其 `main` 指针停在 `6899b652`＝那会儿 `workshop/tools/ci_js_battery.sh` 还不存在）⇒ 检出错树、`bash: tools/ci_js_battery.sh: 没有那个文件或目录`、`rc=127`＝**仪器缺陷不是红门**；修法与重跑由下一段交账。
 - 跑批墙钟受并发影响（本机 160 核／同机还有别的跑批与两个 codex 会话）⇒ `wall=` 只作耗时登记，不作判据。
 - 本批**未**新增门、**未**改 `tools/ci_js_battery.sh` ⇒ 门数账 `smoke 27/26`／`full 42/41` 一字未动。
@@ -175,5 +185,7 @@ GATE na_roster                ok  (tier=smoke／git=1／oracle=1 ⇒ ok 名册 2
   - 修法＝表格拆成「名册行数」与「计入门数（末行 gates=）」两列；§2 的 b_export 口径改成『名册仍 42 行，计入门数 41』
 
 - ★第三档 full 的首次尝试 rc=127＝仪器缺陷不是红门＝run_full_c.sh 用 git -C c_head fetch origin main，而 c_head 的 origin 是本地 worktree /tmp/p5b168dev，其 main 指针停在 6899b652（那会儿 workshop/tools/ci_js_battery.sh 还不存在）⇒ 检出错树后 bash: tools/ci_js_battery.sh 没有那个文件或目录；修法＝C 档改为直接 checkout 已知 sha（push 后的 HEAD）重跑 ⇒ full 在新字节上的读数仍未清账
+- ★本轮另抓到两处缺陷，一处仪器一处生成器，都不是红门也都不改判据。（一）仪器第二处＝run_full_c2.sh 把出处换成 GitHub 全新克隆以后，64.25 MiB 的克隆拖 13 分钟只落 16 MiB＝停滞 ⇒ 第三档仍不落盘；修法＝run_full_c3_local.sh 改走本地对象 fetch（同一枚 sha，9 秒落盘，对象由 sha 命名＝内容寻址等价），并把出处拆成两条耐久证人一起落 runs.log＝FULL_C2_REMOTE_MAIN（git ls-remote 现读 GitHub main == TARGET）与 FULL_C2_SRC_REF（本地 refs/remotes/origin/main == TARGET），起跑前再校验 HEAD == TARGET、dirty=0、电池脚本在盘 ⇒ 口径升级＝仪器本身也要留耐久证人，出处不能只靠我记得克隆了哪枚。（二）生成器半程取数＝待用补丁首版只看 out_C3full_*/.log 在盘就取数 ⇒ 会把在跑未收工的那档读成半截读数（现读到 GATE 25 行、rc=null、finalLine=null）；修法＝加 .rc 存在性闸门，未收工一律视作未落盘（宁缺毋滥），md 的 §7b 与 §8 随该档是否收工自动切换。
+
 - 本键只记录自纠与缺陷口径；两档 full 的逐门转录、gates.tsv 计数、证人 sha 一字未动（重跑生成器可自证）
 
