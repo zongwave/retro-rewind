@@ -237,19 +237,25 @@ oracle 拿到的仍是原 ROM 的每一比特。
   **未进闸门**（`tools/ci_js_battery.sh`（`f2989a0394fe…`）一字未动⇒门数账不变 `smoke 27/26`／`full 42/41`）；
   读数与口径全在 `evidence/p5e16_res_oracle_xcheck.md`（＋`.json` 派生件＋`.sha256` 三条裸格式；命名**故意不含 `_neg_`**，否则门 17 立刻红而门本身不许动）。
   **本批不是 CI**：`.github/**` 一字未动 ⇒ Actions 里 JS 电池仍 0 次。
+- **P5e17c · `tier=full` 复跑账＝两发 full 跑在 `babbcb1e` 那棵树上（git 检出计入 **42** 道全绿 ⇄ 免鉴权导出 **41** 道＋`repo_clean` NA）＋新字节上的 smoke 复验**。
+  读数与口径全在 `evidence/p5e17_full_rerun.md`（＋`.json` 派生件＋`.sha256` 两条裸格式；命名**故意不含 `_neg_`**＝门 17 的 glob 不许动）；
+  ★两枚门数都要看＝**名册行数**（`$OUT/gates.tsv`，每道门一行含 NA）两档同为 42 行，**计入门数**（电池末行 `gates=`，`na()` 不计数）42 ⇄ 41；
+  唯一差别＝`repo_clean` 由 ok 转 NA，其余 41 道逐枚同名同状态（`difflib` 只报 `repo_clean` 与盯着它的 `na_roster` 两行）。
+  ★两发读的都是 `babbcb1e` 字节 ⇒ **full 在最新字节上仍是欠账**（第三档首跑 `rc=127`＝`run_full_c.sh` 的 `origin` 指向本地 worktree 的旧 `main` 指针，检出错树＝仪器缺陷不是红门）。
+  **本批不是 CI**：`.github/**` 一字未动 ⇒ Actions 里 JS 电池仍 0 次。
 - `tools/p5d6c_duipai.sh` — **重跑件 ⇄ p5d5 归档件的字节对拍**（一条命令＋退出码）。口径：p5d3 的 20 份期望**未归一即**逐字节相同；
   p5d2 的 20 份期望**归一 `installerSha` 后**逐字节相同，且未归一时**每份差异恰 2 行、两行都命中该字段**（多一行或命中别处＝红）。
   用法 `R2=<重跑p5d2目录> R3=<重跑p5d3目录> bash tools/p5d6c_duipai.sh`（缺省 `/tmp/p5d2`／`/tmp/p5d3`）；只读仓内归档件＋外部重跑目录，不写仓内。
 - `evidence/p5d7_proposed_ci_workflow.yml` — **CI workflow 提案件（未生效）**：issue #2 复审 §7 第 4 条要的那条 YAML 全文已备好并通过
   `yaml.safe_load`＋run 步实测，但 `.github/**` 越本线写权限 ⇒ **暂放 `evidence/`**，待维护者点头再 `git mv` 到 `.github/workflows/dd2-js-battery.yml`。
-- `tools/p5d8_ledger_audit.js` / `tools/p5d8_verify.sh` / `tools/p5d8b_repin.js` — **全部 160 份校验单台账的普查与严格化**（现值＝P5e16 起；P5e14 时 159／P5e10 时 158／P5e2 时 153／P5e1 时 152／P5d8b 时 151）（issue #2 复审 2026-12-31 那条
+- `tools/p5d8_ledger_audit.js` / `tools/p5d8_verify.sh` / `tools/p5d8b_repin.js` — **全部 161 份校验单台账的普查与严格化**（现值＝P5e17c 起；P5e16 时 160／P5e14 时 159／P5e10 时 158／P5e2 时 153／P5e1 时 152／P5d8b 时 151）（issue #2 复审 2026-12-31 那条
   「其余三十多份 checksums 没有严格清单」的正面交账）。普查只认非注释行上"恰一枚 64hex＋恰一枚路径样 token"的机器条目
   （旧台账排版有六种，注释里还留着按设计不对现值的"修前 sha"），绝对路径一律不看盘（作者本机残留 ⇒ 不可复现）；
-  产出 `evidence/p5d8_current.sha256`＝**1294 条裸格式现钉清单**（现值＝P5e16 起；P5e14 时 1291／P5e10 时 1288／P5e2 时 1278／P5e1 时 1274／P5d8b 时 1277）（仓内相对＋现值相符＋跨台账单值三条件齐才收），
+  产出 `evidence/p5d8_current.sha256`＝**1296 条裸格式现钉清单**（现值＝P5e17c 起；P5e16 时 1294／P5e14 时 1291／P5e10 时 1288／P5e2 时 1278／P5e1 时 1274／P5d8b 时 1277）（仓内相对＋现值相符＋跨台账单值三条件齐才收），
   `--strict --quiet -c` ⇒ rc=0／stdout 0 行／stderr 0 行。`tools/p5d8_verify.sh` 现 **9 道门**（P5d8a 六道＋P5d8b 三道）：
   `artifacts_stale` 入库件＝重跑件、`current_manifest_strict` 清单被真校、`manifest_no_invention` 每条有出处、
   `conflicts_excluded` 冲突路径不入册、`tally_expectations` 11 项读数钉值、`legacy_ledgers_not_strict` 六份旧台账 `--strict` 必须仍红（负对照）、
-  `repin_derived` 冲突现值钉＝现场复算的派生件、`repin_strict` 那 11 条被真校、`repin_set_eq` 现值钉 ⇄ 冲突账集合相等且与 1294 条清单互斥。
+  `repin_derived` 冲突现值钉＝现场复算的派生件、`repin_strict` 那 11 条被真校、`repin_set_eq` 现值钉 ⇄ 冲突账集合相等且与 1296 条清单互斥。
   台账份数本身是活数（新增一份 checksums 它就 +1，P5d8b 落库把 150 抬成 151，P5e1 的 `evidence/p5e1_play_l8.sha256` 再抬成 152）⇒ 它钉在门 5 的期望值里，改必留痕。
   **P5e1 连带账**（改工具字节必牵动普查，逐项见 `evidence/p5e1_play_l8.md` §8）：门 5 的 12 项 `EXP_*` 里 **6 项重钉**（151→152 份／1786→1802 条机器条目／1341→1351 match／16→22 mismatch／1277→1274 条现钉／9→15 条冲突＝`EXP_REPIN` 同步）；六件普查产物＋`evidence/p5d8b_checksums.txt`（9→15 条）＋12 件自校验单**全部重派生**；`tools/p5d8_verify.sh` 现值 `93db1d9c2467…`。
   **P5e2 连带账**（同一本账，逐项见 `evidence/p5e2_game_xcheck.md` ⑧）：新增台账 `evidence/p5e2_game_xcheck.sha256`（4 条）
@@ -262,6 +268,10 @@ oracle 拿到的仍是原 ROM 的每一比特。
   ⇒ 门 5 的 12 项 `EXP_*` 里 **4 项重钉**（159→160 份／1815→1818 条机器条目／1366→1369 match／1291→1294 条现钉；
   mismatch 20、冲突 11＝`EXP_REPIN` 11、`MISSING_*`／`AMBIGUOUS`／`DECLARE_ONLY` 全不变）；普查六件＋`p5d8b_checksums.txt`＋自校验单重派生一轮，
   固定点 `CONVERGED at iter=1`；`tools/p5d8_verify.sh` 现值 `a5dca35f7cb4…` ⇒ 九子门 rc=0。
+  **P5e17c 连带账**（同一本账，逐项见 `evidence/p5e17_full_rerun.md`）：新增台账 `evidence/p5e17_full_rerun.sha256`（2 条＝json＋md）
+  ⇒ 门 5 的 12 项 `EXP_*` 里 **4 项重钉**（160→161 份／1818→1820 条机器条目／1369→1371 match／1294→1296 条现钉；
+  mismatch 20、冲突 11＝`EXP_REPIN` 11、`MISSING_*`／`AMBIGUOUS`／`DECLARE_ONLY` 全不变）；普查六件＋`p5d8b_checksums.txt`＋自校验单重派生一轮，
+  固定点 `CONVERGED at iter=1`；`tools/p5d8_verify.sh` 现值 `a5dca35f7cb4…`→`4efb70441cdb…` ⇒ 九子门 rc=0（`current_manifest_strict 条目数 1296`）。
   取不到的部分**登记不洗绿**：
   202 条绝对路径／227 条从未入库的 run 产物／176 行多义／108 行只声明路径不带 sha。逐条归因（**22** 条现值不符——P5e1 起；比 P5d8a 多 8 条，
   2 条来自 P5d6 改 `tools/ci_js_battery.sh`、6 条来自 P5e1 改 `p5d2/p5d3` 的 run_all/summarize/mutate 六件，都不是新缺陷＋ 15 条跨台账冲突（同因），
