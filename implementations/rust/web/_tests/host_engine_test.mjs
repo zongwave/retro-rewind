@@ -554,6 +554,54 @@ const LIFE_AGAIN = {
 /** Ask one host for a ★second★ life and ★read★ the handover. `before` is that core's own clock at
  * the moment the ask was made; `pumpOne`/`stats`/`status` are the same three handles `openLife`
  * takes, so the two lives are read with one instrument. */
+/** ★盲150 的上半【P349a】★ — 【P348a】closed the ★lower★ half (skip the re-sync ⇒ the next pump
+ * advances that core by nothing) and left the ★upper★ half照登: a host that re-syncs to a wrong
+ * value the lag clamp absorbs. `main.js:246` caps the host's own clock at
+ * `game.cycles() + MAX_LAG_CYCLES` (120,000 cycles), so an over-ask of a million and an over-ask
+ * of 120,001 end up at ★the same target★ — and the reading 【P348a】 pinned is a ★one-pump delta★,
+ * one pump being 47,700 (nominal) / 222,972 (bus) cycles, i.e. below that ceiling on both cores,
+ * so a delta taken across a single pump cannot separate an absorbed over-ask from a correct sync.
+ *
+ * What the clamp cannot erase is ★where★ the pumping happens, because the host cannot get core
+ * cycles for free: an absorbed over-ask makes the host pay the whole ceiling in ★one★ frame and
+ * then ★wait★ — frames whose own clock has not caught up, where the core advances by nothing. So
+ * this window reads the ★shape★ of the ride rather than a second delta. Over
+ * `CLOCK_LAG_WINDOW` frames after the ride-on pump it counts the frames that paid nothing
+ * (`zeroFrames`), the biggest single-frame payment (`maxFrameCycles`), and what the window cost
+ * in total (`windowCycles`). The first two are exactly the two cells an absorbed over-ask moves,
+ * and they move in ★opposite★ directions from an under-ask, which is what makes this a witness
+ * and not a restatement of `rideOnCycles`.
+ *
+ * Measured, not derived — same rule as `LIFE_AGAIN`: the numbers below were read off the ride.
+ * What this still does not claim (照登): the host's `clockCycles` is ★still★ not exported, so this
+ * is a consequence witness, not a readout of the host clock; and a wrong value that lands inside
+ * the ceiling ★and★ below one frame's payment still moves nothing here — that residual is 盲151. */
+const CLOCK_LAG_WINDOW = 8;
+/** ★【P349a】★ — `MAX_FRAME_MS` caps one frame at 100 ms = 102,300 cycles, which is ★below★ the
+ * 120,000-cycle lag ceiling, so a host in step with its core can never reach that ceiling and
+ * 【P349a】 measured exactly that: raising `MAX_LAG_CYCLES` a hundredfold changes nothing
+ * (牙 M5). The ceiling only ever matters for a host whose own clock got ahead of its core — the
+ * 盲150 family — so the window ★feeds★ the one stimulus that gets the host there: a 5,000 ms
+ * frame, which the host must pay as 100 ms and no more. What that frame pays is
+ * `spikeFrameCycles`, and it is the first reading in this file that the ceiling itself moves. */
+const CLOCK_LAG_SPIKE_AT = 3;
+const CLOCK_LAG_SPIKE_MS = 5000;
+/** Read off the ride【P349a】: `zeroFrames` counts frames that advanced that core by nothing. */
+const CLOCK_LAG = {
+  domain: {
+    zeroFrames: 4,
+    maxFrameCycles: 95400,
+    windowCycles: 238500,
+    spikeFrameCycles: 95400,
+  },
+  semantic: {
+    zeroFrames: 5,
+    maxFrameCycles: 124920,
+    windowCycles: 206368,
+    spikeFrameCycles: 124920,
+  },
+};
+
 function openAgain(name, before, pumpOne, stats, status) {
   const overStatus = status();
   assert.equal(
@@ -623,7 +671,51 @@ function openAgain(name, before, pumpOne, stats, status) {
       `means the host still owes its core the frame the handover already ran — the re-sync was ` +
       `skipped)★`,
   );
-  return { ...seen, rideOnCycles };
+  /* ★盲150 的上半【P349a】★ — the clamp (`main.js:246`) erases the ★size★ of an over-ask but not
+   * its ★shape★: the ceiling has to be paid in one frame and bought back afterwards with frames
+   * that pay nothing. Read the shape — it is the only face the absorbed half has. */
+  const lagStart = stats().cycles;
+  let marker = lagStart;
+  let zeroFrames = 0;
+  let maxFrameCycles = 0;
+  let spikeFrameCycles = -1;
+  for (let i = 0; i < CLOCK_LAG_WINDOW; i += 1) {
+    const ms = i === CLOCK_LAG_SPIKE_AT ? CLOCK_LAG_SPIKE_MS : 16.7;
+    pumpOne(1, ms);
+    const now = stats().cycles;
+    const paid = now - marker;
+    if (paid === 0) zeroFrames += 1;
+    if (paid > maxFrameCycles) maxFrameCycles = paid;
+    if (i === CLOCK_LAG_SPIKE_AT) spikeFrameCycles = paid;
+    marker = now;
+  }
+  const windowCycles = marker - lagStart;
+  assert.equal(
+    zeroFrames,
+    CLOCK_LAG[name].zeroFrames,
+    `★how many of the ${CLOCK_LAG_WINDOW} frames after the ${name} handover advance that core by ` +
+      `nothing (measured ${zeroFrames}; more = the host over-asked at the handover and the lag ` +
+      `clamp absorbed it, fewer = it under-asked)★`,
+  );
+  assert.equal(
+    maxFrameCycles,
+    CLOCK_LAG[name].maxFrameCycles,
+    `★the biggest single-frame payment that ${name} core makes after its handover (measured ` +
+      `${maxFrameCycles}; an absorbed over-ask arrives here as a burst)★`,
+  );
+  assert.equal(
+    spikeFrameCycles,
+    CLOCK_LAG[name].spikeFrameCycles,
+    `★what a 5,000 ms frame costs that ${name} core after the handover — the host caps it at ` +
+      `MAX_FRAME_MS and the lag ceiling caps the ask again (measured ${spikeFrameCycles})★`,
+  );
+  assert.equal(
+    windowCycles,
+    CLOCK_LAG[name].windowCycles,
+    `★what those ${CLOCK_LAG_WINDOW} frames cost that ${name} core in total (measured ` +
+      `${windowCycles})★`,
+  );
+  return { ...seen, rideOnCycles, zeroFrames, maxFrameCycles, windowCycles, spikeFrameCycles };
 }
 
 async function armScore() {
@@ -813,7 +905,7 @@ async function armHighScore() {
     const again = openAgain(
       engine,
       cyclesAtDeath,
-      (n) => pump(dom, n),
+      (n, ms) => pump(dom, n, ms),
       s,
       () => dom.els.status.textContent,
     );
@@ -827,7 +919,8 @@ async function armHighScore() {
     console.log(
       `  arm high score (${engine.padEnd(8)}): board ${board} at death pump ${deathPump} · ` +
         `high ${promo.from}->${promo.to} at pump ${promo.at} · again @${again.again} ` +
-        `(+${again.againCycles - cyclesAtDeath} cyc) · new life HUD "${dom.els.hud.textContent}"`,
+        `(+${again.againCycles - cyclesAtDeath} cyc) · new life HUD "${dom.els.hud.textContent}" · ` +
+        `lag ${again.zeroFrames}/${CLOCK_LAG_WINDOW}z max${again.maxFrameCycles}cyc spike${again.spikeFrameCycles}cyc win${again.windowCycles}cyc`,
     );
   }
 }
@@ -1105,7 +1198,7 @@ async function armCrossCore() {
     c.again = openAgain(
       c.name,
       c.seen.lastCycles,
-      (n) => pumpIn(c.dom, n),
+      (n, ms) => pumpIn(c.dom, n, ms),
       c.stats,
       () => c.dom.els.status.textContent,
     );
@@ -1117,7 +1210,8 @@ async function armCrossCore() {
       `${cores[0].seen.firstKill}/${cores[1].seen.firstKill} · deaths ` +
       `${cores[0].seen.deathPump}/${cores[1].seen.deathPump} · again ` +
       `${cores.map((c) => `@${c.again.again}(+${c.again.againCycles - c.seen.lastCycles}cyc)`).join("/")} · ` +
-      `HUD agreed every pump`,
+      `HUD agreed every pump · lag ` +
+      `${cores.map((c) => `${c.again.zeroFrames}z/${c.again.maxFrameCycles}max/${c.again.spikeFrameCycles}spk/${c.again.windowCycles}cyc`).join("/")}`,
   );
 }
 
@@ -1793,7 +1887,7 @@ async function armCrossScreen() {
     c.again = openAgain(
       c.name,
       before,
-      (n) => pumpIn(c.dom, n),
+      (n, ms) => pumpIn(c.dom, n, ms),
       c.stats,
       () => c.dom.els.status.textContent,
     );
@@ -1810,7 +1904,8 @@ async function armCrossScreen() {
       `previous frame · parked boards differ at byte ${parkedCrossByteDiff} (${cores[0].seen.parkedLit}/` +
       `${cores[1].seen.parkedLit} px, title ${CROSS_SCREEN.titleLit}) · riding core changed on ` +
       `${cores[1].seen.liveChanges}/${cores[1].seen.livePumps} pumps, HUD agreed every pump · again ` +
-      `${cores.map((c) => `@${c.again.again}(+${c.again.againCycles - c.beforeAgain}cyc)`).join("/")}`,
+      `${cores.map((c) => `@${c.again.again}(+${c.again.againCycles - c.beforeAgain}cyc)`).join("/")} · ` +
+      `lag ${cores.map((c) => `${c.again.zeroFrames}z/${c.again.maxFrameCycles}max/${c.again.spikeFrameCycles}spk/${c.again.windowCycles}cyc`).join("/")}`,
   );
 }
 
