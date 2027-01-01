@@ -249,19 +249,25 @@ oracle 拿到的仍是原 ROM 的每一比特。
   ★两处自纠照登＝**仪器第二缺陷**（GitHub 直连克隆 64.25 MiB 拖 13 分钟只落 16 MiB＝停滞 ⇒ 改本地对象 fetch，同一枚 sha 9 秒落盘；出处拆两条耐久证人落 `runs.log`＝`FULL_C2_REMOTE_MAIN`（`git ls-remote` 现读 GitHub `main` == TARGET）＋`FULL_C2_SRC_REF`）与**生成器半程取数**（首版只看 `.log` 在盘就取数 ⇒ 会把在跑未收工那档读成半截读数；修法＝加 `.rc` 存在性闸门，未收工一律视作未落盘）
   本批**只换字节不换计数**＝普查十项读数与 P5e17c 完全相同（161 份／1820 条机器条目／1371 match／1296 条现钉）⇒ 门 5 的 12 项 `EXP_*` **零重钉**、`tools/p5d8_verify.sh` 字节仍是 `4efb70441cdb…` ⇒ 九子门 rc=0（`条目数 1296`）
   **本批不是 CI**：`.github/**` 一字未动 ⇒ Actions 里 JS 电池仍 0 次；本枚自身的 Actions 读数由下一段交账。
+- **P5e21 · 第四档 `tier=full`＝整档跑在**当前 main 的 workshop 字节**（`c295f02d`）上**＝issue #2 第 4 条审核（P5e7）§4 第 1 条「改了普查／电池字节就在新字节上重跑 full 并重新归档」的当前清账＝`CI BATTERY ok tier=full gates=42 wall=3985s`／`rc=0`／名册 42 行＝ok **42**＋NA **0**＋RED **0**；同树另发 smoke＝`gates=27 wall=63s`／`rc=0`。
+  读数与口径全在 `evidence/p5e21_full_rerun.md`（＋`.json` 派生件＋`.sha256` 两条裸格式；命名**故意不含 `_neg_`**＝门 17 的 glob 不许动）；生成器字节钉在 json `generator.sha256`，出处四证全读自 `/tmp/p5e244/runs.log` 落盘行（★复用检出的实时 HEAD 不当出处＝同类缺陷第三次踩，见 md §9）。
+  ★覆盖主张＝`git diff --name-only c295f02d..HEAD -- implementations/js/games/doubledragon_js/workshop` **0 个文件** ⇒ 本档可直接当『当前入库字节』的整档读数（与上一档 `70c13091` 之间 workshop 只动了 P5e17d 自己的 7 枚普查／证据件）；
+  ★三档 full 的 `gates.tsv` 逐字节同（P5e17c-A ⇄ P5e17d-C3 ⇄ P5e21-C4 ＝ `ee9ef741dbec…`，真 diff 0 行）＋两发 smoke 逐字节同（`0049ab5b7951…`）＝同一枚字节树上的确定性，★**不等于** runner 上的确定性（oracle 供给方式＝issue #2 的 B／C 仍未答）。
+  普查随动＝新增一枚台账 ⇒ 门 5 的 `EXP_*` **4 项重钉**（161→162 份／1820→1822 条机器条目／1371→1373 match／1296→1298 条现钉；mismatch 20、冲突 11、`MISSING_*`／`AMBIGUOUS`／`DECLARE_ONLY` 全不变）；`tools/p5d8_verify.sh` 现值 `4efb70441cdb…`→`6a4f6e54028d…` ⇒ 九子门 rc=0（`current_manifest_strict 条目数 1298`），固定点 `CONVERGED at iter=1`（重钉前后各一遍同读数），**六份**清单 workshop 根下 strict 均 rc=0／0 行／0 行。
+  ★门数账一字未动（`smoke 27/26`、`full 42/41`＝`tools/ci_js_battery.sh` 仍 `f2989a0394fe…`）；**本批不是 CI**＝`.github/**` 一字未动 ⇒ Actions 里 JS 电池仍 0 次。
 - `tools/p5d6c_duipai.sh` — **重跑件 ⇄ p5d5 归档件的字节对拍**（一条命令＋退出码）。口径：p5d3 的 20 份期望**未归一即**逐字节相同；
   p5d2 的 20 份期望**归一 `installerSha` 后**逐字节相同，且未归一时**每份差异恰 2 行、两行都命中该字段**（多一行或命中别处＝红）。
   用法 `R2=<重跑p5d2目录> R3=<重跑p5d3目录> bash tools/p5d6c_duipai.sh`（缺省 `/tmp/p5d2`／`/tmp/p5d3`）；只读仓内归档件＋外部重跑目录，不写仓内。
 - `evidence/p5d7_proposed_ci_workflow.yml` — **CI workflow 提案件（未生效）**：issue #2 复审 §7 第 4 条要的那条 YAML 全文已备好并通过
   `yaml.safe_load`＋run 步实测，但 `.github/**` 越本线写权限 ⇒ **暂放 `evidence/`**，待维护者点头再 `git mv` 到 `.github/workflows/dd2-js-battery.yml`。
-- `tools/p5d8_ledger_audit.js` / `tools/p5d8_verify.sh` / `tools/p5d8b_repin.js` — **全部 161 份校验单台账的普查与严格化**（现值＝P5e17c 起；P5e16 时 160／P5e14 时 159／P5e10 时 158／P5e2 时 153／P5e1 时 152／P5d8b 时 151）（issue #2 复审 2026-12-31 那条
+- `tools/p5d8_ledger_audit.js` / `tools/p5d8_verify.sh` / `tools/p5d8b_repin.js` — **全部 162 份校验单台账的普查与严格化**（现值＝P5e21 起；P5e17c 时 161／P5e16 时 160／P5e14 时 159／P5e10 时 158／P5e2 时 153／P5e1 时 152／P5d8b 时 151）（issue #2 复审 2026-12-31 那条
   「其余三十多份 checksums 没有严格清单」的正面交账）。普查只认非注释行上"恰一枚 64hex＋恰一枚路径样 token"的机器条目
   （旧台账排版有六种，注释里还留着按设计不对现值的"修前 sha"），绝对路径一律不看盘（作者本机残留 ⇒ 不可复现）；
-  产出 `evidence/p5d8_current.sha256`＝**1296 条裸格式现钉清单**（现值＝P5e17c 起；P5e16 时 1294／P5e14 时 1291／P5e10 时 1288／P5e2 时 1278／P5e1 时 1274／P5d8b 时 1277）（仓内相对＋现值相符＋跨台账单值三条件齐才收），
+  产出 `evidence/p5d8_current.sha256`＝**1298 条裸格式现钉清单**（现值＝P5e21 起；P5e17c 时 1296／P5e16 时 1294／P5e14 时 1291／P5e10 时 1288／P5e2 时 1278／P5e1 时 1274／P5d8b 时 1277）（仓内相对＋现值相符＋跨台账单值三条件齐才收），
   `--strict --quiet -c` ⇒ rc=0／stdout 0 行／stderr 0 行。`tools/p5d8_verify.sh` 现 **9 道门**（P5d8a 六道＋P5d8b 三道）：
   `artifacts_stale` 入库件＝重跑件、`current_manifest_strict` 清单被真校、`manifest_no_invention` 每条有出处、
   `conflicts_excluded` 冲突路径不入册、`tally_expectations` 11 项读数钉值、`legacy_ledgers_not_strict` 六份旧台账 `--strict` 必须仍红（负对照）、
-  `repin_derived` 冲突现值钉＝现场复算的派生件、`repin_strict` 那 11 条被真校、`repin_set_eq` 现值钉 ⇄ 冲突账集合相等且与 1296 条清单互斥。
+  `repin_derived` 冲突现值钉＝现场复算的派生件、`repin_strict` 那 11 条被真校、`repin_set_eq` 现值钉 ⇄ 冲突账集合相等且与 1298 条清单互斥。
   台账份数本身是活数（新增一份 checksums 它就 +1，P5d8b 落库把 150 抬成 151，P5e1 的 `evidence/p5e1_play_l8.sha256` 再抬成 152）⇒ 它钉在门 5 的期望值里，改必留痕。
   **P5e1 连带账**（改工具字节必牵动普查，逐项见 `evidence/p5e1_play_l8.md` §8）：门 5 的 12 项 `EXP_*` 里 **6 项重钉**（151→152 份／1786→1802 条机器条目／1341→1351 match／16→22 mismatch／1277→1274 条现钉／9→15 条冲突＝`EXP_REPIN` 同步）；六件普查产物＋`evidence/p5d8b_checksums.txt`（9→15 条）＋12 件自校验单**全部重派生**；`tools/p5d8_verify.sh` 现值 `93db1d9c2467…`。
   **P5e2 连带账**（同一本账，逐项见 `evidence/p5e2_game_xcheck.md` ⑧）：新增台账 `evidence/p5e2_game_xcheck.sha256`（4 条）
@@ -280,6 +286,11 @@ oracle 拿到的仍是原 ROM 的每一比特。
   固定点 `CONVERGED at iter=1`；`tools/p5d8_verify.sh` 现值 `a5dca35f7cb4…`→`4efb70441cdb…` ⇒ 九子门 rc=0（`current_manifest_strict 条目数 1296`）。
   **P5e17d 连带账**（同一本账，逐项见 `evidence/p5e17_full_rerun.md` §7b 与 §9）：三枚 p5e17 证据件重派生＝json `bfc3450bc69a…`→`d34ec6a5675c…`／md `a5d087affe50…`→`c6bfab33a2a5…`／自校验单两条随动
   ⇒ 门 5 的 12 项 `EXP_*` **零重钉**（161 份／1820 条／1371 match／1296 条现钉全部不变＝本批不新增台账，只换字节）⇒ `tools/p5d8_verify.sh` 字节不变；随动派生件三枚＝`p5d8_current.sha256`＋`p5d8_ledger_entries.jsonl`＋`p5d8_ledger_audit_checksums.txt`，固定点 `CONVERGED at iter=1`；五份清单 workshop 根下 `--strict --quiet -c` 仍 rc=0／0 行／0 行。
+  **P5e21 连带账**（同一本账，逐项见 `evidence/p5e21_full_rerun.md`）：新增台账 `evidence/p5e21_full_rerun.sha256`（2 条＝json＋md）
+  ⇒ 门 5 的 12 项 `EXP_*` 里 **4 项重钉**（161→162 份／1820→1822 条机器条目／1371→1373 match／1296→1298 条现钉；mismatch 20、冲突 11＝`EXP_REPIN` 11、`MISSING_*`／`AMBIGUOUS`／`DECLARE_ONLY` 全不变）；
+  普查六件重跑＝其中**四件字节随动**（`p5d8_ledger_census.jsonl`／`p5d8_ledger_entries.jsonl`／`p5d8_current.sha256`／`p5d8_tally.json`）、**两件不变**（`p5d8_ambiguous.txt` 176 行／`p5d8_declare_only.txt` 108 行＝本批不新增多义或只声明行），自校验单重派生一轮，`p5d8b_checksums.txt` 未动（冲突仍是 11 条）；固定点 `CONVERGED at iter=1`（重钉 `EXP_*` 前后各一遍同读数）；
+  `tools/p5d8_verify.sh` 现值 `4efb70441cdb…`→`6a4f6e54028d…` ⇒ 九子门 rc=0；**清单枚数 5→6**＝新增 `evidence/p5e21_full_rerun.sha256`，六份均 strict rc=0／0 行／0 行；
+  照登一条**不是新缺陷**的历史事实＝`tools/p5d8_verify.sh` 被历史台账 `evidence/p5e1_play_l8.sha256:9` 钉在 `4b9dcdd602a2…`（＝P5e2 时的它），本枚改它之后该条 verdict 仍 `mismatch`＝仍在既有 20 条 mismatch 账里，`MISMATCH` 现值一字未动（现读）。
   取不到的部分**登记不洗绿**：
   202 条绝对路径／227 条从未入库的 run 产物／176 行多义／108 行只声明路径不带 sha。逐条归因（**22** 条现值不符——P5e1 起；比 P5d8a 多 8 条，
   2 条来自 P5d6 改 `tools/ci_js_battery.sh`、6 条来自 P5e1 改 `p5d2/p5d3` 的 run_all/summarize/mutate 六件，都不是新缺陷＋ 15 条跨台账冲突（同因），
