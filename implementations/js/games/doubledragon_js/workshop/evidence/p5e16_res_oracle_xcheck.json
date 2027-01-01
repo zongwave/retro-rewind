@@ -2358,12 +2358,13 @@
  "title": "P5e16 · RES 路 ⇄ oracle（jsnes）同帧锁步对拍：那条「jsnes 无原语」的盲区句不成立，且对拍抓到真分叉",
  "truncationFollowUp": {
   "coreRepoSha": "fcd001206fcc87669beca33549df8ff2e3f4bd9b17902d6d5595132929ae854b",
-  "note": "补跑 F0 腿＝把沙箱 core/cpu/mos6502.js 临时换成复刻正本字节（F0＝未打补丁），跑完还原成打补丁态 c9ee7c7ff33c…；两枚换核日志逐行照登 ⇒ 换核／还原的时刻与 sha 可核；仓库那枚字节全程未动（现读 sha 见 coreRepoSha）。round1 各腿读于 P5e16 交账当时（worktree HEAD＝本件的父提交），round2 与本次再派生读于当前 HEAD ⇒ 两枚 HEAD 之间的仓库改动见 repoDriftBetweenRounds",
+  "note": "补跑 F0 腿＝把沙箱 core/cpu/mos6502.js 临时换成复刻正本字节（F0＝未打补丁），跑完还原成打补丁态 c9ee7c7ff33c…；两枚换核日志逐行照登 ⇒ 换核／还原的时刻与 sha 可核；仓库那枚字节全程未动（现读 sha 见 coreRepoSha）。round1 各腿读于本件进仓库的那枚提交（SC_ROUND1_COMMIT），round2 读于 SC_ROUND2_HEAD ⇒ 两枚提交之间的仓库改动见 repoDriftBetweenRounds",
   "repoDriftBetweenRounds": {
    "filesChangedInBetween": [
     "HANDOFF.md"
    ],
    "introducedByCommit": "8e8f5099",
+   "note": "两枚提交号是钉死的常量 ⇒ 本块与当前 HEAD 无关，换任何 HEAD 重派生都逐字节相同",
    "round1LegsReadAtCommitFile": "evidence/p5e16_res_oracle_xcheck.json",
    "round2ReadAtHead": "babbcb1e"
   },
@@ -2434,6 +2435,45 @@
     "2027-01-01T13:41:03Z TEETH_DONE"
    ]
   },
+  "selfCatch": {
+   "defect": "第一版把 provenance 现读自仓库状态＝`introducedByCommit` 用 `git log -1 -- <本件>`、`round2ReadAtHead` 用 `git rev-parse HEAD`⇒ 两枚都随 HEAD 动；本件 push 之后再跑一遍生成器，round1 的出处就被改钉成本枚新提交",
+   "firstDiff": {
+    "byteOffset": 54498,
+    "lenDrift": 57005,
+    "lenPinned": 57026,
+    "line": 2363
+   },
+   "firstDiffLocation": "truncationFollowUp.repoDriftBetweenRounds.filesChangedInBetween",
+   "fix": "provenance 改钉两枚常量（SC_ROUND1_COMMIT／SC_ROUND2_HEAD）⇒ 本块与 HEAD 无关；顶层 `workshopHead` 仍现读 HEAD，但它只是派生环境照登、不进任何判据（也不进任何台账）",
+   "howCaught": "入库后又跑一遍生成器 ⇒ `cmp` 当场报不同（首枚差异见 firstDiff）⇒ 不是证据件被手改，是生成器把**环境**读成了**判据**",
+   "mdCheck": "md 生成器不读仓库状态（只读 json）⇒ 同期在漂移后的 json 上重跑 md ⇒ 两件一起漂；修 json 生成器即两件同时回到稳定",
+   "mdIsPureFunctionOfJson": true,
+   "symptomDriftedRead": {
+    "repoDriftBetweenRounds": {
+     "filesChangedInBetween": [],
+     "introducedByCommit": "3ce7e696",
+     "round1LegsReadAtCommitFile": "evidence/p5e16_res_oracle_xcheck.json",
+     "round2ReadAtHead": "3ce7e696"
+    },
+    "workshopHead": "3ce7e696"
+   },
+   "symptomPinnedRead": {
+    "repoDriftBetweenRounds": {
+     "filesChangedInBetween": [
+      "HANDOFF.md"
+     ],
+     "introducedByCommit": "8e8f5099",
+     "round1LegsReadAtCommitFile": "evidence/p5e16_res_oracle_xcheck.json",
+     "round2ReadAtHead": "babbcb1e"
+    },
+    "workshopHead": "babbcb1e"
+   },
+   "witnessDurability": "两枚证人件在宿主有两处等价副本 /tmp/p5e16/ 与 /tmp/p5e17_preserved/（sha 相同，非入库件）⇒ 生成器取先存在的一枚；两处都被清时本块会整块消失（不是被手改）⇒ 两枚 sha 钉在这里，日后凭 sha 仍可辨认或重建证人",
+   "witnessSha": {
+    "driftedJsonBytes": "8494a689b45f54d10863f1223c064b66408197a4b619b1a0267b3194e78adde2",
+    "pinnedJsonBytes": "9962c1c1c3d502536cc0bf638cd927345676aa08344eaf961bf46c6740b41c60"
+   }
+  },
   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
   "why": "交账后自查＝§⑦ 表格当时有四格是截断读数（分叉帧 60/60/8/60 只是**下限**，不是总数）⇒ 抬高 --max-fails 补跑到终点把下限换成真数；工具字节一字未变，round1 落盘件与日志全部保留作证人",
   "witnessFiles": [
@@ -2443,5 +2483,5 @@
    "fix/F1_ctl_teeth_ours.json"
   ]
  },
- "workshopHead": "babbcb1e"
+ "workshopHead": "3ce7e696"
 }

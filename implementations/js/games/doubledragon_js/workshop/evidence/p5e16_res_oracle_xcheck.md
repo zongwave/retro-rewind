@@ -1,6 +1,6 @@
 # P5e16 · RES 路 ⇄ oracle（jsnes）**同帧锁步对拍**：那条「jsnes 无原语」的盲区句不成立，且对拍抓到真分叉
 
-取证时间：2027-01-01（本机 v22.23.2／workshop=`/tmp/p5b168dev`，HEAD `babbcb1e`）。
+取证时间：2027-01-01（本机 v22.23.2／workshop=`/tmp/p5b168dev`，HEAD `3ce7e696`）。
 被审的那一句＝`evidence/p5d3_res_pin.md:45` 末节「只登记不作判据」里照登的
 **「oracle（jsnes）对 RES 路未对拍——jsnes 无同粒度『只拉 RES 线』的原语」**（`README.md:57-58` 同文照登）。
 所有读数来自落盘 json／日志（`instrument.toolSha` 逐枚现读），非手记。
@@ -140,7 +140,14 @@ oracle＝盘上那份 jsnes，sha `e81220c24e33c454…`（行号一律现读自�
   `fix/teethfull.log`：2027-01-01T13:41:03Z restored core=c9ee7c7ff33c expect=c9ee7c7ff33c
   `fix/teethfull.log`：2027-01-01T13:41:03Z TEETH_DONE
   round1 证人件＝`fix/F0_ctl_res_mid.json`／`fix/F0_ctl_res_21k.json`／`fix/F0_ctl_teeth_ours.json`／`fix/F1_ctl_teeth_ours.json`
-  轮次间的仓库漂移＝`git diff --name-only 8e8f5099 babbcb1e` 现读只有 `HANDOFF.md`（round1 腿读于本件引入提交 `8e8f5099` 的父 HEAD，round2 与本次再派生读于 `babbcb1e`）⇒ 两轮读的是**同一份**工具／复刻核心／oracle／tapes 字节。
+  轮次间的仓库漂移＝`git diff --name-only 8e8f5099 babbcb1e` 现读只有 `HANDOFF.md`（round1 腿读于本件引入提交 `8e8f5099`，round2 读于 `babbcb1e`）⇒ 两轮读的是**同一份**工具／复刻核心／oracle／tapes 字节。
+  **★自纠（本轮抓到的是生成器自己的缺陷，不是新读数）**＝第一版把 provenance 现读自仓库状态＝`introducedByCommit` 用 `git log -1 -- <本件>`、`round2ReadAtHead` 用 `git rev-parse HEAD`⇒ 两枚都随 HEAD 动；本件 push 之后再跑一遍生成器，round1 的出处就被改钉成本枚新提交
+  抓到方式＝入库后又跑一遍生成器 ⇒ `cmp` 当场报不同（首枚差异见 firstDiff）⇒ 不是证据件被手改，是生成器把**环境**读成了**判据**。首枚差异＝第 2363 行／第 54498 字节（钉死版 57026 B ⇄ 漂移版 57005 B）⇒ 首枚差异正落在 `truncationFollowUp.repoDriftBetweenRounds.filesChangedInBetween` 之内。
+  症状逐字段对照＝钉死版 `workshopHead=babbcb1e`／`introducedByCommit=8e8f5099`／`filesChangedInBetween=['HANDOFF.md']` ⇄ 漂移版 `workshopHead=3ce7e696`／`introducedByCommit=3ce7e696`／`filesChangedInBetween=[]`
+  ★证人耐久性（照登，不当已闭合）＝两枚证人件在宿主有两处等价副本 /tmp/p5e16/ 与 /tmp/p5e17_preserved/（sha 相同，非入库件）⇒ 生成器取先存在的一枚；两处都被清时本块会整块消失（不是被手改）⇒ 两枚 sha 钉在这里，日后凭 sha 仍可辨认或重建证人
+  修法＝provenance 改钉两枚常量（SC_ROUND1_COMMIT／SC_ROUND2_HEAD）⇒ 本块与 HEAD 无关；顶层 `workshopHead` 仍现读 HEAD，但它只是派生环境照登、不进任何判据（也不进任何台账）
+  随动口径写死在这里以免下次再被骗＝两枚提交号是钉死的常量 ⇒ 本块与当前 HEAD 无关，换任何 HEAD 重派生都逐字节相同；顶层 `workshopHead` 是**派生环境照登**（随 HEAD 动）⇒ 严格说「重跑生成器逐字节相同」只在同一 HEAD 下成立，跨 HEAD 只这一枚随动，其余字段（含上面整段 provenance）与 HEAD 无关。
+  md 生成器不读仓库状态（只读 json）⇒ 同期在漂移后的 json 上重跑 md ⇒ 两件一起漂；修 json 生成器即两件同时回到稳定。证人件 sha＝钉死版 `9962c1c1c3d502536cc0bf638cd927345676aa08344eaf961bf46c6740b41c60`／漂移版 `8494a689b45f54d10863f1223c064b66408197a4b619b1a0267b3194e78adde2`（两枚都在宿主 `/tmp`，非入库件）。
 - F1 全部转绿：不注入仍绿（不是把判据调松）；单事件／中带／**21000 帧 4 枚事件**／compiled+idiom 全 `divergentFrames=0`。
 - **腿没被弄哑**＝F1 的牙齿腿仍 `RES_XCHECK_FAIL`（跑满分叉帧 300／framesRun 600/600）⇒ 修的是语义不是判据。
 - POWER 路在补丁后仍绿（未改的差分仪，同一条冷启动带）＝`MACHINE XCHECK PASS (level: state + framebuffer 逐像素 every 1f, buf checks=600)`（rc=0）⇒ 构造器 `sp=0` 的巧合仍成立，修法不动冷启动。
