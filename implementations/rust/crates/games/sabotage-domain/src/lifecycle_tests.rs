@@ -1702,3 +1702,459 @@ fn an_opening_frame_reports_no_score_event_but_a_live_write_stream() {
         assert!(game.page().score_arrivals().overflow() == 0);
     }
 }
+
+/// One death of [`p343_death_order`], read at the tick whose frame body raised the wait flag.
+struct P343Death {
+    /// The frame whose `tick` raised [`DomainSnapshot::awaits_key`].
+    frame: u32,
+    /// The score the frame body left behind — the value the high-score copy had to read.
+    score: u16,
+    /// The high score before that tick.
+    high_before: u16,
+    /// The high score **at the instant the tick returned**, before any key-loop pass ran.
+    high_after: u16,
+    /// The HIRES digest at that instant: the residue the frame body drew.
+    page: u32,
+    /// The digest of the 40-column printout mounted at that instant.
+    printed: u32,
+    /// The score the frame body started with, kept so a move registers with both ends.
+    score_before: u16,
+    /// Whether `score` moved inside the frame. `false` on every death this class produces
+    /// (★盲142★), so the ride cannot tell a closing-score copy from an opening-score one.
+    score_moved_in_frame: bool,
+}
+
+/// Fold a printed page to a digest, so a failed assertion stays readable.
+fn p343_fold(cells: &[u8]) -> u32 {
+    let mut hash: u32 = 2_166_136_261;
+    for byte in cells {
+        hash ^= u32::from(*byte);
+        hash = hash.wrapping_mul(16_777_619);
+    }
+    hash
+}
+
+/// The digest of the attract page a session should be showing for a score pair.
+fn p343_title_digest(score: u16, high: u16) -> u32 {
+    let mut page = TextPage::new();
+    page.print_title(Bcd16::from_value(score), Bcd16::from_value(high));
+    p343_fold(&page.displayed())
+}
+
+/// Ride [`RIDE_FRAMES`] frames with the steer cycle of [`scripted_key`] and a fire cadence of
+/// `(period, phase)` — the key lands when `(frame + phase) % period == 0`, so `(8, 4)` *is*
+/// [`scripted_key`] — opening with saved high `saved`, and report each death as
+/// [`P343Death`].
+///
+/// The restart protocol is [`ride`]'s, so the `(8, 4)` ride is the pinned trajectory; the extra
+/// cadences exist to answer a measurement question ([`no_dying_frame_in_this_class_also_moves_the_score`]).
+///
+/// Every relational claim the ride can make at the dying tick is asserted **here**, in the loop,
+/// because that is where the session is still at the instant being described:
+///
+/// * the copy has run — `high_after == promote_high_score(score, high_before)`;
+/// * the claim the tick hands over agrees with the pair it reprinted — the [`crate::Printout`]
+///   the dying tick leaves in the snapshot is `(score, high_after)`, never `(score, high_before)`.
+///
+/// Which of the two copies did the work is **not** something this ride can say, and 【P343】
+/// measured it instead of assuming it: the dying frame copies for itself (`$4020-$4029`, see
+/// [`crate::clock`]) and [`Game::warm_init`] copies **and re-declares the claim** again on the
+/// same tick, so a ride standing outside the door sees one write. Deleting the frame body's line
+/// (fang F8) reddens only `clock`'s own witnesses, which stop a board at `$400E` and call the
+/// boundary by hand; deleting the boundary's copy (fang F5) reddens nothing here either — the door
+/// witness [`the_high_copy_reads_the_score_in_front_of_it`] is the only place the boundary's own
+/// copy can be graded. That hole is 盲143.
+/// * the reprint sits behind the copy — the mounted page is `print_title(score, high_after)`;
+/// * the copy and the reprint drew no HIRES — a hand-run [`Game::warm_init`] at that instant
+///   moves the page, the printout, the score and the high score by nothing, which is what makes
+///   it "already done" rather than "will be done later";
+/// * the key loop copies nothing — each following parked pass answers
+///   [`RestartOutcome::StillWaiting`] and leaves all four readings where the tick left them.
+fn p343_death_order(saved: Bcd16, cadences: &[(u32, u32)]) -> Vec<P343Death> {
+    let mut out: Vec<P343Death> = Vec::new();
+    for &(period, phase) in cadences {
+        let mut game =
+            Game::opening_from_press_by_hand(saved, STEER_CODE, [0, 0], 0, [false, false]);
+        let mut owed = false;
+        let mut parked = 0u32;
+        for frame in 0..RIDE_FRAMES {
+            if game.snapshot().awaits_key {
+                if parked < PARKED_PER_DEATH {
+                    parked += 1;
+                    let row = out.last().expect("a parked pass follows a death");
+                    let held = (row.score, row.high_after, row.page, row.printed);
+                    let outcome = game.restart_from_press_by_hand([0, 0], 0, [false, false]);
+                    let now = game.snapshot();
+                    let after = (
+                        now.score.value(),
+                        now.high_score.value(),
+                        game.page().page_digest(),
+                        game.text()
+                            .map(|text| p343_fold(&text.displayed()))
+                            .unwrap_or(0),
+                    );
+                    assert_eq!(
+                        outcome,
+                        RestartOutcome::StillWaiting,
+                        "f{frame}: the key loop ran a frame body it does not have"
+                    );
+                    assert_eq!(
+                        after, held,
+                        "f{frame}: a parked key-loop pass moved the score, the high score, the \
+                         page or the printout"
+                    );
+                } else {
+                    parked = 0;
+                    game.press_key(STEER_CODE);
+                    game.restart_from_press_by_hand([0, 0], 0, [false, false]);
+                    owed = true;
+                }
+                continue;
+            }
+            let steer = match frame % 8 {
+                0 | 1 => Some(0x44),
+                2 | 3 => Some(0x46),
+                _ => None,
+            };
+            let fire = if (frame + phase) % period == 0 {
+                Some(0x20)
+            } else {
+                None
+            };
+            if let Some(key) = steer.or(fire) {
+                game.press_key(key);
+            } else if owed {
+                game.press_key(STEER_CODE);
+            }
+            owed = false;
+            let before = game.snapshot();
+            let (score_before, high_before) = (before.score.value(), before.high_score.value());
+            game.tick(0, [false, false]);
+            if !game.snapshot().awaits_key {
+                continue;
+            }
+            let now = game.snapshot();
+            let score = now.score.value();
+            let high_after = now.high_score.value();
+            assert_eq!(
+                high_after,
+                crate::rules::promote_high_score(
+                    Bcd16::from_value(score),
+                    Bcd16::from_value(high_before)
+                )
+                .value(),
+                "f{frame}: the high score the dying tick returned is not the copy of the score \
+                 that frame ended with (score {score}, high was {high_before})"
+            );
+            let mounted = game
+                .text()
+                .map(|text| p343_fold(&text.displayed()))
+                .expect("the dying tick mounted no printout");
+            // The claim as the **tick** hands it over: `warm_init` re-declares it on the same
+            // tick, so this is the pair the boundary stood behind, not the frame body's first
+            // draft — see the 盲143 note above.
+            let claim = now
+                .printout
+                .as_ref()
+                .map(|printed| (printed.score.value(), printed.high_score.value()))
+                .expect("the dying tick declared no printout claim");
+            assert_eq!(
+                claim,
+                (score, high_after),
+                "f{frame}: the dying tick handed over a reprint claim written against high {} \
+                 while the tick ended on {high_after}, and the page it mounts was reprinted from \
+                 {high_after} — the claim and the printout have to agree, or a save taken at this \
+                 instant would reprint {high_before} next to {score}",
+                claim.1
+            );
+            assert_eq!(
+                mounted,
+                p343_title_digest(score, high_after),
+                "f{frame}: the printout the dying tick mounted is not the promoted pair — a \
+                 reprint that runs before the copy prints {score} with the old high score"
+            );
+            let page_at_death = game.page().page_digest();
+            game.warm_init();
+            let now = game.snapshot();
+            assert_eq!(
+                (
+                    now.score.value(),
+                    now.high_score.value(),
+                    game.page().page_digest(),
+                    game.text()
+                        .map(|text| p343_fold(&text.displayed()))
+                        .unwrap_or(0),
+                ),
+                (score, high_after, page_at_death, mounted),
+                "f{frame}: running the warm-init boundary by hand moved something, so the dying \
+                 tick had not run it — the machine runs `$400E` inside the frame that dies"
+            );
+            out.push(P343Death {
+                frame,
+                score,
+                high_before,
+                high_after,
+                page: page_at_death,
+                printed: mounted,
+                score_before,
+                score_moved_in_frame: score != score_before,
+            });
+        }
+    }
+    out
+}
+
+/// The six deaths of the board-free ride when the session boots with **no** battery-backed high
+/// score. `SAVED_HIGH` (1234) sits above every score this script ever reaches, so the ride
+/// 【P87a】..【P342】 rode never promoted anything: the pinned table below is the first one in
+/// this module where the copy has something to do, which is exactly what makes the ordering
+/// above a witness instead of a tautology.
+const P343_DEATH_FRAMES: [u32; 6] = [1_046, 2_105, 2_666, 3_475, 4_568, 5_297];
+/// The score each of those lives died with.
+const P343_DEATH_SCORES: [u16; 6] = [0, 1, 0, 2, 0, 0];
+/// The high score entering each of those ticks.
+const P343_HIGH_BEFORE: [u16; 6] = [0, 0, 1, 1, 2, 2];
+/// The high score at the instant each of those ticks returned.
+const P343_HIGH_AFTER: [u16; 6] = [0, 1, 1, 2, 2, 2];
+/// The HIRES digest each of those ticks left behind.
+const P343_DEATH_PAGES: [u32; 6] = [
+    3_190_923_718,
+    3_872_224_628,
+    3_269_983_829,
+    16_369_224,
+    2_395_151_367,
+    2_502_420_013,
+];
+
+/// ★【P343】盲134 — what the machine does with a death **below** the resolution a host can see.
+///
+/// A host pays per pump and cannot open one, so 【P341】/【P342】 could say only "the promotion
+/// and the death live in the same pump". This opens the pump on the domain core: it rides the
+/// scripted player with a zero saved high score and, at each of the six dying ticks, reads the
+/// session before any key-loop pass has run. The relational half (copy done, reprint behind the
+/// copy, board untouched, parked passes silent) is asserted inside [`p343_death_order`]; this
+/// witness adds the literal table, so a boundary that moved by a frame or a death that died at a
+/// different score goes red on the reading as well as on the rule.
+///
+/// What this ride-level witness does **not** decide, said plainly: both copies and both claim
+/// writes live inside the tick it cannot open, so it can pin that a copy happened and that the
+/// tick ends on a reprint of the promoted pair, but not *which* copy did it. 【P343】 fang F5
+/// (the boundary stops copying) and fang F8 (the frame body stops copying) both leave this
+/// witness green — the first is caught only by the door witness, the second only by `clock`'s
+/// unit witnesses. That hole is registered as 盲143, not written off.
+#[test]
+fn the_dying_tick_promotes_and_reprints_before_the_key_loop_ever_runs() {
+    let rows = p343_death_order(Bcd16::ZERO, &[(8, 4)]);
+    assert_eq!(
+        rows.len(),
+        P343_DEATH_FRAMES.len(),
+        "the zero-saved-high ride died {} times: {:?}",
+        rows.len(),
+        rows.iter().map(|row| row.frame).collect::<Vec<_>>()
+    );
+    for (index, row) in rows.iter().enumerate() {
+        assert_eq!(
+            (
+                row.frame,
+                row.score,
+                row.high_before,
+                row.high_after,
+                row.page
+            ),
+            (
+                P343_DEATH_FRAMES[index],
+                P343_DEATH_SCORES[index],
+                P343_HIGH_BEFORE[index],
+                P343_HIGH_AFTER[index],
+                P343_DEATH_PAGES[index]
+            ),
+            "death {index} moved: {:?}",
+            rows.iter()
+                .map(|row| (
+                    row.frame,
+                    row.score,
+                    row.high_before,
+                    row.high_after,
+                    row.page
+                ))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            row.printed,
+            p343_title_digest(P343_DEATH_SCORES[index], P343_HIGH_AFTER[index]),
+            "death {index}: the printout mounted by the dying tick is not the pinned pair {:?}",
+            (P343_DEATH_SCORES[index], P343_HIGH_AFTER[index])
+        );
+        assert!(
+            !row.score_moved_in_frame,
+            "death {index}: the frame body moved the score from {} to {}, which the cadence \
+             sweep of 【P343】 never saw — the reading blind142 pins is no longer the whole story",
+            row.score_before, row.score
+        );
+    }
+    assert!(
+        P343_HIGH_AFTER
+            .iter()
+            .zip(P343_HIGH_BEFORE)
+            .any(|(after, before)| *after > before),
+        "with no death that actually raises the high score this witness grades two constants \
+         against each other, which is the mistake 【P341】 made about the HUD column"
+    );
+}
+
+/// ★【P343】The other half of 盲142: a ride cannot ask "which score did the copy read", because
+/// no death this stimulus class produces moves the score inside its own frame.
+///
+/// So the question is asked of the ride anyway, over eight fire cadences, and the answer is
+/// pinned as a reading: `score_moved_in_frame` is `false` at every death. That is a fact about
+/// the boundary (the frame that dies does not also pay or charge), and it is also the honest
+/// limit of the witness — the closing-versus-opening question is answered at the door itself in
+/// [`the_high_copy_reads_the_score_in_front_of_it`], not here.
+#[test]
+fn no_dying_frame_in_this_class_also_moves_the_score() {
+    let rows = p343_death_order(
+        Bcd16::ZERO,
+        &[
+            (3, 0),
+            (5, 3),
+            (7, 0),
+            (8, 4),
+            (9, 3),
+            (11, 3),
+            (12, 6),
+            (13, 9),
+        ],
+    );
+    assert!(
+        rows.len() >= 20,
+        "eight cadences should die plenty; saw {}",
+        rows.len()
+    );
+    let moving: Vec<(u32, u16)> = rows
+        .iter()
+        .filter(|row| row.score_moved_in_frame)
+        .map(|row| (row.frame, row.score))
+        .collect();
+    assert!(
+        moving.is_empty(),
+        "these deaths moved the score inside the dying frame: {moving:?}"
+    );
+    let raised: usize = rows
+        .iter()
+        .filter(|row| row.high_after > row.high_before)
+        .count();
+    assert!(
+        raised >= 5,
+        "the sweep is only interesting because deaths raise the high score; saw {raised} of {}",
+        rows.len()
+    );
+}
+
+/// ★【P343】"The copy reads the score that is in front of it" — the half a ride cannot ask.
+///
+/// A session is adopted mid-life with [`Game::into_parts`]/[`Game::new`], so it has no printout
+/// at all (【P87a】: an adopted session shows nothing until a death reprint builds the page).
+/// The score is then set **after** the adoption, which is the only way this module can put two
+/// different scores in front of the copy and say which one it used.
+///
+/// Both directions are pinned, because the rule is a comparison and a one-sided test would pass
+/// on "copy always": above the stored high the copy takes the live score, below it the store
+/// stands while the reprint still prints the live score next to it. Neither case may touch the
+/// HIRES page — that is what puts the board *before* the copy and the print *after* it on one
+/// frame.
+#[test]
+fn the_high_copy_reads_the_score_in_front_of_it() {
+    let mut game = cold_open();
+    for _ in 0..60 {
+        game.tick(0, [false, false]);
+    }
+    assert!(!game.snapshot().awaits_key, "the fixture life died early");
+    let (snapshot, page) = game.into_parts();
+    assert_eq!(snapshot.score.value(), 0, "the fixture scored early");
+    assert_eq!(
+        snapshot.high_score.value(),
+        SAVED_HIGH.value(),
+        "the fixture lost the saved high score"
+    );
+
+    let mut above = snapshot.clone();
+    above.score = Bcd16::from_value(6_000);
+    let mut session = Game::new(above, page.clone());
+    assert_eq!(
+        session.snapshot().high_score.value(),
+        SAVED_HIGH.value(),
+        "adoption itself promoted, which would let a stale printout pass as the copy"
+    );
+    // The snapshot rode 60 frames before adoption, so it carries the attract
+    // [`crate::Printout`] (live-at-boot pair), and [`Game::new`] honours the claim rather than
+    // the live score (【P90a】). That is the point: at this instant the mounted page and the live
+    // score disagree on purpose, so a copy that read the *printed* score would promote from 0
+    // and leave the stored high where it was, instead of taking the 6000 in front of it.
+    assert_eq!(
+        session
+            .text()
+            .map(|text| p343_fold(&text.displayed()))
+            .expect("an adopted session with a printout claim mounted no page"),
+        p343_title_digest(0, SAVED_HIGH.value()),
+        "adoption is documented to author the page from the claim, not from the live score"
+    );
+    let page_before = session.page().page_digest();
+    session.warm_init();
+    assert_eq!(
+        session.snapshot().high_score.value(),
+        6_000,
+        "the copy did not take the score in front of it"
+    );
+    assert_eq!(
+        session
+            .text()
+            .map(|text| p343_fold(&text.displayed()))
+            .expect("warm init mounted no printout"),
+        p343_title_digest(6_000, 6_000),
+        "the reprint is not the promoted pair — printing before the copy prints 6000 with 1234"
+    );
+    assert_eq!(
+        session.page().page_digest(),
+        page_before,
+        "the copy or the reprint drew on HIRES: the warm-init boundary writes text only, so the \
+         frame body's residue is what stands"
+    );
+    session.warm_init();
+    assert_eq!(
+        (
+            session.snapshot().score.value(),
+            session.snapshot().high_score.value(),
+            session
+                .text()
+                .map(|text| p343_fold(&text.displayed()))
+                .unwrap_or(0),
+            session.page().page_digest(),
+        ),
+        (6_000, 6_000, p343_title_digest(6_000, 6_000), page_before),
+        "the boundary is not idempotent"
+    );
+
+    let mut below = snapshot;
+    below.score = Bcd16::from_value(500);
+    let mut session = Game::new(below, page);
+    let page_before = session.page().page_digest();
+    session.warm_init();
+    assert_eq!(
+        session.snapshot().high_score.value(),
+        SAVED_HIGH.value(),
+        "a lower score replaced the stored high"
+    );
+    assert_eq!(
+        session
+            .text()
+            .map(|text| p343_fold(&text.displayed()))
+            .expect("warm init mounted no printout"),
+        p343_title_digest(500, SAVED_HIGH.value()),
+        "a death below the stored high must still reprint the live score beside the stored high"
+    );
+    assert_eq!(
+        session.page().page_digest(),
+        page_before,
+        "the reprint drew on HIRES on a frame that promoted nothing"
+    );
+}
