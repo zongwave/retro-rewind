@@ -534,7 +534,13 @@ function crossLedger(arm, opts = {}) {
     flush() {
       done = true;
       if (rows.length === 0) return;
-      const cores = [...tally.keys()];
+      /* ★盲155【P355a】★ — the faces this message names are a ★set★, not a trace of the
+       * order the cores happened to be walked in, and the sentence a few lines below claims
+       * exactly that. 【P354a】's reverse-order probe read the same ★set★ off both runs and a
+       * different ★string★ — that leftover was a display artefact, and display artefacts are
+       * how one red gets misread as another. So: sort, and the same book says one thing. */
+      const cores = [...tally.keys()].sort();
+      const shown = rows.slice().sort();
       /* ★盲154★ — the thrown message stays folded so it stays readable; the folded content goes out
        * through stderr here instead of evaporating. That is what makes the cap a ★display★ choice
        * rather than a place a red can hide. */
@@ -546,7 +552,7 @@ function crossLedger(arm, opts = {}) {
         `★${rows.length} per-core claim(s) red on ${cores.length} walked core(s) in ${arm} ` +
           `(${cores.map((k) => `${k} ${tally.get(k)}`).join(" · ")}) — every core was asked before ` +
           `this line, so no red face depends on the order the cores happen to be walked in★ (盲153)\n` +
-          rows.map((r, i) => `      [${i + 1}] ${r}`).join("\n"),
+          shown.map((r, i) => `      [${i + 1}] ${r}`).join("\n"),
       );
     },
   };
@@ -660,6 +666,50 @@ function crossLedger(arm, opts = {}) {
     OVER - 4,
     `★every emitted folded row must be counted and every counted row emitted — emitted ` +
       `${LEDGER_DETAIL_EMITTED}, folded ${OVER - 4}★ (盲154)`,
+  );
+  /* ★盲155【P355a】★ — "no red face depends on the order the cores happen to be walked in" is a
+   * sentence `flush` prints about itself, and until this block existed ★nothing had ever run it★.
+   * Book the ★same★ three reds twice — once domain-first, once semantic-first — and demand the two
+   * flush messages be the ★same bytes★. Drop either sort above and this dies at load time; weaken
+   * the comparison to a length check and the same two drops go green again, which is why the witness
+   * is the byte-for-byte comparison, not the existence of this block. */
+  const walkOrderMessage = (order) => {
+    const p = crossLedger("walk-order self-test", { scratch: true });
+    const claims = {
+      domain: () => {
+        p.eq("domain", 1, 2, "the same false equality, whichever core was asked first");
+        p.ok("domain", false, "the same false condition, whichever core was asked first");
+      },
+      semantic: () => p.notEq("semantic", 2, 2, "the same false inequality, whichever core was asked first"),
+    };
+    for (const name of order) p.ask(name, claims[name]);
+    assert.equal(
+      p.walkCount(),
+      2,
+      `★both cores must be walked through \`ask\` — the self-test counted ${p.walkCount()} walk(s)★ (盲155)`,
+    );
+    let message = "";
+    const held = process.stderr.write;
+    try {
+      process.stderr.write = () => true;
+      p.flush();
+    } catch (e) {
+      message = String((e && e.message) || "");
+    } finally {
+      process.stderr.write = held;
+    }
+    assert.ok(
+      /per-core claim\(s\) red on 2 walked core\(s\)/.test(message),
+      "★the walk-order self-test must actually reach the roster message flush composes — there was " +
+        `nothing to compare (message length ${message.length})★ (盲155)`,
+    );
+    return message;
+  };
+  const FORWARD = walkOrderMessage(["domain", "semantic"]);
+  const BACKWARD = walkOrderMessage(["semantic", "domain"]);
+  assert.strictEqual(FORWARD, BACKWARD,
+    "★the same book must say the same bytes whichever core answered first — the roster of red faces " +
+      `is a set, and this is the only place that claim is ever run★ (盲155)`,
   );
   let threw = false;
   try {
