@@ -1909,6 +1909,144 @@ async function armCrossScreen() {
   );
 }
 
+/* ★【P350a】盲151 与盲152 —— 宿主自己那本时钟账上剩下的两枚洞，实测不是"没仪器看"，而是
+ * ★那两枚写入根本到不了任何一次读取★。所以本臂不去假装读数，而是钉住"让它到不了"的那个★形状★。
+ *
+ * 宿主把"该付到哪儿"记在自己的 `clockCycles` 里，而它★唯一★被读的地方是追帧循环
+ * （`main.js:249`）和那两行给它定界的语句（`:245` 累加、`:246` 比较）。它的★写入★里有三枚
+ * 永远走不到那三行之前：
+ *   · 停机帧每帧的对表（`:228`）—— 下一帧要么再对一次表，要么开局，而开局也自带对表
+ *     （`:235`），两分支都在任何读取之前；
+ *   · 死亡那一泵的对表（`:258`）—— 它夹在 `waiting = true` 与 `break` 中间，下一帧必然走
+ *     停机分支，那分支的第一件事就是上面那枚对表；
+ *   · 首帧的对表（`:220`）—— boot 落在键循环上 ⇒ `waiting` 为真 ⇒ 下一帧同样先被 `:228` 覆盖。
+ * 这就是【P349a】牙 G2／G3（死亡那泵、停机帧各多要 4,000,000）★两档皆 0 枚臂红★的机理：
+ * 那两个值改成都看不见，不是本工装瞎，是★那里没有东西可读★。能钉、也钉住了的是"看不见"的
+ * 依据：`clockCycles` 的★每一次提及★及其读／写性质、`waiting` 转假全文件★恰好一枚★、死亡
+ * 分支先转 parked 再对表且分支内不含读取、停机分支在 return 之前必已对表、开局那枚对表在
+ * 起始泵★之后★。这五条每一条都是牙的目标（牙 Q3..Q6）：任一被改掉，那枚写入立刻变成可观察，
+ * 或者上面那段论证当场作废。
+ *
+ * 照登一枚没钉到的：★首帧对表 `:220`★ 本臂没有为它单独立判据 —— 它的"死"是条件推论（boot 落在
+ * 键循环上才成立，而 `armDefault` 只钉了 boot 的板面，没钉 `waiting` 的来源），故臂行只报 2 枚。
+ *
+ * `MAX_LAG_CYCLES` 从另一头吃同样的论证。夹钳看得见的欠账最多是★一帧自己的要价★
+ * `MAX_FRAME_MS` × `CPU_HZ` = 102,300 周波 —— 因为追帧循环每帧把欠账抽到 ≤0，而单帧要价被
+ * `MAX_FRAME_MS` 削到 102,300 —— 102,300 < 120,000 ⇒ ★与自家核心同步的宿主永远碰不到那条夹钳★。
+ * 这正好解释了【P349a】实测的 G6（夹钳放宽一百倍 ⇒ 0 枚红）：那不是仪器不够细，是一条
+ * ★可推导的等价类★——凡 > 102,300 的取值行为全同。低于它夹钳就真的咬：牙 Q1（120,000→60,000）
+ * 让两枚证人同时反应＝本臂（那条线现在够得着了）＋【P349a】的滞后窗（尖峰那帧付得少了）。
+ * 照登（不当已覆盖）：本臂钉的是★宿主程序文本★，不是运行读数；它证明"这两个值无从观察"这件事
+ * 本身承重，不证明那两个值写得对 —— 后者要看得见，只能改生产件把值送进 `stats()`／HUD，
+ * 那已越出"工装只准多读数"这条线。 */
+const HOST_CLOCK = {
+  CPU_HZ: 1023000,
+  MAX_FRAME_MS: 100,
+  MAX_LAG_CYCLES: 120000,
+  /* source order: 37 declare / 204 boot / 220 first frame / 228 parked frame / 235 handover
+   * / 245 accrue / 246 clamp test / 247 clamp write / 249 catch-up test / 258 death pump */
+  tape: "DSSSSATCWS",
+  stores: 7,
+  reads: 3,
+};
+
+/** Every mention of the host's own clock, classified in ★source order★. Anything the table
+ * above does not describe comes back as `?` and goes red — that is the tooth 盲151 needs: a
+ * host that ever makes the parked or dying value observable adds a mention here. */
+function hostClockTape(src) {
+  const found = [];
+  const re = /clockCycles/g;
+  for (let m = re.exec(src); m; m = re.exec(src)) {
+    const tail = src.slice(m.index, m.index + 60);
+    const around = src.slice(Math.max(0, m.index - 24), m.index + 12);
+    let kind = "?";
+    if (/^clockCycles = 0;/.test(tail)) kind = "D";
+    else if (/^clockCycles \+= /.test(tail)) kind = "A";
+    else if (/^clockCycles > game\.cycles\(\) \+ MAX_LAG_CYCLES/.test(tail)) kind = "T";
+    else if (/^clockCycles = game\.cycles\(\) \+ MAX_LAG_CYCLES;/.test(tail)) kind = "C";
+    else if (/^clockCycles = game\.cycles\(\);/.test(tail)) kind = "S";
+    else if (/game\.cycles\(\) < clockCycles/.test(around)) kind = "W";
+    found.push({ index: m.index, kind });
+  }
+  return found;
+}
+
+function armHostClock() {
+  const scan = hostClockTape(hostSource);
+  const tape = scan.map((o) => o.kind).join("");
+  assert.ok(
+    !tape.includes("?"),
+    `★a mention of the host clock this witness cannot classify (tape ${tape}) — the shape of the ` +
+      `clock bookkeeping changed; describe it in HOST_CLOCK instead of letting it pass★`,
+  );
+  assert.equal(
+    tape,
+    HOST_CLOCK.tape,
+    `★every mention of \`clockCycles\` in the shipped host, in source order, marked D declare / ` +
+      `S sync-store / A accrue / T clamp test / C clamp write / W catch-up test (measured ${tape})★`,
+  );
+  const reads = scan.filter((o) => "ATW".includes(o.kind));
+  const stores = scan.filter((o) => "SAC".includes(o.kind));
+  assert.equal(reads.map((o) => o.kind).join(""), "ATW",
+    "★the host clock is read in exactly three places, all of them on the playing path★");
+  assert.equal(stores.length, HOST_CLOCK.stores,
+    `★how many statements write the host clock (measured ${stores.length})★`);
+
+  /* the three stores 盲151 is about, and the shape that keeps each of them from a read */
+  const kl = hostSource.indexOf("if (pc === KEYLOOP) {");
+  assert.ok(kl >= 0, "the death branch must still be locatable in the shipped host");
+  const klBreak = hostSource.indexOf("break;", kl);
+  assert.ok(klBreak > kl, "★the death branch must still leave the catch-up loop with a break★");
+  const inKl = scan.filter((o) => o.index > kl && o.index < klBreak);
+  assert.deepEqual(inKl.map((o) => o.kind), ["S"],
+    `★the death branch owes exactly one host-clock mention and it must be a store, never a read ` +
+      `(measured ${inKl.map((o) => o.kind).join("") || "none"})★`);
+  const deathFlip = hostSource.lastIndexOf("waiting = true;", inKl[0].index);
+  assert.ok(deathFlip > kl,
+    "★the death branch must mark the page parked BEFORE it re-syncs its clock — that flag is what " +
+      "sends the next frame through the parked branch instead of into the catch-up loop★");
+
+  const wb = hostSource.indexOf("if (waiting) {");
+  assert.ok(wb >= 0, "the parked branch must still be locatable in the shipped host");
+  const wbEnd = hostSource.indexOf("pumpAudio();", wb);
+  assert.ok(wbEnd > wb, "★the parked branch must still hand the frame to audio before returning★");
+  const inWb = scan.filter((o) => o.index > wb && o.index < wbEnd);
+  assert.deepEqual(inWb.map((o) => o.kind), ["S", "S"],
+    `★the parked branch owes exactly two host-clock stores — one per parked frame and one at the ` +
+      `handover — and no read (measured ${inWb.map((o) => o.kind).join("") || "none"})★`);
+  const flip = hostSource.indexOf("waiting = false;", wb);
+  assert.ok(flip > wb && flip < wbEnd, "the handover must still be the way out of parked");
+  assert.ok(inWb[1].index > flip,
+    "★the handover must re-sync the clock AFTER its start pump, not before — otherwise the first " +
+      "playing frame inherits a clock that predates the pump it already ran★");
+  assert.equal(hostSource.split("waiting = false;").length - 1, 1,
+    "★exactly one statement may leave parked — two would open a path from a parked-frame clock " +
+      "to the catch-up loop, and 盲151 would stop being a dead store★");
+  assert.equal(hostSource.split("waiting = true;").length - 1, 2,
+    "★parked may be set true in exactly two places — the \`let\` at the top of the file and the " +
+      "death pump — a third would be another parked-clock store this arm has not argued about★");
+
+  /* 盲152: the clamp cannot be reached by a host in step with its core */
+  const consts = {};
+  for (const key of ["CPU_HZ", "MAX_FRAME_MS", "MAX_LAG_CYCLES"]) {
+    const m = new RegExp(`^const ${key} = (\\d+);$`, "m").exec(hostSource);
+    assert.ok(m, `the host must still state ${key} as a plain constant`);
+    consts[key] = Number(m[1]);
+    assert.equal(consts[key], HOST_CLOCK[key],
+      `★${key} is what the debt ceiling below is derived from (measured ${consts[key]})★`);
+  }
+  const debtCap = (consts.MAX_FRAME_MS * consts.CPU_HZ) / 1000;
+  assert.ok(debtCap < consts.MAX_LAG_CYCLES,
+    `★one frame can ask for at most ${debtCap} cycles, so a clamp at ${consts.MAX_LAG_CYCLES} is ` +
+      `out of reach; lower it and the ceiling becomes observable — 牙 Q1★`);
+  const slack = consts.MAX_LAG_CYCLES - debtCap;
+  console.log(
+    `  arm host clock     : tape ${tape} · ${stores.length} stores / ${reads.length} reads · ` +
+      `one-frame ask ${debtCap}cyc < clamp ${consts.MAX_LAG_CYCLES}cyc (slack ${slack}) · ` +
+      `${inWb.length - 1 + inKl.length} parked stores pinned out of reach of a read`,
+  );
+}
+
 async function armStalePkg() {
   const real = pkg.SabotageWasm.domain;
   delete pkg.SabotageWasm.domain;
@@ -2028,7 +2166,7 @@ async function armOracleAsk() {
   }
 }
 
-for (const arm of [armDefault, armDomain, armOracleAsk, armScore, armHighScore, armCrossCore, armCrossOrder, armCrossScreen, armStalePkg, armTypo]) {
+for (const arm of [armDefault, armDomain, armOracleAsk, armScore, armHighScore, armCrossCore, armCrossOrder, armCrossScreen, armHostClock, armStalePkg, armTypo]) {
   await arm();
 }
 console.log("web host core choice: PASS");
