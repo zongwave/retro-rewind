@@ -61,7 +61,7 @@ oracle 拿到的仍是原 ROM 的每一比特。
   产出 `evidence/p5e1_play_l8.md`（新带读数／新 PIN／电池逐格／老带未漂三证／改判据账／盲区／重放）与
   `evidence/p5e1_play_l8.sha256`（**裸格式 strict 清单** 9 条＝8 件改动工具＋本 md；workshop 根相对路径，校法
   `cd workshop && LC_ALL=C sha256sum --strict --quiet -c evidence/p5e1_play_l8.sha256` ⇒ 实测 **rc=0／stderr 零行**）。
-- `tools/p5e2_game_xcheck_neg.js`（现值 `b7a8705ab345…`，P5e3 起四腿）— **复刻本体差分仪的负对照**。在 `$OUT` 下搭沙箱（差分仪与 `rom_image.js`
+- `tools/p5e2_game_xcheck_neg.js`（现值 `82a4c659c2dd…`，P5e3 起四腿 → **P5e14 起十二腿**）— **复刻本体差分仪的负对照**。在 `$OUT` 下搭沙箱（差分仪与 `rom_image.js`
   是真副本＋`boards/` 符号链接＋被突变那件是真副本；内容整体下沉一层到 `$SB/x/`，地道层副本在 `$SB/idiom`），
   **先跑沙箱正本必须绿**（不绿⇒退 2"本结果不作数"），再把复刻侧最热那枚
   指令（phys `$1FB95`＝`LDA $F1`，600 帧命中 1,526,417 次）的翻译改成 `LDY $F1` ⇒ 差分仪必须退 1、首叉帧 ≤ 上界。
@@ -74,6 +74,13 @@ oracle 拿到的仍是原 ROM 的每一比特。
   读数与两件确定性 json：`evidence/p5e2_game_xcheck.md`＋`evidence/p5e2_game_xcheck.sha256`（4 条裸格式）。
   md 里每个数字现读、无手抄；钉值⇄实测不等／正文残留 `%d`／混进 `undefined` ⇒ **拒绝出件**（throw）。
   证人缺失（跑批目录不在／非 git 检出）⇒ 该节写"缺席"，不把缺席写成通过。
+  **P5e14 把它做成"形状"覆盖**（对症 issue #2 审核 §4 余项"idiom 其余形状无牙"）：新增 8 枚地道层形状腿，锚点从一枚整文件 sha 改成
+  **三区表**（`single`／`multi`／`spanHas`——那些锚行在两个 shell 里各出现一次，整文件不唯一）；expect 三种 → **四种**，新增
+  `BLIND`（这条带子没有读数分得开它，**不宣称**等价）与 **`HANG`**（突变让复刻侧零进度返回⇒差分仪既不红也不绿、只会永远跑不完），
+  随动加缺省 `--timeout 900`＋`POSITIVE_TIMEOUT`／`NEGATIVE_TIMEOUT`（rc=2）＝**绝不允许**把"卡死"记成 `MISSED`/`BLIND`/`EQUIVALENT`。
+  十二腿＝4 `CAUGHT`／4 `EQUIVALENT`／2 `BLIND`／**2 `HANG`**（两枚放松左界的腿实测＝pc 冻结的活锁，不是"极慢"）。
+  配套 `tools/p5e14_shell_shape_probe.js`（只许**整行插入**的仪器侧探针，两道自校验＝删行回正本＋插行前后差分仪日志逐字节相同）。
+  读数与口径：`evidence/p5e14_idiom_shapes.md`＋`.json`＋`.sha256`（4 条裸格式）。**那 8 枚新腿未进闸门**（`tools/ci_js_battery.sh` 一字未动）。
 - `tools/p5d5_pack.js` — **运行流的可获取归档**（issue #2 的 P2：把 long-run 运行流从"只钉 sha"变成"第三方 clone 就能验"）。
   条目清单唯一来源＝`evidence/*_checksums.txt` 的 `run:`／`probe:` 行（不另立名册），逐条现场 sha256 与钉值比对；
   在盘且相等 ⇒ 入档，缺失 ⇒ 记 `lost`（不写成"全部已归档"）。归档名＝`p5d5_run_streams/<批次>/<剥掉该批共有目录前缀的原路径>`
@@ -193,19 +200,35 @@ oracle 拿到的仍是原 ROM 的每一比特。
   自揪四处（候选证人**必须先实测再登记**——"Σ 覆盖面更大"对"值为 0 的多余键"无牙；SRC 首轮把 tapeSha 全局互等⇒自家假红；`TAGRE` 漏 SRC⇒假 `WRONGGATE`；
   **入库证据件自 P5e1 起从未重导**＝台账自洽 ≠ 台账新鲜）与逐格表见 `evidence/p5e10_blind_fill.md`（自校验单 `evidence/p5e10_blind_fill.sha256`）。
   **本批不是 CI**：`.github/**` 一字未动 ⇒ Actions 里 JS 电池仍 0 次；A/B/C 三问仍未获答复。
+- **P5e14 · 地道层外壳"其余形状"的突变覆盖＝十二腿四角色**（对症 issue #2 审核 §4 余项"idiom 其余形状的突变覆盖仍空"）。
+  口径先立住＝**"负对照没红"必须分三类**：`EQUIVALENT`（按设计不该被咬，且探针在**这条带子上有正例**）／`BLIND`（这条带子没有读数分得开它，
+  **不宣称**等价）／**`HANG`**（突变让复刻侧**零进度返回**⇒差分仪既不红也不绿，只会永远跑不完 ⇒ 只有**时限**读得到）。
+  新腿 8 枚全打在 `idiom/shell.js` 的形状上，锚点由一枚整文件 sha 改成**三区表**（`single` 17 行／`multi` 16 行／`spanHas` 4 行——
+  那些锚行在两个 shell 里各出现一次，整文件不唯一；`single` 区 sha `1977979b796565d5…` 与 P5e3 时期逐字未变⇒两份入库 json 不必重导）。
+  ★最大收获＝两枚放松左界的腿**不是等价也不是没牙，是活锁**：`applyIdioms` 把外壳装进 `cpu.compiled[entry]`（`boards/dd2/machine.js:140`），
+  派发层是 `fn(this); return;`（`core/cpu/mos6502.js:165`）⇒ 外壳零进度返回时 pc/cycles 冻结；`913/919` 枚例程 `spans[0][0]===entry`
+  ⇒ 左界是**承重不变量**，松开是整机冻结而非边角。诊断件实测＝同一 pc 重复 5,835,541／5,931,007 次（distinct 只 1 种）。
+  **自揪**＝上一段草稿把这两枚记成"仍在跑（极慢）"拟钉 `EQUIVALENT`⇒**没有时限的差分仪负对照对活锁类突变是零读数**，已写进工具文件头；
+  随动加缺省 `--timeout 900`＋`POSITIVE_TIMEOUT`／`NEGATIVE_TIMEOUT`（rc=2，禁止把卡死记成 `MISSED`/`BLIND`/`EQUIVALENT`）。
+  仪器侧探针 `tools/p5e14_shell_shape_probe.js`（10 计数 476 键）两道自校验＝**只许整行插入**＋插行前后差分仪日志逐字节相同；
+  第一版把逃逸行"整行换成计数+return"＝把"区间外那格由谁派发"改掉了，两遍差分仪都 PASS 却把 `H|multi` 差 20 倍（1802⇄87）⇒ 立闸＋废弃沙箱照登。
+  覆盖面缺口照登＝本条 600 帧带子上 12 枚多区间例程**只 4 枚到站**；`REENTER`＝0／`N|multi`＝0 是**读数 0** 不是"该支路不可能"。
+  **八枚新腿未进闸门**（`tools/ci_js_battery.sh` sha `f2989a0394fe…` 一字未动⇒门数账不变 `smoke 27/26`／`full 42/41`）；
+  读数与口径全在 `evidence/p5e14_idiom_shapes.md`（＋`.json` 派生件＋`.sha256` 四条裸格式；命名**故意不含 `_neg_`**，否则门 17 立刻红而门本身不许动）。
+  **本批不是 CI**：`.github/**` 一字未动 ⇒ Actions 里 JS 电池仍 0 次。
 - `tools/p5d6c_duipai.sh` — **重跑件 ⇄ p5d5 归档件的字节对拍**（一条命令＋退出码）。口径：p5d3 的 20 份期望**未归一即**逐字节相同；
   p5d2 的 20 份期望**归一 `installerSha` 后**逐字节相同，且未归一时**每份差异恰 2 行、两行都命中该字段**（多一行或命中别处＝红）。
   用法 `R2=<重跑p5d2目录> R3=<重跑p5d3目录> bash tools/p5d6c_duipai.sh`（缺省 `/tmp/p5d2`／`/tmp/p5d3`）；只读仓内归档件＋外部重跑目录，不写仓内。
 - `evidence/p5d7_proposed_ci_workflow.yml` — **CI workflow 提案件（未生效）**：issue #2 复审 §7 第 4 条要的那条 YAML 全文已备好并通过
   `yaml.safe_load`＋run 步实测，但 `.github/**` 越本线写权限 ⇒ **暂放 `evidence/`**，待维护者点头再 `git mv` 到 `.github/workflows/dd2-js-battery.yml`。
-- `tools/p5d8_ledger_audit.js` / `tools/p5d8_verify.sh` / `tools/p5d8b_repin.js` — **全部 153 份校验单台账的普查与严格化**（P5e2 起；P5e1 时 152／P5d8b 时 151）（issue #2 复审 2026-12-31 那条
+- `tools/p5d8_ledger_audit.js` / `tools/p5d8_verify.sh` / `tools/p5d8b_repin.js` — **全部 159 份校验单台账的普查与严格化**（现值＝P5e14 起；P5e10 时 158／P5e2 时 153／P5e1 时 152／P5d8b 时 151）（issue #2 复审 2026-12-31 那条
   「其余三十多份 checksums 没有严格清单」的正面交账）。普查只认非注释行上"恰一枚 64hex＋恰一枚路径样 token"的机器条目
   （旧台账排版有六种，注释里还留着按设计不对现值的"修前 sha"），绝对路径一律不看盘（作者本机残留 ⇒ 不可复现）；
-  产出 `evidence/p5d8_current.sha256`＝**1278 条裸格式现钉清单**（P5e2 起；P5e1 时 1274／P5d8b 时 1277）（仓内相对＋现值相符＋跨台账单值三条件齐才收），
+  产出 `evidence/p5d8_current.sha256`＝**1291 条裸格式现钉清单**（现值＝P5e14 起；P5e10 时 1288／P5e2 时 1278／P5e1 时 1274／P5d8b 时 1277）（仓内相对＋现值相符＋跨台账单值三条件齐才收），
   `--strict --quiet -c` ⇒ rc=0／stdout 0 行／stderr 0 行。`tools/p5d8_verify.sh` 现 **9 道门**（P5d8a 六道＋P5d8b 三道）：
   `artifacts_stale` 入库件＝重跑件、`current_manifest_strict` 清单被真校、`manifest_no_invention` 每条有出处、
   `conflicts_excluded` 冲突路径不入册、`tally_expectations` 11 项读数钉值、`legacy_ledgers_not_strict` 六份旧台账 `--strict` 必须仍红（负对照）、
-  `repin_derived` 冲突现值钉＝现场复算的派生件、`repin_strict` 那 15 条被真校、`repin_set_eq` 现值钉 ⇄ 冲突账集合相等且与 1274 条清单互斥。
+  `repin_derived` 冲突现值钉＝现场复算的派生件、`repin_strict` 那 11 条被真校、`repin_set_eq` 现值钉 ⇄ 冲突账集合相等且与 1291 条清单互斥。
   台账份数本身是活数（新增一份 checksums 它就 +1，P5d8b 落库把 150 抬成 151，P5e1 的 `evidence/p5e1_play_l8.sha256` 再抬成 152）⇒ 它钉在门 5 的期望值里，改必留痕。
   **P5e1 连带账**（改工具字节必牵动普查，逐项见 `evidence/p5e1_play_l8.md` §8）：门 5 的 12 项 `EXP_*` 里 **6 项重钉**（151→152 份／1786→1802 条机器条目／1341→1351 match／16→22 mismatch／1277→1274 条现钉／9→15 条冲突＝`EXP_REPIN` 同步）；六件普查产物＋`evidence/p5d8b_checksums.txt`（9→15 条）＋12 件自校验单**全部重派生**；`tools/p5d8_verify.sh` 现值 `93db1d9c2467…`。
   **P5e2 连带账**（同一本账，逐项见 `evidence/p5e2_game_xcheck.md` ⑧）：新增台账 `evidence/p5e2_game_xcheck.sha256`（4 条）
@@ -219,9 +242,9 @@ oracle 拿到的仍是原 ROM 的每一比特。
   2 条来自 P5d6 改 `tools/ci_js_battery.sh`、6 条来自 P5e1 改 `p5d2/p5d3` 的 run_all/summarize/mutate 六件，都不是新缺陷＋ 15 条跨台账冲突（同因），
   结论＝历史台账是过去那一刻的指纹、不是现值钉）、反证七例（N-A..N-G）与 P5d8b 四例（N-H..N-K，含两例端到端被上游门遮蔽的照登）
   见 `evidence/p5d8_ledger_audit.md`。
-- `tools/p5d8b_repin.js` / `evidence/p5d8b_checksums.txt` — **15 条跨台账冲突路径的现值钉**（P5d8b 立册时 9 条，P5e1 长出 6 条）（P5d8b＝issue #2 第 2 条的收尾）。
+- `tools/p5d8b_repin.js` / `evidence/p5d8b_checksums.txt` — **11 条跨台账冲突路径的现值钉**（P5d8b 立册时 9 条，P5e1 长出 6 条，P5e10 闭合 4 条）（P5d8b＝issue #2 第 2 条的收尾）。
   关键是它**不是人抄的清单**：派生器只从 `evidence/p5d8_tally.json` 的 `cross_ledger_conflicts` 取名单、sha 现读盘、只写裸格式；
-  路径取不到文件或越出仓 ⇒ rc=3 拒绝产出。这 15 条一旦入册，**此后每次改它的字节都必须同步改钉**（门 `repin_strict` 会真校到）。
+  路径取不到文件或越出仓 ⇒ rc=3 拒绝产出。这 11 条一旦入册，**此后每次改它的字节都必须同步改钉**（门 `repin_strict` 会真校到）。
   用法（cwd 必须是 **workshop 根**，清单内是仓内相对路径）：`node tools/p5d8b_repin.js > /tmp/repin.txt` 再与入库件 `cmp`。
 - `tools/tr_gen.js` — 从 da65 反汇编取"代码/数据边界+入口标签"，用真 ROM 字节自解码
   生成 `translated/blocks.json`（按物理 PRG 偏移键控的预解码指令块，当前 10151 块/21931 条）；
