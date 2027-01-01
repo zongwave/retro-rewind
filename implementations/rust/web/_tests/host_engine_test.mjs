@@ -895,7 +895,11 @@ async function armCrossCore() {
  *     anything restarts;
  *  5. after `y` the very next pump answers it — the life restarts on `death + 1` on both
  *     cores, opens at 0, and keeps ★its own★ high: domain 6, semantic 8. Never 8/8, never
- *     6/6, which is the leak this shape exists to catch.
+ *     6/6, which is the leak this shape exists to catch;
+ *  6. ★【P346a】the opening is measured, not assumed (盲145)★: both hosts leave the key loop on
+ *     pump 2 of their own life, having paid 47,700 nominal cycles (domain) and 872,114 bus
+ *     cycles (semantic), and the play-keys sentence is handed over on that same pump. Three
+ *     readings of one pump, each pinned per core — where 【P344a】 had the constant `-1`.
  *
  * `death <= promote` is `<=` on purpose: a pump is the finest slice `main.js` exposes
  * (盲134), so this arm claims "never after", never "strictly before" — the order ★inside★ a
@@ -905,10 +909,20 @@ async function armCrossCore() {
  * happens to meet, another cadence is another ledger; 盲134 — nothing inside a pump;
  * 盲138 — `?debug` still exposes no scoring objects, so two cores whose object sets diverge
  * while their totals agree stay invisible; 盲139 — `pumpIn` rebinding stays a fixture
- * convention, not a product guarantee; and the new 盲144 — this arm pins the order of the
- * six ★host-visible★ events, so an order inside one pump of the shipped host (HUD write vs
- * `stats()` write vs the key-loop transition) has no host-side witness at all.
+ * convention, not a product guarantee; 盲144 — this arm pins the order of the six
+ * ★host-visible★ events, so an order inside one pump of the shipped host (HUD write vs
+ * `stats()` write vs the key-loop transition) has no host-side witness at all; and the new
+ * 盲148 — 【P346a】 reads the opening in ★this★ arm only. `armScore`, `armHighScore`,
+ * `armCrossCore` and `armCrossScreen` still open their lives with a fixed `pumpIn(dom, N)` and
+ * never count the pump the key loop ends on, so a host that started a life a pump early or late
+ * is witnessed by one arm's row, not by the fixture.
  */
+/** Which pump of a host's own life the fixture is on, counted in `frame()` calls: the pump
+ * `boot()` feeds to stamp `lastTs` (`main.js:216` returns out of the very first frame for
+ * exactly that) plus the opening pumps that follow. 盲145 did not change how many pumps the
+ * opening gets — it changed whether anything ★reads★ what happens inside them. */
+const CROSS_ORDER_BOOT_PUMPS = 1;
+const CROSS_ORDER_OPEN_PUMPS = 10;
 const CROSS_ORDER_CAP = 6000;
 /** The lifecycle events this arm can see from the host, in the order the pinning below
  * walks them. An explicit list rather than `Object.keys(ev)`, because this same order is
@@ -918,6 +932,8 @@ const CROSS_ORDER_KINDS = ["start", "firstKill", "peak", "death", "promote", "re
  * resolution: a pump is the finest slice `main.js` exposes, so "death then promote" and
  * "promote then the HUD reprint" are pinned as `<=`, never as `<`. */
 const CROSS_ORDER_RELATIONS = [
+  /* 【P346a】: this first row used to compare a constant against a measurement. Both sides are
+   * readings now, in one currency (pumps of that host's own life). */
   ["start", "firstKill", "<"],
   ["firstKill", "peak", "<"],
   ["peak", "death", "<"],
@@ -927,31 +943,46 @@ const CROSS_ORDER_RELATIONS = [
 ];
 /** The "different times" half, measured on the local `oracle` build under this arm's own
  * script (`i % 7 < 3` down until that core's own `SCORE_SCRIPT.maxAt`, then the trigger
- * down until the crash, then one `y`). `start: -1` is the numbering, not a reading: pump 0
- * is the first scripted pump ★after★ the key loop was left. `high` / `boardAtDeath` are
+ * down until the crash, then one `y`).
+ *
+ * ★【P346a】The currency of every number in this table is one thing: how many times that host has
+ * run `frame()`.★ 【P344a】 counted the scripted ride from 0 and wrote `start: -1`, because a
+ * ride index and the opening before it could not share a number — which made `start` the one row
+ * in the table that was a numbering rather than a measurement (盲145), and no tooth could move
+ * it. Reading the opening instead of assuming it moved every other number here by exactly the
+ * pumps 【P344a】 fed but never counted; the assert inside the ride re-checks that offset on
+ * every pump, so a real shift in the ride and a bookkeeping shift stay two different failures.
+ *
+ * `start` / `startCycles` / `startStatus` are three readings of one pump: which pump the key loop
+ * stopped being answered on, what that core's own clock had paid by then, and what the host told
+ * the user on that pump. `high` / `boardAtDeath` are
  * each core's ★own★ numbers — 6 and 8, and 8/8 or 6/6 is exactly what this row is there to
  * catch. */
 const CROSS_ORDER = {
   domain: {
-    start: -1,
-    firstKill: 261,
-    peak: 792,
-    death: 2637,
-    promote: 2637,
-    reprint: 2637,
-    restart: 2638,
+    start: 2,
+    startCycles: 47700,
+    startStatus: "D/F or arrows: aim \u00b7 Space: fire \u00b7 R: reset \u00b7 M: mute",
+    firstKill: 273,
+    peak: 804,
+    death: 2649,
+    promote: 2649,
+    reprint: 2649,
+    restart: 2650,
     high: 6,
     boardAtDeath: 6,
     peakHolds: 1845,
   },
   semantic: {
-    start: -1,
-    firstKill: 286,
-    peak: 431,
-    death: 1946,
-    promote: 1946,
-    reprint: 1946,
-    restart: 1947,
+    start: 2,
+    startCycles: 872114,
+    startStatus: "D/F or arrows: aim \u00b7 Space: fire \u00b7 R: reset \u00b7 M: mute",
+    firstKill: 298,
+    peak: 443,
+    death: 1958,
+    promote: 1958,
+    reprint: 1958,
+    restart: 1959,
     high: 8,
     boardAtDeath: 8,
     peakHolds: 1515,
@@ -980,10 +1011,33 @@ async function armCrossOrder() {
     assert.equal(c.stats().highScore, 0, `a fresh ${c.name} host has not seen a scored life end yet`);
     press(c.dom, "y");
     release(c.dom, "y");
-    pumpIn(c.dom, 10);
-    assert.equal(c.stats().waiting, false, `the ${c.name} core must leave the key loop`);
+    /* ★盲145★ — the opening is a ★reading★ now. 【P344a】 fed `pumpIn(c.dom, 10)` and then
+     * asked a boolean, so the spare pumps swallowed the question: a host that leaves the key
+     * loop one pump later (or two pumps earlier) answered `waiting === false` either way, and
+     * the arm line still printed `start@-1`. That is what 盲145 recorded — a numbering passed
+     * off as a measurement. So: pump ★one at a time★ and count the pump the key loop stops
+     * being answered on, plus what that core's own clock says it has paid by then. */
+    c.pump = CROSS_ORDER_BOOT_PUMPS;
+    while (c.stats().waiting && c.pump < CROSS_ORDER_BOOT_PUMPS + CROSS_ORDER_OPEN_PUMPS) {
+      pumpIn(c.dom, 1);
+      c.pump += 1;
+    }
+    assert.ok(
+      !c.stats().waiting,
+      `★the ${c.name} core must leave the key loop within ${CROSS_ORDER_OPEN_PUMPS} pumps of ` +
+        `asking it to — it was still answering the key loop on pump ${c.pump}★`,
+    );
+    c.ev.start = c.pump;
+    c.startCycles = c.stats().cycles;
+    c.startStatus = c.dom.els.status.textContent;
     assert.equal(c.stats().score, 0, `a fresh ${c.name} life opens at zero`);
-    c.ev.start = -1;
+    /* Then feed the rest of the same number of pumps 【P344a】 fed, so the scripted cadence
+     * below starts on the pump it always started on. 盲145 changed ★what is read★ during the
+     * opening, not how many pumps the opening gets — every number pinned after this line has
+     * to come back where 【P345a】 left it, and the assert inside the ride says so. */
+    const spare = CROSS_ORDER_BOOT_PUMPS + CROSS_ORDER_OPEN_PUMPS - c.pump;
+    pumpIn(c.dom, spare);
+    c.pump += spare;
   }
 
   for (let i = 0; i < CROSS_ORDER_CAP; i += 1) {
@@ -997,6 +1051,14 @@ async function armCrossOrder() {
         c.seen.pressedY = true;
       }
       pumpIn(c.dom, 1);
+      c.pump += 1;
+      assert.equal(
+        c.pump,
+        CROSS_ORDER_BOOT_PUMPS + CROSS_ORDER_OPEN_PUMPS + i + 1,
+        `★the ${c.name} host must have run exactly ${CROSS_ORDER_BOOT_PUMPS + CROSS_ORDER_OPEN_PUMPS} ` +
+          `pumps before this riding pump — otherwise the pinned pump numbers below describe a ` +
+          `different ride★`,
+      );
     }
     for (const c of cores) {
       const st = c.stats();
@@ -1010,41 +1072,41 @@ async function armCrossOrder() {
          * host (盲134), so on the pump where the crash first shows, the high may already be
          * the promoted one. What this arm can say — and says on every other pump — is
          * "while the core is still alive, its high has not moved". */
-        c.ev.death = i;
+        c.ev.death = c.pump;
         c.boardAtDeath = st.score;
         c.highAtDeath = st.highScore;
-        if (st.highScore > 0 && c.ev.promote < 0) c.ev.promote = i;
+        if (st.highScore > 0 && c.ev.promote < 0) c.ev.promote = c.pump;
         if (c.dom.els.hud.textContent === `score ${c.want.boardAtDeath} · high ${c.want.high}`) {
-          c.ev.reprint = i;
+          c.ev.reprint = c.pump;
         }
       } else if (c.ev.death < 0) {
         assert.equal(
           st.highScore,
           0,
-          `★${c.name} pump ${i}: this core is still alive, so nothing may be promoted★`,
+          `★${c.name} pump ${c.pump}: this core is still alive, so nothing may be promoted★`,
         );
         c.seen.zerosBeforeDeath += 1;
         if (st.score !== c.seen.lastScore) {
           const delta = st.score - c.seen.lastScore;
           if (delta > 0) {
-            assert.equal(delta, SCORE_KILL_PAYS, `${c.name} pump ${i}: a downed flier must pay exactly ${SCORE_KILL_PAYS}, got ${delta}`);
-            if (c.ev.firstKill < 0) c.ev.firstKill = i;
+            assert.equal(delta, SCORE_KILL_PAYS, `${c.name} pump ${c.pump}: a downed flier must pay exactly ${SCORE_KILL_PAYS}, got ${delta}`);
+            if (c.ev.firstKill < 0) c.ev.firstKill = c.pump;
           } else {
-            assert.equal(-delta, SCORE_SHOT_COSTS, `${c.name} pump ${i}: a round must cost exactly ${SCORE_SHOT_COSTS}, got ${-delta}`);
+            assert.equal(-delta, SCORE_SHOT_COSTS, `${c.name} pump ${c.pump}: a round must cost exactly ${SCORE_SHOT_COSTS}, got ${-delta}`);
           }
           c.seen.lastScore = st.score;
         }
-        if (c.ev.peak < 0 && st.score === c.want.high) c.ev.peak = i;
+        if (c.ev.peak < 0 && st.score === c.want.high) c.ev.peak = c.pump;
         if (i >= c.script.maxAt && st.score === c.want.high) c.seen.peakHolds += 1;
       } else if (c.ev.restart < 0) {
-        if (st.highScore > 0 && c.ev.promote < 0) c.ev.promote = i;
+        if (st.highScore > 0 && c.ev.promote < 0) c.ev.promote = c.pump;
         if (
           c.ev.reprint < 0 &&
           c.dom.els.hud.textContent === `score ${c.want.boardAtDeath} · high ${c.want.high}`
         ) {
-          c.ev.reprint = i;
+          c.ev.reprint = c.pump;
         }
-        if (!st.waiting) c.ev.restart = i;
+        if (!st.waiting) c.ev.restart = c.pump;
       }
     }
     if (cores.every((c) => c.ev.restart >= 0)) break;
@@ -1067,11 +1129,27 @@ async function armCrossOrder() {
       `how many pumps the ${c.name} board sat on its peak with the trigger down, while the other core was being pumped in the same process`,
     );
     for (const kind of CROSS_ORDER_KINDS) {
-      if (kind !== "start") {
-        assert.ok(c.ev[kind] >= 0, `the ${c.name} core must have produced a ${kind} event`);
-      }
+      assert.ok(c.ev[kind] >= 0, `the ${c.name} core must have produced a ${kind} event`);
       assert.equal(c.ev[kind], want[kind], `which pump the ${c.name} core's ${kind} event falls on`);
     }
+    /* Three readings of one fact — which pump this host stopped answering the key loop on: the
+     * pump number, what that core's own clock had paid by then, and the sentence the host handed
+     * the user on that pump. 【P344a】 had none of them: `start` was `-1` by construction. */
+    assert.ok(
+      c.ev.start > 0 && c.ev.start <= CROSS_ORDER_BOOT_PUMPS + CROSS_ORDER_OPEN_PUMPS,
+      `★the ${c.name} opening must cost between 1 and ${CROSS_ORDER_OPEN_PUMPS} pumps, measured ` +
+        `${c.ev.start}★`,
+    );
+    assert.equal(
+      c.startCycles,
+      want.startCycles,
+      `★bus cycles the ${c.name} core had paid by the pump it left the key loop on★`,
+    );
+    assert.equal(
+      c.startStatus,
+      want.startStatus,
+      `★the pump that leaves the key loop is the pump that hands the user the play keys★`,
+    );
     assert.equal(
       c.boardAtDeath,
       want.boardAtDeath,
@@ -1122,7 +1200,7 @@ async function armCrossOrder() {
   const chain = (c) => CROSS_ORDER_KINDS.map((k) => `${k}@${c.ev[k]}`).join(" ");
   console.log(
     `  arm cross order  : order identical, pumps not · ${cores
-      .map((c) => `${c.name} ${chain(c)}`)
+      .map((c) => `${c.name} ${chain(c)} open=${c.startCycles}cyc`)
       .join(" | ")} · nothing promoted before its own death (${cores
       .map((c) => c.seen.zerosBeforeDeath)
       .join("/")} pumps of high === 0)`,
@@ -1178,8 +1256,11 @@ async function armCrossOrder() {
  * module instance), so judgment 5's zero is witnessed by the table, not by a production
  * mutant. ★盲136★ — the window belongs to this cadence; another cadence is another ledger.
  * ★盲144★ — nothing inside a pump, including the order of the parked repaint vs the HUD
- * write. ★盲145★ — this arm starts its lives the way `armCrossCore` does, so the pumps the
- * fixture spends before the first riding frame stay a numbering, not a reading.
+ * write. ★盲148【was 盲145】★ — this arm still starts its lives the way `armCrossCore` does: a
+ * fixed `pumpIn(dom, 10)` with no reading taken inside it, so how many of those pumps the key
+ * loop actually costs is witnessed in `armCrossOrder` (【P346a】) and nowhere here. Every number
+ * this arm pins is a count or an offset between two pumps, which is why measuring the opening
+ * over there moved none of them.
  */
 const CROSS_SCREEN_CAP = 6000;
 /** Pumps to keep riding after the second core parks — the tail is what makes "stays frozen"
