@@ -18,6 +18,11 @@
 #                 oracle（jsnes）不在盘上时 P5e2/P5e3/P5e4b 这批一律 NA 且**不计入门数**
 #                 （smoke 侧 8＋4＋1＝13 条 NA，full 侧另加 2 条长跑 NA）——NA 是"前提缺失"，
 #                 不是绿。（P5e1 的账：smoke 13／full 26（git），见第二百二十五段。）
+#                 P5e8 起新增第 **17** 道门 `na_roster`（NA 名册 ⇄ 门数的语义闭合）⇒ 门数账
+#                 **各加一枚**：smoke 27／26，full 42／41（git／非 git）；oracle 不在盘上时
+#                 smoke 14（NA 13）／13（NA 14），full 27（NA 15）／26（NA 16）。
+#                 门数与 NA 枚数从"只写在注释里"变成由 `na_roster` 按 tier×git×oracle 三元组
+#                 逐枚核对盘上名册（记账见第二百三十四段）。
 #
 # 用法：
 #   bash tools/ci_js_battery.sh              # smoke：不跑 long-run（push 触发用）
@@ -81,15 +86,35 @@ EXP_XCHECK_IDIOM_ROUTINES=919      # 差分仪自报的地道层例程数：不�
 EXP_XCHECK_NEG_SPAN_MAXFF=300      # 等价突变腿（span 右界）沿用上界；它的首叉帧判据是"永远不该出现"
 # ---- P5e4b：跑批产物 ⇄ 入库读数件 逐字节对拍＝改判据，记账见 HANDOFF 第二百三十二段 ----
 EXP_NEG_JSON_N=4                   # 四条负对照 json 的枚数（"条数即判据"口径⑥：少比一枚＝这道门空转）
+# ---- P5e8：NA 名册 ⇄ 门数的语义闭合＝改判据，记账见 HANDOFF 第二百三十四段 ----
+# 三族名册（门名逐枚列出；枚数另钉成 EXP_*，改名册不改进数＝红＝口径④＋⑥）：
+#   CORE   ＝与 oracle／tier／git 都无关、每档必跑的 12 道
+#   ORACLE ＝oracle(jsnes) 不在盘上时**逐枚**报 NA 的 13 道（full 档另加 2 道长跑腿）
+#   D2／D3 ＝只在 p5d2／p5d3／full 档跑的跑批腿
+# repo_clean 单独处理：git 检出里是 ok，非 git 副本里是 NA（唯一允许的族外 NA）。
+NA_CORE_GATES="node_version tools_syntax installer_selftest installer_selftest_tally pack_verify pack_verify_counts pack_selfcheck pack_selfcheck_ok archive_manifest_stale archive_manifest_sha archive_src_strict_red ledger_battery"
+NA_ORACLE_SMOKE_GATES="game_xcheck_tr game_xcheck_tr_buf game_xcheck_cmp game_xcheck_cmp_buf game_xcheck_neg_tr game_xcheck_neg_tr_verdict game_xcheck_neg_cmp game_xcheck_neg_cmp_verdict game_xcheck_neg_idiom game_xcheck_neg_idiom_verdict game_xcheck_neg_idiomspan game_xcheck_neg_idiomspan_verdict game_xcheck_neg_json_pins"
+NA_ORACLE_FULL_GATES="game_xcheck_long_translated game_xcheck_long_compiled"
+NA_D2_GATES="p5d2_run_all p5d2_run_counts p5d2_summarize p5d2_summarize_ok p5d2_mutate p5d2_mutate_tally"
+NA_D3_GATES="p5d3_xleg_control p5d3_run_all p5d3_run_counts p5d3_summarize p5d3_summarize_ok p5d3_mutate p5d3_mutate_tally"
+EXP_NA_CORE_N=12
+EXP_NA_ORACLE_N_SMOKE=13
+EXP_NA_ORACLE_N_FULL=2
+EXP_NA_D2_N=6
+EXP_NA_D3_N=7
 
 mkdir -p "$OUT"
+# P5e8：门 17 的名册从 gates.tsv 派生 ⇒ 每发跑批都必须从空名册起（$OUT 复用是常见用法：
+# 同一目录重跑不该让上一发的门行累积成"同一枚门被数了两次"。实测复用 $OUT 会让门 17 假红，
+# 因此在此清空；名册的重复计数检测仍然保留，它管的是**一发之内**同一枚门被数两次。）
+: >"$OUT/gates.tsv"
 # 起跑先给工作区拍照：末了那道"仓仍干净"门比的是**与起跑的差**，不是"绝对干净"
 # （开发中仓里本来就有未提交件，那是作者的状态，不该算跑批弄脏）
 DIRTY0="$(git -C "$W" status --porcelain 2>/dev/null || true)"
 NG=0; T0=$(date +%s)
-say(){ echo "GATE $(printf '%-24s' "$1") $2"; NG=$((NG+1)); }
+say(){ echo "GATE $(printf '%-24s' "$1") $2"; NG=$((NG+1)); printf 'ok\t%s\n' "$1" >>"$OUT/gates.tsv"; }
 red(){ echo "RED  $(printf '%-24s' "$1") $2"; if [ -n "${3:-}" ] && [ -f "$3" ]; then tail -n 20 "$3" | sed 's/^/     | /'; fi; exit 1; }
-na(){ echo "GATE $(printf '%-24s' "$1") NA   $2"; }   # NA＝前提不在盘上：不算绿，也不算红（不计入门数）
+na(){ echo "GATE $(printf '%-24s' "$1") NA   $2"; printf 'na\t%s\n' "$1" >>"$OUT/gates.tsv"; }   # NA＝前提不在盘上：不算绿，也不算红（不计入门数；P5e8 起逐枚落 gates.tsv 供门 17 派生名册）
 run(){ local d="$1" lg="$OUT/$1.log"; shift; if "$@" >"$lg" 2>&1; then say "$d" "ok"; else red "$d" "rc≠0（$lg）" "$lg"; fi; }
 allgrep(){ local d="$1" f="$2"; shift 2; local p; for p in "$@"; do grep -qE "$p" "$f" || red "$d" "日志缺期望串：$p （$f）" "$f"; done; say "$d" "ok"; }
 clean_or_absent(){ local d="$1"; if [ -d "$2" ] && [ -n "$(ls -A "$2" 2>/dev/null)" ]; then
@@ -366,7 +391,67 @@ if git -C "$W" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     red repo_clean "跑批新增了未提交/被改动的文件：$(diff <(printf '%s\n' "$DIRTY0") <(printf '%s\n' "$DIRTY") | grep '^>' | tr '\n' ' ')"
   fi
 else
-  echo "GATE repo_clean               NA   (非 git 检出＝免鉴权下载副本，无 .git 可查)"
+  na repo_clean "(非 git 检出＝免鉴权下载副本，无 .git 可查)"
 fi
+
+# ---------- 门 17（P5e8）：NA 名册 ⇄ 门数的语义闭合 ----------
+# 缘起＝issue #2 第 4 条审核 §4 第 3 条"保持 oracle 缺失时 NA 显式可见，避免将 NA 计入 PASS"。
+# 旧口径里"NA 不计入门数"只写在注释里：`na()` 既不登记名册，`gates=$NG` 也没有任何期望值
+# ⇒ 三支静默漂移都无牙：①`na()` 被改成计数（NA 混进 PASS）②某枚 ok 门退化成 NA（前提悄悄丢了）
+# ③某枚门整条不执行（摘腿）。本门把三族名册按 **tier × git × oracle** 三元组合成期望集，
+# 与**盘上派生**的 `$OUT/gates.tsv`（由 say/na 自己落的机器可读行）比集合：
+#   ⓪名册自身枚数＝EXP_*（改名册不改进数＝红）
+#   ①派生 NA 名册逐枚必须在允许族内（族外 NA＝把已有的绿门改判成 NA 来绕过，红）
+#   ②允许族每一枚必须真在 NA 名册上（前提门不许静默缺席，也不许在前提缺失时偷偷跑成 ok）
+#   ③派生 ok 名册与期望 ok 名册**集合相等**（多一枚／少一枚／同一枚出现两次都红）
+#   ④`NG` 必须＝gates.tsv 的 ok 行枚数＝期望 ok 名册枚数（⇒ NA 一旦被计入门数当场红）
+# 口径：只读 gates.tsv，**不 grep 人类可读日志**——实测那种数法自己就有漏：
+# `say p5d3_xleg_control "复用已有 …"` 那行不含 "ok" 字样，`grep ' ok'` 会把 full 的 40 枚 ok 数成 39
+# （段 233 那条 full 读数就是这么数出 39 的；名册落盘后这类口径错当场红）。
+setdiff(){ local x out=""
+  for x in $1; do case " $2 " in *" $x "*) ;; *) out="$out $x";; esac; done
+  printf '%s' "${out# }"
+}
+count_words(){ local n=0 _w; for _w in $1; do n=$((n+1)); done; printf '%s' "$n"; }
+
+ROSTER_ERR=""
+for pair in "$NA_CORE_GATES:$EXP_NA_CORE_N:CORE" "$NA_ORACLE_SMOKE_GATES:$EXP_NA_ORACLE_N_SMOKE:ORACLE-smoke" "$NA_ORACLE_FULL_GATES:$EXP_NA_ORACLE_N_FULL:ORACLE-full" "$NA_D2_GATES:$EXP_NA_D2_N:D2" "$NA_D3_GATES:$EXP_NA_D3_N:D3"; do
+  n="$(count_words "${pair%%:*}")"; rest="${pair#*:}"; exp="${rest%%:*}"; fam="${rest#*:}"
+  if [ "$n" != "$exp" ]; then ROSTER_ERR="$ROSTER_ERR $fam 名册枚数 $n ≠ 钉值 $exp；"; fi
+done
+
+if git -C "$W" rev-parse --is-inside-work-tree >/dev/null 2>&1; then IS_GIT=1; else IS_GIT=0; fi
+EXP_NA_LIST=""
+EXP_OK_LIST="$NA_CORE_GATES"
+if [ "$HAS_ORACLE" = 1 ]; then
+  EXP_OK_LIST="$EXP_OK_LIST $NA_ORACLE_SMOKE_GATES"
+else
+  EXP_NA_LIST="$NA_ORACLE_SMOKE_GATES"
+fi
+if [ "$TIER" = p5d2 ] || [ "$TIER" = full ]; then EXP_OK_LIST="$EXP_OK_LIST $NA_D2_GATES"; fi
+if [ "$TIER" = p5d3 ] || [ "$TIER" = full ]; then EXP_OK_LIST="$EXP_OK_LIST $NA_D3_GATES"; fi
+if [ "$TIER" = full ]; then
+  if [ "$HAS_ORACLE" = 1 ]; then EXP_OK_LIST="$EXP_OK_LIST $NA_ORACLE_FULL_GATES"; else EXP_NA_LIST="$EXP_NA_LIST $NA_ORACLE_FULL_GATES"; fi
+fi
+if [ "$IS_GIT" = 1 ]; then EXP_OK_LIST="$EXP_OK_LIST repo_clean"; else EXP_NA_LIST="$EXP_NA_LIST repo_clean"; fi
+
+if [ ! -s "$OUT/gates.tsv" ]; then red na_roster "缺 $OUT/gates.tsv ⇒ 名册无从派生（say/na 必须落机器可读行）"; fi
+DERIVED_OK="$(awk -F'\t' '$1=="ok"{printf "%s ", $2}' "$OUT/gates.tsv")"
+DERIVED_NA="$(awk -F'\t' '$1=="na"{printf "%s ", $2}' "$OUT/gates.tsv")"
+ROWS_OK="$(awk -F'\t' '$1=="ok"' "$OUT/gates.tsv" | wc -l)"
+UNIQ_OK="$(printf '%s\n' $DERIVED_OK | sed '/^$/d' | sort -u | wc -l)"
+MIS_NA="$(setdiff "$EXP_NA_LIST" "$DERIVED_NA")"
+EXT_NA="$(setdiff "$DERIVED_NA" "$EXP_NA_LIST")"
+MIS_OK="$(setdiff "$EXP_OK_LIST" "$DERIVED_OK")"
+EXT_OK="$(setdiff "$DERIVED_OK" "$EXP_OK_LIST")"
+if [ -n "$MIS_NA" ]; then ROSTER_ERR="$ROSTER_ERR 允许族的 NA 静默缺席（$MIS_NA）⇒ 前提门不许不打印 NA（也不许在前提缺失时偷偷跑成 ok）；"; fi
+if [ -n "$EXT_NA" ]; then ROSTER_ERR="$ROSTER_ERR NA 名册外多出一枚（$EXT_NA）⇒ 新的【前提缺失】必须显式进名册并在 HANDOFF 记账（不许把已有的绿门改判成 NA 绕过）；"; fi
+if [ -n "$MIS_OK" ]; then ROSTER_ERR="$ROSTER_ERR ok 名册少一枚（$MIS_OK）⇒ 该门整条没执行（摘腿），或它退化成了 NA；"; fi
+if [ -n "$EXT_OK" ]; then ROSTER_ERR="$ROSTER_ERR ok 名册多出一枚（$EXT_OK）⇒ 期望集外冒出枚门，或有 NA 被写成了 ok；"; fi
+if [ "$ROWS_OK" != "$UNIQ_OK" ]; then ROSTER_ERR="$ROSTER_ERR gates.tsv 的 ok 行 $ROWS_OK 行 ⇄ 去重后 $UNIQ_OK 枚不等 ⇒ 同一枚门被数了两次；"; fi
+if [ "$NG" != "$ROWS_OK" ]; then ROSTER_ERR="$ROSTER_ERR 门数 NG=$NG ≠ gates.tsv 的 ok 行枚数 $ROWS_OK ⇒ 有 NA 被计入门数＝把【前提缺失】读成 PASS；"; fi
+if [ "$NG" != "$(count_words "$EXP_OK_LIST")" ]; then ROSTER_ERR="$ROSTER_ERR 门数 NG=$NG ≠ 期望 ok 名册枚数 $(count_words "$EXP_OK_LIST")（tier=$TIER／git=$IS_GIT／oracle=$HAS_ORACLE）；"; fi
+if [ -n "$ROSTER_ERR" ]; then red na_roster "$ROSTER_ERR（名册派生自 $OUT/gates.tsv）"; fi
+say na_roster "ok  (tier=$TIER／git=$IS_GIT／oracle=$HAS_ORACLE ⇒ ok 名册 $ROWS_OK 枚逐枚＝期望集，NG=$NG；NA 名册 $(count_words "$DERIVED_NA") 枚全在允许族内：${DERIVED_NA:-（无）})"
 
 echo "CI BATTERY ok tier=$TIER gates=$NG wall=$(( $(date +%s) - T0 ))s node=$("$NODE" --version) out=$OUT"
