@@ -28,11 +28,11 @@ oracle 拿到的仍是原 ROM 的每一比特。
 - `tools/p5d2_boot_lifecycle.js` + `tools/p5d2_run_all.sh` — 多重置 boot 生命周期取证（四档同一份字节：
   control／teardown／no-teardown／doublewrap；**6 带** 1/1/2/3/4/**4** 次连续 boot × 20 枚门逐门 depth；
   第 6 带＝P5e1 接进来的**既有带** `tapes/tape_play_l8.json`，仪器字节一字未动，只是跑批/汇总/电池加了带）。
-  读数与判据：`evidence/p5d2_boot_lifecycle.{json,md}`（★**仍是上一批的 5 带口径，本批一字未动**）；
+  读数与判据：`evidence/p5d2_boot_lifecycle.{json,md}`（★P5e10 起＝**6 带口径重导件**，md 有 `play_l8` 行；5 带时期的历史账仍在 `evidence/p5e1_play_l8.md`）；
   6 带口径的新带读数、新 PIN、电池逐格与"老带未漂"三证：`evidence/p5e1_play_l8.md`。
-  判据真响性：入库件 `evidence/p5d2_mutate.json`＝5 带口径 **90 格**（BASE 1／CAUGHT 72／REGISTER 7／BLIND 5／GREEN 5）；
-  **当前电池字节**下＝**93 格**（BASE 1／CAUGHT 74／REGISTER 8／BLIND 5／GREEN 5，逐格转录见 `evidence/p5e1_play_l8.md` §5）
-  ⇒ 两个数并存，**引数必须指件事**。重放：`evidence/p5d2_boot_lifecycle_checksums.txt`
+  判据真响性：入库件 `evidence/p5d2_mutate.json`＝**98 格**（BASE 1／CAUGHT 84／REGISTER 8／GREEN 5／**BLIND 0**），
+  与**当前电池字节**下的读数相同（P5e10 起入库件随判据字节同批重导 ⇒ 90 格／93 格那对旧数降为**历史读数**；
+  逐格与补牙账见 `evidence/p5e10_blind_fill.md` §④／§⑥）⇒ 引数仍须指件事。重放：`evidence/p5d2_boot_lifecycle_checksums.txt`
   （★其 20 枚 `run:` 钉自 **P5d4 `7ce7961e`** 起对裸字节已校不过——运行流 `tail` 里嵌 `installerSha`，换安装器字节即换运行流 sha；
   归因（差异恰这一枚字段）与三条证人见 `evidence/p5e1_play_l8.md` §6。**登记在册，本批未修**，修它要重跑重钉 20 份运行流）。
 - `tools/gate_installer_selftest.js` — gate_installer 的**真函数对象**单测＋突变电池（15 断言＋16 格：
@@ -49,10 +49,10 @@ oracle 拿到的仍是原 ROM 的每一比特。
   `bus.requestReset()`——该 API 在本 board 无消费者＝死 API，grep 全仓 0 调用方）／
   quiet（同带无事件的行为对照）。复位消费的确证＝`mos6502` 复位序现场签名 `sp=fd ∧ pc=$FFFC 向量 ∧ i=1`
   （开机复位同律 ⇒ `sigCount＝1＋注入数`）。**6 带** × 4 件＋control/teardown 复跑＝**36 份**（第 6 带 P5e1 起；
-  入库件 `evidence/p5d3_res_pin.{json,md}` 仍 5 带口径，新带读数在 `evidence/p5e1_play_l8.md`）。
-  判据 11 腿（J4 来路／B 复位事实／D 逐段逐门 depth／A2 复位后 table·mem·ppu 同一枚／K 审计钩数／
+  入库件 `evidence/p5d3_res_pin.{json,md}` P5e10 起＝**6 带口径重导件**；5 带时期的历史账在 `evidence/p5e1_play_l8.md`）。
+  判据 12 腿（J4 来路／SRC 同源（P5e10：六份运行流**之间**的 producer/installer/static sha 跨带互等＋tapeSha 按带互等）／B 复位事实／D 逐段逐门 depth／A2 复位后 table·mem·ppu 同一枚／K 审计钩数／
   R 拆钩／T 守恒／P 指纹 ctrl⇄td ∧ quiet⇄inert／E r1⇄r2 复算／X 跨仪器同帧快照⇄p5d2／PIN 实测钉）；
-  判据真响性：入库件 `evidence/p5d3_mutate.json`＝**40 格**（5 带口径）／当前电池字节下＝**43 格**（逐格见 `evidence/p5e1_play_l8.md` §5）；
+  判据真响性：入库件 `evidence/p5d3_mutate.json`＝**46 格**（BASE 1／CAUGHT 38／REGISTER 1／BLIND 2／GREEN 4），与当前电池字节下相同（40 格／43 格＝历史读数；逐格见 `evidence/p5e10_blind_fill.md` §④）；
   读数与重放：`evidence/p5d3_res_pin.{json,md}`、
   `evidence/p5d3_res_pin_checksums.txt`。**盲区**：oracle（jsnes）无同粒度"只拉 RES 线"的原语 ⇒
   RES 路未与 oracle 对拍；RAM 内容跨 RES 只证同一块对象，不裁哪些字节被游戏 init 改写；APU 通道状态
@@ -179,7 +179,20 @@ oracle 拿到的仍是原 ROM 的每一比特。
   "摘一枚＋加一枚"同形**⇒本门不防重命名）见 `evidence/p5e8_na_teeth.md`。
   残余盲区照登：本门只钉**名册成员资格／枚数／`NG` 与 ok 行的关系**，不证明 NA 的理由文本正确、也不证明某枚 NA 的前提真不在盘上；
   期望集里"某门该 ok"仍出自作者写的名册（改名册让它进期望集这件事本身没人审 ⇒ 仍须 HANDOFF 记账）；
-  full 档独有产物仍是人工对拍；十格 BLIND 未填；**本批仍不是 CI**（`.github/**` 一字未动 ⇒ Actions 里 JS 电池仍 0 次）。
+  full 档独有产物仍是人工对拍；十格 BLIND 未填（P5e10 补上 8 枚的第二证人、2 枚写明为何不能 ⇒ 现余 2 格，见下条）；**本批仍不是 CI**（`.github/**` 一字未动 ⇒ Actions 里 JS 电池仍 0 次）。
+- **P5e10 · BLIND 两路口径＋8 枚第二证人对**（对症 issue #2 第 4 条审核 §4 第④条"BLIND 5+5 仍属声明性盲区……请为关键 BLIND 补第二判据或写明为何不能"）。
+  先自揪旧口径的机理＝`want_green = role in ("BASE","GREEN","BLIND")` ⇒ BLIND 只跑"摘声明腿"那半遍，**两条腿都没牙的格子与真盲区逐字同形**。
+  新口径（两本电池同步）＝半边 A「什么都不摘 ⇒ 必须红在声明腿」**∧** 半边 B「摘掉声明腿 ⇒ 必须转绿」；A 绿⇒`BAD`（假交底），A 红在别处或 B 仍红⇒`WRONGGATE`。
+  配套 `--only <格子>`／`--no-skip`（否则无法把任意一格按两路口径复测）。**动手前先测十格基线**（旧判据字节）确认那十格确实各只剩一条腿。
+  新腿 9 条（d2 六条／d3 三条：逐层枚数⇄teardown 到站、`sameTable=false ⇒ table.hooked===0` 两处、遗留钩枚数⇄全表扫描、
+  `idiom.checked`⇄盘上 `ROSTER_PAIRS`(919)、r2 复跑件结构面、**SRC 同源腿**（六份流**之间**的 producer/installer/static 跨带互等＋tapeSha **按带**互等，与 J4 的"流⇄盘上件"是两条不同关系）、
+  PIN 第 8 键 `fpLastCtrlCyc_<band>`）⇒ 10 枚 BLIND **8 枚补成 `cross_*` 8 对 16 格**（同一枚突变跑两遍：摘旧腿红在新腿／摘新腿红在旧腿，两半都实测），
+  2 枚写明"为何不能"（`blind_t_quiet_only` 只有 T 一枚观测面＝换 tag 再报＝改名；`blind_pin_only` 需**第二台仪器**发布逐门到站读数）。
+  电池账（判据变了，不是抖动）：p5d2 `90→98` 格 `{BASE 1, CAUGHT 84, REGISTER 8, GREEN 5}`／BLIND 0；p5d3 `40→46` 格 `{BASE 1, CAUGHT 38, REGISTER 1, BLIND 2, GREEN 4}`；两本 rc=0。
+  改判据挪红点归属三枚按实测重钉（`pin_dw_depthkey` PIN→T／`s1_checked_shrink`·`s1_checked_variance` S1→J4）；
+  自揪四处（候选证人**必须先实测再登记**——"Σ 覆盖面更大"对"值为 0 的多余键"无牙；SRC 首轮把 tapeSha 全局互等⇒自家假红；`TAGRE` 漏 SRC⇒假 `WRONGGATE`；
+  **入库证据件自 P5e1 起从未重导**＝台账自洽 ≠ 台账新鲜）与逐格表见 `evidence/p5e10_blind_fill.md`（自校验单 `evidence/p5e10_blind_fill.sha256`）。
+  **本批不是 CI**：`.github/**` 一字未动 ⇒ Actions 里 JS 电池仍 0 次；A/B/C 三问仍未获答复。
 - `tools/p5d6c_duipai.sh` — **重跑件 ⇄ p5d5 归档件的字节对拍**（一条命令＋退出码）。口径：p5d3 的 20 份期望**未归一即**逐字节相同；
   p5d2 的 20 份期望**归一 `installerSha` 后**逐字节相同，且未归一时**每份差异恰 2 行、两行都命中该字段**（多一行或命中别处＝红）。
   用法 `R2=<重跑p5d2目录> R3=<重跑p5d3目录> bash tools/p5d6c_duipai.sh`（缺省 `/tmp/p5d2`／`/tmp/p5d3`）；只读仓内归档件＋外部重跑目录，不写仓内。

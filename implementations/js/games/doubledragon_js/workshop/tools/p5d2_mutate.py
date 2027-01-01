@@ -2,7 +2,8 @@
 # -*- coding: utf-8 -*-
 """P5d2 判据电池（范式照 p165/p166/p167/p168）：对 6 带 × 4 档运行流＋r2 复跑做单点突变，
 逐格重跑 p5d2_summarize，按错误前缀断言红点落在哪条腿。
-分类：BASE 基线绿／CAUGHT 红在声明判据／BLIND 声明盲区（摘掉该腿后本格必须绿＝如实交底）／
+分类：BASE 基线绿／CAUGHT 红在声明判据／BLIND 声明盲区（P5e10 起＝两路口径：什么都不摘必须红在声明腿
+      ∧ 摘掉声明腿必须转绿；两半都实测过才算"这条证据只剩一枚证人"说得住）／
 WRONGGATE 红在别的判据／BAD 预期红却绿、预期绿却红／REGISTER 蕴含格（该腿被别的判据先抓住，
 如实登记红点归属，不冒充本腿有牙）。
 纪律：期望红集合先 --measure 后钉（p5c85 教训）；突变＝就地改值/等量挪移，不留半致状态；
@@ -129,8 +130,10 @@ CELLS = [
  # ---- S1 名册 ----
  ("s1_membership_flip",  "RED", m("teardown", "pause", lambda R: tail(R)["gateNames"].__setitem__(2,
                                     dict(tail(R)["gateNames"][2], idiomEntry=True))),           "S1", None),
- ("s1_checked_shrink",   "RED", boot_field("teardown", "pause", 1, ["startAudit", "idiom", "checked"], 15), "S1", None),
- ("s1_checked_variance", "RED", boot_field("teardown", "bossinj", 2, ["startAudit", "idiom", "checked"], 999), "S1", None),
+ # P5e10：J4 新增"审计穷尽数⇄盘上 idiom 模块派生的 ROSTER_PAIRS"⇒ 文件里排在 S1 之前，这两格的实测红点
+ # 自本批起落在 J4（旧钉 S1 见段 234 台账）。S1 自己的牙没被摘：cross_s1_checked_s1（摘掉 J4）仍红在 S1。
+ ("s1_checked_shrink",   "RED", boot_field("teardown", "pause", 1, ["startAudit", "idiom", "checked"], 15), "J4", None),
+ ("s1_checked_variance", "RED", boot_field("teardown", "bossinj", 2, ["startAudit", "idiom", "checked"], 999), "J4", None),
  # ---- A 同表 ----
  ("a_sametable_false",   "RED", boot_field("teardown", "bossinj", 2, ["sameTable"], False),      "A", None),
  ("a_sametable_boot1",   "RED", boot_field("teardown", "pause", 1, ["sameTable"], True),         "A", None),
@@ -217,12 +220,20 @@ CELLS = [
                                     [fake_taint(ID_PH)] + [fake_taint(0x1ea7b)]),                 "G", None),
   ("reg_p_vs_pin",        "REG",  m("control", "pause", lambda R: end(R, 1)["fp"].__setitem__("odd", 1 - end(R, 1)["fp"]["odd"])), "P", None),
  ("reg_d_vs_t",          "REG",  gate_field("teardown", "pause", 1, "g245", ["arrivals"], 27517),  "T", None),
- # ---- BLIND：声明盲区（摘掉指定腿后本格必须绿＝该证据只剩这一条腿）----
- ("blind_dw_depth_pin",  "BLIND", m("doublewrap", "pause", lambda R: end(R, 1)["counters"]["g245"]["rawDepth"].__setitem__("3", 0)), None, "PIN"),
-  ("blind_a_only",        "BLIND", boot_field("no-teardown", "bossinj", 2, ["sameTable"], False),   None, "A"),
-  ("blind_s1_only",       "BLIND", boot_field("no-teardown", "pause", 1, ["startAudit", "idiom", "checked"], 15), None, "S1"),
- ("blind_k_owner_only",  "BLIND", install_row("no-teardown", "bossinj", 2, "n1ee25", "preIsLeftoverMine", False), None, "K"),
- ("blind_e_r2_only",     "BLIND", None,                                                          None, "E"),
+ # ---- P5e10 第二证人对（同一枚突变跑两遍：摘旧腿⇒新腿必须咬／摘新腿⇒旧腿必须咬）----
+ #      旧口径＝单边（只跑摘腿那遍）⇒ 一枚格子可以两条腿都没牙也照样记成 BLIND；本轮 5 枚 BLIND 全填：
+ #      新腿在 p5d2_summarize.js 里都是"两个此前无关系的字段之间的关系"（改名换 tag 不算第二证人）。
+ ("cross_dw_depth_t",     "RED", m("doublewrap", "pause", lambda R: end(R, 1)["counters"]["g245"]["rawDepth"].__setitem__("3", 0)), "T", "PIN"),
+ ("cross_dw_depth_pin",   "RED", m("doublewrap", "pause", lambda R: end(R, 1)["counters"]["g245"]["rawDepth"].__setitem__("3", 0)), "PIN", "T"),
+ ("cross_a_sametable_r",  "RED", boot_field("no-teardown", "bossinj", 2, ["sameTable"], False), "R", "A"),
+ ("cross_a_sametable_a",  "RED", boot_field("no-teardown", "bossinj", 2, ["sameTable"], False), "A", "R"),
+ ("cross_s1_checked_j4",  "RED", boot_field("no-teardown", "pause", 1, ["startAudit", "idiom", "checked"], 15), "J4", "S1"),
+ ("cross_s1_checked_s1",  "RED", boot_field("no-teardown", "pause", 1, ["startAudit", "idiom", "checked"], 15), "S1", "J4"),
+ ("cross_k_owner_r",      "RED", install_row("no-teardown", "bossinj", 2, "n1ee25", "preIsLeftoverMine", False), "R", "K"),
+ ("cross_k_owner_k",      "RED", install_row("no-teardown", "bossinj", 2, "n1ee25", "preIsLeftoverMine", False), "K", "R"),
+ ("cross_e_r2_j4",        "RED", None, "J4", "E"),
+ ("cross_e_r2_e",         "RED", None, "E", "J4"),
+ # ---- BLIND：声明盲区（两路口径；本轮 d2 五枚全填⇒本段暂无格子，口径在 d3 那本仍在用）----
  # ---- P5e1：play_l8 专项（新带自带证人，不是"多跑一份"）----
  ("k_teardown_pre1_l8",  "RED", install_row("teardown", "play_l8", 1, "g245", "preLayers", 1),   "K", None),
  ("dw_nested0_l8",       "RED", gate_field("doublewrap", "play_l8", 1, "g245", ["nested"], 0),   "DW", None),
@@ -247,17 +258,22 @@ def _e_r2_missing(c):
     os.remove(c.path("teardown", "pause", "r2"))
 set_cell("e_r2_drift",   "RED", _e_r2_real,    "E",   None)
 set_cell("e_r2_missing", "RED", _e_r2_missing, "E",   None)
-set_cell("blind_e_r2_only", "BLIND", _e_r2_real, None, "E")
+set_cell("cross_e_r2_j4", "RED", _e_r2_real, "J4", "E")   # 摘掉 E（整份 r2 文本比等）后，r2 的结构面仍被 J4 抓住
+set_cell("cross_e_r2_e",  "RED", _e_r2_real, "E",  "J4")  # 反向：摘掉新腿 J4，旧腿 E 依旧咬得住
 
 def _x_std(gate):
     """三档同量挪（teardown/no-teardown 各 +1、doublewrap +2）⇒ 守恒面与档间等式全不动，
-    只剩"std 门到站 ⇄ p5b168 发布 fixed.gates"这条跨仪器对读会红。"""
+    只剩"std 门到站 ⇄ p5b168 发布 fixed.gates"这条跨仪器对读会红。
+    P5e10：doublewrap 那 +2 改成"两层各 +1"——P5e10 新加了"逐层枚数⇄teardown 到站"这条等式，
+    全记在层 1 上会先撞它（那是本意之外的红，不是跨仪器对读的牙）。"""
     def f(c):
         for mode, delta, side in (("teardown", 1, "r1"), ("teardown", 1, "r2"),   # r2 同步挪＝E 复算腿不动
                                   ("no-teardown", 1, "r1"), ("doublewrap", 2, "r1")):
             p = c.path(mode, "bossinj", side); R = load(p)
             cc = end(R, 1)["counters"][gate]
-            cc["arrivals"] += delta; cc["rawDepth"]["1"] += delta
+            lv = sorted(cc["rawDepth"])
+            for k in lv: cc["rawDepth"][k] += delta // len(lv)   # P5e10：逐层同挪（单层档 +1／双层档每层 +1）
+            cc["arrivals"] += delta
             tail(R)["totalArrivals"][gate] += delta
             save(p, R)
     return f
@@ -271,7 +287,9 @@ def _pin_fp(c):
     for mode in ("control", "teardown"):
         p = c.path(mode, "pause", "r2"); R = load(p); end(R, 1)["fp"]["frameBufSha"] = "f" * 64; save(p, R)
 def _pin_dw_depth(c):
-    """doublewrap 到站直方里塞一枚永不到站的层号：只有 PIN 的 depthKeysDW 认得出来。"""
+    """doublewrap 到站直方里塞一枚永不到站的层号。P5e10 起红点归属＝T（新腿"doublewrap 逐层枚数⇄teardown 到站"
+    在文件里排在 PIN 之前）⇒ 本格 expect 随实测改钉 T；PIN 的 depthKeysDW 自此是**第二**证人（同形格
+    cross_dw_depth_pin 摘掉 T 仍红在 PIN＝那枚字面钉的牙仍在）。"""
     R = load(c.path("doublewrap", "pause")); end(R, 1)["counters"]["gnmi"]["rawDepth"]["9"] = 0
     save(c.path("doublewrap", "pause"), R)
 def _pin_boots(c):
@@ -282,7 +300,7 @@ def _pin_boots(c):
         t = tail(R); t["boots"] -= 1; t["resetFrames"].pop()
         save(p, R)
 set_cell("pin_fp_lastboot",   "RED", _pin_fp,       "PIN", None)
-set_cell("pin_dw_depthkey",   "RED", _pin_dw_depth, "PIN", None)
+set_cell("pin_dw_depthkey",   "RED", _pin_dw_depth, "T", None)   # P5e10 --measure 实测：新腿 T 先红（旧钉 PIN 见段 234）
 set_cell("pin_boots_play_l6",   "REG", _pin_boots,    "B",   None)  # 实测先被 B 腿抓住⇒本腿只剩"读数被钉住"这一层牙
 
 def _pin_boots_l8(c):
@@ -307,33 +325,61 @@ def run_summarize(c, skip=None):
     p = subprocess.run(cmd, cwd=W, capture_output=True, text=True, env=env, timeout=1800)
     return p.returncode, (p.stdout + p.stderr)
 
+def pick(text):
+    """取第一条能被 TAGRE 认出的红行 ⇒ (tag, 首行)；认不出⇒ (None, 末行)。"""
+    for line in text.splitlines():
+        mm = TAGRE.match(line.strip().removeprefix("Error: "))
+        if mm: return mm.group(1), line.strip()
+    return None, (text.strip().splitlines()[-1] if text.strip() else "")
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--measure", action="store_true")
-    ap.add_argument("--out", default="/tmp/p5d2/p5d2_mutate.json"); a = ap.parse_args()
+    ap.add_argument("--out", default="/tmp/p5d2/p5d2_mutate.json")
+    ap.add_argument("--only", default="", help="只跑这些格子（逗号分隔）——用于两路口径复测")
+    ap.add_argument("--no-skip", action="store_true", help="忽略 skip ⇒ 验\"摘掉那条腿之前本格确实红\""); a = ap.parse_args()
     res = []
+    only=[x for x in a.only.split(",") if x]
     for name, role, mut, expect, skip in CELLS:
+        if only and name not in only: continue
+        if a.no_skip: skip=None
         tmp = tempfile.mkdtemp(prefix="p5d2mv_")
         try:
             c = Ctx(tmp); prep(tmp)
             if mut: mut(c)
             rc, text = run_summarize(c, skip=skip)
-            tag = None; msg = ""
-            for line in text.splitlines():
-                mm = TAGRE.match(line.strip().removeprefix("Error: "))
-                if mm: tag = mm.group(1); msg = line.strip(); break
+            tag, msg = pick(text)
             actual = "GREEN" if rc == 0 else (tag or "OTHER")
-            head = (msg or (text.strip().splitlines()[-1] if text.strip() else ""))[:200]
+            head = msg[:200]
+            actualA = msgA = ""
+            if role == "BLIND":
+                # 半边 A＝什么都不摘：必须红在声明的那枚腿（半边 B＝上面那遍 skip，必须转绿）
+                rcA, textA = run_summarize(c, skip=None)
+                tagA, msgA = pick(textA)
+                actualA = "GREEN" if rcA == 0 else (tagA or "OTHER")
             if a.measure:
-                res.append({"cell": name, "role": role, "expect": expect, "skip": skip, "rc": rc,
-                            "actual": actual, "head": head})
-                print("%-24s %-6s skip=%-5s rc=%d actual=%-6s %s" % (name, role, skip, rc, actual, head[:110]))
+                rec = {"cell": name, "role": role, "expect": expect, "skip": skip, "rc": rc,
+                       "actual": actual, "head": head}
+                if role == "BLIND":
+                    rec["no_skip_actual"] = actualA; rec["no_skip_head"] = msgA[:200]
+                res.append(rec)
+                print("%-24s %-6s skip=%-5s rc=%d actual=%-6s%s %s" % (name, role, skip, rc, actual,
+                      (" no-skip=%s" % actualA) if role == "BLIND" else "", head[:110]))
             else:
-                want_green = role in ("BASE", "GREEN", "BLIND")
-                ok = (actual == "GREEN") if want_green else (actual == expect)
-                if ok and actual == "GREEN": verdict = role if role != "GREEN" else "GREEN"
-                elif ok: verdict = "REGISTER" if role == "REG" else "CAUGHT"
-                elif actual == "GREEN": verdict = "BAD"
-                else: verdict = "WRONGGATE"
+                if role == "BLIND":
+                    # 两半都过才判 BLIND；半边 A 绿＝"盲区"其实无人抓（假交底）；
+                    # 半边 A 红在别处＝声明的腿写错；半边 B 仍红＝本格已有第二证人，须改分类（不许留在 BLIND）
+                    if actualA == expect and actual == "GREEN": verdict = "BLIND"
+                    elif actualA == "GREEN": verdict = "BAD"
+                    else: verdict = "WRONGGATE"
+                    head = ("两路口径 A(不摘)=%s B(摘 %s)=%s | %s" % (actualA, skip, actual,
+                            (msgA if actualA not in ("GREEN", expect) else msg)))[:300]
+                else:
+                    want_green = role in ("BASE", "GREEN")
+                    ok = (actual == "GREEN") if want_green else (actual == expect)
+                    if ok and actual == "GREEN": verdict = role if role != "GREEN" else "GREEN"
+                    elif ok: verdict = "REGISTER" if role == "REG" else "CAUGHT"
+                    elif actual == "GREEN": verdict = "BAD"
+                    else: verdict = "WRONGGATE"
                 res.append({"cell": name, "role": role, "expect": expect, "skip": skip, "rc": rc,
                             "actual": actual, "verdict": verdict, "head": head})
                 print("%-24s %-6s skip=%-5s expect=%-6s actual=%-6s %s" % (name, role, skip, expect, actual, verdict))
@@ -345,7 +391,8 @@ def main():
     sha = lambda p: __import__("hashlib").sha256(open(p, "rb").read()).hexdigest()
     meta = {"measuredFirst": True,
             "note": "期望红集合先 --measure 实测后钉；REGISTER＝该腿被别的判据先抓住（如实登记红点归属，不冒充本腿有牙）；"
-                    "BLIND＝摘掉声明的判据后本格转绿＝交底盲区",
+                    "BLIND＝两路口径（什么都不摘必须红在声明腿 ∧ 摘掉该腿必须转绿），两半都在 --measure 里跑过；"
+                    "第二证人对（cross_*）＝同一枚突变跑两遍，摘旧腿红在新腿 ∧ 摘新腿红在旧腿，两半都实测才算两枚独立证人",
             "inputs": {"r1": {m + "_" + b: sha(os.path.join(SRC1, "%s_%s.jsonl" % (m, b))) for m in MODES for b in BANDS},
                        "r2": {m + "_" + b: sha(os.path.join(SRC2, "%s_%s.jsonl" % (m, b))) for m in ("control", "teardown") for b in BANDS}},
             "summarizeSha": sha(os.path.join(W, "tools", "p5d2_summarize.js")),

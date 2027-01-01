@@ -2,7 +2,7 @@
  "schema": "dd2-p5d3-mutate/v1",
  "meta": {
   "measuredFirst": true,
-  "note": "期望红集合先 --measure 实测后钉；REGISTER＝该读数被更早的判据先抓住（如实登记红点归属，不冒充本腿有牙）；BLIND＝摘掉声明的判据后本格转绿＝交底盲区；head 里的 mkdtemp 目录名已归一化（复算口径＝归一后比）",
+  "note": "期望红集合先 --measure 实测后钉；REGISTER＝该读数被更早的判据先抓住（如实登记红点归属，不冒充本腿有牙）；BLIND＝两路口径（什么都不摘必须红在声明腿 ∧ 摘掉该腿必须转绿），两半都在 --measure 里跑过；第二证人对（cross_*）＝同一枚突变跑两遍，摘旧腿红在新腿 ∧ 摘新腿红在旧腿，两半都实测才算两枚独立证人；head 里的 mkdtemp 目录名已归一化（复算口径＝归一后比）",
   "headNormalization": "/tmp/p5d3mv_<rand> -> /tmp/<mkdtemp>",
   "inputs": {
    "r1": {
@@ -11,21 +11,25 @@
     "control_bossinj": "584f45b88b7b376b9be172251fe600fdd721715dda02e4e206ccc659e59e7262",
     "control_play_l4": "f6de70c687a4ff8649a618d4f4de2b2f86cdeb916c60cc3daa4b34ff36245fd7",
     "control_play_l6": "874740c43cb35eb6284ef9123a2b3c1bd29356354a6ce6d6c98ff70db0e75f60",
+    "control_play_l8": "cd3b509b0947c32c5f7671039d56f5a45297895d64795c2fee4a9d0394b3aeb0",
     "teardown_pause": "4119289b7c504c086777f1d6940a3c0eba7a435eb8bbcad7d2b9c6cb18c65c52",
     "teardown_over": "25f7918ebe6719a14198480c42a91ed89353827c03b97c3a1bbe2a3bbbbf106a",
     "teardown_bossinj": "79d7bf8b71aa1682692eb0934e01b3a9222f6774671039fc1e68a351cd850d9c",
     "teardown_play_l4": "72f974db63c8d917663e7532705c982732c9b4d0e5f756ca9b1416f8de53ca58",
     "teardown_play_l6": "950f7821cae0afd7cfe1107a890762739e835bb8432883b582daf96846dddb1a",
+    "teardown_play_l8": "c2c174c7df42a5eff09cd53b645b0590f4e640975a1f3c0d4b2078a3aed5eb98",
     "inert_pause": "1886a2a27f4e82cff5a75255f92e785fe849efbb4407ec5de3477a9e2074e91c",
     "inert_over": "1303a18c733e94be8e2e5721d9e5c81544151112907e087934f450cc5f20e25e",
     "inert_bossinj": "f05cd423b6a5a93f8ae4ad619a721e43ae89b53420ef224f9ad46dc79a63d953",
     "inert_play_l4": "a3f52c7404859a35937b0827a9d53509b9d33f1300aa18ade04cc10a3d1c1e5a",
     "inert_play_l6": "456a904a9a66931d7fcd810978f32d83c8086801dedec9949c746c6001598a33",
+    "inert_play_l8": "e7271c54bca36e12e627b660f3dbff2b9294f5854053762d9666399c79c87e32",
     "quiet_pause": "7f16f2d30deef3579a93f62d0ef8abcfba8057708358e37449823efe9e1921a6",
     "quiet_over": "295ac02155c841515498e5a29a6337f039d6be186f180ce56fb5c5db38336584",
     "quiet_bossinj": "b78d850de93155e7e03a91ada5d7b1deb861483259e2dad1a5b24ddc89ebd7e7",
     "quiet_play_l4": "f24fd930e1e7f19b9f34e3b5381cbe26cb8fe4822a5a43be16a7931b40122c7b",
-    "quiet_play_l6": "65f672b0b2988e04af7b9222b67c0833352ee59e0d900af6ee7d7dc8b9e3adc7"
+    "quiet_play_l6": "65f672b0b2988e04af7b9222b67c0833352ee59e0d900af6ee7d7dc8b9e3adc7",
+    "quiet_play_l8": "2305af13bf5e1107c1b358c28cc20bc8f0cb0d0df6fdd084cb7e5047ea153bd8"
    },
    "r2": {
     "control_pause": "70d42a90e0b3eac48ad0f849982eea05195062d23cc74021ab0ac5dcaeccf151",
@@ -33,14 +37,16 @@
     "control_bossinj": "584f45b88b7b376b9be172251fe600fdd721715dda02e4e206ccc659e59e7262",
     "control_play_l4": "f6de70c687a4ff8649a618d4f4de2b2f86cdeb916c60cc3daa4b34ff36245fd7",
     "control_play_l6": "874740c43cb35eb6284ef9123a2b3c1bd29356354a6ce6d6c98ff70db0e75f60",
+    "control_play_l8": "cd3b509b0947c32c5f7671039d56f5a45297895d64795c2fee4a9d0394b3aeb0",
     "teardown_pause": "4119289b7c504c086777f1d6940a3c0eba7a435eb8bbcad7d2b9c6cb18c65c52",
     "teardown_over": "25f7918ebe6719a14198480c42a91ed89353827c03b97c3a1bbe2a3bbbbf106a",
     "teardown_bossinj": "79d7bf8b71aa1682692eb0934e01b3a9222f6774671039fc1e68a351cd850d9c",
     "teardown_play_l4": "72f974db63c8d917663e7532705c982732c9b4d0e5f756ca9b1416f8de53ca58",
-    "teardown_play_l6": "950f7821cae0afd7cfe1107a890762739e835bb8432883b582daf96846dddb1a"
+    "teardown_play_l6": "950f7821cae0afd7cfe1107a890762739e835bb8432883b582daf96846dddb1a",
+    "teardown_play_l8": "c2c174c7df42a5eff09cd53b645b0590f4e640975a1f3c0d4b2078a3aed5eb98"
    }
   },
-  "summarizeSha": "cfb51b3757f4369a43d87349654b5f0533b737a399427f86bb158ef3dd8fea70",
+  "summarizeSha": "3c445536aa4ebd7c495e9c0b09ef76c4c9d77df4d83b36abb8b5110cd6a87c80",
   "instrumentSha": "785b1f78e6eac5bfa4ce51b4da375f05b0f979fea3ca78c9080658f2cf793297",
   "installerSha": "1564107969017f430c94a931dab9448b8b635854b4e742ea03de5e7751b703d1",
   "staticSha": "43548d526c7bff45413a2e47b8cfd35cfef234eea04ea9a871557e00452c2063"
@@ -357,54 +363,114 @@
    "head": "Error: T teardown/pause gnmi Σ段≠tail 合计"
   },
   {
-   "cell": "blind_a2_only",
-   "role": "BLIND",
-   "expect": null,
+   "cell": "cross_a2_sametable_k",
+   "role": "RED",
+   "expect": "K",
    "skip": "A2",
-   "rc": 0,
-   "actual": "GREEN",
-   "verdict": "BLIND",
-   "head": "MUTATE ok legs ran"
+   "rc": 1,
+   "actual": "K",
+   "verdict": "CAUGHT",
+   "head": "Error: K teardown/bossinj seg0 sameTable=false 却扫出钩（换了实例还带钩＝旗标与扫描矛盾） hooked=20"
   },
   {
-   "cell": "blind_j4_sha_only",
-   "role": "BLIND",
-   "expect": null,
+   "cell": "cross_a2_sametable_a2",
+   "role": "RED",
+   "expect": "A2",
+   "skip": "K",
+   "rc": 1,
+   "actual": "A2",
+   "verdict": "CAUGHT",
+   "head": "Error: A2 teardown/bossinj seg0 复位后实例件换了（table/mem/ppu）"
+  },
+  {
+   "cell": "cross_j4_sha_src",
+   "role": "RED",
+   "expect": "SRC",
    "skip": "J4",
-   "rc": 0,
-   "actual": "GREEN",
-   "verdict": "BLIND",
-   "head": "MUTATE ok legs ran"
+   "rc": 1,
+   "actual": "SRC",
+   "verdict": "CAUGHT",
+   "head": "Error: SRC producerSha 各件互等不符：control/pause=785b1f78e6ea… vs teardown/pause=000000000000…"
+  },
+  {
+   "cell": "cross_j4_sha_j4",
+   "role": "RED",
+   "expect": "J4",
+   "skip": "SRC",
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 teardown/pause producerSha≠盘上仪器"
+  },
+  {
+   "cell": "cross_x_lastfp_pin",
+   "role": "RED",
+   "expect": "PIN",
+   "skip": "X",
+   "rc": 1,
+   "actual": "PIN",
+   "verdict": "CAUGHT",
+   "head": "Error: PIN fpLastCtrlCyc_pause 钉=107209822 实测=107210822"
+  },
+  {
+   "cell": "cross_x_lastfp_x",
+   "role": "RED",
+   "expect": "X",
+   "skip": "PIN",
+   "rc": 1,
+   "actual": "X",
+   "verdict": "CAUGHT",
+   "head": "Error: X pause p5d2末boot⇄quiet末 末态差在 cyc"
   },
   {
    "cell": "blind_t_quiet_only",
    "role": "BLIND",
-   "expect": null,
+   "expect": "T",
    "skip": "T",
    "rc": 0,
    "actual": "GREEN",
    "verdict": "BLIND",
-   "head": "MUTATE ok legs ran"
-  },
-  {
-   "cell": "blind_x_only",
-   "role": "BLIND",
-   "expect": null,
-   "skip": "X",
-   "rc": 0,
-   "actual": "GREEN",
-   "verdict": "BLIND",
-   "head": "MUTATE ok legs ran"
+   "head": "两路口径 A(不摘)=T B(摘 T)=GREEN | MUTATE ok legs ran"
   },
   {
    "cell": "blind_pin_only",
    "role": "BLIND",
-   "expect": null,
+   "expect": "PIN",
    "skip": "PIN",
    "rc": 0,
    "actual": "GREEN",
    "verdict": "BLIND",
-   "head": "MUTATE ok legs ran"
+   "head": "两路口径 A(不摘)=PIN B(摘 PIN)=GREEN | MUTATE ok legs ran"
+  },
+  {
+   "cell": "b_sp_l8",
+   "role": "RED",
+   "expect": "B",
+   "skip": null,
+   "rc": 1,
+   "actual": "B",
+   "verdict": "CAUGHT",
+   "head": "Error: B teardown/play_l8 sig1 sp=fe≠fd（复位序三压栈）"
+  },
+  {
+   "cell": "a2_sametable_false_l8",
+   "role": "RED",
+   "expect": "A2",
+   "skip": null,
+   "rc": 1,
+   "actual": "A2",
+   "verdict": "CAUGHT",
+   "head": "Error: A2 teardown/play_l8 seg0 复位后实例件换了（table/mem/ppu）"
+  },
+  {
+   "cell": "pin_arr_td_g245_l8",
+   "role": "RED",
+   "expect": "PIN",
+   "skip": null,
+   "rc": 1,
+   "actual": "PIN",
+   "verdict": "CAUGHT",
+   "head": "Error: PIN arr_teardown_g245_play_l8 钉=96092 实测=96093"
   },
   {
    "cell": "green_prg",
@@ -449,9 +515,9 @@
  ],
  "tally": {
   "BASE": 1,
-  "CAUGHT": 29,
+  "CAUGHT": 38,
   "REGISTER": 1,
-  "BLIND": 5,
+  "BLIND": 2,
   "GREEN": 4
  }
 }

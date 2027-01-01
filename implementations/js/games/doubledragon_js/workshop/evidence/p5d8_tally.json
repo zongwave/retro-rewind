@@ -1,6 +1,6 @@
 {
  "tally": {
-  "ledger_files": 157,
+  "ledger_files": 158,
   "line_kinds": {
    "comment_lines": 1074,
    "prose_sha_lines": 27,
@@ -9,27 +9,27 @@
    "ambiguous": 176
   },
   "machine_formats": {
-   "hex__path": 1359,
+   "hex__path": 1356,
    "sha256_kw__hex__path": 54,
    "hex__size__path": 68,
    "hex__path__size": 81,
    "label__hex__path": 17,
    "key__hex__path": 235
   },
-  "entries_machine": 1814,
+  "entries_machine": 1811,
   "entry_verdicts": {
-   "match": 1361,
-   "mismatch": 24,
+   "match": 1362,
+   "mismatch": 20,
    "not_a_path": 0,
    "missing_abs_local_tmp": 202,
    "missing_uncommitted": 227,
    "outside_repo": 0,
-   "verdict_sum": 1814
+   "verdict_sum": 1811
   },
-  "manifest_paths": 1283,
-  "cross_ledger_conflicts": 15,
+  "manifest_paths": 1288,
+  "cross_ledger_conflicts": 11,
   "ledgers_by_class": {
-   "A1_canon_verifiable": 67,
+   "A1_canon_verifiable": 68,
    "A2_noncanon_verifiable": 15,
    "B_partial": 47,
    "C_no_machine_entry": 11,
@@ -132,17 +132,6 @@
    ]
   },
   {
-   "path": "tools/p5d2_mutate.py",
-   "shas": [
-    "52dc550b77a6fa3e4e996e5e2e413610412f7de1a7c1996d3d66fbc6284a448a",
-    "f42f192c94fdb98ac277531e1f2c89011c1355b094ca4f4e1becd9340f3958ef"
-   ],
-   "counts": [
-    1,
-    2
-   ]
-  },
-  {
    "path": "tools/p5d2_run_all.sh",
    "shas": [
     "026d6938bde8c6124c3c67002eb0b581cc3b48e98b399a644995c36bb372c975",
@@ -154,43 +143,10 @@
    ]
   },
   {
-   "path": "tools/p5d2_summarize.js",
-   "shas": [
-    "138c9e346f8f0cf7d2eb1e43d74691005c91bbee92fc62a2a3a5b8fbe7365383",
-    "897a843ca0f0a8a056e6256cda55dbb0495205923beb77ae4265d958818b4d8a"
-   ],
-   "counts": [
-    2,
-    1
-   ]
-  },
-  {
-   "path": "tools/p5d3_mutate.py",
-   "shas": [
-    "016e09dba890b4e1d4edad2e757b021f37d7d1f4b33f015bf92b30d317a27c7c",
-    "91eb4277b1ad8b33812c3788c6001e497a16b8c86ff0e1e945cfb66a3f31a43f"
-   ],
-   "counts": [
-    2,
-    1
-   ]
-  },
-  {
    "path": "tools/p5d3_run_all.sh",
    "shas": [
     "7daec44c483a333efb8eccad7d68e980de6f6493b705e35be63df356a129e39f",
     "f6a23fd11dac73fcec31f6c942b175d95f66f029f24bd8dd79d813eb0bb52d38"
-   ],
-   "counts": [
-    2,
-    1
-   ]
-  },
-  {
-   "path": "tools/p5d3_summarize.js",
-   "shas": [
-    "1628b4830adc29b4ef6e2374e9f644dadcd155b19b9c35629482694cad93e478",
-    "cfb51b3757f4369a43d87349654b5f0533b737a399427f86bb158ef3dd8fea70"
    ],
    "counts": [
     2,

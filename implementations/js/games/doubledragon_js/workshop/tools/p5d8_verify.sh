@@ -25,18 +25,18 @@ mkdir -p "$OUT"
 
 # ---------- 期望值（2026-12-31 定版；改＝记账） ----------
 EXP_NODE_MAJOR=22
-EXP_LEDGERS=157
-EXP_ENTRIES=1814
-EXP_ENTRY_MATCH=1361
-EXP_ENTRY_MISMATCH=24
+EXP_LEDGERS=158
+EXP_ENTRIES=1811
+EXP_ENTRY_MATCH=1362
+EXP_ENTRY_MISMATCH=20
 EXP_MISSING_ABS=202
 EXP_MISSING_UNCOMMITTED=227
 EXP_OUTSIDE_REPO=0
 EXP_AMBIGUOUS=176
 EXP_DECLARE_ONLY=108
-EXP_MANIFEST=1283
-EXP_CONFLICTS=15
-EXP_REPIN=15                                     # P5d8b：冲突路径现值钉条数（＝EXP_CONFLICTS，改任一条另一条必红）
+EXP_MANIFEST=1288
+EXP_CONFLICTS=11
+EXP_REPIN=11                                     # P5d8b：冲突路径现值钉条数（＝EXP_CONFLICTS，改任一条另一条必红）
 # 负对照台账：四份"零裸格式行"（p5d5 同类缺陷）＋两份"含现值不符条目"
 NEG_LEDGERS="evidence/p100_checksums.txt evidence/p116_checksums.txt evidence/p5b123_checksums.txt evidence/p5b125_checksums.txt evidence/p5b121_checksums.txt evidence/p5b87_checksums.txt"
 ARTIFACTS="p5d8_ledger_census.jsonl p5d8_ledger_entries.jsonl p5d8_current.sha256 p5d8_tally.json p5d8_ambiguous.txt p5d8_declare_only.txt"

@@ -82,6 +82,25 @@ if(!SKIP.has("J4")) for(const [band,tp,fr,res] of BANDS) for(const label of ["co
   if(T.sigCount!==expSigs) bad("J4",label+"/"+band+" sigCount≠"+expSigs);
   if(F.sigs[0].kind!=="power-on") bad("J4",label+"/"+band+" 首枚 sig 不是开机复位");
 }
+/* —— SRC 同源腿（P5e10 新增）——
+   J4 核"运行流里的 sha ⇄ **盘上**件"（改盘上仪器/带子会红）；本腿核"**六份运行流之间的 sha 互等**"
+   （只改某一份流里的 sha 会红）。两条关系不同 ⇒ 摘掉 J4 之后"单份流的来路被改"仍有证人
+   （＝blind_j4_sha_only 的第二腿）；反过来只重录盘上件而六份流没重跑 ⇒ 只有 J4 红、SRC 不红。
+   口径＝互等而非"等于某个字面值"，故仪器换版不必改本腿（换版后六份流一起重跑即可）。 */
+{ const seenSRC={};
+  const noteSRC=(k,v,where)=>{ if(typeof v!=="string"||!v) return;
+    if(seenSRC[k]===undefined) seenSRC[k]=[v,where];
+    else if(seenSRC[k][0]!==v) bad("SRC",k+" 各件互等不符："+seenSRC[k][1]+"="+seenSRC[k][0].slice(0,12)+"… vs "+where+"="+v.slice(0,12)+"…"); };
+  for(const [band] of BANDS){
+    for(const label of ["control","teardown","inert","quiet"]){ const T=FILES[band][label].tail;
+      noteSRC("producerSha",T.producerSha,label+"/"+band); noteSRC("installerSha",T.installerSha,label+"/"+band);
+      noteSRC("staticSha",T.staticSha,label+"/"+band);
+      /* tapeSha 按**带**互等（每带各有自己的带子），仪器 sha 三枚跨带互等（同一份仪器跑全部 24 份流） */
+      noteSRC("tapeSha@"+band,T.tapeSha,label); }
+    for(const label of ["control","teardown"]){ const raw=R2FILES[band+"|"+label]; if(!raw) continue;
+      const t2=raw.trim().split("\n").map(l=>JSON.parse(l)).find(r=>r.t==="tail"); if(!t2) continue;
+      for(const k of ["producerSha","installerSha","staticSha"]) noteSRC(k,t2[k],"r2:"+label+"/"+band);
+      noteSRC("tapeSha@"+band,t2.tapeSha,"r2:"+label); } } }
 /* —— B 复位事实 —— */
 if(!SKIP.has("B")) for(const [band,tp,fr,res] of BANDS) for(const label of ["control","teardown","inert","quiet"]){
   const F=FILES[band][label],want=label==="quiet"?[]:res;
@@ -126,6 +145,12 @@ if(!SKIP.has("A2")) for(const [band] of BANDS) for(const label of ["control","te
     if(!e.sameTable||!e.sameMem||!e.samePpu) bad("A2",label+"/"+band+" seg"+e.s+" 复位后实例件换了（table/mem/ppu）");
 /* —— K 审计 —— */
 if(!SKIP.has("K")) for(const [band] of BANDS){
+  /* P5e10 第二证人（摘 A2 仍红）：A2 腿核的是"复位后是否换实例"这三枚旗标本身；
+     本支核旗标与**另一枚独立读数**的关系——换了新实例（sameTable=false）那次审计的全表钩数必须 0，
+     旗标说换了表、扫描却仍数到钩 ⇒ 两读数矛盾。（正对照下 sameTable 恒 true ⇒ 本支恒不触发。） */
+  for(const label of ["control","teardown","inert","quiet"]) for(const e of FILES[band][label].segends)
+    if(e.sameTable===false&&e.table.hooked!==0)
+      bad("K",label+"/"+band+" seg"+e.s+" sameTable=false 却扫出钩（换了实例还带钩＝旗标与扫描矛盾） hooked="+e.table.hooked);
   for(const label of ["control","quiet","inert"]){
     const F=FILES[band][label];
     for(const e of [F.runstart,...F.segends]) if(e.table.hooked!==0) bad("K",label+"/"+band+" 不挂钩档全表钩数≠0");
@@ -239,6 +264,7 @@ const PIN={
   prgBeforeEv0_pause:"8,9,14,15",
   prgAfterEv0_pause:"12,13,14,15",
   fpLastCtrl_pause:"75ec0b578b8f0bc7fe803bf39ac6dad883f3d760cc01cac2970fdb07c3fe2554",
+  fpLastCtrlCyc_pause:107209822,
   /* over */
   sigs_over:2,
   segs_over:2,
@@ -247,6 +273,7 @@ const PIN={
   prgBeforeEv0_over:"8,9,14,15",
   prgAfterEv0_over:"12,13,14,15",
   fpLastCtrl_over:"a0b1cbbeb8ffa65f4c9ab297a8fffdd618c826fc50109051ba8e4d05235b4a98",
+  fpLastCtrlCyc_over:604544172,
   /* bossinj */
   sigs_bossinj:2,
   segs_bossinj:2,
@@ -255,6 +282,7 @@ const PIN={
   prgBeforeEv0_bossinj:"4,5,14,15",
   prgAfterEv0_bossinj:"12,13,14,15",
   fpLastCtrl_bossinj:"74b6fbb62c4fc0a982983217669fccab0e09c806667223d4f5d973d78f40e4eb",
+  fpLastCtrlCyc_bossinj:1786830037,
   /* play_l4 */
   sigs_play_l4:3,
   segs_play_l4:3,
@@ -263,6 +291,7 @@ const PIN={
   prgBeforeEv0_play_l4:"12,13,14,15",
   prgAfterEv0_play_l4:"12,13,14,15",
   fpLastCtrl_play_l4:"35291a3c46443ef3446ff79cd0c2e3c313830eca5306bc04ae64ac0da8a1b69a",
+  fpLastCtrlCyc_play_l4:1965513046,
   /* play_l6 */
   sigs_play_l6:4,
   segs_play_l6:4,
@@ -271,6 +300,7 @@ const PIN={
   prgBeforeEv0_play_l6:"4,5,14,15",
   prgAfterEv0_play_l6:"12,13,14,15",
   fpLastCtrl_play_l6:"89b442aca9f50f599e57519a9560e7c138b5398d6f2241f84847a4b0ce8a7f4a",  /* play_l8（P5e1 新增带；全部 --dump-pin 实测回填，2026-12-31）*/
+  fpLastCtrlCyc_play_l6:2739806056,
   sigs_play_l8:4,
   segs_play_l8:4,
   arr_teardown_g245_play_l8:96092,
@@ -278,6 +308,7 @@ const PIN={
   prgBeforeEv0_play_l8:"12,13,14,15",
   prgAfterEv0_play_l8:"12,13,14,15",
   fpLastCtrl_play_l8:"0fce088edf2e5aec635e9b387b837eee6de847364e74a94cf5ace066124aa43f",
+  fpLastCtrlCyc_play_l8:2858928067,
 };
 const measured={};
 for(const [band] of BANDS){ const T=FILES[band].teardown, C=FILES[band].control;
@@ -288,8 +319,11 @@ for(const [band] of BANDS){ const T=FILES[band].teardown, C=FILES[band].control;
   measured["prgBeforeEv0_"+band]=T.segends[0].prg;           /* 首次复位前的 mapper（S 登记面被钉住）*/
   measured["prgAfterEv0_"+band]=T.segends[1]?T.segends[1].prg:""; /* 游戏 init 重刷 mapper 的落点 */
   measured["fpLastCtrl_"+band]=C.segends.at(-1).fp.ramFbSha; /* 不挂钩档末态（RAM+帧缓冲）摘要 */
+  measured["fpLastCtrlCyc_"+band]=C.segends.at(-1).fp.cyc;   /* P5e10：不挂钩档末态时钟——X 腿比的是
+   跨仪器**整幅 fp**，此前没有任何一枚 PIN 键钉过末态时钟 ⇒ 四件同步改时钟的漂移（X 摘掉即无人问）
+   现由本键兜住（＝blind_x_only 的第二腿）。 */
 }
-const PINKEYS=["sigs","segs","arr_teardown_g245","arr_teardown_gnmi","prgBeforeEv0","prgAfterEv0","fpLastCtrl"];
+const PINKEYS=["sigs","segs","arr_teardown_g245","arr_teardown_gnmi","prgBeforeEv0","prgAfterEv0","fpLastCtrl","fpLastCtrlCyc"];
 if(DUMPPIN){ console.log(JSON.stringify(measured,null,1)); process.exit(0); }
 if(!SKIP.has("PIN")) for(const k of Object.keys(PIN))
   if(String(PIN[k])!==String(measured[k])) bad("PIN",k+" 钉="+PIN[k]+" 实测="+measured[k]);
@@ -316,7 +350,7 @@ if(OUT){ fs.writeFileSync(path.isAbsolute(OUT)?OUT+".json":path.join(W,OUT+".jso
       return "| "+band+" | "+res.join(",")+" | "+F.teardown.tail.sigCount+" | "+F.teardown.segends.length+
         " | "+F.teardown.tail.totalArrivals.g245+"/"+F.teardown.tail.totalArrivals.gnmi+"/"+F.teardown.tail.totalArrivals.n1eddb+
         " | ok | ok |"; }))
-    .concat(["","## 判据","J4 来路 sha 族＋带/帧/mode/事件表/门名册；B 复位事实（sig 数＝1+事件、sp=fd∧pc=vec∧i=1、同帧消费、inert 只有开机一枚）；D 逐段逐门 depth 恒 1∧nested 0∧origKind pristine∧control 类全 0；A2 复位后 table/mem/ppu 同一枚（不换实例）；K 审计点钩数（teardown=20／其余=0）＋idiom 零污染；R 拆钩 20 行全写回＋拆完全表 0；T Σ段＝tail 合计；P 逐段指纹 ctrl⇄td 逐字段等 ∧ quiet⇄inert 末态等；E r1⇄r2 逐行；X 跨仪器同帧快照（boots>1 带比 p5d2boot1⇄seg0；boots=1 带比末态 quiet/inert）；PIN 实测钉。","","## 只登记不作判据（声明盲区）","S 登记：逐事件 mapper prg 复位前⇄后迁移（游戏 init 重刷 mapper 的成像，本批只登记）；RAM 内容跨 RES 的逐字节 diff（本批只证同一块内存对象，不裁内容哪些被游戏 init 改写）；APU 通道跨 RES 状态；oracle（jsnes）对 RES 路未对拍——jsnes 无同粒度「只拉 RES 线」的原语，本批复核=instrumentation 层事实，不裁真机复位行为；inert 只证 bus.requestReset 在本 board 无消费者，不裁真机 RESET 按钮语义。",""].join("\n"),"\n");
+    .concat(["","## 判据","J4 来路 sha 族＋带/帧/mode/事件表/门名册；SRC 同源腿（P5e10 新增：六份运行流**之间**的 producer/installer/static sha 跨带互等＋tapeSha 按带互等——与 J4 的「运行流⇄盘上件」是两条不同关系）；B 复位事实（sig 数＝1+事件、sp=fd∧pc=vec∧i=1、同帧消费、inert 只有开机一枚）；D 逐段逐门 depth 恒 1∧nested 0∧origKind pristine∧control 类全 0；A2 复位后 table/mem/ppu 同一枚（不换实例）；K 审计点钩数（teardown=20／其余=0）＋idiom 零污染＋旗标⇄扫描互咬＝sameTable=false 则全表钩数必须 0（P5e10 给 A2 补的第二证人）；R 拆钩 20 行全写回＋拆完全表 0；T Σ段＝tail 合计；P 逐段指纹 ctrl⇄td 逐字段等 ∧ quiet⇄inert 末态等；E r1⇄r2 逐行；X 跨仪器同帧快照（boots>1 带比 p5d2boot1⇄seg0；boots=1 带比末态 quiet/inert）；PIN 实测钉（P5e10 加第 8 键 fpLastCtrlCyc_<band>＝不挂钩档末态时钟，给 X 补的第二证人）。","","## 只登记不作判据（声明盲区）","S 登记：逐事件 mapper prg 复位前⇄后迁移（游戏 init 重刷 mapper 的成像，本批只登记）；RAM 内容跨 RES 的逐字节 diff（本批只证同一块内存对象，不裁内容哪些被游戏 init 改写）；APU 通道跨 RES 状态；oracle（jsnes）对 RES 路未对拍——jsnes 无同粒度「只拉 RES 线」的原语，本批复核=instrumentation 层事实，不裁真机复位行为；inert 只证 bus.requestReset 在本 board 无消费者，不裁真机 RESET 按钮语义。",""].join("\n"),"\n");
   const SBLOCK=["## mapper 迁移登记（S 腿，只登记不判据）","",
     "| 带 | 事件 | 复位前 prg | 复位后首段末 prg | prgSel |","|---|---|---|---|---|"]
     .concat(SREG.map(r=>"| "+r.band+" | "+r.event+" | "+r.prgBefore+" | "+r.prgAfter

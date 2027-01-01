@@ -110,6 +110,12 @@ for(const [band,tape,frames,boots] of BANDS){ B[band]={};
 /* J4：四档共用同一份仪器字节 */
 { const set=new Set(); for(const band of Object.keys(B)) for(const m of MODES) set.add(B[band][m].tail.producerSha);
   if(set.size!==1) bad("J4","四档 producerSha 不全等："+[...set].join(",")); }
+/* P5e10 第二证人（摘 S1 仍红）：startAudit.idiom.checked（仪器自报"我扫了多少条名册"）
+   ⇄ ROSTER_PAIRS（**本件从盘上 idiom 模块现算**的例程对数）。与 S1 的分野＝S1 只做运行时三方核
+   （在册性⇄冻结字面⇄运行时名册＋checked 的下界与各档全等），本支比的是盘上派生件 ⇒ 两腿来源不同。 */
+{ for(const band of Object.keys(B)) for(const m of MODES) for(const r of B[band][m].boots){
+    const c=r.startAudit.idiom.checked;
+    if(c!==ROSTER_PAIRS) bad("J4","审计穷尽数⇉盘上 idiom 模块派生例程对数不符 "+band+"/"+m+" b="+r.b+" checked="+c+"≠"+ROSTER_PAIRS); } }
 /* S1：审计面穷尽（全名册条数，不只门） */
 { const seen=new Set(); for(const band of Object.keys(B)) for(const m of MODES) for(const r of B[band][m].boots){
     const c=r.startAudit.idiom.checked; seen.add(c);
@@ -152,6 +158,11 @@ if(!SKIP.has("DW")) for(const band of Object.keys(B)) for(const e of B[band].dou
 /* R 全表残留腿 */
 for(const band of Object.keys(B)) for(const m of MODES) for(const r of B[band][m].boots){
   const st=r.startAudit.table;
+  /* P5e10 第二证人（摘 A 仍红）：仪器自报的"表实例身份"旗标必须与"整张编译表扫描"的读数互咬——
+     换了新表（sameTable=false）就不可能带着上一 boot 装的钩 ⇒ 全表钩数必须 0。
+     A 腿只核旗标本身（boot≥2 恒 true），本支核旗标与另一枚**独立读数**的关系。 */
+  if(r.sameTable===false&&st.hooked!==0)
+    bad("R","sameTable=false 却扫出钩（换了表还带钩＝旗标与扫描矛盾） "+band+"/"+m+" b="+r.b+" hooked="+st.hooked);
   if(m==="control"){ if(st.hooked!==0) bad("R","control 档全表扫出钩 "+band+" b="+r.b+" hooked="+st.hooked); }
   if(m==="teardown"){ if(st.hooked!==0) bad("R","teardown 档 boot 起手仍有钩 "+band+" b="+r.b+" hooked="+st.hooked);
     if(r.install.table.hooked!==NGATES) bad("R","teardown 装钩后全表钩数≠门数 "+band+" b="+r.b+" "+r.install.table.hooked); }
@@ -161,7 +172,11 @@ for(const band of Object.keys(B)) for(const m of MODES) for(const r of B[band][m
     if(st.hooked!==want) bad("R","no-teardown 起表残留数不符 "+band+" b="+r.b+" hooked="+st.hooked+" 期望 "+want);
     if(want&&st.tags["ours:p5d2-no-teardown"]!==want) bad("R","no-teardown 遗留钩归属非自家 "+band+" b="+r.b+" "+canon(st.tags));
     const pre1=r.install.rows.filter(x=>x.preLayers>0).length;
-    if(st.hooked!==pre1) bad("R","起表全表钩数⇉逐门装前层数不符 "+band+" b="+r.b+" 全表 "+st.hooked+"/逐门 "+pre1); }
+    if(st.hooked!==pre1) bad("R","起表全表钩数⇉逐门装前层数不符 "+band+" b="+r.b+" 全表 "+st.hooked+"/逐门 "+pre1);
+    /* P5e10 第二证人（摘 K 仍红）：逐门"这枚遗留钩是不是自家留的"的判定枚数，必须等于全表扫描里
+       自家钩的枚数（K 腿逐门核判定值本身，本支核判定枚数与独立扫描枚数的关系）。 */
+    const mine1=r.install.rows.filter(x=>x.preIsLeftoverMine===true).length;
+    if(st.hooked!==mine1) bad("R","逐门遗留归属枚数⇉全表自家钩数不符 "+band+" b="+r.b+" 归属 "+mine1+"/全表 "+st.hooked); }
   if(m==="doublewrap"&&r.install.table.hooked!==NGATES) bad("R","doublewrap 装完全表钩数≠门数 "+band+" b="+r.b);
   if(r.b===1&&m!=="control"&&st.hooked!==0) bad("R","boot1 起手全表不该有钩 "+band+"/"+m);}
 for(const band of Object.keys(B)) for(const m of ["teardown","no-teardown"]) for(const e of B[band][m].ends){
@@ -205,12 +220,26 @@ for(const band of Object.keys(B)) for(const m of ["teardown","no-teardown"]) for
 for(const band of Object.keys(B)) for(const m of MODES){ const d=B[band][m];
   for(const g of NAMES){ let s=0; for(const e of d.ends) s+=e.counters[g].arrivals;
     if(s!==d.tail.totalArrivals[g]) bad("T","Σboot 到站≠tail 合计 "+band+"/"+m+" "+g+" "+s+"≠"+d.tail.totalArrivals[g]); }
+  /* P5e10 第二证人（摘 PIN 仍红）：ΣrawDepth⇄到站 这条守恒律原先只查 teardown／no-teardown 两档 ⇒
+     doublewrap 档把层号直方的**值**改掉（键名不动 ⇒ depthKeys 那类"只看键名"的钉看不见）无人问，
+     control 档的空直方同样没有读者。现对四档全查＝一条守恒律不该按档位挑着用。 */
+  for(const e of d.ends) for(const g of NAMES){ const c=e.counters[g];
+    if(sumv(c.rawDepth)!==c.arrivals) bad("T","ΣrawDepth≠到站 "+band+"/"+m+" b="+e.b+" "+g+" "+sumv(c.rawDepth)+"≠"+c.arrivals); }
   if(m==="no-teardown") for(const e of d.ends) for(const g of NAMES)
     if(e.counters[g].arrivals!==B[band].teardown.endByB[e.b].counters[g].arrivals)
       bad("T","no-teardown 与 teardown 到站不符 "+band+" b="+e.b+" "+g);
   if(m==="doublewrap") for(const e of d.ends) for(const g of NAMES){ const a=e.counters[g].arrivals,
         t=B[band].teardown.endByB[e.b].counters[g].arrivals;
-    if(a!==2*t) bad("T","doublewrap 到站≠2×teardown "+band+" b="+e.b+" "+g+" "+a+"/"+t); } }
+    if(a!==2*t) bad("T","doublewrap 到站≠2×teardown "+band+" b="+e.b+" "+g+" "+a+"/"+t);
+    /* P5e10 第二证人（摘 PIN 仍红）：doublewrap 层号直方的**逐层枚数** ⇄ 同带同 boot 同门在 teardown 档的到站枚数。
+       物理依据＝包裹两层不改变"这枚门被调了多少次"，每一层看到的调用数都等于单层档的到站数（行为等价由 P 腿
+       的 fp 逐字段等式兜住）。旧口径对"塞一枚永不到站的层号（值为 0）"全盲：ΣrawDepth＝到站 与 2× 两式都只加总，
+       键名面只有 PIN 的 depthKeysDW 字面钉认得⇒现在多一枚与 teardown 那次跑的直方对读，不必只靠字面钉。 */
+    const td1=B[band].teardown.endByB[e.b].counters[g];
+    for(const k of Object.keys(e.counters[g].rawDepth)){
+      if(td1.arrivals===0){ bad("T","teardown 档 0 到站而 doublewrap 出现层号 "+band+" b="+e.b+" "+g+" 层"+k); continue; }
+      if(e.counters[g].rawDepth[k]!==td1.arrivals)
+        bad("T","doublewrap 逐层枚数≠teardown 到站 "+band+" b="+e.b+" "+g+" 层"+k+" "+e.counters[g].rawDepth[k]+"≠"+td1.arrivals); } } }
 /* P 扰动腿 */
 if(!SKIP.has("P")) for(const band of Object.keys(B)) for(const m of ["teardown","no-teardown","doublewrap"])
   for(const e of B[band][m].ends){ const c=B[band].control.endByB[e.b]; if(!c) continue;
@@ -222,6 +251,21 @@ if(R2&&!SKIP.has("E")) for(const [band,tape,frames,boots] of BANDS) for(const m 
   if(!fs.existsSync(b)){ bad("E","缺 r2 复跑 "+b); continue; }
   const ra=read(a).map(canon).join("\n"), rb=read(b).map(canon).join("\n");
   if(ra!==rb) bad("E","r1⇄r2 运行流不逐字等 "+band+"/"+m); }
+/* P5e10 第二证人（摘 E 仍红）：r2 复跑件此前**只有 E 一枚读者**（整份文本比等）⇒ r2 的结构自洽
+   没有第二个观察者，落在结构面上的单点漂移只要 E 不比就直接绿过去。这里给 r2 补上 J4 的结构面：
+   行数⇄tail、b 序连续、resetsSeen⇄b、每枚 boot 的起始帧⇄tail.resetFrames、末 boot 结束帧⇄带帧数。
+   （缺件不在本支报——那是 E 的判据，别把两腿的红因搅在一处。） */
+if(R2) for(const [band,tape,frames,boots] of BANDS) for(const m of ["control","teardown"]){
+  const fp2=path.join(R2,m+"_"+band+".jsonl"); if(!fs.existsSync(fp2)) continue;
+  const rows2=read(fp2), t2=rows2.find(r=>r.t==="tail"); if(!t2){ bad("J4","r2 无 tail "+fp2); continue; }
+  if(t2.boots!==1+t2.resetFrames.length) bad("J4","r2 boots⇄resets 不符 "+band+"/"+m);
+  if(t2.frames!==frames||t2.band!==band||t2.mode!==m) bad("J4","r2 带/帧/档标签不符 "+band+"/"+m);
+  const bs2=rows2.filter(r=>r.t==="boot"), es2=rows2.filter(r=>r.t==="bootend");
+  if(bs2.length!==t2.boots||es2.length!==t2.boots) bad("J4","r2 boot/bootend 行数⇉boots "+band+"/"+m);
+  for(const r of bs2){ const want=r.b===1?0:t2.resetFrames[r.b-2];
+    if(r.resetsSeen!==r.b-1) bad("J4","r2 resetsSeen⇉boot 序号 "+band+"/"+m+" b="+r.b);
+    if(r.f!==want) bad("J4","r2 boot 起始帧⇉tail.resetFrames 不符 "+band+"/"+m+" b="+r.b+" f="+r.f+"≠"+want); }
+  if(es2.length&&es2[es2.length-1].f!==frames) bad("J4","r2 末 boot 结束帧≠带帧数 "+band+"/"+m); }
 /* X 交叉对读：std 八门 ⇄ p5b168 发布 fixed.gates */
 if(!SKIP.has("X")) for(const band of ["pause","over","bossinj"]){ if(!B[band]) continue;
   const pub=p168.bands[band]; if(!pub) throw new Error("X p5b168 发布件里没有带 "+band);
@@ -696,13 +740,15 @@ if(OUT){ const base=path.isAbsolute(OUT)?OUT:path.join(W,OUT);
   for(const band of Object.keys(B)){ const d=B[band], m=measured[band];
     hd.push(`| ${band} | ${m.boots} | ${STDNAMES.map(g=>m.stdArrivalsTeardown[g]).join("/")} | ${STDNAMES.map(g=>m.stdArrivalsDW[g]).join("/")} | ${m.noTeardownLeftover} | ${m.taintGenPerBoot.join("/")} | ${m.repairedPerBoot.join("/")} | ${m.tableHookedAfterUninstall} |`); }
   const md=[...hd,"","## 判据",
-   "J4 来路 sha 族＋带/帧/mode/门族＋boots⇄resets＋boot·bootend 行数⇄boots＋门名册⇄冻结名册；",
+   "J4 来路 sha 族＋带/帧/mode/门族＋boots⇄resets＋boot·bootend 行数⇄boots＋门名册⇄冻结名册"
+   +"＋审计穷尽数 checked⇄**盘上** idiom 模块现算的例程对数＋r2 复跑件结构面（P5e10 第二证人）；",
    "S1 名册腿（在册性三方核＋审计面穷尽 checked⇄全名册条数）；A 同表腿（boot≥2 同一张 cpu.compiled）；",
    "B boot 数腿（1/1/2/3/4 带各自 boots⇄预期）；D depth 腿（装后 1 层∧跑完复验 1 层∧到站层数恒 1∧nested 0∧origKind 全 pristine）；",
    "K 遗留腿（teardown 装前恒 0；no-teardown boot≥2 非 idiom 门 1／idiom 门 0，且遗留钩归属＝自家）；",
-   "R 全表残留腿（整张编译表扫钩：teardown 每 boot 拆钩后 0 枚／下一 boot 起手 0 枚；no-teardown boot≥2 起手只剩**非 idiom 门那 9 枚**自家钩——idiom 门那 11 枚的钩没消失，是从表上转嫁给 shell.__idioOrig／mod.gen，由 G 腿接手；起表全表钩数还须⇄逐门装前层数逐枚对上）；",
+   "R 全表残留腿（整张编译表扫钩：teardown 每 boot 拆钩后 0 枚／下一 boot 起手 0 枚；no-teardown boot≥2 起手只剩**非 idiom 门那 9 枚**自家钩——idiom 门那 11 枚的钩没消失，是从表上转嫁给 shell.__idioOrig／mod.gen，由 G 腿接手；起表全表钩数还须⇄逐门装前层数逐枚对上；旗标⇄扫描互咬＝sameTable=false 则全表钩数必须 0；逐门遗留归属枚数⇄全表自家钩数（后两支＝P5e10 给 A／K 补的第二证人））；",
    "G idiom 生命周期腿（teardown 污染 0 枚且 repair 0 次；no-teardown boot≥2 污染＝11 枚 idiom 门×2 处且修完归零；doublewrap 同样污染但**不修**⇒ 2 层污染件原样留到 boot 末）；",
-   "T 守恒腿（Σboot＝tail 合计∧ΣrawDepth＝到站∧no-teardown⇄teardown 等∧doublewrap＝2×）；",
+   "T 守恒腿（Σboot＝tail 合计∧ΣrawDepth＝到站（P5e10 起四档全查，不再只查 teardown／no-teardown）"
+   +"∧no-teardown⇄teardown 等∧doublewrap＝2×∧doublewrap **逐层枚数**⇄同带同 boot 同门的 teardown 到站（P5e10 给 PIN 的层号直方补的第二证人））；",
    "P 扰动腿（四档逐 boot 行为指纹⇄control 逐字段等）；E 复算腿（r1⇄r2 逐行等）；",
    "X 交叉对读（std 八门⇄p5b168 发布 fixed.gates，三带逐门等）；PIN（"+PINKEYS.length+" 键×"+Object.keys(B).length+" 实测钉）；",
    "DW（doublewrap 负对照：装后 2 层∧到站见 2 层∧nested>0∧hooked 桶非空∧boot≥2 装前就看见上一 boot 留的 2 层＝审计有牙的证人）。","",

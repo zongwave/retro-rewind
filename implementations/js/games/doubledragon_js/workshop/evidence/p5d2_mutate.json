@@ -2,46 +2,52 @@
  "schema": "dd2-p5d2-mutate/v1",
  "meta": {
   "measuredFirst": true,
-  "note": "期望红集合先 --measure 实测后钉；REGISTER＝该腿被别的判据先抓住（如实登记红点归属，不冒充本腿有牙）；BLIND＝摘掉声明的判据后本格转绿＝交底盲区",
+  "note": "期望红集合先 --measure 实测后钉；REGISTER＝该腿被别的判据先抓住（如实登记红点归属，不冒充本腿有牙）；BLIND＝两路口径（什么都不摘必须红在声明腿 ∧ 摘掉该腿必须转绿），两半都在 --measure 里跑过；第二证人对（cross_*）＝同一枚突变跑两遍，摘旧腿红在新腿 ∧ 摘新腿红在旧腿，两半都实测才算两枚独立证人",
   "inputs": {
    "r1": {
-    "control_pause": "b1dd7208a8719c94b030d899ff8e11b398495da9c9ebe535df730cea28344179",
-    "control_over": "0c0848b391e3aa053e8af5d7ec4e29c2e22c52ee6de640de9207a18fdd5fc619",
-    "control_bossinj": "f553d60bd9f01f611f4ece69b03164cbe291599b83d49471bb17fd0986e38915",
-    "control_play_l4": "f3280669d8e362a99a2ab68a137b6a4029e16d90074ffaf6cabac0735a6eb94c",
-    "control_play_l6": "ace1ec32b64860a768c46681fee36d6ab013fb87e5762aaa6e8a690f3e0515fa",
-    "teardown_pause": "4d197a0f0f342e553c1abba63c12b415c45e5470907a9dcf1979a49dd43bc4f8",
-    "teardown_over": "e547c9241c275fb58d7828dba73074e606ad5eefb4310226a0639cd7e628edbe",
-    "teardown_bossinj": "de3b2bfb54b5ce46bab48924ab9dd2a9ce4509c4b38af82e5dfb40e53bf0ce36",
-    "teardown_play_l4": "2f5c9963a20ec945c6201cb149e770deffa61fba5ab8c59e3dc70833f6457c88",
-    "teardown_play_l6": "408832e78f0715c41b07c412915b8527c0393f685205ee41e3209bada9da9513",
-    "no-teardown_pause": "af6aa39ab39206cdd98c3431ea7ea55d2341f22173b95e2180c8b5faf62213c9",
-    "no-teardown_over": "9e74fe41bc4c15be042789f1cf76e5701aa7bc78556dd73fe9a654c4cb5c376e",
-    "no-teardown_bossinj": "78fed6a56bff870f1b6ae4f228ce2d6fe99579b23d86784f4393d7e535e973a7",
-    "no-teardown_play_l4": "58455717557f06cf7a7ce42e46a23f43f2fbb75f2129ad9436bcc74a99003937",
-    "no-teardown_play_l6": "040f2d134f6daa4b9b1a13d9bc02191e906a223a4be965d0fa2258d6b6f1538e",
-    "doublewrap_pause": "a975faebc7a920ba18b491ada5e504f3b66606209b4fe0403b3ef922471b0a4c",
-    "doublewrap_over": "d5bf9b7eae040a5ede3cf254ba970b4ec0ff621fde8147bafcd798d528095e49",
-    "doublewrap_bossinj": "611829edac9f321e4fc1229ced50a712d001ba4da8843f3fdfbc2ccf98f099fe",
-    "doublewrap_play_l4": "c25e16a1ffa703f8b854739ccbda79cb313d44bbf18a61bafea0c07258ef1fbe",
-    "doublewrap_play_l6": "5698b2aa704255b79696dac6324987ea33d05e55219f6bf9186257a9087360dc"
+    "control_pause": "295cf1be884861a9b61a21e232722998ddbd9ffbf5783e24607741821e6f3fc5",
+    "control_over": "121215d95be3e92c82b5a9a12916e3a5f72ceed336b6aa4446379d32c20ab8b1",
+    "control_bossinj": "50da426c65a611f7b9c960669515559177718442648ae48e78448d0286db73a7",
+    "control_play_l4": "aed65d1f5636880bb7b76c57636bd2f2654895c8365d94da88f9f4bc5d932783",
+    "control_play_l6": "304e1e391a5a66b1e4ce6db616bc80b554ac6cce9e04bdf305bc191a8fc03140",
+    "control_play_l8": "313d3244475864440411c324e50e0a536927eaa984a938843760985f4025f1b6",
+    "teardown_pause": "1c4f865488a8a2f56c8f9c2f2d64d1b68a8e936c39c7cef3e92c2e53fee7e88a",
+    "teardown_over": "4f5a8ffd98eb4c84f015ef934d6e7f171cf12a0d166efe2eae956e58f4f5215d",
+    "teardown_bossinj": "b7567dea0c19d1181c38484ff8efc438ed3ed1e694e352f649f7f7e98c2410d9",
+    "teardown_play_l4": "968532ecb6bfc6683b17f2ef645da9df8c30941cb5c2f8fee04099be3c42d709",
+    "teardown_play_l6": "e588eecd419a4bb3b99c74e279438a404a1337f1acac2efb06b9ffbb96e1cb1d",
+    "teardown_play_l8": "80ceb9a6ce74f82e1cf4556bedb0215802b1d05b477e22c851751827e12c370b",
+    "no-teardown_pause": "62588614d966180722d2f436742f0c9293e2ba00885c2958bd5660613d07d003",
+    "no-teardown_over": "2d13bd5fc46691ca98480412151671655d95d1c768901e297cedfe354c7c2178",
+    "no-teardown_bossinj": "65d01dcfecef5fdb0d08b96380e191f836069432070d6edee19f21e7f128a0ba",
+    "no-teardown_play_l4": "be95ab4c6862a3f1ead65ec3c39e290e14925f01614a5fb6aca8b1642e70ef81",
+    "no-teardown_play_l6": "f6ce2caa7e8950fa90ecaf055c914f98e19f9ceb4e94deebafb3f96e86fc0d85",
+    "no-teardown_play_l8": "26a93992dce26a9de0446385a974e188f6fc4cc74ab1f572520925a3ca864b18",
+    "doublewrap_pause": "b6a18ca9fff593e50fad1379f0ce2f934af3c5c729529e370a1e1237ccf9650d",
+    "doublewrap_over": "03f55161f50602b48273571cc509f5ba3001fd356859fa7d084426274fcef7a0",
+    "doublewrap_bossinj": "a9ac3a530906d8999ae95c144e09b26518f8f61ebb3fbf6e37d50a0d8fe9f7e1",
+    "doublewrap_play_l4": "307639c98075b2f54f318a21254175e955fe521770710dbdaeba79bf4b58e2cf",
+    "doublewrap_play_l6": "c809f24d8ec4f6ba2f31d13562673e2c160d25bfcd1f8e80dc018e64b92f1af2",
+    "doublewrap_play_l8": "340cba7e481fc9185d375930fd6b1a27b11f9656b01cd0f17cb1ce458db38367"
    },
    "r2": {
-    "control_pause": "b1dd7208a8719c94b030d899ff8e11b398495da9c9ebe535df730cea28344179",
-    "control_over": "0c0848b391e3aa053e8af5d7ec4e29c2e22c52ee6de640de9207a18fdd5fc619",
-    "control_bossinj": "f553d60bd9f01f611f4ece69b03164cbe291599b83d49471bb17fd0986e38915",
-    "control_play_l4": "f3280669d8e362a99a2ab68a137b6a4029e16d90074ffaf6cabac0735a6eb94c",
-    "control_play_l6": "ace1ec32b64860a768c46681fee36d6ab013fb87e5762aaa6e8a690f3e0515fa",
-    "teardown_pause": "4d197a0f0f342e553c1abba63c12b415c45e5470907a9dcf1979a49dd43bc4f8",
-    "teardown_over": "e547c9241c275fb58d7828dba73074e606ad5eefb4310226a0639cd7e628edbe",
-    "teardown_bossinj": "de3b2bfb54b5ce46bab48924ab9dd2a9ce4509c4b38af82e5dfb40e53bf0ce36",
-    "teardown_play_l4": "2f5c9963a20ec945c6201cb149e770deffa61fba5ab8c59e3dc70833f6457c88",
-    "teardown_play_l6": "408832e78f0715c41b07c412915b8527c0393f685205ee41e3209bada9da9513"
+    "control_pause": "295cf1be884861a9b61a21e232722998ddbd9ffbf5783e24607741821e6f3fc5",
+    "control_over": "121215d95be3e92c82b5a9a12916e3a5f72ceed336b6aa4446379d32c20ab8b1",
+    "control_bossinj": "50da426c65a611f7b9c960669515559177718442648ae48e78448d0286db73a7",
+    "control_play_l4": "aed65d1f5636880bb7b76c57636bd2f2654895c8365d94da88f9f4bc5d932783",
+    "control_play_l6": "304e1e391a5a66b1e4ce6db616bc80b554ac6cce9e04bdf305bc191a8fc03140",
+    "control_play_l8": "313d3244475864440411c324e50e0a536927eaa984a938843760985f4025f1b6",
+    "teardown_pause": "1c4f865488a8a2f56c8f9c2f2d64d1b68a8e936c39c7cef3e92c2e53fee7e88a",
+    "teardown_over": "4f5a8ffd98eb4c84f015ef934d6e7f171cf12a0d166efe2eae956e58f4f5215d",
+    "teardown_bossinj": "b7567dea0c19d1181c38484ff8efc438ed3ed1e694e352f649f7f7e98c2410d9",
+    "teardown_play_l4": "968532ecb6bfc6683b17f2ef645da9df8c30941cb5c2f8fee04099be3c42d709",
+    "teardown_play_l6": "e588eecd419a4bb3b99c74e279438a404a1337f1acac2efb06b9ffbb96e1cb1d",
+    "teardown_play_l8": "80ceb9a6ce74f82e1cf4556bedb0215802b1d05b477e22c851751827e12c370b"
    }
   },
-  "summarizeSha": "897a843ca0f0a8a056e6256cda55dbb0495205923beb77ae4265d958818b4d8a",
+  "summarizeSha": "711233cc22ead2972aa37198e67d5cd641051c434602bb4338c12a1ad9a5a2df",
   "instrumentSha": "caad12e34f78ca9306767b028b64a36e3b80a6f7d137dd64260e8333425a7538",
-  "installerSha": "8fae40e71d4b53797ccc33d6c8ad7980953087c8707127fa89146b49421d0c6a"
+  "installerSha": "1564107969017f430c94a931dab9448b8b635854b4e742ea03de5e7751b703d1"
  },
  "cells": [
   {
@@ -112,7 +118,7 @@
    "rc": 1,
    "actual": "J4",
    "verdict": "CAUGHT",
-   "head": "Error: J4 档／带标签不符 /tmp/p5d2mv_9i7hnqgf/r1/teardown_pause.jsonl teardown/bogus"
+   "head": "Error: J4 档／带标签不符 /tmp/p5d2mv_ianhc5k3/r1/teardown_pause.jsonl teardown/bogus"
   },
   {
    "cell": "j4_mode_label",
@@ -122,7 +128,7 @@
    "rc": 1,
    "actual": "J4",
    "verdict": "CAUGHT",
-   "head": "Error: J4 档／带标签不符 /tmp/p5d2mv_29awaqp5/r1/no-teardown_pause.jsonl teardown/pause"
+   "head": "Error: J4 档／带标签不符 /tmp/p5d2mv_rj65165d/r1/no-teardown_pause.jsonl teardown/pause"
   },
   {
    "cell": "j4_gate_family",
@@ -207,22 +213,22 @@
   {
    "cell": "s1_checked_shrink",
    "role": "RED",
-   "expect": "S1",
+   "expect": "J4",
    "skip": null,
    "rc": 1,
-   "actual": "S1",
+   "actual": "J4",
    "verdict": "CAUGHT",
-   "head": "Error: S1 名册审计条数少于门数 pause/teardown b=1 checked=15"
+   "head": "Error: J4 审计穷尽数⇉盘上 idiom 模块派生例程对数不符 pause/teardown b=1 checked=15≠919"
   },
   {
    "cell": "s1_checked_variance",
    "role": "RED",
-   "expect": "S1",
+   "expect": "J4",
    "skip": null,
    "rc": 1,
-   "actual": "S1",
+   "actual": "J4",
    "verdict": "CAUGHT",
-   "head": "Error: S1 各档各 boot 的名册审计条数不全等：919,999"
+   "head": "Error: J4 审计穷尽数⇉盘上 idiom 模块派生例程对数不符 bossinj/teardown b=2 checked=999≠919"
   },
   {
    "cell": "a_sametable_false",
@@ -682,7 +688,7 @@
    "rc": 1,
    "actual": "E",
    "verdict": "CAUGHT",
-   "head": "Error: E 缺 r2 复跑 /tmp/p5d2mv_rsf_w42z/r2/teardown_pause.jsonl"
+   "head": "Error: E 缺 r2 复跑 /tmp/p5d2mv_y3suik_4/r2/teardown_pause.jsonl"
   },
   {
    "cell": "x_std_g245",
@@ -767,12 +773,12 @@
   {
    "cell": "pin_dw_depthkey",
    "role": "RED",
-   "expect": "PIN",
+   "expect": "T",
    "skip": null,
    "rc": 1,
-   "actual": "PIN",
+   "actual": "T",
    "verdict": "CAUGHT",
-   "head": "Error: PIN PIN⇉实测不符 pause depthKeysDW {\"g245\":[\"1\",\"2\"],\"gnmi\":[\"1\",\"2\"],\"n1ee25\":[\"1\",\"2\"],\"i1ff2d\":[\"1\",\"2\"]}≠{\"g245\":[\"1\",\"2\"],\"gnmi\":[\"1\",\"2\",\"9\"],\"n1ee25\":[\"1\",\"2\"],\"i1ff2d\":[\"1\",\"2\"]}"
+   "head": "Error: T doublewrap 逐层枚数≠teardown 到站 pause b=1 gnmi 层9 0≠5695"
   },
   {
    "cell": "pin_boots_play_l6",
@@ -845,54 +851,134 @@
    "head": "Error: T ΣrawDepth≠到站 pause/teardown b=1 g245"
   },
   {
-   "cell": "blind_dw_depth_pin",
-   "role": "BLIND",
-   "expect": null,
+   "cell": "cross_dw_depth_t",
+   "role": "RED",
+   "expect": "T",
    "skip": "PIN",
-   "rc": 0,
-   "actual": "GREEN",
-   "verdict": "BLIND",
-   "head": "MUT_OUT ok"
+   "rc": 1,
+   "actual": "T",
+   "verdict": "CAUGHT",
+   "head": "Error: T doublewrap 逐层枚数≠teardown 到站 pause b=1 g245 层3 0≠2663"
   },
   {
-   "cell": "blind_a_only",
-   "role": "BLIND",
-   "expect": null,
+   "cell": "cross_dw_depth_pin",
+   "role": "RED",
+   "expect": "PIN",
+   "skip": "T",
+   "rc": 1,
+   "actual": "PIN",
+   "verdict": "CAUGHT",
+   "head": "Error: PIN PIN⇉实测不符 pause depthKeysDW {\"g245\":[\"1\",\"2\"],\"gnmi\":[\"1\",\"2\"],\"n1ee25\":[\"1\",\"2\"],\"i1ff2d\":[\"1\",\"2\"]}≠{\"g245\":[\"1\",\"2\",\"3\"],\"gnmi\":[\"1\",\"2\"],\"n1ee25\":[\"1\",\"2\"],\"i1ff2d\":[\"1\",\"2\"]}"
+  },
+  {
+   "cell": "cross_a_sametable_r",
+   "role": "RED",
+   "expect": "R",
    "skip": "A",
-   "rc": 0,
-   "actual": "GREEN",
-   "verdict": "BLIND",
-   "head": "MUT_OUT ok"
+   "rc": 1,
+   "actual": "R",
+   "verdict": "CAUGHT",
+   "head": "Error: R sameTable=false 却扫出钩（换了表还带钩＝旗标与扫描矛盾） bossinj/no-teardown b=2 hooked=9"
   },
   {
-   "cell": "blind_s1_only",
-   "role": "BLIND",
-   "expect": null,
+   "cell": "cross_a_sametable_a",
+   "role": "RED",
+   "expect": "A",
+   "skip": "R",
+   "rc": 1,
+   "actual": "A",
+   "verdict": "CAUGHT",
+   "head": "Error: A boot≥2 的 cpu.compiled 不是同一张对象 bossinj/no-teardown b=2"
+  },
+  {
+   "cell": "cross_s1_checked_j4",
+   "role": "RED",
+   "expect": "J4",
    "skip": "S1",
-   "rc": 0,
-   "actual": "GREEN",
-   "verdict": "BLIND",
-   "head": "MUT_OUT ok"
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 审计穷尽数⇉盘上 idiom 模块派生例程对数不符 pause/no-teardown b=1 checked=15≠919"
   },
   {
-   "cell": "blind_k_owner_only",
-   "role": "BLIND",
-   "expect": null,
+   "cell": "cross_s1_checked_s1",
+   "role": "RED",
+   "expect": "S1",
+   "skip": "J4",
+   "rc": 1,
+   "actual": "S1",
+   "verdict": "CAUGHT",
+   "head": "Error: S1 名册审计条数少于门数 pause/no-teardown b=1 checked=15"
+  },
+  {
+   "cell": "cross_k_owner_r",
+   "role": "RED",
+   "expect": "R",
    "skip": "K",
-   "rc": 0,
-   "actual": "GREEN",
-   "verdict": "BLIND",
-   "head": "MUT_OUT ok"
+   "rc": 1,
+   "actual": "R",
+   "verdict": "CAUGHT",
+   "head": "Error: R 逐门遗留归属枚数⇉全表自家钩数不符 bossinj b=2 归属 8/全表 9"
   },
   {
-   "cell": "blind_e_r2_only",
-   "role": "BLIND",
-   "expect": null,
+   "cell": "cross_k_owner_k",
+   "role": "RED",
+   "expect": "K",
+   "skip": "R",
+   "rc": 1,
+   "actual": "K",
+   "verdict": "CAUGHT",
+   "head": "Error: K 遗留钩归属判定不符 bossinj b=2 n1ee25"
+  },
+  {
+   "cell": "cross_e_r2_j4",
+   "role": "RED",
+   "expect": "J4",
    "skip": "E",
-   "rc": 0,
-   "actual": "GREEN",
-   "verdict": "BLIND",
-   "head": "MUT_OUT ok"
+   "rc": 1,
+   "actual": "J4",
+   "verdict": "CAUGHT",
+   "head": "Error: J4 r2 boot 起始帧⇉tail.resetFrames 不符 pause/teardown b=1 f=1≠0"
+  },
+  {
+   "cell": "cross_e_r2_e",
+   "role": "RED",
+   "expect": "E",
+   "skip": "J4",
+   "rc": 1,
+   "actual": "E",
+   "verdict": "CAUGHT",
+   "head": "Error: E r1⇄r2 运行流不逐字等 pause/teardown"
+  },
+  {
+   "cell": "k_teardown_pre1_l8",
+   "role": "RED",
+   "expect": "K",
+   "skip": null,
+   "rc": 1,
+   "actual": "K",
+   "verdict": "CAUGHT",
+   "head": "Error: K teardown 档装前层数≠0 play_l8 b=1 g245 pre=1"
+  },
+  {
+   "cell": "dw_nested0_l8",
+   "role": "RED",
+   "expect": "DW",
+   "skip": null,
+   "rc": 1,
+   "actual": "DW",
+   "verdict": "CAUGHT",
+   "head": "Error: DW doublewrap 档看不见自嵌套 play_l8 b=1 g245"
+  },
+  {
+   "cell": "pin_boots_play_l8",
+   "role": "REG",
+   "expect": "B",
+   "skip": null,
+   "rc": 1,
+   "actual": "B",
+   "verdict": "REGISTER",
+   "head": "Error: B boots 与预期不符 play_l8 3≠4"
   },
   {
    "cell": "green_extra_field",
@@ -947,9 +1033,8 @@
  ],
  "tally": {
   "BASE": 1,
-  "CAUGHT": 72,
-  "REGISTER": 7,
-  "BLIND": 5,
+  "CAUGHT": 84,
+  "REGISTER": 8,
   "GREEN": 5
  }
 }

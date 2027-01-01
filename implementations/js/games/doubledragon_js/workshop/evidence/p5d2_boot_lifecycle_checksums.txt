@@ -1,9 +1,9 @@
 # P5d2 校验和（30 份运行流 jsonl 不入库 ⇒ 靠 run: 行钉住；重放需同仪器/带子/node）
 # 环境：node v22.23.2（linux x86_64）；带子 sha 已内嵌在每份运行流的 tail.tapeSha 里，J4 腿逐份复核
 # control／teardown 两档各带 r2 复跑，r1⇄r2 逐字节相同（E 复算腿逐行核）⇒ 一条 run: 行覆盖两跑
-b5e02769966e2f9a99cea31fb06c6a7da83315b8269b07d68f9f40a923e93199  evidence/p5d2_boot_lifecycle.json
-fcd785c20bdb9a37ccf317ad4afff3d57040e331db1b2b4c10fa48db3420393d  evidence/p5d2_boot_lifecycle.md
-ad588725999296862ceb8026a92f128833c8fa115b112e958ebcf535b7dbb4b4  evidence/p5d2_mutate.json
+6abf66ffc91b2d089fc77c42e4201522e669f2136543d8dbbf9f85d1b94a2e8e  evidence/p5d2_boot_lifecycle.json
+aa5d70a729a5f168801dee9060360f7f096922546041cf436d5711853026f24b  evidence/p5d2_boot_lifecycle.md
+a0cb3f46d2853f415b031793d3fa1f8285734b781050fecf5f1c9c3bf2744912  evidence/p5d2_mutate.json
 run: b1dd7208a8719c94b030d899ff8e11b398495da9c9ebe535df730cea28344179  /tmp/p5d2/r1/control_pause.jsonl  # r2 复跑同 sha
 run: 4d197a0f0f342e553c1abba63c12b415c45e5470907a9dcf1979a49dd43bc4f8  /tmp/p5d2/r1/teardown_pause.jsonl  # r2 复跑同 sha
 run: af6aa39ab39206cdd98c3431ea7ea55d2341f22173b95e2180c8b5faf62213c9  /tmp/p5d2/r1/no-teardown_pause.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
@@ -26,8 +26,8 @@ run: 040f2d134f6daa4b9b1a13d9bc02191e906a223a4be965d0fa2258d6b6f1538e  /tmp/p5d2
 run: 5698b2aa704255b79696dac6324987ea33d05e55219f6bf9186257a9087360dc  /tmp/p5d2/r1/doublewrap_play_l6.jsonl  # 单跑（该档与 control/teardown 同代码路径，只在收尾动作上不同）
 tool: caad12e34f78ca9306767b028b64a36e3b80a6f7d137dd64260e8333425a7538  tools/p5d2_boot_lifecycle.js
 tool: 8fae40e71d4b53797ccc33d6c8ad7980953087c8707127fa89146b49421d0c6a  tools/gate_installer.js
-tool: 897a843ca0f0a8a056e6256cda55dbb0495205923beb77ae4265d958818b4d8a  tools/p5d2_summarize.js
-tool: 52dc550b77a6fa3e4e996e5e2e413610412f7de1a7c1996d3d66fbc6284a448a  tools/p5d2_mutate.py
+tool: 711233cc22ead2972aa37198e67d5cd641051c434602bb4338c12a1ad9a5a2df  tools/p5d2_summarize.js
+tool: 18a21ffdfc1e1942984c1db51fec7d7b3b8f18219365a67fe6b57c8c3e3b9280  tools/p5d2_mutate.py
 tool: 1338e8e978f02c51304738e46fca7fde857dab98e7d4c9d0b74456caf70207d1  tools/p5d2_run_all.sh
 tool: 43548d526c7bff45413a2e47b8cfd35cfef234eea04ea9a871557e00452c2063  tools/paramlife_static.js
 rerun: cd implementations/js/games/doubledragon_js/workshop

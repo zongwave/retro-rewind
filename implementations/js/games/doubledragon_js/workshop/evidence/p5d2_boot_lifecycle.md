@@ -10,17 +10,18 @@
 | bossinj | 2 | 49822/49822/22146/22146/1434/906/928/111263 | 99644/99644/44292/44292/2868/1812/1856/222526 | 9 | 0/11 | 0/22 | 0 |
 | play_l4 | 3 | 68451/68451/31501/31501/2211/1470/1505/117925 | 136902/136902/63002/63002/4422/2940/3010/235850 | 9 | 0/11/11 | 0/22/22 | 0 |
 | play_l6 | 4 | 82596/82596/39432/39432/2565/1770/1807/170019 | 165192/165192/78864/78864/5130/3540/3614/340038 | 9 | 0/11/11/11 | 0/22/22/22 | 0 |
+| play_l8 | 4 | 96092/96092/46864/46864/3236/2034/2061/176104 | 192184/192184/93728/93728/6472/4068/4122/352208 | 9 | 0/11/11/11 | 0/22/22/22 | 0 |
 
 ## 判据
-J4 来路 sha 族＋带/帧/mode/门族＋boots⇄resets＋boot·bootend 行数⇄boots＋门名册⇄冻结名册；
+J4 来路 sha 族＋带/帧/mode/门族＋boots⇄resets＋boot·bootend 行数⇄boots＋门名册⇄冻结名册＋审计穷尽数 checked⇄**盘上** idiom 模块现算的例程对数＋r2 复跑件结构面（P5e10 第二证人）；
 S1 名册腿（在册性三方核＋审计面穷尽 checked⇄全名册条数）；A 同表腿（boot≥2 同一张 cpu.compiled）；
 B boot 数腿（1/1/2/3/4 带各自 boots⇄预期）；D depth 腿（装后 1 层∧跑完复验 1 层∧到站层数恒 1∧nested 0∧origKind 全 pristine）；
 K 遗留腿（teardown 装前恒 0；no-teardown boot≥2 非 idiom 门 1／idiom 门 0，且遗留钩归属＝自家）；
-R 全表残留腿（整张编译表扫钩：teardown 每 boot 拆钩后 0 枚／下一 boot 起手 0 枚；no-teardown boot≥2 起手只剩**非 idiom 门那 9 枚**自家钩——idiom 门那 11 枚的钩没消失，是从表上转嫁给 shell.__idioOrig／mod.gen，由 G 腿接手；起表全表钩数还须⇄逐门装前层数逐枚对上）；
+R 全表残留腿（整张编译表扫钩：teardown 每 boot 拆钩后 0 枚／下一 boot 起手 0 枚；no-teardown boot≥2 起手只剩**非 idiom 门那 9 枚**自家钩——idiom 门那 11 枚的钩没消失，是从表上转嫁给 shell.__idioOrig／mod.gen，由 G 腿接手；起表全表钩数还须⇄逐门装前层数逐枚对上；旗标⇄扫描互咬＝sameTable=false 则全表钩数必须 0；逐门遗留归属枚数⇄全表自家钩数（后两支＝P5e10 给 A／K 补的第二证人））；
 G idiom 生命周期腿（teardown 污染 0 枚且 repair 0 次；no-teardown boot≥2 污染＝11 枚 idiom 门×2 处且修完归零；doublewrap 同样污染但**不修**⇒ 2 层污染件原样留到 boot 末）；
-T 守恒腿（Σboot＝tail 合计∧ΣrawDepth＝到站∧no-teardown⇄teardown 等∧doublewrap＝2×）；
+T 守恒腿（Σboot＝tail 合计∧ΣrawDepth＝到站（P5e10 起四档全查，不再只查 teardown／no-teardown）∧no-teardown⇄teardown 等∧doublewrap＝2×∧doublewrap **逐层枚数**⇄同带同 boot 同门的 teardown 到站（P5e10 给 PIN 的层号直方补的第二证人））；
 P 扰动腿（四档逐 boot 行为指纹⇄control 逐字段等）；E 复算腿（r1⇄r2 逐行等）；
-X 交叉对读（std 八门⇄p5b168 发布 fixed.gates，三带逐门等）；PIN（10 键×5 实测钉）；
+X 交叉对读（std 八门⇄p5b168 发布 fixed.gates，三带逐门等）；PIN（10 键×6 实测钉）；
 DW（doublewrap 负对照：装后 2 层∧到站见 2 层∧nested>0∧hooked 桶非空∧boot≥2 装前就看见上一 boot 留的 2 层＝审计有牙的证人）。
 
 ## 只登记不作判据（声明盲区）

@@ -1,9 +1,9 @@
 # P5d3 校验和（RES 引脚硬复位；30 份运行流 jsonl 不入库 ⇒ 靠 run: 行钉住；重放需同仪器/带子/node）
 # 环境：node v22.23.2（linux x86_64）；带子 sha 内嵌在每份运行流的 tail.tapeSha 里，J4 腿逐份复核
 # control／teardown 两档各带 r2 复跑，r1⇄r2 逐字节相同（E 复算腿逐行核）⇒ 一条 run: 行覆盖两跑
-da07c5e2fc82496d19994acf359ca0ba3cf8e24cf77af77c5bfb5eca4aae3e00  evidence/p5d3_res_pin.json
-5f18bf783906c7782f1059327cce8b845a8447b240342d82d72ac9076077273b  evidence/p5d3_res_pin.md
-0ad4171657c43980bd7722a412a809dbbdfff349a95f43b38d09f748258e5ced  evidence/p5d3_mutate.json
+87c039fbcd7910c5bcbdae440a0ca48af8e4fc08572a396ebe2892376675f235  evidence/p5d3_res_pin.json
+5b8f67cfa0090b4bd8d1ced9ee5db2813eec179e4b44845ad409f799c75b59d6  evidence/p5d3_res_pin.md
+77688fe1315ab67c08929ff8eb8fe04eef80d497f04f8bdccd8f9969bfc3a774  evidence/p5d3_mutate.json
 cf91d96b37f1f7674de9da3cf17bf99e0b603b01015c5dee3ee7bd7cb3c76489  evidence/gate_installer_selftest.json
 run: 70d42a90e0b3eac48ad0f849982eea05195062d23cc74021ab0ac5dcaeccf151  /tmp/p5d3/r1/control_pause.jsonl  # r2 复跑同 sha
 run: 4119289b7c504c086777f1d6940a3c0eba7a435eb8bbcad7d2b9c6cb18c65c52  /tmp/p5d3/r1/teardown_pause.jsonl  # r2 复跑同 sha
@@ -27,8 +27,8 @@ run: 456a904a9a66931d7fcd810978f32d83c8086801dedec9949c746c6001598a33  /tmp/p5d3
 run: 65f672b0b2988e04af7b9222b67c0833352ee59e0d900af6ee7d7dc8b9e3adc7  /tmp/p5d3/r1/quiet_play_l6.jsonl  # 单跑（inert＝死 API 负对照／quiet＝无事件对照，均不产 r2）
 tool: 785b1f78e6eac5bfa4ce51b4da375f05b0f979fea3ca78c9080658f2cf793297  tools/p5d3_res_pin.js
 tool: f6a23fd11dac73fcec31f6c942b175d95f66f029f24bd8dd79d813eb0bb52d38  tools/p5d3_run_all.sh
-tool: cfb51b3757f4369a43d87349654b5f0533b737a399427f86bb158ef3dd8fea70  tools/p5d3_summarize.js
-tool: 91eb4277b1ad8b33812c3788c6001e497a16b8c86ff0e1e945cfb66a3f31a43f  tools/p5d3_mutate.py
+tool: 3c445536aa4ebd7c495e9c0b09ef76c4c9d77df4d83b36abb8b5110cd6a87c80  tools/p5d3_summarize.js
+tool: 0690683823ea2a345f751160bcf83d7bb46cef26224691738d1bc9565096abb4  tools/p5d3_mutate.py
 tool: 1564107969017f430c94a931dab9448b8b635854b4e742ea03de5e7751b703d1  tools/gate_installer.js
 tool: ef04c479d09923cdef341818ed2fdee6947fb369472ff4acc3c61d5e4e672661  tools/gate_installer_selftest.js
 tool: 43548d526c7bff45413a2e47b8cfd35cfef234eea04ea9a871557e00452c2063  tools/paramlife_static.js

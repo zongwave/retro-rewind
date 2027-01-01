@@ -2,8 +2,9 @@
 # -*- coding: utf-8 -*-
 """P5d3 判据电池（范式照 p5d2_mutate）：对 6 带 × {control,teardown,inert,quiet} 运行流
 ＋ control/teardown 的 r2 复跑做单点突变，逐格重跑 p5d3_summarize，按错误前缀断言红点落腿。
-腿序＝J4→B→D→A2→K→R→T→P→E→X→PIN（S 只登记不作判据）。
-分类：BASE 基线绿／CAUGHT 红在声明判据／BLIND 声明盲区（摘掉该腿后本格必须绿＝如实交底）／
+腿序＝J4→SRC→B→D→A2→K→R→T→P→E→X→PIN（S 只登记不作判据；SRC＝P5e10 新增的"六份运行流之间 sha 互等"同源腿）。
+分类：BASE 基线绿／CAUGHT 红在声明判据／BLIND 声明盲区（P5e10 起＝两路口径：什么都不摘必须红在声明腿
+     ∧ 摘掉声明腿必须转绿；两半都实测过才算"这条证据只剩一枚证人"说得住）／
      REGISTER 蕴含格（该读数被更早的判据先抓住，如实登记红点归属，不冒充本腿有牙）／
      GREEN 正对照与不判字段（必须绿）／BAD 预期红却绿或预期绿却红／WRONGGATE 红在别的判据。
 纪律：期望红集合先 --measure 实测后钉（p5c85 教训）；跨档/跨复跑等式不该红的突变一律多侧同步
@@ -17,7 +18,7 @@ W = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC1 = "/tmp/p5d3/r1"; SRC2 = "/tmp/p5d3/r2"; P5D2 = "/tmp/p5d2/r1"
 LABELS = ["control", "teardown", "inert", "quiet"]
 BANDS = ["pause", "over", "bossinj", "play_l4", "play_l6", "play_l8"]
-TAGRE = re.compile(r"^(J4|B|D|A2|K|R|T|P|E|X|PIN)\b")
+TAGRE = re.compile(r"^(J4|SRC|B|D|A2|K|R|T|P|E|X|PIN)\b")   # P5e10：新腿 SRC 必须登记，否则它的红会被读成 OTHER（＝WRONGGATE 假读数）
 TMPRE = re.compile(r"/tmp/p5d3mv_[A-Za-z0-9_]+")
 
 def norm(s):
@@ -156,12 +157,21 @@ CELLS = [
  ("pin_arr_td_gnmi",   "RED", bump_seg("teardown", "play_l6", 0, "gnmi", 1),             "PIN", None),
  # ---- REGISTER：蕴含格（红点归属如实登记）----
  ("reg_pin_gnmi_vs_t", "REG",  bump_tail("teardown", "pause", "gnmi", 1),                 "T", None),
- # ---- BLIND：声明盲区（摘掉指定腿后本格必须绿）----
- ("blind_a2_only",     "BLIND", row_field("teardown", "bossinj", "segend", 0, ["sameTable"], False), None, "A2"),
- ("blind_j4_sha_only", "BLIND", set_tail("teardown", "pause", "producerSha", "0" * 64),  None, "J4"),
- ("blind_t_quiet_only","BLIND", bump_tail("quiet", "pause", "g245", 1),                   None, "T"),
- ("blind_x_only",      "BLIND", _x_lastfp,                                                None, "X"),
- ("blind_pin_only",    "BLIND", bump_seg("teardown", "pause", 0, "g245", 1),              None, "PIN"),
+ # ---- P5e10 第二证人对（同一枚突变跑两遍：摘旧腿⇒新腿必须咬／摘新腿⇒旧腿必须咬）----
+ #      旧口径＝单边（只跑摘腿那遍）⇒ 两条腿都没牙也照样记成 BLIND；新腿都在 p5d3_summarize.js 里，
+ #      且都是"两个此前无关系的字段之间的关系"（同一条判据换个 tag＝改名，不算第二证人）。
+ ("cross_a2_sametable_k",  "RED", row_field("teardown", "bossinj", "segend", 0, ["sameTable"], False), "K",  "A2"),
+ ("cross_a2_sametable_a2", "RED", row_field("teardown", "bossinj", "segend", 0, ["sameTable"], False), "A2", "K"),
+ ("cross_j4_sha_src",      "RED", set_tail("teardown", "pause", "producerSha", "0" * 64),  "SRC", "J4"),
+ ("cross_j4_sha_j4",       "RED", set_tail("teardown", "pause", "producerSha", "0" * 64),  "J4",  "SRC"),
+ ("cross_x_lastfp_pin",    "RED", _x_lastfp,                                               "PIN", "X"),
+ ("cross_x_lastfp_x",      "RED", _x_lastfp,                                               "X",   "PIN"),
+ # ---- BLIND：声明盲区（P5e10 两路口径：什么都不摘⇒必须红在声明腿 ∧ 摘掉声明腿⇒必须转绿；expect＝实测的声明腿）----
+ #      填不上的两枚照登理由：blind_t_quiet_only＝quiet 件的到站合计只有一个观测面，唯一关系是 T 自己的 Σ段⇄tail 合计
+ #      （把同一条判据换个 tag 报出来＝改名，不算第二证人）；blind_pin_only＝某带某门到站的绝对数只被 PIN 一枚钉住，
+ #      第二证人需要**第二台仪器**（p5b168 发布件没有 RES 路读数）——这格恰恰是 PIN 存在的理由，不是可以补的洞。
+ ("blind_t_quiet_only","BLIND", bump_tail("quiet", "pause", "g245", 1),                   "T",   "T"),
+ ("blind_pin_only",    "BLIND", bump_seg("teardown", "pause", 0, "g245", 1),              "PIN", "PIN"),
  # ---- P5e1：play_l8 专项（新带自带证人，不是"多跑一份"）----
  ("b_sp_l8",             "RED", m_both("teardown", "play_l8", lambda R: sigs(R)[1].__setitem__("sp", "fe")), "B", None),
  ("a2_sametable_false_l8", "RED", row_field("teardown", "play_l8", "segend", 0, ["sameTable"], False), "A2", None),
@@ -188,34 +198,61 @@ def run_summarize(c, skip=None):
     p = subprocess.run(cmd, cwd=W, capture_output=True, text=True, env=env, timeout=1800)
     return p.returncode, (p.stdout + p.stderr)
 
+def pick(text):
+    """取第一条能被 TAGRE 认出的红行 ⇒ (tag, 首行)；认不出⇒ (None, 末行)。"""
+    for line in text.splitlines():
+        mm = TAGRE.match(line.strip().removeprefix("Error: "))
+        if mm: return mm.group(1), line.strip()
+    return None, (text.strip().splitlines()[-1] if text.strip() else "")
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--measure", action="store_true")
-    ap.add_argument("--out", default="/tmp/p5d3/p5d3_mutate.json"); a = ap.parse_args()
+    ap.add_argument("--out", default="/tmp/p5d3/p5d3_mutate.json")
+    ap.add_argument("--only", default="", help="只跑这些格子（逗号分隔）——用于两路口径复测")
+    ap.add_argument("--no-skip", action="store_true", help="忽略 skip ⇒ 验\"摘掉那条腿之前本格确实红\""); a = ap.parse_args()
     res = []
+    only=[x for x in a.only.split(",") if x]
     for name, role, mut, expect, skip in CELLS:
+        if only and name not in only: continue
+        if a.no_skip: skip=None
         tmp = tempfile.mkdtemp(prefix="p5d3mv_")
         try:
             c = Ctx(tmp); prep(tmp)
             if mut: mut(c)
             rc, text = run_summarize(c, skip=skip)
-            tag = None; msg = ""
-            for line in text.splitlines():
-                mm = TAGRE.match(line.strip().removeprefix("Error: "))
-                if mm: tag = mm.group(1); msg = line.strip(); break
+            tag, msg = pick(text)
             actual = "GREEN" if rc == 0 else (tag or "OTHER")
-            head = norm(msg or (text.strip().splitlines()[-1] if text.strip() else ""))[:200]
+            head = norm(msg)[:200]
+            actualA = msgA = ""
+            if role == "BLIND":
+                # 半边 A＝什么都不摘：必须红在声明的那枚腿（半边 B＝上面那遍 skip，必须转绿）
+                rcA, textA = run_summarize(c, skip=None)
+                tagA, msgA = pick(textA)
+                actualA = "GREEN" if rcA == 0 else (tagA or "OTHER")
             if a.measure:
-                res.append({"cell": name, "role": role, "expect": expect, "skip": skip, "rc": rc,
-                            "actual": actual, "head": head})
-                print("%-20s %-6s skip=%-4s rc=%d actual=%-6s %s" % (name, role, skip, rc, actual, head[:100]))
+                rec = {"cell": name, "role": role, "expect": expect, "skip": skip, "rc": rc,
+                       "actual": actual, "head": head}
+                if role == "BLIND":
+                    rec["no_skip_actual"] = actualA; rec["no_skip_head"] = norm(msgA)[:200]
+                res.append(rec)
+                print("%-20s %-6s skip=%-4s rc=%d actual=%-6s%s %s" % (name, role, skip, rc, actual,
+                      (" no-skip=%s" % actualA) if role == "BLIND" else "", head[:100]))
             else:
-                want_green = role in ("BASE", "GREEN", "BLIND")
-                ok = (actual == "GREEN") if want_green else (actual == expect)
-                if ok:
-                    verdict = {"BASE": "BASE", "GREEN": "GREEN", "BLIND": "BLIND",
-                               "REG": "REGISTER"}.get(role, "CAUGHT")
+                if role == "BLIND":
+                    # 两半都过才判 BLIND；半边 A 绿＝"盲区"其实无人抓（假交底）；
+                    # 半边 A 红在别处＝声明的腿写错；半边 B 仍红＝本格已有第二证人，须改分类（不许留在 BLIND）
+                    if actualA == expect and actual == "GREEN": verdict = "BLIND"
+                    elif actualA == "GREEN": verdict = "BAD"
+                    else: verdict = "WRONGGATE"
+                    head = norm("两路口径 A(不摘)=%s B(摘 %s)=%s | %s" % (actualA, skip, actual,
+                            (msgA if actualA not in ("GREEN", expect) else msg)))[:300]
                 else:
-                    verdict = "BAD" if actual == "GREEN" else "WRONGGATE"
+                    want_green = role in ("BASE", "GREEN")
+                    ok = (actual == "GREEN") if want_green else (actual == expect)
+                    if ok:
+                        verdict = {"BASE": "BASE", "GREEN": "GREEN", "REG": "REGISTER"}.get(role, "CAUGHT")
+                    else:
+                        verdict = "BAD" if actual == "GREEN" else "WRONGGATE"
                 res.append({"cell": name, "role": role, "expect": expect, "skip": skip, "rc": rc,
                             "actual": actual, "verdict": verdict, "head": head})
                 print("%-20s %-6s skip=%-4s expect=%-6s actual=%-6s %s" % (name, role, skip, expect, actual, verdict))
@@ -227,7 +264,9 @@ def main():
     sha = lambda p: __import__("hashlib").sha256(open(p, "rb").read()).hexdigest()
     meta = {"measuredFirst": True,
             "note": "期望红集合先 --measure 实测后钉；REGISTER＝该读数被更早的判据先抓住（如实登记红点归属，不冒充本腿有牙）；"
-                    "BLIND＝摘掉声明的判据后本格转绿＝交底盲区；head 里的 mkdtemp 目录名已归一化（复算口径＝归一后比）",
+                    "BLIND＝两路口径（什么都不摘必须红在声明腿 ∧ 摘掉该腿必须转绿），两半都在 --measure 里跑过；"
+                    "第二证人对（cross_*）＝同一枚突变跑两遍，摘旧腿红在新腿 ∧ 摘新腿红在旧腿，两半都实测才算两枚独立证人；"
+                    "head 里的 mkdtemp 目录名已归一化（复算口径＝归一后比）",
             "headNormalization": "/tmp/p5d3mv_<rand> -> /tmp/<mkdtemp>",
             "inputs": {"r1": {l + "_" + b: sha(os.path.join(SRC1, "%s_%s.jsonl" % (l, b))) for l in LABELS for b in BANDS},
                        "r2": {l + "_" + b: sha(os.path.join(SRC2, "%s_%s.jsonl" % (l, b))) for l in ("control", "teardown") for b in BANDS}},
