@@ -7,12 +7,16 @@
 # 使将来那条 YAML 只剩 checkout / setup-node / 跑这一句。每道门都已在**远端 main 的免鉴权下载副本**
 # （不含作者本机状态）里跑绿，读数见 HANDOFF 第二百一十九段。
 #
-# 门数账（P5e3 起）：smoke 25 道（git 检出）／24 道（免鉴权副本，repo_clean 报 NA）；
-#                 full  40 道／39 道。其中 P5e2 新增 10 道＝8 道 smoke（两条路线各 1 正 1 负，
+# 门数账（P5e4b 起）：smoke 26 道（git 检出）／25 道（免鉴权副本，repo_clean 报 NA）；
+#                 full  41 道／40 道。其中 P5e2 新增 10 道＝8 道 smoke（两条路线各 1 正 1 负，
 #                 rc 与 buf checks/verdict 各算一道）＋2 道 full（100000 帧长跑差分，后台起跑）；
 #                 P5e3 再增 4 道 smoke＝地道层（G2 idiom）两条腿各 2 道（一条语义突变必须被咬、
 #                 一条等价突变必须不被咬，各配一枚 verdict 门）。
-#                 oracle（jsnes）不在盘上时这 10 道一律 NA 且**不计入门数**——NA 是"前提缺失"，
+#                 P5e4b 再增 1 道＝game_xcheck_neg_json_pins：四枚负对照 json 的**跑批产物 ⇄
+#                 入库 evidence/同名件**逐字节对拍（段 230 那处"入库件与产物分家"是人工对拍抓到的，
+#                 闸门当时全绿 ⇒ 把这句人工结论转成常驻判据；记账见第二百三十二段）。
+#                 oracle（jsnes）不在盘上时 P5e2/P5e3/P5e4b 这批一律 NA 且**不计入门数**
+#                 （smoke 侧 8＋4＋1＝13 条 NA，full 侧另加 2 条长跑 NA）——NA 是"前提缺失"，
 #                 不是绿。（P5e1 的账：smoke 13／full 26（git），见第二百二十五段。）
 #
 # 用法：
@@ -75,6 +79,8 @@ EXP_XCHECK_LONG_BUF=100000
 EXP_XCHECK_NEG_IDIOM_MAXFF=0       # 地道层语义突变（外壳派发键 pc→pc+1）首叉帧上界＝钉 0（上带即崩）
 EXP_XCHECK_IDIOM_ROUTINES=919      # 差分仪自报的地道层例程数：不打印／数不对＝idiom 没挂上，不许充数
 EXP_XCHECK_NEG_SPAN_MAXFF=300      # 等价突变腿（span 右界）沿用上界；它的首叉帧判据是"永远不该出现"
+# ---- P5e4b：跑批产物 ⇄ 入库读数件 逐字节对拍＝改判据，记账见 HANDOFF 第二百三十二段 ----
+EXP_NEG_JSON_N=4                   # 四条负对照 json 的枚数（"条数即判据"口径⑥：少比一枚＝这道门空转）
 
 mkdir -p "$OUT"
 # 起跑先给工作区拍照：末了那道"仓仍干净"门比的是**与起跑的差**，不是"绝对干净"
@@ -217,7 +223,8 @@ if [ "$HAS_ORACLE" = 0 ]; then
   for g in game_xcheck_tr game_xcheck_tr_buf game_xcheck_cmp game_xcheck_cmp_buf \
            game_xcheck_neg_tr game_xcheck_neg_tr_verdict game_xcheck_neg_cmp game_xcheck_neg_cmp_verdict \
            game_xcheck_neg_idiom game_xcheck_neg_idiom_verdict \
-           game_xcheck_neg_idiomspan game_xcheck_neg_idiomspan_verdict; do
+           game_xcheck_neg_idiomspan game_xcheck_neg_idiomspan_verdict \
+           game_xcheck_neg_json_pins; do
     na "$g" "(oracle jsnes 不在盘上：$ORACLE ⇒ 差分仪装不起来)"
   done
 else
@@ -251,6 +258,29 @@ else
   allgrep game_xcheck_neg_idiomspan_verdict "$OUT/game_xcheck_neg_idiomspan.log" \
       "positive\\(sandbox pristine\\): rc=0" "idiom 例程=$EXP_XCHECK_IDIOM_ROUTINES" \
       "negative: rc=0 failMarker=false firstFailFrame=null" "VERDICT EQUIVALENT"
+  # ---- P5e4b：闸门产物 ⇄ 入库 evidence/*.json 逐字节对拍（段 230⑦／231⑥ 的长效解）----
+  # 缘起：段 230 那处"入库 json 记 maxFirstFail=300／闸门产物记 0"是**人工对拍**抓到的，闸门当时全绿。
+  # 机理：判据常量（EXP_*）会渗进 json 产物 ⇒ 改了判据／改了仪器而不重导读数件，入库件就与产物分家；
+  #       这道门把"入库件＝闸门跑出来的字节"钉成常驻判据（cmp 逐字节，不比字段 ⇒ 没有"看着像就算过"）。
+  jmiss=0; jn=0
+  for j in p5e2_neg_translated p5e2_neg_compiled p5e3_neg_idiom p5e3_neg_idiomspan; do
+    if [ ! -f "$OUT/$j.json" ]; then
+      red game_xcheck_neg_json_pins "缺产物 $OUT/$j.json（前面那道 run 门没产出 json？$OUT/$j.log）"
+    fi
+    if ! cmp -s "$OUT/$j.json" "evidence/$j.json"; then
+      jmiss=$((jmiss+1))
+      echo "     | $j.json ⇄ evidence/$j.json 不同：$(cmp "$OUT/$j.json" "evidence/$j.json" 2>&1 | head -1)"
+    fi
+    jn=$((jn+1))
+  done
+  # 口径⑥“条数即判据”落到这里：枚数本身必须是判据。否则改名单不改常量（或反过来）时，这道门会少比/多比一枚而照报 ok。
+  if [ "$jn" != "$EXP_NEG_JSON_N" ]; then
+    red game_xcheck_neg_json_pins "实比 $jn 枚 ≠ 钉值 EXP_NEG_JSON_N=$EXP_NEG_JSON_N ⇒ 名单与常量分家（两处要一起改，且须在 HANDOFF 记账）"
+  fi
+  if [ "$jmiss" != 0 ]; then
+    red game_xcheck_neg_json_pins "$jmiss/$EXP_NEG_JSON_N 枚与入库件不同 ⇒ 改仪器/改判据后须重导 evidence/*.json 并在 HANDOFF 记账"
+  fi
+  say game_xcheck_neg_json_pins "ok  ($EXP_NEG_JSON_N/$EXP_NEG_JSON_N 枚与入库 evidence/*.json 逐字节同)"
 fi
 
 # ---------- 门 8：P5d2 跑批＋汇总＋突变电池 ----------

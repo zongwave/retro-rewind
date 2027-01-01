@@ -110,7 +110,7 @@ oracle 拿到的仍是原 ROM 的每一比特。
   `smoke` **13** 门（git 检出）／**12** 门（非 git 检出）；`full` **26** 门（git 检出）／**25** 门（非 git 检出）——非 git 一律少一枚 `repo_clean`。
   **P5e2 起改为**：`smoke` **21**／**20**，`full` **36**／**35**（新增 10 道＝8 道差分与负对照＋full 档 2 道长跑腿；名册见
   `evidence/p5e2_game_xcheck.md` ⑥）。**P5e3 再改为**：`smoke` **25**／**24**，`full` **40**／**39**（再加 4 道＝地道层两条腿各
-  一枚 run ＋一枚 verdict；名册见 `evidence/p5e3_idiom_xcheck.md` ⑥）。oracle（jsnes）不在盘上时那 14 道一律 **NA 且不计入门数**——NA 是"前提缺失"，
+  一枚 run ＋一枚 verdict；名册见 `evidence/p5e3_idiom_xcheck.md` ⑥）。**P5e4b 再改为**：`smoke` **26**／**25**，`full` **41**／**40**（再加 1 道＝`game_xcheck_neg_json_pins`，见下）。oracle（jsnes）不在盘上时那 15 道一律 **NA 且不计入门数**——NA 是"前提缺失"，
   既不是绿也不是红：把"我这台机器没有 oracle"读成"复刻分叉"是另一种假账。
   （P5d8b 加第 **7b** 门 `ledger_battery`＝子调 `tools/p5d8_verify.sh` 的 9 道子门，产物只落 `$OUT/p5d8`，不写仓内文件。）
   实测（远端 main 的字节＝不含作者本机状态；P5d6 走免鉴权 tarball，P5d6c 起改走 `git fetch`＋`git archive`，同口径不同通路）
@@ -134,6 +134,14 @@ oracle 拿到的仍是原 ROM 的每一比特。
   P5e3 加的 4 道门：`game_xcheck_neg_idiom`／`_neg_idiom_verdict`（地道层语义突变必须被咬，首叉帧钉 0，还要读到
   `idiom 例程=919`＝证明外壳真挂上了）＋ `game_xcheck_neg_idiomspan`／`_neg_idiomspan_verdict`（等价突变必须**不**被咬）。
   这四道同样只在 oracle 在盘时跑，缺 oracle 报 NA 不计数。
+  P5e4b 又改了本脚本字节（现 `54f51051d44e…`；旧 `f5f48eabe93b…`）⇒ 钉在旧字节上的 **`full 39 门 rc=0／wall 4007 s`**
+  （段 230 那发远端导出件读数）**降为历史读数**。P5e4b 加的这 1 道＝`game_xcheck_neg_json_pins`：把四枚负对照 json 的
+  **跑批产物 `$OUT/*.json` ⇄ 入库 `evidence/*.json`** 逐字节 `cmp`（缺产物红；任一枚不同红并打出字节偏移；全同才 ok），
+  外加**枚数守卫**（实比枚数 ⇄ `EXP_NEG_JSON_N=4` 不等即红，否则改名单不改常量会少比一枚还照报 ok）。
+  缘起＝段 230 那次分家（`p5e3_neg_idiom.json` 第 5 行 `maxFirstFail` 入库 300／产物 0）是**人工对拍**抓到的、闸门当时全绿
+  ⇒ 机理是**判据常量会渗进产物**，而台账与产物各自自洽，只有两者之间的字节关系没人钉。三格反证（未改副本 25 门绿／
+  把入库件改回历史值 300 **且台账行随动重钉**⇒ 九子门全绿、普查三数一个不动、只有这道门咬住／只把常量改 5 ⇒ 枚数守卫咬住）
+  与门数账见 `evidence/p5e4b_json_pins.md`；oracle 不在盘时这道门与前 12 道一起报 NA（**不许静默缺席**）。
 - `tools/p5d6c_duipai.sh` — **重跑件 ⇄ p5d5 归档件的字节对拍**（一条命令＋退出码）。口径：p5d3 的 20 份期望**未归一即**逐字节相同；
   p5d2 的 20 份期望**归一 `installerSha` 后**逐字节相同，且未归一时**每份差异恰 2 行、两行都命中该字段**（多一行或命中别处＝红）。
   用法 `R2=<重跑p5d2目录> R3=<重跑p5d3目录> bash tools/p5d6c_duipai.sh`（缺省 `/tmp/p5d2`／`/tmp/p5d3`）；只读仓内归档件＋外部重跑目录，不写仓内。

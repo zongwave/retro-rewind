@@ -162,6 +162,13 @@ bash tools/ci_js_battery.sh smoke                                               
 **登记盲区（本批未修）**：没有任何一道门比对 `$OUT/*.json` ⇔ `evidence/*.json` ⇒ 这个差是**人工对拍**抓到的，不是闸门抓到的。
 长效解＝补一道 `game_xcheck_neg_json_pins`（四枚逐字节 `cmp`，oracle 不在盘时 NA），代价＝`tools/ci_js_battery.sh` 换字节 ⇒ 已发表的 full 读数降为历史＋重跑一发 full。
 
+**追记（2027-01-01，P5e4b）：上面这条"本批未修"的盲区登记已关闭。**那道门落地为 `tools/ci_js_battery.sh`
+的 `game_xcheck_neg_json_pins`（四枚逐字节 `cmp`＋枚数守卫＋oracle 不在盘时 NA），并由三格反证验过牙：
+未改副本 25 门绿；**把本件第 5 行改回历史值 300 且台账行随动重钉**（⇒ 台账链九子门全绿、普查三数一个不动）
+仍被这道门咬住（`1/4 枚与入库件不同`／第 90 字节第 5 行）；只改常量 `EXP_NEG_JSON_N=5` 也被枚数守卫咬住。
+代价照登且已兑现：`tools/ci_js_battery.sh` 换字节 `f5f48eabe93b…` → `54f51051d44e…` ⇒ 钉在旧字节上的
+`full 39 门 rc=0／wall 4007 s` 降为历史读数，门数账改为 smoke 26／25、full 41／40。全文见 `p5e4b_json_pins.md`。
+
 ## ⑧ 台账连带账（本批动了谁的字节）
 
 - 新增台账 `evidence/p5e3_idiom_xcheck.sha256`（4 条裸格式：仪器件＋两件 json＋本 md）
