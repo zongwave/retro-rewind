@@ -495,6 +495,137 @@ function openLife(name, pumpOne, stats, status) {
   return seen;
 }
 
+/* ---------------------------------------------------------------- the ★second★ life (盲149) */
+/** ★盲149【P348a】★ — 【P347a】's own 照登 named this hole: `openLife` opens the ★first★ life of
+ * each host only, and the handover behind `R`/`y` after a death was met by exactly ★one★ reading —
+ * the `restart` row in `armCrossOrder`, which is by definition "the pump `waiting` clears on". A
+ * host that clears `waiting` on that same pump but hands the user ★the wrong sentence★, or pays
+ * its core a ★different clock★ on it, was witnessed nowhere: `armHighScore` fed that handover
+ * `pump(dom, 60)` and then asked a boolean — 【P346a】's "fixed pumps swallow the question"
+ * mistake sitting one life later — and no arm read `status` after a death at all.
+ *
+ * Same shape as the first life, on three arms plus the interleaved one: count the pumps the
+ * handover takes, read the sentence the death leaves on the status line, read the sentence that
+ * replaces it, and read that core's own clock on both sides of the pump where it happens.
+ *
+ * The clock claim is a ★delta★, not an absolute, because the absolute belongs to the ride: what
+ * this helper asks is "what did the pump that ends the key loop pay its own core". Both lives are
+ * served by ★one★ branch of `main.js` (`if (waiting)`), so the temptation was to pin that delta
+ * equal to `LIFE_OPEN.startCycles` and let the two tables check each other. ★Measured, that is
+ * true on one core and false on the other★, and the false half is the interesting one: the
+ * domain core counts ★nominal★ cycles, so one pump costs one fixed slice and the handover pays
+ * exactly the 47,700 the opening pays; the machine core counts ★bus★ cycles, and the same
+ * `run_frame` pays it what the game-over screen executes — measured less than the title key
+ * loop costs, not the same. So the two tables check each other where a clock is nominal (an
+ * equality) and ★order★ each other where it is not, and the delta itself is pinned per core.
+ * That is also 【P342a】's 盲135 finding ("the two clocks are not interchangeable") showing up
+ * one life later than anywhere it had been read before.
+ *
+ * What this still does not claim (照登): ★盲150 (new)★ — the host's ★own★ clock (`clockCycles`)
+ * is not in `__sabotage.stats()`. ★Half of it closes here★ (see the ride-on pump below): skipping
+ * the re-sync leaves a debt the next pump has to pay, and that debt is measurable. The half that
+ * stays open is a host that re-syncs to a ★wrong value the lag clamp absorbs★ — no reading in this
+ * fixture separates it from a correct one, same family as 盲144/盲147. Also照登: the sentence read
+ * here is the status ★line★ — whether the parked death screen and the fresh-life screen differ in
+ * ★bytes★ stays 盲146's — and the `R` key's own path (`newGame()` re-boots the core instead of
+ * handing a life over) is still unwitnessed after a death, because every arm here asks with `y`. */
+const LIFE_AGAIN_CAP = 40;
+/** Measured, not assumed: the handover costs ★one pump★ on both cores. What that pump pays each
+ * core is two different stories — the nominal clock pays the same slice as the first opening
+ * (47,700), the bus clock pays what the parked screen executes (222,972, which is ★less★ than the
+ * 872,114 the title key loop costs) — so the numbers below are read off the ride, not derived. */
+const LIFE_AGAIN = {
+  domain: {
+    againPumps: 1,
+    handoverFrameCycles: 47700,
+    rideOnCycles: 47700,
+    overStatus: "game over \u2014 press any key / R to play again",
+    againStatus: "D/F or arrows: aim \u00b7 Space: fire \u00b7 R: reset \u00b7 M: mute",
+  },
+  semantic: {
+    againPumps: 1,
+    handoverFrameCycles: 222972,
+    rideOnCycles: 42098,
+    overStatus: "game over \u2014 press any key / R to play again",
+    againStatus: "D/F or arrows: aim \u00b7 Space: fire \u00b7 R: reset \u00b7 M: mute",
+  },
+};
+
+/** Ask one host for a ★second★ life and ★read★ the handover. `before` is that core's own clock at
+ * the moment the ask was made; `pumpOne`/`stats`/`status` are the same three handles `openLife`
+ * takes, so the two lives are read with one instrument. */
+function openAgain(name, before, pumpOne, stats, status) {
+  const overStatus = status();
+  assert.equal(
+    overStatus,
+    LIFE_AGAIN[name].overStatus,
+    `★what the host told the user while the ${name} life lay dead (read ${JSON.stringify(overStatus)})★`,
+  );
+  if (name === "domain") {
+    assert.equal(
+      LIFE_AGAIN[name].handoverFrameCycles,
+      LIFE_OPEN[name].startCycles,
+      `★${name} counts nominal cycles, so the pump that ends the key loop must cost the same ` +
+        `slice in both lives (${LIFE_AGAIN[name].handoverFrameCycles} vs ` +
+        `${LIFE_OPEN[name].startCycles})★`,
+    );
+  } else {
+    assert.ok(
+      LIFE_AGAIN[name].handoverFrameCycles < LIFE_OPEN[name].startCycles,
+      `★${name} counts bus cycles, so the handover pays what the parked screen executes — read ` +
+        `less than the title key loop (${LIFE_AGAIN[name].handoverFrameCycles} < ` +
+        `${LIFE_OPEN[name].startCycles}); if these ever come out equal the clocks stopped being ` +
+        `independent and this row must be re-read, not re-pinned★`,
+    );
+  }
+  let pump = 0;
+  while (stats().waiting && pump < LIFE_AGAIN_CAP) {
+    pumpOne(1);
+    pump += 1;
+  }
+  assert.ok(
+    !stats().waiting,
+    `★the ${name} host must hand the dead life a fresh one within ${LIFE_AGAIN_CAP} pumps of ` +
+      `asking — it was still answering the key loop on pump ${pump}★`,
+  );
+  const seen = { again: pump, againCycles: stats().cycles, againStatus: status() };
+  assert.equal(
+    seen.again,
+    LIFE_AGAIN[name].againPumps,
+    `★how many pumps the ${name} handover costs (measured ${seen.again})★`,
+  );
+  assert.equal(
+    seen.againCycles - before,
+    LIFE_AGAIN[name].handoverFrameCycles,
+    `★what the pump that ends the ${name} key loop pays that core's clock (measured ` +
+      `${seen.againCycles - before} on top of ${before})★`,
+  );
+  assert.equal(
+    seen.againStatus,
+    LIFE_AGAIN[name].againStatus,
+    `★the pump that hands over a fresh ${name} life must hand over the play keys with it (read ` +
+      `${JSON.stringify(seen.againStatus)})★`,
+  );
+  /* ★盲150 的下半【P348a】★ — that same pump also re-syncs the host's ★own★ clock
+   * (`clockCycles = game.cycles()` in the `if (waiting)` branch), and `clockCycles` is not in
+   * `__sabotage.stats()`, so ★skipping the re-sync is not something this arm can see head-on★.
+   * What it leaves behind is a debt, and a debt is visible: a host in step with its core advances
+   * that core on the next pump, while a host that skipped the re-sync still owes the core the
+   * frame the handover already ran, so its next pump advances the core by ★nothing★. Ride one
+   * pump further and read the answer. Half of 盲150 closes here; "re-synced to a wrong value
+   * that stayed inside the host's lag clamp" is 照登'd below as still open. */
+  pumpOne(1);
+  const rideOnCycles = stats().cycles - seen.againCycles;
+  assert.equal(
+    rideOnCycles,
+    LIFE_AGAIN[name].rideOnCycles,
+    `★the pump after the ${name} handover must advance that core (measured ${rideOnCycles}; 0 ` +
+      `means the host still owes its core the frame the handover already ran — the re-sync was ` +
+      `skipped)★`,
+  );
+  return { ...seen, rideOnCycles };
+}
+
 async function armScore() {
   const engines = ["domain"];
   if (flavour()) engines.push("semantic");
@@ -617,6 +748,7 @@ async function armHighScore() {
     release(dom, " ");
     const promotions = [];
     let deathPump = -1;
+    let cyclesAtDeath = null;
     for (let i = script.maxAt; i < HIGH_DEATH_CAP; i += 1) {
       const before = s().highScore;
       pump(dom, 1);
@@ -632,6 +764,7 @@ async function armHighScore() {
       );
       if (s().waiting) {
         deathPump = i;
+        cyclesAtDeath = s().cycles;
         break;
       }
     }
@@ -673,8 +806,17 @@ async function armHighScore() {
     );
     press(dom, "y");
     release(dom, "y");
-    pump(dom, 60);
-    assert.equal(s().waiting, false, "the key loop must take a fresh life from the host");
+    /* ★盲149【P348a】★ — that `pump(dom, 60)` was the question fed to 59 spare pumps: a handover
+     * that cost two pumps or twenty, or handed over the wrong sentence, answered
+     * `waiting === false` either way. Counted and read now, with the same helper the first life
+     * opened through. */
+    const again = openAgain(
+      engine,
+      cyclesAtDeath,
+      (n) => pump(dom, n),
+      s,
+      () => dom.els.status.textContent,
+    );
     assert.equal(s().score, 0, "a new life opens at zero");
     assert.equal(s().highScore, promo.to, "★the promoted high rides across the host's restart★");
     assert.equal(
@@ -684,7 +826,8 @@ async function armHighScore() {
     );
     console.log(
       `  arm high score (${engine.padEnd(8)}): board ${board} at death pump ${deathPump} · ` +
-        `high ${promo.from}->${promo.to} at pump ${promo.at} · new life HUD "${dom.els.hud.textContent}"`,
+        `high ${promo.from}->${promo.to} at pump ${promo.at} · again @${again.again} ` +
+        `(+${again.againCycles - cyclesAtDeath} cyc) · new life HUD "${dom.els.hud.textContent}"`,
     );
   }
 }
@@ -952,12 +1095,29 @@ async function armCrossCore() {
     "★how many byte-different frames `painted.hash` called equal — the reason a pixel claim " +
       "here compares bytes (盲137: play-segment equivalence still belongs to the Rust witness)★",
   );
+
+  /* ★盲149【P348a】★ — the ride stops where 【P342a】 stopped it (both cores parked), so everything
+   * past that line used to be outside this arm. Ask each parked core for the life it owes: same
+   * helper, same table, one pump at a time. */
+  for (const c of cores) {
+    press(c.dom, "y");
+    release(c.dom, "y");
+    c.again = openAgain(
+      c.name,
+      c.seen.lastCycles,
+      (n) => pumpIn(c.dom, n),
+      c.stats,
+      () => c.dom.els.status.textContent,
+    );
+  }
   console.log(
     `  arm cross core     : title bytes identical (${titleLit} px) · play bytes ` +
       `differ from pump ${firstByteDiffPump} (${byteEqualFrames}/${bothAlive} frames equal, ` +
       `hash blind on ${hashBlindPumps}) · +${SCORE_KILL_PAYS} at pump ` +
       `${cores[0].seen.firstKill}/${cores[1].seen.firstKill} · deaths ` +
-      `${cores[0].seen.deathPump}/${cores[1].seen.deathPump} · HUD agreed every pump`,
+      `${cores[0].seen.deathPump}/${cores[1].seen.deathPump} · again ` +
+      `${cores.map((c) => `@${c.again.again}(+${c.again.againCycles - c.seen.lastCycles}cyc)`).join("/")} · ` +
+      `HUD agreed every pump`,
   );
 }
 
@@ -1104,6 +1264,10 @@ async function armCrossOrder() {
     c.stats = () => c.dom.win.__sabotage.stats();
     c.script = SCORE_SCRIPT[c.name];
     c.ev = { start: -1, firstKill: -1, peak: -1, death: -1, promote: -1, reprint: -1, restart: -1 };
+    c.overStatus = null;
+    c.cyclesAtDeath = null;
+    c.restartCycles = null;
+    c.restartStatus = null;
     c.seen = { lastScore: 0, hudMismatches: 0, zerosBeforeDeath: 0, peakHolds: 0, pressedY: false };
     assert.equal(c.stats().engine, c.name, `?engine=${c.name} must be answered by that core`);
     assert.equal(c.stats().highScore, 0, `a fresh ${c.name} host has not seen a scored life end yet`);
@@ -1173,6 +1337,10 @@ async function armCrossOrder() {
         c.ev.death = c.pump;
         c.boardAtDeath = st.score;
         c.highAtDeath = st.highScore;
+        c.cyclesAtDeath = st.cycles;
+        /* ★盲149【P348a】★ — read on the pump the death lands on, because after it the host stops
+         * touching the status line until somebody asks for a life. */
+        c.overStatus = c.dom.els.status.textContent;
         if (st.highScore > 0 && c.ev.promote < 0) c.ev.promote = c.pump;
         if (c.dom.els.hud.textContent === `score ${c.want.boardAtDeath} · high ${c.want.high}`) {
           c.ev.reprint = c.pump;
@@ -1204,7 +1372,13 @@ async function armCrossOrder() {
         ) {
           c.ev.reprint = c.pump;
         }
-        if (!st.waiting) c.ev.restart = c.pump;
+        if (!st.waiting) {
+          c.ev.restart = c.pump;
+          /* ★盲149【P348a】★ — `restart` used to be a pump number alone: the sentence handed over
+           * on that pump and what that pump paid the core were read nowhere. */
+          c.restartCycles = st.cycles;
+          c.restartStatus = c.dom.els.status.textContent;
+        }
       }
     }
     if (cores.every((c) => c.ev.restart >= 0)) break;
@@ -1263,6 +1437,28 @@ async function armCrossOrder() {
       want.high,
       `★${c.name} must promote its ★own★ peak, and no one else's★`,
     );
+    /* ★盲149【P348a】★ — the handover read the same way the first opening is read: two sentences
+     * and a clock delta, pinned against the table the three pumped arms use. This arm keeps its
+     * own interleaved ride — it is the one place that pins the ★order★ — so it reads rather
+     * than re-drives the handover. */
+    assert.equal(
+      c.overStatus,
+      LIFE_AGAIN[c.name].overStatus,
+      `★what the interleaved host told the user while the ${c.name} life lay dead (read ` +
+        `${JSON.stringify(c.overStatus)})★`,
+    );
+    assert.equal(
+      c.restartStatus,
+      LIFE_AGAIN[c.name].againStatus,
+      `★the interleaved host must hand the ${c.name} user the play keys on the pump it hands ` +
+        `over a fresh life (read ${JSON.stringify(c.restartStatus)})★`,
+    );
+    assert.equal(
+      c.restartCycles - c.cyclesAtDeath,
+      LIFE_AGAIN[c.name].handoverFrameCycles,
+      `★what the interleaved ${c.name} handover pump paid that core (measured ` +
+        `${c.restartCycles - c.cyclesAtDeath})★`,
+    );
     for (const [earlier, later, rel] of CROSS_ORDER_RELATIONS) {
       const x = c.ev[earlier];
       const y = c.ev[later];
@@ -1298,7 +1494,10 @@ async function armCrossOrder() {
   const chain = (c) => CROSS_ORDER_KINDS.map((k) => `${k}@${c.ev[k]}`).join(" ");
   console.log(
     `  arm cross order  : order identical, pumps not · ${cores
-      .map((c) => `${c.name} ${chain(c)} open=${c.startCycles}cyc`)
+      .map(
+        (c) =>
+          `${c.name} ${chain(c)} open=${c.startCycles}cyc again=+${c.restartCycles - c.cyclesAtDeath}cyc`,
+      )
       .join(" | ")} · nothing promoted before its own death (${cores
       .map((c) => c.seen.zerosBeforeDeath)
       .join("/")} pumps of high === 0)`,
@@ -1582,13 +1781,36 @@ async function armCrossScreen() {
     CROSS_SCREEN.parkedCrossByteDiff,
     `★the two parked boards are different files of pixels — byte ${parkedCrossByteDiff} is where they split★`,
   );
+  /* ★盲149【P348a】★ — this is the one arm that already rides ★past★ a death, so it is the
+   * one place that can read what the host says while a core sits parked at the key loop and what
+   * it says when that parked core is asked for another life. Byte-for-byte what the ★screen★
+   * shows on those pumps is still 盲146's, not this arm's. */
+  for (const c of cores) {
+    const before = c.stats().cycles;
+    c.beforeAgain = before;
+    press(c.dom, "y");
+    release(c.dom, "y");
+    c.again = openAgain(
+      c.name,
+      before,
+      (n) => pumpIn(c.dom, n),
+      c.stats,
+      () => c.dom.els.status.textContent,
+    );
+    assert.ok(
+      c.again.againCycles > before,
+      `the ${c.name} handover must advance that core's own clock (measured ${c.again.againCycles})`,
+    );
+  }
+
   console.log(
     `  arm cross screen : one-dead-one-alive window ${CROSS_SCREEN.windowPumps} pumps · parked pictures ` +
       `byte-frozen (${cores[0].seen.parkedRepaints}/${cores[1].seen.parkedRepaints} repaints, ` +
       `${cores[0].seen.parkedChanges + cores[1].seen.parkedChanges} changes) · crash pump repaints the ` +
       `previous frame · parked boards differ at byte ${parkedCrossByteDiff} (${cores[0].seen.parkedLit}/` +
       `${cores[1].seen.parkedLit} px, title ${CROSS_SCREEN.titleLit}) · riding core changed on ` +
-      `${cores[1].seen.liveChanges}/${cores[1].seen.livePumps} pumps, HUD agreed every pump`,
+      `${cores[1].seen.liveChanges}/${cores[1].seen.livePumps} pumps, HUD agreed every pump · again ` +
+      `${cores.map((c) => `@${c.again.again}(+${c.again.againCycles - c.beforeAgain}cyc)`).join("/")}`,
   );
 }
 
