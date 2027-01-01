@@ -464,11 +464,32 @@ const LIFE_OPEN = {
  * exactly what it meant before 盲153; on a green run `flush` returns silently, so a green arm
  * prints the same bytes it always printed. */
 const LEDGERS = [];
+const FOLD_MARK = "more reds on this core are folded into the tally below";
+let LEDGER_DETAIL_EMITTED = 0;
+/* ★盲154【P352c】★ — how many detail rows the fold self-test handed out on its own. The channel tie
+ * at the end subtracts exactly this, so that check ties a ★non-zero★ number even on a green run — an
+ * identity between two zeroes can be weakened without anyone noticing, which is 盲154 again. */
+let SELFTEST_DETAIL = 0;
+
+/** ★盲154【P352a】★ — the channel a folded red escapes through. Written as a function that looks
+ * `process.stderr` up on every call so the self-test below can hand it a bucket and ★prove★ the
+ * rows arrive — a detail channel nobody observes is the same hole wearing a different hat. */
+function emitLedgerDetail(arm, index, row) {
+  LEDGER_DETAIL_EMITTED += 1;
+  const line = `★盲154 folded detail · ${arm} · #${index} · ${row}\n`;
+  if (typeof process !== "undefined" && process && process.stderr) {
+    process.stderr.write(line);
+  } else if (typeof console !== "undefined") {
+    console.error(line.trim());
+  }
+}
 
 function crossLedger(arm, opts = {}) {
   const rows = [];
+  const folded = [];
   const tally = new Map();
   let done = false;
+  let emittedRows = 0;
   const CAP = 4;
   const book = (core, claim) => {
     try {
@@ -476,10 +497,16 @@ function crossLedger(arm, opts = {}) {
     } catch (e) {
       const seen = (tally.get(core) || 0) + 1;
       tally.set(core, seen);
+      const row = `${core} :: ${String(e && e.message).replace(/\s+/g, " ").trim()}`;
       if (seen <= CAP) {
-        rows.push(`${core} :: ${String(e && e.message).replace(/\s+/g, " ").trim()}`);
-      } else if (seen === CAP + 1) {
-        rows.push(`${core} :: more reds on this core are folded into the tally below`);
+        rows.push(row);
+      } else {
+        /* ★盲154★ — past the cap the message keeps only a marker, so the row itself goes to
+         * `folded`: folding may drop a ★line★ from the message, it may not drop a ★red★. */
+        folded.push(row);
+        if (seen === CAP + 1) {
+          rows.push(`${core} :: ${FOLD_MARK}`);
+        }
       }
     }
   };
@@ -491,11 +518,22 @@ function crossLedger(arm, opts = {}) {
      * to the next core — which is the whole point of the exercise. */
     ask: (core, walk) => book(core, walk),
     count: () => rows.length,
+    /** ★盲154★ — every red this ledger holds, ★including★ the rows `flush` folds out of its message. */
+    detail: () => rows.filter((r) => !r.includes(FOLD_MARK)).concat(folded),
+    foldedCount: () => folded.length,
+    emittedCount: () => emittedRows,
     finished: () => done,
     flush() {
       done = true;
       if (rows.length === 0) return;
       const cores = [...tally.keys()];
+      /* ★盲154★ — the thrown message stays folded so it stays readable; the folded content goes out
+       * through stderr here instead of evaporating. That is what makes the cap a ★display★ choice
+       * rather than a place a red can hide. */
+      folded.forEach((row, i) => {
+        emittedRows += 1;
+        emitLedgerDetail(arm, CAP + i + 1, row);
+      });
       assert.fail(
         `★${rows.length} per-core claim(s) red on ${cores.length} walked core(s) in ${arm} ` +
           `(${cores.map((k) => `${k} ${tally.get(k)}`).join(" · ")}) — every core was asked before ` +
@@ -524,6 +562,96 @@ function crossLedger(arm, opts = {}) {
     3,
     `★the per-core ledger booked ${probe.count()} claim(s) out of the three false ones it was ` +
       `handed — the two true claims must stay out of the book★`,
+  );
+  /* ★盲154★ — the cap must fold the ★display★, never the ★content★. Hand one core CAP+2 false
+   * claims and demand three things: the message shows only the cap plus a marker, the book still
+   * holds every red, and the folded ones are ★readable★ both from `detail()` and from the same
+   * stderr channel `flush` uses. If this block ever dies, every "only one core went red" reading in
+   * this file is suspect — which is the message a reader needs first. */
+  const foldprobe = crossLedger("ledger fold self-test", { scratch: true });
+  const OVER = 4 + 2;
+  for (let i = 1; i <= OVER; i += 1) {
+    foldprobe.eq("domain", i, -i, `folded claim ${i} — booked and must stay readable`);
+  }
+  assert.equal(
+    foldprobe.count(),
+    4 + 1,
+    `★the folded message must show the 4 display rows plus exactly one marker line — saw ` +
+      `${foldprobe.count()} row(s) for ${OVER} reds★ (盲154)`,
+  );
+  assert.equal(
+    foldprobe.detail().length,
+    OVER,
+    `★a folded ledger still holds all ${OVER} red(s) — the cap folds lines out of the message, not ` +
+      `out of the book★ (盲154)`,
+  );
+  assert.ok(
+    foldprobe.detail().some((r) => r.includes("folded claim 6")),
+    "★the 5th and later red faces must still be readable by their own text; a folded ledger that " +
+      "keeps only a count is exactly 盲154★",
+  );
+  /* ★盲154【P352b】★ — before `flush` the two counters must ★disagree★ on purpose: `foldedCount`
+   * counts what the ★book★ holds, `emittedCount` counts what the ★channel received★. Pinning them
+   * apart here is what turns their agreement after `flush` into a cross-check instead of the same
+   * number read twice — an accessor that returns the other side's tally dies on this pair. */
+  assert.equal(
+    foldprobe.emittedCount(),
+    0,
+    `★nothing may be counted as handed out before flush — the emitted counter already read ` +
+      `${foldprobe.emittedCount()} while the channel was still empty★ (盲154)`,
+  );
+  assert.equal(
+    foldprobe.foldedCount(),
+    OVER - 4,
+    `★the book must hold exactly ${OVER - 4} folded red(s) before flush — saw ` +
+      `${foldprobe.foldedCount()}★ (盲154)`,
+  );
+  const emitted = [];
+  const realWrite = process.stderr.write;
+  let foldThrew = false;
+  try {
+    process.stderr.write = (chunk) => {
+      emitted.push(String(chunk));
+      return true;
+    };
+    foldprobe.flush();
+  } catch (e) {
+    foldThrew = true;
+  } finally {
+    process.stderr.write = realWrite;
+  }
+  assert.ok(
+    foldThrew,
+    "★a folded ledger holding reds must still throw at flush — folding is not forgiveness★ (盲154)",
+  );
+  assert.equal(
+    emitted.length,
+    OVER - 4,
+    `★stderr must receive exactly the ${OVER - 4} folded red(s) of that arm — saw ${emitted.length}；` +
+      `this is the channel that keeps a folded red readable★ (盲154)`,
+  );
+  assert.ok(
+    emitted.some((line) => line.includes("folded claim 6")),
+    "★stderr must carry the 6th red's own content, not just a count of it — otherwise the cap is a " +
+      "place a red can hide★ (盲154)",
+  );
+  SELFTEST_DETAIL = emitted.length;
+  /* ★盲154【P352b】★ — the falsifiable home of the per-ledger identity `emittedCount ⇄
+   * foldedCount`. The tail check of the same name below is ★0 vs 0★ on a green run, so it cannot be
+   * the witness that pair has: on this book, which ★actually★ folded, the two sides must agree on
+   * real numbers, and breaking either the counter or the channel now goes red at load time. */
+  assert.equal(
+    foldprobe.emittedCount(),
+    foldprobe.foldedCount(),
+    `★per-ledger folded-detail accounting must agree on a book that actually folded — the channel ` +
+      `handed ${foldprobe.emittedCount()} row(s) but the book holds ${foldprobe.foldedCount()} folded ` +
+      `red(s); the tail check is 0 vs 0 while everything is green, so this is its only witness★ (盲154)`,
+  );
+  assert.equal(
+    LEDGER_DETAIL_EMITTED,
+    OVER - 4,
+    `★every emitted folded row must be counted and every counted row emitted — emitted ` +
+      `${LEDGER_DETAIL_EMITTED}, folded ${OVER - 4}★ (盲154)`,
   );
   let threw = false;
   try {
@@ -2336,6 +2464,32 @@ assert.equal(
   0,
   `★${LEDGERS.filter((l) => !l.finished()).length} per-core ledger(s) never flushed — their reds would` +
     ` have been collected and thrown away★ (盲153)`,
+);
+/* ★盲154★ — folded-detail accounting for the ★roster★ (the self-test's scratch ledger deliberately
+ * stays out of it, so counting that one here would be a false red). Every folded red has to have been
+ * handed to the detail channel. ★On a green run both sides are 0★, so this line only fires when a
+ * roster arm actually folds — the place where the identity is falsifiable is the fold self-test, which
+ * holds real numbers (盲154【P352b】). */
+assert.equal(
+  LEDGERS.reduce((n, l) => n + l.emittedCount(), 0),
+  LEDGERS.reduce((n, l) => n + l.foldedCount(), 0),
+  `★盲154 folded-detail accounting: the roster holds ` +
+    `${LEDGERS.reduce((n, l) => n + l.foldedCount(), 0)} folded red(s) but handed ` +
+    `${LEDGERS.reduce((n, l) => n + l.emittedCount(), 0)} to the detail channel — a folded red nobody` +
+    ` can read is a swallowed red★ (盲154)`,
+);
+/* ★盲154【P352c】★ — the module-wide emission counter must equal what the fold self-test handed out
+ * ★plus★ every folded row the roster still holds. Unlike the pair above this ties ★non-zero★ numbers
+ * on a green run (the self-test's own folded rows), so dropping or doubling either side goes red on the
+ * spot instead of hiding inside 0 = 0. A row that reaches the channel without being booked is a
+ * fabricated red; a booked red that never reaches it is a swallowed one. */
+assert.equal(
+  LEDGER_DETAIL_EMITTED,
+  SELFTEST_DETAIL + LEDGERS.reduce((n, l) => n + l.foldedCount(), 0),
+  `★盲154 detail-channel tie: ${LEDGER_DETAIL_EMITTED} row(s) reached the channel, of which ` +
+    `${SELFTEST_DETAIL} belonged to the fold self-test, while the roster holds ` +
+    `${LEDGERS.reduce((n, l) => n + l.foldedCount(), 0)} folded red(s) — either a row arrived that ` +
+    `nobody booked, or a booked red is unreadable★ (盲154)`,
 );
 assert.ok(
   LEDGERS.length >= 2,
