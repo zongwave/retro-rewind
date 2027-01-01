@@ -402,6 +402,99 @@ const SCORE_SCRIPT = {
   semantic: { firstKill: 286, kills: 9, costs: 45, max: 8, maxAt: 431, final: 0 },
 };
 
+/* -------------------------------------------------------------------- life opening (盲148) */
+/** ★盲148【P347a】★ — 【P346a】 read the opening in `armCrossOrder` only and said so: the other
+ * arms fed a fixed `pump(dom, 10)` / `pumpIn(c.dom, 10)` and never counted the pump the key loop
+ * stops being answered on, so a host that started a life one pump early or late was witnessed by
+ * ★one★ arm's row while the rest of the fixture printed numbers as if nothing had moved. All four
+ * of them — `armScore`, `armHighScore`, `armCrossCore`, `armCrossScreen` — open their lives
+ * through ★one★ helper against ★one★ table now.
+ *
+ * Same currency 【P346a】 introduced: how many times that host has run `frame()`. `boot()` feeds
+ * one pump to stamp `lastTs` (`main.js:216` returns out of the very first frame for exactly that),
+ * so the count starts at `LIFE_BOOT_PUMPS`. The helper pumps ★one at a time★ until the core answers
+ * and then tops the opening up to `LIFE_OPEN_PUMPS`, so the scripted cadence after it starts on the
+ * pump it always started on: every number pinned past the opening has to come back exactly where
+ * the previous batch left it, and if it does not, that is a shift in the product, not in this
+ * bookkeeping.
+ *
+ * ★One table is also one way to fail together★, so the helper asserts the shared table against
+ * `CROSS_ORDER`, which is pinned from a different ride on the same two cores. Four arms agreeing
+ * with a table is four witnesses only while somebody checks that table.
+ *
+ * What this still does not claim (照登): ★盲149 (new)★ — the helper opens the ★first★ life of each
+ * host only. The handover behind `R`/`y` after a death is met by exactly one reading, the `restart`
+ * pump in `armCrossOrder`, and that row is defined as "the pump where `waiting` clears": a host that
+ * clears `waiting` on the same pump but hands over ★the wrong sentence★ or a different clock on that
+ * pump is witnessed nowhere, because no arm opens a second life through this helper and no arm reads
+ * `status` after a death.
+ */
+const LIFE_BOOT_PUMPS = 1;
+const LIFE_OPEN_PUMPS = 10;
+/** Measured, not assumed — both cores leave the key loop on the second pump of their own life, and
+ * by then their two clocks are ★not★ interchangeable (47,700 nominal cycles vs 872,114 bus ones). */
+const LIFE_OPEN = {
+  domain: {
+    start: 2,
+    startCycles: 47700,
+    startStatus: "D/F or arrows: aim \u00b7 Space: fire \u00b7 R: reset \u00b7 M: mute",
+  },
+  semantic: {
+    start: 2,
+    startCycles: 872114,
+    startStatus: "D/F or arrows: aim \u00b7 Space: fire \u00b7 R: reset \u00b7 M: mute",
+  },
+};
+
+/** Open one host's first life and ★read★ the pump it opened on. `pumpOne(n)` decides how that host
+ * gets pumped (`pump` when it owns the globals, `pumpIn` while another host lives in the same
+ * process), `stats()` reads its own core, `status()` reads what the host told the user. */
+function openLife(name, pumpOne, stats, status) {
+  assert.equal(
+    LIFE_OPEN[name].start,
+    CROSS_ORDER[name].start,
+    `★the shared opening table and ${name}'s lifecycle table must agree about the pump the key loop ` +
+      `ends on — four arms read the opening through this table now, so a table nobody cross-checks ` +
+      `is four arms agreeing with each other instead of with the product★`,
+  );
+  assert.equal(
+    LIFE_OPEN[name].startCycles,
+    CROSS_ORDER[name].startCycles,
+    `★the shared opening table and ${name}'s lifecycle table must agree about the cycles paid by the ` +
+      `pump that life opens on★`,
+  );
+  let pump = LIFE_BOOT_PUMPS;
+  while (stats().waiting && pump < LIFE_BOOT_PUMPS + LIFE_OPEN_PUMPS) {
+    pumpOne(1);
+    pump += 1;
+  }
+  assert.ok(
+    !stats().waiting,
+    `★the ${name} core must leave the key loop within ${LIFE_OPEN_PUMPS} pumps of asking it to — it ` +
+      `was still answering the key loop on pump ${pump}★`,
+  );
+  const seen = { start: pump, startCycles: stats().cycles, startStatus: status() };
+  assert.equal(
+    seen.start,
+    LIFE_OPEN[name].start,
+    `★which pump the ${name} life opens on (measured ${seen.start})★`,
+  );
+  assert.equal(
+    seen.startCycles,
+    LIFE_OPEN[name].startCycles,
+    `★cycles the ${name} core had paid by the pump its life opens on (measured ${seen.startCycles})★`,
+  );
+  assert.equal(
+    seen.startStatus,
+    LIFE_OPEN[name].startStatus,
+    `★the pump that ends the key loop must be the pump that hands the user the play keys (read ` +
+      `${JSON.stringify(seen.startStatus)})★`,
+  );
+  const spare = LIFE_BOOT_PUMPS + LIFE_OPEN_PUMPS - pump;
+  if (spare > 0) pumpOne(spare);
+  return seen;
+}
+
 async function armScore() {
   const engines = ["domain"];
   if (flavour()) engines.push("semantic");
@@ -412,7 +505,8 @@ async function armScore() {
     assert.equal(s().engine, engine, `?engine=${engine} must be answered by that core`);
     press(dom, "y");
     release(dom, "y");
-    pump(dom, 10);
+    /* ★盲148【P347a】★ — this arm used to feed `pump(dom, 10)` and never count the pump inside it. */
+    const open = openLife(engine, (n) => pump(dom, n), s, () => dom.els.status.textContent);
     assert.equal(s().score, 0, "a fresh life opens at zero");
     let last = 0;
     let kills = 0;
@@ -457,6 +551,7 @@ async function armScore() {
     assert.equal(s().score, want.final, "the score the ride ends on");
     console.log(
       `  arm score (${engine.padEnd(8)}) : +${SCORE_KILL_PAYS} at pump ${firstKill} · ` +
+        `opened @${open.start} (${open.startCycles} cyc) · ` +
         `${kills} kills / ${costs} rounds · max ${max} @${maxAt} · HUD agreed all ${SCORE_PUMPS} pumps`,
     );
   }
@@ -508,7 +603,8 @@ async function armHighScore() {
     assert.equal(s().engine, engine, `?engine=${engine} must be answered by that core`);
     press(dom, "y");
     release(dom, "y");
-    pump(dom, 10);
+    /* ★盲148【P347a】★ — same helper, same table; the death pump pinned below must not move. */
+    const open = openLife(engine, (n) => pump(dom, n), s, () => dom.els.status.textContent);
     assert.equal(s().score, 0, "a fresh life opens at zero");
     assert.equal(s().highScore, 0, "a fresh page has not seen a scored life end yet");
     for (let i = 0; i < script.maxAt; i += 1) {
@@ -733,8 +829,10 @@ async function armCrossCore() {
   for (const c of cores) {
     press(c.dom, "y");
     release(c.dom, "y");
-    pumpIn(c.dom, 10);
-    assert.equal(c.stats().waiting, false, `the ${c.name} core must leave the key loop`);
+    /* ★盲148【P347a】★ — counted, not assumed: this arm used to assert a boolean after a fixed
+     * `pumpIn(c.dom, 10)`, which a host leaving the key loop a pump early or late answered the
+     * same way. */
+    c.open = openLife(c.name, (n) => pumpIn(c.dom, n), c.stats, () => c.dom.els.status.textContent);
     assert.equal(c.seen.lastScore, 0, "a fresh life opens at zero");
   }
 
@@ -1339,8 +1437,9 @@ async function armCrossScreen() {
     assert.equal(c.stats().engine, c.name, `?engine=${c.name} must be answered by that core`);
     press(c.dom, "y");
     release(c.dom, "y");
-    pumpIn(c.dom, 10);
-    assert.equal(c.stats().waiting, false, `the ${c.name} core must leave the key loop`);
+    /* ★盲148【P347a】★ — the pump numbers this arm pins are counts and offsets, so reading the
+     * opening moves none of them; it only stops the opening from being an assumption. */
+    c.open = openLife(c.name, (n) => pumpIn(c.dom, n), c.stats, () => c.dom.els.status.textContent);
   }
   const titleFrames = cores.map((c) => keep(c.dom));
 
