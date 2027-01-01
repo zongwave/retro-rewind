@@ -233,6 +233,22 @@ async function armDefault() {
   console.log("  arm default        : domain · title lit · started");
 }
 
+/** ★【P341a】The ride this host produces, as numbers rather than as a log line. Frozen
+ * here because CI runs this file on both flavours (`.github/workflows/rust.yml`, the two
+ * `Web host witness` steps), so from now on the reading has a resident witness instead of
+ * a chat transcript. `strobes` is the tally `main.js` accumulates across 900 pumps, and
+ * `frames` is 900 pumps converted to nominal frames — both are deterministic because a
+ * pump advances a fixed amount of core. */
+const RIDE_READINGS = {
+  titleLit: 14359,
+  frames: 323,
+  hiResLit: 1499,
+  strobes: 7058,
+  /** `?engine=semantic` asked of each flavour: what 90 pumps ride, in that flavour's own
+   * clock. The machine core counts bus cycles, the emulator-free one nominal frames. */
+  oracleAskCycles: { oracle: 2402956, plain: 1574100 },
+};
+
 /** ★The new arm: `?engine=domain` really rides the emulator-free core through the
  * browser API, and the status line says what that core cannot answer. */
 async function armDomain() {
@@ -293,6 +309,16 @@ async function armDomain() {
   assert.equal(s().engine, "domain", "R rebuilds on the same core; it does not switch cores");
   assert.equal(s().waiting, true, "R goes back to the title");
   assert.ok(litPixels(dom.painted) > 0, "the rebuilt title must draw again");
+  // ★【P341a】These four numbers used to exist only in whatever log the last run printed.
+  // Pinning them costs nothing (this file already runs in CI, in both `Web host witness`
+  // steps) and it means a drift in what the host actually draws/hears through the browser
+  // API is now a red build instead of a diff nobody kept. Readings below were taken on
+  // three pkgs that answer identically: the local default build, the local `oracle` build,
+  // and the one GitHub Pages ships (a CI build, bound by a different rustc).
+  assert.equal(titleLit, RIDE_READINGS.titleLit, "how many pixels the title page draws");
+  assert.equal(cycles / 47700, RIDE_READINGS.frames, "how many nominal frames 900 pumps ride");
+  assert.equal(hiResLit, RIDE_READINGS.hiResLit, "how many pixels the played HIRES page draws");
+  assert.equal(strobes, RIDE_READINGS.strobes, "how many speaker strobes the host heard");
   console.log(
     `  arm domain         : domain · title lit ${titleLit} · rode ${cycles / 47700} frames · ` +
       `hires lit ${hiResLit} · heard ${strobes} strobes`,
@@ -386,6 +412,137 @@ async function armScore() {
     console.log(
       `  arm score (${engine.padEnd(8)}) : +${SCORE_KILL_PAYS} at pump ${firstKill} · ` +
         `${kills} kills / ${costs} rounds · max ${max} @${maxAt} · HUD agreed all ${SCORE_PUMPS} pumps`,
+    );
+  }
+}
+
+/** ★【P341a】The bridge 盲131 said was missing. `armScore` never loses a life — it pins
+ * `keyLoops === 0` on purpose, so that its numbers describe one life — and as a
+ * consequence `high_score` stayed 0 for all 1,400 pumps: the HUD column was only ever
+ * checked to equal `stats().highScore`, which is a tautology while both are 0. Nothing on
+ * the host side proved the thing the ROM does at `$5C4x`-style crash time and what the
+ * Rust side already witnesses (`promote_high_score`): ★that a life ending with points on
+ * the board raises the high score, that the HUD says so, and that the raised number rides
+ * across the host's own restart★.
+ *
+ * The shape: ride `armScore`'s own fire script up to the pump where that ride peaks, then
+ * put the trigger down. Rounds already in the air keep landing, so the board climbs to the
+ * ride's own maximum and sits there — then the player stops shooting and something eventually
+ * shoots back. The death is worth pinning ★because★ it carries the ride's max, so the
+ * promotion is checked against `SCORE_SCRIPT[engine].max` rather than against itself.
+ *
+ * Measured, and identical on the local default build, the local `oracle` build and the pkg
+ * GitHub Pages ships: domain dies on pump 2637 and the machine core on pump 1946; on that
+ * same pump `high_score` goes 0→6 / 0→8, and on both cores the number it lands on is the
+ * peak `SCORE_SCRIPT` recorded for that ride.
+ *
+ * Tooth: promote on the crash frame only when the board is 0 (or never) and the single
+ * promotion is missing; drop the HUD's `high` field and the death-time HUD line goes red;
+ * re-zero `high` on restart and the last assertion goes red.
+ */
+const HIGH_DEATH_CAP = 6000;
+/** Measured on three pkgs that agree byte-for-byte about this ride — the local default
+ * build, the local `oracle` build, and the one GitHub Pages ships: the domain core dies on
+ * pump 2637 with 6 on the board, the machine core on pump 1946 with 8. `high` is the value
+ * the crash leaves behind, which is ★the same number★ `SCORE_SCRIPT` says that ride peaked
+ * at — the two tables check each other. */
+const HIGH_DEATH = {
+  domain: { deathPump: 2637, high: 6 },
+  semantic: { deathPump: 1946, high: 8 },
+};
+
+async function armHighScore() {
+  const engines = ["domain"];
+  if (flavour()) engines.push("semantic");
+  for (const engine of engines) {
+    const want = HIGH_DEATH[engine];
+    const script = SCORE_SCRIPT[engine];
+    const dom = await boot(`?debug&engine=${engine}`);
+    const s = () => dom.win.__sabotage.stats();
+    assert.equal(s().engine, engine, `?engine=${engine} must be answered by that core`);
+    press(dom, "y");
+    release(dom, "y");
+    pump(dom, 10);
+    assert.equal(s().score, 0, "a fresh life opens at zero");
+    assert.equal(s().highScore, 0, "a fresh page has not seen a scored life end yet");
+    for (let i = 0; i < script.maxAt; i += 1) {
+      if (i % 7 < 3) press(dom, " ");
+      else release(dom, " ");
+      pump(dom, 1);
+      assert.equal(s().highScore, 0, `pump ${i}: nobody has died yet, so nothing may be promoted`);
+      assert.equal(s().waiting, false, `pump ${i}: this ride must still be inside its first life`);
+    }
+    release(dom, " ");
+    const promotions = [];
+    let deathPump = -1;
+    for (let i = script.maxAt; i < HIGH_DEATH_CAP; i += 1) {
+      const before = s().highScore;
+      pump(dom, 1);
+      const after = s().highScore;
+      if (after !== before) promotions.push({ at: i, from: before, to: after });
+      // Trigger down, nothing in the air any more: the board the ride peaked at has to sit
+      // still until the crash takes it. A core that bled points while idle, or paid out for
+      // shots nobody fired, would go red here rather than in the total.
+      assert.equal(
+        s().score,
+        script.max,
+        `pump ${i}: with the trigger down the board must hold the peak it reached (${script.max})`,
+      );
+      if (s().waiting) {
+        deathPump = i;
+        break;
+      }
+    }
+    assert.ok(
+      deathPump >= 0,
+      `putting the trigger down must end the life within ${HIGH_DEATH_CAP} pumps`,
+    );
+    assert.equal(deathPump, want.deathPump, "which pump the life ends on");
+    assert.equal(
+      promotions.length,
+      1,
+      `★the high score must be promoted exactly once, saw ${JSON.stringify(promotions)}`,
+    );
+    const promo = promotions[0];
+    assert.equal(promo.from, 0, "and it is the first promotion this page has ever done");
+    assert.equal(promo.to, want.high, "what the high score becomes");
+    assert.equal(
+      promo.at,
+      deathPump,
+      "the promotion becomes visible on the same pump the key loop opens on — one pump is as " +
+        "fine a slice as the host can see, so this arm does NOT claim crash-before-promote; " +
+        "that order is witnessed Rust-side (promote_high_score), and 盲134 says so",
+    );
+    const board = s().score;
+    assert.ok(
+      board > 0,
+      `★the death has to carry points or this arm proves nothing — board was ${board}`,
+    );
+    assert.equal(
+      board,
+      script.max,
+      `★the board a life dies on is the very peak armScore measured for this core (${script.max})★`,
+    );
+    assert.equal(promo.to, board, "★the high score becomes exactly the points on the board★");
+    assert.equal(
+      dom.els.hud.textContent,
+      `score ${board} · high ${promo.to}`,
+      `at the key loop the HUD must show both: ${dom.els.hud.textContent}`,
+    );
+    press(dom, "y");
+    release(dom, "y");
+    pump(dom, 60);
+    assert.equal(s().waiting, false, "the key loop must take a fresh life from the host");
+    assert.equal(s().score, 0, "a new life opens at zero");
+    assert.equal(s().highScore, promo.to, "★the promoted high rides across the host's restart★");
+    assert.equal(
+      dom.els.hud.textContent,
+      `score 0 · high ${promo.to}`,
+      `and the HUD keeps saying it: ${dom.els.hud.textContent}`,
+    );
+    console.log(
+      `  arm high score (${engine.padEnd(8)}): board ${board} at death pump ${deathPump} · ` +
+        `high ${promo.from}->${promo.to} at pump ${promo.at} · new life HUD "${dom.els.hud.textContent}"`,
     );
   }
 }
@@ -485,6 +642,11 @@ async function armOracleAsk() {
       "★a pkg that links a machine must answer a machine ask with the machine",
     );
     assert.ok(!status.includes("—"), `an answered request owes the user no notice: ${status}`);
+    assert.equal(
+      s().cycles,
+      RIDE_READINGS.oracleAskCycles.oracle,
+      "bus cycles 90 pumps ride through the machine core",
+    );
     console.log(
       `  arm oracle ask     : semantic · rode ${s().cycles} bus cycles · no notice (pkg has oracle)`,
     );
@@ -499,6 +661,11 @@ async function armOracleAsk() {
       status.includes("domain core"),
       `the notice must say what it rides instead: ${status}`,
     );
+    assert.equal(
+      s().cycles,
+      RIDE_READINGS.oracleAskCycles.plain,
+      "nominal cycles 90 pumps ride after visibly degrading",
+    );
     console.log(
       `  arm oracle ask     : asked semantic -> domain + visible oracle notice · rode ` +
         `${s().cycles} nominal cycles (pkg lacks oracle)`,
@@ -506,7 +673,7 @@ async function armOracleAsk() {
   }
 }
 
-for (const arm of [armDefault, armDomain, armOracleAsk, armScore, armStalePkg, armTypo]) {
+for (const arm of [armDefault, armDomain, armOracleAsk, armScore, armHighScore, armStalePkg, armTypo]) {
   await arm();
 }
 console.log("web host core choice: PASS");
