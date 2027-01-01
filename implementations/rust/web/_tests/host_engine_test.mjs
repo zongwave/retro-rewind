@@ -490,6 +490,10 @@ function crossLedger(arm, opts = {}) {
   const tally = new Map();
   let done = false;
   let emittedRows = 0;
+  /* ★盲153【P354a】★ — how many whole ★walks★ this ledger ran through `ask`. The wiring witness
+   * at the bottom pins the number: a facade nobody calls is decoration, and decoration is exactly
+   * how【P351a】shipped `ask` — the claim then held for comparison-level reds only. */
+  let walked = 0;
   const CAP = 4;
   const book = (core, claim) => {
     try {
@@ -516,8 +520,12 @@ function crossLedger(arm, opts = {}) {
     ok: (core, value, msg) => book(core, () => assert.ok(value, msg)),
     /** Ask a block of claims about one core. A throw inside it is booked too and the walk moves on
      * to the next core — which is the whole point of the exercise. */
-    ask: (core, walk) => book(core, walk),
+    ask: (core, walk) => {
+      walked += 1;
+      return book(core, walk);
+    },
     count: () => rows.length,
+    walkCount: () => walked,
     /** ★盲154★ — every red this ledger holds, ★including★ the rows `flush` folds out of its message. */
     detail: () => rows.filter((r) => !r.includes(FOLD_MARK)).concat(folded),
     foldedCount: () => folded.length,
@@ -959,57 +967,62 @@ async function armScore() {
     const dom = await boot(`?debug&engine=${engine}`);
     const s = () => dom.win.__sabotage.stats();
     book.eq(engine, s().engine, engine, `?engine=${engine} must be answered by that core`);
-    press(dom, "y");
-    release(dom, "y");
-    /* ★盲148【P347a】★ — this arm used to feed `pump(dom, 10)` and never count the pump inside it. */
-    const open = openLife(engine, (n) => pump(dom, n), s, () => dom.els.status.textContent, book);
-    book.eq(engine, s().score, 0, "a fresh life opens at zero");
-    let last = 0;
-    let kills = 0;
-    let costs = 0;
-    let max = 0;
-    let maxAt = -1;
-    let firstKill = -1;
-    let hudMismatches = 0;
-    let keyLoops = 0;
-    for (let i = 0; i < SCORE_PUMPS; i += 1) {
-      if (i % 7 < 3) press(dom, " ");
-      else release(dom, " ");
-      pump(dom, 1);
-      const score = s().score;
-      const hud = /^score (\d+) · high (\d+)$/.exec(dom.els.hud.textContent);
-      if (!hud || Number(hud[1]) !== score || Number(hud[2]) !== s().highScore) hudMismatches += 1;
-      if (s().waiting) keyLoops += 1;
-      if (score !== last) {
-        const delta = score - last;
-        if (delta > 0) {
-          book.eq(engine, delta, SCORE_KILL_PAYS, `pump ${i}: a downed flier must pay exactly ${SCORE_KILL_PAYS}, got ${delta}`);
-          kills += 1;
-          if (firstKill < 0) firstKill = i;
-        } else {
-          book.eq(engine, -delta, SCORE_SHOT_COSTS, `pump ${i}: a round must cost exactly ${SCORE_SHOT_COSTS}, got ${-delta}`);
-          costs += 1;
+    /* ★盲153【P354a】★ — a whole ★walk★ is booked here, not one comparison: a core whose
+     * scenario throws (an `openLife` that never leaves the key loop, a `boot` that fails) must
+     * still leave every ★other★ core asked, and its own red still has to reach the ledger. */
+    book.ask(engine, () => {
+      press(dom, "y");
+      release(dom, "y");
+      /* ★盲148【P347a】★ — this arm used to feed `pump(dom, 10)` and never count the pump inside it. */
+      const open = openLife(engine, (n) => pump(dom, n), s, () => dom.els.status.textContent, book);
+      book.eq(engine, s().score, 0, "a fresh life opens at zero");
+      let last = 0;
+      let kills = 0;
+      let costs = 0;
+      let max = 0;
+      let maxAt = -1;
+      let firstKill = -1;
+      let hudMismatches = 0;
+      let keyLoops = 0;
+      for (let i = 0; i < SCORE_PUMPS; i += 1) {
+        if (i % 7 < 3) press(dom, " ");
+        else release(dom, " ");
+        pump(dom, 1);
+        const score = s().score;
+        const hud = /^score (\d+) · high (\d+)$/.exec(dom.els.hud.textContent);
+        if (!hud || Number(hud[1]) !== score || Number(hud[2]) !== s().highScore) hudMismatches += 1;
+        if (s().waiting) keyLoops += 1;
+        if (score !== last) {
+          const delta = score - last;
+          if (delta > 0) {
+            book.eq(engine, delta, SCORE_KILL_PAYS, `pump ${i}: a downed flier must pay exactly ${SCORE_KILL_PAYS}, got ${delta}`);
+            kills += 1;
+            if (firstKill < 0) firstKill = i;
+          } else {
+            book.eq(engine, -delta, SCORE_SHOT_COSTS, `pump ${i}: a round must cost exactly ${SCORE_SHOT_COSTS}, got ${-delta}`);
+            costs += 1;
+          }
+          if (score > max) {
+            max = score;
+            maxAt = i;
+          }
+          last = score;
         }
-        if (score > max) {
-          max = score;
-          maxAt = i;
-        }
-        last = score;
       }
-    }
-    book.eq(engine, hudMismatches, 0, `★the HUD must print the core's own score on every pump (${hudMismatches} pumps did not)`);
-    book.eq(engine, keyLoops, 0, "this script must stay inside one life, or the numbers below describe something else");
-    book.eq(engine, firstKill, want.firstKill, "which pump the first downed flier lands on");
-    book.eq(engine, kills, want.kills, "how many fliers the script downed");
-    book.eq(engine, costs, want.costs, "how many rounds it paid for");
-    book.eq(engine, max, want.max, "the highest score the HUD ever showed");
-    book.eq(engine, maxAt, want.maxAt, "and the pump it was reached on");
-    book.eq(engine, s().score, want.final, "the score the ride ends on");
-    console.log(
-      `  arm score (${engine.padEnd(8)}) : +${SCORE_KILL_PAYS} at pump ${firstKill} · ` +
-        `opened @${open.start} (${open.startCycles} cyc) · ` +
-        `${kills} kills / ${costs} rounds · max ${max} @${maxAt} · HUD agreed all ${SCORE_PUMPS} pumps`,
-    );
+      book.eq(engine, hudMismatches, 0, `★the HUD must print the core's own score on every pump (${hudMismatches} pumps did not)`);
+      book.eq(engine, keyLoops, 0, "this script must stay inside one life, or the numbers below describe something else");
+      book.eq(engine, firstKill, want.firstKill, "which pump the first downed flier lands on");
+      book.eq(engine, kills, want.kills, "how many fliers the script downed");
+      book.eq(engine, costs, want.costs, "how many rounds it paid for");
+      book.eq(engine, max, want.max, "the highest score the HUD ever showed");
+      book.eq(engine, maxAt, want.maxAt, "and the pump it was reached on");
+      book.eq(engine, s().score, want.final, "the score the ride ends on");
+      console.log(
+        `  arm score (${engine.padEnd(8)}) : +${SCORE_KILL_PAYS} at pump ${firstKill} · ` +
+          `opened @${open.start} (${open.startCycles} cyc) · ` +
+          `${kills} kills / ${costs} rounds · max ${max} @${maxAt} · HUD agreed all ${SCORE_PUMPS} pumps`,
+      );
+    });
   }
   book.flush(); /* ★盲153★ — every core has answered by here; only now may a red stop the arm. */
 }
@@ -1059,12 +1072,17 @@ async function armHighScore() {
     const dom = await boot(`?debug&engine=${engine}`);
     const s = () => dom.win.__sabotage.stats();
     book.eq(engine, s().engine, engine, `?engine=${engine} must be answered by that core`);
-    press(dom, "y");
-    release(dom, "y");
-    /* ★盲148【P347a】★ — same helper, same table; the death pump pinned below must not move. */
-    const open = openLife(engine, (n) => pump(dom, n), s, () => dom.els.status.textContent, book);
-    book.eq(engine, s().score, 0, "a fresh life opens at zero");
-    book.eq(engine, s().highScore, 0, "a fresh page has not seen a scored life end yet");
+    /* ★盲153【P354a】★ — a whole ★walk★ is booked here, not one comparison: a core whose
+     * scenario throws (an `openLife` that never leaves the key loop, a `boot` that fails) must
+     * still leave every ★other★ core asked, and its own red still has to reach the ledger. */
+    book.ask(engine, () => {
+      press(dom, "y");
+      release(dom, "y");
+      /* ★盲148【P347a】★ — same helper, same table; the death pump pinned below must not move. */
+      const open = openLife(engine, (n) => pump(dom, n), s, () => dom.els.status.textContent, book);
+      book.eq(engine, s().score, 0, "a fresh life opens at zero");
+      book.eq(engine, s().highScore, 0, "a fresh page has not seen a scored life end yet");
+    });
     for (let i = 0; i < script.maxAt; i += 1) {
       if (i % 7 < 3) press(dom, " ");
       else release(dom, " ");
@@ -1138,34 +1156,39 @@ async function armHighScore() {
       `score ${board} · high ${promo.to}`,
       `at the key loop the HUD must show both: ${dom.els.hud.textContent}`,
     );
-    press(dom, "y");
-    release(dom, "y");
-    /* ★盲149【P348a】★ — that `pump(dom, 60)` was the question fed to 59 spare pumps: a handover
-     * that cost two pumps or twenty, or handed over the wrong sentence, answered
-     * `waiting === false` either way. Counted and read now, with the same helper the first life
-     * opened through. */
-    const again = openAgain(
-      engine,
-      cyclesAtDeath,
-      (n, ms) => pump(dom, n, ms),
-      s,
-      () => dom.els.status.textContent,
-      book,
-    );
-    book.eq(engine, s().score, 0, "a new life opens at zero");
-    book.eq(engine, s().highScore, promo.to, "★the promoted high rides across the host's restart★");
-    book.eq(
-      engine,
-      dom.els.hud.textContent,
-      `score 0 · high ${promo.to}`,
-      `and the HUD keeps saying it: ${dom.els.hud.textContent}`,
-    );
-    console.log(
-      `  arm high score (${engine.padEnd(8)}): board ${board} at death pump ${deathPump} · ` +
-        `high ${promo.from}->${promo.to} at pump ${promo.at} · again @${again.again} ` +
-        `(+${again.againCycles - cyclesAtDeath} cyc) · new life HUD "${dom.els.hud.textContent}" · ` +
-        `lag ${again.zeroFrames}/${CLOCK_LAG_WINDOW}z max${again.maxFrameCycles}cyc spike${again.spikeFrameCycles}cyc win${again.windowCycles}cyc`,
-    );
+    /* ★盲153【P354a】★ — a whole ★walk★ is booked here, not one comparison: a core whose
+     * scenario throws (an `openLife` that never leaves the key loop, a `boot` that fails) must
+     * still leave every ★other★ core asked, and its own red still has to reach the ledger. */
+    book.ask(engine, () => {
+      press(dom, "y");
+      release(dom, "y");
+      /* ★盲149【P348a】★ — that `pump(dom, 60)` was the question fed to 59 spare pumps: a handover
+       * that cost two pumps or twenty, or handed over the wrong sentence, answered
+       * `waiting === false` either way. Counted and read now, with the same helper the first life
+       * opened through. */
+      const again = openAgain(
+        engine,
+        cyclesAtDeath,
+        (n, ms) => pump(dom, n, ms),
+        s,
+        () => dom.els.status.textContent,
+        book,
+      );
+      book.eq(engine, s().score, 0, "a new life opens at zero");
+      book.eq(engine, s().highScore, promo.to, "★the promoted high rides across the host's restart★");
+      book.eq(
+        engine,
+        dom.els.hud.textContent,
+        `score 0 · high ${promo.to}`,
+        `and the HUD keeps saying it: ${dom.els.hud.textContent}`,
+      );
+      console.log(
+        `  arm high score (${engine.padEnd(8)}): board ${board} at death pump ${deathPump} · ` +
+          `high ${promo.from}->${promo.to} at pump ${promo.at} · again @${again.again} ` +
+          `(+${again.againCycles - cyclesAtDeath} cyc) · new life HUD "${dom.els.hud.textContent}" · ` +
+          `lag ${again.zeroFrames}/${CLOCK_LAG_WINDOW}z max${again.maxFrameCycles}cyc spike${again.spikeFrameCycles}cyc win${again.windowCycles}cyc`,
+      );
+    });
   }
   book.flush(); /* ★盲153★ — every core has answered by here; only now may a red stop the arm. */
 }
@@ -1311,13 +1334,18 @@ async function armCrossCore() {
   const titleLit = litPixels(a.painted);
 
   for (const c of cores) {
-    press(c.dom, "y");
-    release(c.dom, "y");
-    /* ★盲148【P347a】★ — counted, not assumed: this arm used to assert a boolean after a fixed
-     * `pumpIn(c.dom, 10)`, which a host leaving the key loop a pump early or late answered the
-     * same way. */
-    c.open = openLife(c.name, (n) => pumpIn(c.dom, n), c.stats, () => c.dom.els.status.textContent, book);
-    book.eq(c.name, c.seen.lastScore, 0, "a fresh life opens at zero");
+    /* ★盲153【P354a】★ — a whole ★walk★ is booked here, not one comparison: a core whose
+     * scenario throws (an `openLife` that never leaves the key loop, a `boot` that fails) must
+     * still leave every ★other★ core asked, and its own red still has to reach the ledger. */
+    book.ask(c.name, () => {
+      press(c.dom, "y");
+      release(c.dom, "y");
+      /* ★盲148【P347a】★ — counted, not assumed: this arm used to assert a boolean after a fixed
+       * `pumpIn(c.dom, 10)`, which a host leaving the key loop a pump early or late answered the
+       * same way. */
+      c.open = openLife(c.name, (n) => pumpIn(c.dom, n), c.stats, () => c.dom.els.status.textContent, book);
+      book.eq(c.name, c.seen.lastScore, 0, "a fresh life opens at zero");
+    });
   }
 
   let bothAlive = 0;
@@ -1445,16 +1473,21 @@ async function armCrossCore() {
    * past that line used to be outside this arm. Ask each parked core for the life it owes: same
    * helper, same table, one pump at a time. */
   for (const c of cores) {
-    press(c.dom, "y");
-    release(c.dom, "y");
-    c.again = openAgain(
-      c.name,
-      c.seen.lastCycles,
-      (n, ms) => pumpIn(c.dom, n, ms),
-      c.stats,
-      () => c.dom.els.status.textContent,
-      book,
-    );
+    /* ★盲153【P354a】★ — a whole ★walk★ is booked here, not one comparison: a core whose
+     * scenario throws (an `openLife` that never leaves the key loop, a `boot` that fails) must
+     * still leave every ★other★ core asked, and its own red still has to reach the ledger. */
+    book.ask(c.name, () => {
+      press(c.dom, "y");
+      release(c.dom, "y");
+      c.again = openAgain(
+        c.name,
+        c.seen.lastCycles,
+        (n, ms) => pumpIn(c.dom, n, ms),
+        c.stats,
+        () => c.dom.els.status.textContent,
+        book,
+      );
+    });
   }
   book.flush(); /* ★盲153★ — every core has answered by here; only now may a red stop the arm. */
 
@@ -2003,11 +2036,16 @@ async function armCrossScreen() {
       lastLit: 0,
     };
     book.eq(c.name, c.stats().engine, c.name, `?engine=${c.name} must be answered by that core`);
-    press(c.dom, "y");
-    release(c.dom, "y");
-    /* ★盲148【P347a】★ — the pump numbers this arm pins are counts and offsets, so reading the
-     * opening moves none of them; it only stops the opening from being an assumption. */
-    c.open = openLife(c.name, (n) => pumpIn(c.dom, n), c.stats, () => c.dom.els.status.textContent, book);
+    /* ★盲153【P354a】★ — a whole ★walk★ is booked here, not one comparison: a core whose
+     * scenario throws (an `openLife` that never leaves the key loop, a `boot` that fails) must
+     * still leave every ★other★ core asked, and its own red still has to reach the ledger. */
+    book.ask(c.name, () => {
+      press(c.dom, "y");
+      release(c.dom, "y");
+      /* ★盲148【P347a】★ — the pump numbers this arm pins are counts and offsets, so reading the
+       * opening moves none of them; it only stops the opening from being an assumption. */
+      c.open = openLife(c.name, (n) => pumpIn(c.dom, n), c.stats, () => c.dom.els.status.textContent, book);
+    });
   }
   const titleFrames = cores.map((c) => keep(c.dom));
 
@@ -2165,21 +2203,26 @@ async function armCrossScreen() {
   for (const c of cores) {
     const before = c.stats().cycles;
     c.beforeAgain = before;
-    press(c.dom, "y");
-    release(c.dom, "y");
-    c.again = openAgain(
-      c.name,
-      before,
-      (n, ms) => pumpIn(c.dom, n, ms),
-      c.stats,
-      () => c.dom.els.status.textContent,
-      book,
-    );
-    book.ok(
-      c.name,
-      c.again.againCycles > before,
-      `the ${c.name} handover must advance that core's own clock (measured ${c.again.againCycles})`,
-    );
+    /* ★盲153【P354a】★ — a whole ★walk★ is booked here, not one comparison: a core whose
+     * scenario throws (an `openLife` that never leaves the key loop, a `boot` that fails) must
+     * still leave every ★other★ core asked, and its own red still has to reach the ledger. */
+    book.ask(c.name, () => {
+      press(c.dom, "y");
+      release(c.dom, "y");
+      c.again = openAgain(
+        c.name,
+        before,
+        (n, ms) => pumpIn(c.dom, n, ms),
+        c.stats,
+        () => c.dom.els.status.textContent,
+        book,
+      );
+      book.ok(
+        c.name,
+        c.again.againCycles > before,
+        `the ${c.name} handover must advance that core's own clock (measured ${c.again.againCycles})`,
+      );
+    });
   }
 
   book.flush(); /* ★盲153★ — every core has answered by here; only now may a red stop the arm. */
@@ -2687,6 +2730,20 @@ assert.equal(
     `${SELFTEST_DETAIL} belonged to the fold self-test, while the roster holds ` +
     `${LEDGERS.reduce((n, l) => n + l.foldedCount(), 0)} folded red(s) — either a row arrived that ` +
     `nobody booked, or a booked red is unreadable★ (盲154)`,
+);
+/* ★盲153【P354a】★ — the ★walk★ wiring witness. `ask` shipped in【P351a】with zero call sites, so
+ * "every core was asked before this line" only ever held for comparison-level reds: a core whose
+ * scenario threw (an `openLife` that never leaves the key loop) stopped the arm before the ★other★
+ * core was asked at all, and the tail could then only say "a ledger never flushed" — it could not
+ * name the second red face. Pinning the walk count per flavour is what keeps the facade from
+ * decaying back into decoration: 3 walks with no machine core linked, 14 with one. */
+assert.ok(
+  LEDGERS.reduce((n, l) => n + l.walkCount(), 0) >= (flavour() ? 14 : 3),
+  `★book.ask must carry the per-core walks — saw ` +
+    `${LEDGERS.reduce((n, l) => n + l.walkCount(), 0)} walk(s) across ${LEDGERS.length} ledger(s); ` +
+    `the floor is 3 with no machine core linked (the score arm opens once, the high-score arm opens ` +
+    `and hands over) and 14 with one (those 3, plus both cores walking the opening and the handover ` +
+    `in each of the two cross arms)★ (盲153)`,
 );
 assert.ok(
   LEDGERS.length >= 2,
