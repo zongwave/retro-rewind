@@ -446,18 +446,116 @@ const LIFE_OPEN = {
   },
 };
 
+/* ---------------------------------------------------------------- 每核记账（盲153） */
+/** ★盲153【P351a】★ — one run of one fang must show ★both★ cores' red faces.
+ *
+ * The hole was in the witness, not in the product: every cross-core arm walked its cores in source
+ * order and let the ★first★ core that went red throw, so one run could only ever show one core.
+ * 【P350a】 measured it — the same fang (clamp 120,000→60,000) is red on the domain core
+ * (`zeroFrames 5 !== 4`) ★and★ on the semantic core in the opposite direction (`4 !== 5`), but the
+ * second face only showed up after the two cores were swapped and the harness re-run. So the
+ * per-core half of the fang ledger was an artefact of walk order, and the cross-core fangs of
+ * 【P345a】..【P349a】 were never re-walked at all.
+ *
+ * `crossLedger` asks the same questions and ★books★ the answers instead of throwing through them:
+ * every core of the arm is asked, each red is recorded under its own core's name, and only once
+ * every core has answered does `flush` let the first red stop the arm — listing every face it
+ * collected. It delegates to `assert` rather than re-judging equality, so a claim still means
+ * exactly what it meant before 盲153; on a green run `flush` returns silently, so a green arm
+ * prints the same bytes it always printed. */
+const LEDGERS = [];
+
+function crossLedger(arm, opts = {}) {
+  const rows = [];
+  const tally = new Map();
+  let done = false;
+  const CAP = 4;
+  const book = (core, claim) => {
+    try {
+      claim();
+    } catch (e) {
+      const seen = (tally.get(core) || 0) + 1;
+      tally.set(core, seen);
+      if (seen <= CAP) {
+        rows.push(`${core} :: ${String(e && e.message).replace(/\s+/g, " ").trim()}`);
+      } else if (seen === CAP + 1) {
+        rows.push(`${core} :: more reds on this core are folded into the tally below`);
+      }
+    }
+  };
+  const ledger = {
+    eq: (core, actual, expected, msg) => book(core, () => assert.equal(actual, expected, msg)),
+    notEq: (core, actual, expected, msg) => book(core, () => assert.notEqual(actual, expected, msg)),
+    ok: (core, value, msg) => book(core, () => assert.ok(value, msg)),
+    /** Ask a block of claims about one core. A throw inside it is booked too and the walk moves on
+     * to the next core — which is the whole point of the exercise. */
+    ask: (core, walk) => book(core, walk),
+    count: () => rows.length,
+    finished: () => done,
+    flush() {
+      done = true;
+      if (rows.length === 0) return;
+      const cores = [...tally.keys()];
+      assert.fail(
+        `★${rows.length} per-core claim(s) red on ${cores.length} walked core(s) in ${arm} ` +
+          `(${cores.map((k) => `${k} ${tally.get(k)}`).join(" · ")}) — every core was asked before ` +
+          `this line, so no red face depends on the order the cores happen to be walked in★ (盲153)\n` +
+          rows.map((r, i) => `      [${i + 1}] ${r}`).join("\n"),
+      );
+    },
+  };
+  if (!opts.scratch) LEDGERS.push(ledger);
+  return ledger;
+}
+
+/** ★盲153★ — a ledger that swallows reds is worse than one that throws, so the mechanism proves
+ * itself at load time: false claims must land in the book, true ones must not, and `flush` must
+ * throw when the book is not empty. If this block ever dies, no cross-core reading in this file
+ * means anything — which is the message a reader needs first. */
+(function selfTestLedger() {
+  const probe = crossLedger("ledger self-test", { scratch: true });
+  probe.eq("domain", 1, 2, "a false equality must be booked");
+  probe.ok("semantic", false, "a false condition must be booked");
+  probe.notEq("domain", 2, 2, "a false inequality must be booked");
+  probe.eq("domain", 2, 2, "a true equality must NOT be booked");
+  probe.ok("semantic", true, "a true condition must NOT be booked");
+  assert.equal(
+    probe.count(),
+    3,
+    `★the per-core ledger booked ${probe.count()} claim(s) out of the three false ones it was ` +
+      `handed — the two true claims must stay out of the book★`,
+  );
+  let threw = false;
+  try {
+    probe.flush();
+  } catch (e) {
+    threw = true;
+  }
+  assert.ok(threw, "★a ledger holding reds must throw at flush — a silent ledger is a swallowed claim★");
+  assert.ok(
+    LEDGERS.every((l) => l.finished() === false) && LEDGERS.length === 0,
+    "the self-test ledger must not join the wiring roster",
+  );
+})();
+
 /** Open one host's first life and ★read★ the pump it opened on. `pumpOne(n)` decides how that host
  * gets pumped (`pump` when it owns the globals, `pumpIn` while another host lives in the same
  * process), `stats()` reads its own core, `status()` reads what the host told the user. */
-function openLife(name, pumpOne, stats, status) {
-  assert.equal(
+function openLife(name, pumpOne, stats, status, book) {
+  /* ★盲153★ — claims go through the arm's per-core ledger when it hands one over, so a red on
+   * this core cannot eat the other core's answer. No ledger ⇒ the old throwing shape stands. */
+  const eq = book
+    ? (actual, expected, msg) => book.eq(name, actual, expected, msg)
+    : (actual, expected, msg) => assert.equal(actual, expected, msg);
+  const ok = book ? (value, msg) => book.ok(name, value, msg) : (value, msg) => assert.ok(value, msg);
+  eq(
     LIFE_OPEN[name].start,
     CROSS_ORDER[name].start,
     `★the shared opening table and ${name}'s lifecycle table must agree about the pump the key loop ` +
       `ends on — four arms read the opening through this table now, so a table nobody cross-checks ` +
       `is four arms agreeing with each other instead of with the product★`,
   );
-  assert.equal(
+  eq(
     LIFE_OPEN[name].startCycles,
     CROSS_ORDER[name].startCycles,
     `★the shared opening table and ${name}'s lifecycle table must agree about the cycles paid by the ` +
@@ -468,23 +566,23 @@ function openLife(name, pumpOne, stats, status) {
     pumpOne(1);
     pump += 1;
   }
-  assert.ok(
+  ok(
     !stats().waiting,
     `★the ${name} core must leave the key loop within ${LIFE_OPEN_PUMPS} pumps of asking it to — it ` +
       `was still answering the key loop on pump ${pump}★`,
   );
   const seen = { start: pump, startCycles: stats().cycles, startStatus: status() };
-  assert.equal(
+  eq(
     seen.start,
     LIFE_OPEN[name].start,
     `★which pump the ${name} life opens on (measured ${seen.start})★`,
   );
-  assert.equal(
+  eq(
     seen.startCycles,
     LIFE_OPEN[name].startCycles,
     `★cycles the ${name} core had paid by the pump its life opens on (measured ${seen.startCycles})★`,
   );
-  assert.equal(
+  eq(
     seen.startStatus,
     LIFE_OPEN[name].startStatus,
     `★the pump that ends the key loop must be the pump that hands the user the play keys (read ` +
@@ -602,15 +700,21 @@ const CLOCK_LAG = {
   },
 };
 
-function openAgain(name, before, pumpOne, stats, status) {
+function openAgain(name, before, pumpOne, stats, status, book) {
+  /* ★盲153★ — claims go through the arm's per-core ledger when it hands one over, so a red on
+   * this core cannot eat the other core's answer. No ledger ⇒ the old throwing shape stands. */
+  const eq = book
+    ? (actual, expected, msg) => book.eq(name, actual, expected, msg)
+    : (actual, expected, msg) => assert.equal(actual, expected, msg);
+  const ok = book ? (value, msg) => book.ok(name, value, msg) : (value, msg) => assert.ok(value, msg);
   const overStatus = status();
-  assert.equal(
+  eq(
     overStatus,
     LIFE_AGAIN[name].overStatus,
     `★what the host told the user while the ${name} life lay dead (read ${JSON.stringify(overStatus)})★`,
   );
   if (name === "domain") {
-    assert.equal(
+    eq(
       LIFE_AGAIN[name].handoverFrameCycles,
       LIFE_OPEN[name].startCycles,
       `★${name} counts nominal cycles, so the pump that ends the key loop must cost the same ` +
@@ -618,7 +722,7 @@ function openAgain(name, before, pumpOne, stats, status) {
         `${LIFE_OPEN[name].startCycles})★`,
     );
   } else {
-    assert.ok(
+    ok(
       LIFE_AGAIN[name].handoverFrameCycles < LIFE_OPEN[name].startCycles,
       `★${name} counts bus cycles, so the handover pays what the parked screen executes — read ` +
         `less than the title key loop (${LIFE_AGAIN[name].handoverFrameCycles} < ` +
@@ -631,24 +735,24 @@ function openAgain(name, before, pumpOne, stats, status) {
     pumpOne(1);
     pump += 1;
   }
-  assert.ok(
+  ok(
     !stats().waiting,
     `★the ${name} host must hand the dead life a fresh one within ${LIFE_AGAIN_CAP} pumps of ` +
       `asking — it was still answering the key loop on pump ${pump}★`,
   );
   const seen = { again: pump, againCycles: stats().cycles, againStatus: status() };
-  assert.equal(
+  eq(
     seen.again,
     LIFE_AGAIN[name].againPumps,
     `★how many pumps the ${name} handover costs (measured ${seen.again})★`,
   );
-  assert.equal(
+  eq(
     seen.againCycles - before,
     LIFE_AGAIN[name].handoverFrameCycles,
     `★what the pump that ends the ${name} key loop pays that core's clock (measured ` +
       `${seen.againCycles - before} on top of ${before})★`,
   );
-  assert.equal(
+  eq(
     seen.againStatus,
     LIFE_AGAIN[name].againStatus,
     `★the pump that hands over a fresh ${name} life must hand over the play keys with it (read ` +
@@ -664,7 +768,7 @@ function openAgain(name, before, pumpOne, stats, status) {
    * that stayed inside the host's lag clamp" is 照登'd below as still open. */
   pumpOne(1);
   const rideOnCycles = stats().cycles - seen.againCycles;
-  assert.equal(
+  eq(
     rideOnCycles,
     LIFE_AGAIN[name].rideOnCycles,
     `★the pump after the ${name} handover must advance that core (measured ${rideOnCycles}; 0 ` +
@@ -690,26 +794,26 @@ function openAgain(name, before, pumpOne, stats, status) {
     marker = now;
   }
   const windowCycles = marker - lagStart;
-  assert.equal(
+  eq(
     zeroFrames,
     CLOCK_LAG[name].zeroFrames,
     `★how many of the ${CLOCK_LAG_WINDOW} frames after the ${name} handover advance that core by ` +
       `nothing (measured ${zeroFrames}; more = the host over-asked at the handover and the lag ` +
       `clamp absorbed it, fewer = it under-asked)★`,
   );
-  assert.equal(
+  eq(
     maxFrameCycles,
     CLOCK_LAG[name].maxFrameCycles,
     `★the biggest single-frame payment that ${name} core makes after its handover (measured ` +
       `${maxFrameCycles}; an absorbed over-ask arrives here as a burst)★`,
   );
-  assert.equal(
+  eq(
     spikeFrameCycles,
     CLOCK_LAG[name].spikeFrameCycles,
     `★what a 5,000 ms frame costs that ${name} core after the handover — the host caps it at ` +
       `MAX_FRAME_MS and the lag ceiling caps the ask again (measured ${spikeFrameCycles})★`,
   );
-  assert.equal(
+  eq(
     windowCycles,
     CLOCK_LAG[name].windowCycles,
     `★what those ${CLOCK_LAG_WINDOW} frames cost that ${name} core in total (measured ` +
@@ -719,18 +823,19 @@ function openAgain(name, before, pumpOne, stats, status) {
 }
 
 async function armScore() {
+  const book = crossLedger("arm score"); /* ★盲153★ */
   const engines = ["domain"];
   if (flavour()) engines.push("semantic");
   for (const engine of engines) {
     const want = SCORE_SCRIPT[engine];
     const dom = await boot(`?debug&engine=${engine}`);
     const s = () => dom.win.__sabotage.stats();
-    assert.equal(s().engine, engine, `?engine=${engine} must be answered by that core`);
+    book.eq(engine, s().engine, engine, `?engine=${engine} must be answered by that core`);
     press(dom, "y");
     release(dom, "y");
     /* ★盲148【P347a】★ — this arm used to feed `pump(dom, 10)` and never count the pump inside it. */
-    const open = openLife(engine, (n) => pump(dom, n), s, () => dom.els.status.textContent);
-    assert.equal(s().score, 0, "a fresh life opens at zero");
+    const open = openLife(engine, (n) => pump(dom, n), s, () => dom.els.status.textContent, book);
+    book.eq(engine, s().score, 0, "a fresh life opens at zero");
     let last = 0;
     let kills = 0;
     let costs = 0;
@@ -750,11 +855,11 @@ async function armScore() {
       if (score !== last) {
         const delta = score - last;
         if (delta > 0) {
-          assert.equal(delta, SCORE_KILL_PAYS, `pump ${i}: a downed flier must pay exactly ${SCORE_KILL_PAYS}, got ${delta}`);
+          book.eq(engine, delta, SCORE_KILL_PAYS, `pump ${i}: a downed flier must pay exactly ${SCORE_KILL_PAYS}, got ${delta}`);
           kills += 1;
           if (firstKill < 0) firstKill = i;
         } else {
-          assert.equal(-delta, SCORE_SHOT_COSTS, `pump ${i}: a round must cost exactly ${SCORE_SHOT_COSTS}, got ${-delta}`);
+          book.eq(engine, -delta, SCORE_SHOT_COSTS, `pump ${i}: a round must cost exactly ${SCORE_SHOT_COSTS}, got ${-delta}`);
           costs += 1;
         }
         if (score > max) {
@@ -764,20 +869,21 @@ async function armScore() {
         last = score;
       }
     }
-    assert.equal(hudMismatches, 0, `★the HUD must print the core's own score on every pump (${hudMismatches} pumps did not)`);
-    assert.equal(keyLoops, 0, "this script must stay inside one life, or the numbers below describe something else");
-    assert.equal(firstKill, want.firstKill, "which pump the first downed flier lands on");
-    assert.equal(kills, want.kills, "how many fliers the script downed");
-    assert.equal(costs, want.costs, "how many rounds it paid for");
-    assert.equal(max, want.max, "the highest score the HUD ever showed");
-    assert.equal(maxAt, want.maxAt, "and the pump it was reached on");
-    assert.equal(s().score, want.final, "the score the ride ends on");
+    book.eq(engine, hudMismatches, 0, `★the HUD must print the core's own score on every pump (${hudMismatches} pumps did not)`);
+    book.eq(engine, keyLoops, 0, "this script must stay inside one life, or the numbers below describe something else");
+    book.eq(engine, firstKill, want.firstKill, "which pump the first downed flier lands on");
+    book.eq(engine, kills, want.kills, "how many fliers the script downed");
+    book.eq(engine, costs, want.costs, "how many rounds it paid for");
+    book.eq(engine, max, want.max, "the highest score the HUD ever showed");
+    book.eq(engine, maxAt, want.maxAt, "and the pump it was reached on");
+    book.eq(engine, s().score, want.final, "the score the ride ends on");
     console.log(
       `  arm score (${engine.padEnd(8)}) : +${SCORE_KILL_PAYS} at pump ${firstKill} · ` +
         `opened @${open.start} (${open.startCycles} cyc) · ` +
         `${kills} kills / ${costs} rounds · max ${max} @${maxAt} · HUD agreed all ${SCORE_PUMPS} pumps`,
     );
   }
+  book.flush(); /* ★盲153★ — every core has answered by here; only now may a red stop the arm. */
 }
 
 /** ★【P341a】The bridge 盲131 said was missing. `armScore` never loses a life — it pins
@@ -816,6 +922,7 @@ const HIGH_DEATH = {
 };
 
 async function armHighScore() {
+  const book = crossLedger("arm high score"); /* ★盲153★ */
   const engines = ["domain"];
   if (flavour()) engines.push("semantic");
   for (const engine of engines) {
@@ -823,19 +930,19 @@ async function armHighScore() {
     const script = SCORE_SCRIPT[engine];
     const dom = await boot(`?debug&engine=${engine}`);
     const s = () => dom.win.__sabotage.stats();
-    assert.equal(s().engine, engine, `?engine=${engine} must be answered by that core`);
+    book.eq(engine, s().engine, engine, `?engine=${engine} must be answered by that core`);
     press(dom, "y");
     release(dom, "y");
     /* ★盲148【P347a】★ — same helper, same table; the death pump pinned below must not move. */
-    const open = openLife(engine, (n) => pump(dom, n), s, () => dom.els.status.textContent);
-    assert.equal(s().score, 0, "a fresh life opens at zero");
-    assert.equal(s().highScore, 0, "a fresh page has not seen a scored life end yet");
+    const open = openLife(engine, (n) => pump(dom, n), s, () => dom.els.status.textContent, book);
+    book.eq(engine, s().score, 0, "a fresh life opens at zero");
+    book.eq(engine, s().highScore, 0, "a fresh page has not seen a scored life end yet");
     for (let i = 0; i < script.maxAt; i += 1) {
       if (i % 7 < 3) press(dom, " ");
       else release(dom, " ");
       pump(dom, 1);
-      assert.equal(s().highScore, 0, `pump ${i}: nobody has died yet, so nothing may be promoted`);
-      assert.equal(s().waiting, false, `pump ${i}: this ride must still be inside its first life`);
+      book.eq(engine, s().highScore, 0, `pump ${i}: nobody has died yet, so nothing may be promoted`);
+      book.eq(engine, s().waiting, false, `pump ${i}: this ride must still be inside its first life`);
     }
     release(dom, " ");
     const promotions = [];
@@ -849,7 +956,8 @@ async function armHighScore() {
       // Trigger down, nothing in the air any more: the board the ride peaked at has to sit
       // still until the crash takes it. A core that bled points while idle, or paid out for
       // shots nobody fired, would go red here rather than in the total.
-      assert.equal(
+      book.eq(
+        engine,
         s().score,
         script.max,
         `pump ${i}: with the trigger down the board must hold the peak it reached (${script.max})`,
@@ -860,20 +968,23 @@ async function armHighScore() {
         break;
       }
     }
-    assert.ok(
+    book.ok(
+      engine,
       deathPump >= 0,
       `putting the trigger down must end the life within ${HIGH_DEATH_CAP} pumps`,
     );
-    assert.equal(deathPump, want.deathPump, "which pump the life ends on");
-    assert.equal(
+    book.eq(engine, deathPump, want.deathPump, "which pump the life ends on");
+    book.eq(
+      engine,
       promotions.length,
       1,
       `★the high score must be promoted exactly once, saw ${JSON.stringify(promotions)}`,
     );
     const promo = promotions[0];
-    assert.equal(promo.from, 0, "and it is the first promotion this page has ever done");
-    assert.equal(promo.to, want.high, "what the high score becomes");
-    assert.equal(
+    book.eq(engine, promo.from, 0, "and it is the first promotion this page has ever done");
+    book.eq(engine, promo.to, want.high, "what the high score becomes");
+    book.eq(
+      engine,
       promo.at,
       deathPump,
       "the promotion becomes visible on the same pump the key loop opens on — one pump is as " +
@@ -881,17 +992,20 @@ async function armHighScore() {
         "that order is witnessed Rust-side (promote_high_score), and 盲134 says so",
     );
     const board = s().score;
-    assert.ok(
+    book.ok(
+      engine,
       board > 0,
       `★the death has to carry points or this arm proves nothing — board was ${board}`,
     );
-    assert.equal(
+    book.eq(
+      engine,
       board,
       script.max,
       `★the board a life dies on is the very peak armScore measured for this core (${script.max})★`,
     );
-    assert.equal(promo.to, board, "★the high score becomes exactly the points on the board★");
-    assert.equal(
+    book.eq(engine, promo.to, board, "★the high score becomes exactly the points on the board★");
+    book.eq(
+      engine,
       dom.els.hud.textContent,
       `score ${board} · high ${promo.to}`,
       `at the key loop the HUD must show both: ${dom.els.hud.textContent}`,
@@ -908,10 +1022,12 @@ async function armHighScore() {
       (n, ms) => pump(dom, n, ms),
       s,
       () => dom.els.status.textContent,
+      book,
     );
-    assert.equal(s().score, 0, "a new life opens at zero");
-    assert.equal(s().highScore, promo.to, "★the promoted high rides across the host's restart★");
-    assert.equal(
+    book.eq(engine, s().score, 0, "a new life opens at zero");
+    book.eq(engine, s().highScore, promo.to, "★the promoted high rides across the host's restart★");
+    book.eq(
+      engine,
       dom.els.hud.textContent,
       `score 0 · high ${promo.to}`,
       `and the HUD keeps saying it: ${dom.els.hud.textContent}`,
@@ -923,6 +1039,7 @@ async function armHighScore() {
         `lag ${again.zeroFrames}/${CLOCK_LAG_WINDOW}z max${again.maxFrameCycles}cyc spike${again.spikeFrameCycles}cyc win${again.windowCycles}cyc`,
     );
   }
+  book.flush(); /* ★盲153★ — every core has answered by here; only now may a red stop the arm. */
 }
 
 /** ★【P342a】Two cores, one host process, one key script, one interleaved pump loop —
@@ -1011,6 +1128,7 @@ async function armCrossCore() {
     );
     return;
   }
+  const book = crossLedger("arm cross core"); /* ★盲153★ */
   const a = await boot("?debug&engine=domain");
   const b = await boot("?debug&engine=semantic");
   const cores = [
@@ -1034,7 +1152,7 @@ async function armCrossCore() {
       lastCycles: 0,
       lastScore: 0,
     };
-    assert.equal(c.stats().engine, c.name, `?engine=${c.name} must be answered by that core`);
+    book.eq(c.name, c.stats().engine, c.name, `?engine=${c.name} must be answered by that core`);
   }
 
   /* Judgment 1: the title page the two hosts paint is one and the same picture. */
@@ -1044,12 +1162,14 @@ async function armCrossCore() {
     "★the cross-core table and the ride table must agree about the title page★",
   );
   for (const c of cores) {
-    assert.equal(
+    book.eq(
+      c.name,
       litPixels(c.dom.painted),
       CROSS_PICTURE.titleLit,
       `the ${c.name} title must light the pinned number of pixels`,
     );
-    assert.equal(
+    book.eq(
+      c.name,
       c.dom.painted.hash,
       CROSS_PICTURE.titleHash,
       `the ${c.name} title picture must hash to the pinned digest`,
@@ -1068,8 +1188,8 @@ async function armCrossCore() {
     /* ★盲148【P347a】★ — counted, not assumed: this arm used to assert a boolean after a fixed
      * `pumpIn(c.dom, 10)`, which a host leaving the key loop a pump early or late answered the
      * same way. */
-    c.open = openLife(c.name, (n) => pumpIn(c.dom, n), c.stats, () => c.dom.els.status.textContent);
-    assert.equal(c.seen.lastScore, 0, "a fresh life opens at zero");
+    c.open = openLife(c.name, (n) => pumpIn(c.dom, n), c.stats, () => c.dom.els.status.textContent, book);
+    book.eq(c.name, c.seen.lastScore, 0, "a fresh life opens at zero");
   }
 
   let bothAlive = 0;
@@ -1098,7 +1218,8 @@ async function armCrossCore() {
       if (st.score !== c.seen.lastScore) {
         const delta = st.score - c.seen.lastScore;
         if (delta > 0) {
-          assert.equal(
+          book.eq(
+            c.name,
             delta,
             SCORE_KILL_PAYS,
             `${c.name} pump ${i}: a downed flier must pay exactly ${SCORE_KILL_PAYS}, got ${delta}`,
@@ -1106,7 +1227,8 @@ async function armCrossCore() {
           c.seen.kills += 1;
           if (c.seen.firstKill < 0) c.seen.firstKill = i;
         } else {
-          assert.equal(
+          book.eq(
+            c.name,
             -delta,
             SCORE_SHOT_COSTS,
             `${c.name} pump ${i}: a round must cost exactly ${SCORE_SHOT_COSTS}, got ${-delta}`,
@@ -1145,22 +1267,24 @@ async function armCrossCore() {
     const s = c.seen;
     const want = c.want;
     const script = SCORE_SCRIPT[c.name];
-    assert.equal(s.hudMismatches, 0, `the ${c.name} HUD must print its own core's numbers on every pump (${s.hudMismatches} pumps did not)`);
-    assert.equal(s.firstKill, want.firstKill, `which pump the ${c.name} core pays its first +5 on`);
-    assert.equal(s.firstKill, script.firstKill, `★the cross-core run must reproduce armScore's first kill for ${c.name}★`);
-    assert.equal(s.kills, want.kills, `how many fliers ${c.name} downed on this script`);
-    assert.equal(s.costs, want.costs, `how many rounds ${c.name} paid for on this script`);
-    assert.equal(s.max, script.max, `the peak ${c.name} reached must equal armScore's reading`);
-    assert.equal(s.maxAt, script.maxAt, `and the pump it reached it on`);
-    assert.equal(s.deathPump, want.deathPump, `which pump the ${c.name} life ends on`);
-    assert.equal(s.cyclesAtDeath, want.cyclesAtDeath, `how far ${c.name}'s own clock rode to that pump`);
-    assert.equal(s.advances, want.advances, `how many pumps actually advanced the ${c.name} core`);
-    assert.equal(
+    book.eq(c.name, s.hudMismatches, 0, `the ${c.name} HUD must print its own core's numbers on every pump (${s.hudMismatches} pumps did not)`);
+    book.eq(c.name, s.firstKill, want.firstKill, `which pump the ${c.name} core pays its first +5 on`);
+    book.eq(c.name, s.firstKill, script.firstKill, `★the cross-core run must reproduce armScore's first kill for ${c.name}★`);
+    book.eq(c.name, s.kills, want.kills, `how many fliers ${c.name} downed on this script`);
+    book.eq(c.name, s.costs, want.costs, `how many rounds ${c.name} paid for on this script`);
+    book.eq(c.name, s.max, script.max, `the peak ${c.name} reached must equal armScore's reading`);
+    book.eq(c.name, s.maxAt, script.maxAt, `and the pump it reached it on`);
+    book.eq(c.name, s.deathPump, want.deathPump, `which pump the ${c.name} life ends on`);
+    book.eq(c.name, s.cyclesAtDeath, want.cyclesAtDeath, `how far ${c.name}'s own clock rode to that pump`);
+    book.eq(c.name, s.advances, want.advances, `how many pumps actually advanced the ${c.name} core`);
+    book.eq(
+      c.name,
       s.boardAtDeath,
       want.boardAtDeath,
       `this cadence ends the ${c.name} life with nothing on the board (盲136: another cadence is another ledger)`,
     );
-    assert.equal(
+    book.eq(
+      c.name,
       s.highAtDeath,
       want.highAtDeath,
       `so nothing is promoted on this script — promotion is armHighScore's witness`,
@@ -1201,8 +1325,11 @@ async function armCrossCore() {
       (n, ms) => pumpIn(c.dom, n, ms),
       c.stats,
       () => c.dom.els.status.textContent,
+      book,
     );
   }
+  book.flush(); /* ★盲153★ — every core has answered by here; only now may a red stop the arm. */
+
   console.log(
     `  arm cross core     : title bytes identical (${titleLit} px) · play bytes ` +
       `differ from pump ${firstByteDiffPump} (${byteEqualFrames}/${bothAlive} frames equal, ` +
@@ -1348,6 +1475,7 @@ async function armCrossOrder() {
     );
     return;
   }
+  const book = crossLedger("arm cross order"); /* ★盲153★ */
   const a = await boot("?debug&engine=domain");
   const b = await boot("?debug&engine=semantic");
   const cores = [
@@ -1363,8 +1491,8 @@ async function armCrossOrder() {
     c.restartCycles = null;
     c.restartStatus = null;
     c.seen = { lastScore: 0, hudMismatches: 0, zerosBeforeDeath: 0, peakHolds: 0, pressedY: false };
-    assert.equal(c.stats().engine, c.name, `?engine=${c.name} must be answered by that core`);
-    assert.equal(c.stats().highScore, 0, `a fresh ${c.name} host has not seen a scored life end yet`);
+    book.eq(c.name, c.stats().engine, c.name, `?engine=${c.name} must be answered by that core`);
+    book.eq(c.name, c.stats().highScore, 0, `a fresh ${c.name} host has not seen a scored life end yet`);
     press(c.dom, "y");
     release(c.dom, "y");
     /* ★盲145★ — the opening is a ★reading★ now. 【P344a】 fed `pumpIn(c.dom, 10)` and then
@@ -1378,7 +1506,8 @@ async function armCrossOrder() {
       pumpIn(c.dom, 1);
       c.pump += 1;
     }
-    assert.ok(
+    book.ok(
+      c.name,
       !c.stats().waiting,
       `★the ${c.name} core must leave the key loop within ${CROSS_ORDER_OPEN_PUMPS} pumps of ` +
         `asking it to — it was still answering the key loop on pump ${c.pump}★`,
@@ -1386,7 +1515,7 @@ async function armCrossOrder() {
     c.ev.start = c.pump;
     c.startCycles = c.stats().cycles;
     c.startStatus = c.dom.els.status.textContent;
-    assert.equal(c.stats().score, 0, `a fresh ${c.name} life opens at zero`);
+    book.eq(c.name, c.stats().score, 0, `a fresh ${c.name} life opens at zero`);
     /* Then feed the rest of the same number of pumps 【P344a】 fed, so the scripted cadence
      * below starts on the pump it always started on. 盲145 changed ★what is read★ during the
      * opening, not how many pumps the opening gets — every number pinned after this line has
@@ -1408,7 +1537,8 @@ async function armCrossOrder() {
       }
       pumpIn(c.dom, 1);
       c.pump += 1;
-      assert.equal(
+      book.eq(
+        c.name,
         c.pump,
         CROSS_ORDER_BOOT_PUMPS + CROSS_ORDER_OPEN_PUMPS + i + 1,
         `★the ${c.name} host must have run exactly ${CROSS_ORDER_BOOT_PUMPS + CROSS_ORDER_OPEN_PUMPS} ` +
@@ -1440,7 +1570,8 @@ async function armCrossOrder() {
           c.ev.reprint = c.pump;
         }
       } else if (c.ev.death < 0) {
-        assert.equal(
+        book.eq(
+          c.name,
           st.highScore,
           0,
           `★${c.name} pump ${c.pump}: this core is still alive, so nothing may be promoted★`,
@@ -1449,10 +1580,10 @@ async function armCrossOrder() {
         if (st.score !== c.seen.lastScore) {
           const delta = st.score - c.seen.lastScore;
           if (delta > 0) {
-            assert.equal(delta, SCORE_KILL_PAYS, `${c.name} pump ${c.pump}: a downed flier must pay exactly ${SCORE_KILL_PAYS}, got ${delta}`);
+            book.eq(c.name, delta, SCORE_KILL_PAYS, `${c.name} pump ${c.pump}: a downed flier must pay exactly ${SCORE_KILL_PAYS}, got ${delta}`);
             if (c.ev.firstKill < 0) c.ev.firstKill = c.pump;
           } else {
-            assert.equal(-delta, SCORE_SHOT_COSTS, `${c.name} pump ${c.pump}: a round must cost exactly ${SCORE_SHOT_COSTS}, got ${-delta}`);
+            book.eq(c.name, -delta, SCORE_SHOT_COSTS, `${c.name} pump ${c.pump}: a round must cost exactly ${SCORE_SHOT_COSTS}, got ${-delta}`);
           }
           c.seen.lastScore = st.score;
         }
@@ -1480,53 +1611,62 @@ async function armCrossOrder() {
 
   for (const c of cores) {
     const want = c.want;
-    assert.equal(
+    book.eq(
+      c.name,
       c.seen.hudMismatches,
       0,
       `the ${c.name} HUD must print its own core's numbers on every pump (${c.seen.hudMismatches} pumps did not)`,
     );
-    assert.ok(
+    book.ok(
+      c.name,
       c.seen.zerosBeforeDeath > 0,
       `the ${c.name} ride must have pumped at least one life before it ended (${c.seen.zerosBeforeDeath})`,
     );
-    assert.equal(
+    book.eq(
+      c.name,
       c.seen.peakHolds,
       want.peakHolds,
       `how many pumps the ${c.name} board sat on its peak with the trigger down, while the other core was being pumped in the same process`,
     );
     for (const kind of CROSS_ORDER_KINDS) {
-      assert.ok(c.ev[kind] >= 0, `the ${c.name} core must have produced a ${kind} event`);
-      assert.equal(c.ev[kind], want[kind], `which pump the ${c.name} core's ${kind} event falls on`);
+      book.ok(c.name, c.ev[kind] >= 0, `the ${c.name} core must have produced a ${kind} event`);
+      book.eq(c.name, c.ev[kind], want[kind], `which pump the ${c.name} core's ${kind} event falls on`);
     }
     /* Three readings of one fact — which pump this host stopped answering the key loop on: the
      * pump number, what that core's own clock had paid by then, and the sentence the host handed
      * the user on that pump. 【P344a】 had none of them: `start` was `-1` by construction. */
-    assert.ok(
+    book.ok(
+      c.name,
       c.ev.start > 0 && c.ev.start <= CROSS_ORDER_BOOT_PUMPS + CROSS_ORDER_OPEN_PUMPS,
       `★the ${c.name} opening must cost between 1 and ${CROSS_ORDER_OPEN_PUMPS} pumps, measured ` +
         `${c.ev.start}★`,
     );
-    assert.equal(
+    book.eq(
+      c.name,
       c.startCycles,
       want.startCycles,
       `★bus cycles the ${c.name} core had paid by the pump it left the key loop on★`,
     );
-    assert.equal(
+    book.eq(
+      c.name,
       c.startStatus,
       want.startStatus,
       `★the pump that leaves the key loop is the pump that hands the user the play keys★`,
     );
-    assert.equal(
+    book.eq(
+      c.name,
       c.boardAtDeath,
       want.boardAtDeath,
       `the ${c.name} life must end with its own ride's peak on the board (${SCORE_SCRIPT[c.name].max})`,
     );
-    assert.equal(
+    book.eq(
+      c.name,
       c.boardAtDeath,
       SCORE_SCRIPT[c.name].max,
       `★the board ${c.name} dies on must be armScore's peak for ${c.name}, not a number this table invented★`,
     );
-    assert.equal(
+    book.eq(
+      c.name,
       c.highAtDeath,
       want.high,
       `★${c.name} must promote its ★own★ peak, and no one else's★`,
@@ -1535,19 +1675,22 @@ async function armCrossOrder() {
      * and a clock delta, pinned against the table the three pumped arms use. This arm keeps its
      * own interleaved ride — it is the one place that pins the ★order★ — so it reads rather
      * than re-drives the handover. */
-    assert.equal(
+    book.eq(
+      c.name,
       c.overStatus,
       LIFE_AGAIN[c.name].overStatus,
       `★what the interleaved host told the user while the ${c.name} life lay dead (read ` +
         `${JSON.stringify(c.overStatus)})★`,
     );
-    assert.equal(
+    book.eq(
+      c.name,
       c.restartStatus,
       LIFE_AGAIN[c.name].againStatus,
       `★the interleaved host must hand the ${c.name} user the play keys on the pump it hands ` +
         `over a fresh life (read ${JSON.stringify(c.restartStatus)})★`,
     );
-    assert.equal(
+    book.eq(
+      c.name,
       c.restartCycles - c.cyclesAtDeath,
       LIFE_AGAIN[c.name].handoverFrameCycles,
       `★what the interleaved ${c.name} handover pump paid that core (measured ` +
@@ -1556,7 +1699,8 @@ async function armCrossOrder() {
     for (const [earlier, later, rel] of CROSS_ORDER_RELATIONS) {
       const x = c.ev[earlier];
       const y = c.ev[later];
-      assert.ok(
+      book.ok(
+        c.name,
         rel === "<" ? x < y : x <= y,
         `${c.name}: ${earlier} (${x}) must be ${rel} ${later} (${y})`,
       );
@@ -1586,6 +1730,8 @@ async function armCrossOrder() {
     "and the two cores must promote different numbers, or the previous line proves nothing",
   );
   const chain = (c) => CROSS_ORDER_KINDS.map((k) => `${k}@${c.ev[k]}`).join(" ");
+  book.flush(); /* ★盲153★ — every core has answered by here; only now may a red stop the arm. */
+
   console.log(
     `  arm cross order  : order identical, pumps not · ${cores
       .map(
@@ -1699,6 +1845,7 @@ async function armCrossScreen() {
     );
     return;
   }
+  const book = crossLedger("arm cross screen"); /* ★盲153★ */
   const a = await boot("?debug&engine=domain");
   const b = await boot("?debug&engine=semantic");
   const cores = [
@@ -1727,12 +1874,12 @@ async function armCrossScreen() {
       lastCount: c.dom.painted.count,
       lastLit: 0,
     };
-    assert.equal(c.stats().engine, c.name, `?engine=${c.name} must be answered by that core`);
+    book.eq(c.name, c.stats().engine, c.name, `?engine=${c.name} must be answered by that core`);
     press(c.dom, "y");
     release(c.dom, "y");
     /* ★盲148【P347a】★ — the pump numbers this arm pins are counts and offsets, so reading the
      * opening moves none of them; it only stops the opening from being an assumption. */
-    c.open = openLife(c.name, (n) => pumpIn(c.dom, n), c.stats, () => c.dom.els.status.textContent);
+    c.open = openLife(c.name, (n) => pumpIn(c.dom, n), c.stats, () => c.dom.els.status.textContent, book);
   }
   const titleFrames = cores.map((c) => keep(c.dom));
 
@@ -1814,61 +1961,69 @@ async function armCrossScreen() {
   for (const c of cores) {
     const st = c.seen;
     const want = c.want;
-    assert.equal(
+    book.eq(
+      c.name,
       st.deathPump,
       want.deathPump,
       `which pump the ${c.name} core parks on`,
     );
-    assert.equal(
+    book.eq(
+      c.name,
       st.deathPump,
       CROSS_CORE[c.name].deathPump,
       `★the screen table must park ${c.name} where CROSS_CORE parks it★`,
     );
     /* Judgment 2: a parked core repaints, and repaints the same bytes. */
-    assert.equal(st.parkedPumps, want.parkedPumps, `how many pumps the ${c.name} core sat parked`);
-    assert.equal(
+    book.eq(c.name, st.parkedPumps, want.parkedPumps, `how many pumps the ${c.name} core sat parked`);
+    book.eq(
+      c.name,
       st.parkedRepaints,
       want.parkedRepaints,
       `★a parked ${c.name} core must still be repainted on every pump — a canvas that stops ` +
         `repainting is exactly what a browser shows as a frozen frame★`,
     );
-    assert.equal(
+    book.eq(
+      c.name,
       st.parkedChanges,
       want.parkedChanges,
       `how many times the parked ${c.name} picture changed bytes (it must never)`,
     );
-    assert.equal(st.parkedLitDrift, want.parkedLitDrift, `and how far its lit count drifted`);
-    assert.equal(
+    book.eq(c.name, st.parkedLitDrift, want.parkedLitDrift, `and how far its lit count drifted`);
+    book.eq(
+      c.name,
       firstByteDiff(st.parked, c.dom.painted.data),
       -1,
       `the last frame the ${c.name} host painted must still be the parked one`,
     );
     /* Judgment 3: the crash pump paints no picture of its own. */
-    assert.equal(
+    book.eq(
+      c.name,
       st.deathFrameDiff,
       want.deathFrameDiff,
       `★the frame on the pump ${c.name} parks on must be the previous pump's bytes (盲146)★`,
     );
-    assert.ok(st.deathRepaint, `the crash pump must still repaint — the host renders after it parks`);
+    book.ok(c.name, st.deathRepaint, `the crash pump must still repaint — the host renders after it parks`);
     /* Judgment 4: the frozen board is its own, not the title and not the other core's. */
-    assert.equal(litOfFrame(st.parked), want.parkedLit, `how many pixels the parked ${c.name} board lights`);
-    assert.notEqual(
+    book.eq(c.name, litOfFrame(st.parked), want.parkedLit, `how many pixels the parked ${c.name} board lights`);
+    book.notEq(
+      c.name,
       litOfFrame(st.parked),
       CROSS_SCREEN.titleLit,
       `a parked ${c.name} core must not be sitting on the title picture`,
     );
-    assert.notEqual(
+    book.notEq(
+      c.name,
       firstByteDiff(titleFrames[cores.indexOf(c)], st.parked),
       -1,
       `★and its bytes must not be the title bytes either — the parked screen is a frozen ride★`,
     );
     /* Judgment 5: the dead core does not hold the living one. */
-    assert.equal(st.livePumps, want.livePumps, `how many pumps ${c.name} rode while the other core sat parked`);
-    assert.equal(st.liveRepaints, want.liveRepaints, `and the riding ${c.name} core must be repainted on every one of them`);
-    assert.equal(st.liveChanges, want.liveChanges, `how many of those riding frames were byte-new`);
-    assert.equal(st.liveLitChanges, want.liveLitChanges, `and how many moved the lit count`);
-    assert.equal(st.liveEqualsParked, 0, `★no riding frame may be the parked picture next door (盲139: the shape itself stays a fixture convention)★`);
-    assert.equal(st.hudMismatches, 0, `the ${c.name} HUD must print its own core's numbers on every parked and riding pump it is watched on (${st.hudMismatches} did not)`);
+    book.eq(c.name, st.livePumps, want.livePumps, `how many pumps ${c.name} rode while the other core sat parked`);
+    book.eq(c.name, st.liveRepaints, want.liveRepaints, `and the riding ${c.name} core must be repainted on every one of them`);
+    book.eq(c.name, st.liveChanges, want.liveChanges, `how many of those riding frames were byte-new`);
+    book.eq(c.name, st.liveLitChanges, want.liveLitChanges, `and how many moved the lit count`);
+    book.eq(c.name, st.liveEqualsParked, 0, `★no riding frame may be the parked picture next door (盲139: the shape itself stays a fixture convention)★`);
+    book.eq(c.name, st.hudMismatches, 0, `the ${c.name} HUD must print its own core's numbers on every parked and riding pump it is watched on (${st.hudMismatches} did not)`);
   }
   assert.equal(
     parkedCrossByteDiff,
@@ -1890,12 +2045,16 @@ async function armCrossScreen() {
       (n, ms) => pumpIn(c.dom, n, ms),
       c.stats,
       () => c.dom.els.status.textContent,
+      book,
     );
-    assert.ok(
+    book.ok(
+      c.name,
       c.again.againCycles > before,
       `the ${c.name} handover must advance that core's own clock (measured ${c.again.againCycles})`,
     );
   }
+
+  book.flush(); /* ★盲153★ — every core has answered by here; only now may a red stop the arm. */
 
   console.log(
     `  arm cross screen : one-dead-one-alive window ${CROSS_SCREEN.windowPumps} pumps · parked pictures ` +
@@ -2169,4 +2328,18 @@ async function armOracleAsk() {
 for (const arm of [armDefault, armDomain, armOracleAsk, armScore, armHighScore, armCrossCore, armCrossOrder, armCrossScreen, armHostClock, armStalePkg, armTypo]) {
   await arm();
 }
+/* ★盲153★ — the wiring witness. A deferred claim nobody reads is a swallowed claim, which would
+ * turn this whole file from a witness into a forger, so every ledger that got created has to report
+ * having flushed. Drop one `book.flush()` line above and this is what goes red. */
+assert.equal(
+  LEDGERS.filter((l) => !l.finished()).length,
+  0,
+  `★${LEDGERS.filter((l) => !l.finished()).length} per-core ledger(s) never flushed — their reds would` +
+    ` have been collected and thrown away★ (盲153)`,
+);
+assert.ok(
+  LEDGERS.length >= 2,
+  `★armScore and armHighScore must each carry a ledger — and with a machine core linked, so must ` +
+    `the three cross-core arms (5 in all); saw ${LEDGERS.length}★`,
+);
 console.log("web host core choice: PASS");
