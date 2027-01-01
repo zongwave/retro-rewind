@@ -33,9 +33,13 @@
  *
  * What this deliberately does NOT claim: audio, pointer input and compositing are not
  * exercised (no AudioContext exists, so `initAudio` returns early — the same path a
- * browser with audio blocked takes), and pixel equality between cores is not this
- * witness's job — that is the Rust witness
- * `crates/frontends/sabotage-wasm/tests/domain.rs`.
+ * browser with audio blocked takes). ★【P342a】refines the last caveat rather than
+ * removing it★: `armCrossCore` compares the two cores' painted frames byte-for-byte and
+ * pins what that found — the ★title page★ is the same bytes on both cores, the ★playing
+ * picture★ is not (byte-different from the second painted frame on). Play-segment pixel
+ * equivalence between cores stays the job of the Rust witness
+ * `crates/frontends/sabotage-wasm/tests/domain.rs`; this host only witnesses that the
+ * divergence is visible through the shipped page.
  */
 import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -157,11 +161,20 @@ function makeDom(search) {
     },
   };
   const dom = { search, frames: [], clock: 0, els, painted, storage, win };
-  globalThis.document = { getElementById: (id) => els[id] || null, createElement: () => canvas };
-  globalThis.window = win;
-  globalThis.location = { search };
-  globalThis.localStorage = storage;
-  globalThis.requestAnimationFrame = (fn) => dom.frames.push(fn);
+  /* ★【P342a】The stub set is a value now, not just a side effect. `main.js` captures the
+   * DOM handles once at module scope (`main.js:15..23`) but re-reads the ★global★
+   * `requestAnimationFrame` on every frame (`main.js:221`), so a second boot steals the
+   * first boot's next frame. 【P339a】's bug was a fixture reaching the wrong directory;
+   * this is its twin — a fixture leaving the wrong globals behind. Saving the set on the
+   * dom is what lets `pumpIn` hand a pump back to the host it belongs to. */
+  dom.stub = {
+    document: { getElementById: (id) => els[id] || null, createElement: () => canvas },
+    window: win,
+    location: { search },
+    localStorage: storage,
+    requestAnimationFrame: (fn) => dom.frames.push(fn),
+  };
+  Object.assign(globalThis, dom.stub);
   globalThis.ImageData = class {
     constructor(data, width, height) {
       this.data = data;
@@ -180,6 +193,30 @@ function pump(dom, ticks, ms = 16.7) {
     dom.clock += ms;
     for (const fn of due) fn(dom.clock);
   }
+}
+
+/** Pump ★this★ dom while ★its own★ stub set is the global one, then put back what was
+ * there. Only `armCrossCore` needs it: every other arm has one live host, so whichever
+ * globals `boot` left behind already belong to it. */
+function pumpIn(dom, ticks, ms = 16.7) {
+  const saved = {};
+  for (const key of Object.keys(dom.stub)) saved[key] = globalThis[key];
+  Object.assign(globalThis, dom.stub);
+  try {
+    pump(dom, ticks, ms);
+  } finally {
+    Object.assign(globalThis, saved);
+  }
+}
+
+/** Where two painted frames stop being the same file of pixels; -1 when identical, -2
+ * when not even comparable. ★【P342a】This is what a pixel claim has to use here★:
+ * `painted.hash` samples 216 bytes out of 215,040 and called 1,034 different frames
+ * "equal" (the `arm cross core` row reports the count every run). */
+function firstByteDiff(x, y) {
+  if (!x || !y || x.length !== y.length) return -2;
+  for (let i = 0; i < x.length; i += 1) if (x[i] !== y[i]) return i;
+  return -1;
 }
 
 const press = (dom, key) => dom.win.fire("keydown", { key, preventDefault() {} });
@@ -547,6 +584,276 @@ async function armHighScore() {
   }
 }
 
+/** ★【P342a】Two cores, one host process, one key script, one interleaved pump loop —
+ * and the honest answer to what 盲130/盲135 asked for.
+ *
+ * The queued shape was "both cores must pay the +5 on ★the same pump★ / die on ★the same
+ * pump★". Measured, that is a ★false★ proposition, and pinning it would have manufactured
+ * a false witness: `main.js` advances each core by what that core's own clock owes, so the
+ * same script reaches the first kill on pump 261 of one core and pump 286 of the other, and
+ * ends the two lives on pump 2249 and pump 3166. What ★is★ true was unwitnessed until now,
+ * and this arm pins that instead:
+ *
+ *  1. ★The title picture is the same bytes on both cores★ — a full 215,040-byte compare,
+ *     cross-checked against `RIDE_READINGS.titleLit`, so the two tables read each other.
+ *  2. ★The rules are shared, the frames are not★ — one script drives both cores; every
+ *     score transition is checked ★per transaction★ against `SCORE_KILL_PAYS` /
+ *     `SCORE_SHOT_COSTS`; the first kill and the peak are checked against `SCORE_SCRIPT`
+ *     rather than re-derived here; and each HUD agrees with its own core's `stats()` on
+ *     every one of the 2,249 pumps both lives last.
+ *  3. ★The playing picture is not equivalent, and this harness's own hash cannot see it★ —
+ *     the second painted frame already differs byte-for-byte (lit counts from pump 3),
+ *     while the sampled hash called 1,034 of those frames "equal".
+ *
+ * What the arm does ★not★ claim (照登，别读成已覆盖)：盲137 the play segment's pixel
+ * equivalence is still only witnessed in Rust (`sabotage-wasm/tests/domain.rs`); this arm
+ * pins the opposite direction — that the shipped page shows a difference. 盲138 the
+ * `?debug` surface exposes `engine/waiting/pc/cycles/score/highScore/spkr` and ★nothing
+ * about which objects pay★, so 盲130's original shape (two cores whose scoring-object sets
+ * diverge while their totals agree) has no host-side witness at all. 盲139 `pumpIn`
+ * rebinding globals is a fixture convention: a real page has one host, so nothing in
+ * `main.js` is required to survive two of them. And 盲136 again — this cadence is its own
+ * ledger: both lives here end with 0 on the board, so ★no high score is promoted in this
+ * arm★; promotion belongs to `armHighScore`.
+ *
+ * Tooth: share one canvas between the two hosts (or paint the title buffer while playing)
+ * and judgment 1 or 3 goes red; freeze a HUD and judgment 2 goes red; retarget a core's
+ * clock and the death pumps go red.
+ */
+const CROSS_CAP = 6000;
+/** Measured on the local `oracle` build under the arm's own script, and re-read off the
+ * pkg GitHub Pages ships (see 【P342b】's hosted reading): `firstKill` / `max` / `maxAt`
+ * are ★the same numbers★ `SCORE_SCRIPT` records for the same fire cadence, which is how
+ * the two tables check each other. `advances` counts the pumps on which that core's clock
+ * actually moved — `main.js` rides a fixed timestep, so most pumps advance nothing. */
+const CROSS_CORE = {
+  domain: {
+    firstKill: 261,
+    kills: 9,
+    costs: 45,
+    max: 6,
+    maxAt: 792,
+    deathPump: 2249,
+    cyclesAtDeath: 38684700,
+    boardAtDeath: 0,
+    highAtDeath: 0,
+    advances: 807,
+  },
+  semantic: {
+    firstKill: 286,
+    kills: 16,
+    costs: 80,
+    max: 8,
+    maxAt: 431,
+    deathPump: 3166,
+    cyclesAtDeath: 55544585,
+    boardAtDeath: 0,
+    highAtDeath: 0,
+    advances: 1157,
+  },
+};
+/** The picture, as bytes rather than as a sampled digest. */
+const CROSS_PICTURE = {
+  titleLit: 14359,
+  titleHash: 3073594317,
+  bothAlivePumps: 2249,
+  byteEqualFrames: 8,
+  firstByteDiffPump: 1,
+  firstLitDiffPump: 3,
+  hashBlindPumps: 1034,
+};
+
+async function armCrossCore() {
+  if (!flavour()) {
+    console.log(
+      "  arm cross core     : skipped — this pkg links no machine core to run beside the domain core",
+    );
+    return;
+  }
+  const a = await boot("?debug&engine=domain");
+  const b = await boot("?debug&engine=semantic");
+  const cores = [
+    { name: "domain", dom: a, want: CROSS_CORE.domain },
+    { name: "semantic", dom: b, want: CROSS_CORE.semantic },
+  ];
+  for (const c of cores) {
+    c.stats = () => c.dom.win.__sabotage.stats();
+    c.seen = {
+      firstKill: -1,
+      kills: 0,
+      costs: 0,
+      max: 0,
+      maxAt: -1,
+      deathPump: -1,
+      cyclesAtDeath: null,
+      boardAtDeath: null,
+      highAtDeath: null,
+      hudMismatches: 0,
+      advances: 0,
+      lastCycles: 0,
+      lastScore: 0,
+    };
+    assert.equal(c.stats().engine, c.name, `?engine=${c.name} must be answered by that core`);
+  }
+
+  /* Judgment 1: the title page the two hosts paint is one and the same picture. */
+  assert.equal(
+    CROSS_PICTURE.titleLit,
+    RIDE_READINGS.titleLit,
+    "★the cross-core table and the ride table must agree about the title page★",
+  );
+  for (const c of cores) {
+    assert.equal(
+      litPixels(c.dom.painted),
+      CROSS_PICTURE.titleLit,
+      `the ${c.name} title must light the pinned number of pixels`,
+    );
+    assert.equal(
+      c.dom.painted.hash,
+      CROSS_PICTURE.titleHash,
+      `the ${c.name} title picture must hash to the pinned digest`,
+    );
+  }
+  assert.equal(
+    firstByteDiff(a.painted.data, b.painted.data),
+    -1,
+    "★the title picture must be the same bytes on both cores★",
+  );
+  const titleLit = litPixels(a.painted);
+
+  for (const c of cores) {
+    press(c.dom, "y");
+    release(c.dom, "y");
+    pumpIn(c.dom, 10);
+    assert.equal(c.stats().waiting, false, `the ${c.name} core must leave the key loop`);
+    assert.equal(c.seen.lastScore, 0, "a fresh life opens at zero");
+  }
+
+  let bothAlive = 0;
+  let byteEqualFrames = 0;
+  let firstByteDiffPump = -1;
+  let firstLitDiffPump = -1;
+  let hashBlindPumps = 0;
+  for (let i = 0; i < CROSS_CAP; i += 1) {
+    const down = i % 7 < 3;
+    for (const c of cores) {
+      if (c.seen.deathPump < 0) {
+        if (down) press(c.dom, " ");
+        else release(c.dom, " ");
+      }
+      pumpIn(c.dom, 1);
+    }
+    for (const c of cores) {
+      const st = c.stats();
+      const hud = /^score (\d+) · high (\d+)$/.exec(c.dom.els.hud.textContent);
+      if (!hud || Number(hud[1]) !== st.score || Number(hud[2]) !== st.highScore) {
+        c.seen.hudMismatches += 1;
+      }
+      if (st.cycles !== c.seen.lastCycles) c.seen.advances += 1;
+      c.seen.lastCycles = st.cycles;
+      if (c.seen.deathPump >= 0) continue;
+      if (st.score !== c.seen.lastScore) {
+        const delta = st.score - c.seen.lastScore;
+        if (delta > 0) {
+          assert.equal(
+            delta,
+            SCORE_KILL_PAYS,
+            `${c.name} pump ${i}: a downed flier must pay exactly ${SCORE_KILL_PAYS}, got ${delta}`,
+          );
+          c.seen.kills += 1;
+          if (c.seen.firstKill < 0) c.seen.firstKill = i;
+        } else {
+          assert.equal(
+            -delta,
+            SCORE_SHOT_COSTS,
+            `${c.name} pump ${i}: a round must cost exactly ${SCORE_SHOT_COSTS}, got ${-delta}`,
+          );
+          c.seen.costs += 1;
+        }
+        if (st.score > c.seen.max) {
+          c.seen.max = st.score;
+          c.seen.maxAt = i;
+        }
+        c.seen.lastScore = st.score;
+      }
+      if (st.waiting) {
+        c.seen.deathPump = i;
+        c.seen.cyclesAtDeath = st.cycles;
+        c.seen.boardAtDeath = st.score;
+        c.seen.highAtDeath = st.highScore;
+      }
+    }
+    if (cores.every((c) => c.seen.deathPump < 0)) {
+      bothAlive += 1;
+      const diff = firstByteDiff(a.painted.data, b.painted.data);
+      if (diff < 0) byteEqualFrames += 1;
+      else if (firstByteDiffPump < 0) firstByteDiffPump = i;
+      if (litPixels(a.painted) !== litPixels(b.painted) && firstLitDiffPump < 0) {
+        firstLitDiffPump = i;
+      }
+      if (a.painted.hash === b.painted.hash && diff >= 0) hashBlindPumps += 1;
+    }
+    if (cores.every((c) => c.seen.deathPump >= 0)) break;
+  }
+  assert.ok(cores.every((c) => c.seen.deathPump >= 0), "both lives must end inside the cap");
+
+  /* Judgment 2: shared rules, unshared frames. */
+  for (const c of cores) {
+    const s = c.seen;
+    const want = c.want;
+    const script = SCORE_SCRIPT[c.name];
+    assert.equal(s.hudMismatches, 0, `the ${c.name} HUD must print its own core's numbers on every pump (${s.hudMismatches} pumps did not)`);
+    assert.equal(s.firstKill, want.firstKill, `which pump the ${c.name} core pays its first +5 on`);
+    assert.equal(s.firstKill, script.firstKill, `★the cross-core run must reproduce armScore's first kill for ${c.name}★`);
+    assert.equal(s.kills, want.kills, `how many fliers ${c.name} downed on this script`);
+    assert.equal(s.costs, want.costs, `how many rounds ${c.name} paid for on this script`);
+    assert.equal(s.max, script.max, `the peak ${c.name} reached must equal armScore's reading`);
+    assert.equal(s.maxAt, script.maxAt, `and the pump it reached it on`);
+    assert.equal(s.deathPump, want.deathPump, `which pump the ${c.name} life ends on`);
+    assert.equal(s.cyclesAtDeath, want.cyclesAtDeath, `how far ${c.name}'s own clock rode to that pump`);
+    assert.equal(s.advances, want.advances, `how many pumps actually advanced the ${c.name} core`);
+    assert.equal(
+      s.boardAtDeath,
+      want.boardAtDeath,
+      `this cadence ends the ${c.name} life with nothing on the board (盲136: another cadence is another ledger)`,
+    );
+    assert.equal(
+      s.highAtDeath,
+      want.highAtDeath,
+      `so nothing is promoted on this script — promotion is armHighScore's witness`,
+    );
+  }
+  assert.notEqual(
+    cores[0].seen.deathPump,
+    cores[1].seen.deathPump,
+    "★'both cores die on the same pump' is a false proposition under this host (盲135): " +
+      "the two clocks advance at different rates, so the lives must end on different pumps★",
+  );
+
+  /* Judgment 3: the playing picture is not equivalent — in bytes, not in a digest. */
+  assert.equal(bothAlive, CROSS_PICTURE.bothAlivePumps, "how long both lives were on screen at once");
+  assert.equal(
+    firstByteDiffPump,
+    CROSS_PICTURE.firstByteDiffPump,
+    "★the playing picture must diverge in bytes on the second painted frame★",
+  );
+  assert.equal(byteEqualFrames, CROSS_PICTURE.byteEqualFrames, "how many playing frames were byte-identical");
+  assert.equal(firstLitDiffPump, CROSS_PICTURE.firstLitDiffPump, "and the pump the lit-pixel counts split on");
+  assert.equal(
+    hashBlindPumps,
+    CROSS_PICTURE.hashBlindPumps,
+    "★how many byte-different frames `painted.hash` called equal — the reason a pixel claim " +
+      "here compares bytes (盲137: play-segment equivalence still belongs to the Rust witness)★",
+  );
+  console.log(
+    `  arm cross core     : title bytes identical (${titleLit} px) · play bytes ` +
+      `differ from pump ${firstByteDiffPump} (${byteEqualFrames}/${bothAlive} frames equal, ` +
+      `hash blind on ${hashBlindPumps}) · +${SCORE_KILL_PAYS} at pump ` +
+      `${cores[0].seen.firstKill}/${cores[1].seen.firstKill} · deaths ` +
+      `${cores[0].seen.deathPump}/${cores[1].seen.deathPump} · HUD agreed every pump`,
+  );
+}
+
 /** A `pkg/` built before 【P204a】 exports no `domain` constructor. Without the
  * capability probe `newGame()` throws and the page is a black canvas; with it the page
  * boots the semantic core and says what is missing. Tooth: replace the probe in
@@ -673,7 +980,7 @@ async function armOracleAsk() {
   }
 }
 
-for (const arm of [armDefault, armDomain, armOracleAsk, armScore, armHighScore, armStalePkg, armTypo]) {
+for (const arm of [armDefault, armDomain, armOracleAsk, armScore, armHighScore, armCrossCore, armStalePkg, armTypo]) {
   await arm();
 }
 console.log("web host core choice: PASS");
