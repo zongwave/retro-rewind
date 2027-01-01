@@ -262,11 +262,30 @@ else
   # 缘起：段 230 那处"入库 json 记 maxFirstFail=300／闸门产物记 0"是**人工对拍**抓到的，闸门当时全绿。
   # 机理：判据常量（EXP_*）会渗进 json 产物 ⇒ 改了判据／改了仪器而不重导读数件，入库件就与产物分家；
   #       这道门把"入库件＝闸门跑出来的字节"钉成常驻判据（cmp 逐字节，不比字段 ⇒ 没有"看着像就算过"）。
+  # P5e7 名册闭合（段 232⑧ 登记"名单与常量两处同改这一族无牙"的长效解）：
+  #   名单是硬编码的 ⇒ 将来加第五枚负对照读数件时，"名单漏登记"和"常量跟着漏"都能让这道门
+  #   照报 ok（它只比硬编码那几枚，多出来的那枚没人看）。这里把**两侧名册**都按同一条 glob
+  #   （`p5e*_neg_*.json`）从**盘上派生**，要求 glob 枚数 ⇄ EXP_NEG_JSON_N 一致、且 glob 派生出的
+  #   每一枚都必须出现在名单里 ⇒ "新增读数件忘了登记"当场红，不必等人肉对拍。
+  NEG_JSONS=(p5e2_neg_translated p5e2_neg_compiled p5e3_neg_idiom p5e3_neg_idiomspan)
+  for side in "$OUT" evidence; do
+    gn=0
+    for f in "$side"/p5e*_neg_*.json; do
+      [ -e "$f" ] || continue
+      gn=$((gn+1)); b="$(basename "$f" .json)"; hit=0
+      for j in "${NEG_JSONS[@]}"; do [ "$b" = "$j" ] && hit=1; done
+      [ "$hit" = 1 ] || red game_xcheck_neg_json_pins \
+          "$side 侧多出一枚 $b.json 不在名单 ⇒ 新增读数件必须同时进名单与 EXP_NEG_JSON_N 并在 HANDOFF 记账"
+    done
+    [ "$gn" = "$EXP_NEG_JSON_N" ] || red game_xcheck_neg_json_pins \
+        "$side 侧 glob 派生名册 $gn 枚 ≠ 钉值 EXP_NEG_JSON_N=$EXP_NEG_JSON_N ⇒ 名单/常量与盘上名册分家（三处要一起改）"
+  done
   jmiss=0; jn=0
-  for j in p5e2_neg_translated p5e2_neg_compiled p5e3_neg_idiom p5e3_neg_idiomspan; do
+  for j in "${NEG_JSONS[@]}"; do
     if [ ! -f "$OUT/$j.json" ]; then
       red game_xcheck_neg_json_pins "缺产物 $OUT/$j.json（前面那道 run 门没产出 json？$OUT/$j.log）"
     fi
+    [ -f "evidence/$j.json" ] || red game_xcheck_neg_json_pins "缺入库件 evidence/$j.json（名单里有、仓内没有 ⇒ 名单与仓分家）"
     if ! cmp -s "$OUT/$j.json" "evidence/$j.json"; then
       jmiss=$((jmiss+1))
       echo "     | $j.json ⇄ evidence/$j.json 不同：$(cmp "$OUT/$j.json" "evidence/$j.json" 2>&1 | head -1)"
