@@ -7,9 +7,11 @@
 # 使将来那条 YAML 只剩 checkout / setup-node / 跑这一句。每道门都已在**远端 main 的免鉴权下载副本**
 # （不含作者本机状态）里跑绿，读数见 HANDOFF 第二百一十九段。
 #
-# 门数账（P5e2 起）：smoke 21 道（git 检出）／20 道（免鉴权副本，repo_clean 报 NA）；
-#                 full  36 道／35 道。其中 P5e2 新增 10 道＝8 道 smoke（两条路线各 1 正 1 负，
-#                 rc 与 buf checks/verdict 各算一道）＋2 道 full（100000 帧长跑差分，后台起跑）。
+# 门数账（P5e3 起）：smoke 25 道（git 检出）／24 道（免鉴权副本，repo_clean 报 NA）；
+#                 full  40 道／39 道。其中 P5e2 新增 10 道＝8 道 smoke（两条路线各 1 正 1 负，
+#                 rc 与 buf checks/verdict 各算一道）＋2 道 full（100000 帧长跑差分，后台起跑）；
+#                 P5e3 再增 4 道 smoke＝地道层（G2 idiom）两条腿各 2 道（一条语义突变必须被咬、
+#                 一条等价突变必须不被咬，各配一枚 verdict 门）。
 #                 oracle（jsnes）不在盘上时这 10 道一律 NA 且**不计入门数**——NA 是"前提缺失"，
 #                 不是绿。（P5e1 的账：smoke 13／full 26（git），见第二百二十五段。）
 #
@@ -69,6 +71,10 @@ EXP_XCHECK_NEG_FF=133              # 实测首叉帧（两条路线同帧＝同�
 EXP_XCHECK_LONG_TAPE=tapes/tape_play_l8.json
 EXP_XCHECK_LONG_FRAMES=100000      # 带子全长 100000 帧，自带 resets=[38149,60843,86393]
 EXP_XCHECK_LONG_BUF=100000
+# ---- P5e3：地道层（G2 idiom）两条腿＝改判据，记账见第二百二十九段 ----
+EXP_XCHECK_NEG_IDIOM_MAXFF=0       # 地道层语义突变（外壳派发键 pc→pc+1）首叉帧上界＝钉 0（上带即崩）
+EXP_XCHECK_IDIOM_ROUTINES=919      # 差分仪自报的地道层例程数：不打印／数不对＝idiom 没挂上，不许充数
+EXP_XCHECK_NEG_SPAN_MAXFF=300      # 等价突变腿（span 右界）沿用上界；它的首叉帧判据是"永远不该出现"
 
 mkdir -p "$OUT"
 # 起跑先给工作区拍照：末了那道"仓仍干净"门比的是**与起跑的差**，不是"绝对干净"
@@ -198,11 +204,20 @@ fi
 #      路径是 __dirname 硬编码，而它已被 evidence/p5d1_gate_selfcheck_checksums.txt 与
 #      evidence/p5d8_current.sha256 钉住 ⇒ 改它要连带动两本已发布台账；沙箱让差分仪一字未改。
 #      （`--rom` 不能当负对照：boot() 里 oracle 与复刻共用同一份 romFresh，改的是双侧。）
-#   ④ 本批有牙的是 translated／compiled 两条翻译路线；--rendered（banks.gen.js）与 --idiom 两层
-#      本批无牙，照登不充数。
+#   ④ 有牙的路线（P5e3 现值）：translated／compiled 两条翻译路线（P5e2）＋地道层 idiom（P5e3，
+#      语义突变首叉帧钉 0）。**仍无牙的一层**＝--rendered：它要的 translated/js/banks.gen.js
+#      已随瘦身移出仓库（README:191），实测 `machine_xcheck.js 30 --translated --rendered`
+#      直接 Cannot find module ⇒ 那条路线在本检出里根本起不来，不是"无牙"而是"NA／前提缺失"；
+#      要从 tag dd2-workshop-final-20261202 恢复产物才谈得上给它配牙。
+#   ⑤ 地道层还有一枚**反向门**（game_xcheck_neg_idiomspan）：把 span 右界 ph>=hi 改成 ph>hi
+#      按设计**不该**被咬（外壳只负责形状，指令语义仍走编译派发），所以它的判据是"正本绿＋
+#      负腿也绿 ⇒ VERDICT EQUIVALENT"。它钉住的是"地道层的 span/边界按设计语义透明"这句结论；
+#      哪天真被咬住就红（NOT_EQUIVALENT）＝这句结论过期。别把它读成"这条牙钝了"。
 if [ "$HAS_ORACLE" = 0 ]; then
   for g in game_xcheck_tr game_xcheck_tr_buf game_xcheck_cmp game_xcheck_cmp_buf \
-           game_xcheck_neg_tr game_xcheck_neg_tr_verdict game_xcheck_neg_cmp game_xcheck_neg_cmp_verdict; do
+           game_xcheck_neg_tr game_xcheck_neg_tr_verdict game_xcheck_neg_cmp game_xcheck_neg_cmp_verdict \
+           game_xcheck_neg_idiom game_xcheck_neg_idiom_verdict \
+           game_xcheck_neg_idiomspan game_xcheck_neg_idiomspan_verdict; do
     na "$g" "(oracle jsnes 不在盘上：$ORACLE ⇒ 差分仪装不起来)"
   done
 else
@@ -220,6 +235,22 @@ else
       --max-first-fail "$EXP_XCHECK_NEG_MAXFF" --json "$OUT/p5e2_neg_compiled.json"
   allgrep game_xcheck_neg_cmp_verdict "$OUT/game_xcheck_neg_cmp.log" \
       "positive\\(sandbox pristine\\): rc=0" "VERDICT CAUGHT" "firstFailFrame=$EXP_XCHECK_NEG_FF "
+  # ---- P5e3：地道层（G2 idiom）——一条必须咬住（语义突变），一条必须咬不住（等价突变） ----
+  # 沙箱下沉一层（$OUT/sb_neg_idiom/x + $OUT/sb_neg_idiom/idiom）：machine_xcheck.js 里地道层是
+  # require("../../idiom/index.js")，从 tools/ 往上两级 ⇒ 只有下沉后它才读到沙箱那份 idiom 副本，
+  # 仓内 idiom/** 一字不碰（那是只读交付件，也不在本线白名单里）。
+  run game_xcheck_neg_idiom "$NODE" tools/p5e2_game_xcheck_neg.js --route idiom \
+      --sb "$OUT/sb_neg_idiom" --frames "$EXP_XCHECK_FRAMES" --tape "$EXP_XCHECK_TAPE" \
+      --max-first-fail "$EXP_XCHECK_NEG_IDIOM_MAXFF" --json "$OUT/p5e3_neg_idiom.json"
+  allgrep game_xcheck_neg_idiom_verdict "$OUT/game_xcheck_neg_idiom.log" \
+      "positive\\(sandbox pristine\\): rc=0" "idiom 例程=$EXP_XCHECK_IDIOM_ROUTINES" \
+      "VERDICT CAUGHT" "firstFailFrame=$EXP_XCHECK_NEG_IDIOM_MAXFF "
+  run game_xcheck_neg_idiomspan "$NODE" tools/p5e2_game_xcheck_neg.js --route idiom-span \
+      --sb "$OUT/sb_neg_idiomspan" --frames "$EXP_XCHECK_FRAMES" --tape "$EXP_XCHECK_TAPE" \
+      --max-first-fail "$EXP_XCHECK_NEG_SPAN_MAXFF" --json "$OUT/p5e3_neg_idiomspan.json"
+  allgrep game_xcheck_neg_idiomspan_verdict "$OUT/game_xcheck_neg_idiomspan.log" \
+      "positive\\(sandbox pristine\\): rc=0" "idiom 例程=$EXP_XCHECK_IDIOM_ROUTINES" \
+      "negative: rc=0 failMarker=false firstFailFrame=null" "VERDICT EQUIVALENT"
 fi
 
 # ---------- 门 8：P5d2 跑批＋汇总＋突变电池 ----------

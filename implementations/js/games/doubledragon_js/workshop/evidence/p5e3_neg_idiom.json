@@ -1,0 +1,43 @@
+{
+ "route": "idiom",
+ "frames": 600,
+ "tape": "tapes/tape_script.json",
+ "maxFirstFail": 300,
+ "instrument": "tools/machine_xcheck.js",
+ "instrumentSha": "eacae86f0c7270795d613b6cb471110b0ac970b1aea34d4635d597444a3330ff",
+ "positive": {
+  "rc": 0,
+  "log": "positive.log",
+  "pass": true,
+  "failMarker": false,
+  "crash": false,
+  "firstFailFrame": null,
+  "firstFailText": null,
+  "bufChecks": "600",
+  "tail": "编译 JS 执行的指令≈6385148 解释器(RAM 存根) 5356  编译块 194943 | MACHINE XCHECK PASS (level: state + framebuffer 逐像素 every 1f, buf checks=600)",
+  "idiomRoutines": 919
+ },
+ "mutation": {
+  "target": "idiom/shell.js",
+  "anchor": "shell.js 单区间外壳区域 sha 1977979b796565d5…",
+  "mutation": "单区间外壳的编译表派发键 pc -> pc+1（外壳查错例程＝语义突变）",
+  "pristineSha": "e69b8dc14e2d8926817240291689bee55c0ff7732cadecfbeb8b75aa792e9c75",
+  "mutatedSha": "dfce01dd748b6bec10927633cbea3aba06c22c31875fa7c5ec3c45c90b0e3dc0",
+  "pristineBytes": 3326
+ },
+ "negative": {
+  "rc": 1,
+  "log": "negative.log",
+  "pass": false,
+  "failMarker": true,
+  "crash": true,
+  "firstFailFrame": 0,
+  "firstFailText": "frame 0: crash O=null M=Error: game crashed (KIL) at pc=$ff9d",
+  "bufChecks": null,
+  "tail": "编译 JS 执行的指令≈12 解释器(RAM 存根) 0  编译块 2 | MACHINE XCHECK FAIL",
+  "idiomRoutines": 919
+ },
+ "verdict": "CAUGHT",
+ "caught": true,
+ "prompt": true
+}

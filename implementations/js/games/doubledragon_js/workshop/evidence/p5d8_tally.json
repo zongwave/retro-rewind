@@ -1,6 +1,6 @@
 {
  "tally": {
-  "ledger_files": 153,
+  "ledger_files": 154,
   "line_kinds": {
    "comment_lines": 1074,
    "prose_sha_lines": 27,
@@ -9,31 +9,31 @@
    "ambiguous": 176
   },
   "machine_formats": {
-   "hex__path": 1351,
+   "hex__path": 1355,
    "sha256_kw__hex__path": 54,
    "hex__size__path": 68,
    "hex__path__size": 81,
    "label__hex__path": 17,
    "key__hex__path": 235
   },
-  "entries_machine": 1806,
+  "entries_machine": 1810,
   "entry_verdicts": {
-   "match": 1355,
-   "mismatch": 22,
+   "match": 1357,
+   "mismatch": 24,
    "not_a_path": 0,
    "missing_abs_local_tmp": 202,
    "missing_uncommitted": 227,
    "outside_repo": 0,
-   "verdict_sum": 1806
+   "verdict_sum": 1810
   },
-  "manifest_paths": 1278,
+  "manifest_paths": 1280,
   "cross_ledger_conflicts": 15,
   "ledgers_by_class": {
    "A1_canon_verifiable": 64,
    "A2_noncanon_verifiable": 15,
    "B_partial": 47,
    "C_no_machine_entry": 11,
-   "D_mismatch": 16
+   "D_mismatch": 17
   }
  },
  "cross_ledger_conflicts": [
@@ -66,12 +66,14 @@
    "shas": [
     "a195434f25748cf841137ae1fcdb7a2b5bad329fc8baf548f90ca036c44ab570",
     "b032415e195fbe9b9437b79edfb8c05c1586b6dbca48a07505164fa235bdfa6a",
-    "d5b7b646ad7473dbaf4c6cd03507713967bc69ef58f7a46f4a598a4d73154f60"
+    "d5b7b646ad7473dbaf4c6cd03507713967bc69ef58f7a46f4a598a4d73154f60",
+    "f5f48eabe93b34a68643bad90b51e85eb4e367cab495677ac48372cc619a5be6"
    ],
    "counts": [
     2,
     1,
-    2
+    1,
+    1
    ]
   },
   {

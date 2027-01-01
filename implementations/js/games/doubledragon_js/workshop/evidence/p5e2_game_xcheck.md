@@ -137,8 +137,11 @@ bash tools/ci_js_battery.sh smoke                                               
 
 ## ⑨ 射程与不证明（照登，不得读成已覆盖）
 
-1. **两层无牙**：`--rendered`（`translated/js/banks.gen.js` 那套转写函数）与 `--idiom`（地道层覆盖）
-   本批没有负对照 ⇒ 那两层坏了我不知道。有牙的只有 `blocks.json` 直译层与 `prg.gen.js` 编译层。
+1. **两层无牙**（本条为 P5e2 时点原文；**现值已由 P5e3 改判，见 `evidence/p5e3_idiom_xcheck.md` ①⑤**）：
+   `--idiom`（地道层）在 P5e3 已配上牙，并另配一枚判据相反的等价门；`--rendered` 经实测**不是无牙而是
+   路线起不来**（`translated/js/banks.gen.js` 已随瘦身不在盘上，`--rendered` 直接 `Cannot find module`）
+   ⇒ 那层的正确口径是**前提缺失（NA）**，不是"有仪器但咬不住"。P5e2 当时有牙的只有 `blocks.json`
+   直译层与 `prg.gen.js` 编译层，这句在当时成立。
 2. **一枚突变≠覆盖度**：本批是"这台差分仪能咬"的存在性证明，不是突变电池；电池账仍是
    p5d2 的 93 格／p5d3 的 43 格（且那两本的靶子是 boot 生命周期仪器，不是复刻本体）。
 3. **smoke 只 600 帧**＝标题／开场段（`tape_script` 全长 3600 帧）；玩法段的覆盖在 full 档的

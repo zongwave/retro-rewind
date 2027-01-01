@@ -61,10 +61,15 @@ oracle 拿到的仍是原 ROM 的每一比特。
   产出 `evidence/p5e1_play_l8.md`（新带读数／新 PIN／电池逐格／老带未漂三证／改判据账／盲区／重放）与
   `evidence/p5e1_play_l8.sha256`（**裸格式 strict 清单** 9 条＝8 件改动工具＋本 md；workshop 根相对路径，校法
   `cd workshop && LC_ALL=C sha256sum --strict --quiet -c evidence/p5e1_play_l8.sha256` ⇒ 实测 **rc=0／stderr 零行**）。
-- `tools/p5e2_game_xcheck_neg.js`（现值 `745e75f207fc…`）— **复刻本体差分仪的负对照**。在 `$OUT` 下搭沙箱（差分仪与 `rom_image.js`
-  是真副本＋`boards/` 符号链接＋被突变那件是真副本），**先跑沙箱正本必须绿**（不绿⇒退 2"本结果不作数"），再把复刻侧最热那枚
+- `tools/p5e2_game_xcheck_neg.js`（现值 `b7a8705ab345…`，P5e3 起四腿）— **复刻本体差分仪的负对照**。在 `$OUT` 下搭沙箱（差分仪与 `rom_image.js`
+  是真副本＋`boards/` 符号链接＋被突变那件是真副本；内容整体下沉一层到 `$SB/x/`，地道层副本在 `$SB/idiom`），
+  **先跑沙箱正本必须绿**（不绿⇒退 2"本结果不作数"），再把复刻侧最热那枚
   指令（phys `$1FB95`＝`LDA $F1`，600 帧命中 1,526,417 次）的翻译改成 `LDY $F1` ⇒ 差分仪必须退 1、首叉帧 ≤ 上界。
   两条路线（`--route translated`＝`blocks.json` 直译层／`--route compiled`＝`dd2.prg.gen.js` 编译层）**同帧 133** 分叉，互为旁证。
+  **P5e3 再加两条地道层腿**（`--route idiom`＝沙箱副本 `idiom/shell.js` 单区间外壳的编译表派发键 `pc`→`pc+1`，
+  首叉帧钉 **0**；`--route idiom-span`＝同一外壳的 span 右界 `ph>=hi`→`ph>hi`，**判据相反**：按设计**不该**被咬，
+  正本绿＋负腿绿才叫 `VERDICT EQUIVALENT`）——地道层的指令语义仍走编译派发，所以"span/边界"是等价形变，
+  把它做成常驻门是为了钉住那句结论，而不是给仪器找牙。读数：`evidence/p5e3_idiom_xcheck.md`。
   配方漂移五种形状一律 rc=2 响亮报错；`--sb` 落在仓库内／根目录直接拒（这工具结尾 `rm -rf` 自己的沙箱）。
   读数与两件确定性 json：`evidence/p5e2_game_xcheck.md`＋`evidence/p5e2_game_xcheck.sha256`（4 条裸格式）。
   md 里每个数字现读、无手抄；钉值⇄实测不等／正文残留 `%d`／混进 `undefined` ⇒ **拒绝出件**（throw）。
@@ -104,7 +109,8 @@ oracle 拿到的仍是原 ROM 的每一比特。
   门数账（P5d6c 纠口径：`full` 此前写作 24 门，那是**非 git 副本**口径，漏了 `repo_clean`）：
   `smoke` **13** 门（git 检出）／**12** 门（非 git 检出）；`full` **26** 门（git 检出）／**25** 门（非 git 检出）——非 git 一律少一枚 `repo_clean`。
   **P5e2 起改为**：`smoke` **21**／**20**，`full` **36**／**35**（新增 10 道＝8 道差分与负对照＋full 档 2 道长跑腿；名册见
-  `evidence/p5e2_game_xcheck.md` ⑥）。oracle（jsnes）不在盘上时那 10 道一律 **NA 且不计入门数**——NA 是"前提缺失"，
+  `evidence/p5e2_game_xcheck.md` ⑥）。**P5e3 再改为**：`smoke` **25**／**24**，`full` **40**／**39**（再加 4 道＝地道层两条腿各
+  一枚 run ＋一枚 verdict；名册见 `evidence/p5e3_idiom_xcheck.md` ⑥）。oracle（jsnes）不在盘上时那 14 道一律 **NA 且不计入门数**——NA 是"前提缺失"，
   既不是绿也不是红：把"我这台机器没有 oracle"读成"复刻分叉"是另一种假账。
   （P5d8b 加第 **7b** 门 `ledger_battery`＝子调 `tools/p5d8_verify.sh` 的 9 道子门，产物只落 `$OUT/p5d8`，不写仓内文件。）
   实测（远端 main 的字节＝不含作者本机状态；P5d6 走免鉴权 tarball，P5d6c 起改走 `git fetch`＋`git archive`，同口径不同通路）
@@ -124,6 +130,10 @@ oracle 拿到的仍是原 ROM 的每一比特。
   `game_xcheck_neg_tr`／`_neg_tr_verdict`／`game_xcheck_neg_cmp`／`_neg_cmp_verdict`（负对照：沙箱里把复刻侧一枚指令的翻译改掉，
   差分仪必须退 1 且首叉帧钉在 133）＋ full 档 `game_xcheck_long_translated`／`_compiled`（`tape_play_l8` 全长 100000 帧 × 两路线）。
   差分仪 `tools/machine_xcheck.js` **一字未改**（它被两本台账钉住）⇒ 负对照走沙箱，见 `evidence/p5e2_game_xcheck.md` ②。
+  P5e3 又改了本脚本字节（现 `f5f48eabe93b…`）⇒ 钉在 `d5b7b646ad74…` 上的 `smoke 21 门`／`full 35 门（非 git）` **降为历史读数**。
+  P5e3 加的 4 道门：`game_xcheck_neg_idiom`／`_neg_idiom_verdict`（地道层语义突变必须被咬，首叉帧钉 0，还要读到
+  `idiom 例程=919`＝证明外壳真挂上了）＋ `game_xcheck_neg_idiomspan`／`_neg_idiomspan_verdict`（等价突变必须**不**被咬）。
+  这四道同样只在 oracle 在盘时跑，缺 oracle 报 NA 不计数。
 - `tools/p5d6c_duipai.sh` — **重跑件 ⇄ p5d5 归档件的字节对拍**（一条命令＋退出码）。口径：p5d3 的 20 份期望**未归一即**逐字节相同；
   p5d2 的 20 份期望**归一 `installerSha` 后**逐字节相同，且未归一时**每份差异恰 2 行、两行都命中该字段**（多一行或命中别处＝红）。
   用法 `R2=<重跑p5d2目录> R3=<重跑p5d3目录> bash tools/p5d6c_duipai.sh`（缺省 `/tmp/p5d2`／`/tmp/p5d3`）；只读仓内归档件＋外部重跑目录，不写仓内。
@@ -210,7 +220,11 @@ node tools/machine_xcheck.js 20000 --buf --buf-every 1 --compiled --tape tapes/t
 node tools/compile_diff.js 600          # 逐指令（含 dataBus），默认抹零
 node tools/gate_selfcheck.js            # 闸门自检：分叉真注入一次，三闸必响；回植旧缺陷必漏放
 # 以上各加 --translated 再跑一遍：tr% 99.9 且仍 byte-exact
-# 再加 --rendered：由 generated JS 函数(translated/js/banks.gen.js)驱动，仍 byte-exact
+# --rendered 这条**当前检出跑不起来**（2027-01-01 实测，不是笔误就是上文 191 行说的那次瘦身）：
+#   产物 translated/js/banks.gen.js 不在盘上 ⇒ `node tools/machine_xcheck.js 30 --translated --rendered`
+#   ⇒ rc=1 `Error: Cannot find module '.../workshop/translated/js/banks.gen.js'`（require 点在 boards/dd2/machine.js），
+#   MACHINE XCHECK 行数 0。要跑它得先从 tag `dd2-workshop-final-20261202` 恢复那份产物；
+#   在恢复之前它不是"判据少一条"，而是**前提缺失**（NA），见 evidence/p5e3_idiom_xcheck.md ⑤。
 # 改核后重新采入口：跑长带加 --dump-entries，再 node tools/tr_gen.js
 # 口径核对（不改模拟器，只出证据）：
 ```
