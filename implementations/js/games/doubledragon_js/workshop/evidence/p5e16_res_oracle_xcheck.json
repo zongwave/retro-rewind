@@ -1,0 +1,2026 @@
+{
+ "auditedClaim": "evidence/p5d3_res_pin.md:45 末节照登：「oracle（jsnes）对 RES 路未对拍——jsnes 无同粒度『只拉 RES 线』的原语」（README.md:57-58 同文照登）",
+ "blindSpots": [
+  "修法未上仓（core/machines 层越本线写权限白名单）⇒ 本件只交读数与修法验证，不改本体",
+  "若删 `this.sp=0;`，tools/p5d3_summarize.js 的 B 判据必须同批改（现值钉 sp==fd 全绿＝错值）",
+  "该 CPU 件由 doubledragon_js 与 sabotage_js 共用 ⇒ 改它同时改另一条游戏线的语义，本批未测 sabotage 侧",
+  "本工具未进闸门（tools/ci_js_battery.sh 一字未改）⇒ 全部读数只在本地",
+  "oracle≠真机：README:327-329 已声明 jsnes 若干语义与 NMOS 真机不同；本件只裁「复刻⇄oracle 同帧同语义」",
+  "分叉帧的判据是逐帧快照等（cycles/pc/sp/a/x/y/st/irq/ramhash/v/line/odd）；ramhash 是 0..0x7FF 每 7 字节采样的滚动哈希，不是全内存逐字节比对 ⇒ 归因另出 /tmp 诊断件",
+  "L3/L4 单侧注入腿仍受缺省 --max-fails 8 截断（有意保留：牙齿只需见红）",
+  "§⑦ 沙箱 F0 腿（ctl_res_mid／ctl_res_21k）撞 --max-fails 60 提前 STOPPED_EARLY ⇒ 其分叉帧 60 是下限不是总数；F1 腿同参但跑满（divergentFrames=0）",
+  "diffOf 不比对 dmc／apuFc／apuFs／dot／banks（jsnes 侧 banks 是常量桩）⇒ 本件的「愈合」只覆盖 12 枚快照字段＋每 7 字节采样的 ramhash，不覆盖 APU／dot／mapper banks"
+ ],
+ "derivedFrom": {
+  "files": [
+   "F0_ctl_no_res.json",
+   "F0_ctl_res300.json",
+   "F0_ctl_res_21k.json",
+   "F0_ctl_res_compiled.json",
+   "F0_ctl_res_mid.json",
+   "F0_ctl_teeth_ours.json",
+   "F1_ctl_no_res.json",
+   "F1_ctl_res300.json",
+   "F1_ctl_res_21k.json",
+   "F1_ctl_res_compiled.json",
+   "F1_ctl_res_mid.json",
+   "F1_ctl_teeth_ours.json",
+   "L1_base.json",
+   "L2_both.json",
+   "L3_teethours.json",
+   "L4_teethoracle.json",
+   "L5_long_interp.json",
+   "L5_long_interp.maxfails8.json",
+   "L6_long_compiled.json",
+   "L8_manyevents.json"
+  ],
+  "legsDir": "（宿主 /tmp 跑批目录，非入库件）"
+ },
+ "finding": {
+  "divergence": "core/cpu/mos6502.js:142（实物＝implementations/js/machines/cpu/mos6502/mos6502.js:142）复位分支写 `this.sp=0;` ⇒ 复刻侧每次复位都把 SP 强制成 0 再减 3（=$FD）；oracle 从**当前 SP** 减 3",
+  "existingBatteryStampsWrongValue": "tools/p5d3_summarize.js:109 把 sp==\"fd\" 判成绿 ⇒ 六带所有跨 RES 的 sig 都在给错值盖章",
+  "oraclePrimitive": "cpu.requestIrq(cpu.IRQ_RESET=2) ⇒ cpu.resetPending ⇒ emulate() 开头 _interruptSequence(VECTOR_RESET=$FFFC)：两次哑读 opcode + 三次「读作写」压栈（SP 减而不写）+ 取 $FFFC 向量 + 置 I；不清 RAM／不重建 ppu/papu/mapper",
+  "oraclePrimitiveExists": true,
+  "powerPrimitiveIsDifferent": "NES.reset()（重建 cpu/ppu/papu/mapper）＝POWER 语义，与 RES 路两码事；POWER 路由未改的 tools/machine_xcheck.js 覆盖，一直绿",
+  "whyNeverSeen": "构造函数 sp=0 ⇒ 只有冷启动那一次复位两者巧合相等；既有 oracle 覆盖的复位事件全是 POWER 语义（tape 的 resets），从来不同帧拉 RES 线"
+ },
+ "fixSandbox": [
+  {
+   "bufChecks": 0,
+   "bufEvery": 0,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_script.json --frames 600 --no-res",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 0,
+   "failCount": 0,
+   "fieldsEverDiverged": [],
+   "firstFailFrame": null,
+   "frames": 600,
+   "framesRun": 600,
+   "leg": "F0/ctl_no_res",
+   "maxFails": 8,
+   "perEvent": [],
+   "rcExpected": 0,
+   "reading": "同一份沙箱字节，仅缺补丁",
+   "resEvents": 0,
+   "resFrames": [],
+   "role": "对照（沙箱未打补丁＝复刻正本语义）",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "sandbox": "unpatched",
+   "side": "both",
+   "spProbe": 0,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_script.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_PASS"
+  },
+  {
+   "bufChecks": 0,
+   "bufEvery": 0,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_script.json --frames 600 --no-res",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 0,
+   "failCount": 0,
+   "fieldsEverDiverged": [],
+   "firstFailFrame": null,
+   "frames": 600,
+   "framesRun": 600,
+   "leg": "F1/ctl_no_res",
+   "maxFails": 8,
+   "perEvent": [],
+   "rcExpected": 0,
+   "reading": "补丁＝machines/cpu/mos6502/mos6502.js:142 删 ` this.sp=0;`",
+   "resEvents": 0,
+   "resFrames": [],
+   "role": "补丁后（删 core 的 `this.sp=0;`）",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "sandbox": "patched",
+   "side": "both",
+   "spProbe": 0,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_script.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_PASS"
+  },
+  {
+   "bufChecks": 5,
+   "bufEvery": 100,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_script.json --frames 600 --res 300 --buf-every 100 --sp-probe 3",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 1,
+   "failCount": 1,
+   "fieldsEverDiverged": [
+    "sp"
+   ],
+   "firstFailFrame": 300,
+   "frames": 600,
+   "framesRun": 600,
+   "leg": "F0/ctl_res300",
+   "maxFails": 8,
+   "perEvent": [
+    {
+     "divergentFrames": 1,
+     "eventFrame": 300,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "同一份沙箱字节，仅缺补丁",
+   "resEvents": 1,
+   "resFrames": [
+    300
+   ],
+   "role": "对照（沙箱未打补丁＝复刻正本语义）",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "sandbox": "unpatched",
+   "side": "both",
+   "spProbe": 3,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_script.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 6,
+   "bufEvery": 100,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_script.json --frames 600 --res 300 --buf-every 100 --sp-probe 3 --max-fails 60",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 0,
+   "failCount": 0,
+   "fieldsEverDiverged": [],
+   "firstFailFrame": null,
+   "frames": 600,
+   "framesRun": 600,
+   "leg": "F1/ctl_res300",
+   "maxFails": 60,
+   "perEvent": [
+    {
+     "divergentFrames": 0,
+     "eventFrame": 300,
+     "fields": [],
+     "healFrames": 0,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    }
+   ],
+   "rcExpected": 0,
+   "reading": "补丁＝machines/cpu/mos6502/mos6502.js:142 删 ` this.sp=0;`",
+   "resEvents": 1,
+   "resFrames": [
+    300
+   ],
+   "role": "补丁后（删 core 的 `this.sp=0;`）",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "sandbox": "patched",
+   "side": "both",
+   "spProbe": 3,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_script.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_PASS"
+  },
+  {
+   "bufChecks": 79,
+   "bufEvery": 25,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_play_l10.json --frames 3000 --res 1000,2000 --buf-every 25 --sp-probe 3 --max-fails 60",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 60,
+   "failCount": 60,
+   "fieldsEverDiverged": [
+    "ramhash",
+    "sp"
+   ],
+   "firstFailFrame": 1000,
+   "frames": 3000,
+   "framesRun": 2059,
+   "leg": "F0/ctl_res_mid",
+   "maxFails": 60,
+   "perEvent": [
+    {
+     "divergentFrames": 1,
+     "eventFrame": 1000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    },
+    {
+     "divergentFrames": 59,
+     "eventFrame": 2000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 59,
+     "spBefore": {
+      "oracle": 251,
+      "ours": 251
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "同一份沙箱字节，仅缺补丁",
+   "resEvents": 2,
+   "resFrames": [
+    1000,
+    2000
+   ],
+   "role": "对照（沙箱未打补丁＝复刻正本语义）",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "sandbox": "unpatched",
+   "side": "both",
+   "spProbe": 3,
+   "stoppedEarly": true,
+   "tape": "tapes/tape_play_l10.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 120,
+   "bufEvery": 25,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_play_l10.json --frames 3000 --res 1000,2000 --buf-every 25 --sp-probe 3 --max-fails 60",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 0,
+   "failCount": 0,
+   "fieldsEverDiverged": [],
+   "firstFailFrame": null,
+   "frames": 3000,
+   "framesRun": 3000,
+   "leg": "F1/ctl_res_mid",
+   "maxFails": 60,
+   "perEvent": [
+    {
+     "divergentFrames": 0,
+     "eventFrame": 1000,
+     "fields": [],
+     "healFrames": 0,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    },
+    {
+     "divergentFrames": 0,
+     "eventFrame": 2000,
+     "fields": [],
+     "healFrames": 0,
+     "spBefore": {
+      "oracle": 251,
+      "ours": 251
+     }
+    }
+   ],
+   "rcExpected": 0,
+   "reading": "补丁＝machines/cpu/mos6502/mos6502.js:142 删 ` this.sp=0;`",
+   "resEvents": 2,
+   "resFrames": [
+    1000,
+    2000
+   ],
+   "role": "补丁后（删 core 的 `this.sp=0;`）",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "sandbox": "patched",
+   "side": "both",
+   "spProbe": 3,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_play_l10.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_PASS"
+  },
+  {
+   "bufChecks": 199,
+   "bufEvery": 50,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_play_l10.json --frames 21000 --res 5000,10000,15000,20000 --buf-every 50 --sp-probe 3 --max-fails 60",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 60,
+   "failCount": 60,
+   "fieldsEverDiverged": [
+    "ramhash",
+    "sp"
+   ],
+   "firstFailFrame": 5000,
+   "frames": 21000,
+   "framesRun": 10038,
+   "leg": "F0/ctl_res_21k",
+   "maxFails": 60,
+   "perEvent": [
+    {
+     "divergentFrames": 22,
+     "eventFrame": 5000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 22,
+     "spBefore": {
+      "oracle": 255,
+      "ours": 255
+     }
+    },
+    {
+     "divergentFrames": 38,
+     "eventFrame": 10000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 38,
+     "spBefore": {
+      "oracle": 251,
+      "ours": 251
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "同一份沙箱字节，仅缺补丁",
+   "resEvents": 2,
+   "resFrames": [
+    5000,
+    10000,
+    15000,
+    20000
+   ],
+   "role": "对照（沙箱未打补丁＝复刻正本语义）",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "sandbox": "unpatched",
+   "side": "both",
+   "spProbe": 3,
+   "stoppedEarly": true,
+   "tape": "tapes/tape_play_l10.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 420,
+   "bufEvery": 50,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_play_l10.json --frames 21000 --res 5000,10000,15000,20000 --buf-every 50 --sp-probe 3 --max-fails 60",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 0,
+   "failCount": 0,
+   "fieldsEverDiverged": [],
+   "firstFailFrame": null,
+   "frames": 21000,
+   "framesRun": 21000,
+   "leg": "F1/ctl_res_21k",
+   "maxFails": 60,
+   "perEvent": [
+    {
+     "divergentFrames": 0,
+     "eventFrame": 5000,
+     "fields": [],
+     "healFrames": 0,
+     "spBefore": {
+      "oracle": 255,
+      "ours": 255
+     }
+    },
+    {
+     "divergentFrames": 0,
+     "eventFrame": 10000,
+     "fields": [],
+     "healFrames": 0,
+     "spBefore": {
+      "oracle": 251,
+      "ours": 251
+     }
+    },
+    {
+     "divergentFrames": 0,
+     "eventFrame": 15000,
+     "fields": [],
+     "healFrames": 0,
+     "spBefore": {
+      "oracle": 255,
+      "ours": 255
+     }
+    },
+    {
+     "divergentFrames": 0,
+     "eventFrame": 20000,
+     "fields": [],
+     "healFrames": 0,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    }
+   ],
+   "rcExpected": 0,
+   "reading": "补丁＝machines/cpu/mos6502/mos6502.js:142 删 ` this.sp=0;`",
+   "resEvents": 4,
+   "resFrames": [
+    5000,
+    10000,
+    15000,
+    20000
+   ],
+   "role": "补丁后（删 core 的 `this.sp=0;`）",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "sandbox": "patched",
+   "side": "both",
+   "spProbe": 3,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_play_l10.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_PASS"
+  },
+  {
+   "bufChecks": 11,
+   "bufEvery": 50,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_script.json --frames 600 --res 300 --buf-every 50 --sp-probe 3 --max-fails 60 --compiled --idiom",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 1,
+   "failCount": 1,
+   "fieldsEverDiverged": [
+    "sp"
+   ],
+   "firstFailFrame": 300,
+   "frames": 600,
+   "framesRun": 600,
+   "leg": "F0/ctl_res_compiled",
+   "maxFails": 60,
+   "perEvent": [
+    {
+     "divergentFrames": 1,
+     "eventFrame": 300,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "同一份沙箱字节，仅缺补丁",
+   "resEvents": 1,
+   "resFrames": [
+    300
+   ],
+   "role": "对照（沙箱未打补丁＝复刻正本语义）",
+   "route": {
+    "compiled": true,
+    "idiom": true,
+    "noErase": false,
+    "translated": false
+   },
+   "sandbox": "unpatched",
+   "side": "both",
+   "spProbe": 3,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_script.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 12,
+   "bufEvery": 50,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_script.json --frames 600 --res 300 --buf-every 50 --sp-probe 3 --max-fails 60 --compiled --idiom",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 0,
+   "failCount": 0,
+   "fieldsEverDiverged": [],
+   "firstFailFrame": null,
+   "frames": 600,
+   "framesRun": 600,
+   "leg": "F1/ctl_res_compiled",
+   "maxFails": 60,
+   "perEvent": [
+    {
+     "divergentFrames": 0,
+     "eventFrame": 300,
+     "fields": [],
+     "healFrames": 0,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    }
+   ],
+   "rcExpected": 0,
+   "reading": "补丁＝machines/cpu/mos6502/mos6502.js:142 删 ` this.sp=0;`",
+   "resEvents": 1,
+   "resFrames": [
+    300
+   ],
+   "role": "补丁后（删 core 的 `this.sp=0;`）",
+   "route": {
+    "compiled": true,
+    "idiom": true,
+    "noErase": false,
+    "translated": false
+   },
+   "sandbox": "patched",
+   "side": "both",
+   "spProbe": 3,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_script.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_PASS"
+  },
+  {
+   "bufChecks": 0,
+   "bufEvery": 0,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_script.json --frames 600 --res 300 --res-side ours",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 8,
+   "failCount": 8,
+   "fieldsEverDiverged": [
+    "a",
+    "cycles",
+    "pc",
+    "ramhash",
+    "sp",
+    "st",
+    "v",
+    "x",
+    "y"
+   ],
+   "firstFailFrame": 300,
+   "frames": 600,
+   "framesRun": 308,
+   "leg": "F0/ctl_teeth_ours",
+   "maxFails": 8,
+   "perEvent": [
+    {
+     "divergentFrames": 8,
+     "eventFrame": 300,
+     "fields": [
+      "a",
+      "cycles",
+      "pc",
+      "ramhash",
+      "sp",
+      "st",
+      "v",
+      "x",
+      "y"
+     ],
+     "healFrames": 8,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "同一份沙箱字节，仅缺补丁",
+   "resEvents": 1,
+   "resFrames": [
+    300
+   ],
+   "role": "对照（沙箱未打补丁＝复刻正本语义）",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "sandbox": "unpatched",
+   "side": "ours",
+   "spProbe": 0,
+   "stoppedEarly": true,
+   "tape": "tapes/tape_script.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 0,
+   "bufEvery": 0,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_script.json --frames 600 --res 300 --res-side ours --max-fails 60",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 60,
+   "failCount": 60,
+   "fieldsEverDiverged": [
+    "a",
+    "cycles",
+    "pc",
+    "ramhash",
+    "sp",
+    "st",
+    "v",
+    "x",
+    "y"
+   ],
+   "firstFailFrame": 300,
+   "frames": 600,
+   "framesRun": 360,
+   "leg": "F1/ctl_teeth_ours",
+   "maxFails": 60,
+   "perEvent": [
+    {
+     "divergentFrames": 60,
+     "eventFrame": 300,
+     "fields": [
+      "a",
+      "cycles",
+      "pc",
+      "ramhash",
+      "sp",
+      "st",
+      "v",
+      "x",
+      "y"
+     ],
+     "healFrames": 60,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "补丁＝machines/cpu/mos6502/mos6502.js:142 删 ` this.sp=0;`",
+   "resEvents": 1,
+   "resFrames": [
+    300
+   ],
+   "role": "补丁后（删 core 的 `this.sp=0;`）",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "sandbox": "patched",
+   "side": "ours",
+   "spProbe": 0,
+   "stoppedEarly": true,
+   "tape": "tapes/tape_script.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  }
+ ],
+ "fullMemStudy": {
+  "events": [
+   {
+    "diffFrames": 0,
+    "eventFrame": 1000,
+    "firstDiffFrame": null,
+    "healFrame": null,
+    "maxAddrs": 0
+   },
+   {
+    "diffFrames": 0,
+    "eventFrame": 2000,
+    "firstDiffFrame": null,
+    "healFrame": null,
+    "maxAddrs": 0
+   },
+   {
+    "diffFrames": 0,
+    "eventFrame": 3000,
+    "firstDiffFrame": null,
+    "healFrame": null,
+    "maxAddrs": 0
+   },
+   {
+    "diffFrames": 0,
+    "eventFrame": 4000,
+    "firstDiffFrame": null,
+    "healFrame": null,
+    "maxAddrs": 0
+   },
+   {
+    "diffFrames": 22,
+    "eventFrame": 5000,
+    "firstDiffFrame": 5000,
+    "healFrame": 5022,
+    "maxAddrs": 15
+   },
+   {
+    "diffFrames": 0,
+    "eventFrame": 6000,
+    "firstDiffFrame": null,
+    "healFrame": null,
+    "maxAddrs": 0
+   },
+   {
+    "diffFrames": 0,
+    "eventFrame": 7000,
+    "firstDiffFrame": null,
+    "healFrame": null,
+    "maxAddrs": 0
+   },
+   {
+    "diffFrames": 0,
+    "eventFrame": 8000,
+    "firstDiffFrame": null,
+    "healFrame": null,
+    "maxAddrs": 0
+   },
+   {
+    "diffFrames": 22,
+    "eventFrame": 9000,
+    "firstDiffFrame": 9000,
+    "healFrame": 9022,
+    "maxAddrs": 14
+   },
+   {
+    "diffFrames": 0,
+    "eventFrame": 10000,
+    "firstDiffFrame": null,
+    "healFrame": null,
+    "maxAddrs": 0
+   },
+   {
+    "diffFrames": 0,
+    "eventFrame": 11000,
+    "firstDiffFrame": null,
+    "healFrame": null,
+    "maxAddrs": 0
+   },
+   {
+    "diffFrames": 0,
+    "eventFrame": 12000,
+    "firstDiffFrame": null,
+    "healFrame": null,
+    "maxAddrs": 0
+   },
+   {
+    "diffFrames": 22,
+    "eventFrame": 13000,
+    "firstDiffFrame": 13000,
+    "healFrame": 13022,
+    "maxAddrs": 14
+   },
+   {
+    "diffFrames": 22,
+    "eventFrame": 14000,
+    "firstDiffFrame": 14000,
+    "healFrame": 14022,
+    "maxAddrs": 14
+   },
+   {
+    "diffFrames": 0,
+    "eventFrame": 15000,
+    "firstDiffFrame": null,
+    "healFrame": null,
+    "maxAddrs": 0
+   },
+   {
+    "diffFrames": 0,
+    "eventFrame": 16000,
+    "firstDiffFrame": null,
+    "healFrame": null,
+    "maxAddrs": 0
+   },
+   {
+    "diffFrames": 0,
+    "eventFrame": 17000,
+    "firstDiffFrame": null,
+    "healFrame": null,
+    "maxAddrs": 0
+   },
+   {
+    "diffFrames": 0,
+    "eventFrame": 18000,
+    "firstDiffFrame": null,
+    "healFrame": null,
+    "maxAddrs": 0
+   },
+   {
+    "diffFrames": 22,
+    "eventFrame": 19000,
+    "firstDiffFrame": 19000,
+    "healFrame": 19022,
+    "maxAddrs": 15
+   }
+  ],
+  "frames": 20000,
+  "framesWithFullMemDiff": 110,
+  "note": "全内存 0x000-0x7FF 逐字节对拍下的逐事件愈合距离（诊断件，不作判据）",
+  "resFrames": [
+   1000,
+   2000,
+   3000,
+   4000,
+   5000,
+   6000,
+   7000,
+   8000,
+   9000,
+   10000,
+   11000,
+   12000,
+   13000,
+   14000,
+   15000,
+   16000,
+   17000,
+   18000,
+   19000
+  ],
+  "tape": "tape_long.json"
+ },
+ "fullMemStudySingleEvent": {
+  "events": [
+   {
+    "diffFrames": 747,
+    "eventFrame": 14000,
+    "firstDiffFrame": 14000,
+    "healFrame": 14747,
+    "maxAddrs": 27
+   }
+  ],
+  "frames": 20000,
+  "framesWithFullMemDiff": 747,
+  "note": "全内存 0x000-0x7FF 逐字节对拍下的逐事件愈合距离（诊断件，不作判据）",
+  "resFrames": [
+   14000
+  ],
+  "tape": "tape_long.json"
+ },
+ "historyEffect": {
+  "fieldSetGap": "另有一笔**真的不闭合**照登＝diffOf 不比对 dmc／apuFc／apuFs／dot／banks（jsnes 侧 banks:[m.prgAddress?0:0] 是常量桩），⇒ 本工具的「愈合」只覆盖上面那 12 枚字段＋每 7 字节采样的 ramhash。",
+  "multiEvent": {
+   "frames": 20000,
+   "fullMem": {
+    "diffFrames": 22,
+    "eventFrame": 14000,
+    "firstDiffFrame": 14000,
+    "healFrame": 14022,
+    "maxAddrs": 14
+   },
+   "resFrames": 19,
+   "sampled": {
+    "leg": "L8_manyevents"
+   }
+  },
+  "note": "同一枚事件帧（14000）在两种事件历史下的读数 ⇒ **逐事件愈合距离不是常量，是历史的函数**",
+  "singleEvent": {
+   "frames": 20000,
+   "fullMem": {
+    "diffFrames": 747,
+    "eventFrame": 14000,
+    "firstDiffFrame": 14000,
+    "healFrame": 14747,
+    "maxAddrs": 27
+   },
+   "resFrames": 1,
+   "sampled": {
+    "leg": "L10b_single_e14000[maxFails=900]"
+   }
+  },
+  "windowTrap": "上一段那条「14000 的 27 枚差异地址在 100 帧窗口内一直没等」＝诊断件窗口只开到 14100 帧造成的**截断读数**；把窗口拉到 20000 帧后同一时间线在帧 14747 重新相等 ⇒ 那不是分叉未闭合，是窗口不够长。"
+ },
+ "legs": [
+  {
+   "bufChecks": 0,
+   "bufEvery": 0,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_script.json --frames 600 --no-res",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 0,
+   "failCount": 0,
+   "fieldsEverDiverged": [],
+   "firstFailFrame": null,
+   "frames": 600,
+   "framesRun": 600,
+   "leg": "L1_base",
+   "maxFails": 8,
+   "perEvent": [],
+   "rcExpected": 0,
+   "reading": "本轮（工具字节 cef249203400…）",
+   "resEvents": 0,
+   "resFrames": [],
+   "role": "基线对照（不注入 RES）⇒ 本工具自身不造分叉",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "side": "both",
+   "spProbe": 0,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_script.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_PASS"
+  },
+  {
+   "bufChecks": 5,
+   "bufEvery": 100,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_script.json --frames 600 --res 300 --buf-every 100 --sp-probe 3",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 1,
+   "failCount": 1,
+   "fieldsEverDiverged": [
+    "sp"
+   ],
+   "firstFailFrame": 300,
+   "frames": 600,
+   "framesRun": 600,
+   "leg": "L2_both",
+   "maxFails": 8,
+   "perEvent": [
+    {
+     "divergentFrames": 1,
+     "eventFrame": 300,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "本轮（工具字节 cef249203400…）",
+   "resEvents": 1,
+   "resFrames": [
+    300
+   ],
+   "role": "主证腿（双侧同帧注 RES）",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "side": "both",
+   "spProbe": 3,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_script.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 0,
+   "bufEvery": 0,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_script.json --frames 600 --res 300 --res-side ours",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 8,
+   "failCount": 8,
+   "fieldsEverDiverged": [
+    "a",
+    "cycles",
+    "pc",
+    "ramhash",
+    "sp",
+    "st",
+    "v",
+    "x",
+    "y"
+   ],
+   "firstFailFrame": 300,
+   "frames": 600,
+   "framesRun": 308,
+   "leg": "L3_teethours",
+   "maxFails": 8,
+   "perEvent": [
+    {
+     "divergentFrames": 8,
+     "eventFrame": 300,
+     "fields": [
+      "a",
+      "cycles",
+      "pc",
+      "ramhash",
+      "sp",
+      "st",
+      "v",
+      "x",
+      "y"
+     ],
+     "healFrames": 8,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "本轮（工具字节 cef249203400…）",
+   "resEvents": 1,
+   "resFrames": [
+    300
+   ],
+   "role": "牙齿对照：只注复刻侧必红",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "side": "ours",
+   "spProbe": 0,
+   "stoppedEarly": true,
+   "tape": "tapes/tape_script.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 0,
+   "bufEvery": 0,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_script.json --frames 600 --res 300 --res-side oracle",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 8,
+   "failCount": 8,
+   "fieldsEverDiverged": [
+    "a",
+    "cycles",
+    "pc",
+    "ramhash",
+    "sp",
+    "st",
+    "v",
+    "x",
+    "y"
+   ],
+   "firstFailFrame": 300,
+   "frames": 600,
+   "framesRun": 308,
+   "leg": "L4_teethoracle",
+   "maxFails": 8,
+   "perEvent": [
+    {
+     "divergentFrames": 8,
+     "eventFrame": 300,
+     "fields": [
+      "a",
+      "cycles",
+      "pc",
+      "ramhash",
+      "sp",
+      "st",
+      "v",
+      "x",
+      "y"
+     ],
+     "healFrames": 8,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "本轮（工具字节 cef249203400…）",
+   "resEvents": 1,
+   "resFrames": [
+    300
+   ],
+   "role": "牙齿对照：只注 oracle 侧必红",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "side": "oracle",
+   "spProbe": 0,
+   "stoppedEarly": true,
+   "tape": "tapes/tape_script.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 99843,
+   "bufEvery": 1,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_play_l10.json --frames 100000 --res 20000,50000,80000 --buf-every 1 --sp-probe 2 --max-fails 400",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 157,
+   "failCount": 157,
+   "fieldsEverDiverged": [
+    "ramhash",
+    "sp"
+   ],
+   "firstFailFrame": 20000,
+   "frames": 100000,
+   "framesRun": 100000,
+   "leg": "L5_long_interp",
+   "maxFails": 400,
+   "perEvent": [
+    {
+     "divergentFrames": 22,
+     "eventFrame": 20000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 22,
+     "spBefore": {
+      "oracle": 255,
+      "ours": 255
+     }
+    },
+    {
+     "divergentFrames": 1,
+     "eventFrame": 50000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    },
+    {
+     "divergentFrames": 134,
+     "eventFrame": 80000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 134,
+     "spBefore": {
+      "oracle": 251,
+      "ours": 251
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "本轮（工具字节 cef249203400…）",
+   "resEvents": 3,
+   "resFrames": [
+    20000,
+    50000,
+    80000
+   ],
+   "role": "长腿·解释器路（100k 帧 3 枚事件）",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "side": "both",
+   "spProbe": 2,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_play_l10.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 99843,
+   "bufEvery": 1,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_play_l10.json --frames 100000 --res 20000,50000,80000 --buf-every 1 --sp-probe 2 --max-fails 400 --compiled --idiom",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 157,
+   "failCount": 157,
+   "fieldsEverDiverged": [
+    "ramhash",
+    "sp"
+   ],
+   "firstFailFrame": 20000,
+   "frames": 100000,
+   "framesRun": 100000,
+   "leg": "L6_long_compiled",
+   "maxFails": 400,
+   "perEvent": [
+    {
+     "divergentFrames": 22,
+     "eventFrame": 20000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 22,
+     "spBefore": {
+      "oracle": 255,
+      "ours": 255
+     }
+    },
+    {
+     "divergentFrames": 1,
+     "eventFrame": 50000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    },
+    {
+     "divergentFrames": 134,
+     "eventFrame": 80000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 134,
+     "spBefore": {
+      "oracle": 251,
+      "ours": 251
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "本轮（工具字节 cef249203400…）",
+   "resEvents": 3,
+   "resFrames": [
+    20000,
+    50000,
+    80000
+   ],
+   "role": "长腿·compiled+idiom 路（同带同事件）",
+   "route": {
+    "compiled": true,
+    "idiom": true,
+    "noErase": false,
+    "translated": false
+   },
+   "side": "both",
+   "spProbe": 2,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_play_l10.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 81,
+   "bufEvery": 200,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_long.json --frames 20000 --res 1000,2000,3000,4000,5000,6000,7000,8000,9000,10000,11000,12000,13000,14000,15000,16000,17000,18000,19000 --buf-every 200 --sp-probe 2 --max-fails 400",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 124,
+   "failCount": 124,
+   "fieldsEverDiverged": [
+    "ramhash",
+    "sp"
+   ],
+   "firstFailFrame": 1000,
+   "frames": 20000,
+   "framesRun": 20000,
+   "leg": "L8_manyevents",
+   "maxFails": 400,
+   "perEvent": [
+    {
+     "divergentFrames": 1,
+     "eventFrame": 1000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 248,
+      "ours": 248
+     }
+    },
+    {
+     "divergentFrames": 1,
+     "eventFrame": 2000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 250,
+      "ours": 250
+     }
+    },
+    {
+     "divergentFrames": 1,
+     "eventFrame": 3000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 252,
+      "ours": 252
+     }
+    },
+    {
+     "divergentFrames": 1,
+     "eventFrame": 4000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 252,
+      "ours": 252
+     }
+    },
+    {
+     "divergentFrames": 22,
+     "eventFrame": 5000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 22,
+     "spBefore": {
+      "oracle": 255,
+      "ours": 255
+     }
+    },
+    {
+     "divergentFrames": 1,
+     "eventFrame": 6000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 252,
+      "ours": 252
+     }
+    },
+    {
+     "divergentFrames": 1,
+     "eventFrame": 7000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 252,
+      "ours": 252
+     }
+    },
+    {
+     "divergentFrames": 1,
+     "eventFrame": 8000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 252,
+      "ours": 252
+     }
+    },
+    {
+     "divergentFrames": 22,
+     "eventFrame": 9000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 22,
+     "spBefore": {
+      "oracle": 255,
+      "ours": 255
+     }
+    },
+    {
+     "divergentFrames": 1,
+     "eventFrame": 10000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 252,
+      "ours": 252
+     }
+    },
+    {
+     "divergentFrames": 1,
+     "eventFrame": 11000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 252,
+      "ours": 252
+     }
+    },
+    {
+     "divergentFrames": 1,
+     "eventFrame": 12000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 252,
+      "ours": 252
+     }
+    },
+    {
+     "divergentFrames": 22,
+     "eventFrame": 13000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 22,
+     "spBefore": {
+      "oracle": 255,
+      "ours": 255
+     }
+    },
+    {
+     "divergentFrames": 22,
+     "eventFrame": 14000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 22,
+     "spBefore": {
+      "oracle": 255,
+      "ours": 255
+     }
+    },
+    {
+     "divergentFrames": 1,
+     "eventFrame": 15000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 252,
+      "ours": 252
+     }
+    },
+    {
+     "divergentFrames": 1,
+     "eventFrame": 16000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 252,
+      "ours": 252
+     }
+    },
+    {
+     "divergentFrames": 1,
+     "eventFrame": 17000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 252,
+      "ours": 252
+     }
+    },
+    {
+     "divergentFrames": 1,
+     "eventFrame": 18000,
+     "fields": [
+      "sp"
+     ],
+     "healFrames": 1,
+     "spBefore": {
+      "oracle": 252,
+      "ours": 252
+     }
+    },
+    {
+     "divergentFrames": 22,
+     "eventFrame": 19000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 22,
+     "spBefore": {
+      "oracle": 255,
+      "ours": 255
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "本轮（工具字节 cef249203400…）",
+   "resEvents": 19,
+   "resFrames": [
+    1000,
+    2000,
+    3000,
+    4000,
+    5000,
+    6000,
+    7000,
+    8000,
+    9000,
+    10000,
+    11000,
+    12000,
+    13000,
+    14000,
+    15000,
+    16000,
+    17000,
+    18000,
+    19000
+   ],
+   "role": "多事件腿（20k 帧 19 枚事件）",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "side": "both",
+   "spProbe": 2,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_long.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 20000,
+   "bufEvery": 1,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_play_l10.json --frames 100000 --res 20000,50000,80000 --buf-every 1 --sp-probe 2",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 8,
+   "failCount": 8,
+   "fieldsEverDiverged": [
+    "ramhash",
+    "sp"
+   ],
+   "firstFailFrame": 20000,
+   "frames": 100000,
+   "framesRun": null,
+   "leg": "L5_long_interp[round1 maxFails=8]",
+   "maxFails": null,
+   "perEvent": [
+    {
+     "divergentFrames": 8,
+     "eventFrame": 20000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 8,
+     "spBefore": {
+      "oracle": 255,
+      "ours": 255
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "第一轮读数：resEvents 只 1／framesRun=20007",
+   "resEvents": 1,
+   "resFrames": [
+    20000,
+    50000,
+    80000
+   ],
+   "role": "instrument-trap（缺省上限吞事件）",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "side": "both",
+   "spProbe": 2,
+   "stoppedEarly": null,
+   "tape": "tapes/tape_play_l10.json",
+   "toolSha": "72ae5a3b6a2f02a2b4752d7a8d5494284a49de2814fb051fa0da000a3d205db1",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 14000,
+   "bufEvery": 1,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_long.json --frames 20000 --res 14000 --buf-every 1 --sp-probe 2 --max-fails 400",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 400,
+   "failCount": 400,
+   "fieldsEverDiverged": [
+    "ramhash",
+    "sp"
+   ],
+   "firstFailFrame": 14000,
+   "frames": 20000,
+   "framesRun": 14400,
+   "leg": "L10_single_e14000[round1 maxFails=400]",
+   "maxFails": 400,
+   "perEvent": [
+    {
+     "divergentFrames": 400,
+     "eventFrame": 14000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 400,
+     "spBefore": {
+      "oracle": 243,
+      "ours": 243
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "maxFails=400 ⇒ STOPPED_EARLY：framesRun=14400/20000",
+   "resEvents": 1,
+   "resFrames": [
+    14000
+   ],
+   "role": "单事件历史·采样视角（截断轮）",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "side": "both",
+   "spProbe": 2,
+   "stoppedEarly": true,
+   "tape": "tapes/tape_long.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  },
+  {
+   "bufChecks": 19253,
+   "bufEvery": 1,
+   "cmd": "node tools/p5e16_res_oracle_xcheck.js --tape tapes/tape_long.json --frames 20000 --res 14000 --buf-every 1 --sp-probe 2 --max-fails 900",
+   "divergenceBeforeFirstEvent": [],
+   "divergentFrames": 747,
+   "failCount": 747,
+   "fieldsEverDiverged": [
+    "ramhash",
+    "sp"
+   ],
+   "firstFailFrame": 14000,
+   "frames": 20000,
+   "framesRun": 20000,
+   "leg": "L10b_single_e14000[maxFails=900]",
+   "maxFails": 900,
+   "perEvent": [
+    {
+     "divergentFrames": 747,
+     "eventFrame": 14000,
+     "fields": [
+      "ramhash",
+      "sp"
+     ],
+     "healFrames": 747,
+     "spBefore": {
+      "oracle": 243,
+      "ours": 243
+     }
+    }
+   ],
+   "rcExpected": 1,
+   "reading": "与 diag_fullmem_single14000_20k 同一时间线（同带／同单枚事件／同帧数）",
+   "resEvents": 1,
+   "resFrames": [
+    14000
+   ],
+   "role": "单事件历史·采样视角（跑满轮）",
+   "route": {
+    "compiled": false,
+    "idiom": false,
+    "noErase": false,
+    "translated": false
+   },
+   "side": "both",
+   "spProbe": 2,
+   "stoppedEarly": false,
+   "tape": "tapes/tape_long.json",
+   "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107",
+   "verdict": "RES_XCHECK_FAIL"
+  }
+ ],
+ "memAttribution": [
+  {
+   "diffAddressesTotal": 14,
+   "eventFrame": 5000,
+   "firstDivergentFrame": 5000,
+   "healFrame": 5022,
+   "inStackPage_0100_01ff": 14,
+   "instrument": "tools/diag_memdiff（/tmp 诊断件，非入库仪器；归因用，不作判据）",
+   "outsideStackPage": 0,
+   "spAfterReset": {
+    "M": 253,
+    "O": 252
+   },
+   "stackSample": [
+    {
+     "addr": "0x1ef",
+     "oracle": "0x0",
+     "ours": "0xaf"
+    },
+    {
+     "addr": "0x1f0",
+     "oracle": "0x40",
+     "ours": "0x0"
+    },
+    {
+     "addr": "0x1f1",
+     "oracle": "0x0",
+     "ours": "0x40"
+    },
+    {
+     "addr": "0x1f2",
+     "oracle": "0x1",
+     "ours": "0x0"
+    },
+    {
+     "addr": "0x1f3",
+     "oracle": "0x0",
+     "ours": "0x1"
+    },
+    {
+     "addr": "0x1f5",
+     "oracle": "0x20",
+     "ours": "0x0"
+    },
+    {
+     "addr": "0x1f6",
+     "oracle": "0xec",
+     "ours": "0x20"
+    },
+    {
+     "addr": "0x1f7",
+     "oracle": "0x1",
+     "ours": "0xec"
+    },
+    {
+     "addr": "0x1f8",
+     "oracle": "0xff",
+     "ours": "0x1"
+    },
+    {
+     "addr": "0x1f9",
+     "oracle": "0x0",
+     "ours": "0xff"
+    },
+    {
+     "addr": "0x1fa",
+     "oracle": "0x26",
+     "ours": "0x0"
+    },
+    {
+     "addr": "0x1fb",
+     "oracle": "0x86",
+     "ours": "0x26"
+    },
+    {
+     "addr": "0x1fc",
+     "oracle": "0xff",
+     "ours": "0x86"
+    },
+    {
+     "addr": "0x1fd",
+     "oracle": "0xa0",
+     "ours": "0xff"
+    }
+   ],
+   "tape": "tape_long.json"
+  },
+  {
+   "diffAddressesTotal": 27,
+   "eventFrame": 14000,
+   "firstDivergentFrame": 14000,
+   "healFrame": null,
+   "inStackPage_0100_01ff": 27,
+   "instrument": "tools/diag_memdiff（/tmp 诊断件，非入库仪器；归因用，不作判据）",
+   "outsideStackPage": 0,
+   "spAfterReset": {
+    "M": 253,
+    "O": 240
+   },
+   "stackSample": [
+    {
+     "addr": "0x1e2",
+     "oracle": "0x90",
+     "ours": "0xff"
+    },
+    {
+     "addr": "0x1e3",
+     "oracle": "0xff",
+     "ours": "0x7f"
+    },
+    {
+     "addr": "0x1e4",
+     "oracle": "0x7f",
+     "ours": "0xff"
+    },
+    {
+     "addr": "0x1e5",
+     "oracle": "0xff",
+     "ours": "0x1"
+    },
+    {
+     "addr": "0x1e6",
+     "oracle": "0x1",
+     "ours": "0xff"
+    },
+    {
+     "addr": "0x1e7",
+     "oracle": "0xff",
+     "ours": "0xf9"
+    },
+    {
+     "addr": "0x1e8",
+     "oracle": "0xff",
+     "ours": "0x23"
+    },
+    {
+     "addr": "0x1e9",
+     "oracle": "0x20",
+     "ours": "0x0"
+    },
+    {
+     "addr": "0x1ea",
+     "oracle": "0xec",
+     "ours": "0xa0"
+    },
+    {
+     "addr": "0x1eb",
+     "oracle": "0x34",
+     "ours": "0x86"
+    },
+    {
+     "addr": "0x1ec",
+     "oracle": "0x1",
+     "ours": "0xa1"
+    },
+    {
+     "addr": "0x1ed",
+     "oracle": "0x0",
+     "ours": "0x88"
+    },
+    {
+     "addr": "0x1ee",
+     "oracle": "0x26",
+     "ours": "0x9b"
+    },
+    {
+     "addr": "0x1ef",
+     "oracle": "0x86",
+     "ours": "0x90"
+    },
+    {
+     "addr": "0x1f1",
+     "oracle": "0x81",
+     "ours": "0x7f"
+    },
+    {
+     "addr": "0x1f2",
+     "oracle": "0xb9",
+     "ours": "0xff"
+    }
+   ],
+   "tape": "tape_long.json"
+  }
+ ],
+ "node": "v22.23.2",
+ "oracle": {
+  "lines": {
+   "IRQ_RESET_branch": 1117,
+   "IRQ_RESET_const": 839,
+   "NES_reset_POWER": 10402,
+   "call_interruptSequence_RESET": 1424,
+   "consume_resetPending": 1422,
+   "cpu_ctor_REG_SP_0": 867,
+   "interruptSequence_def": 2115,
+   "mapper_reset_calls": [
+    7030,
+    7475,
+    7563,
+    7817,
+    8987,
+    9117,
+    9272,
+    9476,
+    9557,
+    9979
+   ],
+   "requestIrq": 1110,
+   "reset_pushes_as_reads_comment": 2122
+  },
+  "mapperResetCallCount": 10,
+  "sha256": "e81220c24e33c454bba5e0f28a8ab99ca16b23f9db3bc0ee38bc47915c10e9b5"
+ },
+ "p5d3FollowThrough": {
+  "judgeLine": "tools/p5d3_summarize.js:109  if(s.sp!==\"fd\") bad(\"B\", …)",
+  "patched": {
+   "band": "pause",
+   "cmd": "node tools/p5d3_res_pin.js --tape tapes/tape_pause.json --band pause --frames 3600 --res 2000 --mode control",
+   "file": "fix/p5d3/patched_control_pause.jsonl",
+   "logTail": "PASS mode=control band=pause segs=2 sigs=2 gates=20",
+   "sigs": [
+    {
+     "f": 0,
+     "i": 1,
+     "pc": "ph$ff85",
+     "sp": "fd"
+    },
+    {
+     "f": 2000,
+     "i": 1,
+     "pc": "ph$ff85",
+     "sp": "eb"
+    }
+   ]
+  },
+  "unpatched": {
+   "band": "pause",
+   "file": "(既有跑批) /tmp/p5d3/r1/control_pause.jsonl → 记为 p5d3/r1/control_pause.jsonl",
+   "sigs": [
+    {
+     "f": 0,
+     "i": 1,
+     "pc": "ph$ff85",
+     "sp": "fd"
+    },
+    {
+     "f": 2000,
+     "i": 1,
+     "pc": "ph$ff85",
+     "sp": "fd"
+    }
+   ]
+  }
+ },
+ "powerRoute": {
+  "repoL9": {
+   "cmd": "node tools/machine_xcheck.js 600 --tape <tape_script+resets:[300]> --buf-every 1（差分仪字节 eacae86f0c72… 一字未改）",
+   "log": "legs/L9_coldboot_xcheck.log",
+   "tail": "frame 599: ok (29788 cyc)"
+  },
+  "sandboxF1": {
+   "log": "fix/F1_power_coldboot.log",
+   "rc": "0",
+   "tail": "MACHINE XCHECK PASS (level: state + framebuffer 逐像素 every 1f, buf checks=600)"
+  }
+ },
+ "repo": {
+  "auditedSentenceFiles": [
+   "evidence/p5d3_res_pin.md:45",
+   "README.md:57-58"
+  ],
+  "ctorSpLine": 54,
+  "differ": "tools/machine_xcheck.js",
+  "differSha": "eacae86f0c7270795d613b6cb471110b0ac970b1aea34d4635d597444a3330ff",
+  "resPinHeaderClaim": "tools/p5d3_res_pin.js:12 注释「sp==0xFD（清栈后三次压栈）」",
+  "resetBranchLine": 142,
+  "sharedBy": [
+   "games/doubledragon_js",
+   "games/sabotage_js"
+  ],
+  "sharedCpu": "implementations/js/machines/cpu/mos6502/mos6502.js（经 workshop/core/cpu/mos6502.js 符号链接进入本线）",
+  "sharedCpuSha": "fcd001206fcc87669beca33549df8ff2e3f4bd9b17902d6d5595132929ae854b",
+  "summarizeBLine": 109,
+  "tool": "tools/p5e16_res_oracle_xcheck.js",
+  "toolSha": "cef249203400bf8963066a5b2f623a3487eea23b518e0bdecd461c03e250b107"
+ },
+ "reproducibility": {
+  "diagE14000RerunByteIdentical": true,
+  "note": "同一条诊断件（事件帧 14000／窗口 14100 帧／工具字节未变）跑两遍 ⇒ 落盘 json 逐字节相同"
+ },
+ "schema": "dd2-p5e16-evidence/v1",
+ "title": "P5e16 · RES 路 ⇄ oracle（jsnes）同帧锁步对拍：那条「jsnes 无原语」的盲区句不成立，且对拍抓到真分叉",
+ "workshopHead": "a2a540cc"
+}

@@ -48,14 +48,19 @@ oracle 拿到的仍是原 ROM 的每一比特。
   teardown（installer 一次装钩**贯穿跨 RES 不重装**，收尾 uninstall）／inert（负对照：事件帧写
   `bus.requestReset()`——该 API 在本 board 无消费者＝死 API，grep 全仓 0 调用方）／
   quiet（同带无事件的行为对照）。复位消费的确证＝`mos6502` 复位序现场签名 `sp=fd ∧ pc=$FFFC 向量 ∧ i=1`
-  （开机复位同律 ⇒ `sigCount＝1＋注入数`）。**6 带** × 4 件＋control/teardown 复跑＝**36 份**（第 6 带 P5e1 起；
+  （开机复位同律 ⇒ `sigCount＝1＋注入数`）。★P5e16 更正＝签名里的 `sp=fd` 只是**复刻侧**语义（`mos6502` 复位分支每次先 `this.sp=0` 再三次压栈 ⇒ 恒 `$FD`），
+  oracle 从**当前 SP** 减 3 ⇒ 同一时间线上拉 RES 线时两侧 SP 必然不同（开机那次因构造器 `sp=0` 巧合相等）；这条腿现已对拍，见下方盲区句更正。
+  **6 带** × 4 件＋control/teardown 复跑＝**36 份**（第 6 带 P5e1 起；
   入库件 `evidence/p5d3_res_pin.{json,md}` P5e10 起＝**6 带口径重导件**；5 带时期的历史账在 `evidence/p5e1_play_l8.md`）。
   判据 12 腿（J4 来路／SRC 同源（P5e10：六份运行流**之间**的 producer/installer/static sha 跨带互等＋tapeSha 按带互等）／B 复位事实／D 逐段逐门 depth／A2 复位后 table·mem·ppu 同一枚／K 审计钩数／
   R 拆钩／T 守恒／P 指纹 ctrl⇄td ∧ quiet⇄inert／E r1⇄r2 复算／X 跨仪器同帧快照⇄p5d2／PIN 实测钉）；
   判据真响性：入库件 `evidence/p5d3_mutate.json`＝**46 格**（BASE 1／CAUGHT 38／REGISTER 1／BLIND 2／GREEN 4），与当前电池字节下相同（40 格／43 格＝历史读数；逐格见 `evidence/p5e10_blind_fill.md` §④）；
   读数与重放：`evidence/p5d3_res_pin.{json,md}`、
-  `evidence/p5d3_res_pin_checksums.txt`。**盲区**：oracle（jsnes）无同粒度"只拉 RES 线"的原语 ⇒
-  RES 路未与 oracle 对拍；RAM 内容跨 RES 只证同一块对象，不裁哪些字节被游戏 init 改写；APU 通道状态
+  `evidence/p5d3_res_pin_checksums.txt`。**盲区（P5e16 就地更正）**：原句「oracle（jsnes）无同粒度"只拉 RES 线"的原语 ⇒
+  RES 路未与 oracle 对拍」**不成立**＝jsnes 有 `IRQ_RESET` 专用原语（`requestIrq`→`cpu.resetPending`→`_interruptSequence(VECTOR_RESET)`；`NES.reset()` 才是 POWER 语义），
+  现已按此做出同帧锁步对拍＝`tools/p5e16_res_oracle_xcheck.js`＋`evidence/p5e16_res_oracle_xcheck.{json,md,sha256}`，**当场抓到真分叉**
+  （复刻侧复位强制 `SP=0` 再减 3／oracle 从当前 SP 减 3）⇒ 该格从"盲区"改登为「**已对拍且已知分叉，修法待裁决**」（根因件越本线写权限白名单）；
+  RAM 内容跨 RES 只证同一块对象，不裁哪些字节被游戏 init 改写；APU 通道状态
   未取证；mapper 的 prg 迁移只登记（S 腿）。
 - `tools/p5e1_gen_evidence.js` — **P5e1 证据件生成器**（只读 `$D2`/`$D3` 跑批目录＋`$SUM` 汇总件＋仓内字节，只写 `$OUT`＝缺省 mktemp，**不写仓**）。
   产出 `evidence/p5e1_play_l8.md`（新带读数／新 PIN／电池逐格／老带未漂三证／改判据账／盲区／重放）与
@@ -216,19 +221,35 @@ oracle 拿到的仍是原 ROM 的每一比特。
   **八枚新腿未进闸门**（`tools/ci_js_battery.sh` sha `f2989a0394fe…` 一字未动⇒门数账不变 `smoke 27/26`／`full 42/41`）；
   读数与口径全在 `evidence/p5e14_idiom_shapes.md`（＋`.json` 派生件＋`.sha256` 四条裸格式；命名**故意不含 `_neg_`**，否则门 17 立刻红而门本身不许动）。
   **本批不是 CI**：`.github/**` 一字未动 ⇒ Actions 里 JS 电池仍 0 次。
+- **P5e16 · RES 路 ⇄ oracle（jsnes）同帧锁步对拍＝那条"jsnes 无原语"的盲区句不成立，且对拍抓到真分叉**。
+  新工具 `tools/p5e16_res_oracle_xcheck.js`（sha `cef249203400…`，快照字段逐枚照搬未改的差分仪 `machine_xcheck.js`（`eacae86f0c72…` 一字未改）⇒ 读数可与既有门直接对照）；
+  oracle 侧行号现读自盘上那份 jsnes（`e81220c24e33…`）＝`IRQ_RESET=2 :839`／`requestIrq :1110`（RESET 支 `:1117`）／消费 `resetPending :1422→:1424`／
+  `_interruptSequence :2115`（reset 支＝三次"读作写"压栈，**不清 RAM／不重建 ppu·papu·mapper**）／`NES.reset() :10402` 才是 POWER；jsnes 自己的 mapper 就在用它＝**10** 处 ⇒ 不是死代码。
+  主证＝双侧同帧拉 RES 线**当场分叉**：注入前 SP 双侧同值，帧末 oracle＝`当前SP−3`／我方＝`$fd`（`0−3`）；牙齿对照（只注单侧）9 字段全红 ⇒ 腿有牙；基线（不注入）PASS ⇒ 红不是仪器造的。
+  长带上不止寄存器层＝SP 错一格把 `JSR`/`PHA`/`RTS` 落点整体挪一格 ⇒ **栈页真被写坏**（`ramhash` 分叉；全内存诊断件逐枚对上：14/15 枚地址、愈合 22 帧）。
+  **仪器自揪**＝缺省 `--max-fails 8` 曾把长腿的 3 枚事件吞成 1 枚且结论行照印 `frames=100000` ⇒ 加 `--max-fails`＋`framesRun=实际/请求`＋`STOPPED_EARLY`，截断从此显式记账（旧落盘件留作证人）。
+  **历史效应**＝同一枚事件帧 14000，19 枚事件历史＝差异 22 帧／单事件历史＝差异 747 帧 ⇒ **愈合距离是"此前复位次数"的函数，本件不宣称上界**；
+  上一段那条"27 枚地址不愈合"疑点＝诊断件窗口只开到 14100 帧的**截断读数**（拉到 20000 帧后帧 14747 重新相等）⇒ 闭合；真不闭合另照登＝不比 `dmc/apuFc/apuFs/dot/banks`（jsnes 侧 `banks` 是常量桩）。
+  **根因只有半个语句**＝`implementations/js/machines/cpu/mos6502/mos6502.js:142` 的 ` this.sp=0;`（构造器 `:54` 也写 `sp=0` ⇒ 只有冷启动那一次巧合相等，而既有 oracle 覆盖里的复位**全是 POWER 语义**）。
+  修法已在沙箱验证（F0 未打补丁⇄F1 打补丁各 6 腿）＝F1 四条 RES 腿全 `divergentFrames=0`、牙齿腿仍红（**修语义不是修判据**）、POWER 路差分仪仍绿；
+  **随动账**＝同一条 `pause` 带 RES@2000 的既有仪器签名 `sp=$fd`→`$eb` 而仪器自身照旧 `PASS gates=20` ⇒ 给错值盖章的是 `tools/p5d3_summarize.js:109` 的 B 判据（`sp!=="fd"` 才红），两件均在白名单外。
+  **需裁决（本批未擅动）**＝① 删不删 `this.sp=0;`（改复刻本体语义＋该件与 `sabotage_js` 共用，本批未测那条线）② 若删则 B 判据必须**同批**改 ③ 新工具接进闸门要改 `ci_js_battery.sh`＋门数账。
+  **未进闸门**（`tools/ci_js_battery.sh`（`f2989a0394fe…`）一字未动⇒门数账不变 `smoke 27/26`／`full 42/41`）；
+  读数与口径全在 `evidence/p5e16_res_oracle_xcheck.md`（＋`.json` 派生件＋`.sha256` 三条裸格式；命名**故意不含 `_neg_`**，否则门 17 立刻红而门本身不许动）。
+  **本批不是 CI**：`.github/**` 一字未动 ⇒ Actions 里 JS 电池仍 0 次。
 - `tools/p5d6c_duipai.sh` — **重跑件 ⇄ p5d5 归档件的字节对拍**（一条命令＋退出码）。口径：p5d3 的 20 份期望**未归一即**逐字节相同；
   p5d2 的 20 份期望**归一 `installerSha` 后**逐字节相同，且未归一时**每份差异恰 2 行、两行都命中该字段**（多一行或命中别处＝红）。
   用法 `R2=<重跑p5d2目录> R3=<重跑p5d3目录> bash tools/p5d6c_duipai.sh`（缺省 `/tmp/p5d2`／`/tmp/p5d3`）；只读仓内归档件＋外部重跑目录，不写仓内。
 - `evidence/p5d7_proposed_ci_workflow.yml` — **CI workflow 提案件（未生效）**：issue #2 复审 §7 第 4 条要的那条 YAML 全文已备好并通过
   `yaml.safe_load`＋run 步实测，但 `.github/**` 越本线写权限 ⇒ **暂放 `evidence/`**，待维护者点头再 `git mv` 到 `.github/workflows/dd2-js-battery.yml`。
-- `tools/p5d8_ledger_audit.js` / `tools/p5d8_verify.sh` / `tools/p5d8b_repin.js` — **全部 159 份校验单台账的普查与严格化**（现值＝P5e14 起；P5e10 时 158／P5e2 时 153／P5e1 时 152／P5d8b 时 151）（issue #2 复审 2026-12-31 那条
+- `tools/p5d8_ledger_audit.js` / `tools/p5d8_verify.sh` / `tools/p5d8b_repin.js` — **全部 160 份校验单台账的普查与严格化**（现值＝P5e16 起；P5e14 时 159／P5e10 时 158／P5e2 时 153／P5e1 时 152／P5d8b 时 151）（issue #2 复审 2026-12-31 那条
   「其余三十多份 checksums 没有严格清单」的正面交账）。普查只认非注释行上"恰一枚 64hex＋恰一枚路径样 token"的机器条目
   （旧台账排版有六种，注释里还留着按设计不对现值的"修前 sha"），绝对路径一律不看盘（作者本机残留 ⇒ 不可复现）；
-  产出 `evidence/p5d8_current.sha256`＝**1291 条裸格式现钉清单**（现值＝P5e14 起；P5e10 时 1288／P5e2 时 1278／P5e1 时 1274／P5d8b 时 1277）（仓内相对＋现值相符＋跨台账单值三条件齐才收），
+  产出 `evidence/p5d8_current.sha256`＝**1294 条裸格式现钉清单**（现值＝P5e16 起；P5e14 时 1291／P5e10 时 1288／P5e2 时 1278／P5e1 时 1274／P5d8b 时 1277）（仓内相对＋现值相符＋跨台账单值三条件齐才收），
   `--strict --quiet -c` ⇒ rc=0／stdout 0 行／stderr 0 行。`tools/p5d8_verify.sh` 现 **9 道门**（P5d8a 六道＋P5d8b 三道）：
   `artifacts_stale` 入库件＝重跑件、`current_manifest_strict` 清单被真校、`manifest_no_invention` 每条有出处、
   `conflicts_excluded` 冲突路径不入册、`tally_expectations` 11 项读数钉值、`legacy_ledgers_not_strict` 六份旧台账 `--strict` 必须仍红（负对照）、
-  `repin_derived` 冲突现值钉＝现场复算的派生件、`repin_strict` 那 11 条被真校、`repin_set_eq` 现值钉 ⇄ 冲突账集合相等且与 1291 条清单互斥。
+  `repin_derived` 冲突现值钉＝现场复算的派生件、`repin_strict` 那 11 条被真校、`repin_set_eq` 现值钉 ⇄ 冲突账集合相等且与 1294 条清单互斥。
   台账份数本身是活数（新增一份 checksums 它就 +1，P5d8b 落库把 150 抬成 151，P5e1 的 `evidence/p5e1_play_l8.sha256` 再抬成 152）⇒ 它钉在门 5 的期望值里，改必留痕。
   **P5e1 连带账**（改工具字节必牵动普查，逐项见 `evidence/p5e1_play_l8.md` §8）：门 5 的 12 项 `EXP_*` 里 **6 项重钉**（151→152 份／1786→1802 条机器条目／1341→1351 match／16→22 mismatch／1277→1274 条现钉／9→15 条冲突＝`EXP_REPIN` 同步）；六件普查产物＋`evidence/p5d8b_checksums.txt`（9→15 条）＋12 件自校验单**全部重派生**；`tools/p5d8_verify.sh` 现值 `93db1d9c2467…`。
   **P5e2 连带账**（同一本账，逐项见 `evidence/p5e2_game_xcheck.md` ⑧）：新增台账 `evidence/p5e2_game_xcheck.sha256`（4 条）
@@ -237,6 +258,10 @@ oracle 拿到的仍是原 ROM 的每一比特。
   ＋12 件自校验单再重派生一轮；`tools/p5d8_verify.sh` 现值 `4b9dcdd602a2…`。
   本批还把 `tools/p5e1_gen_evidence.js`（现值 `ea87d2ba41f6…`）的四处硬编码陈述改成随普查差额派生——**重放派生件时因果句也会过期**，
   这条口径记在 `evidence/p5e2_game_xcheck.md` ⑧，不是 P5e1 的读数被改。
+  **P5e16 连带账**（同一本账，逐项见 `evidence/p5e16_res_oracle_xcheck.md` ⑪）：新增台账 `evidence/p5e16_res_oracle_xcheck.sha256`（3 条＝工具＋json＋md）
+  ⇒ 门 5 的 12 项 `EXP_*` 里 **4 项重钉**（159→160 份／1815→1818 条机器条目／1366→1369 match／1291→1294 条现钉；
+  mismatch 20、冲突 11＝`EXP_REPIN` 11、`MISSING_*`／`AMBIGUOUS`／`DECLARE_ONLY` 全不变）；普查六件＋`p5d8b_checksums.txt`＋自校验单重派生一轮，
+  固定点 `CONVERGED at iter=1`；`tools/p5d8_verify.sh` 现值 `a5dca35f7cb4…` ⇒ 九子门 rc=0。
   取不到的部分**登记不洗绿**：
   202 条绝对路径／227 条从未入库的 run 产物／176 行多义／108 行只声明路径不带 sha。逐条归因（**22** 条现值不符——P5e1 起；比 P5d8a 多 8 条，
   2 条来自 P5d6 改 `tools/ci_js_battery.sh`、6 条来自 P5e1 改 `p5d2/p5d3` 的 run_all/summarize/mutate 六件，都不是新缺陷＋ 15 条跨台账冲突（同因），
