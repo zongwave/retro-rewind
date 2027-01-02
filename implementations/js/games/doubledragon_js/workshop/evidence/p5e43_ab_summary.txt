@@ -1,0 +1,134 @@
+# P5e43 · 全 61 枚带子（含 pokes/resets）× 两条腿 A/B 逐帧双 digest 矩阵汇总
+# A 腿＝committed 交付件 dd2-bundle.js 075e5257bf1c9ced…（27,604,332 B，页面自报 idiom 918 例程）
+# B 腿＝tip f130948c 重跑 tools/build_bundle.js 再生件 767bf9d7e03f671a…（27,762,431 B，自报 919 例程；第三次独立复现同值）
+# 生成器＝evidence/p5e43_compare.py；仪器＝evidence/p5e43_drv_poke.js；122 份原始 JSON 在仓外 /tmp/p5e43/out/
+# 口径＝页面 A/B 互等（不是对 golden 锁步）；poke 时机＝machine_xcheck.js:105（该帧步帧+哈希之后写 bus.mem）；
+#        reset＝该帧步帧之前整页重导航＝新页面+新 Machine+重跑 enableCompiled（xcheck:97 每次 boot 重取净 ROM 的类比件）
+# frames2(2P 轨) 只登记笔数不喂（沿用 band_survey_pad2007.js:16 与 p5b90_band_map.md:180 口径；本批对该口径另有新证据，见 md 第 6 节）
+
+tape                                   frames  segs boots writes smp  videoSeqSha256(16)     stateSeqSha256(16)     verdict  routA routB
+boottape_empty                              2998    1     1    0/0    1  5ff46267af298433/5ff46267af298433  1467105430787c79/1467105430787c79  SAME   918/919
+poke_modes                                  3598    1     1  31/31    1  a2fe611afbb979ea/a2fe611afbb979ea  2bfe0562b1c3178c/2bfe0562b1c3178c  SAME   918/919
+poke_modes2                                 3598    1     1  31/31    1  a2fe611afbb979ea/a2fe611afbb979ea  2bfe0562b1c3178c/2bfe0562b1c3178c  SAME   918/919
+sweep_tape_L01                             59997    1     1    1/1   12  b7fc2bc14089302b/b7fc2bc14089302b  80a7f0225ab07e24/80a7f0225ab07e24  SAME   918/919
+sweep_tape_L03                             59997    1     1    1/1   12  51b972d2c263eb2c/51b972d2c263eb2c  ba455e79031e057b/ba455e79031e057b  SAME   918/919
+sweep_tape_L07                             59997    1     1    1/1   12  d5969a20568a60d7/d5969a20568a60d7  27394b8f482ebe6a/27394b8f482ebe6a  SAME   918/919
+sweep_tape_b147_attract                    21998    1     1    0/0    5  f4d175f60de9690b/f4d175f60de9690b  36bc1e393d595f6b/36bc1e393d595f6b  SAME   918/919
+sweep_tape_b147_bot_L02                    59995    2     2    1/1   12  213887d1dff70a45/213887d1dff70a45  4cf9c2bfc959348b/4cf9c2bfc959348b  SAME   918/919
+sweep_tape_b147_bot_L02b                  179991    4     4    1/1   36  935753ce160e9b0d/935753ce160e9b0d  f3bb803159c0368d/f3bb803159c0368d  SAME   918/919
+sweep_tape_b147_bot_L02c                  179997    1     1    1/1   36  01c5c5d70e6ccc1b/01c5c5d70e6ccc1b  3d30a954c0789cf1/3d30a954c0789cf1  SAME   918/919
+sweep_tape_b147_bot_L05                    59997    1     1    1/1   12  478fcb6d7db2d9a8/478fcb6d7db2d9a8  37e85edf3b2fb131/37e85edf3b2fb131  SAME   918/919
+sweep_tape_b147_bot_s101                  119997    1     1    0/0   24  4bdc147067dd3f0f/4bdc147067dd3f0f  fa08b27d44f1f1cf/fa08b27d44f1f1cf  SAME   918/919
+sweep_tape_b147_bot_s202                  119992    3     3    0/0   24  807b2315db24a5f1/807b2315db24a5f1  4852d76ac6272b3a/4852d76ac6272b3a  SAME   918/919
+sweep_tape_b147_bot_s303                  119997    1     1    0/0   24  dbe6713cd1785ada/dbe6713cd1785ada  ea751b07048dbc8a/ea751b07048dbc8a  SAME   918/919
+sweep_tape_b147_gameover2                  51997    1     1    0/0   11  ea91b5dcd9a348ee/ea91b5dcd9a348ee  738f5d573eecd34a/738f5d573eecd34a  SAME   918/919
+sweep_tape_b147_menu2p                     12998    1     1    0/0    3  8205ef6267544759/8205ef6267544759  7fa960085e4c43e7/7fa960085e4c43e7  SAME   918/919
+sweep_tape_b147_pause                      25998    1     1    0/0    6  56204535c6f56164/56204535c6f56164  1ad28789e0d7df78/1ad28789e0d7df78  SAME   918/919
+sweep_tape_b147_selmap                     15998    1     1    0/0    4  dd8d80fbc92029aa/dd8d80fbc92029aa  64b65c601ccc4cd5/64b65c601ccc4cd5  SAME   918/919
+sweep_tape_b169_bot_s108                   59996    2     2    1/1   12  78e73dc9b0154a58/78e73dc9b0154a58  36d0d53e67b7ac7f/36d0d53e67b7ac7f  SAME   918/919
+sweep_tape_b169_bot_s119                   59995    2     2    1/1   12  d7c5ba6b089ef5b3/d7c5ba6b089ef5b3  2d61ed786264f38b/2d61ed786264f38b  SAME   918/919
+sweep_tape_b169_bot_s120                   59997    1     1    1/1   12  32843082571b56ee/32843082571b56ee  7dc4cfc670e0c9d8/7dc4cfc670e0c9d8  SAME   918/919
+sweep_tape_b169_bot_s31                    59997    1     1    1/1   12  2e8ec734724890c1/2e8ec734724890c1  b9edbdf63018682b/b9edbdf63018682b  SAME   918/919
+sweep_tape_b169_bot_s42                    59995    2     2    1/1   12  8e2c4f296d162afc/8e2c4f296d162afc  9599ada9a0339d18/9599ada9a0339d18  SAME   918/919
+sweep_tape_b169_bot_s53                    59997    1     1    1/1   12  4e4401ab54afc9ea/4e4401ab54afc9ea  1ef71f0b60d67dba/1ef71f0b60d67dba  SAME   918/919
+sweep_tape_b169_bot_s64                    59994    3     3    1/1   12  1ca9e13de84e10be/1ca9e13de84e10be  ddbb7137267087fc/ddbb7137267087fc  SAME   918/919
+sweep_tape_b169_bot_s75                    59997    1     1    1/1   12  500fcc44bb1a4a7d/500fcc44bb1a4a7d  718cc331061d8e5a/718cc331061d8e5a  SAME   918/919
+sweep_tape_b169_bot_s86                    59997    1     1    1/1   12  96d20484a45d7498/96d20484a45d7498  2e8dd658126a9698/2e8dd658126a9698  SAME   918/919
+sweep_tape_b169_bot_s97                    59997    1     1    1/1   12  668e1b3ee17e50b5/668e1b3ee17e50b5  86d29d01ff10a992/86d29d01ff10a992  SAME   918/919
+tape_2p                                    10998    1     1    0/0    3  eda7cf0985fa87c7/eda7cf0985fa87c7  9f48d898d84a664f/9f48d898d84a664f  SAME   918/919
+tape_L00                                   59995    2     2    0/0   12  c4ddca902f6e8434/c4ddca902f6e8434  479b851242b96204/479b851242b96204  SAME   918/919
+tape_L04                                   59996    2     2    1/1   12  09aa9d4192e4c3a0/09aa9d4192e4c3a0  a8185a2d7931a668/a8185a2d7931a668  SAME   918/919
+tape_L06                                   59995    2     2    1/1   12  b942f5eecfa8b7ea/b942f5eecfa8b7ea  9e3b65a505777c8d/9e3b65a505777c8d  SAME   918/919
+tape_L08                                   59995    2     2    1/1   12  42e20e3a215ccf70/42e20e3a215ccf70  d068dac28588b925/d068dac28588b925  SAME   918/919
+tape_advL2                                 49996    2     2    3/3   10  58fc020d925a58f6/58fc020d925a58f6  956b5eca9596296b/956b5eca9596296b  SAME   918/919
+tape_advL3                                 59997    1     1  12/12   12  1266e55ca47451cc/1266e55ca47451cc  0f1393fc3b341d3a/0f1393fc3b341d3a  SAME   918/919
+tape_advL4                                 59997    1     1  12/12   12  66a1023496ad26fc/66a1023496ad26fc  ee5bcc25564995cd/ee5bcc25564995cd  SAME   918/919
+tape_advance_p1                            59997    1     1    2/2   12  1d5deb60e455c30e/1d5deb60e455c30e  4e270755f8d17416/4e270755f8d17416  SAME   918/919
+tape_bot10                                 59997    1     1    0/0   12  c3e1b60ed5f739c9/c3e1b60ed5f739c9  3d30f32f4c1d3a52/3d30f32f4c1d3a52  SAME   918/919
+tape_bot6                                  89997    1     1    0/0   18  03af7165aff21371/03af7165aff21371  ab905ea5787752e8/ab905ea5787752e8  SAME   918/919
+tape_bot8_smoke                            14998    1     1    0/0    3  95cc3d4883981699/95cc3d4883981699  30a8fcf1ff46589c/30a8fcf1ff46589c  SAME   918/919
+tape_bot9                                  59997    1     1    0/0   12  cb9088c38152644d/cb9088c38152644d  a00456ac02e4a17a/a00456ac02e4a17a  SAME   918/919
+tape_bot_l5                                59997    1     1    1/1   12  da8900e25458cc11/da8900e25458cc11  caa4119ee4de896a/caa4119ee4de896a  SAME   918/919
+tape_bot_l5c                               59997    1     1    1/1   12  b4a1ba401717d9b7/b4a1ba401717d9b7  07e44af422109946/07e44af422109946  SAME   918/919
+tape_bot_l5c_short                         32997    1     1    1/1    7  fa38762c278dec76/fa38762c278dec76  310c0c52439a8d05/310c0c52439a8d05  SAME   918/919
+tape_bot_l5g                               59997    1     1    1/1   12  385950048ef8a2c7/385950048ef8a2c7  840e5566a45c369a/840e5566a45c369a  SAME   918/919
+tape_fuzz                                   3598    1     1    0/0    1  eff12227998213fe/eff12227998213fe  97c1ffe7f3dddf07/97c1ffe7f3dddf07  SAME   918/919
+tape_fuzz_long                             19998    1     1    0/0    4  0c99882c1c225ede/0c99882c1c225ede  ac6e43087c38e6f6/ac6e43087c38e6f6  SAME   918/919
+tape_gameover                              20298    1     1    0/0    5  d6c85ab60610e6c3/d6c85ab60610e6c3  774800e43f0f5e92/774800e43f0f5e92  SAME   918/919
+tape_long                                  19998    1     1    0/0    4  1d2332163f7c3d77/1d2332163f7c3d77  b1a78fddf0e34be2/b1a78fddf0e34be2  SAME   918/919
+tape_menu                                  16998    1     1    0/0    4  dbb3f0a79bb96e0d/dbb3f0a79bb96e0d  6c99501fc668a8b1/6c99501fc668a8b1  SAME   918/919
+tape_pause                                  3598    1     1    0/0    1  45276ff3fce32fdf/45276ff3fce32fdf  9cf305e80bfe8a31/9cf305e80bfe8a31  SAME   918/919
+tape_play1                                 59997    1     1    0/0   12  b39bd5ff7dd13e14/b39bd5ff7dd13e14  b9c4ca39d1d4e3ba/b9c4ca39d1d4e3ba  SAME   918/919
+tape_play1_12k                             11998    1     1    0/0    3  a8faaf2059fc96d7/a8faaf2059fc96d7  b9c7653bd8384ec9/b9c7653bd8384ec9  SAME   918/919
+tape_play2                                 89997    1     1    0/0   18  a4330e2af6b26d47/a4330e2af6b26d47  39a46c605d41ca7b/39a46c605d41ca7b  SAME   918/919
+tape_play_l10                              99997    1     1    9/9   20  30f8c54a5c802ce2/30f8c54a5c802ce2  14589d9ac3c67878/14589d9ac3c67878  SAME   918/919
+tape_play_l12                              99992    3     3  11/11   20  7417eef35ae22708/7417eef35ae22708  09316d59705ae794/09316d59705ae794  SAME   918/919
+tape_play_l4                               99992    3     3    3/3   20  e974f7760608f49d/e974f7760608f49d  7e8ae7a1593f5521/7e8ae7a1593f5521  SAME   918/919
+tape_play_l6                               99992    4     4    5/5   20  4ce57ac402cb12c8/4ce57ac402cb12c8  9a50e1c2ce1460b2/9a50e1c2ce1460b2  SAME   918/919
+tape_play_l8                               99991    4     4    7/7   20  a0b9061a6e684701/a0b9061a6e684701  e767b57ea6105099/e767b57ea6105099  SAME   918/919
+tape_poke_lvl2                             19998    1     1    2/2    4  385152be4fcd5b69/385152be4fcd5b69  5ad58db66cc86b6e/5ad58db66cc86b6e  SAME   918/919
+tape_script                                 3598    1     1    0/0    1  a2fe611afbb979ea/a2fe611afbb979ea  eb96b876122443a4/eb96b876122443a4  SAME   918/919
+
+TAPE_PAIRS=61  FRAMES_ROSTER=3448300  FRAMES_HASHED_PER_LEG=3448085  VERDICT=ALL_SAME
+分母账＝3,448,300（名册帧数）− 3,448,085（实际哈希帧数）＝215 ＝ 每条带 2~3 帧的帧号口径（segs=1 时 2 或 3 帧）＋ 段界（每次冷重启）再吃 2 帧
+  实测分布 (段数, 名册−哈希) -> 带数：(1,2)=18 (1,3)=27 (2,4)=3 (2,5)=6 (3,6)=1 (3,8)=3 (4,8)=1 (4,9)=2；段数合计＝87＝boot 次数合计
+两腿健康账＝errCount 合计 0／引擎停止 0／wild 徽标 0／notes 非空 0／frames2Fed 0；明文十六元组样本 A 侧 698 条与 B 侧逐条同值
+boot 自报＝A 腿 87 次 boot 全部 routines=918／erased=59892；B 腿 87 次 boot 全部 routines=919／erased=59892
+  ⇒ 唯一系统性差值仍是 idiom 例程登记数（918 vs 919），既不是画面也不是状态
+写入账＝名册 pokes=102 笔展开 writesExpected=152；A/B 两腿各自 writesApplied=152/152；pokeLedger（帧,址,写入前,写入后,是否翻转）A==B 逐条同值
+resets＝名册 26 个（无重复、无一与 poke 同帧、全在帧范围内）⇒ 矩阵里 16 枚带子切成 2~4 段，逐段都发生真冷重启
+
+## 1. 跨仪器／跨批复现（本批新仪器 vs P5e41 上一代仪器 p5e41_matrix_summary.txt）
+P5e41 名册 23 枚全部落在本批 61 枚内；其中【帧数＋画面 digest＋状态 digest】三项全同值 23/23 枚
+  ⇒ 本批新加的 poke/reset 机制对纯控制器带零扰动；pushfix 亦摘要中性（见第 2 节）
+  ⇒ 样例 bot_s101 119997f 画面 4bdc147067dd3f0f 状态 fa08b27d44f1f1cf；bot_s303 119997f 画面 dbe6713cd1785ada 状态 ea751b07048dbc8a 与 P5e41 逐字节同值
+
+## 2. 仪器缺陷与修复（本批唯一一次改仪器）＋修复的摘要中性实证
+症状＝3 枚超长带在 A/B 两腿同一处同错（rc=1，无判定损失：两侧同点失败，不是漏判）：
+        sweep/tape_b147_bot_L02c(180000f)、bot_s101(120000f)、bot_s303(120000f)
+        RUNNER RangeError: Maximum call stack size exceeded  at p5e43_drv_poke.js:133
+机理＝V.push.apply(V, r.v) 一次传 ≥12 万实参越过 JS 实参上限；单段越长越先炸（分段带因每段 ≤6 万帧未触发）
+修法＝V/S/SMP/LEDGER/notes 的 push.apply 改 pushAll 逐元素 push ⇒ 数组内容与顺序不变 ⇒ 序列 sha256 不变
+摘要中性实证（同带同腿跑两遍比 digest）：
+  A poke_modes  f=3598/3598 画面 a2fe611afbb979ea/a2fe611afbb979ea EQ 状态 2bfe0562b1c3178c/2bfe0562b1c3178c EQ
+  B poke_modes  f=3598/3598 画面 a2fe611afbb979ea/a2fe611afbb979ea EQ 状态 2bfe0562b1c3178c/2bfe0562b1c3178c EQ
+  A poke_modes2 f=3598/3598 画面 a2fe611afbb979ea/a2fe611afbb979ea EQ 状态 2bfe0562b1c3178c/2bfe0562b1c3178c EQ
+  B poke_modes2 f=3598/3598 画面 a2fe611afbb979ea/a2fe611afbb979ea EQ 状态 2bfe0562b1c3178c/2bfe0562b1c3178c EQ
+  A tape_L04    f=59996/59996 画面 09aa9d4192e4c3a0/09aa9d4192e4c3a0 EQ 状态 a8185a2d7931a668/a8185a2d7931a668 EQ
+  B tape_L04    f=59996/59996 画面 09aa9d4192e4c3a0/09aa9d4192e4c3a0 EQ 状态 a8185a2d7931a668/a8185a2d7931a668 EQ
+补跑结果＝6/6 rc=0 且 A/B 同值：bot_L02c 179997f 01c5c5d70e6ccc1b/3d30a954c0789cf1（1 段 1 boot 1 写入）；
+        bot_s101 119997f 4bdc147067dd3f0f/fa08b27d44f1f1cf；bot_s303 119997f dbe6713cd1785ada/ea751b07048dbc8a
+
+## 3. 牙齿账（每条都是「该腿红」＝仪器真咬得动；红＝digest 与基线分叉）
+T1 poke 状态牙（poke_modes）＝全长基线 状态 2bfe0562b1c3178c → flip@150 状态 8acab3f51fe23933 红；
+        1198f 局部基线 状态 8d6ca0edfce487eb → flip@150 45f390dbb00b323a 红 → flip@700 ad17e010713ab660 红（两帧各自独立咬）
+        画面腿在该带上三式同值 a2fe611afbb979ea＝该窗口内这些 RAM 写入未反映到像素 ⇒ 登记为口径，不当缺陷
+T2 poke 帧边界双分（poke_modes，flip@150）＝台账已证明注入值真被改（$1058 写 9 vs 10、$1614 写 64 vs 65，before 均 0）：
+        截到 148 帧 → 画面 d1d95933e2edd743／状态 1125b65804b407b6 两侧同值（注入未进窗）
+        截到 151 帧 → 画面 b061e474f5786a41／状态 e14771d3daa6fbba 两侧同值（注入已发生但下一帧尚未采样）
+        截到 152 帧 → 画面 5782d91fe4601b94 两侧仍同值，状态 base 216796afafa8db8c vs flip 314056c1e36bdddb 分叉
+        ⇒ 注入时机被帧级钉死＝帧 150 步帧+哈希之后、帧 151/152 采样之前＝machine_xcheck.js:105 同一时机
+T3 reset 牙（tape_L04 跳过硬重启 @29166）＝画面 09aa9d4192e4c3a0 → 15d56d7aba185713 红；状态 a8185a2d7931a668 → 8db2f168c3809644 红；notes=SKIP-BOOT@29166
+        另登记一条仪器口径＝跳腿哈希 59,997 帧 vs 基腿 59,996 帧（基腿在重启边界上多让 1 帧）⇒ 两侧同形，不影响 A/B 等式
+T4 reset 帧边界双分（tape_L04）＝截到 29166（重启帧还在窗外）base 与 skip 画面 3292a1a47c0e25bb／状态 26ad7399a8bb74ac 双双同值；
+        截到 29168（重启帧入窗）base 画面 e5449615e8c158ef 状态 6dded803510928e2 vs skip 画面 9cbc6d064dd6777a 状态 54a57bd6c2aec7ba 双红（bootsSkipped=[29166]，notes=SKIP-BOOT@29166）
+T5 画面牙（本批找到两枚＝poke 注入字节 +1 后逐帧画面摘要分叉，两枚都在 6 万帧全长上）
+        tape_L04 flip@2599 写 [[1058,4]] → 画面 09aa9d4192e4c3a0 → 393f5be38fe523ba 红；状态 a8185a2d7931a668 → 0e3bd3eb8dc6d4dc 红（59,996 帧同帧数）
+        tape_advL3 flip@15953 写 [[52,1]] → 画面 1266e55ca47451cc → 89bbb311a630f787 红；状态 0f1393fc3b341d3a → 716d0b4e71ab422b 红（59,997 帧同帧数）
+        ⇒ P5e41 只有合成变异（改 bundle 代码）才有画面牙；本批证明【带内 poke 注入】也能成为画面侧负对照 ⇒ 以后不必每次重造 bundle
+T6 跨 boot 的页面代码牙齿（C 腿＝boards/dd2/apu.js:22 FRAME_PERIOD_4 29830→29831 后重建 bundle＝3b25bc50a5e2e012…，与 P5e41 T2 变异逐字节同值）
+        跑 tape_L04 全长（含 29166 真冷重启）＝画面 09aa9d4192e4c3a0 绿；状态 e2d1fd08d0495e4b 红
+        12 条明文十六元组样本＝@0 同值；@5000 起差异下标 15（apu.frameCycleCounter）；@10000 起再加 16（apu.frameStep）；
+        红区一路延续到 @30000/@35000/@40000/@45000/@50000/@55000（全在 29166 重启之后）⇒ 重导航后的新页面里 __snap() 仍在真采样，牙齿咬在该咬的字段
+        样本首列是帧号 ⇒ 差异下标 15/16 对应 snapM 十六元组的第 14/15 项（frameCycleCounter／frameStep）
+
+## 4. 三条 golden 锁步闸门健康复查（A 克隆＝committed bundle；machine_xcheck.js --compiled --idiom --buf）
+  poke_modes   3600f  rc=0  frame buffer diff px: 0  max packed delta: 0  MACHINE XCHECK PASS (level: state + 终检, buf checks=1)
+  tape_L04    40000f  rc=0  同上 PASS（两次 boot 各打印一次 131073 JS 函数／抹除 PRG 59892／idiom 919 例程）
+  tape_advL3  60000f  rc=0  同上 PASS
+  ⇒ 本批换了仪器没动闸门；页面 A/B 的结论与对 golden 的锁步结论同时成立
+
+## 5. 三块 bundle 账
+  A 腿＝075e5257bf1c9ced…（27604332 B）＝committed 交付件（本批未动）
+  B 腿＝767bf9d7e03f671a…（27762431 B）＝tip f130948c 重跑 build_bundle.js 再生（第三次独立复现同值）
+  C 腿＝3b25bc50a5e2e012…（27762431 B）＝B 的基础上 apu.js:22 一 token 变异后再生＝P5e41 T2 同值件
