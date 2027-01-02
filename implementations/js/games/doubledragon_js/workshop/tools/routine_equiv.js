@@ -22,7 +22,20 @@ const keys=Object.keys(M).map(Number).filter(n=>Number.isInteger(n)&&n>=0).sort(
 const prgBytes=require("./rom_image.js").readRom([]).subarray(16);
 const prgLen=prgBytes.length;
 const arg=n=>process.argv.includes(n)?+process.argv[process.argv.indexOf(n)+1]:null;
-const SAMPLES=+((process.argv[2]||"1").match(/^\d+$/)?process.argv[2]:1);
+/* P5e36 哑门自纠（issue #2 关注面：仪器自证不能是空转）
+ * 旧解析 `+((argv[2]||"1").match(/^\d+$/)?argv[2]:1)` 的三元两支不同源：
+ * 校验的是 argv[2]||"1"，取值取的却是 argv[2] 本身 ⇒ 不带参数时 SAMPLES=NaN，
+ * 两个 stage 的样本循环一次都不跑，却照样打印
+ *   `ROUTINE EQUIV PASS(stage1): 0 函数×状态 全一致` / `IDIOM GATE PASS: 0 例程×状态 黑盒全一致`
+ * 且 rc=0（P5e36 实测，见 evidence/p5e36_goal_gate_recheck.md §2）。
+ * 现口径：缺省＝1；显式值必须是 ≥1 的整数，否则 rc=2 退出——"0 读数冒充 PASS"直接判红。 */
+const RAW_S=(process.argv[2]===undefined)?"1":String(process.argv[2]);
+const SAMPLES=/^\d+$/.test(RAW_S)?+RAW_S:NaN;
+if(!(Number.isInteger(SAMPLES)&&SAMPLES>=1)){
+  console.error(`ROUTINE EQUIV ABORT: 每个函数样本数必须是 >=1 的整数（收到 "${RAW_S}"）；`
+    +` 0/NaN/负数会让两阶段一条都不比对却打印 PASS（缺省=1）。`);
+  process.exit(2);
+}
 const limit=arg("--limit")||keys.length, start=arg("--start")||0;
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(a^a>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function randState(m,rnd){
@@ -100,6 +113,7 @@ for(let ki=0;ki<sub.length;ki++){
   if(ki%20000===0) console.log("…",start+ki,"/",keys.length,"fails",fails);
 }
 if(fails){ console.log(`ROUTINE EQUIV FAIL: ${fails}/${checked}`); process.exit(1); }
+if(checked===0){ console.log(`ROUTINE EQUIV FAIL(stage1): 比对数=0（名册空或样本数 0）——0 读数不算 PASS`); process.exit(1); }
 console.log(`ROUTINE EQUIV PASS(stage1): ${checked} 函数×状态 全一致`);
 /* ---------- stage 2：地道层例程级闸门 ----------
  * 参照=纯解释器(真 ROM 镜像)；候选=编译模式+idiom 覆盖（入口被替换、
@@ -160,6 +174,8 @@ if(fs.existsSync(idiomIndex)){
     console.log(`idiom ✓ ${rt.name} (${SAMPLES} 状态 × 整例程黑盒)`);
   }
   if(f2){ console.log(`IDIOM GATE FAIL: ${f2}/${c2}`); process.exit(1); }
+  // P5e36：c2=0 意味着 919 例程全被参照侧 LIMIT 跳过（＝仪器失灵，不是等价）⇒ 判红
+  if(c2===0){ console.log("IDIOM GATE FAIL: 比对数=0（全部例程被 LIMIT 跳过＝仪器失灵，不是等价）"); process.exit(1); }
   console.log(`IDIOM GATE PASS: ${c2} 例程×状态 黑盒全一致`);
 }
 process.exit(0);
