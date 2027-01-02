@@ -468,6 +468,19 @@ const SCORE_SCRIPT = {
   semantic: { firstKill: 286, kills: 9, costs: 45, max: 8, maxAt: 431, final: 0 },
 };
 
+/** ★盲136 的第二本账（生命段）【P362a】★ — 从【P340a】起 `armScore` 一生只骑★一种节拍★
+ * （`i % 7 < 3`），本臂那本得分账一直就是"这条节拍撞上的那枚东西"＝盲136 那句"换个节拍是
+ * 另一本账"此前只是一句照登。本表把节拍换成 `SCORE_CADENCE_B`（六泵里只开一泵火：空档更长、
+ * 击杀更稀、峰值更高），仪器与判据一字不改，另立一本账。六枚读数（首杀泵号／击杀／付费／
+ * 峰值／峰值泵号／收梢）★逐枚都不等于 A 本★，臂里用 `notEq` 一枚枚钉住；规则货币不变（涨必
+ * 恰 +5、落必恰 −1）。两本账并排才是盲136 要的形状：★规则与节拍无关，账与节拍有关★。
+ * 下面每一枚数字都是实测，且默认档／oracle 档／线上 pkg 三档各自复现。 */
+const SCORE_CADENCE_B = [6, 1];
+const SCORE_SCRIPT_B = {
+  domain: { firstKill: 242, kills: 4, costs: 20, max: 9, maxAt: 270, final: 0 },
+  semantic: { firstKill: 236, kills: 7, costs: 28, max: 11, maxAt: 1099, final: 7 },
+};
+
 /* -------------------------------------------------------------------- life opening (盲148) */
 /** ★盲148【P347a】★ — 【P346a】 read the opening in `armCrossOrder` only and said so: the other
  * arms fed a fixed `pump(dom, 10)` / `pumpIn(c.dom, 10)` and never counted the pump the key loop
@@ -1355,6 +1368,142 @@ async function armScore() {
           `${kills} kills / ${costs} rounds · max ${max} @${maxAt} · HUD agreed all ${SCORE_PUMPS} pumps`,
       );
     });
+
+    /* ★盲136 的上半【P362a】★ — 第二本生命账（见 `SCORE_SCRIPT_B`）：同一枚核、同一把尺子、
+     * 同一套逐笔规则，只换节拍。★另开一次 boot★ ⇒ A 本账的 HUD 与高分一点不沾它；★另开一次
+     * walk★ ⇒ A 本账即使红了也吃不到 B 本账的回答（盲153 那条从"核之间"挪到"账本之间"）。 */
+    const wantB = SCORE_SCRIPT_B[engine];
+    const keyB = `${engine} 节拍 B`;
+    const domB = await boot(`?debug&engine=${engine}`);
+    const sb = () => domB.win.__sabotage.stats();
+    book.ask(keyB, () => {
+      book.eq(
+        keyB,
+        sb().engine,
+        engine,
+        `?engine=${engine} must answer the second cadence with that core too`,
+      );
+      press(domB, "y");
+      release(domB, "y");
+      /* 同一枚开局 helper、同一张表＝第二本账不能靠"开局换了一把尺"取得任何便宜（盲148）。 */
+      openLife(engine, (n) => pump(domB, n), sb, () => domB.els.status.textContent, book);
+      book.eq(keyB, sb().score, 0, "the second ledger opens at zero too");
+      let last = 0;
+      let kills = 0;
+      let costs = 0;
+      let max = 0;
+      let maxAt = -1;
+      let firstKill = -1;
+      let hudMismatches = 0;
+      let keyLoops = 0;
+      for (let i = 0; i < SCORE_PUMPS; i += 1) {
+        if (i % SCORE_CADENCE_B[0] < SCORE_CADENCE_B[1]) press(domB, " ");
+        else release(domB, " ");
+        pump(domB, 1);
+        const score = sb().score;
+        const hud = /^score (\d+) · high (\d+)$/.exec(domB.els.hud.textContent);
+        if (!hud || Number(hud[1]) !== score || Number(hud[2]) !== sb().highScore) hudMismatches += 1;
+        if (sb().waiting) keyLoops += 1;
+        if (score !== last) {
+          const delta = score - last;
+          if (delta > 0) {
+            book.eq(
+              keyB,
+              delta,
+              SCORE_KILL_PAYS,
+              `★盲136B-rule — pump ${i}: on the SECOND cadence a downed flier must still pay exactly ` +
+                `${SCORE_KILL_PAYS}, got ${delta}`,
+            );
+            kills += 1;
+            if (firstKill < 0) firstKill = i;
+          } else {
+            book.eq(
+              keyB,
+              -delta,
+              SCORE_SHOT_COSTS,
+              `★盲136B-rule — pump ${i}: on the SECOND cadence a round must still cost exactly ` +
+                `${SCORE_SHOT_COSTS}, got ${-delta}`,
+            );
+            costs += 1;
+          }
+          if (score > max) {
+            max = score;
+            maxAt = i;
+          }
+          last = score;
+        }
+      }
+      book.eq(
+        keyB,
+        hudMismatches,
+        0,
+        `★盲136B-hud — the HUD must print its own core's score on every pump of the SECOND cadence ` +
+          `too (${hudMismatches} pumps did not)`,
+      );
+      book.eq(
+        keyB,
+        keyLoops,
+        0,
+        `★盲136B-life — the second cadence must stay inside one life as well, or the six numbers ` +
+          `below describe something else (read ${keyLoops} key-loop pumps)`,
+      );
+      book.eq(
+        keyB,
+        firstKill,
+        wantB.firstKill,
+        `★盲136B-first — which pump the FIRST downed flier lands on under the SECOND cadence ` +
+          `(read ${firstKill}, pinned ${wantB.firstKill})`,
+      );
+      book.eq(
+        keyB, kills, wantB.kills,
+        `★盲136B-kills — how many fliers the SECOND cadence downed (read ${kills}, pinned ${wantB.kills})`,
+      );
+      book.eq(
+        keyB, costs, wantB.costs,
+        `★盲136B-costs — how many rounds it paid for (read ${costs}, pinned ${wantB.costs})`,
+      );
+      book.eq(
+        keyB, max, wantB.max,
+        `★盲136B-max — the highest score the SECOND cadence ever showed (read ${max}, pinned ${wantB.max})`,
+      );
+      book.eq(
+        keyB, maxAt, wantB.maxAt,
+        `★盲136B-maxAt — and the pump it reached that peak on (read ${maxAt}, pinned ${wantB.maxAt})`,
+      );
+      book.eq(
+        keyB,
+        sb().score,
+        wantB.final,
+        `★盲136B-final — where the SECOND cadence's ride ends (read ${sb().score}, pinned ${wantB.final})`,
+      );
+      /* ★"另一本账"是实物不是名字★ — 六枚读数逐枚不等于 A 本。牙表把节拍换回 A 的那一枚
+       * (`cadence-A-as-B`) 必须当场撞上这六枚 notEq：那才是"换节拍"这三个字在承重。 */
+      book.notEq(
+        keyB, firstKill, want.firstKill,
+        `★盲136B-vs-A — the second cadence must reach its first kill on a DIFFERENT pump than the ` +
+          `first one did (both read ${firstKill} ⇒ the two ledgers collapsed into one)`,
+      );
+      book.notEq(
+        keyB, kills, want.kills,
+        `★盲136B-vs-A — and it must down a DIFFERENT number of fliers (both read ${kills})`,
+      );
+      book.notEq(
+        keyB, costs, want.costs,
+        `★盲136B-vs-A — and pay for a DIFFERENT number of rounds (both read ${costs})`,
+      );
+      book.notEq(
+        keyB, max, want.max,
+        `★盲136B-vs-A — and peak at a DIFFERENT score (both read ${max})`,
+      );
+      book.notEq(
+        keyB, maxAt, want.maxAt,
+        `★盲136B-vs-A — peaking on a DIFFERENT pump (both read ${maxAt})`,
+      );
+      book.notEq(
+        keyB, sb().score, want.final,
+        `★盲136B-vs-A — and end the ride on a DIFFERENT board (both read ${sb().score})`,
+      );
+    });
   }
   book.flush(); /* ★盲153★ — every core has answered by here; only now may a red stop the arm. */
 }
@@ -1392,6 +1541,17 @@ const HIGH_DEATH_CAP = 6000;
 const HIGH_DEATH = {
   domain: { deathPump: 2637, high: 6 },
   semantic: { deathPump: 1946, high: 8 },
+};
+
+/** ★盲136 的第二本账（死亡段）【P362a】★ — A 本账里那两枚死法（domain 泵 2637 带 6 分、
+ * semantic 泵 1946 带 8 分）是本工装此前★唯一★见过的死法。换 `SCORE_CADENCE_B` 再死一次：
+ * 两枚核各自死在★别的泵★上、带着★别的分★（实测 domain 泵 3361 带 9、semantic 泵 2289 带 11），
+ * 而"扣下扳机后板面一动不动""晋升恰好一次""晋升与开键循环同泵""high 就是那块板""HUD 同时
+ * 报出这两个数"★五条在第二本账上一字不差地重演★。两本账的高分都★不等于 A 本★，"高分是 6/8
+ * 这两枚常数"那种假读被两本账一起排除。 */
+const HIGH_DEATH_B = {
+  domain: { deathPump: 3361, high: 9 },
+  semantic: { deathPump: 2289, high: 11 },
 };
 
 async function armHighScore() {
@@ -1519,6 +1679,133 @@ async function armHighScore() {
           `high ${promo.from}->${promo.to} at pump ${promo.at} · again @${again.again} ` +
           `(+${again.againCycles - cyclesAtDeath} cyc) · new life HUD "${dom.els.hud.textContent}" · ` +
           `lag ${again.zeroFrames}/${CLOCK_LAG_WINDOW}z max${again.maxFrameCycles}cyc spike${again.spikeFrameCycles}cyc win${again.windowCycles}cyc`,
+      );
+    });
+
+    /* ★盲136 的上半【P362a】★ — 第二本死亡账（见 `HIGH_DEATH_B`）：换节拍再死一次。
+     * ★另开 boot★ ⇒ A 本账那枚"唯一一次晋升"不被它碰；★另开 walk★ ⇒ 两本账互不吃对方的红。 */
+    const wantB = HIGH_DEATH_B[engine];
+    const scriptB = SCORE_SCRIPT_B[engine];
+    const keyB = `${engine} 节拍 B`;
+    const domB = await boot(`?debug&engine=${engine}`);
+    const sb = () => domB.win.__sabotage.stats();
+    book.ask(keyB, () => {
+      press(domB, "y");
+      release(domB, "y");
+      openLife(engine, (n) => pump(domB, n), sb, () => domB.els.status.textContent, book);
+      book.eq(
+        keyB,
+        sb().highScore,
+        0,
+        "★盲136B-promote — the second cadence opens a page that has not seen a scored life end yet",
+      );
+      for (let i = 0; i < scriptB.maxAt; i += 1) {
+        if (i % SCORE_CADENCE_B[0] < SCORE_CADENCE_B[1]) press(domB, " ");
+        else release(domB, " ");
+        pump(domB, 1);
+        book.eq(
+          keyB,
+          sb().highScore,
+          0,
+          `★盲136B-promote — pump ${i}: nobody has died yet on the second cadence, so nothing may ` +
+            `be promoted`,
+        );
+        book.eq(
+          keyB,
+          sb().waiting,
+          false,
+          `★盲136B-life — pump ${i}: the second cadence's ride to its own peak must still be inside ` +
+            `its first life`,
+        );
+      }
+      release(domB, " ");
+      const promotions = [];
+      let deathPump = -1;
+      let board = 0;
+      for (let i = scriptB.maxAt; i < HIGH_DEATH_CAP; i += 1) {
+        const before = sb().highScore;
+        pump(domB, 1);
+        const after = sb().highScore;
+        if (after !== before) promotions.push({ at: i, from: before, to: after });
+        /* 板面要守住★它自己★那本账的峰值——不是 A 本账的峰值。这是两本账之间最容易互相冒充的一处。 */
+        book.eq(
+          keyB,
+          sb().score,
+          scriptB.max,
+          `★盲136B-hold — pump ${i}: with the trigger down the second cadence must hold the peak IT ` +
+            `reached (${scriptB.max}), not the peak the first cadence happened to reach`,
+        );
+        if (sb().waiting) {
+          deathPump = i;
+          board = sb().score;
+          break;
+        }
+      }
+      book.ok(
+        keyB,
+        deathPump >= 0,
+        `★盲136B-death — putting the trigger down must end the SECOND cadence's life within ` +
+          `${HIGH_DEATH_CAP} pumps`,
+      );
+      book.eq(
+        keyB,
+        deathPump,
+        wantB.deathPump,
+        `★盲136B-death — which pump the SECOND cadence's life ends on (read ${deathPump}, pinned ` +
+          `${wantB.deathPump})`,
+      );
+      book.eq(
+        keyB,
+        promotions.length,
+        1,
+        `★盲136B-promote — the second cadence must promote exactly once, saw ` +
+          `${JSON.stringify(promotions)}`,
+      );
+      const promo = promotions[0] || { at: -1, from: -1, to: -1 };
+      book.eq(keyB, promo.from, 0, "★盲136B-promote — and it is that page's first promotion too");
+      book.eq(
+        keyB,
+        promo.to,
+        wantB.high,
+        `★盲136B-high — what the high score becomes under the SECOND cadence (read ${promo.to}, ` +
+          `pinned ${wantB.high})`,
+      );
+      book.eq(
+        keyB,
+        promo.at,
+        deathPump,
+        `★盲136B-promote — the second cadence's promotion becomes visible on the very pump its key ` +
+          `loop opens on (one pump is as fine a slice as the host can see — 盲134 口径)`,
+      );
+      book.eq(
+        keyB,
+        board,
+        scriptB.max,
+        `★盲136B-board — the board the second cadence dies on is its own peak (${scriptB.max})`,
+      );
+      book.eq(keyB, promo.to, board, "★盲136B-board — and its high score becomes exactly that board");
+      book.eq(
+        keyB,
+        domB.els.hud.textContent,
+        `score ${board} · high ${promo.to}`,
+        `★盲136B-hud — at the second cadence's key loop the HUD must show both: ` +
+          `${domB.els.hud.textContent}`,
+      );
+      /* ★两本账必须真是两本★ — 死在不同泵、留下不同的分。牙表 `cadence-A-as-B` 换回 A 的节拍，
+       * 这两枚 notEq 必须当场红：否则"再死一次"只是把同一枚事故数了两遍。 */
+      book.notEq(
+        keyB,
+        deathPump,
+        HIGH_DEATH[engine].deathPump,
+        `★盲136B-vs-A — the second cadence must die on a DIFFERENT pump than the first one did ` +
+          `(both read ${deathPump} ⇒ one accident counted twice)`,
+      );
+      book.notEq(
+        keyB,
+        wantB.high,
+        HIGH_DEATH[engine].high,
+        `★盲136B-vs-A — and leave a DIFFERENT number behind (both pinned ${HIGH_DEATH[engine].high} ` +
+          `would make the high score a constant instead of a reading)`,
       );
     });
   }
@@ -3302,8 +3589,8 @@ const foldTally = () => LEDGERS.concat(FOLD_BOOKS)
 assert.equal(
   roster(),
   flavour()
-    ? "arm cross core:4/0/0 arm cross order:4/0/0 arm cross screen:4/0/0 arm default:8/0/0 arm domain:19/0/0 arm high score:4/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:7/0/0 arm score:2/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2"
-    : "arm default:8/0/0 arm domain:19/0/0 arm high score:2/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:8/0/0 arm score:1/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2",
+    ? "arm cross core:4/0/0 arm cross order:4/0/0 arm cross screen:4/0/0 arm default:8/0/0 arm domain:19/0/0 arm high score:6/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:7/0/0 arm score:4/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2"
+    : "arm default:8/0/0 arm domain:19/0/0 arm high score:3/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:8/0/0 arm score:2/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2",
   `★the walk/fold book must read arm by arm, not as a sum — saw \`${roster()}\`★ ` +
     `(盲156 盲157)`,
 );
