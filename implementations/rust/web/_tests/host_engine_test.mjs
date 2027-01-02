@@ -522,6 +522,10 @@ const ledgerRoster = (books) => books
   .join(" ");
 
 function crossLedger(arm, opts = {}) {
+  /* ★盲159【P359a】★ — what the key of a book MEANS differs between arms: a cross-core arm books
+   * by core, a host-shape arm books by ★face★. The thrown sentence said "per-core claim(s)"
+   * whatever the book held, so the two readings were told apart only by a comment. Say the unit. */
+  const unit = opts.unit || "core";
   const rows = [];
   const folded = [];
   const tally = new Map();
@@ -592,7 +596,7 @@ function crossLedger(arm, opts = {}) {
         emitLedgerDetail(arm, CAP + i + 1, row);
       });
       assert.fail(
-        `★${rows.length} per-core claim(s) red on ${cores.length} walked core(s) in ${arm} ` +
+        `★${rows.length} per-${unit} claim(s) red on ${cores.length} walked ${unit}(s) in ${arm} ` +
           `(${cores.map((k) => `${k} ${tally.get(k)}`).join(" · ")}) — every core was asked before ` +
           `this line, so no red face depends on the order the cores happen to be walked in★ (盲153)\n` +
           shown.map((r, i) => `      [${i + 1}] ${r}`).join("\n"),
@@ -887,6 +891,28 @@ function crossLedger(arm, opts = {}) {
     threw = true;
   }
   assert.ok(threw, "★a ledger holding reds must throw at flush — a silent ledger is a swallowed claim★");
+  /* ★盲159【P359a】★ — the unit a book reads in is part of its message, so pin both spellings: the
+   * default book still says "per-core" (the walk-order witness above matches that sentence), and a
+   * book opened as `unit: "face"` must say "per-face" and NOT "per-core". A sentence that called
+   * faces "cores" would make a host-arm reading look like a cross-core one. It sits AFTER the
+   * "flush must throw" witness above on purpose: if it sat before, a swallowed flush would go red
+   * here for the wrong reason and the load-bearing claim would lose its own witness. */
+  const faced = crossLedger("face-unit self-test", { scratch: true, unit: "face" });
+  faced.ask("clock tape", () => assert.equal(1, 2, "a face claim must be booked"));
+  let faceMessage = "";
+  try {
+    faced.flush();
+  } catch (e) {
+    faceMessage = String(e && e.message);
+  }
+  assert.ok(
+    /per-face claim\(s\) red on 1 walked face\(s\)/.test(faceMessage),
+    `★a book opened as unit "face" must name its own unit — saw ` +
+      `\`${faceMessage.slice(0, 110)}\`★ (盲159)`,
+  );
+  assert.ok(!faceMessage.includes("per-core"),
+    `★a face book must not call its keys cores — saw \`${faceMessage.slice(0, 110)}\`★ (盲159)`,
+  );
   assert.ok(
     LEDGERS.every((l) => l.finished() === false) && LEDGERS.length === 0,
     "the self-test ledger must not join the wiring roster",
@@ -2530,74 +2556,106 @@ function hostClockTape(src) {
 }
 
 function armHostClock() {
+  /* ★盲159【P359a】★ — this arm answered with bare `assert` calls, so one run could only ever
+   * show ★one★ face: the first red threw and the other seven claims about the same shipped clock
+   * never ran. 盲153 was about cores inside an arm; this is the same hole one level up, claims
+   * inside an arm, and the tail roster could not see it because this arm never had a book. Every
+   * claim now goes through a book keyed by ★face★; lookups that feed later claims stay inside ONE
+   * walk so a lost locator cannot fabricate faces; the numbers the arm row prints are stashed
+   * outside so a red face cannot change what a green run reads. `flush` still throws — that is
+   * what keeps this a witness instead of a logger, and the tail wiring witness owns the claim. */
+  const book = crossLedger("arm host clock", { unit: "face" });
+  let consts = { MAX_LAG_CYCLES: 0 };
+  let inKl = [];
+  let inWb = [];
+  let debtCap = 0;
+  let slack = 0;
+
   const scan = hostClockTape(hostSource);
   const tape = scan.map((o) => o.kind).join("");
-  assert.ok(
-    !tape.includes("?"),
-    `★a mention of the host clock this witness cannot classify (tape ${tape}) — the shape of the ` +
-      `clock bookkeeping changed; describe it in HOST_CLOCK instead of letting it pass★`,
-  );
-  assert.equal(
-    tape,
-    HOST_CLOCK.tape,
-    `★every mention of \`clockCycles\` in the shipped host, in source order, marked D declare / ` +
-      `S sync-store / A accrue / T clamp test / C clamp write / W catch-up test (measured ${tape})★`,
-  );
+  book.ask("clock shapes", () => {
+    assert.ok(
+      !tape.includes("?"),
+      `★a mention of the host clock this witness cannot classify (tape ${tape}) — the shape of the ` +
+        `clock bookkeeping changed; describe it in HOST_CLOCK instead of letting it pass★`,
+    );
+  });
+  book.ask("clock tape", () => {
+    assert.equal(
+      tape,
+      HOST_CLOCK.tape,
+      `★every mention of \`clockCycles\` in the shipped host, in source order, marked D declare / ` +
+        `S sync-store / A accrue / T clamp test / C clamp write / W catch-up test (measured ${tape})★`,
+    );
+  });
   const reads = scan.filter((o) => "ATW".includes(o.kind));
   const stores = scan.filter((o) => "SAC".includes(o.kind));
-  assert.equal(reads.map((o) => o.kind).join(""), "ATW",
-    "★the host clock is read in exactly three places, all of them on the playing path★");
-  assert.equal(stores.length, HOST_CLOCK.stores,
-    `★how many statements write the host clock (measured ${stores.length})★`);
+  book.ask("clock reads", () => {
+    assert.equal(reads.map((o) => o.kind).join(""), "ATW",
+      "★the host clock is read in exactly three places, all of them on the playing path★");
+  });
+  book.ask("clock stores", () => {
+    assert.equal(stores.length, HOST_CLOCK.stores,
+      `★how many statements write the host clock (measured ${stores.length})★`);
+  });
 
   /* the three stores 盲151 is about, and the shape that keeps each of them from a read */
-  const kl = hostSource.indexOf("if (pc === KEYLOOP) {");
-  assert.ok(kl >= 0, "the death branch must still be locatable in the shipped host");
-  const klBreak = hostSource.indexOf("break;", kl);
-  assert.ok(klBreak > kl, "★the death branch must still leave the catch-up loop with a break★");
-  const inKl = scan.filter((o) => o.index > kl && o.index < klBreak);
-  assert.deepEqual(inKl.map((o) => o.kind), ["S"],
-    `★the death branch owes exactly one host-clock mention and it must be a store, never a read ` +
-      `(measured ${inKl.map((o) => o.kind).join("") || "none"})★`);
-  const deathFlip = hostSource.lastIndexOf("waiting = true;", inKl[0].index);
-  assert.ok(deathFlip > kl,
-    "★the death branch must mark the page parked BEFORE it re-syncs its clock — that flag is what " +
-      "sends the next frame through the parked branch instead of into the catch-up loop★");
+  book.ask("death branch", () => {
+    const kl = hostSource.indexOf("if (pc === KEYLOOP) {");
+    assert.ok(kl >= 0, "the death branch must still be locatable in the shipped host");
+    const klBreak = hostSource.indexOf("break;", kl);
+    assert.ok(klBreak > kl, "★the death branch must still leave the catch-up loop with a break★");
+    inKl = scan.filter((o) => o.index > kl && o.index < klBreak);
+    assert.deepEqual(inKl.map((o) => o.kind), ["S"],
+      `★the death branch owes exactly one host-clock mention and it must be a store, never a read ` +
+        `(measured ${inKl.map((o) => o.kind).join("") || "none"})★`);
+    const deathFlip = hostSource.lastIndexOf("waiting = true;", inKl[0].index);
+    assert.ok(deathFlip > kl,
+      "★the death branch must mark the page parked BEFORE it re-syncs its clock — that flag is what " +
+        "sends the next frame through the parked branch instead of into the catch-up loop★");
+  });
 
-  const wb = hostSource.indexOf("if (waiting) {");
-  assert.ok(wb >= 0, "the parked branch must still be locatable in the shipped host");
-  const wbEnd = hostSource.indexOf("pumpAudio();", wb);
-  assert.ok(wbEnd > wb, "★the parked branch must still hand the frame to audio before returning★");
-  const inWb = scan.filter((o) => o.index > wb && o.index < wbEnd);
-  assert.deepEqual(inWb.map((o) => o.kind), ["S", "S"],
-    `★the parked branch owes exactly two host-clock stores — one per parked frame and one at the ` +
-      `handover — and no read (measured ${inWb.map((o) => o.kind).join("") || "none"})★`);
-  const flip = hostSource.indexOf("waiting = false;", wb);
-  assert.ok(flip > wb && flip < wbEnd, "the handover must still be the way out of parked");
-  assert.ok(inWb[1].index > flip,
-    "★the handover must re-sync the clock AFTER its start pump, not before — otherwise the first " +
-      "playing frame inherits a clock that predates the pump it already ran★");
-  assert.equal(hostSource.split("waiting = false;").length - 1, 1,
-    "★exactly one statement may leave parked — two would open a path from a parked-frame clock " +
-      "to the catch-up loop, and 盲151 would stop being a dead store★");
-  assert.equal(hostSource.split("waiting = true;").length - 1, 2,
-    "★parked may be set true in exactly two places — the \`let\` at the top of the file and the " +
-      "death pump — a third would be another parked-clock store this arm has not argued about★");
+  book.ask("parked branch", () => {
+    const wb = hostSource.indexOf("if (waiting) {");
+    assert.ok(wb >= 0, "the parked branch must still be locatable in the shipped host");
+    const wbEnd = hostSource.indexOf("pumpAudio();", wb);
+    assert.ok(wbEnd > wb, "★the parked branch must still hand the frame to audio before returning★");
+    inWb = scan.filter((o) => o.index > wb && o.index < wbEnd);
+    assert.deepEqual(inWb.map((o) => o.kind), ["S", "S"],
+      `★the parked branch owes exactly two host-clock stores — one per parked frame and one at the ` +
+        `handover — and no read (measured ${inWb.map((o) => o.kind).join("") || "none"})★`);
+    const flip = hostSource.indexOf("waiting = false;", wb);
+    assert.ok(flip > wb && flip < wbEnd, "the handover must still be the way out of parked");
+    assert.ok(inWb[1].index > flip,
+      "★the handover must re-sync the clock AFTER its start pump, not before — otherwise the first " +
+        "playing frame inherits a clock that predates the pump it already ran★");
+  });
+  book.ask("parked exits", () => {
+    assert.equal(hostSource.split("waiting = false;").length - 1, 1,
+      "★exactly one statement may leave parked — two would open a path from a parked-frame clock " +
+        "to the catch-up loop, and 盲151 would stop being a dead store★");
+    assert.equal(hostSource.split("waiting = true;").length - 1, 2,
+      "★parked may be set true in exactly two places — the \`let\` at the top of the file and the " +
+        "death pump — a third would be another parked-clock store this arm has not argued about★");
+  });
 
   /* 盲152: the clamp cannot be reached by a host in step with its core */
-  const consts = {};
-  for (const key of ["CPU_HZ", "MAX_FRAME_MS", "MAX_LAG_CYCLES"]) {
-    const m = new RegExp(`^const ${key} = (\\d+);$`, "m").exec(hostSource);
-    assert.ok(m, `the host must still state ${key} as a plain constant`);
-    consts[key] = Number(m[1]);
-    assert.equal(consts[key], HOST_CLOCK[key],
-      `★${key} is what the debt ceiling below is derived from (measured ${consts[key]})★`);
-  }
-  const debtCap = (consts.MAX_FRAME_MS * consts.CPU_HZ) / 1000;
-  assert.ok(debtCap < consts.MAX_LAG_CYCLES,
-    `★one frame can ask for at most ${debtCap} cycles, so a clamp at ${consts.MAX_LAG_CYCLES} is ` +
-      `out of reach; lower it and the ceiling becomes observable — 牙 Q1★`);
-  const slack = consts.MAX_LAG_CYCLES - debtCap;
+  book.ask("clamp reach", () => {
+    consts = {};
+    for (const key of ["CPU_HZ", "MAX_FRAME_MS", "MAX_LAG_CYCLES"]) {
+      const m = new RegExp(`^const ${key} = (\\d+);$`, "m").exec(hostSource);
+      assert.ok(m, `the host must still state ${key} as a plain constant`);
+      consts[key] = Number(m[1]);
+      assert.equal(consts[key], HOST_CLOCK[key],
+        `★${key} is what the debt ceiling below is derived from (measured ${consts[key]})★`);
+    }
+    debtCap = (consts.MAX_FRAME_MS * consts.CPU_HZ) / 1000;
+    assert.ok(debtCap < consts.MAX_LAG_CYCLES,
+      `★one frame can ask for at most ${debtCap} cycles, so a clamp at ${consts.MAX_LAG_CYCLES} is ` +
+        `out of reach; lower it and the ceiling becomes observable — 牙 Q1★`);
+    slack = consts.MAX_LAG_CYCLES - debtCap;
+  });
+  book.flush(); /* ★盲159★ — every face has answered by here; only now may a red stop the arm. */
   console.log(
     `  arm host clock     : tape ${tape} · ${stores.length} stores / ${reads.length} reads · ` +
       `one-frame ask ${debtCap}cyc < clamp ${consts.MAX_LAG_CYCLES}cyc (slack ${slack}) · ` +
@@ -2756,35 +2814,60 @@ function hostOrderScan(src) {
 }
 
 function armHostOrder() {
+  /* ★盲159【P359a】★ — nine claims about one shipped `frame()` body, and until now the first red
+   * threw the other eight away. Keyed by ★face★, so one run reads every face that is red instead
+   * of the one source order happened to put first; `flush` keeps throwing, so the fold readout
+   * and the detail channel stay the only way past the cap. */
+  const book = crossLedger("arm host order", { unit: "face" });
+
   const seen = hostOrderScan(hostSource);
-  assert.equal(seen.unknowns, 0,
-    `★${seen.unknowns} write-shaped mention(s) inside \`frame()\` this witness cannot name — the shape ` +
-      `of what the host writes changed; describe it in HOST_ORDER instead of letting it pass (盲144)★`);
-  assert.equal(seen.renderTape, HOST_ORDER.renderTape,
-    `★what one paint does, in order: framebuffer read, page blit, smoothing off, canvas blit, THEN the ` +
-      `score line — HUD text that predates the picture would describe a board nobody saw (measured ` +
-      `${seen.renderTape})★ (盲144)`);
-  assert.equal(seen.deathTape, HOST_ORDER.deathTape,
-    `★inside the dying pump: parked flag, then bank the high score, then re-sync, then write the ` +
-      `\`game over\` sentence (measured ${seen.deathTape})★ (盲144)`);
-  assert.equal(seen.afterDeath, HOST_ORDER.paintAfterDeath,
-    `★everything the dying pump writes happens before it drains the speaker, paints and re-arms — the ` +
-      `\`game over\` board is painted, never skipped (measured ${seen.afterDeath})★ (盲144)`);
-  assert.equal(seen.parkedTape, HOST_ORDER.parkedTape,
-    `★inside the parked pump: sync, then push the key edge and pump the core, and only then leave ` +
-      `parked, re-sync and write the play-keys sentence (measured ${seen.parkedTape})★ (盲144)`);
-  assert.equal(seen.frameTape, HOST_ORDER.frameTape,
-    `★every write-shaped statement of the shipped \`frame()\`, in source order, with \`render()\` spliced ` +
-      `in at its call sites (measured ${seen.frameTape})★ (盲144)`);
-  assert.equal(seen.frames, HOST_ORDER.frames,
-    `★exactly one \`requestAnimationFrame\` per exit path — a frame that forgets to re-arm stops the ` +
-      `page (measured ${seen.frames})★ (盲144)`);
-  assert.equal(seen.paints, HOST_ORDER.paints,
-    `★exactly one paint per exit path, so neither parked nor playing pumps can paint twice or not at ` +
-      `all (measured ${seen.paints})★ (盲144)`);
-  assert.equal(seen.statusWrites, HOST_ORDER.statusWrites,
-    `★the dying pump writes the play-keys sentence and the \`game over\` sentence and nothing else ` +
-      `(measured ${seen.statusWrites})★ (盲144)`);
+  book.ask("unknown shapes", () => {
+    assert.equal(seen.unknowns, 0,
+      `★${seen.unknowns} write-shaped mention(s) inside \`frame()\` this witness cannot name — the shape ` +
+        `of what the host writes changed; describe it in HOST_ORDER instead of letting it pass (盲144)★`);
+  });
+  book.ask("render tape", () => {
+    assert.equal(seen.renderTape, HOST_ORDER.renderTape,
+      `★what one paint does, in order: framebuffer read, page blit, smoothing off, canvas blit, THEN the ` +
+        `score line — HUD text that predates the picture would describe a board nobody saw (measured ` +
+        `${seen.renderTape})★ (盲144)`);
+  });
+  book.ask("death tape", () => {
+    assert.equal(seen.deathTape, HOST_ORDER.deathTape,
+      `★inside the dying pump: parked flag, then bank the high score, then re-sync, then write the ` +
+        `\`game over\` sentence (measured ${seen.deathTape})★ (盲144)`);
+  });
+  book.ask("paint after death", () => {
+    assert.equal(seen.afterDeath, HOST_ORDER.paintAfterDeath,
+      `★everything the dying pump writes happens before it drains the speaker, paints and re-arms — the ` +
+        `\`game over\` board is painted, never skipped (measured ${seen.afterDeath})★ (盲144)`);
+  });
+  book.ask("parked tape", () => {
+    assert.equal(seen.parkedTape, HOST_ORDER.parkedTape,
+      `★inside the parked pump: sync, then push the key edge and pump the core, and only then leave ` +
+        `parked, re-sync and write the play-keys sentence (measured ${seen.parkedTape})★ (盲144)`);
+  });
+  book.ask("frame tape", () => {
+    assert.equal(seen.frameTape, HOST_ORDER.frameTape,
+      `★every write-shaped statement of the shipped \`frame()\`, in source order, with \`render()\` spliced ` +
+        `in at its call sites (measured ${seen.frameTape})★ (盲144)`);
+  });
+  book.ask("re-arm paths", () => {
+    assert.equal(seen.frames, HOST_ORDER.frames,
+      `★exactly one \`requestAnimationFrame\` per exit path — a frame that forgets to re-arm stops the ` +
+        `page (measured ${seen.frames})★ (盲144)`);
+  });
+  book.ask("paint paths", () => {
+    assert.equal(seen.paints, HOST_ORDER.paints,
+      `★exactly one paint per exit path, so neither parked nor playing pumps can paint twice or not at ` +
+        `all (measured ${seen.paints})★ (盲144)`);
+  });
+  book.ask("status writes", () => {
+    assert.equal(seen.statusWrites, HOST_ORDER.statusWrites,
+      `★the dying pump writes the play-keys sentence and the \`game over\` sentence and nothing else ` +
+        `(measured ${seen.statusWrites})★ (盲144)`);
+  });
+  book.flush(); /* ★盲159★ — every face has answered by here; only now may a red stop the arm. */
   console.log(
     `  arm host order     : tape ${seen.frameTape} · render ${seen.renderTape} · death ` +
       `${seen.deathTape} -> ${seen.afterDeath} · parked ${seen.parkedTape} · ${seen.frames} re-arm / ` +
@@ -2998,8 +3081,8 @@ const foldTally = () => LEDGERS.concat(FOLD_BOOKS)
 assert.equal(
   roster(),
   flavour()
-    ? "arm cross core:4/0/0 arm cross order:4/0/0 arm cross screen:4/0/0 arm high score:4/0/0 arm score:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2"
-    : "arm high score:2/0/0 arm score:1/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2",
+    ? "arm cross core:4/0/0 arm cross order:4/0/0 arm cross screen:4/0/0 arm high score:4/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm score:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2"
+    : "arm high score:2/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm score:1/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2",
   `★the walk/fold book must read arm by arm, not as a sum — saw \`${roster()}\`★ ` +
     `(盲156 盲157)`,
 );
