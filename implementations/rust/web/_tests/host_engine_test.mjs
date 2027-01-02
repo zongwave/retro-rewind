@@ -500,6 +500,33 @@ const SCORE_SCRIPT_C = {
   semantic: { firstKill: 217, kills: 7, costs: 29, max: 19, maxAt: 825, final: 6 },
 };
 
+/** ★盲136 的下半·第四本账（生命段＝★窗口长度★）【P364a】★ — 【P363a】换了开局相位，本批换
+ * 这条表上★第四枚自由参数★：组合仍是 C 本的（`SCORE_CADENCE_B` ＋ `SCORE_PHASE_D`≡相位 1），
+ * 只把尺子在★第 1050 泵★掐短。为什么只能往短里换——探针（`/tmp/p364/mk_probe.py` ⇒
+ * `/tmp/p364/probe_oracle.log`）实测 semantic 在连续开火的 C 组合下★泵 1415 就死★（窗口账的
+ * 命门＝`keyLoops===0`），往长里换到 1620 泵又折出 `badPos=1`＝涨 `+10` ⇒ 长窗口那本账在
+ * ★这枚组合★上不存在干净的记法，照登不硬钉。1050 泵是两枚核★都干净★的最短已测检查点：
+ * 六枚读数里 firstKill／max／maxAt 与 C 本★结构相等★（同一条骑乘的前缀），`kills` 在
+ * semantic 上与 C 本同为 7＝也是结构相等（第七杀在泵 825＜1050）⇒ 这四枚★都不立 notEq★
+ * （【P363a】 口径：结构相等与巧合都不许立）；真正把"窗口换了本账"钉住的是★costs 与 final★。
+ * 另注＝窗口账与 A／B 两本的 `notEq` 逐枚实测成立（见账内），无一枚靠巧合。 */
+const SCORE_PUMPS_D = 1050;
+const SCORE_PHASE_D = SCORE_PHASE_C;
+const SCORE_SCRIPT_D = {
+  domain: { firstKill: 219, kills: 3, costs: 10, max: 5, maxAt: 219, final: 5 },
+  semantic: { firstKill: 217, kills: 7, costs: 24, max: 19, maxAt: 825, final: 11 },
+};
+
+/** ★盲136 的下半·死亡段也吃相位【P364a】★ — 问＝"死亡段能否也吃相位"，本表是答案：骑的仍是
+ * C 本组合，在 C 本自己的峰值泵放下扳机。实测（同一枚探针第二探）＝domain 死在★泵 2344 带 5
+ * 分★、semantic 死在★泵 1765 带 19 分★，与 A 死（2637/6、1946/8）和 B 死（3361/9、2289/11）
+ * ★四个数逐枚都不同★；bleed=0、晋升恰一次、与开键循环同泵——五条老判据在相位账上一字不差
+ * 地重演 ⇒ 死亡段★吃相位★。留下的高分＝C 本峰值（5/19）＝两本账互验，非恒等式。 */
+const HIGH_DEATH_D = {
+  domain: { deathPump: 2344, high: 5 },
+  semantic: { deathPump: 1765, high: 19 },
+};
+
 /* -------------------------------------------------------------------- life opening (盲148) */
 /** ★盲148【P347a】★ — 【P346a】 read the opening in `armCrossOrder` only and said so: the other
  * arms fed a fixed `pump(dom, 10)` / `pumpIn(c.dom, 10)` and never counted the pump the key loop
@@ -1695,6 +1722,189 @@ async function armScore() {
         `★盲136C-vs-A — and end the ride on a DIFFERENT board than cadence A (both read ${sc().score})`,
       );
     });
+
+    /* ★盲136 的下半·第四本账【P364a】★ — 第四枚自由参数＝★窗口长度★（见 `SCORE_SCRIPT_D`）：
+     * ★另开一次 boot★ ⇒ 前三本账的 HUD 与高分一律不被它碰；★另开一次 walk★ ⇒ 四本账互不吃
+     * 对方的红（盲153 那条再挪一格）。 */
+    const wantD = SCORE_SCRIPT_D[engine];
+    const keyD = `${engine} 窗口 D`;
+    const domD = await boot(`?debug&engine=${engine}`);
+    const sd = () => domD.win.__sabotage.stats();
+    book.ask(keyD, () => {
+      book.eq(
+        keyD,
+        sd().engine,
+        engine,
+        `?engine=${engine} must answer the fourth ledger with that core too`,
+      );
+      press(domD, "y");
+      release(domD, "y");
+      /* 同一枚开局 helper＝第四本账也不能靠开局占便宜（盲148）。 */
+      openLife(engine, (n) => pump(domD, n), sd, () => domD.els.status.textContent, book);
+      book.eq(keyD, sd().score, 0, "the fourth ledger opens at zero too");
+      let last = 0;
+      let kills = 0;
+      let costs = 0;
+      let max = 0;
+      let maxAt = -1;
+      let firstKill = -1;
+      let hudMismatches = 0;
+      let keyLoops = 0;
+      let doublePayD = 0;
+      for (let i = 0; i < SCORE_PUMPS_D; i += 1) {
+        if (
+          i >= SCORE_PHASE_D
+          && (i - SCORE_PHASE_D) % SCORE_CADENCE_B[0] < SCORE_CADENCE_B[1]
+        ) press(domD, " ");
+        else release(domD, " ");
+        pump(domD, 1);
+        const score = sd().score;
+        const hud = /^score (\d+) · high (\d+)$/.exec(domD.els.hud.textContent);
+        if (!hud || Number(hud[1]) !== score || Number(hud[2]) !== sd().highScore) hudMismatches += 1;
+        if (sd().waiting) keyLoops += 1;
+        if (score !== last) {
+          const delta = score - last;
+          if (delta > 0) {
+            book.eq(
+              keyD,
+              delta,
+              SCORE_KILL_PAYS,
+              `★盲136D-rule — pump ${i}: on the ★window★ ledger a downed flier must still pay ` +
+                `exactly ${SCORE_KILL_PAYS}, got ${delta}`,
+            );
+            if (delta !== SCORE_KILL_PAYS) doublePayD += 1;
+            kills += 1;
+            if (firstKill < 0) firstKill = i;
+          } else {
+            book.eq(
+              keyD,
+              -delta,
+              SCORE_SHOT_COSTS,
+              `★盲136D-rule — pump ${i}: on the ★window★ ledger a round must still cost exactly ` +
+                `${SCORE_SHOT_COSTS}, got ${-delta}`,
+            );
+            costs += 1;
+          }
+          if (score > max) {
+            max = score;
+            maxAt = i;
+          }
+          last = score;
+        }
+      }
+      book.eq(
+        keyD,
+        hudMismatches,
+        0,
+        `★盲136D-hud — the HUD must print its own core's score on every pump of the ★window★ ` +
+          `ledger too (${hudMismatches} pumps did not)`,
+      );
+      book.eq(
+        keyD,
+        keyLoops,
+        0,
+        `★盲136D-life — the shorter window must stay inside one life as well, or the six numbers ` +
+          `below describe something else (read ${keyLoops} key-loop pumps)`,
+      );
+      book.eq(
+        keyD,
+        doublePayD,
+        0,
+        `★盲136D-single — no pump of the ★window★ ledger may pay two kills at once (read ` +
+          `${doublePayD}; 照登：这是★本枚窗口★的账，1620 泵起实测能折出 +10)`,
+      );
+      book.eq(
+        keyD,
+        firstKill,
+        wantD.firstKill,
+        `★盲136D-first — which pump the FIRST downed flier lands on inside the ★shortened window★ ` +
+          `(read ${firstKill}, pinned ${wantD.firstKill})`,
+      );
+      book.eq(
+        keyD, kills, wantD.kills,
+        `★盲136D-kills — how many fliers the ★window★ ledger downed (read ${kills}, pinned ${wantD.kills})`,
+      );
+      book.eq(
+        keyD, costs, wantD.costs,
+        `★盲136D-costs — how many rounds it paid for (read ${costs}, pinned ${wantD.costs})`,
+      );
+      book.eq(
+        keyD, max, wantD.max,
+        `★盲136D-max — the highest score the ★window★ ledger ever showed (read ${max}, pinned ${wantD.max})`,
+      );
+      book.eq(
+        keyD, maxAt, wantD.maxAt,
+        `★盲136D-maxAt — and the pump it reached that peak on (read ${maxAt}, pinned ${wantD.maxAt})`,
+      );
+      book.eq(
+        keyD,
+        sd().score,
+        wantD.final,
+        `★盲136D-final — where the ★window★ ride ends (read ${sd().score}, pinned ${wantD.final})`,
+      );
+      /* ★第四本账必须真是第四本★ — 与★ C 本★同一条骑乘的前缀，firstKill／max／maxAt／kills
+       * （semantic 同为 7＝第七杀在泵 825＜1050）都★结构相等★⇒ 一律不立 notEq；换窗口在账上
+       * 留下的真痕只有★costs 与 final★两枚，就把这两枚钉死。牙 `window-C-as-D` 把窗口换回
+       * `SCORE_PUMPS` 的那一枚必须当场撞上它们。 */
+      book.notEq(
+        keyD, costs, wantC.costs,
+        `★盲136D-vs-C — the shortened window must read a DIFFERENT number of paid rounds than the ` +
+          `full window (both read ${costs} ⇒ the window would not be a free parameter)`,
+      );
+      book.notEq(
+        keyD, sd().score, wantC.final,
+        `★盲136D-vs-C — and end the ride on a DIFFERENT board than the full-window ride (both ` +
+          `read ${sd().score})`,
+      );
+      book.notEq(
+        keyD, firstKill, wantB.firstKill,
+        `★盲136D-vs-B — the window ledger must reach its first kill on a DIFFERENT pump than the ` +
+          `full-window cadence B did (both read ${firstKill})`,
+      );
+      book.notEq(
+        keyD, costs, wantB.costs,
+        `★盲136D-vs-B — and pay for a DIFFERENT number of rounds than cadence B (both read ${costs})`,
+      );
+      book.notEq(
+        keyD, max, wantB.max,
+        `★盲136D-vs-B — and peak at a DIFFERENT score than cadence B (both read ${max})`,
+      );
+      book.notEq(
+        keyD, maxAt, wantB.maxAt,
+        `★盲136D-vs-B — peaking on a DIFFERENT pump than cadence B (both read ${maxAt})`,
+      );
+      book.notEq(
+        keyD, sd().score, wantB.final,
+        `★盲136D-vs-B — and end the ride on a DIFFERENT board than cadence B (both read ${sd().score})`,
+      );
+      book.notEq(
+        keyD, firstKill, want.firstKill,
+        `★盲136D-vs-A — the window ledger must reach its first kill on a DIFFERENT pump than ` +
+          `cadence A did (both read ${firstKill})`,
+      );
+      book.notEq(
+        keyD, kills, want.kills,
+        `★盲136D-vs-A — and down a DIFFERENT number of fliers than cadence A (both read ${kills})`,
+      );
+      book.notEq(
+        keyD, costs, want.costs,
+        `★盲136D-vs-A — and pay for a DIFFERENT number of rounds than cadence A (both read ${costs})`,
+      );
+      book.notEq(
+        keyD, max, want.max,
+        `★盲136D-vs-A — and peak at a DIFFERENT score than cadence A (both read ${max})`,
+      );
+      book.notEq(
+        keyD, maxAt, want.maxAt,
+        `★盲136D-vs-A — peaking on a DIFFERENT pump than cadence A (both read ${maxAt})`,
+      );
+      book.notEq(
+        keyD,
+        sd().score,
+        want.final,
+        `★盲136D-vs-A — and end the ride on a DIFFERENT board than cadence A (both read ${sd().score})`,
+      );
+    });
   }
   book.flush(); /* ★盲153★ — every core has answered by here; only now may a red stop the arm. */
 }
@@ -1997,6 +2207,152 @@ async function armHighScore() {
         HIGH_DEATH[engine].high,
         `★盲136B-vs-A — and leave a DIFFERENT number behind (both pinned ${HIGH_DEATH[engine].high} ` +
           `would make the high score a constant instead of a reading)`,
+      );
+    });
+
+    /* ★盲136 的下半·死亡段【P364a】★ — "死亡段能否也吃相位"的答案（见 `HIGH_DEATH_D`）：骑的
+     * 仍是 C 本组合，在 C 本自己的峰值泵放下扳机。★另开 boot★ ⇒ 前两本账的"唯一一次晋升"
+     * 不被它碰；★另开 walk★ ⇒ 三本死法互不吃对方的红。 */
+    const wantDd = HIGH_DEATH_D[engine];
+    const scriptC = SCORE_SCRIPT_C[engine];
+    const keyDd = `${engine} 相位死 D`;
+    const domDd = await boot(`?debug&engine=${engine}`);
+    const sd = () => domDd.win.__sabotage.stats();
+    book.ask(keyDd, () => {
+      press(domDd, "y");
+      release(domDd, "y");
+      openLife(engine, (n) => pump(domDd, n), sd, () => domDd.els.status.textContent, book);
+      book.eq(
+        keyDd,
+        sd().highScore,
+        0,
+        "★盲136D死-promote — the phase ride opens a page that has not seen a scored life end yet",
+      );
+      for (let i = 0; i < scriptC.maxAt; i += 1) {
+        if (i >= SCORE_PHASE_D && (i - SCORE_PHASE_D) % SCORE_CADENCE_B[0] < SCORE_CADENCE_B[1]) {
+          press(domDd, " ");
+        } else {
+          release(domDd, " ");
+        }
+        pump(domDd, 1);
+        book.eq(
+          keyDd,
+          sd().highScore,
+          0,
+          `★盲136D死-promote — pump ${i}: nobody has died yet on the phase ride, so nothing may ` +
+            `be promoted`,
+        );
+        book.eq(
+          keyDd,
+          sd().waiting,
+          false,
+          `★盲136D死-life — pump ${i}: the phase ride to its own peak must still be inside its ` +
+            `first life`,
+        );
+      }
+      release(domDd, " ");
+      const promotions = [];
+      let deathPump = -1;
+      let board = 0;
+      for (let i = scriptC.maxAt; i < HIGH_DEATH_CAP; i += 1) {
+        const before = sd().highScore;
+        pump(domDd, 1);
+        const after = sd().highScore;
+        if (after !== before) promotions.push({ at: i, from: before, to: after });
+        /* 板面要守住★C 本账自己★那枚峰值——相位账不是别的账的副本（【P362a】 同一处教训）。 */
+        book.eq(
+          keyDd,
+          sd().score,
+          scriptC.max,
+          `★盲136D死-hold — pump ${i}: with the trigger down the phase ride must hold the peak IT ` +
+            `reached (${scriptC.max}), not the peak another ledger happened to reach`,
+        );
+        if (sd().waiting) {
+          deathPump = i;
+          board = sd().score;
+          break;
+        }
+      }
+      book.ok(
+        keyDd,
+        deathPump >= 0,
+        `★盲136D死-death — putting the trigger down must end the phase ride within ` +
+          `${HIGH_DEATH_CAP} pumps`,
+      );
+      book.eq(
+        keyDd,
+        deathPump,
+        wantDd.deathPump,
+        `★盲136D死-death — which pump the phase ride ends on (read ${deathPump}, pinned ` +
+          `${wantDd.deathPump})`,
+      );
+      book.eq(
+        keyDd,
+        promotions.length,
+        1,
+        `★盲136D死-promote — the phase ride must promote exactly once, saw ` +
+          `${JSON.stringify(promotions)}`,
+      );
+      const promoD = promotions[0] || { at: -1, from: -1, to: -1 };
+      book.eq(keyDd, promoD.from, 0, "★盲136D死-promote — and it is that page's first promotion too");
+      book.eq(
+        keyDd,
+        promoD.to,
+        wantDd.high,
+        `★盲136D死-high — what the high score becomes on the phase ride (read ${promoD.to}, ` +
+          `pinned ${wantDd.high})`,
+      );
+      book.eq(
+        keyDd,
+        promoD.at,
+        deathPump,
+        `★盲136D死-promote — the phase ride's promotion becomes visible on the very pump its key ` +
+          `loop opens on (盲134 口径)`,
+      );
+      book.eq(
+        keyDd,
+        board,
+        scriptC.max,
+        `★盲136D死-board — the phase ride dies on its own peak (${scriptC.max})`,
+      );
+      book.eq(
+        keyDd, promoD.to, board, "★盲136D死-board — and its high score becomes exactly that board");
+      book.eq(
+        keyDd,
+        domDd.els.hud.textContent,
+        `score ${board} · high ${promoD.to}`,
+        `★盲136D死-hud — at the phase ride's key loop the HUD must show both: ` +
+          `${domDd.els.hud.textContent}`,
+      );
+      /* ★相位死法必须既是第二本死法的对立面、也是第一本的★ —— 四个数逐枚实测不同；牙
+       * `phase-0-as-D` 把相位退回 0（塌回 B 死法）必须当场撞上 vs-B 这两枚。 */
+      book.notEq(
+        keyDd,
+        deathPump,
+        HIGH_DEATH[engine].deathPump,
+        `★盲136D死-vs-A — the phase ride must die on a DIFFERENT pump than cadence A died on ` +
+          `(both read ${deathPump} ⇒ one accident counted twice)`,
+      );
+      book.notEq(
+        keyDd,
+        wantDd.high,
+        HIGH_DEATH[engine].high,
+        `★盲136D死-vs-A — and leave a DIFFERENT number behind than cadence A (both pinned ` +
+          `${HIGH_DEATH[engine].high})`,
+      );
+      book.notEq(
+        keyDd,
+        deathPump,
+        HIGH_DEATH_B[engine].deathPump,
+        `★盲136D死-vs-B — and a DIFFERENT pump than cadence B died on (both read ${deathPump} ⇒ ` +
+          `the opening phase would change nothing about death)`,
+      );
+      book.notEq(
+        keyDd,
+        wantDd.high,
+        HIGH_DEATH_B[engine].high,
+        `★盲136D死-vs-B — and a DIFFERENT number than cadence B left behind (both read ` +
+          `${wantDd.high})`,
       );
     });
   }
@@ -3780,8 +4136,8 @@ const foldTally = () => LEDGERS.concat(FOLD_BOOKS)
 assert.equal(
   roster(),
   flavour()
-    ? "arm cross core:4/0/0 arm cross order:4/0/0 arm cross screen:4/0/0 arm default:8/0/0 arm domain:19/0/0 arm high score:6/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:7/0/0 arm score:6/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2"
-    : "arm default:8/0/0 arm domain:19/0/0 arm high score:3/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:8/0/0 arm score:3/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2",
+    ? "arm cross core:4/0/0 arm cross order:4/0/0 arm cross screen:4/0/0 arm default:8/0/0 arm domain:19/0/0 arm high score:8/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:7/0/0 arm score:8/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2"
+    : "arm default:8/0/0 arm domain:19/0/0 arm high score:4/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:8/0/0 arm score:4/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2",
   `★the walk/fold book must read arm by arm, not as a sum — saw \`${roster()}\`★ ` +
     `(盲156 盲157)`,
 );
