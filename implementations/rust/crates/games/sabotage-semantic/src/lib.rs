@@ -60,6 +60,8 @@ mod domain_button_tests;
 #[cfg(test)]
 mod domain_collateral_spray_tests;
 #[cfg(test)]
+mod domain_death_page_and_park_tests;
+#[cfg(test)]
 mod domain_device_ride_tests;
 #[cfg(test)]
 mod domain_dispatch_key_naming_tests;
