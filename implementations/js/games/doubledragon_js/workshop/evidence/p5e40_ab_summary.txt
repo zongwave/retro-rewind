@@ -1,0 +1,19 @@
+### tape_play2 20000f
+  seq_equal=True  seq_sha_len=20000  seqSha256=ec3c3e953c6db51d (SAME)
+  aggVideo A/B=4068114865/4068114865  distinct A/B=11495/11495  maxX A/B=734/734  hashed A/B=19998/19998  steps A/B=20002/20002
+  probes_equal=True (n=40)  routines A/B=918/919  erased A/B=59892/59892  errs A/B=0/0  dead/wild=False/None
+  unhashed frame idx=[36, 1021]
+  probes head=[[0, 1, -1, 255, 255, 255], [500, 0, 0, 0, 0, 0], [1000, 0, 0, 0, 0, 0]] tail=[[19500, 1, 701, 249, 0, 0]]
+### sweep/tape_b147_bot_s101 20000f
+  seq_equal=True  seq_sha_len=20000  seqSha256=8b821ad22b8c991f (SAME)
+  aggVideo A/B=1016381487/1016381487  distinct A/B=9366/9366  maxX A/B=1006/1006  hashed A/B=19998/19998  steps A/B=20002/20002
+  probes_equal=True (n=40)  routines A/B=918/919  erased A/B=59892/59892  errs A/B=0/0  dead/wild=False/None
+  unhashed frame idx=[36, 1021]
+  probes head=[[0, 1, -1, 255, 255, 255], [500, 0, 0, 0, 0, 0], [1000, 0, 0, 0, 0, 0]] tail=[[19500, 1, 954, 229, 0, 0]]
+### sweep/tape_b147_bot_s101 8000f +physOf 计数
+  seq_equal=True  seq_sha_len=8000  seqSha256=e3e1ca734e8227cd (SAME)
+  aggVideo A/B=4294478031/4294478031  distinct A/B=4108/4108  maxX A/B=715/715  hashed A/B=7998/7998  steps A/B=8002/8002
+  probes_equal=True (n=16)  routines A/B=918/919  erased A/B=59892/59892  errs A/B=0/0  dead/wild=False/None
+  physHits@0x1da47 A=5472 B=8208
+  unhashed frame idx=[36, 1021]
+  probes head=[[0, 1, -1, 255, 255, 255], [500, 0, 0, 0, 0, 0], [1000, 0, 0, 0, 0, 0]] tail=[[7500, 1, 712, 151, 7, 0]]
