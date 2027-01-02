@@ -27,7 +27,7 @@ issue #2 的 P5e25 审核（2027-01-02T01:32:48Z）第 4 节原文要求：
 |---|---|---|---|---|
 | `p5e25_8legs/` (甲) | 八枚 P5e14 形状腿全用现带子＋电池名册随动＋README 提案段 | **不动** | `bash p5e25_8legs/land.sh <WORKSHOP_ROOT> A <none\|smoke\|full>` | 段 264 仓内字节 git 档 `smoke rc=0 gates=27`；P5e28 补牙版非 git 档 `smoke rc=0 gates=26`（§4.1 T1b）；full（非 git 档）`rc=0`／`gates=57`／`wall=4215s`（`03:08:33Z`→`04:18:55Z`，`JOBS=8`；`gates.tsv` 58 行＝**57 ok＋1 na**，na 只有 `repo_clean`；八枚腿的 16 道门全 ok；`na_roster` 自证三元组 `tier=full／git=0／oracle=1`；`/tmp/p5e271/land_A_full`） |
 | `p5e25_8legs/` (乙) | 同上，但 `idiom-multispan-nmi` 一枚换 `tape_2p` | **动** `p5e2_game_xcheck_neg.js:110` 的 expect | `bash p5e25_8legs/land.sh <WORKSHOP_ROOT> B <none\|smoke\|full>` | 段 264 仓内字节 git 档 `smoke rc=0 gates=27`（与甲同门数，两档 `gates.tsv` 逐字节同值）；full（非 git 档）`rc=0`／`gates=57`／`wall=4313s`（`04:18:56Z`→`05:30:55Z`，`JOBS=8`；`gates.tsv` 与甲档**逐字节同值** `0cb440d5f6dc336a`，58 行＝57 ok＋1 na；`/tmp/p5e271/land_B_full`） |
-| `p5e29_stack/` （甲＋三道门／乙＋三道门） | **叠加**＝先落八枚腿（甲或乙）再接三道字段审计门；带两枚**按落后台阶字节重生成**的补丁（钉值 `EXP_FIELD_AUDIT_N` 随叠加改为 12） | 甲＋三道门＝**动**电池；乙＋三道门＝**动**电池＋仪器 | `bash p5e29_stack/land_stack.sh <WORKSHOP_ROOT> <A\|B> <none\|smoke\|full>` | ★实物自证＝`A smoke`／新鲜非 git 导出树 `rc=0`／`CI BATTERY ok gates=29 wall=63s`（`gates.tsv` 30 行＝29 ok＋1 na，na 只有 `repo_clean`）／`STACK_DONE ok … field_audit_n=12 battery_rc=0`（`/tmp/p5e275/logS3G`）；负对照见 §5.2。**叠加 full 未跑**（同机 full 只能一发，本批两发给了 git 档的八枚腿与三道门）⇒ 叠加 full 的 `60/61` 是**推演**不是实测 |
+| `p5e29_stack/` （甲＋三道门／乙＋三道门） | **叠加**＝先落八枚腿（甲或乙）再接三道字段审计门；带两枚**按落后台阶字节重生成**的补丁（钉值 `EXP_FIELD_AUDIT_N` 随叠加改为 12） | 甲＋三道门＝**动**电池；乙＋三道门＝**动**电池＋仪器 | `bash p5e29_stack/land_stack.sh <WORKSHOP_ROOT> <A\|B> <none\|smoke\|full>` | ★实物自证＝**甲/乙两档 smoke 都实测**（新鲜非 git 导出树，各 `rc=0`／`gates=29`／`STACK_DONE ok … field_audit_n=12 battery_rc=0`；甲 `wall=63s` 见 `/tmp/p5e275/logS3G`，乙 `wall=66s` 见 `../../evidence/p5e30_stack_ab.md` §1）＋两档 `gates.tsv` **逐字节同值** `df41fad483a0c53a`；负对照见 §5.2（含乙档那侧的 S1c）。**叠加 full 未跑**（同机 full 只能一发）⇒ 叠加 full 的 `60/61` 是**推演**不是实测 |
 | `p5e26_gate_proposal/` | 把段 263 那件只读审计器（负对照读数件的**字段语义级**对账）接成电池里常驻的三道门 | **动** `tools/ci_js_battery.sh` | `bash p5e26_gate_proposal/land_gate.sh <WORKSHOP_ROOT> <none\|smoke\|full>` | 仓内字节 git 档 `smoke rc=0 gates=30`（段 264 ⑥(3)＝该档首次 git 档实测）；P5e28 补牙版非 git 档 `smoke rc=0 gates=29`（§4.1 T5c）；full（非 git 档）`rc=0 gates=44 wall=4014s`（段 264 ⑫） |
 
 口径边界（照登，不许混引）：
@@ -126,15 +126,16 @@ issue #2 的 P5e25 审核（2027-01-02T01:32:48Z）第 4 节原文要求：
 | 2 | **判据常量**＝06 里 `EXP_FIELD_AUDIT_N=4` 是**单档 gate** 的名册枚数；八枚腿一落，`evidence/` 的 `p5e*_neg_*.json` 变 **12** 枚 | 把 06 用 `--fuzz=9` 整落到已落甲案的树上（`bash -n` 通过、也确实接上了三道门）再跑 smoke ⇒ `RED (跨枚) X2_expect_n 名册 12 枚 ⇔ 钉值 --expect-n=4`，连带 `p5e26_field_audit_evidence` 红（入库件 `evidence/p5e26_field_audit.json` 是按 4 枚导的）⇒ **光重生成补丁不够，钉值与入库件都得跟着改** |
 
 ⇒ 本 kit 的处理＝补丁按"先落甲/先落乙之后的字节"重生成**且把钉值改为 12**（`07_gate_on_A.patch`：`3bc6a779c603b3ab`→`287e11ce3edb906e`；`08_gate_on_B.patch`：`a0c9056ec0182d7d`→`a24beb4af27723ba`）；`land_stack.sh` STEP4 **同批重导** `evidence/p5e26_field_audit.json` 并重钉它的 sidecar（条数须 4，`--strict` 真校）。与单档 gate 的增量逐行比＝新增 23 行里 **22 行逐字节同**，唯一差异就是那枚钉值 4→12 ⇒ 三道门的语义在叠加档里一字未改。
-★两档的审计入库件**字节不同**（甲：`28fa56c5ddf9d851` — `CAUGHT=4,BLIND=2,EQUIVALENT=4,HANG=2`；乙按 `evidence/p5e26_field_audit.md` §7 预览应是 `CAUGHT=5,BLIND=1,…`）⇐ `idiom-multispan-nmi` 一枚两档判定不同所致 ⇒ **叠加档也是两本账**。
+★两档的审计入库件**字节不同且两份都已实测**（甲：`28fa56c5ddf9d851` — `CAUGHT=4,BLIND=2,EQUIVALENT=4,HANG=2`；乙：`13fca7c3adc064df` — `CAUGHT=5,BLIND=1,EQUIVALENT=4,HANG=2`，`checks_total` 两档均 186／`red=0`）⇐ 唯一 route 级差异＝`idiom-multispan-nmi` 甲 `BLIND`（600 帧，无分歧）／乙 `CAUGHT`（11000 帧，`firstFailFrame=3043`） ⇐ 乙独有的 `03_battery_ms_nmi_tape2p.patch`＋`04_instrument_expect_caught.patch` 给这条腿换了带子并改了角色（八枚读数件 8 枚里 **7 枚两档逐字节同**，唯一 DIFF 就是这一枚） ⇒ **叠加档也是两本账**，且**乙比甲少一枚盲区**（逐条对账见 `../../evidence/p5e30_stack_ab.md` §3）。
 
-### 5.2 叠加工装的负对照（六条＋一条自咬照登；根＝`git archive` 导出副本，日志 `/tmp/p5e275/controls3.log` 与树 `wsS*_*`）
+### 5.2 叠加工装的负对照（七条＋一条自咬照登；根＝`git archive` 导出副本，日志 `/tmp/p5e275/controls3.log` 与树 `wsS*_*`）
 | 号 | 场景 | 期望 | 实测 |
 |---|---|---|---|
 | S1 | 根上**已落甲案**再跑 `land_stack.sh A none` | 动手前拒绝 | `rc=1` `BASELINE_MISMATCH tools/ci_js_battery.sh got=3bc6a779c603b3ab want=f2989a0394feb82f`，且电池字节**前后同**（无副作用） |
 | S1b | 根上**已落三道门**再跑 | 动手前拒绝 | `rc=1` `BASELINE_MISMATCH got=3943525d329daaa5`，字节前后同 |
+| S1c | 根上**已落乙案**再跑 `land_stack.sh B none`（P5e30 补，与 S1 对称） | 动手前拒绝 | `rc=1` `BASELINE_MISMATCH got=a0c9056ec0182d7d want=f2989a0394feb82f`，电池字节**前同**、`*.rej`＝0 枚（`/tmp/p5e278/run_b.log`） |
 | S2 | 官方 06 硬打到已落甲案的树 | 半落坐实（§5.1 冲突 1 的素材） | `patch rc=1` ／ `FAILED hunks=2` ／ `rej=[ci_js_battery.sh.rej]` ／ 半落字节 `f2260774e0908f64` ／ `bash -n=ok` |
-| S3 | 绿跑 `land_stack.sh A smoke` | 绿 | `rc=0` ／ `CI BATTERY ok tier=smoke gates=29 wall=63s` ／ 九子门 `gates=9 rc=0` ／ 固定点 `CONVERGED_BOTH at iter=1` ／ `STACK_DONE ok` |
+| S3 | 绿跑 `land_stack.sh <A\|B> smoke`；本行是甲档那发。**乙档绿跑实测**（P5e30，同一句口径）见 `../../evidence/p5e30_stack_ab.md` §1，日志 `/tmp/p5e278/logF_V1` | 绿 | `rc=0` ／ `CI BATTERY ok tier=smoke gates=29 wall=63s` ／ 九子门 `gates=9 rc=0` ／ 固定点 `CONVERGED_BOTH at iter=1` ／ `STACK_DONE ok` |
 | S4 | `land_stack.sh <root> **C** none` | 动手前红 | `rc=1` `BAD_MODE C（须 A 或 B）`，日志**只 1 行**，电池仍 `f2989a0394feb82f` |
 | S5 | `land_stack.sh <root> A **zzz**` | 动手前红 | `rc=1` `BAD_TIER zzz（须 none|smoke|full）` |
 | S6 | 把 kit 里的 07 换成官方 06（拿错补丁） | **改任何字节之前**就红 | `rc=1` `KIT_PATCH_MISMATCH 07_gate_on_A.patch got=1ca1bebac2901a6d want=d72014b8d348e084`；日志里 `STEP1` 出现次数＝**0** ⇒ 连第一案都没起跑 |

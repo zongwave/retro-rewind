@@ -67,3 +67,10 @@ diff -u --label ci_js_battery.sh --label ci_js_battery.sh /tmp/base_battery.sh /
 
 ★口径：八枚腿的 16 道门**只进 full**（补丁 01 整段在 `if tier=full` 内）⇒ `smoke` 与"只落三道门"同门数；
 导出树没有 `.git` ⇒ `repo_clean` 记 NA 不计 PASS。
+
+★**两档 `smoke` 均已实测**（甲＝段 266 的 S3，`gates=29 wall=63s`；乙＝P5e30，`gates=29 wall=66s`，
+逐条账见 `../../evidence/p5e30_stack_ab.md` §1）⇒ 上表 `smoke 29/30` 这一行**两档都是实测**；
+`full 60/61` **仍是推演**（叠加 full 至今未跑）。
+★两档 smoke 的 `gates.tsv` **逐字节同值** `df41fad483a0c53a`（⇒ 两档差异只在落地字节与读数件，不在门名册），
+但两档**审计入库件字节不同**（甲 `28fa56c5ddf9d851` — `BLIND=2`／乙 `13fca7c3adc064df` — `BLIND=1`）
+＝STEP4 现算重导的派生物，本 kit 不入库。
