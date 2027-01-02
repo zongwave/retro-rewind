@@ -1,0 +1,59 @@
+{
+ "tool": "tools/p5e26_neg_field_audit.js",
+ "dir": "evidence",
+ "files": 4,
+ "checks_total": 66,
+ "red": 0,
+ "verdict_counts": {
+  "CAUGHT": 3,
+  "EQUIVALENT": 1
+ },
+ "instrument_sha_disk": "eacae86f0c7270795d613b6cb471110b0ac970b1aea34d4635d597444a3330ff",
+ "files_detail": [
+  {
+   "file": "p5e2_neg_compiled.json",
+   "route": "compiled",
+   "verdict": "CAUGHT",
+   "frames": 600,
+   "maxFirstFail": 300,
+   "firstFailFrame": 133,
+   "target": "game/gen/dd2.prg.gen.js",
+   "checks": 12,
+   "red": 0
+  },
+  {
+   "file": "p5e2_neg_translated.json",
+   "route": "translated",
+   "verdict": "CAUGHT",
+   "frames": 600,
+   "maxFirstFail": 300,
+   "firstFailFrame": 133,
+   "target": "translated/blocks.json",
+   "checks": 12,
+   "red": 0
+  },
+  {
+   "file": "p5e3_neg_idiom.json",
+   "route": "idiom",
+   "verdict": "CAUGHT",
+   "frames": 600,
+   "maxFirstFail": 0,
+   "firstFailFrame": 0,
+   "target": "idiom/shell.js",
+   "checks": 12,
+   "red": 0
+  },
+  {
+   "file": "p5e3_neg_idiomspan.json",
+   "route": "idiom-span",
+   "verdict": "EQUIVALENT",
+   "frames": 600,
+   "maxFirstFail": 300,
+   "firstFailFrame": null,
+   "target": "idiom/shell.js",
+   "checks": 12,
+   "red": 0
+  }
+ ],
+ "cross_detail": []
+}
