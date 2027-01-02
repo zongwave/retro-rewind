@@ -2069,7 +2069,7 @@ fn the_default_front_end_graph_walks_no_machine_but_the_oracle_graph_walks_all_f
 /// 并把★盲区★写进断言，免得这张表被读成"什么都有人比过"。
 ///
 /// 口径（★与旧账不同，故全部重测★）：只看 `sabotage-semantic` 里 `domain_*_tests.rs`
-/// 这 ★93★ 个文件（含本批新文件，故 1012 已含本批的证人与 37 枚挂起探针）。
+/// 这 ★94★ 个文件（含本批新文件，故 1016 已含本批的证人与 38 枚挂起探针）。
 /// ★【P337a】995 ⇒ 996／【P339】996 ⇒ 998／【P367a】件数 ★90 ⇒ 91★ 且 998 ⇒ ★1003★／
 /// 【P368a】件数仍是 ★91★、挂起探针仍是 ★37★、六个列总数一字未动，只有枚数 ★1003 ⇒ 1004★★：
 /// 【P368a】不是新件，只是往【P367a】那件里再添一枚证人（"瞄闸是另一本账"），所以★自指又断了半条★＝
@@ -2098,6 +2098,14 @@ fn the_default_front_end_graph_walks_no_machine_but_the_oracle_graph_walks_all_f
 /// ★同批把 `death` 那枚断言的文案改成如实描述★＝本列的判据是文本出现 `awaits_key` 或
 /// `KEYLOOP`，而停在按键圈＝★还没死、在等键★，旧文案"files that reach a death"把这一列
 /// 说窄了；★这只改文案，判据与枚数一字未动★（列的★定义★仍在上文那几行，没有在这里改）。
+/// ★【P371a】起"件数不变"的自指第四次断开★＝本批是一次★真的新件★
+/// ＝`domain_bomb_draw_handoff_tests.rs`（★绘制遍的弹壳检查到底会不会自己交人★＝issue #1 §4
+/// 验收项⑥的搜索批＋三枚证人），它的行现读
+/// `tests=4 ignored=1 page=true snap=true death=true restart=false` ⇒ 件数 ★93 ⇒ 94★、
+/// 枚数 ★1012 ⇒ 1016★、挂起探针 ★37 ⇒ 38★（★本批第一次把一枚★搜索探针★计入挂起册★）、
+/// `page` ★28 ⇒ 29★／`snap` ★39 ⇒ 40★／`death` ★38 ⇒ 39★ 三列各 +1，而
+/// `restart` ★35★／`page_death_restart` ★17★ 一字未动＝本批那三枚证人★没有一枚★跑重开，
+/// 也没有一枚动差分口径（它们比的是同一条腿的两趟骑法，不是新的差分面）。
 /// 列的定义是★字面串★口径而不是语义口径：`page` ＝文本出现 `hires_page`/`page_of(`/
 /// `.page().page()`/`framebuffer`；`snap` ＝出现 `snapshot()`；`death` ＝出现
 /// `awaits_key` 或 `KEYLOOP`；`restart` ＝出现 `restart`。
@@ -2107,7 +2115,7 @@ fn the_default_front_end_graph_walks_no_machine_but_the_oracle_graph_walks_all_f
 /// 它们的写法；②[`p336_battery_rows`] 自己的源码里就带着被数的这两枚标记，于是
 /// 995 与 37 里各有★一枚★出自仪器自身。要换口径就连旧账一起换，别在这里悄悄改定义。
 ///
-/// ★由此看清的两个盲区★：只有 28/93 个文件比过 framebuffer，比过状态 39 个，
+/// ★由此看清的两个盲区★：只有 29/94 个文件比过 framebuffer，比过状态 40 个，
 /// 二者＋死亡＋重开★同时★具备的只有 17 个；★0★ 个文件跑过真正的 WASM 产物（本环境
 /// 没有浏览器/node-wasm 运行时），所以 §2.6「Native 与 WASM 一致」在本批只到
 /// 「两枚前端共用同一枚 `Session::run_frame`」这一层（见证人③与模块 doc）。
@@ -2115,16 +2123,16 @@ fn the_default_front_end_graph_walks_no_machine_but_the_oracle_graph_walks_all_f
 fn the_double_backend_battery_census_lists_what_the_differential_compares() {
     let (rows, totals) = p336_battery_rows();
     assert_eq!(rows.len(), totals.files);
-    assert_eq!(totals.files, 93, "the battery gained or lost a file");
-    assert_eq!(totals.tests, 1012, "the battery's test count moved");
+    assert_eq!(totals.files, 94, "the battery gained or lost a file");
+    assert_eq!(totals.tests, 1016, "the battery's test count moved");
     assert_eq!(
-        totals.ignored, 37,
+        totals.ignored, 38,
         "the battery's ignored-probe count moved"
     );
-    assert_eq!(totals.page, 28, "files that compare a framebuffer");
-    assert_eq!(totals.snapshot, 39, "files that compare a DomainSnapshot");
+    assert_eq!(totals.page, 29, "files that compare a framebuffer");
+    assert_eq!(totals.snapshot, 40, "files that compare a DomainSnapshot");
     assert_eq!(
-        totals.death, 38,
+        totals.death, 39,
         "files that reach a death or wait in the key loop"
     );
     assert_eq!(totals.restart, 35, "files that reach a restart");

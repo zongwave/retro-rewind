@@ -21,6 +21,8 @@ mod semantic_routines;
 mod text_readout;
 
 #[cfg(test)]
+mod domain_bomb_draw_handoff_tests;
+#[cfg(test)]
 mod domain_bomb_draw_kill_ride_tests;
 #[cfg(test)]
 mod domain_bomb_drop_tests;
