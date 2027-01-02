@@ -1,0 +1,36 @@
+# P5e41 · 全 23 条纯控制器带 x 两条腿（A=committed bundle / B=tip 再生 bundle）逐帧双 digest 矩阵汇总
+# 生成器 evidence/p5e41_compare.py；原始 46 份 JSON 在仓外 /tmp/p5e41/out/
+tape                                   frames  videoSeqSha256(16) stateSeqSha256(16) verdict  physHitsA  physHitsB
+boottape_empty.json                      2998  5ff46267af298433  1467105430787c79  SAME            0          0
+sweep_tape_b147_attract.json            21998  f4d175f60de9690b  36bc1e393d595f6b  SAME        14261      21499
+sweep_tape_b147_bot_s101.json          119997  4bdc147067dd3f0f  fa08b27d44f1f1cf  SAME       115673     173510
+sweep_tape_b147_bot_s303.json          119997  dbe6713cd1785ada  ea751b07048dbc8a  SAME       115669     173506
+sweep_tape_b147_gameover2.json          51997  ea91b5dcd9a348ee  738f5d573eecd34a  SAME        24500      36753
+sweep_tape_b147_menu2p.json             12998  8205ef6267544759  7fa960085e4c43e7  SAME         5486       8275
+sweep_tape_b147_pause.json              25998  56204535c6f56164  1ad28789e0d7df78  SAME        13281      19926
+sweep_tape_b147_selmap.json             15998  dd8d80fbc92029aa  64b65c601ccc4cd5  SAME         7518      11277
+tape_2p.json                            10998  eda7cf0985fa87c7  9f48d898d84a664f  SAME         7849      11838
+tape_bot10.json                         59997  c3e1b60ed5f739c9  3d30f32f4c1d3a52  SAME        57423      86137
+tape_bot6.json                          89997  03af7165aff21371  ab905ea5787752e8  SAME        87426     131140
+tape_bot8_smoke.json                    14998  95cc3d4883981699  30a8fcf1ff46589c  SAME        11826      17740
+tape_bot9.json                          59997  cb9088c38152644d  a00456ac02e4a17a  SAME        39862      59795
+tape_fuzz.json                           3598  eff12227998213fe  97c1ffe7f3dddf07  SAME         1687       2547
+tape_fuzz_long.json                     19998  0c99882c1c225ede  ac6e43087c38e6f6  SAME         9634      14451
+tape_gameover.json                      20298  d6c85ab60610e6c3  774800e43f0f5e92  SAME        17184      25779
+tape_long.json                          19998  1d2332163f7c3d77  b1a78fddf0e34be2  SAME         9098      13657
+tape_menu.json                          16998  dbb3f0a79bb96e0d  6c99501fc668a8b1  SAME        10433      15650
+tape_pause.json                          3598  45276ff3fce32fdf  9cf305e80bfe8a31  SAME         1025       1538
+tape_play1.json                         59997  b39bd5ff7dd13e14  b9c4ca39d1d4e3ba  SAME        28682      43034
+tape_play1_12k.json                     11998  a8faaf2059fc96d7  b9c7653bd8384ec9  SAME         4987       7481
+tape_play2.json                         89997  a4330e2af6b26d47  39a46c605d41ca7b  SAME        86731     130098
+tape_script.json                         3598  a2fe611afbb979ea  eb96b876122443a4  SAME            0          0
+
+TAPE_PAIRS=23 FRAMES_PER_LEG=858046 VERDICT=ALL_SAME
+legs=46 errCount=0 dead=false wild=false notes=[] (46/46)
+state samples per leg = 179 (每 5000 帧一条 16 元组，两侧逐条同值)
+idiom routines: A leg all 918 / B leg all 919
+
+# 牙齿（合成变异，只在 /tmp/p5e41/C 克隆；tape_play2 8000f；B 参照 videoSeq=d3ddb217378d42cd stateSeq=8c65fc8a9eef1e97）
+C0 ppu.js 退成 589654f8 版  bundle 3db97e2324759a67  video d3ddb217378d42cd SAME / state 8c65fc8a9eef1e97 SAME  => 不可当牙齿
+T1 gen[$1D97C] STA $2005 写值 (a+1)&0xff  bundle 97e5a7d050e0fe55  video c252c6c49617b9a3 RED / state 8c65fc8a9eef1e97 GREEN
+T2 apu.js FRAME_PERIOD_4 29830->29831      bundle 3b25bc50a5e2e012  video d3ddb217378d42cd GREEN / state af57ab2268b67b15 RED
