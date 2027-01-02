@@ -261,21 +261,43 @@ async function boot(search) {
  * flip the default branch of engine.js back and this arm goes red on the engine word. */
 async function armDefault() {
   const dom = await boot("?debug");
+  /* 盲159 邻格【P360a】— this arm answered with bare `assert` calls: the first red threw
+   * on the spot and the other faces of the same arm were never walked. Reads stay outside
+   * the book and each assert gets its own face, so one red face cannot hand a garbage
+   * index to the next one — the weaker shape【P359】left in the host arms. */
+  const book = crossLedger("arm default", { unit: "face" });
   const s = () => dom.win.__sabotage.stats();
-  assert.equal(s().engine, "domain", "the shipped default is the domain core");
-  assert.equal(s().waiting, true, "the title waits for a key on every core");
-  assert.ok(
-    dom.els.status.textContent.includes("domain core (no emulator)"),
-    dom.els.status.textContent,
-  );
-  assert.ok(!dom.els.status.textContent.includes("—"), `unexpected notice: ${dom.els.status.textContent}`);
-  assert.ok(litPixels(dom.painted) > 0, "the title page must light up pixels through the host");
+  book.ask(`default engine word`, () => {
+    assert.equal(s().engine, "domain", "the shipped default is the domain core");
+  });
+  book.ask(`default title waits for a key`, () => {
+    assert.equal(s().waiting, true, "the title waits for a key on every core");
+  });
+  book.ask(`default status names the core`, () => {
+    assert.ok(
+      dom.els.status.textContent.includes("domain core (no emulator)"),
+      dom.els.status.textContent,
+    );
+  });
+  book.ask(`default status owes no notice`, () => {
+    assert.ok(!dom.els.status.textContent.includes("—"), `unexpected notice: ${dom.els.status.textContent}`);
+  });
+  book.ask(`default title lights pixels`, () => {
+    assert.ok(litPixels(dom.painted) > 0, "the title page must light up pixels through the host");
+  });
   press(dom, "y");
   release(dom, "y");
   pump(dom, 90);
-  assert.equal(s().waiting, false, "the domain core must leave the key loop");
-  assert.ok(s().cycles > 0, "the domain clock ticks in nominal frames");
-  assert.equal(s().cycles % 47700, 0, "a domain clock advances in whole nominal frames");
+  book.ask(`default leaves the key loop`, () => {
+    assert.equal(s().waiting, false, "the domain core must leave the key loop");
+  });
+  book.ask(`default clock advances`, () => {
+    assert.ok(s().cycles > 0, "the domain clock ticks in nominal frames");
+  });
+  book.ask(`default clock is nominal`, () => {
+    assert.equal(s().cycles % 47700, 0, "a domain clock advances in whole nominal frames");
+  });
+  book.flush(); /* ★盲159★ — every face has answered by here; only now may a red stop the arm. */
   console.log("  arm default        : domain · title lit · started");
 }
 
@@ -299,29 +321,52 @@ const RIDE_READINGS = {
  * browser API, and the status line says what that core cannot answer. */
 async function armDomain() {
   const dom = await boot("?debug&engine=domain");
+  /* 盲159 邻格【P360a】— this arm answered with bare `assert` calls: the first red threw
+   * on the spot and the other faces of the same arm were never walked. Reads stay outside
+   * the book and each assert gets its own face, so one red face cannot hand a garbage
+   * index to the next one — the weaker shape【P359】left in the host arms. */
+  const book = crossLedger("arm domain", { unit: "face" });
   const s = () => dom.win.__sabotage.stats();
   const status = dom.els.status.textContent;
-  assert.equal(s().engine, "domain", "?engine=domain must pick the domain core");
-  assert.ok(status.includes("no 6502") && status.includes("nominal") && status.includes("speaker"), status);
+  book.ask(`domain engine word`, () => {
+    assert.equal(s().engine, "domain", "?engine=domain must pick the domain core");
+  });
+  book.ask(`domain status names what it cannot answer`, () => {
+    assert.ok(status.includes("no 6502") && status.includes("nominal") && status.includes("speaker"), status);
+  });
   const titleLit = litPixels(dom.painted);
   const titleHash = dom.painted.hash;
-  assert.ok(titleLit > 0, "★the title text page must reach the canvas on the domain core too");
+  book.ask(`domain title lights pixels`, () => {
+    assert.ok(titleLit > 0, "★the title text page must reach the canvas on the domain core too");
+  });
   // ★【P212a】Zero here is a statement about the **title**, not about the core: the title
   // rides no frame body, so there is nothing to count. The old witness read the same zero
   // as proof that the domain core "is structurally empty"; the core has had a stream since
   // 【P212a】, and the arm below is what proves it.
-  assert.equal(s().spkr, 0, "a title that rides no frame body owes no strobe count");
+  book.ask(`domain title owes no strobe`, () => {
+    assert.equal(s().spkr, 0, "a title that rides no frame body owes no strobe count");
+  });
 
   press(dom, "y");
   release(dom, "y");
   pump(dom, 900);
-  assert.equal(s().waiting, false, "★the host's start keystroke must open a life on the domain core");
+  book.ask(`domain keystroke opens a life`, () => {
+    assert.equal(s().waiting, false, "★the host's start keystroke must open a life on the domain core");
+  });
   const cycles = s().cycles;
-  assert.ok(cycles > 0);
-  assert.equal(cycles % 47700, 0, "a domain clock advances in whole nominal frames");
+  book.ask(`domain clock advances`, () => {
+    assert.ok(cycles > 0);
+  });
+  book.ask(`domain clock is nominal`, () => {
+    assert.equal(cycles % 47700, 0, "a domain clock advances in whole nominal frames");
+  });
   const hiResLit = litPixels(dom.painted);
-  assert.ok(hiResLit > 0, "★the domain's own HIRES page must reach the canvas");
-  assert.notEqual(dom.painted.hash, titleHash, "playing must not still be showing the title picture");
+  book.ask(`domain HIRES lights pixels`, () => {
+    assert.ok(hiResLit > 0, "★the domain's own HIRES page must reach the canvas");
+  });
+  book.ask(`domain picture changes`, () => {
+    assert.notEqual(dom.painted.hash, titleHash, "playing must not still be showing the title picture");
+  });
   // ★【P212a】The point of this arm: with no emulator under the canvas the host still hears
   // the core. `spkr` is the count `main.js` accumulates from `spkr_toggle_count()` across
   // its pumps, so a non-zero number here means the whole chain works — session → backend →
@@ -331,40 +376,61 @@ async function armDomain() {
   // audio buffer stayed empty). Tooth: drop the tally in `DomainBackend::ride_frame` and
   // this goes back to zero.
   const strobes = s().spkr;
-  assert.ok(
-    strobes > 0,
-    "★the domain core must hand the host the strobe counts its frames cost (heard " +
-      `${strobes} across ${cycles / 47700} ridden frames)`,
-  );
+  book.ask(`domain hears strobes`, () => {
+    assert.ok(
+      strobes > 0,
+      "★the domain core must hand the host the strobe counts its frames cost (heard " +
+        `${strobes} across ${cycles / 47700} ridden frames)`,
+    );
+  });
   // Runaway check, and the ceiling is the model's own type rather than a pretty number:
   // `FrameSound` adds two `make_sounds` calls (nine reads each, $6CB8 runs X = 9..=1) to one
   // u8 rotor count, so a frame can cost at most 273. Measured reality is far quieter — the
   // Rust witness's busiest frame cost 49 — which is exactly why this catches a host that
   // republished the same frame over and over instead of pretending to know the average.
-  assert.ok(
-    strobes <= (cycles / 47700) * 273,
-    `${strobes} strobes over ${cycles / 47700} ridden frames is past what the model can cost ` +
-      "(2 x 9 reads + a u8 rotor count per frame) — the same frame is being counted again",
-  );
-  assert.match(dom.els.hud.textContent, /score \d+ · high \d+/, dom.els.hud.textContent);
+  book.ask(`domain strobes stay bounded`, () => {
+    assert.ok(
+      strobes <= (cycles / 47700) * 273,
+      `${strobes} strobes over ${cycles / 47700} ridden frames is past what the model can cost ` +
+        "(2 x 9 reads + a u8 rotor count per frame) — the same frame is being counted again",
+    );
+  });
+  book.ask(`domain HUD shows a scoreboard`, () => {
+    assert.match(dom.els.hud.textContent, /score \d+ · high \d+/, dom.els.hud.textContent);
+  });
   // ★【P340a】shape only, and knowingly so — this ride never fires, so the number here
   // is 0 either way. The live scoreboard is `armScore`'s job.
 
   press(dom, "r");
   pump(dom, 2);
-  assert.equal(s().engine, "domain", "R rebuilds on the same core; it does not switch cores");
-  assert.equal(s().waiting, true, "R goes back to the title");
-  assert.ok(litPixels(dom.painted) > 0, "the rebuilt title must draw again");
+  book.ask(`domain R keeps the core`, () => {
+    assert.equal(s().engine, "domain", "R rebuilds on the same core; it does not switch cores");
+  });
+  book.ask(`domain R returns to the title`, () => {
+    assert.equal(s().waiting, true, "R goes back to the title");
+  });
+  book.ask(`domain R redraws the title`, () => {
+    assert.ok(litPixels(dom.painted) > 0, "the rebuilt title must draw again");
+  });
   // ★【P341a】These four numbers used to exist only in whatever log the last run printed.
   // Pinning them costs nothing (this file already runs in CI, in both `Web host witness`
   // steps) and it means a drift in what the host actually draws/hears through the browser
   // API is now a red build instead of a diff nobody kept. Readings below were taken on
   // three pkgs that answer identically: the local default build, the local `oracle` build,
   // and the one GitHub Pages ships (a CI build, bound by a different rustc).
-  assert.equal(titleLit, RIDE_READINGS.titleLit, "how many pixels the title page draws");
-  assert.equal(cycles / 47700, RIDE_READINGS.frames, "how many nominal frames 900 pumps ride");
-  assert.equal(hiResLit, RIDE_READINGS.hiResLit, "how many pixels the played HIRES page draws");
-  assert.equal(strobes, RIDE_READINGS.strobes, "how many speaker strobes the host heard");
+  book.ask(`domain pinned title pixels`, () => {
+    assert.equal(titleLit, RIDE_READINGS.titleLit, "how many pixels the title page draws");
+  });
+  book.ask(`domain pinned frames`, () => {
+    assert.equal(cycles / 47700, RIDE_READINGS.frames, "how many nominal frames 900 pumps ride");
+  });
+  book.ask(`domain pinned hires pixels`, () => {
+    assert.equal(hiResLit, RIDE_READINGS.hiResLit, "how many pixels the played HIRES page draws");
+  });
+  book.ask(`domain pinned strobes`, () => {
+    assert.equal(strobes, RIDE_READINGS.strobes, "how many speaker strobes the host heard");
+  });
+  book.flush(); /* ★盲159★ — every face has answered by here; only now may a red stop the arm. */
   console.log(
     `  arm domain         : domain · title lit ${titleLit} · rode ${cycles / 47700} frames · ` +
       `hires lit ${hiResLit} · heard ${strobes} strobes`,
@@ -567,6 +633,8 @@ function crossLedger(arm, opts = {}) {
     },
     /** ★盲156【P356a】★ — which arm this book belongs to; the tail pins the roster by it. */
     name: () => arm,
+    /** 盲159【P360a】— the tail's "never flushed" sentence has to say which kind of book it is short of. */
+    unitName: () => unit,
     count: () => rows.length,
     walkCount: () => walked,
     /** ★盲154★ — every red this ledger holds, ★including★ the rows `flush` folds out of its message. */
@@ -597,8 +665,8 @@ function crossLedger(arm, opts = {}) {
       });
       assert.fail(
         `★${rows.length} per-${unit} claim(s) red on ${cores.length} walked ${unit}(s) in ${arm} ` +
-          `(${cores.map((k) => `${k} ${tally.get(k)}`).join(" · ")}) — every core was asked before ` +
-          `this line, so no red face depends on the order the cores happen to be walked in★ (盲153)\n` +
+          `(${cores.map((k) => `${k} ${tally.get(k)}`).join(" · ")}) — every ${unit} was asked before ` +
+          `this line, so no red face depends on the order the ${unit}s happen to be walked in★ (盲153)\n` +
           shown.map((r, i) => `      [${i + 1}] ${r}`).join("\n"),
       );
     },
@@ -912,6 +980,25 @@ function crossLedger(arm, opts = {}) {
   );
   assert.ok(!faceMessage.includes("per-core"),
     `★a face book must not call its keys cores — saw \`${faceMessage.slice(0, 110)}\`★ (盲159)`,
+  );
+  assert.equal(
+    faced.unitName(),
+    "face",
+    `★a face book must be able to ★say★ it is a face book — unitName() answered `
+      + faced.unitName() + `★ (盲159)`,
+  );
+  assert.equal(
+    named.unitName(),
+    "core",
+    `★the default unit must still read as core — unitName() answered `
+      + named.unitName() + `★ (盲159)`,
+  );
+  /* ★盲159【P360a】★ — five more arms now book by face, so the ★closing★ half of that sentence
+   * matters too: it used to promise "every core was asked" even about a book of faces. */
+  assert.ok(
+    /every face was asked/.test(faceMessage) && !/every core was asked/.test(faceMessage),
+    `★a face book must close with "every face was asked" — saw ` +
+      `\`${faceMessage.slice(0, 150)}\`★ (盲159)`,
   );
   assert.ok(
     LEDGERS.every((l) => l.finished() === false) && LEDGERS.length === 0,
@@ -2877,33 +2964,55 @@ function armHostOrder() {
 
 async function armStalePkg() {
   const real = pkg.SabotageWasm.domain;
+  /* 盲159 邻格【P360a】— this arm answered with bare `assert` calls: the first red threw
+   * on the spot and the other faces of the same arm were never walked. Reads stay outside
+   * the book and each assert gets its own face, so one red face cannot hand a garbage
+   * index to the next one — the weaker shape【P359】left in the host arms. */
+  const book = crossLedger("arm stale pkg", { unit: "face" });
   delete pkg.SabotageWasm.domain;
   try {
     if (flavour()) {
 
       const dom = await boot("?debug&engine=domain");
       const s = () => dom.win.__sabotage.stats();
-      assert.equal(s().engine, "semantic", "★a stale pkg must fall back, not crash");
-      assert.ok(dom.els.status.textContent.includes("SabotageWasm.domain"), dom.els.status.textContent);
-      assert.ok(litPixels(dom.painted) > 0, "the fallback must still draw a title");
+      book.ask(`stale ask falls back`, () => {
+        assert.equal(s().engine, "semantic", "★a stale pkg must fall back, not crash");
+      });
+      book.ask(`stale ask names the missing constructor`, () => {
+        assert.ok(dom.els.status.textContent.includes("SabotageWasm.domain"), dom.els.status.textContent);
+      });
+      book.ask(`stale ask draws a title`, () => {
+        assert.ok(litPixels(dom.painted) > 0, "the fallback must still draw a title");
+      });
       press(dom, "y");
       release(dom, "y");
       pump(dom, 90);
-      assert.equal(s().waiting, false, "the fallback must still be playable");
+      book.ask(`stale ask stays playable`, () => {
+        assert.equal(s().waiting, false, "the fallback must still be playable");
+      });
       // ★【P275a】The default with no `?engine=` word falls back the same way, and
       // says so: the notice names the missing constructor and the core it substituted.
       const def = await boot("?debug");
       const ds = () => def.win.__sabotage.stats();
-      assert.equal(ds().engine, "semantic", "★the default must fall back on a stale pkg, not crash");
-      assert.ok(
-        def.els.status.textContent.includes("SabotageWasm.domain"),
-        def.els.status.textContent,
-      );
-      assert.ok(litPixels(def.painted) > 0, "the default fallback must still draw a title");
+      book.ask(`stale default falls back`, () => {
+        assert.equal(ds().engine, "semantic", "★the default must fall back on a stale pkg, not crash");
+      });
+      book.ask(`stale default names the missing constructor`, () => {
+        assert.ok(
+          def.els.status.textContent.includes("SabotageWasm.domain"),
+          def.els.status.textContent,
+        );
+      });
+      book.ask(`stale default draws a title`, () => {
+        assert.ok(litPixels(def.painted) > 0, "the default fallback must still draw a title");
+      });
       press(def, "y");
       release(def, "y");
       pump(def, 90);
-      assert.equal(ds().waiting, false, "the default fallback must still be playable");
+      book.ask(`stale default stays playable`, () => {
+        assert.equal(ds().waiting, false, "the default fallback must still be playable");
+      });
+  book.flush(); /* ★盲159★ — every face has answered by here; only now may a red stop the arm. */
       console.log(
         "  arm stale pkg      : asked+default fell back to semantic, notices shown, playable",
       );
@@ -2917,11 +3026,21 @@ async function armStalePkg() {
       for (const search of ["?debug&engine=domain", "?debug"]) {
         const dom = await boot(search);
         const status = dom.els.status.textContent;
-        assert.ok(status.includes("no core available"), `must refuse visibly, not crash: ${status}`);
-        assert.ok(status.includes("oracle"), `the refusal must name the missing feature: ${status}`);
-        assert.equal(dom.win.__sabotage.stats().cycles, 0, "nothing may ride a core that does not exist");
-        assert.equal(litPixels(dom.painted), 0, "a refusal draws no pixels");
+        const tag = search === "?debug" ? "default" : "ask";
+        book.ask(`stale ${tag} refuses visibly`, () => {
+          assert.ok(status.includes("no core available"), `must refuse visibly, not crash: ${status}`);
+        });
+        book.ask(`stale ${tag} names the missing feature`, () => {
+          assert.ok(status.includes("oracle"), `the refusal must name the missing feature: ${status}`);
+        });
+        book.ask(`stale ${tag} rides no core`, () => {
+          assert.equal(dom.win.__sabotage.stats().cycles, 0, "nothing may ride a core that does not exist");
+        });
+        book.ask(`stale ${tag} draws no pixels`, () => {
+          assert.equal(litPixels(dom.painted), 0, "a refusal draws no pixels");
+        });
       }
+  book.flush(); /* ★盲159★ — every face has answered by here; only now may a red stop the arm. */
       console.log("  arm stale pkg      : no domain + no oracle -> visible refusal, page stays up");
     }
   } finally {
@@ -2933,8 +3052,18 @@ async function armStalePkg() {
  * **default** (now the domain core), visibly. */
 async function armTypo() {
   const dom = await boot("?debug&engine=domian");
-  assert.equal(dom.win.__sabotage.stats().engine, "domain");
-  assert.ok(dom.els.status.textContent.includes("unknown ?engine="), dom.els.status.textContent);
+  /* 盲159 邻格【P360a】— this arm answered with bare `assert` calls: the first red threw
+   * on the spot and the other faces of the same arm were never walked. Reads stay outside
+   * the book and each assert gets its own face, so one red face cannot hand a garbage
+   * index to the next one — the weaker shape【P359】left in the host arms. */
+  const book = crossLedger("arm typo", { unit: "face" });
+  book.ask(`typo uses the default core`, () => {
+    assert.equal(dom.win.__sabotage.stats().engine, "domain");
+  });
+  book.ask(`typo shows a visible notice`, () => {
+    assert.ok(dom.els.status.textContent.includes("unknown ?engine="), dom.els.status.textContent);
+  });
+  book.flush(); /* ★盲159★ — every face has answered by here; only now may a red stop the arm. */
   console.log("  arm typo           : domain + visible notice");
 }
 
@@ -2948,45 +3077,74 @@ async function armTypo() {
 async function armOracleAsk() {
   const dom = await boot("?debug&engine=semantic");
   const s = () => dom.win.__sabotage.stats();
+  /* 盲159 邻格【P360a】— this arm answered with bare `assert` calls: the first red threw
+   * on the spot and the other faces of the same arm were never walked. Reads stay outside
+   * the book and each assert gets its own face, so one red face cannot hand a garbage
+   * index to the next one — the weaker shape【P359】left in the host arms. */
+  const book = crossLedger("arm oracle ask", { unit: "face" });
   const status = dom.els.status.textContent;
-  assert.ok(s().waiting, "the title waits for a key whichever answer this pkg gives");
-  assert.ok(litPixels(dom.painted) > 0, "the title must reach the canvas either way");
+  book.ask(`oracle ask title waits`, () => {
+    assert.ok(s().waiting, "the title waits for a key whichever answer this pkg gives");
+  });
+  book.ask(`oracle ask title lights pixels`, () => {
+    assert.ok(litPixels(dom.painted) > 0, "the title must reach the canvas either way");
+  });
   press(dom, "y");
   release(dom, "y");
   pump(dom, 90);
-  assert.equal(s().waiting, false, "whatever the page answered, it must be playable");
-  assert.ok(s().cycles > 0, "riding a life must advance the core clock");
+  book.ask(`oracle ask stays playable`, () => {
+    assert.equal(s().waiting, false, "whatever the page answered, it must be playable");
+  });
+  book.ask(`oracle ask clock moves`, () => {
+    assert.ok(s().cycles > 0, "riding a life must advance the core clock");
+  });
   if (flavour()) {
-    assert.equal(
-      s().engine,
-      "semantic",
-      "★a pkg that links a machine must answer a machine ask with the machine",
-    );
-    assert.ok(!status.includes("—"), `an answered request owes the user no notice: ${status}`);
-    assert.equal(
-      s().cycles,
-      RIDE_READINGS.oracleAskCycles.oracle,
-      "bus cycles 90 pumps ride through the machine core",
-    );
+    book.ask(`oracle ask answers with the machine`, () => {
+      assert.equal(
+        s().engine,
+        "semantic",
+        "★a pkg that links a machine must answer a machine ask with the machine",
+      );
+    });
+    book.ask(`oracle ask owes no notice`, () => {
+      assert.ok(!status.includes("—"), `an answered request owes the user no notice: ${status}`);
+    });
+    book.ask(`oracle ask machine cycles pinned`, () => {
+      assert.equal(
+        s().cycles,
+        RIDE_READINGS.oracleAskCycles.oracle,
+        "bus cycles 90 pumps ride through the machine core",
+      );
+    });
+  book.flush(); /* ★盲159★ — every face has answered by here; only now may a red stop the arm. */
     console.log(
       `  arm oracle ask     : semantic · rode ${s().cycles} bus cycles · no notice (pkg has oracle)`,
     );
   } else {
-    assert.equal(
-      s().engine,
-      "domain",
-      "★a pkg built without `oracle` must degrade visibly, never silently, never crash",
-    );
-    assert.ok(status.includes("oracle"), `the notice must name the missing feature: ${status}`);
-    assert.ok(
-      status.includes("domain core"),
-      `the notice must say what it rides instead: ${status}`,
-    );
-    assert.equal(
-      s().cycles,
-      RIDE_READINGS.oracleAskCycles.plain,
-      "nominal cycles 90 pumps ride after visibly degrading",
-    );
+    book.ask(`oracle ask degrades visibly`, () => {
+      assert.equal(
+        s().engine,
+        "domain",
+        "★a pkg built without `oracle` must degrade visibly, never silently, never crash",
+      );
+    });
+    book.ask(`oracle ask names the missing feature`, () => {
+      assert.ok(status.includes("oracle"), `the notice must name the missing feature: ${status}`);
+    });
+    book.ask(`oracle ask names what it rides`, () => {
+      assert.ok(
+        status.includes("domain core"),
+        `the notice must say what it rides instead: ${status}`,
+      );
+    });
+    book.ask(`oracle ask nominal cycles pinned`, () => {
+      assert.equal(
+        s().cycles,
+        RIDE_READINGS.oracleAskCycles.plain,
+        "nominal cycles 90 pumps ride after visibly degrading",
+      );
+    });
+  book.flush(); /* ★盲159★ — every face has answered by here; only now may a red stop the arm. */
     console.log(
       `  arm oracle ask     : asked semantic -> domain + visible oracle notice · rode ` +
         `${s().cycles} nominal cycles (pkg lacks oracle)`,
@@ -3013,8 +3171,10 @@ for (const arm of ARM_ROSTER) {
 assert.equal(
   LEDGERS.filter((l) => !l.finished()).length,
   0,
-  `★${LEDGERS.filter((l) => !l.finished()).length} per-core ledger(s) never flushed — their reds would` +
-    ` have been collected and thrown away★ (盲153)`,
+  `★${LEDGERS.filter((l) => !l.finished()).length} ledger(s) never flushed — ` +
+    `${LEDGERS.filter((l) => !l.finished() && l.unitName() === "core").length} per-core, ` +
+    `${LEDGERS.filter((l) => !l.finished() && l.unitName() === "face").length} per-face — their reds` +
+    ` would have been collected and thrown away★ (盲153 盲159)`,
 );
 /* ★盲154★ — folded-detail accounting for the ★roster★ (the self-test's scratch ledger deliberately
  * stays out of it, so counting that one here would be a false red). Every folded red has to have been
@@ -3081,8 +3241,8 @@ const foldTally = () => LEDGERS.concat(FOLD_BOOKS)
 assert.equal(
   roster(),
   flavour()
-    ? "arm cross core:4/0/0 arm cross order:4/0/0 arm cross screen:4/0/0 arm high score:4/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm score:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2"
-    : "arm high score:2/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm score:1/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2",
+    ? "arm cross core:4/0/0 arm cross order:4/0/0 arm cross screen:4/0/0 arm default:8/0/0 arm domain:19/0/0 arm high score:4/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:7/0/0 arm score:2/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2"
+    : "arm default:8/0/0 arm domain:19/0/0 arm high score:2/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:8/0/0 arm score:1/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2",
   `★the walk/fold book must read arm by arm, not as a sum — saw \`${roster()}\`★ ` +
     `(盲156 盲157)`,
 );
