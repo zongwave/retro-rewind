@@ -136,6 +136,8 @@ mod domain_rules_tests;
 #[cfg(test)]
 mod domain_saboteur_tests;
 #[cfg(test)]
+mod domain_score_denomination_tests;
+#[cfg(test)]
 mod domain_score_draw_tests;
 #[cfg(test)]
 mod domain_score_reduce_tests;

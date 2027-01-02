@@ -2069,11 +2069,15 @@ fn the_default_front_end_graph_walks_no_machine_but_the_oracle_graph_walks_all_f
 /// 并把★盲区★写进断言，免得这张表被读成"什么都有人比过"。
 ///
 /// 口径（★与旧账不同，故全部重测★）：只看 `sabotage-semantic` 里 `domain_*_tests.rs`
-/// 这 ★90★ 个文件（含本批新文件，故 995 已含本批的 5 枚证人与 5 枚挂起探针）。
-/// ★【P337a】995 ⇒ 996／【P339】996 ⇒ 998★：两批的变动都只有"本文件多出证人"——
-/// 【P337a】多出证人④b（依赖图走查），【P339】多出证人⑥⑦（CI 步骤的工作目录账与它的对照）。
-/// 件数仍是 90、挂起探针仍是 37、下面四列一个都没动——这条自指本身就是"只加了证人、
-/// 没动差分"的证据。列的
+/// 这 ★91★ 个文件（含本批新文件，故 1003 已含本批的证人与 37 枚挂起探针）。
+/// ★【P337a】995 ⇒ 996／【P339】996 ⇒ 998／【P367a】件数 ★90 ⇒ 91★ 且 998 ⇒ ★1003★★：
+/// 【P337a】多出证人④b（依赖图走查），【P339】多出证人⑥⑦（CI 步骤的工作目录账与它的对照）——
+/// 那两批"件数仍是 90、挂起探针仍是 37、下面四列一个都没动"这条自指本身就是"只加了证人、
+/// 没动差分"的证据。★【P367a】起这条自指断了，照登★＝本批是一次★真的新件★
+/// ＝`domain_score_denomination_tests.rs`（★面额账★，5 枚证人），它的行现读
+/// `tests=5 ignored=0 page=false snap=true death=true restart=false` ⇒ 只有 `snap` ★37 ⇒ 38★
+/// 与 `death` ★35 ⇒ 36★ 两列各 +1，`page`／`restart`／`page_death_restart` 一字未动＝
+/// 本件比的是★分数逐帧差与炸弹记录★，既不碰 framebuffer 也不碰重开。列的
 /// 定义是★字面串★口径而不是语义口径：`page` ＝文本出现 `hires_page`/`page_of(`/
 /// `.page().page()`/`framebuffer`；`snap` ＝出现 `snapshot()`；`death` ＝出现
 /// `awaits_key` 或 `KEYLOOP`；`restart` ＝出现 `restart`。
@@ -2091,15 +2095,15 @@ fn the_default_front_end_graph_walks_no_machine_but_the_oracle_graph_walks_all_f
 fn the_double_backend_battery_census_lists_what_the_differential_compares() {
     let (rows, totals) = p336_battery_rows();
     assert_eq!(rows.len(), totals.files);
-    assert_eq!(totals.files, 90, "the battery gained or lost a file");
-    assert_eq!(totals.tests, 998, "the battery's test count moved");
+    assert_eq!(totals.files, 91, "the battery gained or lost a file");
+    assert_eq!(totals.tests, 1003, "the battery's test count moved");
     assert_eq!(
         totals.ignored, 37,
         "the battery's ignored-probe count moved"
     );
     assert_eq!(totals.page, 26, "files that compare a framebuffer");
-    assert_eq!(totals.snapshot, 37, "files that compare a DomainSnapshot");
-    assert_eq!(totals.death, 35, "files that reach a death");
+    assert_eq!(totals.snapshot, 38, "files that compare a DomainSnapshot");
+    assert_eq!(totals.death, 36, "files that reach a death");
     assert_eq!(totals.restart, 35, "files that reach a restart");
     assert_eq!(
         totals.page_death_restart, 17,
