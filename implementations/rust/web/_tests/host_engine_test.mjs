@@ -481,6 +481,25 @@ const SCORE_SCRIPT_B = {
   semantic: { firstKill: 236, kills: 7, costs: 28, max: 11, maxAt: 1099, final: 7 },
 };
 
+/** ★盲136 的第三本账（生命段＝★开局相位★）【P363a】★ — 【P362a】 换了节拍，本批换这条表上
+ * ★另一枚自由参数★：节拍仍是 `SCORE_CADENCE_B`、窗口仍是 `SCORE_PUMPS`，只在★首扣之前空放
+ * `SCORE_PHASE_C` 泵★（`i >= phase` 才让节拍起跑）⇒ 同一枚核、同一把尺子、同一套逐笔规则、
+ * 同一枚窗口长度，只有"第一扳机落在第几泵"被挪了一格。实测（`/tmp/p363/mk_probe.py` ⇒
+ * `/tmp/p363/probe_oracle.log`，相位 0／1／2 各跑一遍）＝★相位 1 两枚核全净★且六枚读数逐枚
+ * 不同于相位 0（A 本）与相位 1 的节拍 B 本 ⇒ 相位配得上第三本账。
+ *
+ * ★★随本批一起入账的一条硬话（不得读成普适定律）★★：探针里★相位 2★ 出现过 `badPos = 1`＝
+ * ★一枚泵里一次涨 `+10`★（两枚同泵击杀被折进同一笔）⇒ "涨必恰 `+5`、落必恰 `−1`" 是★在这张
+ * 表钉死的节拍与相位上逐笔成立★的账，★不是恒真命题★。所以下面那枚 `盲136C-single` 面只准
+ * 说"第三本账这一枚相位上没有任何一泵付双份"，谁要把这句写成普适规则，就是越口认领。
+ * 另注＝`kills` 这枚读数在相位 C 与节拍 B 上★实测相等★（domain 4／semantic 7）＝巧合不是
+ * 规律，故此处★不立 `notEq`★（立了就是把巧合当定律），只由两本账各自的表钉住。 */
+const SCORE_PHASE_C = 1;
+const SCORE_SCRIPT_C = {
+  domain: { firstKill: 219, kills: 4, costs: 19, max: 5, maxAt: 219, final: 1 },
+  semantic: { firstKill: 217, kills: 7, costs: 29, max: 19, maxAt: 825, final: 6 },
+};
+
 /* -------------------------------------------------------------------- life opening (盲148) */
 /** ★盲148【P347a】★ — 【P346a】 read the opening in `armCrossOrder` only and said so: the other
  * arms fed a fixed `pump(dom, 10)` / `pumpIn(c.dom, 10)` and never counted the pump the key loop
@@ -1502,6 +1521,178 @@ async function armScore() {
       book.notEq(
         keyB, sb().score, want.final,
         `★盲136B-vs-A — and end the ride on a DIFFERENT board (both read ${sb().score})`,
+      );
+    });
+
+    /* ★盲136 的第三本账【P363a】★ — 第三枚自由参数＝★开局相位★（见 `SCORE_SCRIPT_C`）：★另开
+     * 一次 boot★ ⇒ A／B 两本账的 HUD 与高分一律不被它碰；★另开一次 walk★ ⇒ 三本账互不吃对方
+     * 的红（盲153 那条从"核之间"经"账本之间"再挪一格）。 */
+    const wantC = SCORE_SCRIPT_C[engine];
+    const keyC = `${engine} 相位 C`;
+    const domC = await boot(`?debug&engine=${engine}`);
+    const sc = () => domC.win.__sabotage.stats();
+    book.ask(keyC, () => {
+      book.eq(
+        keyC,
+        sc().engine,
+        engine,
+        `?engine=${engine} must answer the third ledger with that core too`,
+      );
+      press(domC, "y");
+      release(domC, "y");
+      /* 同一枚开局 helper＝第三本账不能靠"开局换了一把尺"占任何便宜（盲148）。 */
+      openLife(engine, (n) => pump(domC, n), sc, () => domC.els.status.textContent, book);
+      book.eq(keyC, sc().score, 0, "the third ledger opens at zero too");
+      let last = 0;
+      let kills = 0;
+      let costs = 0;
+      let max = 0;
+      let maxAt = -1;
+      let firstKill = -1;
+      let hudMismatches = 0;
+      let keyLoops = 0;
+      let doublePay = 0;
+      for (let i = 0; i < SCORE_PUMPS; i += 1) {
+        if (
+          i >= SCORE_PHASE_C
+          && (i - SCORE_PHASE_C) % SCORE_CADENCE_B[0] < SCORE_CADENCE_B[1]
+        ) press(domC, " ");
+        else release(domC, " ");
+        pump(domC, 1);
+        const score = sc().score;
+        const hud = /^score (\d+) · high (\d+)$/.exec(domC.els.hud.textContent);
+        if (!hud || Number(hud[1]) !== score || Number(hud[2]) !== sc().highScore) hudMismatches += 1;
+        if (sc().waiting) keyLoops += 1;
+        if (score !== last) {
+          const delta = score - last;
+          if (delta > 0) {
+            book.eq(
+              keyC,
+              delta,
+              SCORE_KILL_PAYS,
+              `★盲136C-rule — pump ${i}: on the ★opening phase★ ledger a downed flier must still pay ` +
+                `exactly ${SCORE_KILL_PAYS}, got ${delta} (照登：相位 2 实测能折出 +10 ⇒ 这条只钉本表这枚相位)`,
+            );
+            if (delta !== SCORE_KILL_PAYS) doublePay += 1;
+            kills += 1;
+            if (firstKill < 0) firstKill = i;
+          } else {
+            book.eq(
+              keyC,
+              -delta,
+              SCORE_SHOT_COSTS,
+              `★盲136C-rule — pump ${i}: on the ★opening phase★ ledger a round must still cost exactly ` +
+                `${SCORE_SHOT_COSTS}, got ${-delta}`,
+            );
+            costs += 1;
+          }
+          if (score > max) {
+            max = score;
+            maxAt = i;
+          }
+          last = score;
+        }
+      }
+      book.eq(
+        keyC,
+        hudMismatches,
+        0,
+        `★盲136C-hud — the HUD must print its own core's score on every pump of the ★opening phase★ ` +
+          `ledger too (${hudMismatches} pumps did not)`,
+      );
+      book.eq(
+        keyC,
+        keyLoops,
+        0,
+        `★盲136C-life — the opening phase must stay inside one life as well, or the six numbers below ` +
+          `describe something else (read ${keyLoops} key-loop pumps)`,
+      );
+      book.eq(
+        keyC,
+        doublePay,
+        0,
+        `★盲136C-single — no pump of the ★opening phase★ ledger may pay two kills at once (read ` +
+          `${doublePay}; 照登：这是★本枚相位★的账，相位 2 实测 = 1)`,
+      );
+      book.eq(
+        keyC,
+        firstKill,
+        wantC.firstKill,
+        `★盲136C-first — which pump the FIRST downed flier lands on after ★one idle pump★ (read ` +
+          `${firstKill}, pinned ${wantC.firstKill})`,
+      );
+      book.eq(
+        keyC, kills, wantC.kills,
+        `★盲136C-kills — how many fliers the ★opening phase★ ledger downed (read ${kills}, pinned ${wantC.kills})`,
+      );
+      book.eq(
+        keyC, costs, wantC.costs,
+        `★盲136C-costs — how many rounds it paid for (read ${costs}, pinned ${wantC.costs})`,
+      );
+      book.eq(
+        keyC, max, wantC.max,
+        `★盲136C-max — the highest score the ★opening phase★ ledger ever showed (read ${max}, pinned ${wantC.max})`,
+      );
+      book.eq(
+        keyC, maxAt, wantC.maxAt,
+        `★盲136C-maxAt — and the pump it reached that peak on (read ${maxAt}, pinned ${wantC.maxAt})`,
+      );
+      book.eq(
+        keyC,
+        sc().score,
+        wantC.final,
+        `★盲136C-final — where the ★opening phase★ ride ends (read ${sc().score}, pinned ${wantC.final})`,
+      );
+      /* ★第三本账必须真是第三本★ — 与★节拍 B★ 逐枚不相等的只有五枚（`kills` 实测相等＝巧合，
+       * 故不在其列），与★A 本★逐枚不相等的有六枚。牙表把相位退回 0 的那一枚（`phase-0-as-C`）
+       * 必须当场撞上这两组 notEq：那才是"换个开局相位"这五个字在承重。 */
+      book.notEq(
+        keyC, firstKill, wantB.firstKill,
+        `★盲136C-vs-B — the opening phase must reach its first kill on a DIFFERENT pump than the ` +
+          `second cadence did on its own (both read ${firstKill} ⇒ two ledgers collapsed into one)`,
+      );
+      book.notEq(
+        keyC, costs, wantB.costs,
+        `★盲136C-vs-B — and pay for a DIFFERENT number of rounds than cadence B (both read ${costs})`,
+      );
+      book.notEq(
+        keyC, max, wantB.max,
+        `★盲136C-vs-B — and peak at a DIFFERENT score than cadence B (both read ${max})`,
+      );
+      book.notEq(
+        keyC, maxAt, wantB.maxAt,
+        `★盲136C-vs-B — peaking on a DIFFERENT pump than cadence B (both read ${maxAt})`,
+      );
+      book.notEq(
+        keyC, sc().score, wantB.final,
+        `★盲136C-vs-B — and end the ride on a DIFFERENT board than cadence B (both read ${sc().score})`,
+      );
+      book.notEq(
+        keyC, firstKill, want.firstKill,
+        `★盲136C-vs-A — the opening phase must reach its first kill on a DIFFERENT pump than the ` +
+          `first cadence did (both read ${firstKill})`,
+      );
+      book.notEq(
+        keyC, kills, want.kills,
+        `★盲136C-vs-A — and down a DIFFERENT number of fliers than cadence A (both read ${kills})`,
+      );
+      book.notEq(
+        keyC, costs, want.costs,
+        `★盲136C-vs-A — and pay for a DIFFERENT number of rounds than cadence A (both read ${costs})`,
+      );
+      book.notEq(
+        keyC, max, want.max,
+        `★盲136C-vs-A — and peak at a DIFFERENT score than cadence A (both read ${max})`,
+      );
+      book.notEq(
+        keyC, maxAt, want.maxAt,
+        `★盲136C-vs-A — peaking on a DIFFERENT pump than cadence A (both read ${maxAt})`,
+      );
+      book.notEq(
+        keyC,
+        sc().score,
+        want.final,
+        `★盲136C-vs-A — and end the ride on a DIFFERENT board than cadence A (both read ${sc().score})`,
       );
     });
   }
@@ -3589,8 +3780,8 @@ const foldTally = () => LEDGERS.concat(FOLD_BOOKS)
 assert.equal(
   roster(),
   flavour()
-    ? "arm cross core:4/0/0 arm cross order:4/0/0 arm cross screen:4/0/0 arm default:8/0/0 arm domain:19/0/0 arm high score:6/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:7/0/0 arm score:4/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2"
-    : "arm default:8/0/0 arm domain:19/0/0 arm high score:3/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:8/0/0 arm score:2/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2",
+    ? "arm cross core:4/0/0 arm cross order:4/0/0 arm cross screen:4/0/0 arm default:8/0/0 arm domain:19/0/0 arm high score:6/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:7/0/0 arm score:6/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2"
+    : "arm default:8/0/0 arm domain:19/0/0 arm high score:3/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:8/0/0 arm score:3/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2",
   `★the walk/fold book must read arm by arm, not as a sum — saw \`${roster()}\`★ ` +
     `(盲156 盲157)`,
 );
