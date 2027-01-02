@@ -36,6 +36,7 @@ P="$(cd "$K/.." && pwd)"                       # tools/proposals
 LOGDIR="${LOGDIR:-$(mktemp -d "${TMPDIR:-/tmp}/dd2_land_stack_${MODE}_${TIER}_XXXXXX")}"
 LOG="$LOGDIR/land_stack.log"
 mkdir -p "$LOGDIR"
+LOGDIR="$(cd "$LOGDIR" && pwd)"   # ★P5e32：STEP8 要在 $W 里起电池 ⇒ 日志目录必须先绝对化，否则相对 LOGDIR 会在 cd 之后指错地方
 S(){ echo "$(date -u +%FT%TZ) $*" | tee -a "$LOG"; }
 sha16(){ sha256sum "$1" | cut -c1-16; }
 [ -f "$W/tools/ci_js_battery.sh" ] || { S "NOT_A_WORKSHOP_ROOT $W"; exit 1; }
@@ -139,7 +140,12 @@ if [ "$TIER" != none ]; then
     done
   fi
   S "STEP8 电池 $TIER（叠加档门数账＝单档再加 3：smoke 30/29、full 61/60（git/非 git）；八枚腿的 +16 只进 full）"
-  OUT="${OUT:-$LOGDIR/battery_stack_${TIER}}" bash "$W/tools/ci_js_battery.sh" "$TIER" > "$LOGDIR/land_stack.$TIER.log" 2>&1
+  # ★P5e32 修（实测缺陷）＝电池在 full 档**开头**就后台起两枚长跑差分腿，用的是**相对路径**
+  #   `tools/machine_xcheck.js`（`tools/ci_js_battery.sh:156`），而电池自己的 `cd "$W"` 在第 193 行才发生
+  #   ⇒ **调用方必须在 $W 里起它**。旧写法直接继承调用方 cwd（git 档＝仓根）⇒ 两枚长跑腿 `MODULE_NOT_FOUND`
+  #   ⇒ full 必红（实测 54 门，见 HANDOFF 段 269）。smoke／none 档不起长跑腿 ⇒ 此前 smoke 全绿掩盖了它。
+  ( cd "$W" && OUT="${OUT:-$LOGDIR/battery_stack_${TIER}}" bash tools/ci_js_battery.sh "$TIER" ) \
+      > "$LOGDIR/land_stack.$TIER.log" 2>&1
   br=$?; echo "$br" > "$LOGDIR/land_stack.$TIER.rc"
   BOT="${OUT:-$LOGDIR/battery_stack_$TIER}"
   GTSV=$(ls -1 "$BOT"/*/gates.tsv "$BOT"/gates.tsv 2>/dev/null | head -1)
@@ -147,7 +153,7 @@ if [ "$TIER" != none ]; then
   if [ -n "$GTSV" ]; then
     OKC=$(awk '$1=="ok"' "$GTSV" | wc -l); NAC=$(awk '$1=="na"' "$GTSV" | wc -l); TSVSHA=$(sha256sum "$GTSV" | cut -c1-16)
   fi
-  S "  $TIER rc=$br tail=[$(tail -1 "$LOGDIR/land_stack.$TIER.log")]"
+  S "  $TIER rc=$br tail=[$(tail -1 "$LOGDIR/land_stack.$TIER.log")] cwd_of_launch=$W"
   S "  现读数出的门数 ok=$OKC na=$NAC gates.tsv=$TSVSHA（$GTSV）"
   [ "$br" = 0 ] || { S "FAIL battery rc=$br（日志 $LOGDIR/land_stack.$TIER.log）"; exit 1; }
 fi

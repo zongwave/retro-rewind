@@ -1,6 +1,6 @@
 {
  "tally": {
-  "ledger_files": 167,
+  "ledger_files": 169,
   "line_kinds": {
    "comment_lines": 1077,
    "prose_sha_lines": 27,
@@ -9,27 +9,27 @@
    "ambiguous": 176
   },
   "machine_formats": {
-   "hex__path": 1427,
+   "hex__path": 1429,
    "sha256_kw__hex__path": 54,
    "hex__size__path": 68,
    "hex__path__size": 81,
    "label__hex__path": 17,
    "key__hex__path": 235
   },
-  "entries_machine": 1882,
+  "entries_machine": 1884,
   "entry_verdicts": {
-   "match": 1433,
+   "match": 1435,
    "mismatch": 20,
    "not_a_path": 0,
    "missing_abs_local_tmp": 202,
    "missing_uncommitted": 227,
    "outside_repo": 0,
-   "verdict_sum": 1882
+   "verdict_sum": 1884
   },
-  "manifest_paths": 1342,
+  "manifest_paths": 1344,
   "cross_ledger_conflicts": 11,
   "ledgers_by_class": {
-   "A1_canon_verifiable": 77,
+   "A1_canon_verifiable": 79,
    "A2_noncanon_verifiable": 15,
    "B_partial": 47,
    "C_no_machine_entry": 11,
