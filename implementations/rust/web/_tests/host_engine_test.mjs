@@ -459,6 +459,11 @@ async function armDomain() {
 const SCORE_PUMPS = 1400;
 /// What one downed flier adds, and what one round costs. Pinned as a rule, checked on
 /// ★every★ transition — not just as a total a compensating pair of errors could fake.
+///
+/// ★【P365a】 的作用域自纠★: this is what ★these★ cadences happen to pay, not the whole score
+/// table — `ShellTailKind::score_delta()` also carries a `+2` for a parachutist landing, and
+/// `SCORE_SCRIPT_E` is the ledger that actually earns one. A legal `+2` dropped into the A~D
+/// books below reads red; that is their scope, not the ROM paying one denomination.
 const SCORE_KILL_PAYS = 5;
 const SCORE_SHOT_COSTS = 1;
 /** The ride, measured: which pump the first kill lands on, how many kills and rounds the
@@ -525,6 +530,36 @@ const SCORE_SCRIPT_D = {
 const HIGH_DEATH_D = {
   domain: { deathPump: 2344, high: 5 },
   semantic: { deathPump: 1765, high: 19 },
+};
+
+/** ★盲136 的下半·第五本账（生命段＝★面额★）【P365a】★ — A／B／C／D 四本账从【P340a】起把"涨必
+ * 恰 `+5`"当规则货币（`SCORE_KILL_PAYS`），别的涨幅一进账本就判红。可域侧的分数表★从来不止一档
+ * 面额★：`crates/games/sabotage-domain/src/updates.rs:2305` 的 `ShellTailKind::score_delta()` ＝
+ * `ParaChute` `0`／`ParaBody` ★`2`★／`Bomb` `0x19`（BCD ⇒ ★19 分★，不是 25）／`Flier` `5`；伞兵
+ * 落地两条腿各带一次 `+2`（同文件 `:1688`／`:1702` `increase_para_score*`，ROM 的 `$4B44`
+ * collateral ＋ `$4B61` landing）；每发 `-1`（`:3014` `reduce_score_with_screen(..., 1, 0)`）。
+ * 四本账看不见这一档★不是游戏不给★，而是★它们的节拍太密★——稀到伞兵能在同一个生命里落地，`+2`
+ * 就从 host 侧挣得到，而这枚 `+2` 放进 A～D 任何一本账里都会当场判红。
+ *
+ * 实测＝`/tmp/p365/mk_probe4.py` ⇒ `/tmp/p365/probe_scan_oracle.log`（cad ∈ {19,20,22,23,25,27,
+ * 29,31,33,35} × phase ∈ {0..5} × 2600 泵，共 120 格）里★唯一★一枚"两枚核全程不进键循环、面额只
+ * 出 {+5, +2, -1}、且两枚核各至少一枚 `+2`"的组合＝★相位 0 ＋ 每 27 泵开 1 泵火★；再由
+ * `/tmp/p365/mk_probe5.py` ⇒ `/tmp/p365/probe_win_oracle.log` 把同一组合拉到 4200 泵逐点复核：
+ * semantic ★泵 3098★ 起进键循环、domain ★泵 4100★ 起进键循环且那泵折出 `-2` ⇒ 窗口不许越过
+ * 3098。本批★窗口仍用 `SCORE_PUMPS`★（换的只有节拍与面额，尺子不动 ⇒ 六枚读数可与 A／B／C 逐枚
+ * 对拍）。
+ *
+ * ★★随本批一起入账的一条自纠（也★不得★读成推翻 A～D）★★：A～D 那本 `rule` 的真意是"★在这张表
+ * 钉死的节拍／相位／窗口上，逐笔涨幅没有别的值★"，它★没有★说"ROM 只付 +5"——本批就是那句"规则
+ * 货币"的作用域被证出来的那一天。照登两条缺口＝★`Bomb` 那档 19 分在扫过的整条带里一次都没出现★
+ * （与域侧注释 "the firing ride still never buys it" `updates.rs:995` 同一口径）；`ParaChute`
+ * 那档本就是 `0` 分，不该在账上留痕。 */
+const SCORE_PARA_PAYS = 2;
+const SCORE_CADENCE_E = [27, 1];
+const SCORE_PHASE_E = 0;
+const SCORE_SCRIPT_E = {
+  domain: { first5: 236, first2: 1091, pays5: 3, pays2: 1, costs: 15, max: 7, maxAt: 482, final: 2 },
+  semantic: { first5: 1291, first2: 1352, pays5: 1, pays2: 1, costs: 1, max: 7, maxAt: 1352, final: 6 },
 };
 
 /* -------------------------------------------------------------------- life opening (盲148) */
@@ -1903,6 +1938,320 @@ async function armScore() {
         sd().score,
         want.final,
         `★盲136D-vs-A — and end the ride on a DIFFERENT board than cadence A (both read ${sd().score})`,
+      );
+    });
+    /* ★盲136 的下半·第五本账【P365a】★ — 第五枚自由参数＝★把节拍放稀到能撞出第二档面额★（见
+     * `SCORE_SCRIPT_E`）：★另开一次 boot★ ＋ ★另开一次 walk★ ⇒ 前四本账的 HUD、高分、账本一律不被
+     * 它碰（盲153 那条再挪一格），臂行 stdout 一字不增＝三档绿色逐字节不变。 */
+    const wantE = SCORE_SCRIPT_E[engine];
+    const keyE = `${engine} 面额 E`;
+    const domE = await boot(`?debug&engine=${engine}`);
+    const se = () => domE.win.__sabotage.stats();
+    book.ask(keyE, () => {
+      book.eq(
+        keyE,
+        se().engine,
+        engine,
+        `?engine=${engine} must answer the fifth ledger with that core too`,
+      );
+      press(domE, "y");
+      release(domE, "y");
+      /* 同一枚开局 helper＝第五本账也不能靠开局占便宜（盲148）。 */
+      openLife(engine, (n) => pump(domE, n), se, () => domE.els.status.textContent, book);
+      book.eq(keyE, se().score, 0, "the fifth ledger opens at zero too");
+      let lastE = 0;
+      let pays5 = 0;
+      let pays2 = 0;
+      let costsE = 0;
+      let maxE = 0;
+      let maxAtE = -1;
+      let first5 = -1;
+      let first2 = -1;
+      let hudMismatchesE = 0;
+      let keyLoopsE = 0;
+      let foldedE = 0;
+      for (let i = 0; i < SCORE_PUMPS; i += 1) {
+        if (
+          i >= SCORE_PHASE_E
+          && (i - SCORE_PHASE_E) % SCORE_CADENCE_E[0] < SCORE_CADENCE_E[1]
+        ) press(domE, " ");
+        else release(domE, " ");
+        pump(domE, 1);
+        const score = se().score;
+        const hud = /^score (\d+) · high (\d+)$/.exec(domE.els.hud.textContent);
+        if (!hud || Number(hud[1]) !== score || Number(hud[2]) !== se().highScore) hudMismatchesE += 1;
+        if (se().waiting) keyLoopsE += 1;
+        if (score !== lastE) {
+          const delta = score - lastE;
+          if (delta > 0) {
+            const legal = delta === SCORE_KILL_PAYS || delta === SCORE_PARA_PAYS;
+            book.eq(
+              keyE,
+              legal ? delta : 0,
+              delta,
+              `★盲136E-rule — pump ${i}: the ★denomination★ ledger pays ${SCORE_KILL_PAYS} for a downed `
+                + `flier and ${SCORE_PARA_PAYS} for a parachutist landing; a rise of ${delta} is not on `
+                + `that table`,
+            );
+            if (delta === SCORE_KILL_PAYS + SCORE_PARA_PAYS || delta === 2 * SCORE_KILL_PAYS) {
+              foldedE += 1;
+            }
+            if (delta === SCORE_KILL_PAYS) {
+              pays5 += 1;
+              if (first5 < 0) first5 = i;
+            } else if (delta === SCORE_PARA_PAYS) {
+              pays2 += 1;
+              if (first2 < 0) first2 = i;
+            }
+          } else {
+            book.eq(
+              keyE,
+              -delta,
+              SCORE_SHOT_COSTS,
+              `★盲136E-rule — pump ${i}: on the ★denomination★ ledger a round must still cost exactly `
+                + `${SCORE_SHOT_COSTS}, got ${-delta}`,
+            );
+            costsE += 1;
+          }
+          if (score > maxE) {
+            maxE = score;
+            maxAtE = i;
+          }
+          lastE = score;
+        }
+      }
+      book.eq(
+        keyE,
+        hudMismatchesE,
+        0,
+        `★盲136E-hud — the HUD must print its own core's score on every pump of the ★denomination★ `
+          + `ledger too (${hudMismatchesE} pumps did not)`,
+      );
+      book.eq(
+        keyE,
+        keyLoopsE,
+        0,
+        `★盲136E-life — the sparse cadence has to stay inside one life as well, or the numbers below `
+          + `describe something else (read ${keyLoopsE} key-loop pumps)`,
+      );
+      book.eq(
+        keyE,
+        foldedE,
+        0,
+        `★盲136E-single — no pump of the ★denomination★ ledger may fold two transactions into one `
+          + `rise (read ${foldedE}; 照登：C 本那枚相位实测能折出 +10，本表这枚节拍上没有)`,
+      );
+      book.ok(
+        keyE,
+        pays2 >= 1,
+        `★盲136E-second — the second denomination must be ★earned★ on this ledger, not merely declared `
+          + `by the table above (read ${pays2} rise(s) of +${SCORE_PARA_PAYS})`,
+      );
+      book.eq(
+        keyE,
+        SCORE_KILL_PAYS * pays5 + SCORE_PARA_PAYS * pays2 - SCORE_SHOT_COSTS * costsE,
+        se().score,
+        `★盲136E-identity — the whole board must be reproducible from the ★two★ denominations plus the `
+          + `shot cost alone: ${SCORE_KILL_PAYS}*${pays5} + ${SCORE_PARA_PAYS}*${pays2} - `
+          + `${SCORE_SHOT_COSTS}*${costsE} = `
+          + `${SCORE_KILL_PAYS * pays5 + SCORE_PARA_PAYS * pays2 - SCORE_SHOT_COSTS * costsE} while the `
+          + `core ended this ride on ${se().score}`,
+      );
+      book.eq(
+        keyE,
+        first5,
+        wantE.first5,
+        `★盲136E-first5 — which pump the FIRST +${SCORE_KILL_PAYS} (a downed flier) lands on (read `
+          + `${first5}, pinned ${wantE.first5})`,
+      );
+      book.eq(
+        keyE,
+        first2,
+        wantE.first2,
+        `★盲136E-first2 — and which pump the FIRST +${SCORE_PARA_PAYS} (a parachutist reaching the `
+          + `ground) lands on (read ${first2}, pinned ${wantE.first2})`,
+      );
+      book.eq(
+        keyE,
+        pays5,
+        wantE.pays5,
+        `★盲136E-pays5 — how many +${SCORE_KILL_PAYS} rises the ★denomination★ ledger counted (read `
+          + `${pays5}, pinned ${wantE.pays5})`,
+      );
+      book.eq(
+        keyE,
+        pays2,
+        wantE.pays2,
+        `★盲136E-pays2 — how many +${SCORE_PARA_PAYS} rises it counted (read ${pays2}, pinned `
+          + `${wantE.pays2}; 摘掉 `+ `SCORE_CADENCE_E 这枚稀节拍这一枚就归零)`,
+      );
+      book.eq(
+        keyE,
+        costsE,
+        wantE.costs,
+        `★盲136E-costs — how many rounds the ★denomination★ ledger paid for (read ${costsE}, pinned `
+          + `${wantE.costs})`,
+      );
+      book.eq(
+        keyE,
+        maxE,
+        wantE.max,
+        `★盲136E-max — the highest score the ★denomination★ ledger ever showed (read ${maxE}, pinned `
+          + `${wantE.max})`,
+      );
+      book.eq(
+        keyE,
+        maxAtE,
+        wantE.maxAt,
+        `★盲136E-maxAt — and the pump it reached that peak on (read ${maxAtE}, pinned ${wantE.maxAt})`,
+      );
+      book.eq(
+        keyE,
+        se().score,
+        wantE.final,
+        `★盲136E-final — where the ★denomination★ ride ends (read ${se().score}, pinned ${wantE.final})`,
+      );
+      /* ★第五本账必须真是第五本★ — 六枚共表读数逐枚与 A／B 两本★实测不等★⇒ 各立 6 枚；与 C 本
+       * 差一枚＝semantic 的 `final` 两边都是 6★（巧合不立 notEq，【P363a】 口径）⇒ 5 枚；与 D 本
+       * 差一枚＝domain 的 `pays5` 与 D 的 `kills` 同为 3★（同理不立）⇒ 5 枚。 */
+      book.notEq(
+        keyE,
+        first5,
+        want.firstKill,
+        `★盲136E-vs-A — the denomination ledger must reach its first flier on a DIFFERENT pump than `
+          + `cadence A did (both read ${first5})`,
+      );
+      book.notEq(
+        keyE,
+        pays5,
+        want.kills,
+        `★盲136E-vs-A — and down a DIFFERENT number of fliers than cadence A (both read ${pays5})`,
+      );
+      book.notEq(
+        keyE,
+        costsE,
+        want.costs,
+        `★盲136E-vs-A — and pay for a DIFFERENT number of rounds than cadence A (both read ${costsE})`,
+      );
+      book.notEq(
+        keyE,
+        maxE,
+        want.max,
+        `★盲136E-vs-A — and peak at a DIFFERENT score than cadence A (both read ${maxE})`,
+      );
+      book.notEq(
+        keyE,
+        maxAtE,
+        want.maxAt,
+        `★盲136E-vs-A — peaking on a DIFFERENT pump than cadence A (both read ${maxAtE})`,
+      );
+      book.notEq(
+        keyE,
+        se().score,
+        want.final,
+        `★盲136E-vs-A — and end the ride on a DIFFERENT board than cadence A (both read ${se().score})`,
+      );
+      book.notEq(
+        keyE,
+        first5,
+        wantB.firstKill,
+        `★盲136E-vs-B — the denomination ledger must reach its first flier on a DIFFERENT pump than `
+          + `cadence B did (both read ${first5})`,
+      );
+      book.notEq(
+        keyE,
+        pays5,
+        wantB.kills,
+        `★盲136E-vs-B — and down a DIFFERENT number of fliers than cadence B (both read ${pays5})`,
+      );
+      book.notEq(
+        keyE,
+        costsE,
+        wantB.costs,
+        `★盲136E-vs-B — and pay for a DIFFERENT number of rounds than cadence B (both read ${costsE})`,
+      );
+      book.notEq(
+        keyE,
+        maxE,
+        wantB.max,
+        `★盲136E-vs-B — and peak at a DIFFERENT score than cadence B (both read ${maxE})`,
+      );
+      book.notEq(
+        keyE,
+        maxAtE,
+        wantB.maxAt,
+        `★盲136E-vs-B — peaking on a DIFFERENT pump than cadence B (both read ${maxAtE})`,
+      );
+      book.notEq(
+        keyE,
+        se().score,
+        wantB.final,
+        `★盲136E-vs-B — and end the ride on a DIFFERENT board than cadence B (both read ${se().score})`,
+      );
+      book.notEq(
+        keyE,
+        first5,
+        wantC.firstKill,
+        `★盲136E-vs-C — the denomination ledger must reach its first flier on a DIFFERENT pump than `
+          + `the phase ledger did (both read ${first5})`,
+      );
+      book.notEq(
+        keyE,
+        pays5,
+        wantC.kills,
+        `★盲136E-vs-C — and down a DIFFERENT number of fliers than the phase ledger (both read ${pays5})`,
+      );
+      book.notEq(
+        keyE,
+        costsE,
+        wantC.costs,
+        `★盲136E-vs-C — and pay for a DIFFERENT number of rounds than the phase ledger (both read `
+          + `${costsE})`,
+      );
+      book.notEq(
+        keyE,
+        maxE,
+        wantC.max,
+        `★盲136E-vs-C — and peak at a DIFFERENT score than the phase ledger (both read ${maxE})`,
+      );
+      book.notEq(
+        keyE,
+        maxAtE,
+        wantC.maxAt,
+        `★盲136E-vs-C — peaking on a DIFFERENT pump than the phase ledger (both read ${maxAtE})`,
+      );
+      book.notEq(
+        keyE,
+        first5,
+        wantD.firstKill,
+        `★盲136E-vs-D — the denomination ledger must reach its first flier on a DIFFERENT pump than `
+          + `the window ledger did (both read ${first5})`,
+      );
+      book.notEq(
+        keyE,
+        costsE,
+        wantD.costs,
+        `★盲136E-vs-D — and pay for a DIFFERENT number of rounds than the window ledger (both read `
+          + `${costsE})`,
+      );
+      book.notEq(
+        keyE,
+        maxE,
+        wantD.max,
+        `★盲136E-vs-D — and peak at a DIFFERENT score than the window ledger (both read ${maxE})`,
+      );
+      book.notEq(
+        keyE,
+        maxAtE,
+        wantD.maxAt,
+        `★盲136E-vs-D — peaking on a DIFFERENT pump than the window ledger (both read ${maxAtE})`,
+      );
+      book.notEq(
+        keyE,
+        se().score,
+        wantD.final,
+        `★盲136E-vs-D — and end the ride on a DIFFERENT board than the window ledger (both read `
+          + `${se().score})`,
       );
     });
   }
@@ -4136,8 +4485,8 @@ const foldTally = () => LEDGERS.concat(FOLD_BOOKS)
 assert.equal(
   roster(),
   flavour()
-    ? "arm cross core:4/0/0 arm cross order:4/0/0 arm cross screen:4/0/0 arm default:8/0/0 arm domain:19/0/0 arm high score:8/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:7/0/0 arm score:8/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2"
-    : "arm default:8/0/0 arm domain:19/0/0 arm high score:4/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:8/0/0 arm score:4/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2",
+    ? "arm cross core:4/0/0 arm cross order:4/0/0 arm cross screen:4/0/0 arm default:8/0/0 arm domain:19/0/0 arm high score:8/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:7/0/0 arm score:10/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2"
+    : "arm default:8/0/0 arm domain:19/0/0 arm high score:4/0/0 arm host clock:8/0/0 arm host order:9/0/0 arm oracle ask:8/0/0 arm score:5/0/0 arm stale pkg:8/0/0 arm typo:2/0/0 ledger cap self-test:0/0/0 ledger fold self-test:0/2/2",
   `★the walk/fold book must read arm by arm, not as a sum — saw \`${roster()}\`★ ` +
     `(盲156 盲157)`,
 );
