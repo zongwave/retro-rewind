@@ -1,0 +1,61 @@
+--- ci_js_battery.sh
++++ ci_js_battery.sh
+@@ -20,6 +20,8 @@
+ #                 不是绿。（P5e1 的账：smoke 13／full 26（git），见第二百二十五段。）
+ #                 P5e8 起新增第 **17** 道门 `na_roster`（NA 名册 ⇄ 门数的语义闭合）⇒ 门数账
+ #                 **各加一枚**：smoke 27／26，full 42／41（git／非 git）；oracle 不在盘上时
++#                 （P5e26 提案另加 **3** 道字段语义级对账门且不分档 ⇒ 落地后门数账变
++#                  smoke 30／29，full 45／44；未获批准，本仓字节未动。）
+ #                 smoke 14（NA 13）／13（NA 14），full 27（NA 15）／26（NA 16）。
+ #                 门数与 NA 枚数从"只写在注释里"变成由 `na_roster` 按 tier×git×oracle 三元组
+ #                 逐枚核对盘上名册（记账见第二百三十四段）。
+@@ -102,6 +104,10 @@
+ EXP_NA_ORACLE_N_FULL=2
+ EXP_NA_D2_N=6
+ EXP_NA_D3_N=7
++# P5e26 提案：负对照读数件的字段语义级对账（与 oracle／tier／git 三元组都无关 ⇒ 单列一族，任何档必跑）
++NA_P5E26_GATES="p5e26_field_audit p5e26_field_audit_selftest p5e26_field_audit_evidence"
++EXP_NA_P5E26_N=3
++EXP_FIELD_AUDIT_N=4                     # 参与字段对账的负对照读数件枚数（改＝改判据＝记账）
+ 
+ mkdir -p "$OUT"
+ # P5e8：门 17 的名册从 gates.tsv 派生 ⇒ 每发跑批都必须从空名册起（$OUT 复用是常见用法：
+@@ -394,6 +400,21 @@
+   na repo_clean "(非 git 检出＝免鉴权下载副本，无 .git 可查)"
+ fi
+ 
++# ---------- P5e26 提案：负对照读数件的字段语义级对账（三道门）----------
++# 缘起＝issue #2 复审 2027-01-01T06:08:28Z「必须保留的限制」第 3 条原文：
++#   「名册闭合只证明成员资格、数量和两侧字节关系，不证明 JSON 内部字段语义正确。」
++# `game_xcheck_neg_json_pins` 只回答"跑批产物 ⇄ 入库件是否逐字节同"⇒ 一枚字段全错但两侧同字的 json 照样绿。
++# 这三道门补另一半：①字段之间／字段与盘上实物之间的语义判据（逐枚 12 条 A1..A12＋跨枚 9 族 X1..X9，
++# 判据表见 evidence/p5e26_field_audit.md）②审计器自己被 18 例字段注入逐例咬住（防"判据写空＝恒绿"）
++# ③审计产物 ⇄ 入库 evidence/p5e26_field_audit.json 逐字节同（沿用 P5e4b 的"产物即入库件"口径）。
++# 三道门只读 json 与盘上正本，与 oracle／tier／git 都无关 ⇒ 任何档都必须真跑，不许 NA。
++run p5e26_field_audit "$NODE" tools/p5e26_neg_field_audit.js --expect-n="$EXP_FIELD_AUDIT_N" --json="$OUT/p5e26_field_audit.json"
++run p5e26_field_audit_selftest "$NODE" tools/p5e26_neg_field_audit_selftest.js
++if ! cmp -s "$OUT/p5e26_field_audit.json" "evidence/p5e26_field_audit.json"; then
++  red p5e26_field_audit_evidence "审计产物与入库件不同 ⇒ 改了字段判据或改了读数件却没重导 evidence/p5e26_field_audit.json（须同批在 HANDOFF 记账）" "$OUT/p5e26_field_audit.json"
++fi
++say p5e26_field_audit_evidence "ok  (审计产物 ⇄ 入库件逐字节同／钉值枚数 $EXP_FIELD_AUDIT_N)"
++
+ # ---------- 门 17（P5e8）：NA 名册 ⇄ 门数的语义闭合 ----------
+ # 缘起＝issue #2 第 4 条审核 §4 第 3 条"保持 oracle 缺失时 NA 显式可见，避免将 NA 计入 PASS"。
+ # 旧口径里"NA 不计入门数"只写在注释里：`na()` 既不登记名册，`gates=$NG` 也没有任何期望值
+@@ -415,14 +436,14 @@
+ count_words(){ local n=0 _w; for _w in $1; do n=$((n+1)); done; printf '%s' "$n"; }
+ 
+ ROSTER_ERR=""
+-for pair in "$NA_CORE_GATES:$EXP_NA_CORE_N:CORE" "$NA_ORACLE_SMOKE_GATES:$EXP_NA_ORACLE_N_SMOKE:ORACLE-smoke" "$NA_ORACLE_FULL_GATES:$EXP_NA_ORACLE_N_FULL:ORACLE-full" "$NA_D2_GATES:$EXP_NA_D2_N:D2" "$NA_D3_GATES:$EXP_NA_D3_N:D3"; do
++for pair in "$NA_CORE_GATES:$EXP_NA_CORE_N:CORE" "$NA_ORACLE_SMOKE_GATES:$EXP_NA_ORACLE_N_SMOKE:ORACLE-smoke" "$NA_ORACLE_FULL_GATES:$EXP_NA_ORACLE_N_FULL:ORACLE-full" "$NA_D2_GATES:$EXP_NA_D2_N:D2" "$NA_D3_GATES:$EXP_NA_D3_N:D3" "$NA_P5E26_GATES:$EXP_NA_P5E26_N:P5E26"; do
+   n="$(count_words "${pair%%:*}")"; rest="${pair#*:}"; exp="${rest%%:*}"; fam="${rest#*:}"
+   if [ "$n" != "$exp" ]; then ROSTER_ERR="$ROSTER_ERR $fam 名册枚数 $n ≠ 钉值 $exp；"; fi
+ done
+ 
+ if git -C "$W" rev-parse --is-inside-work-tree >/dev/null 2>&1; then IS_GIT=1; else IS_GIT=0; fi
+ EXP_NA_LIST=""
+-EXP_OK_LIST="$NA_CORE_GATES"
++EXP_OK_LIST="$NA_CORE_GATES $NA_P5E26_GATES"
+ if [ "$HAS_ORACLE" = 1 ]; then
+   EXP_OK_LIST="$EXP_OK_LIST $NA_ORACLE_SMOKE_GATES"
+ else

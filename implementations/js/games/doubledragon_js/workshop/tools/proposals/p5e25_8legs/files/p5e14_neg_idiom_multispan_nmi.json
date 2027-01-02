@@ -1,0 +1,43 @@
+{
+ "route": "idiom-multispan-nmi",
+ "frames": 11000,
+ "tape": "tapes/tape_2p.json",
+ "maxFirstFail": 3100,
+ "instrument": "tools/machine_xcheck.js",
+ "instrumentSha": "eacae86f0c7270795d613b6cb471110b0ac970b1aea34d4635d597444a3330ff",
+ "positive": {
+  "rc": 0,
+  "log": "positive.log",
+  "pass": true,
+  "failMarker": false,
+  "crash": false,
+  "firstFailFrame": null,
+  "firstFailText": null,
+  "bufChecks": "11000",
+  "tail": "编译 JS 执行的指令≈105453233 解释器(RAM 存根) 111550  编译块 14611202 | MACHINE XCHECK PASS (level: state + framebuffer 逐像素 every 1f, buf checks=11000)",
+  "idiomRoutines": 919
+ },
+ "mutation": {
+  "target": "idiom/shell.js",
+  "anchor": "shell.js 多区间外壳区域 sha 59eda21fded94fb6…",
+  "mutation": "多区间外壳不再为挂起的 NMI/IRQ 在指令边界让位（中断响应形状改变）",
+  "pristineSha": "e69b8dc14e2d8926817240291689bee55c0ff7732cadecfbeb8b75aa792e9c75",
+  "mutatedSha": "bd3e4f07512c82bb6e41b2fd853ba35f4dec1c1f66eea0f52391ac77e370a305",
+  "pristineBytes": 3326
+ },
+ "negative": {
+  "rc": 1,
+  "log": "negative.log",
+  "pass": false,
+  "failMarker": true,
+  "crash": false,
+  "firstFailFrame": 3043,
+  "firstFailText": "frame 3043 (cyc 90651859): ramhash $3b543f32/$6ff14dae",
+  "bufChecks": null,
+  "tail": "编译 JS 执行的指令≈33798144 解释器(RAM 存根) 27806  编译块 1283261 | MACHINE XCHECK FAIL",
+  "idiomRoutines": 919
+ },
+ "verdict": "CAUGHT",
+ "caught": true,
+ "prompt": true
+}

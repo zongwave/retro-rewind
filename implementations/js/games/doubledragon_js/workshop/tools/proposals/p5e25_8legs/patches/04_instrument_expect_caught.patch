@@ -1,0 +1,11 @@
+--- p5e2_game_xcheck_neg.js
++++ p5e2_game_xcheck_neg.js
+@@ -107,7 +107,7 @@
+   "idiom-multispan-first": { flags:["--compiled","--idiom"], expect:"EQUIVALENT" },
+   "idiom-multispan-left":  { flags:["--compiled","--idiom"], expect:"HANG" },
+   "idiom-multispan-right": { flags:["--compiled","--idiom"], expect:"EQUIVALENT" },
+-  "idiom-multispan-nmi":   { flags:["--compiled","--idiom"], expect:"BLIND" },
++  "idiom-multispan-nmi":   { flags:["--compiled","--idiom"], expect:"CAUGHT" },  /* 【提案 乙】tape_2p 上有正例 ⇒ 角色从「没牙」改成「咬得住」；实测见 HANDOFF 段 259 ②／本段实测 */
+   "idiom-multispan-busy":  { flags:["--compiled","--idiom"], expect:"BLIND" },
+   "idiom-single-nmi":      { flags:["--compiled","--idiom"], expect:"CAUGHT" },
+   "idiom-single-guard":    { flags:["--compiled","--idiom"], expect:"EQUIVALENT" },

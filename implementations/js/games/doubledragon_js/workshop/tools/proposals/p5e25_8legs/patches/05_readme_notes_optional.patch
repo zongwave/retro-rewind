@@ -1,0 +1,11 @@
+--- README.md
++++ README.md
+@@ -178,6 +178,8 @@
+   （`NA_ORACLE_FULL_GATES` 2→18 枚）；`smoke` **一字不动**＝八枚腿只挂 `TIER = full`（墙钟账：六枚快腿 8–13 s
+   ＋两枚 HANG 腿 66–67 s ≈ +204 s，对 push 触发的 smoke 是净增，故不进 smoke）。八枚读数件仍走门 17 的
+   `p5e*_neg_*.json` 命名法与逐字节对拍（枚数按**侧**拆开：仓内侧恒 12，产物侧 smoke 4／full 12）。
++  （**墙钟账勘正＝估算换实测**：七枚腿不动带子、串行逐枚实测 12/12/12/7/12/67/66 s ＝ **188 s**，替掉早先 ≈204 s 的估算）
++  （**(乙) 变体**＝只动那一枚 `idiom-multispan-nmi` 腿：带子 `tapes/tape_2p.json`@11000＋`--timeout 300`＋`--max-first-fail 3100` ⇒ mutation 在 frame 3043 被咬住＝`VERDICT CAUGHT`；随动面**多四行手工重钉**（冻结件 `tools/p5e2_game_xcheck_neg.js:110` 的 `expect:"BLIND"→"CAUGHT"` 需另批批准，外加 `evidence/p5e14_idiom_shapes.sha256`／`p5e2_game_xcheck.sha256`／`p5e3_idiom_xcheck.sha256` 各 `:1` 行）；代价＝墙钟净增实测 +134 s（现 full 的 +3.2%），普查四项与 (甲) 全同＝163/1830/1381/1306）
+   新增的第 **17** 道门＝`na_roster`（对症 issue #2 第 4 条审核 §4 第 3 条"保持 oracle 缺失时 NA 显式可见，避免将 NA 计入 PASS"）：
+   `say()`／`na()` 各往 `$OUT/gates.tsv` 落一行机器可读记录（`ok\t<门名>`／`na\t<门名>`，开跑先清空该件），五族名册
+   （CORE 12／ORACLE-smoke 13／ORACLE-full 2／D2 6／D3 7，枚数各钉 `EXP_NA_*_N`）按 **tier × git × oracle** 三元组合成期望集，

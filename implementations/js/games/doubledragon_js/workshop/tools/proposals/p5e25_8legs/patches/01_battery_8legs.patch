@@ -1,0 +1,174 @@
+--- ci_js_battery.sh
++++ ci_js_battery.sh
+@@ -21,6 +21,8 @@
+ #                 P5e8 起新增第 **17** 道门 `na_roster`（NA 名册 ⇄ 门数的语义闭合）⇒ 门数账
+ #                 **各加一枚**：smoke 27／26，full 42／41（git／非 git）；oracle 不在盘上时
+ #                 smoke 14（NA 13）／13（NA 14），full 27（NA 15）／26（NA 16）。
++#                 【P5e242 提案】八枚 P5e14 形状腿进 full 档 ⇒ 门数账 full 58／57（git／非 git）；
++#                 oracle 不在盘上时 full 仍是 27（NA 31）／26（NA 32）；smoke 一字不动。
+ #                 门数与 NA 枚数从"只写在注释里"变成由 `na_roster` 按 tier×git×oracle 三元组
+ #                 逐枚核对盘上名册（记账见第二百三十四段）。
+ #
+@@ -85,7 +87,10 @@
+ EXP_XCHECK_IDIOM_ROUTINES=919      # 差分仪自报的地道层例程数：不打印／数不对＝idiom 没挂上，不许充数
+ EXP_XCHECK_NEG_SPAN_MAXFF=300      # 等价突变腿（span 右界）沿用上界；它的首叉帧判据是"永远不该出现"
+ # ---- P5e4b：跑批产物 ⇄ 入库读数件 逐字节对拍＝改判据，记账见 HANDOFF 第二百三十二段 ----
+-EXP_NEG_JSON_N=4                   # 四条负对照 json 的枚数（"条数即判据"口径⑥：少比一枚＝这道门空转）
++EXP_NEG_JSON_N=12                  # 【提案 v2】仓内侧枚数（＝full 档产物枚数）：八枚腿的读数件进闸门，枚数即判据，名单与常量两处同改
++EXP_NEG_JSON_N_SMOKE=4             # 【提案 v2 新增】产物侧在**非 full 档**的期望枚数＝八枚腿只挂 full ⇒ smoke 只产 4 枚（v1 没这条 ⇒ smoke 档门 17 红，见 HANDOFF 段 242⑤）
++EXP_XCHECK_NEG_TIMEOUT=60          # 【P5e242 提案新增】单遍墙钟上限（秒）。实测见 HANDOFF 段 242：6 枚快腿 8–13 s／两枚 HANG 腿 66–67 s／正本那遍 ≈7 s ⇒ 60 s 有 ≈8 倍余量，不会把正本误伤成 POSITIVE_TIMEOUT（rc=2 不作数）
++EXP_XCHECK_NEG_SGNMI_FF=3          # 【P5e242 提案新增】idiom-single-nmi 那枚 CAUGHT 腿的首叉帧（实测 3）
+ # ---- P5e8：NA 名册 ⇄ 门数的语义闭合＝改判据，记账见 HANDOFF 第二百三十四段 ----
+ # 三族名册（门名逐枚列出；枚数另钉成 EXP_*，改名册不改进数＝红＝口径④＋⑥）：
+ #   CORE   ＝与 oracle／tier／git 都无关、每档必跑的 12 道
+@@ -94,12 +99,12 @@
+ # repo_clean 单独处理：git 检出里是 ok，非 git 副本里是 NA（唯一允许的族外 NA）。
+ NA_CORE_GATES="node_version tools_syntax installer_selftest installer_selftest_tally pack_verify pack_verify_counts pack_selfcheck pack_selfcheck_ok archive_manifest_stale archive_manifest_sha archive_src_strict_red ledger_battery"
+ NA_ORACLE_SMOKE_GATES="game_xcheck_tr game_xcheck_tr_buf game_xcheck_cmp game_xcheck_cmp_buf game_xcheck_neg_tr game_xcheck_neg_tr_verdict game_xcheck_neg_cmp game_xcheck_neg_cmp_verdict game_xcheck_neg_idiom game_xcheck_neg_idiom_verdict game_xcheck_neg_idiomspan game_xcheck_neg_idiomspan_verdict game_xcheck_neg_json_pins"
+-NA_ORACLE_FULL_GATES="game_xcheck_long_translated game_xcheck_long_compiled"
++NA_ORACLE_FULL_GATES="game_xcheck_long_translated game_xcheck_long_compiled game_xcheck_neg_ms_first game_xcheck_neg_ms_first_verdict game_xcheck_neg_ms_right game_xcheck_neg_ms_right_verdict game_xcheck_neg_ms_nmi game_xcheck_neg_ms_nmi_verdict game_xcheck_neg_ms_busy game_xcheck_neg_ms_busy_verdict game_xcheck_neg_sg_nmi game_xcheck_neg_sg_nmi_verdict game_xcheck_neg_sg_guard game_xcheck_neg_sg_guard_verdict game_xcheck_neg_ms_left game_xcheck_neg_ms_left_verdict game_xcheck_neg_sg_left game_xcheck_neg_sg_left_verdict"
+ NA_D2_GATES="p5d2_run_all p5d2_run_counts p5d2_summarize p5d2_summarize_ok p5d2_mutate p5d2_mutate_tally"
+ NA_D3_GATES="p5d3_xleg_control p5d3_run_all p5d3_run_counts p5d3_summarize p5d3_summarize_ok p5d3_mutate p5d3_mutate_tally"
+ EXP_NA_CORE_N=12
+ EXP_NA_ORACLE_N_SMOKE=13
+-EXP_NA_ORACLE_N_FULL=2
++EXP_NA_ORACLE_N_FULL=18
+ EXP_NA_D2_N=6
+ EXP_NA_D3_N=7
+ 
+@@ -249,6 +254,8 @@
+            game_xcheck_neg_tr game_xcheck_neg_tr_verdict game_xcheck_neg_cmp game_xcheck_neg_cmp_verdict \
+            game_xcheck_neg_idiom game_xcheck_neg_idiom_verdict \
+            game_xcheck_neg_idiomspan game_xcheck_neg_idiomspan_verdict \
++           game_xcheck_neg_ms_first game_xcheck_neg_ms_first_verdict game_xcheck_neg_ms_right game_xcheck_neg_ms_right_verdict game_xcheck_neg_ms_nmi game_xcheck_neg_ms_nmi_verdict game_xcheck_neg_ms_busy game_xcheck_neg_ms_busy_verdict \
++           game_xcheck_neg_sg_nmi game_xcheck_neg_sg_nmi_verdict game_xcheck_neg_sg_guard game_xcheck_neg_sg_guard_verdict game_xcheck_neg_ms_left game_xcheck_neg_ms_left_verdict game_xcheck_neg_sg_left game_xcheck_neg_sg_left_verdict \
+            game_xcheck_neg_json_pins; do
+     na "$g" "(oracle jsnes 不在盘上：$ORACLE ⇒ 差分仪装不起来)"
+   done
+@@ -283,6 +290,61 @@
+   allgrep game_xcheck_neg_idiomspan_verdict "$OUT/game_xcheck_neg_idiomspan.log" \
+       "positive\\(sandbox pristine\\): rc=0" "idiom 例程=$EXP_XCHECK_IDIOM_ROUTINES" \
+       "negative: rc=0 failMarker=false firstFailFrame=null" "VERDICT EQUIVALENT"
++  # ---- 【P5e242 提案】P5e14 的八枚地道层形状腿进闸门（只 full 档；HANG 两枚必须带短时限）----
++  # 只 full 不上 smoke：六枚快腿 8–13 s＋两枚 HANG 腿 66–67 s（正本 ≈7 s ＋ 负腿撞满 60 s）⇒ 全串 ≈204 s，
++  #   对 smoke（push 触发）是净增墙钟，而这两枚 HANG 腿的用处是"活锁类突变也有读数"，不是快查。
++  # 判据按角色分四种（CAUGHT 必红／EQUIVALENT 与 BLIND 必不红／HANG 必须撞满时限）；四种都是现读自
++  #   evidence/p5e14_idiom_shapes.md §③，本轮 --timeout 60 复测逐枚同判（/tmp/p5e242/legs_t60）。
++  if [ "$TIER" = full ]; then
++    run game_xcheck_neg_ms_first "$NODE" tools/p5e2_game_xcheck_neg.js --route idiom-multispan-first \
++        --sb "$OUT/sb_neg_ms_first" --frames "$EXP_XCHECK_FRAMES" --tape "$EXP_XCHECK_TAPE" \
++        --timeout "$EXP_XCHECK_NEG_TIMEOUT" --json "$OUT/p5e14_neg_idiom_multispan_first.json"
++    allgrep game_xcheck_neg_ms_first_verdict "$OUT/game_xcheck_neg_ms_first.log" \
++        "positive\\(sandbox pristine\\): rc=0" "idiom 例程=$EXP_XCHECK_IDIOM_ROUTINES" \
++        "negative: rc=0 failMarker=false firstFailFrame=null" "VERDICT EQUIVALENT"
++    run game_xcheck_neg_ms_right "$NODE" tools/p5e2_game_xcheck_neg.js --route idiom-multispan-right \
++        --sb "$OUT/sb_neg_ms_right" --frames "$EXP_XCHECK_FRAMES" --tape "$EXP_XCHECK_TAPE" \
++        --timeout "$EXP_XCHECK_NEG_TIMEOUT" --json "$OUT/p5e14_neg_idiom_multispan_right.json"
++    allgrep game_xcheck_neg_ms_right_verdict "$OUT/game_xcheck_neg_ms_right.log" \
++        "positive\\(sandbox pristine\\): rc=0" "idiom 例程=$EXP_XCHECK_IDIOM_ROUTINES" \
++        "negative: rc=0 failMarker=false firstFailFrame=null" "VERDICT EQUIVALENT"
++    run game_xcheck_neg_ms_nmi "$NODE" tools/p5e2_game_xcheck_neg.js --route idiom-multispan-nmi \
++        --sb "$OUT/sb_neg_ms_nmi" --frames "$EXP_XCHECK_FRAMES" --tape "$EXP_XCHECK_TAPE" \
++        --timeout "$EXP_XCHECK_NEG_TIMEOUT" --json "$OUT/p5e14_neg_idiom_multispan_nmi.json"
++    allgrep game_xcheck_neg_ms_nmi_verdict "$OUT/game_xcheck_neg_ms_nmi.log" \
++        "positive\\(sandbox pristine\\): rc=0" "idiom 例程=$EXP_XCHECK_IDIOM_ROUTINES" \
++        "negative: rc=0 failMarker=false firstFailFrame=null" "VERDICT BLIND"
++    run game_xcheck_neg_ms_busy "$NODE" tools/p5e2_game_xcheck_neg.js --route idiom-multispan-busy \
++        --sb "$OUT/sb_neg_ms_busy" --frames "$EXP_XCHECK_FRAMES" --tape "$EXP_XCHECK_TAPE" \
++        --timeout "$EXP_XCHECK_NEG_TIMEOUT" --json "$OUT/p5e14_neg_idiom_multispan_busy.json"
++    allgrep game_xcheck_neg_ms_busy_verdict "$OUT/game_xcheck_neg_ms_busy.log" \
++        "positive\\(sandbox pristine\\): rc=0" "idiom 例程=$EXP_XCHECK_IDIOM_ROUTINES" \
++        "negative: rc=0 failMarker=false firstFailFrame=null" "VERDICT BLIND"
++    run game_xcheck_neg_sg_nmi "$NODE" tools/p5e2_game_xcheck_neg.js --route idiom-single-nmi \
++        --sb "$OUT/sb_neg_sg_nmi" --frames "$EXP_XCHECK_FRAMES" --tape "$EXP_XCHECK_TAPE" \
++        --timeout "$EXP_XCHECK_NEG_TIMEOUT" --json "$OUT/p5e14_neg_idiom_single_nmi.json"
++    allgrep game_xcheck_neg_sg_nmi_verdict "$OUT/game_xcheck_neg_sg_nmi.log" \
++        "positive\\(sandbox pristine\\): rc=0" "idiom 例程=$EXP_XCHECK_IDIOM_ROUTINES" \
++        "negative: rc=1 failMarker=true firstFailFrame=$EXP_XCHECK_NEG_SGNMI_FF " "VERDICT CAUGHT"
++    run game_xcheck_neg_sg_guard "$NODE" tools/p5e2_game_xcheck_neg.js --route idiom-single-guard \
++        --sb "$OUT/sb_neg_sg_guard" --frames "$EXP_XCHECK_FRAMES" --tape "$EXP_XCHECK_TAPE" \
++        --timeout "$EXP_XCHECK_NEG_TIMEOUT" --json "$OUT/p5e14_neg_idiom_single_guard.json"
++    allgrep game_xcheck_neg_sg_guard_verdict "$OUT/game_xcheck_neg_sg_guard.log" \
++        "positive\\(sandbox pristine\\): rc=0" "idiom 例程=$EXP_XCHECK_IDIOM_ROUTINES" \
++        "negative: rc=0 failMarker=false firstFailFrame=null" "VERDICT EQUIVALENT"
++    run game_xcheck_neg_ms_left "$NODE" tools/p5e2_game_xcheck_neg.js --route idiom-multispan-left \
++        --sb "$OUT/sb_neg_ms_left" --frames "$EXP_XCHECK_FRAMES" --tape "$EXP_XCHECK_TAPE" \
++        --timeout "$EXP_XCHECK_NEG_TIMEOUT" --json "$OUT/p5e14_neg_idiom_multispan_left.json"
++    allgrep game_xcheck_neg_ms_left_verdict "$OUT/game_xcheck_neg_ms_left.log" \
++        "positive\\(sandbox pristine\\): rc=0" "idiom 例程=$EXP_XCHECK_IDIOM_ROUTINES" \
++        "negative: rc=-1 failMarker=false timedOut=SIGKILL@${EXP_XCHECK_NEG_TIMEOUT}s firstFailFrame=null" "VERDICT HANG"
++    run game_xcheck_neg_sg_left "$NODE" tools/p5e2_game_xcheck_neg.js --route idiom-single-left \
++        --sb "$OUT/sb_neg_sg_left" --frames "$EXP_XCHECK_FRAMES" --tape "$EXP_XCHECK_TAPE" \
++        --timeout "$EXP_XCHECK_NEG_TIMEOUT" --json "$OUT/p5e14_neg_idiom_single_left.json"
++    allgrep game_xcheck_neg_sg_left_verdict "$OUT/game_xcheck_neg_sg_left.log" \
++        "positive\\(sandbox pristine\\): rc=0" "idiom 例程=$EXP_XCHECK_IDIOM_ROUTINES" \
++        "negative: rc=-1 failMarker=false timedOut=SIGKILL@${EXP_XCHECK_NEG_TIMEOUT}s firstFailFrame=null" "VERDICT HANG"
++  fi
+   # ---- P5e4b：闸门产物 ⇄ 入库 evidence/*.json 逐字节对拍（段 230⑦／231⑥ 的长效解）----
+   # 缘起：段 230 那处"入库 json 记 maxFirstFail=300／闸门产物记 0"是**人工对拍**抓到的，闸门当时全绿。
+   # 机理：判据常量（EXP_*）会渗进 json 产物 ⇒ 改了判据／改了仪器而不重导读数件，入库件就与产物分家；
+@@ -292,7 +354,22 @@
+   #   照报 ok（它只比硬编码那几枚，多出来的那枚没人看）。这里把**两侧名册**都按同一条 glob
+   #   （`p5e*_neg_*.json`）从**盘上派生**，要求 glob 枚数 ⇄ EXP_NEG_JSON_N 一致、且 glob 派生出的
+   #   每一枚都必须出现在名单里 ⇒ "新增读数件忘了登记"当场红，不必等人肉对拍。
+-  NEG_JSONS=(p5e2_neg_translated p5e2_neg_compiled p5e3_neg_idiom p5e3_neg_idiomspan)
++  NEG_JSONS=(p5e2_neg_translated p5e2_neg_compiled p5e3_neg_idiom p5e3_neg_idiomspan p5e14_neg_idiom_multispan_first p5e14_neg_idiom_multispan_right p5e14_neg_idiom_multispan_nmi p5e14_neg_idiom_multispan_busy p5e14_neg_idiom_single_nmi p5e14_neg_idiom_single_guard p5e14_neg_idiom_multispan_left p5e14_neg_idiom_single_left)
++  # 【提案 v2 增量】八枚腿只挂 full 档 ⇒ **本场产物**在 smoke 档只有 4 枚。v1 把 glob 枚数一律钉成 12
++  #   ⇒ 沙箱 smoke 实测 RED「out_smoke 侧 glob 派生名册 4 枚 ≠ 钉值 EXP_NEG_JSON_N=12」（段 242⑤ 照登：
++  #   提案先在 /tmp 副本上跑一遍才抓到的自家缺陷）。v2 把"枚数期望"按**侧**拆开——
++  #   仓内侧恒＝EXP_NEG_JSON_N(12)：名单逐枚必须存在于 evidence/ 且 glob 枚数＝12（改一条即红）；
++  #   产物侧＝本场 tier 真跑的那几枚（smoke 4／full 12），仍逐枚 cmp 入库件逐字节；
++  #   "本场该跑哪几枚"不由本门自己说了算，由门 17 之外的 na_roster 盯着（八枚腿在 full 的 ok 名册里，
++  #   smoke 名册里没有）⇒ 摘腿/多跑仍然红，拆开没有放松口径。
++  NEG_JSONS_SMOKE=(p5e2_neg_translated p5e2_neg_compiled p5e3_neg_idiom p5e3_neg_idiomspan)
++  if [ "$TIER" = full ]; then
++    NEG_JSONS_RUN=("${NEG_JSONS[@]}"); EXP_NEG_JSON_N_OUT="$EXP_NEG_JSON_N"
++  else
++    NEG_JSONS_RUN=("${NEG_JSONS_SMOKE[@]}"); EXP_NEG_JSON_N_OUT="$EXP_NEG_JSON_N_SMOKE"
++  fi
++  [ "${#NEG_JSONS_RUN[@]}" = "$EXP_NEG_JSON_N_OUT" ] || red game_xcheck_neg_json_pins \
++      "本场 tier=$TIER 应跑 ${#NEG_JSONS_RUN[@]} 枚 ≠ 钉值 EXP_NEG_JSON_N_OUT=$EXP_NEG_JSON_N_OUT ⇒ tier 与应跑名单分家（两处要一起改并在 HANDOFF 记账）"
+   for side in "$OUT" evidence; do
+     gn=0
+     for f in "$side"/p5e*_neg_*.json; do
+@@ -302,29 +379,32 @@
+       [ "$hit" = 1 ] || red game_xcheck_neg_json_pins \
+           "$side 侧多出一枚 $b.json 不在名单 ⇒ 新增读数件必须同时进名单与 EXP_NEG_JSON_N 并在 HANDOFF 记账"
+     done
+-    [ "$gn" = "$EXP_NEG_JSON_N" ] || red game_xcheck_neg_json_pins \
+-        "$side 侧 glob 派生名册 $gn 枚 ≠ 钉值 EXP_NEG_JSON_N=$EXP_NEG_JSON_N ⇒ 名单/常量与盘上名册分家（三处要一起改）"
++    exp_n="$EXP_NEG_JSON_N"; [ "$side" = "$OUT" ] && exp_n="$EXP_NEG_JSON_N_OUT"
++    [ "$gn" = "$exp_n" ] || red game_xcheck_neg_json_pins \
++        "$side 侧 glob 派生名册 $gn 枚 ≠ 期望 $exp_n（tier=$TIER／仓内侧钉 EXP_NEG_JSON_N=$EXP_NEG_JSON_N／产物侧钉 $EXP_NEG_JSON_N_OUT）⇒ 名单/常量与盘上名册分家（四处要一起改）"
+   done
+   jmiss=0; jn=0
+   for j in "${NEG_JSONS[@]}"; do
++    [ -f "evidence/$j.json" ] || red game_xcheck_neg_json_pins "缺入库件 evidence/$j.json（名单里有、仓内没有 ⇒ 名单与仓分家）"
++  done
++  for j in "${NEG_JSONS_RUN[@]}"; do
+     if [ ! -f "$OUT/$j.json" ]; then
+       red game_xcheck_neg_json_pins "缺产物 $OUT/$j.json（前面那道 run 门没产出 json？$OUT/$j.log）"
+     fi
+-    [ -f "evidence/$j.json" ] || red game_xcheck_neg_json_pins "缺入库件 evidence/$j.json（名单里有、仓内没有 ⇒ 名单与仓分家）"
+     if ! cmp -s "$OUT/$j.json" "evidence/$j.json"; then
+       jmiss=$((jmiss+1))
+       echo "     | $j.json ⇄ evidence/$j.json 不同：$(cmp "$OUT/$j.json" "evidence/$j.json" 2>&1 | head -1)"
+     fi
+     jn=$((jn+1))
+   done
+-  # 口径⑥“条数即判据”落到这里：枚数本身必须是判据。否则改名单不改常量（或反过来）时，这道门会少比/多比一枚而照报 ok。
+-  if [ "$jn" != "$EXP_NEG_JSON_N" ]; then
+-    red game_xcheck_neg_json_pins "实比 $jn 枚 ≠ 钉值 EXP_NEG_JSON_N=$EXP_NEG_JSON_N ⇒ 名单与常量分家（两处要一起改，且须在 HANDOFF 记账）"
++  # 口径⑥“条数即判据”落到这里：本场实比枚数必须是判据（v2 起按 tier 取值，仍不允许"少比一枚照报 ok"）。
++  if [ "$jn" != "$EXP_NEG_JSON_N_OUT" ]; then
++    red game_xcheck_neg_json_pins "实比 $jn 枚 ≠ 本场期望 $EXP_NEG_JSON_N_OUT（tier=$TIER）⇒ 名单与常量分家（两处要一起改，且须在 HANDOFF 记账）"
+   fi
+   if [ "$jmiss" != 0 ]; then
+-    red game_xcheck_neg_json_pins "$jmiss/$EXP_NEG_JSON_N 枚与入库件不同 ⇒ 改仪器/改判据后须重导 evidence/*.json 并在 HANDOFF 记账"
++    red game_xcheck_neg_json_pins "$jmiss/$EXP_NEG_JSON_N_OUT 枚与入库件不同 ⇒ 改仪器/改判据后须重导 evidence/*.json 并在 HANDOFF 记账"
+   fi
+-  say game_xcheck_neg_json_pins "ok  ($EXP_NEG_JSON_N/$EXP_NEG_JSON_N 枚与入库 evidence/*.json 逐字节同)"
++  say game_xcheck_neg_json_pins "ok  (tier=$TIER／本场实比 $jn/$EXP_NEG_JSON_N_OUT 枚与入库 evidence/*.json 逐字节同／仓内名单 $EXP_NEG_JSON_N 枚齐)"
+ fi
+ 
+ # ---------- 门 8：P5d2 跑批＋汇总＋突变电池 ----------

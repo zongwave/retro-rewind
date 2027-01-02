@@ -1,0 +1,35 @@
+--- ci_js_battery.sh
++++ ci_js_battery.sh
+@@ -89,6 +89,11 @@
+ # ---- P5e4b：跑批产物 ⇄ 入库读数件 逐字节对拍＝改判据，记账见 HANDOFF 第二百三十二段 ----
+ EXP_NEG_JSON_N=12                  # 【提案 v2】仓内侧枚数（＝full 档产物枚数）：八枚腿的读数件进闸门，枚数即判据，名单与常量两处同改
+ EXP_NEG_JSON_N_SMOKE=4             # 【提案 v2 新增】产物侧在**非 full 档**的期望枚数＝八枚腿只挂 full ⇒ smoke 只产 4 枚（v1 没这条 ⇒ smoke 档门 17 红，见 HANDOFF 段 242⑤）
++EXP_XCHECK_MS_NMI_TAPE=tapes/tape_2p.json   # 【提案 乙】唯一换带子的腿：600 帧带子上 NMI 从不到站
++EXP_XCHECK_MS_NMI_FRAMES=11000        # 【提案 乙】tape_2p 全长；正本遍实测 PASS buf checks=11000
++EXP_XCHECK_MS_NMI_TIMEOUT=300         # 【提案 乙】实测单腿墙钟 135 s（含正本遍）⇒ 300 s 有 ≈2.2 倍余量
++EXP_XCHECK_MS_NMI_MAXFF=3100          # 【提案 乙】CAUGHT 需 firstFailFrame<=MAXFF；实测 3043
++EXP_XCHECK_MS_NMI_FF=3043             # 【提案 乙】判据行逐字钉实测帧号
+ EXP_XCHECK_NEG_TIMEOUT=60          # 【P5e242 提案新增】单遍墙钟上限（秒）。实测见 HANDOFF 段 242：6 枚快腿 8–13 s／两枚 HANG 腿 66–67 s／正本那遍 ≈7 s ⇒ 60 s 有 ≈8 倍余量，不会把正本误伤成 POSITIVE_TIMEOUT（rc=2 不作数）
+ EXP_XCHECK_NEG_SGNMI_FF=3          # 【P5e242 提案新增】idiom-single-nmi 那枚 CAUGHT 腿的首叉帧（实测 3）
+ # ---- P5e8：NA 名册 ⇄ 门数的语义闭合＝改判据，记账见 HANDOFF 第二百三十四段 ----
+@@ -308,12 +313,17 @@
+     allgrep game_xcheck_neg_ms_right_verdict "$OUT/game_xcheck_neg_ms_right.log" \
+         "positive\\(sandbox pristine\\): rc=0" "idiom 例程=$EXP_XCHECK_IDIOM_ROUTINES" \
+         "negative: rc=0 failMarker=false firstFailFrame=null" "VERDICT EQUIVALENT"
++    # 【提案 乙】这枚盲区在 600 帧的 `tape_script` 上 NMI 从未到站（11 条带子覆盖表现读＝段 246）；
++    #   换 `tapes/tape_2p.json`（11000 帧，两人带）后 mutation 在 **frame 3043** 被咬住 ⇒ 角色改 CAUGHT。
++    #   CAUGHT 判据要 `caught && firstFailFrame<=MAXFF`（仪器 :365/:366/:383）⇒ 必须显式放宽本腿的
++    #   `--max-first-fail`（钉 3100＝实测 3043 留 ≈1.9% 余量）与 `--timeout`（正本＋负本各跑满 11000 帧）。
+     run game_xcheck_neg_ms_nmi "$NODE" tools/p5e2_game_xcheck_neg.js --route idiom-multispan-nmi \
+-        --sb "$OUT/sb_neg_ms_nmi" --frames "$EXP_XCHECK_FRAMES" --tape "$EXP_XCHECK_TAPE" \
+-        --timeout "$EXP_XCHECK_NEG_TIMEOUT" --json "$OUT/p5e14_neg_idiom_multispan_nmi.json"
++        --sb "$OUT/sb_neg_ms_nmi" --frames "$EXP_XCHECK_MS_NMI_FRAMES" --tape "$EXP_XCHECK_MS_NMI_TAPE" \
++        --timeout "$EXP_XCHECK_MS_NMI_TIMEOUT" --max-first-fail "$EXP_XCHECK_MS_NMI_MAXFF" \
++        --json "$OUT/p5e14_neg_idiom_multispan_nmi.json"
+     allgrep game_xcheck_neg_ms_nmi_verdict "$OUT/game_xcheck_neg_ms_nmi.log" \
+         "positive\\(sandbox pristine\\): rc=0" "idiom 例程=$EXP_XCHECK_IDIOM_ROUTINES" \
+-        "negative: rc=0 failMarker=false firstFailFrame=null" "VERDICT BLIND"
++        "negative: rc=1 failMarker=true firstFailFrame=$EXP_XCHECK_MS_NMI_FF " "VERDICT CAUGHT"
+     run game_xcheck_neg_ms_busy "$NODE" tools/p5e2_game_xcheck_neg.js --route idiom-multispan-busy \
+         --sb "$OUT/sb_neg_ms_busy" --frames "$EXP_XCHECK_FRAMES" --tape "$EXP_XCHECK_TAPE" \
+         --timeout "$EXP_XCHECK_NEG_TIMEOUT" --json "$OUT/p5e14_neg_idiom_multispan_busy.json"

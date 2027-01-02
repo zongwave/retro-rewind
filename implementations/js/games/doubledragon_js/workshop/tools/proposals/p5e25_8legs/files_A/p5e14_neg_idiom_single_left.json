@@ -1,0 +1,47 @@
+{
+ "route": "idiom-single-left",
+ "frames": 600,
+ "tape": "tapes/tape_script.json",
+ "maxFirstFail": 300,
+ "instrument": "tools/machine_xcheck.js",
+ "instrumentSha": "eacae86f0c7270795d613b6cb471110b0ac970b1aea34d4635d597444a3330ff",
+ "positive": {
+  "rc": 0,
+  "log": "positive.log",
+  "pass": true,
+  "failMarker": false,
+  "crash": false,
+  "firstFailFrame": null,
+  "firstFailText": null,
+  "bufChecks": "600",
+  "tail": "编译 JS 执行的指令≈6385148 解释器(RAM 存根) 5356  编译块 194943 | MACHINE XCHECK PASS (level: state + framebuffer 逐像素 every 1f, buf checks=600)",
+  "idiomRoutines": 919
+ },
+ "mutation": {
+  "target": "idiom/shell.js",
+  "anchor": "shell.js 单区间外壳区域 sha 1977979b796565d5…",
+  "mutation": "单区间左界 ph<lo -> ph<=lo（例程首格排除＝外壳不再让 gen 平铺快路接管首格）",
+  "pristineSha": "e69b8dc14e2d8926817240291689bee55c0ff7732cadecfbeb8b75aa792e9c75",
+  "mutatedSha": "fb4dd32ec05fdde9b424dabe742ca5f21df86ea49828a4d6918e9894e010ec56",
+  "pristineBytes": 3326
+ },
+ "negative": {
+  "rc": -1,
+  "log": "negative.log",
+  "timedOut": true,
+  "killSignal": "SIGKILL",
+  "timeoutSec": 60,
+  "pass": false,
+  "failMarker": false,
+  "crash": false,
+  "firstFailFrame": null,
+  "firstFailText": null,
+  "bufChecks": null,
+  "tail": "compiled mode: 131073 JS 函数, 抹除 PRG 代码字节 59892 idiom: 919 例程",
+  "idiomRoutines": 919
+ },
+ "verdict": "HANG",
+ "hangSec": 60,
+ "caught": false,
+ "prompt": false
+}

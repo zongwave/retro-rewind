@@ -1,0 +1,15 @@
+--- README.md
++++ README.md
+@@ -172,6 +172,12 @@
+   P5e8 又改了本脚本字节（现 `f2989a0394fe…`；旧 `eb2e51d5d285…`）⇒ 钉在旧字节上的 **`full 40 门 rc=0／wall 3959 s`**
+   （段 233 那发远端导出件读数）**降为历史读数**；**门名＋1 ⇒ 门数账各加一枚：`smoke` 27／26，`full` 42／41（git／非 git）**；
+   oracle 不在盘上时 `smoke` 14（NA 13）／13（NA 14），`full` 27（NA 15）／26（NA 16）。
++  【**提案待批＝八枚 P5e14 形状腿进 full 档**（补丁 v2 已备：`tools/ci_js_battery.sh` 七处锚点＋两份台账重钉
++  ＋八枚读数件与 sidecar `evidence/p5e14_neg_legs.sha256`；批准前本行只是提案，门数账仍以现值 27/26、42/41 为准）】
++  批准后**改为**：`full` **58**／**57**（git／非 git）；oracle 不在盘上时 `full` 仍是 27／26 门但 **NA 31／32**
++  （`NA_ORACLE_FULL_GATES` 2→18 枚）；`smoke` **一字不动**＝八枚腿只挂 `TIER = full`（墙钟账：六枚快腿 8–13 s
++  ＋两枚 HANG 腿 66–67 s ≈ +204 s，对 push 触发的 smoke 是净增，故不进 smoke）。八枚读数件仍走门 17 的
++  `p5e*_neg_*.json` 命名法与逐字节对拍（枚数按**侧**拆开：仓内侧恒 12，产物侧 smoke 4／full 12）。
+   新增的第 **17** 道门＝`na_roster`（对症 issue #2 第 4 条审核 §4 第 3 条"保持 oracle 缺失时 NA 显式可见，避免将 NA 计入 PASS"）：
+   `say()`／`na()` 各往 `$OUT/gates.tsv` 落一行机器可读记录（`ok\t<门名>`／`na\t<门名>`，开跑先清空该件），五族名册
+   （CORE 12／ORACLE-smoke 13／ORACLE-full 2／D2 6／D3 7，枚数各钉 `EXP_NA_*_N`）按 **tier × git × oracle** 三元组合成期望集，

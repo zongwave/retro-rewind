@@ -1,0 +1,43 @@
+{
+ "route": "idiom-multispan-first",
+ "frames": 600,
+ "tape": "tapes/tape_script.json",
+ "maxFirstFail": 300,
+ "instrument": "tools/machine_xcheck.js",
+ "instrumentSha": "eacae86f0c7270795d613b6cb471110b0ac970b1aea34d4635d597444a3330ff",
+ "positive": {
+  "rc": 0,
+  "log": "positive.log",
+  "pass": true,
+  "failMarker": false,
+  "crash": false,
+  "firstFailFrame": null,
+  "firstFailText": null,
+  "bufChecks": "600",
+  "tail": "编译 JS 执行的指令≈6385148 解释器(RAM 存根) 5356  编译块 194943 | MACHINE XCHECK PASS (level: state + framebuffer 逐像素 every 1f, buf checks=600)",
+  "idiomRoutines": 919
+ },
+ "mutation": {
+  "target": "idiom/shell.js",
+  "anchor": "shell.js spanHas 区间判定区域 sha a722cf49f21395ba…",
+  "mutation": "spanHas 只扫第一区间 -> 全扫（第 2 及以后区间不再算例程内部＝落回编译派发）",
+  "pristineSha": "e69b8dc14e2d8926817240291689bee55c0ff7732cadecfbeb8b75aa792e9c75",
+  "mutatedSha": "c034ba4121314ded5132838450e99db08bc6168fd4395e7244206b6b8601265a",
+  "pristineBytes": 3326
+ },
+ "negative": {
+  "rc": 0,
+  "log": "negative.log",
+  "pass": true,
+  "failMarker": false,
+  "crash": false,
+  "firstFailFrame": null,
+  "firstFailText": null,
+  "bufChecks": "600",
+  "tail": "编译 JS 执行的指令≈6385148 解释器(RAM 存根) 5356  编译块 325163 | MACHINE XCHECK PASS (level: state + framebuffer 逐像素 every 1f, buf checks=600)",
+  "idiomRoutines": 919
+ },
+ "verdict": "EQUIVALENT",
+ "caught": false,
+ "prompt": false
+}
