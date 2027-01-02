@@ -1,0 +1,13 @@
+diff --git a/implementations/js/games/doubledragon_js/workshop/tools/hotreg.js b/implementations/js/games/doubledragon_js/workshop/tools/hotreg.js
+index 39afb5d5..18285328 100644
+--- a/implementations/js/games/doubledragon_js/workshop/tools/hotreg.js
++++ b/implementations/js/games/doubledragon_js/workshop/tools/hotreg.js
+@@ -7,7 +7,7 @@ const MODS=require(path.join(__dirname,"../../idiom/index.js"));
+ const N=1<<17;
+ const f64=(p)=>{const b=fs.readFileSync(p);return new Float64Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));};
+ const args=process.argv.slice(2); const topI=args.indexOf("--top");
+-const TOP=topI>=0?parseInt(args[topI+1],10):20; const files=args.filter((a,i)=>!a.startsWith("--")&&i!==topI+1);
++const TOP=topI>=0?parseInt(args[topI+1],10):20; const files=args.filter((a,i)=>!a.startsWith("--")&&!(topI>=0&&i===topI+1));
+ if(!files.length) throw new Error("用法: hotreg.js <a.bin> [b.bin...] [--top N]");
+ const h=f64(files[0]);
+ for(let k=1;k<files.length;k++){ const g=f64(files[k]); for(let i=0;i<N;i++) h[i]+=g[i]; }

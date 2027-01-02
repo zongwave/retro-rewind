@@ -1,0 +1,13 @@
+diff --git a/implementations/js/games/doubledragon_js/_tests/_bundle_smoke.js b/implementations/js/games/doubledragon_js/_tests/_bundle_smoke.js
+index 9242a835..7b837e7a 100644
+--- a/implementations/js/games/doubledragon_js/_tests/_bundle_smoke.js
++++ b/implementations/js/games/doubledragon_js/_tests/_bundle_smoke.js
+@@ -46,7 +46,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+   ok(!/引擎停止/.test(deadTxt),"引擎未停止");
+   ok(!wild,"无 wild 兜底桩命中"+(wild?"："+wild:""));
+   console.log("JS 报错:",errs.length?errs.slice(0,6):"无");
+-  const pass=(info.routines>0)&&(f1-f0>60)&&!errs.length&&!wild&&!/引擎停止/.test(deadTxt);
++  const pass=(wantN<=0?info.routines>0:info.routines===wantN)&&(f1-f0>60)&&!errs.length&&!wild&&!/引擎停止/.test(deadTxt);
+   console.log(pass?"BUNDLE SMOKE PASS":"BUNDLE SMOKE FAIL");
+   await b.close(); process.exit(pass?0:1);
+ })().catch(e=>{console.error("RUNNER",e);process.exit(1);});

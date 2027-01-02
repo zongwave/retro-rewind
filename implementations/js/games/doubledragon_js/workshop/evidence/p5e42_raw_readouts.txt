@@ -1,0 +1,59 @@
+# P5e42 原始读数（腿全部跑在 /tmp/p5e42/ws = clone --local + --detach bc2af241，跑完不改仓内）
+# 环境：node v22.23.2；roster＝workshop/tapes/sweep/hm_*.bin 共 29 枚；FIRST＝hm_b147_attract.bin
+
+## ⑫ tools/hotreg.js —— 现状（未修）
+(1) 单文件、无 --top        ：throw "用法: hotreg.js <a.bin> [b.bin...] [--top N]"   ← 合法调用被拒
+(2) 两文件、无 --top        ：union_instr 1250903518   (= 只喂 $B 一枚)
+(3) 两文件、--top 20        ：union_instr 1474527327
+(4) --top 5 置于文件前      ：union_instr 1474527327   (--top 在 argv[0] 位时不触发 bug)
+(5) 单文件 $B + --top 20    ：union_instr 1250903518   ⇒ 与 (2) 逐字同值 ⇒ (2) 丢的就是 argv[0]
+
+pair = hm_b147_bot_L02.bin + dm_b170_advL4.bin（未覆盖段非零 ⇒ 能看出口径失真）
+  无 --top ：union_instr 27007102   idiom_coverage 42.43%  uncovered_instr 15549223 runs 1086 runs>=1000 223
+  有 --top ：union_instr 644917031  idiom_coverage 97.59%  uncovered_instr 15549223 runs 1086 runs>=1000 223
+  榜首两式同为 phys$4160-$41e8 bank1 log$8160 bytes137 instr3679116
+pair = hm_b147_bot_s202.bin + dm_b170_s42.bin
+  无 --top ：union_instr 18254307   idiom_coverage 43.00%  uncovered_instr 10404381 runs 638 runs>=1000 225
+  有 --top ：union_instr 1247636712 idiom_coverage 99.17%  uncovered_instr 10404381 runs 638 runs>=1000 225
+  榜首两式同为 phys$c30c-$c4da bank3 log$830c bytes463 instr926067
+
+roster（29 枚 sweep bin）
+  G1 带 --top 20（＝G2① 闸门命令原样）：union_instr 22781242633 idiom_coverage 100.00% uncovered_instr 0 runs 0 runs>=1000 0
+  G2 漏写 --top（＝工具真实行为）      ：union_instr 22557618824 idiom_coverage 100.00% uncovered_instr 0 runs 0 runs>=1000 0
+  G3 显式去掉 FIRST 再带 --top 20      ：union_instr 22557618824  ← 与 G2 逐字同值
+  ⇒ G2==G3 ⇒ 丢的恰是 FIRST＝hm_b147_attract.bin（其单枚读数 223,623,809；22781242633-22557618824=223623809）
+  ⇒ 顺带把 P5e36 台账 22781242633 vs 上一批现跑 22557618824 的"不可复现"疑点闭合（该判定 P5e39 已作废，本批给出逐字等式）
+
+## ⑫ 打上 evidence/p5e42_fix12_hotreg.patch 之后
+  F1 29 枚、无 --top ：union_instr 22781242633 …  ← 与 G1 同值（bug 消失）
+  F2 29 枚、--top 20 ：union_instr 22781242633 …  ← 不变（闸门读数零位移）
+  F3 单文件、无 --top：union_instr 223623809 …    ← 不再抛"用法"
+  F4 --top 3 置前    ：union_instr 22781242633 …  ← 回归
+  F5 只给 --top 不给文件：仍抛"用法"              ← 期望的拒绝行为保留
+  F6 两文件 无 --top ＝ 有 --top：均 union_instr 644917031 idiom_coverage 97.59% uncovered_instr 15549223 runs 1086 runs>=1000 223
+
+## ⑬ _tests/_bundle_smoke.js —— 现状（未修）；页面＝committed bundle（自报 918 例程）
+  B1 node _tests/_bundle_smoke.js 919 6
+     ✓ bundle 装载 + 编译层就绪（轮询 0.5s）
+     ✗ 地道层例程数=918（期望 919）
+     ✓ rAF 帧推进 0→535（+535） / ✓ 引擎未停止 / ✓ 无 wild 兜底桩命中 / JS 报错: 无
+     BUNDLE SMOKE PASS        rc=0        ← 期望值不匹配却退出 0（真退出码，非管道尾）
+
+## ⑬ 打上 evidence/p5e42_fix13_bundle_smoke.patch 之后
+  F1 wantN=919 打 918 ⇒ BUNDLE SMOKE FAIL  rc=1   ← 牙齿装上
+  F2 wantN=918 打 918 ⇒ ✓ 例程数=918（期望 918）＋PASS rc=0   ← 不误报
+  F3 不传 wantN      ⇒ ✓ 例程数=918 ＋PASS rc=0            ← 旧行为保持（wantN<=0 走 routines>0）
+
+## 爆炸半径（两枚补丁都不触碰任何现有读数）
+  grep -c hotreg  tools/proposals/pins.sha256 = 0    grep -c _tests tools/proposals/pins.sha256 = 0
+  grep -c hotreg  tools/ci_js_battery.sh      = 0    grep -c _tests tools/ci_js_battery.sh      = 0
+  全仓 *.sh/*.yml/*.yaml 调 hotreg.js = 0 处；调 _bundle_smoke.js = 0 处；.github/workflows 只有 pages.yml／rust.yml
+
+## 补丁可打性与"打完不改变任何绿读数"（第三个克隆 /tmp/p5e42/chk/ws2 ＝ pristine bc2af241）
+  git apply --check fix12_hotreg.patch        → OK
+  git apply --check fix13_bundle_smoke.patch  → OK
+  两枚一起 git apply → git diff --stat ＝ 2 files changed, 2 insertions(+), 2 deletions(-)（各 1 行）
+  node --check tools/hotreg.js / _tests/_bundle_smoke.js → 双 OK
+  OUT=/tmp/p5e42/gatechk_patched bash tools/p5d8_verify.sh → == p5d8_verify ok gates=9 rc=0 ==（两补丁已打）
+  同克隆 G2① 读数（两补丁已打）：union_instr 22781242633 idiom_coverage 100.00% uncovered_instr 0 runs 0 runs>=1000 0
+  未打补丁对照（仓内 tip 同命令）   ：union_instr 22781242633 idiom_coverage 100.00% uncovered_instr 0 runs 0 runs>=1000 0  ← 逐字同值
