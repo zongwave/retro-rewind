@@ -418,3 +418,62 @@ fn p367a_the_board_holds_the_nineteen_leg_with_a_same_frame_bomb_witness() {
         "板上的落点帧与域上的落点帧不再逐笔相同"
     );
 }
+
+/// 行 21（开火不看闸）与行 22（开火受瞄闸）★同一枚种子★上的差账：瞄闸买到的不是
+/// "同一本账记得更多"，而是★另一本账★——seed 0 上多恰好 4 笔（1 → 5），可九枚词种子上
+/// 差值★有正有负★（`0x0f0f` 反而少 13 笔，死帧也从 16,009 掉到 5,425）。
+/// 【P367】那五枚面钉的是"每笔各自的值"（等号账），本枚补"两行之间的笔数差"（不等号账）。
+#[test]
+fn p368a_the_aim_gate_is_a_different_ledger_not_a_bigger_one() {
+    // seed 0：多恰好 4 笔。★这里不放 `assert_ne!`★——枚数差已经蕴含两本账不同，
+    // 再加一枚恒真的不等号是装饰（【P367】TA3 那枚等价突变就是这么露馅的）。
+    let plain = domain_denominations(21, 0, 20_000);
+    let aimed = domain_denominations(22, 0, 20_000);
+    assert_eq!(
+        plain.legs.len() + 4,
+        aimed.legs.len(),
+        "seed 0 的差账动了 —— 现采 行 21 {} 笔／行 22 {} 笔",
+        plain.legs.len(),
+        aimed.legs.len()
+    );
+    // ★差账名册★＝(种子, 行 22 笔数 − 行 21 笔数)，逐枚现采；正负都照登，
+    // 因为"瞄闸一律买得更多"★不成立★：`0x0f0f` 那枚是 −13。
+    const DIFFS: [(u16, i32); 9] = [
+        (0x0000, 4),
+        (0x0015, 2),
+        (0x1234, 0),
+        (0x0f0f, -13),
+        (0xa5a5, -3),
+        (0x5a5a, 0),
+        (0x291b, -2),
+        (0x8ace, 0),
+        (0xffff, -3),
+    ];
+    let mut same_books: Vec<u16> = Vec::new();
+    for (seed, diff) in DIFFS {
+        let plain = domain_denominations(21, seed, 20_000).legs;
+        let aimed = domain_denominations(22, seed, 20_000).legs;
+        assert_eq!(
+            aimed.len() as i32 - plain.len() as i32,
+            diff,
+            "seed {seed:#06x} 的差账动了 —— 现采 行 21 {} 笔／行 22 {} 笔",
+            plain.len(),
+            aimed.len()
+        );
+        if plain == aimed {
+            // ★两行同账的唯一可能＝两边一笔都没付★；只要有一笔试图付款，两行就落在不同帧上。
+            assert!(
+                plain.is_empty() && aimed.is_empty(),
+                "seed {seed:#06x}：两行记出了★逐笔全同★的账（{} 笔）—— 瞄闸没换账，证人塌了",
+                plain.len()
+            );
+            same_books.push(seed);
+        }
+    }
+    // ★同账名册★＝九枚词里只有 `0x5a5a` 那枚两行都没付过 ⇒ 其余八枚都是两本不同的账。
+    assert_eq!(
+        same_books,
+        vec![0x5a5a],
+        "同账种子名册动了 —— 现采 {same_books:?}"
+    );
+}
