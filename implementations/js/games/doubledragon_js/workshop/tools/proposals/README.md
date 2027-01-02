@@ -7,6 +7,7 @@
 落地动作＝维护者批准后由 `land*.sh` 在**导出的副本**上执行，不在本检出上跑。
 ★两枚 `land*.sh` 自 P5e28 起**自带前提**（基线指纹／`--fuzz=0`／落地后指纹／固定点收敛／九子门／电池 rc／full 档 runhome），
 不满足前提的根会被**拒绝落地**（`exit 1`）而不是靠 fuzz 半落——判据与负对照见 §4／§4.1。
+★P5e29 起**两案叠加**也有一条命令（`p5e29_stack/land_stack.sh <root> <A|B> <tier>`：先落八枚腿再接三道门），但**叠加不是拼补丁**，两处实测冲突见 §5.1。
 
 ## 1. 为什么从 `/tmp` 搬进仓（不是自我表现，是被点名的缺陷）
 issue #2 的 P5e25 审核（2027-01-02T01:32:48Z）第 4 节原文要求：
@@ -26,12 +27,17 @@ issue #2 的 P5e25 审核（2027-01-02T01:32:48Z）第 4 节原文要求：
 |---|---|---|---|---|
 | `p5e25_8legs/` (甲) | 八枚 P5e14 形状腿全用现带子＋电池名册随动＋README 提案段 | **不动** | `bash p5e25_8legs/land.sh <WORKSHOP_ROOT> A <none\|smoke\|full>` | 段 264 仓内字节 git 档 `smoke rc=0 gates=27`；P5e28 补牙版非 git 档 `smoke rc=0 gates=26`（§4.1 T1b）；full（非 git 档）`rc=0`／`gates=57`／`wall=4215s`（`03:08:33Z`→`04:18:55Z`，`JOBS=8`；`gates.tsv` 58 行＝**57 ok＋1 na**，na 只有 `repo_clean`；八枚腿的 16 道门全 ok；`na_roster` 自证三元组 `tier=full／git=0／oracle=1`；`/tmp/p5e271/land_A_full`） |
 | `p5e25_8legs/` (乙) | 同上，但 `idiom-multispan-nmi` 一枚换 `tape_2p` | **动** `p5e2_game_xcheck_neg.js:110` 的 expect | `bash p5e25_8legs/land.sh <WORKSHOP_ROOT> B <none\|smoke\|full>` | 段 264 仓内字节 git 档 `smoke rc=0 gates=27`（与甲同门数，两档 `gates.tsv` 逐字节同值）；full（非 git 档）`rc=0`／`gates=57`／`wall=4313s`（`04:18:56Z`→`05:30:55Z`，`JOBS=8`；`gates.tsv` 与甲档**逐字节同值** `0cb440d5f6dc336a`，58 行＝57 ok＋1 na；`/tmp/p5e271/land_B_full`） |
+| `p5e29_stack/` （甲＋三道门／乙＋三道门） | **叠加**＝先落八枚腿（甲或乙）再接三道字段审计门；带两枚**按落后台阶字节重生成**的补丁（钉值 `EXP_FIELD_AUDIT_N` 随叠加改为 12） | 甲＋三道门＝**动**电池；乙＋三道门＝**动**电池＋仪器 | `bash p5e29_stack/land_stack.sh <WORKSHOP_ROOT> <A\|B> <none\|smoke\|full>` | ★实物自证＝`A smoke`／新鲜非 git 导出树 `rc=0`／`CI BATTERY ok gates=29 wall=63s`（`gates.tsv` 30 行＝29 ok＋1 na，na 只有 `repo_clean`）／`STACK_DONE ok … field_audit_n=12 battery_rc=0`（`/tmp/p5e275/logS3G`）；负对照见 §5.2。**叠加 full 未跑**（同机 full 只能一发，本批两发给了 git 档的八枚腿与三道门）⇒ 叠加 full 的 `60/61` 是**推演**不是实测 |
 | `p5e26_gate_proposal/` | 把段 263 那件只读审计器（负对照读数件的**字段语义级**对账）接成电池里常驻的三道门 | **动** `tools/ci_js_battery.sh` | `bash p5e26_gate_proposal/land_gate.sh <WORKSHOP_ROOT> <none\|smoke\|full>` | 仓内字节 git 档 `smoke rc=0 gates=30`（段 264 ⑥(3)＝该档首次 git 档实测）；P5e28 补牙版非 git 档 `smoke rc=0 gates=29`（§4.1 T5c）；full（非 git 档）`rc=0 gates=44 wall=4014s`（段 264 ⑫） |
 
 口径边界（照登，不许混引）：
 - **门数账分 git 档**：导出树没有 `.git` ⇒ `repo_clean` 记 `NA`（不计 PASS，符合审核方第 6 条）⇒ 同一字节 git 档比非 git 档多 1 枚（`26/27`、`29/30`、`44/45`）。
 - **甲／乙两档的 `gates.tsv` 逐字节同值**（`0049ab5b7951740a`，且与**未落地 tip** 同值）⇒ 八枚腿**不新增门名册枚数**，批准动作只剩选档。
 - ★**八枚腿全部是 full-only**（补丁 01 的整段腿在 `if [ "$TIER" = full ]` 里；补丁头注释"smoke 一字不动"）：smoke 档 `game_xcheck_neg_json_pins` 的产物侧只有原有 4 枚，八枚腿的 8×2＝16 道门（腿＋verdict）根本不入 smoke 名册 ⇒ **smoke 不逐字节复比那 8 枚新读数件**，钉住它们字节的是 `evidence/p5d8_current.sha256`（九子门 strict 真校）＋本目录 `pins.sha256`。⇒ **full 档读数（见上表）才是八枚腿的完整证据**，这也是本批在导出副本上补跑甲/乙两发 full 的原因（甲档实测 `gates.tsv` 58 行＝57 ok＋1 na ⇒ 未落地 full 41 → 落地后 57＝**＋16**）。八枚里两枚是 HANG 慢腿（`ms_left`／`sg_left`，负腿撞满 60 s 时限＝判据本身），六枚快腿 8–13 s。
+- ★**叠加档的门数账口径**：电池末行的 `gates=` 只数**本场真跑且 ok 的门**，`NA` 不计（⇒ 同一字节 git 档比非 git 档多 1 枚）；
+  `gates.tsv` 行数＝门名册行数（含 NA）≠ `gates=` 读数（叠加 smoke 实测 `gates=29` 对应 `gates.tsv` 30 行）。
+  叠加推演＝冻结 `41/42` ＋八枚腿 `16`（只进 full）＋三道门 `3`（不分档）⇒ smoke `29/30`、full `60/61`（非 git／git）；
+  其中**只有叠加 smoke 是实测**，full 待批准后那一发。
 - ★**表内读数分旧字节／新字节两本账**：段 262 的 `gates=26`、段 263 的 `gates=29` 是旧 `/tmp` 版字节跑的；段 264 是"仓内字节"；本批 P5e28 又改了 `land*.sh` 正文（只动工装，不动补丁与读数件）⇒ 新字节的复跑＝§4.1 与上表，**不许与旧读数混引**。
 
 ## 3. 为什么放这里不会被闸门误伤（四条隔离口径，逐条实测）
@@ -110,10 +116,30 @@ issue #2 的 P5e25 审核（2027-01-02T01:32:48Z）第 4 节原文要求：
 ## 5. 纪律
 - 本目录只是"提案＋实物"。**任何一档落地都需要维护者先批准**（甲＝只需选档；乙与 p5e26 三道门＝要动冻结件）。
   批准前不要在任何 workshop 根上跑 `land*.sh`——它们会改 workshop/** 字节，包括 `evidence/` 的六件普查产物。
-- ★**两案叠加落地必须按新基线重新生成补丁**：两案都改 `tools/ci_js_battery.sh`，而两枚补丁都是按冻结字节
-  `f2989a0394feb82f…` 生成的 ⇒ 先落任一案，另一案的 STEP0 会 `BASELINE_MISMATCH` **拒绝**（不是硬打）。
-  叠加顺序（`A→gate` 或 `gate→A`）都要以"先落地后的字节"为新基线重生成第二枚补丁，并同步更新第二枚脚本的
-  `EXP_POST_*` 常量，再补一轮固定点／九子门／电池。
+- ★**两案叠加＝`p5e29_stack/land_stack.sh`（P5e29 起有实物，不再只是口径）**。旧口径"按新基线重新生成补丁"只说对了前一半：叠加实际有**两处**冲突（§5.1），第二处是**判据常量**——补丁重生成完也不代表能跑绿。
+  方向也只剩一个：`8legs → gate`（反向要先动冻结件再落腿，第二案的腿名册与钉台账会绕回去 ⇒ 本 kit 不做；两案各自的单档 `land*.sh` 仍会在对方的根上 `BASELINE_MISMATCH` **拒绝**，不是硬打）。
+
+### 5.1 两案叠加的两处实测冲突（这就是"叠加不是拼补丁"）
+| # | 冲突 | 实测 |
+|---|---|---|
+| 1 | **补丁上下文**＝01/03/04 与 06 都按冻结字节 `f2989a0394feb82f` 生成 | 先落甲案，再把官方 `06_…gate.patch` 用 `-p0 --fuzz=0` 打上去 ⇒ `Hunk #1 FAILED at 20` ／ `#2 FAILED at 102`（`#3/#4` 靠 offset 80 落上）／留 `tools/ci_js_battery.sh.rej`／半落成 `f2260774e0908f64`；★而 `bash -n` **仍通过** ⇒ 不查 `patch` 的 rc 就是**静默半落** |
+| 2 | **判据常量**＝06 里 `EXP_FIELD_AUDIT_N=4` 是**单档 gate** 的名册枚数；八枚腿一落，`evidence/` 的 `p5e*_neg_*.json` 变 **12** 枚 | 把 06 用 `--fuzz=9` 整落到已落甲案的树上（`bash -n` 通过、也确实接上了三道门）再跑 smoke ⇒ `RED (跨枚) X2_expect_n 名册 12 枚 ⇔ 钉值 --expect-n=4`，连带 `p5e26_field_audit_evidence` 红（入库件 `evidence/p5e26_field_audit.json` 是按 4 枚导的）⇒ **光重生成补丁不够，钉值与入库件都得跟着改** |
+
+⇒ 本 kit 的处理＝补丁按"先落甲/先落乙之后的字节"重生成**且把钉值改为 12**（`07_gate_on_A.patch`：`3bc6a779c603b3ab`→`287e11ce3edb906e`；`08_gate_on_B.patch`：`a0c9056ec0182d7d`→`a24beb4af27723ba`）；`land_stack.sh` STEP4 **同批重导** `evidence/p5e26_field_audit.json` 并重钉它的 sidecar（条数须 4，`--strict` 真校）。与单档 gate 的增量逐行比＝新增 23 行里 **22 行逐字节同**，唯一差异就是那枚钉值 4→12 ⇒ 三道门的语义在叠加档里一字未改。
+★两档的审计入库件**字节不同**（甲：`28fa56c5ddf9d851` — `CAUGHT=4,BLIND=2,EQUIVALENT=4,HANG=2`；乙按 `evidence/p5e26_field_audit.md` §7 预览应是 `CAUGHT=5,BLIND=1,…`）⇐ `idiom-multispan-nmi` 一枚两档判定不同所致 ⇒ **叠加档也是两本账**。
+
+### 5.2 叠加工装的负对照（六条＋一条自咬照登；根＝`git archive` 导出副本，日志 `/tmp/p5e275/controls3.log` 与树 `wsS*_*`）
+| 号 | 场景 | 期望 | 实测 |
+|---|---|---|---|
+| S1 | 根上**已落甲案**再跑 `land_stack.sh A none` | 动手前拒绝 | `rc=1` `BASELINE_MISMATCH tools/ci_js_battery.sh got=3bc6a779c603b3ab want=f2989a0394feb82f`，且电池字节**前后同**（无副作用） |
+| S1b | 根上**已落三道门**再跑 | 动手前拒绝 | `rc=1` `BASELINE_MISMATCH got=3943525d329daaa5`，字节前后同 |
+| S2 | 官方 06 硬打到已落甲案的树 | 半落坐实（§5.1 冲突 1 的素材） | `patch rc=1` ／ `FAILED hunks=2` ／ `rej=[ci_js_battery.sh.rej]` ／ 半落字节 `f2260774e0908f64` ／ `bash -n=ok` |
+| S3 | 绿跑 `land_stack.sh A smoke` | 绿 | `rc=0` ／ `CI BATTERY ok tier=smoke gates=29 wall=63s` ／ 九子门 `gates=9 rc=0` ／ 固定点 `CONVERGED_BOTH at iter=1` ／ `STACK_DONE ok` |
+| S4 | `land_stack.sh <root> **C** none` | 动手前红 | `rc=1` `BAD_MODE C（须 A 或 B）`，日志**只 1 行**，电池仍 `f2989a0394feb82f` |
+| S5 | `land_stack.sh <root> A **zzz**` | 动手前红 | `rc=1` `BAD_TIER zzz（须 none|smoke|full）` |
+| S6 | 把 kit 里的 07 换成官方 06（拿错补丁） | **改任何字节之前**就红 | `rc=1` `KIT_PATCH_MISMATCH 07_gate_on_A.patch got=1ca1bebac2901a6d want=d72014b8d348e084`；日志里 `STEP1` 出现次数＝**0** ⇒ 连第一案都没起跑 |
+| S0 | （自咬照登）S3 首跑**假红** | — | 工装自己写错判据：`sed -n 's/^EXP_FIELD_AUDIT_N=//p'` 把**行尾注释**一起吃进变量 ⇒ 拿"12 # 注释"比"12"必红；改成只截数字后 S3 才绿。★同一族坑：从 `KEY=value # 注释` 取 value 必须截断（`D2`/`D3` 那两行没注释 ⇒ runhome 前提没踩到） |
+
 - ★**full 档之前先搬走 runhome**（`D2`／`D3` 由电池硬编码，同机同档只能有一发）；`smoke` 档不碰它们 ⇒ 可与 full 并发。
 - ★本目录的读数**一律是本地读数**：`.github/workflows/**` 一字未动 ⇒ Actions 里 JS battery 仍 0 次，
   审核方第 4 节第 3 条（在批准入仓的那枚 commit 上重跑 full）需要批准先发生。
