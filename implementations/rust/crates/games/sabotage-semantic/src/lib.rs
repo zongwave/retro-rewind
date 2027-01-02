@@ -178,6 +178,8 @@ mod domain_side_effect_tests;
 #[cfg(test)]
 mod domain_standalone_replay_tests;
 #[cfg(test)]
+mod domain_start_key_timing_tests;
+#[cfg(test)]
 mod domain_state_family_naming_tests;
 #[cfg(test)]
 mod domain_store_stream_tests;
