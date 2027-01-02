@@ -2311,6 +2311,11 @@ const CROSS_SCREEN_TAIL = 120;
 const CROSS_SCREEN = {
   windowPumps: 917,
   parkedCrossByteDiff: 189740,
+  /** ★盲147【P361a】★ — 单核骑行的窗口里两枚核各被喂走多少账，按 `domain/semantic` 读回来：
+   * 停着的那枚 0，骑着的那枚 16,061,184（和既有 `livePumps` 同批泵＝含 semantic 自己停机
+   * 那一泵，那一泵的账同时是它自己的 `deathCharge`）。★这就是阳性对照★：同一把尺子、同一批泵，一边读得出
+   * 走动、一边读不出 ⇒ "停机后多喂一帧时钟不可分"是★宿主★的盲区，不是本工装仪器坏了。 */
+  liveChargePair: "0/16061184",
   titleLit: 14359,
   domain: {
     deathPump: 2249,
@@ -2319,6 +2324,13 @@ const CROSS_SCREEN = {
     parkedChanges: 0,
     parkedLitDrift: 0,
     parkedLit: 1184,
+    /* ★盲146【P361a】★ 停机那一泵自己付的账（两泵之间 `stats().cycles` 的差）。★盲147【P361a】★
+     * 整段停机里这枚核被喂走的账：0＝一帧时钟都没被吸收进核。`liveCharge` ＝ 同一把尺子在
+     * 单核骑行的那些泵上替这枚核记下的账（domain 先停机，所以它自己这行按构造是 0，承重的是
+     * semantic 那行）。三枚全是★读回来的★，不是推出来的。 */
+    deathCharge: 47700,
+    parkedCharge: 0,
+    liveCharge: 0,
     deathFrameDiff: -1,
     livePumps: 0,
     liveRepaints: 0,
@@ -2332,6 +2344,10 @@ const CROSS_SCREEN = {
     parkedChanges: 0,
     parkedLitDrift: 0,
     parkedLit: 1226,
+    /* 同上【P361a】——semantic 停机那一泵付的是总线账，比它骑行中的任何一帧都大。 */
+    deathCharge: 418560,
+    parkedCharge: 0,
+    liveCharge: 16061184,
     deathFrameDiff: -1,
     livePumps: 917,
     liveRepaints: 917,
@@ -2375,6 +2391,11 @@ async function armCrossScreen() {
       hudMismatches: 0,
       lastCount: c.dom.painted.count,
       lastLit: 0,
+      /* ★盲146 盲147【P361a】★ — 逐泵读回来的周期账：`lastCycles` 是上一泵读到的 `cycles`。 */
+      lastCycles: null,
+      deathCharge: null,
+      parkedCharge: 0,
+      liveCharge: 0,
     };
     book.eq(c.name, c.stats().engine, c.name, `?engine=${c.name} must be answered by that core`);
     /* ★盲153【P354a】★ — a whole ★walk★ is booked here, not one comparison: a core whose
@@ -2408,6 +2429,11 @@ async function armCrossScreen() {
       const st = c.seen;
       const other = cores.find((o) => o !== c);
       const s = c.stats();
+      /* ★【P361a】★ 一泵一账：本泵这枚核被喂走多少周期。停机分支不跑核（`main.js` 的
+       * `if (waiting)` 分支只写宿主自己的 `clockCycles`），所以这个差在停机段恒为 0——
+       * 那正是盲147 要钉的实物读数，不是它的旁证。 */
+      const charge = st.lastCycles === null ? 0 : s.cycles - st.lastCycles;
+      st.lastCycles = s.cycles;
       const repainted = c.dom.painted.count !== st.lastCount;
       /* The stub keeps the previous `putImageData` buffer by reference (`main.js:145`
        * allocates a fresh one per paint), so this is an exact byte compare, not a digest —
@@ -2424,6 +2450,7 @@ async function armCrossScreen() {
       if (st.deathPump < 0) {
         if (anyDead && !bothDead) {
           st.livePumps += 1;
+          st.liveCharge += charge;
           if (repainted) st.liveRepaints += 1;
           if (frameDiff >= 0) st.liveChanges += 1;
           if (lit !== st.lastLit) {
@@ -2437,6 +2464,7 @@ async function armCrossScreen() {
         if (s.waiting) {
           st.deathPump = i;
           st.deathFrameDiff = frameDiff;
+          st.deathCharge = charge;
           st.deathRepaint = repainted;
           st.parkedLit = lit;
           st.parked = keep(c.dom);
@@ -2444,6 +2472,7 @@ async function armCrossScreen() {
         continue;
       }
       st.parkedPumps += 1;
+      st.parkedCharge += charge;
       if (repainted) st.parkedRepaints += 1;
       if (frameDiff >= 0) {
         st.parkedChanges += 1;
@@ -2510,6 +2539,26 @@ async function armCrossScreen() {
       `★the frame on the pump ${c.name} parks on must be the previous pump's bytes (盲146)★`,
     );
     book.ok(c.name, st.deathRepaint, `the crash pump must still repaint — the host renders after it parks`);
+    /* ★盲146 的上半【P361a】★ — 审核点名的两枚盲区里，「那一帧死亡画面到底存不存在」仍然归
+     * `sabotage-domain`（红线四件，本批不开）；但「那一泵是不是白跑的」是宿主门口读得到的。
+     * 两枚读数并排放，盲146 就从「无从观察」缩成「付了整帧账、画不出新画面」。 */
+    book.eq(
+      c.name,
+      st.deathCharge,
+      want.deathCharge,
+      `★盲146charge — the pump ${c.name} parks on must still pay its own core clock (read ` +
+        `${st.deathCharge}, pinned ${want.deathCharge}) even though the bytes it paints are the ` +
+        `previous pump's — a crash pump that runs the core twice, or not at all, reads red here★`,
+    );    /* ★盲147 的上半【P361a】★ — 停机段每泵照旧喂一帧时钟，核一格都不走：多喂一帧与不喂在
+     * 这个读数上不可分＝继续照登；能钉死的是「整段停机加起来是 0」。 */
+    book.eq(
+      c.name,
+      st.parkedCharge,
+      want.parkedCharge,
+      `★盲147charge — ${want.parkedPumps} parked pumps of host clock must charge the ${c.name} ` +
+        `core nothing at all (read ${st.parkedCharge}) — the parked branch writes the host clock ` +
+        `and never runs the core★`,
+    );
     /* Judgment 4: the frozen board is its own, not the title and not the other core's. */
     book.eq(c.name, litOfFrame(st.parked), want.parkedLit, `how many pixels the parked ${c.name} board lights`);
     book.notEq(
@@ -2536,6 +2585,18 @@ async function armCrossScreen() {
     parkedCrossByteDiff,
     CROSS_SCREEN.parkedCrossByteDiff,
     `★the two parked boards are different files of pixels — byte ${parkedCrossByteDiff} is where they split★`,
+  );
+  /* ★盲147 的阳性对照【P361a】★ — 只看到「停机核读不出走动」可以是仪器坏了；把它和同一批泵
+   * 上骑行核的账并排钉住，剩下的解释只有「宿主在停机分支不跑核」。挂在 `riding window` 这枚
+   * 键上＝绿色里不进任何名册，红了才会被点名。 */
+  book.eq(
+    "riding window",
+    cores.map((c) => c.seen.liveCharge).join("/"),
+    CROSS_SCREEN.liveChargePair,
+    `★盲147control — over the pumps where exactly one core sat parked, the same instrument read ` +
+      `${cores.map((c) => `${c.name} ${c.seen.liveCharge}`).join(" · ")} cycles of charge; pinned ` +
+      `${CROSS_SCREEN.liveChargePair} — a charge gauge blind to the riding core is a ` +
+      `broken gauge, and this row is what says it is not★`,
   );
   /* ★盲149【P348a】★ — this is the one arm that already rides ★past★ a death, so it is the
    * one place that can read what the host says while a core sits parked at the key loop and what
